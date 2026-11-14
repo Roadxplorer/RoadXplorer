@@ -38,11 +38,15 @@ export function HomeSearch() {
   const [showDateDropdown, setShowDateDropdown] = useState(false);
   const [showTravelerDropdown, setShowTravelerDropdown] = useState(false);
 
+  // Veilige datum-initialisatie om prerender-fouten te voorkomen
+  const [todayString, setTodayString] = useState('');
+
+  useEffect(() => {
+    setTodayString(new Date().toISOString().split('T')[0]);
+  }, []);
+
   const dateRef = useRef<HTMLDivElement>(null);
   const travelerRef = useRef<HTMLDivElement>(null);
-
-  // Verkrijg de huidige datum in YYYY-MM-DD formaat om data in het verleden te blokkeren
-  const todayString = new Date().toISOString().split('T')[0];
 
   useEffect(() => {
     if (!destination || destination.length < 2) {
@@ -106,7 +110,6 @@ export function HomeSearch() {
       if (destination) {
         params.set('locatie', destination);
       }
-      // Stuur de exacte straal mee naar de voertuigenpagina
       params.set('straal', String(maxAfstand));
 
       if (fromDate) {
@@ -240,7 +243,7 @@ export function HomeSearch() {
                       <input 
                         type="date"
                         value={fromDate}
-                        min={todayString} // Voorkom datums in het verleden
+                        min={todayString || undefined}
                         onChange={(e) => setFromDate(e.target.value)}
                         className="w-full bg-transparent text-xs font-semibold text-navy outline-none cursor-pointer"
                       />
@@ -253,7 +256,7 @@ export function HomeSearch() {
                       <input 
                         type="date"
                         value={toDate}
-                        min={fromDate || todayString} // Voorkom inleveren vóór ophaaldatum of in het verleden
+                        min={fromDate || todayString || undefined}
                         onChange={(e) => setToDate(e.target.value)}
                         className="w-full bg-transparent text-xs font-semibold text-navy outline-none cursor-pointer"
                       />
