@@ -142,6 +142,7 @@ function VoertuigenContent() {
   const [bezigMetValideren, setBezigMetValideren] = useState(false);
 
   const locatieWrapperRef = useRef<HTMLDivElement>(null);
+  const isSelectingRef = useRef(false); // Voorkomt dat de dropdown direct weer openklapt na selectie
 
   const [maxAfstand, setMaxAfstand] = useState<number>(initialStraal);
   const [datum, setDatum] = useState(searchParams.get('datum') || searchParams.get('period') || '');
@@ -195,8 +196,12 @@ function VoertuigenContent() {
     if (r) setReizigers(Number(r));
   }, [searchParams]);
 
-  // Live suggesties ophalen via Nominatim API met gecontroleerde dropdown
+  // Live suggesties ophalen via Nominatim API met controle tegen dubbel openklappen
   useEffect(() => {
+    if (isSelectingRef.current) {
+      return;
+    }
+
     if (!startLocatie || startLocatie.length < 2) {
       setSugesties([]);
       setShowDropdown(false);
@@ -205,15 +210,18 @@ function VoertuigenContent() {
     }
 
     const timer = setTimeout(async () => {
+      if (isSelectingRef.current) return;
       setBezigMetValideren(true);
       try {
         const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(startLocatie)}&addressdetails=1&limit=5`);
         const data = await response.json();
         
+        if (isSelectingRef.current) return;
+
         if (data && data.length > 0) {
           setLocatieGeldig(true);
           setSugesties(data.map((item: any) => item.display_name));
-          setShowDropdown(true); // Open alleen wanneer er actieve suggesties zijn
+          setShowDropdown(true);
         } else {
           setLocatieGeldig(false);
           setSugesties([]);
@@ -405,7 +413,7 @@ function VoertuigenContent() {
             onSubmit={(e) => e.preventDefault()}
             className="bg-white rounded-3xl shadow-2xl p-4 max-w-6xl text-slate-900 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 items-center relative border border-gray-100"
           >
-            {/* Startlocatie met gecontroleerde, stijlvolle suggestie-dropdown */}
+            {/* Startlocatie met gecontroleerde suggestie-dropdown */}
             <div className="lg:col-span-3 px-3 py-2 lg:border-r border-gray-200 relative" ref={locatieWrapperRef}>
               <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wide flex justify-between">
                 <span>Startlocatie</span>
@@ -416,9 +424,12 @@ function VoertuigenContent() {
                 <input
                   type="text"
                   value={startLocatie}
-                  onChange={(e) => setStartLocatie(e.target.value)}
+                  onChange={(e) => {
+                    isSelectingRef.current = false; // Reset selectie-lock bij typen
+                    setStartLocatie(e.target.value);
+                  }}
                   onFocus={() => {
-                    if (sugesties.length > 0) setShowDropdown(true);
+                    if (sugesties.length > 0 && !isSelectingRef.current) setShowDropdown(true);
                   }}
                   placeholder="Bijv. Venlo of Amsterdam"
                   className={`bg-transparent text-xs sm:text-sm w-full outline-none font-semibold placeholder-gray-400 ${
@@ -427,7 +438,7 @@ function VoertuigenContent() {
                 />
               </div>
 
-              {/* Stijlvolle suggestie-dropdown die automatisch sluit bij selectie of buitenklik */}
+              {/* Stijlvolle suggestie-dropdown */}
               {showDropdown && sugesties.length > 0 && (
                 <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-3xl shadow-2xl border border-gray-100 z-50 max-h-52 overflow-y-auto py-2 px-1 text-xs">
                   <div className="px-3 py-1 text-[9px] font-extrabold uppercase tracking-wider text-gray-400 mb-1">
@@ -438,8 +449,10 @@ function VoertuigenContent() {
                       key={idx}
                       type="button"
                       onClick={() => {
+                        isSelectingRef.current = true; // Blokkeer her-triggeren door state change
                         setStartLocatie(s.split(',')[0]); // Sla hoofdnaam op
                         setShowDropdown(false); // Sluit direct
+                        setSugesties([]);
                         setLocatieGeldig(true);
                       }}
                       className="w-full text-left px-3 py-2 hover:bg-emerald-50 rounded-2xl truncate text-slate-700 font-semibold transition flex items-center space-x-2"
