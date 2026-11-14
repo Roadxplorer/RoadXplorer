@@ -142,7 +142,7 @@ function VoertuigenContent() {
   const [bezigMetValideren, setBezigMetValideren] = useState(false);
 
   const locatieWrapperRef = useRef<HTMLDivElement>(null);
-  const isSelectingRef = useRef(false); // Voorkomt dat de dropdown direct weer openklapt na selectie
+  const isSelectingRef = useRef(false);
 
   const [maxAfstand, setMaxAfstand] = useState<number>(initialStraal);
   const [datum, setDatum] = useState(searchParams.get('datum') || searchParams.get('period') || '');
@@ -196,7 +196,7 @@ function VoertuigenContent() {
     if (r) setReizigers(Number(r));
   }, [searchParams]);
 
-  // Live suggesties ophalen via Nominatim API met controle tegen dubbel openklappen
+  // Live suggesties ophalen via Nominatim API
   useEffect(() => {
     if (isSelectingRef.current) {
       return;
@@ -394,8 +394,8 @@ function VoertuigenContent() {
         .leaflet-container { z-index: 1 !important; }
       `}</style>
 
-      {/* HERO & ZOEKBALK */}
-      <section className="relative overflow-hidden text-white px-4 sm:px-8 py-12 md:py-20">
+      {/* HERO & ZOEKBALK (geen overflow-hidden meer zodat dropdown niet wordt afgekapt) */}
+      <section className="relative text-white px-4 sm:px-8 py-12 md:py-20">
         <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url('/homepage background.webp')` }} />
         <div className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/35 to-transparent" />
 
@@ -411,9 +411,9 @@ function VoertuigenContent() {
 
           <form
             onSubmit={(e) => e.preventDefault()}
-            className="bg-white rounded-3xl shadow-2xl p-4 max-w-6xl text-slate-900 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 items-center relative border border-gray-100"
+            className="bg-white rounded-3xl shadow-2xl p-4 max-w-6xl text-slate-900 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 items-center relative z-30 border border-gray-100"
           >
-            {/* Startlocatie met gecontroleerde suggestie-dropdown */}
+            {/* Startlocatie met verhoogde z-index voor de dropdown */}
             <div className="lg:col-span-3 px-3 py-2 lg:border-r border-gray-200 relative" ref={locatieWrapperRef}>
               <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wide flex justify-between">
                 <span>Startlocatie</span>
@@ -425,7 +425,7 @@ function VoertuigenContent() {
                   type="text"
                   value={startLocatie}
                   onChange={(e) => {
-                    isSelectingRef.current = false; // Reset selectie-lock bij typen
+                    isSelectingRef.current = false;
                     setStartLocatie(e.target.value);
                   }}
                   onFocus={() => {
@@ -438,9 +438,9 @@ function VoertuigenContent() {
                 />
               </div>
 
-              {/* Stijlvolle suggestie-dropdown */}
+              {/* Suggestie-dropdown met z-[100] zodat deze altijd boven andere elementen ligt */}
               {showDropdown && sugesties.length > 0 && (
-                <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-3xl shadow-2xl border border-gray-100 z-50 max-h-52 overflow-y-auto py-2 px-1 text-xs">
+                <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-3xl shadow-2xl border border-gray-100 z-[100] max-h-52 overflow-y-auto py-2 px-1 text-xs">
                   <div className="px-3 py-1 text-[9px] font-extrabold uppercase tracking-wider text-gray-400 mb-1">
                     Gevonden locaties
                   </div>
@@ -449,9 +449,9 @@ function VoertuigenContent() {
                       key={idx}
                       type="button"
                       onClick={() => {
-                        isSelectingRef.current = true; // Blokkeer her-triggeren door state change
-                        setStartLocatie(s.split(',')[0]); // Sla hoofdnaam op
-                        setShowDropdown(false); // Sluit direct
+                        isSelectingRef.current = true;
+                        setStartLocatie(s.split(',')[0]);
+                        setShowDropdown(false);
                         setSugesties([]);
                         setLocatieGeldig(true);
                       }}
