@@ -1,0 +1,264 @@
+"use client";
+
+import { useMemo, useState, type FormEvent } from "react";
+
+type Camper = {
+  id: string;
+  name: string;
+  city: string;
+  sleeps: number;
+  length: string;
+  price: number;
+  tag: string;
+};
+
+const CAMPERS: Camper[] = [
+  {
+    id: "lyseo",
+    name: "Bürstner Lyseo",
+    city: "Amsterdam",
+    sleeps: 4,
+    length: "7,4 m",
+    price: 129,
+    tag: "Gezin",
+  },
+  {
+    id: "california",
+    name: "VW Grand California",
+    city: "Rotterdam",
+    sleeps: 2,
+    length: "6,0 m",
+    price: 149,
+    tag: "Compact",
+  },
+  {
+    id: "twin",
+    name: "Adria Twin Supreme",
+    city: "Utrecht",
+    sleeps: 3,
+    length: "6,4 m",
+    price: 119,
+    tag: "Stel",
+  },
+  {
+    id: "hymer",
+    name: "Hymer B-MC I 600",
+    city: "Groningen",
+    sleeps: 4,
+    length: "7,0 m",
+    price: 159,
+    tag: "Gezin",
+  },
+];
+
+const CITIES = ["Amsterdam", "Rotterdam", "Utrecht", "Groningen"] as const;
+
+type Filters = {
+  city: string;
+  from: string;
+  to: string;
+  sleeps: string;
+};
+
+const EMPTY_FILTERS: Filters = {
+  city: "",
+  from: "",
+  to: "",
+  sleeps: "",
+};
+
+function formatDate(value: string) {
+  if (!value) return "";
+  return new Intl.DateTimeFormat("nl-NL", {
+    day: "numeric",
+    month: "short",
+  }).format(new Date(`${value}T00:00:00`));
+}
+
+export function HomeSearch() {
+  const [draft, setDraft] = useState<Filters>(EMPTY_FILTERS);
+  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [requested, setRequested] = useState(false);
+
+  const results = useMemo(() => {
+    const minSleeps = filters.sleeps ? Number(filters.sleeps) : 0;
+    return CAMPERS.filter((camper) => {
+      if (filters.city && camper.city !== filters.city) return false;
+      if (minSleeps && camper.sleeps < minSleeps) return false;
+      return true;
+    });
+  }, [filters]);
+
+  const selected = results.find((camper) => camper.id === selectedId) ?? null;
+
+  const period =
+    filters.from && filters.to
+      ? `${formatDate(filters.from)} – ${formatDate(filters.to)}`
+      : "Flexibele data";
+
+  function updateDraft(key: keyof Filters, value: string) {
+    setDraft((current) => ({ ...current, [key]: value }));
+  }
+
+  function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFilters(draft);
+    setSelectedId(null);
+    setRequested(false);
+  }
+
+  function choose(id: string) {
+    setSelectedId(id);
+    setRequested(false);
+  }
+
+  return (
+    <>
+      <form
+        onSubmit={search}
+        className="grid gap-3 rounded-2xl bg-white p-3 shadow-[0_18px_50px_rgba(11,39,53,0.16)] sm:grid-cols-[1.2fr_1fr_1fr_0.8fr_auto] sm:items-end"
+      >
+        <label className="flex flex-col gap-1 px-2 py-1 text-xs font-medium text-navy/70">
+          Vertrekplaats
+          <select
+            value={draft.city}
+            onChange={(event) => updateDraft("city", event.target.value)}
+            className="h-10 bg-transparent text-base font-medium text-navy outline-none"
+          >
+            <option value="">Heel Nederland</option>
+            {CITIES.map((city) => (
+              <option key={city} value={city}>
+                {city}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 px-2 py-1 text-xs font-medium text-navy/70">
+          Ophalen
+          <input
+            type="date"
+            value={draft.from}
+            onChange={(event) => updateDraft("from", event.target.value)}
+            className="h-10 bg-transparent text-base font-medium text-navy outline-none"
+          />
+        </label>
+        <label className="flex flex-col gap-1 px-2 py-1 text-xs font-medium text-navy/70">
+          Inleveren
+          <input
+            type="date"
+            value={draft.to}
+            min={draft.from || undefined}
+            onChange={(event) => updateDraft("to", event.target.value)}
+            className="h-10 bg-transparent text-base font-medium text-navy outline-none"
+          />
+        </label>
+        <label className="flex flex-col gap-1 px-2 py-1 text-xs font-medium text-navy/70">
+          Slaapplaatsen
+          <select
+            value={draft.sleeps}
+            onChange={(event) => updateDraft("sleeps", event.target.value)}
+            className="h-10 bg-transparent text-base font-medium text-navy outline-none"
+          >
+            <option value="">Alles</option>
+            <option value="2">2+</option>
+            <option value="3">3+</option>
+            <option value="4">4+</option>
+          </select>
+        </label>
+        <button
+          type="submit"
+          className="h-12 rounded-xl bg-teal px-6 text-sm font-semibold text-sand transition-colors hover:bg-teal/90"
+        >
+          Zoek campers
+        </button>
+      </form>
+
+      <section id="aanbod" className="mt-10">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-2xl font-semibold tracking-tight text-navy">
+              {results.length}{" "}
+              {results.length === 1 ? "camper" : "campers"} beschikbaar
+            </h2>
+            <p className="mt-1 text-sm text-navy/70">
+              {filters.city || "Heel Nederland"} · {period}
+            </p>
+          </div>
+        </div>
+
+        {results.length === 0 ? (
+          <p className="mt-6 rounded-2xl border border-navy/10 bg-white px-5 py-8 text-navy/70">
+            Geen campers voor deze combinatie. Kies een andere stad of minder
+            slaapplaatsen.
+          </p>
+        ) : (
+          <ul className="mt-6 grid gap-4 sm:grid-cols-2">
+            {results.map((camper) => {
+              const active = camper.id === selectedId;
+              return (
+                <li key={camper.id}>
+                  <button
+                    type="button"
+                    onClick={() => choose(camper.id)}
+                    aria-pressed={active}
+                    className={`flex w-full flex-col rounded-2xl border bg-white p-5 text-left transition-colors ${
+                      active
+                        ? "border-teal ring-2 ring-teal/30"
+                        : "border-navy/10 hover:border-teal"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <p className="text-xs font-semibold tracking-wide text-gold uppercase">
+                          {camper.tag}
+                        </p>
+                        <h3 className="mt-1 text-lg font-semibold text-navy">
+                          {camper.name}
+                        </h3>
+                        <p className="mt-1 text-sm text-navy/70">
+                          {camper.city} · {camper.sleeps} slaapplaatsen ·{" "}
+                          {camper.length}
+                        </p>
+                      </div>
+                      <p className="text-right">
+                        <span className="font-heading text-xl font-semibold text-navy">
+                          €{camper.price}
+                        </span>
+                        <span className="block text-xs text-navy/60">
+                          per nacht
+                        </span>
+                      </p>
+                    </div>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {selected ? (
+          <div className="mt-4 flex flex-col gap-4 rounded-2xl bg-navy px-5 py-5 text-sand sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm text-sand/70">Geselecteerd</p>
+              <p className="font-heading text-lg font-semibold">
+                {selected.name} · €{selected.price} / nacht
+              </p>
+              <p className="text-sm text-sand/70">
+                Ophalen in {selected.city}
+                {filters.from && filters.to ? ` · ${period}` : ""}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setRequested(true)}
+              className="h-11 rounded-xl bg-gold px-5 text-sm font-semibold text-navy transition-colors hover:bg-gold/90"
+            >
+              {requested ? "Aanvraag verstuurd" : "Vraag deze camper aan"}
+            </button>
+          </div>
+        ) : null}
+      </section>
+    </>
+  );
+}

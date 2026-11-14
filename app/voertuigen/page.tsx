@@ -1,0 +1,742 @@
+'use client';
+
+import React, { useState, useMemo, useRef, useEffect } from 'react';
+import dynamic from 'next/dynamic';
+import Link from 'next/link';
+import { supabase } from '@/lib/supabase';
+import { openRex } from '../components/Header';
+import {
+  Van,
+  Car,
+  Tent,
+  Heart,
+  Star,
+  MapPin,
+  Calendar,
+  Users,
+  Bed,
+  ChevronDown,
+  ChevronRight,
+  Navigation,
+  Video,
+  Gauge,
+  Wind,
+  Droplet,
+  Bath,
+  Zap,
+  Play,
+  X,
+  Check,
+  RefreshCcw,
+  MessageCircle,
+  ShieldCheck,
+  ArrowRight,
+  SlidersHorizontal,
+  Search,
+} from 'lucide-react';
+
+const InteractiveMap = dynamic(() => import('../mijn-account/InteractiveMap'), {
+  ssr: false,
+  loading: () => (
+    <div className="h-full min-h-[480px] bg-sand flex items-center justify-center text-xs font-semibold text-gray-400">
+      Kaart laden...
+    </div>
+  ),
+});
+
+function KaartVeilig(props: { routePoints: [number, number][]; onStartRoute: () => void }) {
+  const [klaar, setKlaar] = useState(false);
+
+  useEffect(() => {
+    setKlaar(true);
+    return () => setKlaar(false);
+  }, []);
+
+  if (!klaar) {
+    return (
+      <div className="h-full min-h-[480px] bg-sand flex items-center justify-center text-xs font-semibold text-gray-400">
+        Kaart laden...
+      </div>
+    );
+  }
+
+  return <InteractiveMap {...props} />;
+}
+
+type VoertuigType = 'camper' | 'caravan';
+
+interface Voertuig {
+  id: number;
+  title: string;
+  type: VoertuigType;
+  categorie: string;
+  badge: string;
+  badgeColor: string;
+  rating: string;
+  reviews: number;
+  personen: number;
+  slaapplaatsen: number;
+  extra: [string, string];
+  locatie: string;
+  afstandKm: number;
+  prijs: number;
+  transmissie: 'Automaat' | 'Handgeschakeld';
+  brandstof: 'Benzine' | 'Diesel' | 'Elektrisch';
+  huisdieren: boolean;
+  buitenland: boolean;
+  onbeperktKm: boolean;
+  features: string[];
+  foto?: string;
+}
+
+const BESTEMMINGEN = ['Noorwegen', 'Zweden', 'Frankrijk', 'Italië', 'Kroatië'];
+
+const FILTERS_RIJDEN = [
+  { key: 'navigatie', label: 'Navigatie', icon: Navigation },
+  { key: 'achteruitrijcamera', label: 'Camera', icon: Video },
+  { key: 'cruisecontrol', label: 'Cruise', icon: Gauge },
+  { key: 'airco', label: 'Airco', icon: Wind },
+];
+
+const FILTERS_BOORD = [
+  { key: 'airco', label: 'Airco', icon: Wind },
+  { key: 'toilet', label: 'Toilet', icon: Droplet },
+  { key: 'douche', label: 'Douche', icon: Bath },
+  { key: 'zonnepaneel', label: 'Zonne', icon: Zap },
+];
+
+const ROUTE_POINTS: [number, number][] = [
+  [58.1467, 7.9956],
+  [58.9700, 5.7331],
+  [60.3913, 5.3221],
+  [61.1, 6.9],
+  [62.4722, 6.1549],
+  [62.4547, 7.6694],
+];
+
+export default function VoertuigenPage() {
+  const [voertuigen, setVoertuigen] = useState<Voertuig[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Zoeken & Hero state
+  const [startLocatie, setStartLocatie] = useState('Venlo');
+  const [locatieGeldig, setLocatieGeldig] = useState<boolean | null>(true);
+  const [sugesties, setSugesties] = useState<string[]>([]);
+  const [bezigMetValideren, setBezigMetValideren] = useState(false);
+
+  const [maxAfstand, setMaxAfstand] = useState<number>(50);
+  const [datum, setDatum] = useState('14 nov - 22 nov');
+  const [reizigers, setReizigers] = useState(2);
+  const [bestemming, setBestemming] = useState('Noorwegen');
+
+  // Filters state
+  const [sortering, setSortering] = useState<'populair' | 'prijs-laag' | 'prijs-hoog' | 'rating'>('populair');
+  const [selectedType, setSelectedType] = useState<VoertuigType>('camper');
+  const [maxPrice, setMaxPrice] = useState(500);
+  const [categorie, setCategorie] = useState('alle');
+  const [transmissie, setTransmissie] = useState('alle');
+  const [brandstof, setBrandstof] = useState('alle');
+  const [petAllowed, setPetAllowed] = useState(false);
+  const [abroadAllowed, setAbroadAllowed] = useState(false);
+  const [unlimitedKm, setUnlimitedKm] = useState(false);
+  const [activeFeatures, setActiveFeatures] = useState<string[]>([]);
+
+  const [favorites, setFavorites] = useState<number[]>([]);
+  const [showRexPopup, setShowRexPopup] = useState(true);
+
+  const kaartRef = useRef<HTMLDivElement>(null);
+
+  // Gratis locatie validatie via OpenStreetMap Nominatim API
+  useEffect(() => {
+    if (!startLocatie || startLocatie.length < 2) {
+      setSugesties([]);
+      setLocatieGeldig(true);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      setBezigMetValideren(true);
+      try {
+        const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(startLocatie)}&addressdetails=1&limit=5`);
+        const data = await response.json();
+        
+        if (data && data.length > 0) {
+          setLocatieGeldig(true);
+          setSugesties(data.map((item: any) => item.display_name));
+        } else {
+          setLocatieGeldig(false);
+          setSugesties([]);
+        }
+      } catch (err) {
+        console.error('Fout bij valideren locatie:', err);
+        setLocatieGeldig(true); // Bij netwerkfout niet blokkeren
+      } finally {
+        setBezigMetValideren(false);
+      }
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [startLocatie]);
+
+  // Alleen actieve voertuigen ophalen uit Supabase
+  useEffect(() => {
+    async function fetchVoertuigen() {
+      try {
+        setLoading(true);
+        const { data, error } = await supabase
+          .from('voertuigen')
+          .select('*')
+          .eq('status', 'Actief');
+
+        if (error) {
+          console.error('Fout bij ophalen voertuigen:', error.message);
+          setErrorMsg(error.message);
+        } else if (data) {
+          const gemapteVoertuigen = data.map((item: any) => {
+            const featuresList: string[] = [];
+            if (item.navigatie) featuresList.push('navigatie');
+            if (item.achteruitrijcamera) featuresList.push('achteruitrijcamera');
+            if (item.cruisecontrol) featuresList.push('cruisecontrol');
+            if (item.airco) featuresList.push('airco');
+            if (item.toilet) featuresList.push('toilet');
+            if (item.douche) featuresList.push('douche');
+            if (item.zonnepaneel) featuresList.push('zonnepaneel');
+
+            let parsedPrijs = 95;
+            if (item.prijs) {
+              const matches = String(item.prijs).match(/\d+/);
+              if (matches) parsedPrijs = Number(matches[0]);
+            }
+
+            return {
+              id: item.id,
+              title: item.title || 'Naamloos voertuig',
+              type: (item.type?.toLowerCase().includes('caravan') ? 'caravan' : 'camper') as VoertuigType,
+              categorie: item.model || 'Buscamper',
+              badge: item.status || 'Actief',
+              badgeColor: 'bg-emerald-700',
+              rating: item.rating || '4.8',
+              reviews: 42,
+              personen: Number(item.personen) || 4,
+              slaapplaatsen: Number(item.slaapplaatsen) || 4,
+              extra: [
+                item.douche ? 'Douche' : item.toilet ? 'Toilet' : 'Keuken',
+                item.huisdieren_toegestaan ? 'Hond toegestaan' : 'Airco'
+              ] as [string, string],
+              locatie: 'Venlo (8 km)',
+              afstandKm: 8,
+              prijs: parsedPrijs,
+              transmissie: item.transmissie || 'Handgeschakeld',
+              brandstof: item.brandstof || 'Diesel',
+              huisdieren: !!item.huisdieren_toegestaan,
+              buitenland: true,
+              onbeperktKm: false,
+              features: featuresList,
+              foto: item.foto_urls && item.foto_urls.length > 0 ? item.foto_urls[0] : undefined,
+            };
+          });
+
+          setVoertuigen(gemapteVoertuigen);
+        }
+      } catch (err: any) {
+        console.error('Onverwachte fout:', err);
+        setErrorMsg(err.message || 'Onbekende fout');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchVoertuigen();
+  }, []);
+
+  const toggleFeature = (key: string) =>
+    setActiveFeatures((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
+
+  const toggleFavorite = (id: number) =>
+    setFavorites((prev) => (prev.includes(id) ? prev.filter((f) => f !== id) : [...prev, id]));
+
+  const resetFilters = () => {
+    setSortering('populair');
+    setSelectedType('camper');
+    setMaxPrice(500);
+    setCategorie('alle');
+    setTransmissie('alle');
+    setBrandstof('alle');
+    setPetAllowed(false);
+    setAbroadAllowed(false);
+    setUnlimitedKm(false);
+    setActiveFeatures([]);
+    setStartLocatie('');
+    setMaxAfstand(50);
+  };
+
+  const categorieen = useMemo(
+    () => Array.from(new Set(voertuigen.filter((v) => v.type === selectedType).map((v) => v.categorie))),
+    [voertuigen, selectedType]
+  );
+
+  const gefilterd = useMemo(() => {
+    const lijst = voertuigen.filter((v) => {
+      if (v.type !== selectedType) return false;
+      if (v.prijs > maxPrice) return false;
+      if (v.personen < reizigers && reizigers > 4) return false;
+      if (categorie !== 'alle' && v.categorie !== categorie) return false;
+      if (transmissie !== 'alle' && v.transmissie !== transmissie) return false;
+      if (brandstof !== 'alle' && v.brandstof !== brandstof) return false;
+      if (petAllowed && !v.huisdieren) return false;
+      if (abroadAllowed && !v.buitenland) return false;
+      if (unlimitedKm && !v.onbeperktKm) return false;
+      if (v.afstandKm > maxAfstand) return false;
+      if (activeFeatures.length && !activeFeatures.every((f) => v.features?.includes(f))) return false;
+      return true;
+    });
+
+    switch (sortering) {
+      case 'prijs-laag': return [...lijst].sort((a, b) => a.prijs - b.prijs);
+      case 'prijs-hoog': return [...lijst].sort((a, b) => b.prijs - a.prijs);
+      case 'rating': return [...lijst].sort((a, b) => Number(b.rating) - Number(a.rating));
+      default: return [...lijst].sort((a, b) => (b.reviews || 0) - (a.reviews || 0));
+    }
+  }, [voertuigen, selectedType, maxPrice, reizigers, categorie, transmissie, brandstof, petAllowed, abroadAllowed, unlimitedKm, maxAfstand, activeFeatures, sortering]);
+
+  const selectClass =
+    'w-full p-2 rounded-lg border border-gray-200 bg-white text-[11px] font-medium text-slate-800 outline-none focus:border-emerald-700';
+
+  return (
+    <div className="min-h-screen bg-[#f4f6f5] text-slate-900 font-sans">
+      <style jsx global>{`
+        @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+        .font-handwriting { font-family: 'Caveat', cursive; }
+        .font-serif-hero { font-family: 'Playfair Display', serif; }
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        .leaflet-container { z-index: 1 !important; }
+      `}</style>
+
+      {/* HERO & ZOEKBALK */}
+      <section className="relative overflow-hidden text-white px-6 pt-12 pb-24">
+        <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url('/homepage background.webp')` }} />
+        <div className="absolute inset-0 bg-gradient-to-r from-black/55 via-black/25 to-transparent" />
+
+        <div className="absolute top-10 right-10 hidden xl:block rotate-[-6deg] z-10 pointer-events-none">
+          <span className="font-handwriting text-white text-3xl leading-tight drop-shadow block">
+            “Mooie routes <br />Beginnen met <br />grote dromen”
+          </span>
+        </div>
+
+        <div className="max-w-7xl mx-auto relative z-10 space-y-5">
+          <div className="space-y-3 max-w-2xl">
+            <h1 className="font-serif-hero text-4xl md:text-6xl font-bold leading-[1.05] drop-shadow-md">
+              Jouw volgende avontuur <br />begint hier
+            </h1>
+            <p className="text-sm md:text-base font-medium text-gray-100 leading-relaxed drop-shadow">
+              Huur actieve campers en caravans, laat ReX je route plannen en ontdek Europa.
+            </p>
+          </div>
+
+          {/* Zoekbalk met Geocoding validatie */}
+          <form
+            onSubmit={(e) => e.preventDefault()}
+            className="bg-white rounded-2xl shadow-2xl p-2.5 max-w-6xl text-slate-900 grid grid-cols-1 md:grid-cols-12 gap-2 items-center relative"
+          >
+            {/* Startlocatie met Validatie */}
+            <div className="md:col-span-3 flex items-center space-x-2 px-3 py-2 md:border-r border-gray-200 relative">
+              <MapPin className={`w-4 h-4 shrink-0 ${locatieGeldig === false ? 'text-red-500' : 'text-emerald-700'}`} />
+              <div className="w-full relative">
+                <label className="block text-[9px] font-bold text-gray-400 uppercase tracking-wide flex justify-between">
+                  <span>Startlocatie</span>
+                  {bezigMetValideren && <span className="text-[8px] text-amber-600">controleren...</span>}
+                </label>
+                <input
+                  type="text"
+                  value={startLocatie}
+                  onChange={(e) => setStartLocatie(e.target.value)}
+                  placeholder="Bijv. Venlo of Amsterdam"
+                  className={`bg-transparent text-xs w-full outline-none font-semibold text-slate-800 placeholder-gray-400 ${
+                    locatieGeldig === false ? 'text-red-600' : ''
+                  }`}
+                />
+                {/* Suggesties dropdown */}
+                {sugesties.length > 0 && (
+                  <div className="absolute top-full left-0 right-0 bg-white border border-gray-200 rounded-xl shadow-xl mt-1 z-50 max-h-40 overflow-y-auto text-[11px]">
+                    {sugesties.map((s, idx) => (
+                      <div
+                        key={idx}
+                        onClick={() => {
+                          setStartLocatie(s.split(',')[0]); // Pak korte naam
+                          setSugesties([]);
+                          setLocatieGeldig(true);
+                        }}
+                        className="p-2 hover:bg-emerald-50 cursor-pointer truncate text-slate-700"
+                      >
+                        📍 {s}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Max Afstand in km */}
+            <div className="md:col-span-3 flex items-center space-x-2 px-3 py-2 md:border-r border-gray-200">
+              <SlidersHorizontal className="w-4 h-4 text-emerald-700 shrink-0" />
+              <div className="w-full">
+                <label className="block text-[9px] font-bold text-gray-400 uppercase tracking-wide">
+                  Max afstand: <span className="text-emerald-700">{maxAfstand} km</span>
+                </label>
+                <input
+                  type="range"
+                  min={5}
+                  max={200}
+                  step={5}
+                  value={maxAfstand}
+                  onChange={(e) => setMaxAfstand(Number(e.target.value))}
+                  className="w-full accent-emerald-700 cursor-pointer mt-1"
+                />
+              </div>
+            </div>
+
+            {/* Kalender */}
+            <div className="md:col-span-2 flex items-center space-x-2 px-3 py-2 md:border-r border-gray-200">
+              <Calendar className="w-4 h-4 text-emerald-700 shrink-0" />
+              <div className="w-full">
+                <label className="block text-[9px] font-bold text-gray-400 uppercase tracking-wide">Wanneer</label>
+                <input
+                  type="text"
+                  value={datum}
+                  onChange={(e) => setDatum(e.target.value)}
+                  placeholder="Datums"
+                  className="bg-transparent text-xs w-full outline-none font-semibold text-slate-800 placeholder-gray-400"
+                />
+              </div>
+            </div>
+
+            {/* Reizigers */}
+            <div className="md:col-span-2 flex items-center space-x-2 px-3 py-2">
+              <Users className="w-4 h-4 text-emerald-700 shrink-0" />
+              <div className="w-full">
+                <label className="block text-[9px] font-bold text-gray-400 uppercase tracking-wide">Reizigers</label>
+                <select
+                  value={reizigers}
+                  onChange={(e) => setReizigers(Number(e.target.value))}
+                  className="bg-transparent text-xs w-full outline-none font-semibold text-slate-800 cursor-pointer"
+                >
+                  {[1, 2, 3, 4, 5, 6].map((n) => (
+                    <option key={n} value={n}>{n} {n === 1 ? 'reiziger' : 'reizigers'}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Zoekknop */}
+            <div className="md:col-span-2">
+              <button
+                type="submit"
+                className="w-full bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold py-3 px-3 rounded-xl shadow transition text-xs flex items-center justify-center space-x-1.5"
+              >
+                <span>Zoek</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </form>
+
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            <span className="font-semibold text-gray-100 mr-1">Populaire bestemmingen:</span>
+            {BESTEMMINGEN.map((b) => (
+              <button
+                key={b}
+                onClick={() => setBestemming(b)}
+                className={`px-3 py-1 rounded-full border font-semibold transition ${
+                  bestemming === b
+                    ? 'bg-white text-slate-900 border-white'
+                    : 'bg-white/15 backdrop-blur-sm text-white border-white/40 hover:bg-white/25'
+                }`}
+              >
+                {b}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* HOOFDINHOUD */}
+      <section className="max-w-[1400px] mx-auto px-4 -mt-14 relative z-20">
+        <div className="grid grid-cols-1 lg:grid-cols-[250px_minmax(0,1fr)] xl:grid-cols-[250px_minmax(0,1fr)_400px] gap-5 items-start">
+
+          {/* ALLE FILTERS IN DE ZIJBALK */}
+          <aside className="bg-white rounded-2xl border border-gray-200 shadow-md p-4 space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+              <span className="font-extrabold text-sm text-slate-900 flex items-center gap-1.5">
+                <SlidersHorizontal className="w-4 h-4 text-emerald-700" /> Filters
+              </span>
+              <button onClick={resetFilters} className="text-emerald-700 hover:underline text-[11px] font-semibold">Wissen</button>
+            </div>
+
+            <div className="space-y-1">
+              <label className="font-bold text-slate-700">Sorteer op</label>
+              <select value={sortering} onChange={(e) => setSortering(e.target.value as any)} className={selectClass}>
+                <option value="populair">Populariteit</option>
+                <option value="prijs-laag">Prijs: laag naar hoog</option>
+                <option value="prijs-hoog">Prijs: hoog naar laag</option>
+                <option value="rating">Beoordeling</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="font-bold text-slate-700">Voertuig</label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => { setSelectedType('camper'); setCategorie('alle'); }}
+                  className={`py-2 rounded-lg border flex items-center justify-center gap-1 font-semibold transition ${selectedType === 'camper' ? 'bg-emerald-50 border-emerald-700 text-emerald-800' : 'bg-white border-gray-200 text-slate-700'}`}
+                >
+                  <Van className="w-3.5 h-3.5" /><span>Camper</span>
+                </button>
+                <button
+                  onClick={() => { setSelectedType('caravan'); setCategorie('alle'); }}
+                  className={`py-2 rounded-lg border flex items-center justify-center gap-1 font-semibold transition ${selectedType === 'caravan' ? 'bg-emerald-50 border-emerald-700 text-emerald-800' : 'bg-white border-gray-200 text-slate-700'}`}
+                >
+                  <Car className="w-3.5 h-3.5" /><span>Caravan</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex justify-between font-bold text-slate-700">
+                <span>Dagprijs</span>
+                <span className="text-emerald-700">tot €{maxPrice}</span>
+              </div>
+              <input
+                type="range" min={25} max={500} value={maxPrice}
+                onChange={(e) => setMaxPrice(Number(e.target.value))}
+                className="w-full accent-emerald-700 cursor-pointer"
+              />
+              <div className="flex justify-between text-[10px] text-gray-500"><span>€25</span><span>€500</span></div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="font-bold text-slate-700">Voertuig type</label>
+              <select value={categorie} onChange={(e) => setCategorie(e.target.value)} className={selectClass}>
+                <option value="alle">Alle types</option>
+                {categorieen.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="font-bold text-slate-700">Transmissie</label>
+              <select value={transmissie} onChange={(e) => setTransmissie(e.target.value)} className={selectClass}>
+                <option value="alle">Alle</option>
+                <option value="Automaat">Automaat</option>
+                <option value="Handgeschakeld">Handgeschakeld</option>
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="font-bold text-slate-700">Brandstof</label>
+              <select value={brandstof} onChange={(e) => setBrandstof(e.target.value)} className={selectClass}>
+                <option value="alle">Alle</option>
+                <option value="Benzine">Benzine</option>
+                <option value="Diesel">Diesel</option>
+                <option value="Elektrisch">Elektrisch</option>
+              </select>
+            </div>
+
+            <div className="space-y-2 border-t border-gray-100 pt-3">
+              <label className="font-bold text-slate-700 block">Huisregels</label>
+              {[
+                { label: 'Huisdieren toegestaan', value: petAllowed, set: setPetAllowed },
+                { label: 'Buitenland toegestaan', value: abroadAllowed, set: setAbroadAllowed },
+                { label: 'Onbeperkte kilometers', value: unlimitedKm, set: setUnlimitedKm },
+              ].map((r) => (
+                <label key={r.label} className="flex items-center space-x-2 cursor-pointer text-slate-800 font-medium">
+                  <input
+                    type="checkbox" checked={r.value}
+                    onChange={(e) => r.set(e.target.checked)}
+                    className="w-4 h-4 rounded border-gray-300 accent-emerald-700"
+                  />
+                  <span>{r.label}</span>
+                </label>
+              ))}
+            </div>
+
+            {/* Rijden filters */}
+            <div className="space-y-2 border-t border-gray-100 pt-3">
+              <label className="font-bold text-slate-700 block">Tijdens het rijden</label>
+              <div className="grid grid-cols-2 gap-2">
+                {FILTERS_RIJDEN.map(({ key, label, icon: Icon }) => (
+                  <button
+                    key={'rijden-' + key} onClick={() => toggleFeature(key)} title={label}
+                    className={`flex items-center gap-2 p-2 rounded-lg border text-[10px] font-semibold transition ${activeFeatures.includes(key) ? 'bg-emerald-50 border-emerald-700 text-emerald-800' : 'bg-white border-gray-200 text-slate-600 hover:border-gray-300'}`}
+                  >
+                    <Icon className="w-3.5 h-3.5 text-emerald-700 shrink-0" /><span className="truncate">{label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Boord filters */}
+            <div className="space-y-2 border-t border-gray-100 pt-3">
+              <label className="font-bold text-slate-700 block">Aan boord</label>
+              <div className="grid grid-cols-2 gap-2">
+                {FILTERS_BOORD.map(({ key, label, icon: Icon }) => (
+                  <button
+                    key={'boord-' + key} onClick={() => toggleFeature(key)} title={label}
+                    className={`flex items-center gap-2 p-2 rounded-lg border text-[10px] font-semibold transition ${activeFeatures.includes(key) ? 'bg-emerald-50 border-emerald-700 text-emerald-800' : 'bg-white border-gray-200 text-slate-600 hover:border-gray-300'}`}
+                  >
+                    <Icon className="w-3.5 h-3.5 text-emerald-700 shrink-0" /><span className="truncate">{label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </aside>
+
+          {/* MIDDEN: ReX banner + actieve voertuigen */}
+          <div className="space-y-4 min-w-0">
+            <div className="bg-gradient-to-r from-sky-50 to-white rounded-2xl border border-sky-100 shadow-sm p-3 flex items-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-teal flex items-center justify-center text-2xl shrink-0 shadow">🤖</div>
+              <div className="flex-1 min-w-0 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="bg-white border border-gray-200 text-[10px] font-bold px-2 py-0.5 rounded-md">ReX AI</span>
+                  <span className="font-semibold text-slate-800">Alleen actieve voertuigen worden getoond. Waar gaat jouw reis naartoe?</span>
+                </div>
+              </div>
+              <button onClick={openRex} className="p-2 rounded-full hover:bg-white transition shrink-0" title="Open ReX">
+                <ChevronRight className="w-5 h-5 text-slate-600" />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between">
+              <h2 className="font-extrabold text-sm text-slate-900">
+                {loading ? 'Actieve voertuigen laden...' : `${gefilterd.length} actieve voertuigen gevonden`}
+              </h2>
+              <div className="flex items-center gap-3 text-[11px]">
+                <div className="flex bg-white border border-gray-200 rounded-lg overflow-hidden text-[11px] font-bold">
+                  <button className="px-3 py-1.5 bg-emerald-800 text-white">Lijst</button>
+                  <button
+                    onClick={() => kaartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+                    className="px-3 py-1.5 text-slate-700 hover:bg-gray-50"
+                  >
+                    Kaart
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* LAADSTAAT & RESULTATEN */}
+            {loading ? (
+              <div className="bg-white rounded-2xl border border-gray-200 p-16 text-center text-sm text-gray-500 shadow-sm">
+                <div className="animate-spin w-8 h-8 border-4 border-emerald-700 border-t-transparent rounded-full mx-auto mb-3"></div>
+                Actieve voertuigen ophalen uit database...
+              </div>
+            ) : errorMsg ? (
+              <div className="bg-red-50 rounded-2xl border border-red-200 p-8 text-center text-sm text-red-700 shadow-sm">
+                <p className="font-bold">Fout bij het laden:</p>
+                <p className="text-xs mt-1">{errorMsg}</p>
+              </div>
+            ) : gefilterd.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-gray-200 p-10 text-center text-sm text-gray-500">
+                Geen actieve voertuigen gevonden binnen {maxAfstand} km van {startLocatie || 'deze locatie'}.
+                <button onClick={resetFilters} className="block mx-auto mt-3 text-emerald-700 font-bold hover:underline text-xs">
+                  Filters wissen
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-4">
+                {gefilterd.map((v) => (
+                  <article key={v.id} className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm hover:shadow-lg transition flex flex-col">
+                    <div className="relative h-36 bg-gradient-to-br from-slate-100 to-slate-200 overflow-hidden">
+                      {v.foto ? (
+                        <img src={v.foto} alt={v.title} className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-slate-400">
+                          {v.type === 'camper' ? <Van className="w-14 h-14" /> : <Car className="w-14 h-14" />}
+                        </div>
+                      )}
+                      <span className="absolute top-2.5 left-2.5 text-[10px] font-bold text-white px-2.5 py-1 rounded-full shadow bg-emerald-700">
+                        {v.badge}
+                      </span>
+                      <button
+                        onClick={() => toggleFavorite(v.id)}
+                        className="absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-white/90 flex items-center justify-center shadow hover:scale-105 transition"
+                        title="Favoriet"
+                      >
+                        <Heart className={`w-3.5 h-3.5 ${favorites.includes(v.id) ? 'fill-red-500 text-red-500' : 'text-slate-700'}`} />
+                      </button>
+                    </div>
+
+                    <div className="p-3 flex-1 space-y-2">
+                      <div>
+                        <h3 className="font-bold text-[13px] text-slate-900 leading-tight">{v.title}</h3>
+                        <div className="flex items-center gap-1 text-[11px] mt-0.5">
+                          <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                          <span className="font-bold text-slate-900">{v.rating}</span>
+                          <span className="text-gray-500">({v.reviews} reviews)</span>
+                        </div>
+                      </div>
+
+                      <ul className="grid grid-cols-2 gap-x-2 gap-y-1.5 text-[10.5px] text-slate-600">
+                        <li className="flex items-center gap-1.5"><Users className="w-3 h-3 text-slate-400 shrink-0" />{v.personen} personen</li>
+                        <li className="flex items-center gap-1.5"><Bed className="w-3 h-3 text-slate-400 shrink-0" />{v.slaapplaatsen} slaapplaatsen</li>
+                        {v.extra && v.extra[0] && <li className="flex items-center gap-1.5"><Check className="w-3 h-3 text-emerald-700 shrink-0" />{v.extra[0]}</li>}
+                        {v.extra && v.extra[1] && <li className="flex items-center gap-1.5"><Check className="w-3 h-3 text-emerald-700 shrink-0" />{v.extra[1]}</li>}
+                      </ul>
+
+                      <p className="flex items-center gap-1.5 text-[10.5px] text-slate-600">
+                        <MapPin className="w-3 h-3 text-emerald-700 shrink-0" />{v.locatie} ({v.afstandKm} km)
+                      </p>
+                    </div>
+
+                    <div className="px-3 pb-3 pt-2 flex items-center justify-between border-t border-gray-100">
+                      <div>
+                        <span className="text-lg font-black text-slate-900">€{v.prijs}</span>
+                        <span className="text-[10px] text-gray-500">/dag</span>
+                      </div>
+                      <Link
+                        href={`/voertuigen/${v.id}`}
+                        className="bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold text-[11px] px-3.5 py-2 rounded-lg transition shadow-sm"
+                      >
+                        Bekijk &amp; selecteer
+                      </Link>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* RECHTS: Kaart */}
+          <div
+            ref={kaartRef}
+            className="relative rounded-2xl overflow-hidden border border-gray-200 shadow-md bg-white h-[560px] lg:h-[720px] lg:col-span-2 xl:col-span-1 xl:sticky xl:top-24"
+          >
+            <div className="absolute inset-0 [&_.leaflet-container]:!h-full">
+              <KaartVeilig routePoints={ROUTE_POINTS} onStartRoute={() => alert('Navigatie gestart!')} />
+            </div>
+
+            {showRexPopup && (
+              <div className="absolute top-3 right-3 w-60 bg-white/95 backdrop-blur rounded-2xl shadow-xl border border-gray-100 p-3.5 space-y-2.5 z-[500] text-xs">
+                <button onClick={() => setShowRexPopup(false)} className="absolute top-2 right-2 text-gray-400 hover:text-slate-800">
+                  <X className="w-3.5 h-3.5" />
+                </button>
+                <div className="flex items-center gap-2">
+                  <div className="w-9 h-9 rounded-full bg-teal flex items-center justify-center text-lg shadow">🤖</div>
+                  <div>
+                    <p className="font-extrabold text-slate-900 text-[13px]">Hoi, ik ben ReX!</p>
+                    <p className="text-[10px] text-gray-500 leading-tight">Alleen actieve voertuigen worden getoond op de kaart.</p>
+                  </div>
+                </div>
+                <button
+                  onClick={openRex}
+                  className="w-full bg-emerald-800 hover:bg-emerald-900 text-white font-bold py-2 rounded-xl transition text-[11px] flex items-center justify-center gap-1.5"
+                >
+                  <span>Vraag ReX om hulp</span><ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="h-10" />
+      </section>
+    </div>
+  );
+}
