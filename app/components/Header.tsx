@@ -54,7 +54,7 @@ function HeaderContent() {
     return () => subscription.unsubscribe();
   }, []);
 
-  // Sluit mobiel menu bij route wijziging
+  // Sluit menu bij route wijziging
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [pathname]);
@@ -187,7 +187,7 @@ function HeaderContent() {
             </div>
           </Link>
 
-          {/* Desktop Navigatiemenu */}
+          {/* Desktop Navigatiemenu (Alleen zichtbaar op PC / grote schermen >= 1024px) */}
           <nav className="hidden lg:flex items-center space-x-3 xl:space-x-5 text-xs xl:text-sm font-medium whitespace-nowrap shrink-0">
             <Link href="/" className={navClass('/')}>Home</Link>
             <Link href="/voertuigen" className={navClass('/voertuigen')}>Voertuigen</Link>
@@ -200,9 +200,9 @@ function HeaderContent() {
             <Link href="/#over-ons" className="text-gray-600 hover:text-navy transition pb-1">Over ons</Link>
           </nav>
 
-          {/* Actieknoppen rechts (Desktop & Tablet) */}
-          <div className="hidden sm:flex items-center space-x-2 text-sm whitespace-nowrap shrink-0">
-            <div className="hidden md:flex items-center space-x-2 text-navy text-base pr-2 border-r border-gray-200">
+          {/* Actieknoppen rechts (Alleen zichtbaar op PC >= 1024px) */}
+          <div className="hidden lg:flex items-center space-x-2 text-sm whitespace-nowrap shrink-0">
+            <div className="flex items-center space-x-2 text-navy text-base pr-2 border-r border-gray-200">
               <button title="Zoeken" className="hover:text-gold transition"><Search className="w-4 h-4" /></button>
               <button
                 title="Favorieten"
@@ -228,7 +228,7 @@ function HeaderContent() {
                   title="Uitloggen"
                 >
                   <LogOut className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Uitloggen</span>
+                  <span>Uitloggen</span>
                 </button>
               </div>
             ) : (
@@ -242,7 +242,7 @@ function HeaderContent() {
                 </button>
                 <button
                   onClick={() => openAuthModal('signup')}
-                  className="hidden sm:flex items-center px-3.5 py-2 rounded-full bg-navy text-white text-xs font-semibold hover:bg-navy/90 transition shadow-sm"
+                  className="flex items-center px-3.5 py-2 rounded-full bg-navy text-white text-xs font-semibold hover:bg-navy/90 transition shadow-sm"
                 >
                   <span>Registreren</span>
                 </button>
@@ -257,14 +257,14 @@ function HeaderContent() {
               <span>&rarr;</span>
             </button>
 
-            <span className="text-xs font-bold bg-gray-100 px-2 py-1.5 rounded text-navy hidden sm:flex items-center space-x-1">
+            <span className="text-xs font-bold bg-gray-100 px-2 py-1.5 rounded text-navy flex items-center space-x-1">
               <span>🇳🇱</span>
               <span>NL</span>
             </span>
           </div>
 
-          {/* Hamburger knop voor mobiel */}
-          <div className="flex items-center space-x-2 sm:hidden">
+          {/* Hamburger knop voor Mobiel & Tablet (Zichtbaar op schermen kleiner dan 1024px) */}
+          <div className="flex items-center space-x-2 lg:hidden">
             <button
               onClick={() => setShowAiModal(true)}
               className="px-3 py-1.5 rounded-full bg-gold text-navy text-xs font-bold shadow-sm"
@@ -282,7 +282,7 @@ function HeaderContent() {
 
         </div>
 
-        {/* Mobiel Uitschuifmenu */}
+        {/* Mobiel & Tablet Uitschuifmenu */}
         {mobileMenuOpen && (
           <div className="lg:hidden bg-white border-t border-gray-100 px-6 py-6 space-y-5 shadow-xl animate-in slide-in-from-top duration-200">
             <nav className="flex flex-col space-y-3 font-semibold text-sm text-navy">
