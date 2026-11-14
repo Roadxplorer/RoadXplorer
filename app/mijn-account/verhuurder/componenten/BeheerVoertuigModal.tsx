@@ -1,4 +1,22 @@
-function BeheerVoertuigModal({ isOpen, onClose, voertuig, currentUser, onVoertuigUpdated }: any) {
+import React, { useState, useEffect } from 'react';
+import { supabase } from '@/lib/supabase';
+import { X, Wrench, Upload, ChevronLeft, ChevronRight } from 'lucide-react';
+
+const VOORZIENINGEN_GROEPEN = [
+  { key: 'huisdieren_toegestaan', label: 'Huisdieren toegestaan' },
+  { key: 'keuken', label: 'Keuken' },
+  { key: 'douche', label: 'Douche' },
+  { key: 'toilet', label: 'Toilet' },
+  { key: 'airco', label: 'Airco' },
+  { key: 'zonnepaneel', label: 'Zonnepaneel' },
+  { key: 'verwarming', label: 'Verwarming' },
+  { key: 'koelkast', label: 'Koelkast' },
+  { key: 'navigatie', label: 'Navigatie' },
+  { key: 'achteruitrijcamera', label: 'Achteruitrijcamera' },
+  { key: 'cruisecontrol', label: 'Cruise Control' },
+];
+
+export default function BeheerVoertuigModal({ isOpen, onClose, voertuig, currentUser, onVoertuigUpdated }: any) {
     const [activeTab, setActiveTab] = useState<'algemeen' | 'fotos' | 'kalender' | 'voorzieningen'>('algemeen');
     const [loading, setLoading] = useState(false);
     const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
@@ -111,10 +129,7 @@ function BeheerVoertuigModal({ isOpen, onClose, voertuig, currentUser, onVoertui
   
     const maandenLijst = getMaandenVoorJaar(selectedYear);
   
-    // Volledige interval selectie logica (alles daartussen wordt rood)
     const handleDagClick = (dagDatum: string) => {
-      const currentIndex = formData.geblokkeerde_datums.indexOf(dagDatum);
-      
       if (!rangeStart) {
         setRangeStart(dagDatum);
       } else {
@@ -140,9 +155,9 @@ function BeheerVoertuigModal({ isOpen, onClose, voertuig, currentUser, onVoertui
     const handleNieuweFotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
       if (e.target.files) {
         const filesArray = Array.from(e.target.files);
-        setNieuweBestanden(prev => [...prev, ...filesArray]);
-        const previews = filesArray.map(f => URL.createObjectURL(f));
-        setFotoUrls(prev => [...prev, ...previews]);
+        setNieuweBestanden((prev: File[]) => [...prev, ...filesArray]);
+        const previews = filesArray.map((f: File) => URL.createObjectURL(f));
+        setFotoUrls((prev: string[]) => [...prev, ...previews]);
       }
     };
   
@@ -152,7 +167,7 @@ function BeheerVoertuigModal({ isOpen, onClose, voertuig, currentUser, onVoertui
       setLoading(true);
   
       try {
-        let finalFotoUrls = [...fotoUrls.filter(url => url.startsWith('http') || url.startsWith('/'))];
+        let finalFotoUrls = [...fotoUrls.filter((url: string) => url.startsWith('http') || url.startsWith('/'))];
         
         for (const file of nieuweBestanden) {
           const fileExt = file.name.split('.').pop();
@@ -318,14 +333,13 @@ function BeheerVoertuigModal({ isOpen, onClose, voertuig, currentUser, onVoertui
                   <Upload className="w-8 h-8 text-teal mx-auto mb-2" />
                   <span className="font-bold text-navy text-xs">Klik of sleep extra foto's hierheen om toe te voegen</span>
                 </div>
-                {/* Opgeloste foto weergave grid */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mt-4">
                   {fotoUrls.map((url, idx) => (
                     <div key={idx} className="relative h-32 rounded-2xl overflow-hidden border border-gray-200 shadow-sm bg-gray-100 group">
                       <img src={url} alt={`voertuig-${idx}`} className="w-full h-full object-cover" />
                       <button 
                         type="button" 
-                        onClick={() => setFotoUrls(fotoUrls.filter((_, i) => i !== idx))} 
+                        onClick={() => setFotoUrls(fotoUrls.filter((_, i: number) => i !== idx))} 
                         className="absolute top-2 right-2 bg-red-600 text-white rounded-full p-1.5 cursor-pointer shadow-md hover:bg-red-700 transition"
                         title="Foto verwijderen"
                       >
@@ -349,11 +363,11 @@ function BeheerVoertuigModal({ isOpen, onClose, voertuig, currentUser, onVoertui
                     </p>
                   </div>
                   <div className="flex items-center space-x-3 bg-sand/60 px-4 py-2 rounded-2xl border border-gray-200">
-                    <button type="button" onClick={() => setSelectedYear(prev => prev - 1)} className="p-1 rounded-xl bg-white text-navy hover:bg-teal hover:text-white transition cursor-pointer shadow-sm">
+                    <button type="button" onClick={() => setSelectedYear((prev: number) => prev - 1)} className="p-1 rounded-xl bg-white text-navy hover:bg-teal hover:text-white transition cursor-pointer shadow-sm">
                       <ChevronLeft className="w-4 h-4" />
                     </button>
                     <span className="font-black text-navy text-sm w-16 text-center">{selectedYear}</span>
-                    <button type="button" onClick={() => setSelectedYear(prev => prev + 1)} className="p-1 rounded-xl bg-white text-navy hover:bg-teal hover:text-white transition cursor-pointer shadow-sm">
+                    <button type="button" onClick={() => setSelectedYear((prev: number) => prev + 1)} className="p-1 rounded-xl bg-white text-navy hover:bg-teal hover:text-white transition cursor-pointer shadow-sm">
                       <ChevronRight className="w-4 h-4" />
                     </button>
                   </div>
@@ -397,10 +411,9 @@ function BeheerVoertuigModal({ isOpen, onClose, voertuig, currentUser, onVoertui
                               type="button"
                               onClick={() => {
                                 if (isGeblokkeerd && !rangeStart) {
-                                  // Direct vrijgeven als je op een rode dag klikt zonder actieve range
                                   setFormData({
                                     ...formData,
-                                    geblokkeerde_datums: formData.geblokkeerde_datums.filter(d => d !== dagStr)
+                                    geblokkeerde_datums: formData.geblokkeerde_datums.filter((d: string) => d !== dagStr)
                                   });
                                 } else {
                                   handleDagClick(dagStr);
@@ -451,4 +464,4 @@ function BeheerVoertuigModal({ isOpen, onClose, voertuig, currentUser, onVoertui
         </div>
       </div>
     );
-  }
+}
