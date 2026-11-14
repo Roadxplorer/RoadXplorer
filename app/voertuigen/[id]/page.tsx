@@ -14,13 +14,13 @@ import {
   Check,
 } from 'lucide-react';
 
-// Geïmporteerde componenten met de juiste paden vanuit de components map
-import Navbar from './components/navbar/page';
-import BookingWidget from './components/bookingwidget/page';
-import VehicleSpecs from './components/vehiclespecs/page';
-import PopularRoutes from './components/popularroutes/page';
-import SimilarVehicles from './components/similarvehicles/page';
-import KaartVeilig from './components/kaartveilig/page';
+// Geïmporteerde componenten aangepast naar de platte bestandsstructuur
+import Navbar from './components/navbar';
+import BookingWidget from './components/bookingwidget';
+import VehicleSpecs from './components/vehiclespecs';
+import PopularRoutes from './components/popularroutes';
+import SimilarVehicles from './components/similarvehicles';
+import KaartVeilig from './components/kaartveilig';
 
 function VoertuigDetailContent() {
   const params = useParams();
