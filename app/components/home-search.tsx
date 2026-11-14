@@ -26,7 +26,6 @@ export function HomeSearch() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'campers' | 'caravans' | 'campings' | 'uitrusting'>('campers');
   
-  // Startlocatie & live validatie
   const [destination, setDestination] = useState('');
   const [locatieGeldig, setLocatieGeldig] = useState<boolean | null>(null);
   const [bezigMetValideren, setBezigMetValideren] = useState(false);
@@ -42,7 +41,9 @@ export function HomeSearch() {
   const dateRef = useRef<HTMLDivElement>(null);
   const travelerRef = useRef<HTMLDivElement>(null);
 
-  // Gratis locatie validatie via OpenStreetMap Nominatim API
+  // Verkrijg de huidige datum in YYYY-MM-DD formaat om data in het verleden te blokkeren
+  const todayString = new Date().toISOString().split('T')[0];
+
   useEffect(() => {
     if (!destination || destination.length < 2) {
       setLocatieGeldig(null);
@@ -63,7 +64,7 @@ export function HomeSearch() {
         }
       } catch (err) {
         console.error('Fout bij valideren locatie:', err);
-        setLocatieGeldig(true); // Niet blokkeren bij netwerkfout
+        setLocatieGeldig(true);
       } finally {
         setBezigMetValideren(false);
       }
@@ -105,6 +106,7 @@ export function HomeSearch() {
       if (destination) {
         params.set('locatie', destination);
       }
+      // Stuur de exacte straal mee naar de voertuigenpagina
       params.set('straal', String(maxAfstand));
 
       if (fromDate) {
@@ -132,7 +134,6 @@ export function HomeSearch() {
 
   return (
     <div>
-      {/* Categorie Tabs bovenaan */}
       <div className="flex space-x-1 pl-2 overflow-x-auto pb-1">
         {[
           { id: 'campers', label: 'Campers', icon: Van },
@@ -159,11 +160,9 @@ export function HomeSearch() {
         })}
       </div>
 
-      {/* Zoekbalk container */}
       <div className="bg-white rounded-b-3xl rounded-tr-3xl shadow-xl p-3 border border-gray-100">
         <form onSubmit={handleSearch} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
           
-          {/* 1. Startlocatie (Vrij tekstveld met Nominatim validatie) */}
           <div className="md:col-span-3 px-4 py-2 md:border-r border-gray-200 relative">
             <label className="block text-[10px] uppercase font-bold text-gray-400 mb-0.5 flex justify-between">
               <span>Startlocatie</span>
@@ -185,7 +184,6 @@ export function HomeSearch() {
             </div>
           </div>
 
-          {/* 2. Max Straal */}
           <div className="md:col-span-3 px-4 py-2 md:border-r border-gray-200">
             <div className="flex items-center space-x-2">
               <SlidersHorizontal className="w-4 h-4 text-emerald-700 shrink-0" />
@@ -206,7 +204,6 @@ export function HomeSearch() {
             </div>
           </div>
 
-          {/* 3. Wanneer */}
           <div 
             className="md:col-span-2 relative px-4 py-2 md:border-r border-gray-200 cursor-pointer hover:bg-gray-50 rounded-lg" 
             ref={dateRef}
@@ -243,6 +240,7 @@ export function HomeSearch() {
                       <input 
                         type="date"
                         value={fromDate}
+                        min={todayString} // Voorkom datums in het verleden
                         onChange={(e) => setFromDate(e.target.value)}
                         className="w-full bg-transparent text-xs font-semibold text-navy outline-none cursor-pointer"
                       />
@@ -255,7 +253,7 @@ export function HomeSearch() {
                       <input 
                         type="date"
                         value={toDate}
-                        min={fromDate || undefined}
+                        min={fromDate || todayString} // Voorkom inleveren vóór ophaaldatum of in het verleden
                         onChange={(e) => setToDate(e.target.value)}
                         className="w-full bg-transparent text-xs font-semibold text-navy outline-none cursor-pointer"
                       />
@@ -286,7 +284,6 @@ export function HomeSearch() {
             )}
           </div>
 
-          {/* 4. Reizigers */}
           <div 
             className="md:col-span-2 relative px-4 py-2 cursor-pointer hover:bg-gray-50 rounded-lg" 
             ref={travelerRef}
@@ -323,7 +320,6 @@ export function HomeSearch() {
             )}
           </div>
 
-          {/* 5. Zoeken Knop */}
           <div className="md:col-span-2">
             <button 
               type="submit" 

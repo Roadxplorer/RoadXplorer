@@ -132,12 +132,15 @@ function VoertuigenContent() {
   const paramType = searchParams.get('type');
   const initialType: VoertuigType = paramType === 'caravan' ? 'caravan' : 'camper';
 
+  const paramStraal = searchParams.get('straal');
+  const initialStraal = paramStraal ? Number(paramStraal) : 100;
+
   const [startLocatie, setStartLocatie] = useState(searchParams.get('locatie') || searchParams.get('destination') || '');
   const [locatieGeldig, setLocatieGeldig] = useState<boolean | null>(true);
   const [sugesties, setSugesties] = useState<string[]>([]);
   const [bezigMetValideren, setBezigMetValideren] = useState(false);
 
-  const [maxAfstand, setMaxAfstand] = useState<number>(100);
+  const [maxAfstand, setMaxAfstand] = useState<number>(initialStraal);
   const [datum, setDatum] = useState(searchParams.get('datum') || searchParams.get('period') || '');
   const [reizigers, setReizigers] = useState<number | ''>(searchParams.get('reizigers') ? Number(searchParams.get('reizigers')) : '');
   const [bestemming, setBestemming] = useState('');
@@ -158,6 +161,25 @@ function VoertuigenContent() {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const kaartRef = useRef<HTMLDivElement>(null);
+
+  // Synchroniseer parameters direct als ze wijzigen via URL
+  useEffect(() => {
+    const typeP = searchParams.get('type');
+    if (typeP === 'caravan' || typeP === 'camper') {
+      setSelectedType(typeP);
+    }
+    const loc = searchParams.get('locatie');
+    if (loc) setStartLocatie(loc);
+
+    const straalP = searchParams.get('straal');
+    if (straalP) setMaxAfstand(Number(straalP));
+
+    const d = searchParams.get('datum');
+    if (d) setDatum(d);
+
+    const r = searchParams.get('reizigers');
+    if (r) setReizigers(Number(r));
+  }, [searchParams]);
 
   useEffect(() => {
     if (!startLocatie || startLocatie.length < 2) {
