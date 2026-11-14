@@ -15,8 +15,7 @@ import {
   Check,
 } from 'lucide-react';
 
-// Geïmporteerde componenten
-import Navbar from './components/navbar';
+// Geïmporteerde componenten (Navbar verwijderd om dubbele header te voorkomen)
 import BookingWidget from './components/bookingwidget';
 import VehicleSpecs from './components/vehiclespecs';
 import PopularRoutes from './components/popularroutes';
@@ -179,9 +178,6 @@ function VoertuigDetailContent() {
         body { font-family: 'Inter', 'Montserrat', sans-serif; background-color: #F4F6F7; color: #0B2735; }
         .leaflet-container { z-index: 1 !important; }
       `}</style>
-
-      {/* NAVBAR */}
-      <Navbar />
 
       {/* BREADCRUMBS */}
       <div className="max-w-7xl mx-auto px-6 py-3 text-xs text-gray-500 flex items-center space-x-2">
