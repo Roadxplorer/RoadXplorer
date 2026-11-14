@@ -6,10 +6,10 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { openRex } from '../components/Header';
+import { VoertuigFilters } from './components/voertuigfilters';
 import {
   Van,
   Car,
-  Tent,
   Heart,
   Star,
   MapPin,
@@ -17,8 +17,6 @@ import {
   Users,
   Bed,
   ChevronRight,
-  ChevronDown,
-  ChevronUp,
   Navigation,
   Video,
   Gauge,
@@ -130,7 +128,6 @@ function VoertuigenContent() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Zoeken & Hero state
   const [startLocatie, setStartLocatie] = useState(searchParams.get('locatie') || searchParams.get('destination') || '');
   const [locatieGeldig, setLocatieGeldig] = useState<boolean | null>(true);
   const [sugesties, setSugesties] = useState<string[]>([]);
@@ -141,7 +138,6 @@ function VoertuigenContent() {
   const [reizigers, setReizigers] = useState<number | ''>(searchParams.get('reizigers') ? Number(searchParams.get('reizigers')) : '');
   const [bestemming, setBestemming] = useState('');
 
-  // Filters state
   const [sortering, setSortering] = useState<'populair' | 'prijs-laag' | 'prijs-hoog' | 'rating'>('populair');
   const [selectedType, setSelectedType] = useState<VoertuigType>('camper');
   const [maxPrice, setMaxPrice] = useState(500);
@@ -152,11 +148,6 @@ function VoertuigenContent() {
   const [abroadAllowed, setAbroadAllowed] = useState(false);
   const [unlimitedKm, setUnlimitedKm] = useState(false);
   const [activeFeatures, setActiveFeatures] = useState<string[]>([]);
-
-  // Uitklapbare filter secties state
-  const [openSectionRijden, setOpenSectionRijden] = useState(true);
-  const [openSectionBoord, setOpenSectionBoord] = useState(true);
-  const [openSectionExtra, setOpenSectionExtra] = useState(false);
 
   const [favorites, setFavorites] = useState<number[]>([]);
   const [showRexPopup, setShowRexPopup] = useState(true);
@@ -205,7 +196,6 @@ function VoertuigenContent() {
           .eq('status', 'Actief');
 
         if (error) {
-          console.error('Fout bij ophalen voertuigen:', error.message);
           setErrorMsg(error.message);
         } else if (data) {
           const gemapteVoertuigen = data.map((item: any) => {
@@ -259,7 +249,6 @@ function VoertuigenContent() {
           setVoertuigen(gemapteVoertuigen);
         }
       } catch (err: any) {
-        console.error('Onverwachte fout:', err);
         setErrorMsg(err.message || 'Onbekende fout');
       } finally {
         setLoading(false);
@@ -321,9 +310,6 @@ function VoertuigenContent() {
     }
   }, [voertuigen, selectedType, maxPrice, reizigers, categorie, transmissie, brandstof, petAllowed, abroadAllowed, unlimitedKm, startLocatie, maxAfstand, activeFeatures, sortering]);
 
-  const selectClass =
-    'w-full p-3 rounded-2xl border border-gray-200 bg-white text-xs font-semibold text-slate-800 outline-none focus:border-emerald-700 shadow-sm';
-
   return (
     <div className="min-h-screen bg-[#f4f6f5] text-slate-900 font-sans">
       <style jsx global>{`
@@ -339,12 +325,6 @@ function VoertuigenContent() {
         <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url('/homepage background.webp')` }} />
         <div className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/35 to-transparent" />
 
-        <div className="absolute top-12 right-12 hidden xl:block rotate-[-6deg] z-10 pointer-events-none">
-          <span className="font-handwriting text-white text-3xl leading-tight drop-shadow block">
-            “Mooie routes <br />Beginnen met <br />grote dromen”
-          </span>
-        </div>
-
         <div className="max-w-7xl mx-auto relative z-10 space-y-6">
           <div className="space-y-3 max-w-2xl text-center md:text-left">
             <h1 className="font-serif-hero text-3xl sm:text-5xl md:text-6xl font-bold leading-[1.1] drop-shadow-md">
@@ -355,7 +335,6 @@ function VoertuigenContent() {
             </p>
           </div>
 
-          {/* Zoekbalk */}
           <form
             onSubmit={(e) => e.preventDefault()}
             className="bg-white rounded-3xl shadow-2xl p-4 max-w-6xl text-slate-900 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 items-center relative border border-gray-100"
@@ -403,11 +382,7 @@ function VoertuigenContent() {
                   Max straal: <span className="text-emerald-700">{maxAfstand} km</span>
                 </label>
                 <input
-                  type="range"
-                  min={10}
-                  max={300}
-                  step={10}
-                  value={maxAfstand}
+                  type="range" min={10} max={300} step={10} value={maxAfstand}
                   onChange={(e) => setMaxAfstand(Number(e.target.value))}
                   className="w-full accent-emerald-700 cursor-pointer mt-1.5"
                 />
@@ -419,9 +394,7 @@ function VoertuigenContent() {
               <div className="w-full">
                 <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wide">Wanneer</label>
                 <input
-                  type="text"
-                  value={datum}
-                  onChange={(e) => setDatum(e.target.value)}
+                  type="text" value={datum} onChange={(e) => setDatum(e.target.value)}
                   placeholder="Kies data..."
                   className="bg-transparent text-xs sm:text-sm w-full outline-none font-semibold text-slate-800 placeholder-gray-400"
                 />
@@ -433,8 +406,7 @@ function VoertuigenContent() {
               <div className="w-full">
                 <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wide">Reizigers</label>
                 <select
-                  value={reizigers}
-                  onChange={(e) => setReizigers(e.target.value ? Number(e.target.value) : '')}
+                  value={reizigers} onChange={(e) => setReizigers(e.target.value ? Number(e.target.value) : '')}
                   className="bg-transparent text-xs sm:text-sm w-full outline-none font-semibold text-slate-800 cursor-pointer"
                 >
                   <option value="">Aantal...</option>
@@ -460,12 +432,9 @@ function VoertuigenContent() {
             <span className="font-semibold text-gray-100 mr-1">Populaire bestemmingen:</span>
             {BESTEMMINGEN.map((b) => (
               <button
-                key={b}
-                onClick={() => setBestemming(b)}
+                key={b} onClick={() => setBestemming(b)}
                 className={`px-4 py-1.5 rounded-full border font-semibold transition ${
-                  bestemming === b
-                    ? 'bg-white text-slate-900 border-white shadow'
-                    : 'bg-white/15 backdrop-blur-sm text-white border-white/40 hover:bg-white/25'
+                  bestemming === b ? 'bg-white text-slate-900 border-white shadow' : 'bg-white/15 backdrop-blur-sm text-white border-white/40 hover:bg-white/25'
                 }`}
               >
                 {b}
@@ -478,7 +447,6 @@ function VoertuigenContent() {
       {/* HOOFDINHOUD */}
       <section className="max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-8 -mt-6 sm:-mt-10 relative z-20 pb-20">
         
-        {/* Mobiele filter knop */}
         <div className="lg:hidden mb-6 flex items-center justify-between bg-white rounded-3xl p-4 shadow-sm border border-gray-200">
           <span className="font-bold text-xs text-slate-800 flex items-center gap-2">
             <SlidersHorizontal className="w-4 h-4 text-emerald-700" /> Filters & Sortering
@@ -492,177 +460,26 @@ function VoertuigenContent() {
           </button>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)_440px] gap-8 items-start">
+        {/* 3 kolommen: Links filters, Midden 2 kolommen voor kaarten, Rechts kaart */}
+        <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)_420px] gap-8 items-start">
 
-          {/* ZIJBALK FILTERS (Volledig uitklapbaar & strak op PC) */}
-          <aside className={`bg-white rounded-3xl border border-gray-200 shadow-xl p-6 space-y-6 text-xs lg:block ${mobileFiltersOpen ? 'block mb-8' : 'hidden'}`}>
-            <div className="flex items-center justify-between border-b border-gray-100 pb-4">
-              <span className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
-                <SlidersHorizontal className="w-4 h-4 text-emerald-700" /> Alle filters
-              </span>
-              <button onClick={resetFilters} className="text-emerald-700 hover:underline text-xs font-bold">Alles wissen</button>
-            </div>
+          {/* AFGEPLITST FILTER COMPONENT */}
+          <VoertuigFilters
+            sortering={sortering} setSortering={setSortering}
+            selectedType={selectedType} setSelectedType={setSelectedType}
+            setCategorie={setCategorie} maxPrice={maxPrice} setMaxPrice={setMaxPrice}
+            categorie={categorie} categorieen={categorieen}
+            transmissie={transmissie} setTransmissie={setTransmissie}
+            brandstof={brandstof} setBrandstof={setBrandstof}
+            petAllowed={petAllowed} setPetAllowed={setPetAllowed}
+            abroadAllowed={abroadAllowed} setAbroadAllowed={setAbroadAllowed}
+            unlimitedKm={unlimitedKm} setUnlimitedKm={setUnlimitedKm}
+            activeFeatures={activeFeatures} toggleFeature={toggleFeature}
+            resetFilters={resetFilters} mobileFiltersOpen={mobileFiltersOpen}
+            filtersRijden={FILTERS_RIJDEN} filtersBoord={FILTERS_BOORD} filtersExtra={FILTERS_EXTRA}
+          />
 
-            <div className="space-y-2">
-              <label className="font-bold text-slate-700 text-xs">Sorteer op</label>
-              <select value={sortering} onChange={(e) => setSortering(e.target.value as any)} className={selectClass}>
-                <option value="populair">Populariteit</option>
-                <option value="prijs-laag">Prijs: laag naar hoog</option>
-                <option value="prijs-hoog">Prijs: hoog naar laag</option>
-                <option value="rating">Beoordeling</option>
-              </select>
-            </div>
-
-            <div className="space-y-2">
-              <label className="font-bold text-slate-700 text-xs">Voertuigtype</label>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  onClick={() => { setSelectedType('camper'); setCategorie('alle'); }}
-                  className={`py-3 rounded-2xl border flex items-center justify-center gap-2 font-bold transition ${selectedType === 'camper' ? 'bg-emerald-50 border-emerald-700 text-emerald-800 shadow-sm' : 'bg-white border-gray-200 text-slate-700'}`}
-                >
-                  <Van className="w-4 h-4" /><span>Camper</span>
-                </button>
-                <button
-                  onClick={() => { setSelectedType('caravan'); setCategorie('alle'); }}
-                  className={`py-3 rounded-2xl border flex items-center justify-center gap-2 font-bold transition ${selectedType === 'caravan' ? 'bg-emerald-50 border-emerald-700 text-emerald-800 shadow-sm' : 'bg-white border-gray-200 text-slate-700'}`}
-                >
-                  <Car className="w-4 h-4" /><span>Caravan</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="space-y-2.5">
-              <div className="flex justify-between font-bold text-slate-700 text-xs">
-                <span>Maximale dagprijs</span>
-                <span className="text-emerald-700 font-extrabold text-sm">€{maxPrice}</span>
-              </div>
-              <input
-                type="range" min={25} max={500} value={maxPrice}
-                onChange={(e) => setMaxPrice(Number(e.target.value))}
-                className="w-full accent-emerald-700 cursor-pointer"
-              />
-              <div className="flex justify-between text-[11px] text-gray-500 font-semibold"><span>€25</span><span>€500</span></div>
-            </div>
-
-            <div className="space-y-2">
-              <label className="font-bold text-slate-700 text-xs">Model / Categorie</label>
-              <select value={categorie} onChange={(e) => setCategorie(e.target.value)} className={selectClass}>
-                <option value="alle">Alle modellen</option>
-                {categorieen.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </div>
-
-            <div className="space-y-2">
-              <label className="font-bold text-slate-700 text-xs">Transmissie</label>
-              <select value={transmissie} onChange={(e) => setTransmissie(e.target.value)} className={selectClass}>
-                <option value="alle">Alle transmissies</option>
-                <option value="Automaat">Automaat</option>
-                <option value="Handgeschakeld">Handgeschakeld</option>
-              </select>
-            </div>
-
-            <div className="space-y-2">
-              <label className="font-bold text-slate-700 text-xs">Brandstof</label>
-              <select value={brandstof} onChange={(e) => setBrandstof(e.target.value)} className={selectClass}>
-                <option value="alle">Alle brandstoffen</option>
-                <option value="Benzine">Benzine</option>
-                <option value="Diesel">Diesel</option>
-                <option value="Elektrisch">Elektrisch</option>
-              </select>
-            </div>
-
-            <div className="space-y-3 border-t border-gray-100 pt-4">
-              <label className="font-bold text-slate-700 text-xs block">Huisregels & Opties</label>
-              {[
-                { label: 'Huisdieren toegestaan', value: petAllowed, set: setPetAllowed },
-                { label: 'Buitenland toegestaan', value: abroadAllowed, set: setAbroadAllowed },
-                { label: 'Onbeperkte kilometers', value: unlimitedKm, set: setUnlimitedKm },
-              ].map((r) => (
-                <label key={r.label} className="flex items-center space-x-3 cursor-pointer text-slate-800 font-semibold text-xs">
-                  <input
-                    type="checkbox" checked={r.value}
-                    onChange={(e) => r.set(e.target.checked)}
-                    className="w-4 h-4 rounded border-gray-300 accent-emerald-700"
-                  />
-                  <span>{r.label}</span>
-                </label>
-              ))}
-            </div>
-
-            {/* UITKLAPBARE SECTIE: Tijdens het rijden */}
-            <div className="border-t border-gray-100 pt-4 space-y-3">
-              <button
-                type="button"
-                onClick={() => setOpenSectionRijden(!openSectionRijden)}
-                className="w-full flex items-center justify-between font-bold text-slate-800 text-xs py-1"
-              >
-                <span>Tijdens het rijden</span>
-                {openSectionRijden ? <ChevronUp className="w-4 h-4 text-emerald-700" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
-              </button>
-              {openSectionRijden && (
-                <div className="grid grid-cols-2 gap-2 pt-1 animate-in fade-in duration-200">
-                  {FILTERS_RIJDEN.map(({ key, label, icon: Icon }) => (
-                    <button
-                      key={'rijden-' + key} onClick={() => toggleFeature(key)} title={label}
-                      className={`flex items-center gap-2 p-2.5 rounded-2xl border text-xs font-bold transition ${activeFeatures.includes(key) ? 'bg-emerald-50 border-emerald-700 text-emerald-800 shadow-sm' : 'bg-white border-gray-200 text-slate-600 hover:border-gray-300'}`}
-                    >
-                      <Icon className="w-4 h-4 text-emerald-700 shrink-0" /><span className="truncate">{label}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* UITKLAPBARE SECTIE: Aan boord */}
-            <div className="border-t border-gray-100 pt-4 space-y-3">
-              <button
-                type="button"
-                onClick={() => setOpenSectionBoord(!openSectionBoord)}
-                className="w-full flex items-center justify-between font-bold text-slate-800 text-xs py-1"
-              >
-                <span>Aan boord</span>
-                {openSectionBoord ? <ChevronUp className="w-4 h-4 text-emerald-700" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
-              </button>
-              {openSectionBoord && (
-                <div className="grid grid-cols-2 gap-2 pt-1 animate-in fade-in duration-200">
-                  {FILTERS_BOORD.map(({ key, label, icon: Icon }) => (
-                    <button
-                      key={'boord-' + key} onClick={() => toggleFeature(key)} title={label}
-                      className={`flex items-center gap-2 p-2.5 rounded-2xl border text-xs font-bold transition ${activeFeatures.includes(key) ? 'bg-emerald-50 border-emerald-700 text-emerald-800 shadow-sm' : 'bg-white border-gray-200 text-slate-600 hover:border-gray-300'}`}
-                    >
-                      <Icon className="w-4 h-4 text-emerald-700 shrink-0" /><span className="truncate">{label}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* UITKLAPBARE SECTIE: Comfort & Extra's */}
-            <div className="border-t border-gray-100 pt-4 space-y-3">
-              <button
-                type="button"
-                onClick={() => setOpenSectionExtra(!openSectionExtra)}
-                className="w-full flex items-center justify-between font-bold text-slate-800 text-xs py-1"
-              >
-                <span>Comfort &amp; Extra's</span>
-                {openSectionExtra ? <ChevronUp className="w-4 h-4 text-emerald-700" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
-              </button>
-              {openSectionExtra && (
-                <div className="grid grid-cols-2 gap-2 pt-1 animate-in fade-in duration-200">
-                  {FILTERS_EXTRA.map(({ key, label, icon: Icon }) => (
-                    <button
-                      key={'extra-' + key} onClick={() => toggleFeature(key)} title={label}
-                      className={`flex items-center gap-2 p-2.5 rounded-2xl border text-xs font-bold transition ${activeFeatures.includes(key) ? 'bg-emerald-50 border-emerald-700 text-emerald-800 shadow-sm' : 'bg-white border-gray-200 text-slate-600 hover:border-gray-300'}`}
-                    >
-                      <Icon className="w-4 h-4 text-emerald-700 shrink-0" /><span className="truncate">{label}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </aside>
-
-          {/* MIDDEN: Resultaten */}
+          {/* MIDDEN: Resultaten (nu op groot scherm 2 kolommen i.p.v. 3 voor perfecte uitlijning) */}
           <div className="space-y-6 min-w-0">
             <div className="bg-gradient-to-r from-sky-50 to-white rounded-3xl border border-sky-100 shadow-sm p-5 flex items-center gap-4">
               <div className="w-12 h-12 rounded-full bg-teal flex items-center justify-center text-2xl shrink-0 shadow">🤖</div>
@@ -712,7 +529,8 @@ function VoertuigenContent() {
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-2 2xl:grid-cols-3 gap-6">
+              // Aangepast naar 2 kolommen (xl:grid-cols-2) zodat kaarten royaal ogen op PC
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-2 gap-6">
                 {gefilterd.map((v) => (
                   <article key={v.id} className="bg-white rounded-3xl border border-gray-200 overflow-hidden shadow-sm hover:shadow-2xl transition flex flex-col group">
                     <div className="relative h-48 bg-gradient-to-br from-slate-100 to-slate-200 overflow-hidden">
