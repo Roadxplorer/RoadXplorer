@@ -10,7 +10,8 @@ import {
   MapPin, 
   Calendar, 
   Users, 
-  ChevronDown 
+  ChevronDown,
+  SlidersHorizontal 
 } from 'lucide-react';
 
 const POPULAIRE_LOCATIES = [
@@ -42,6 +43,7 @@ export function HomeSearch() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'campers' | 'caravans' | 'campings' | 'uitrusting'>('campers');
   const [destination, setDestination] = useState('');
+  const [maxAfstand, setMaxAfstand] = useState<number>(100);
   
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
@@ -100,6 +102,8 @@ export function HomeSearch() {
       if (destination) {
         params.set('locatie', destination);
       }
+      params.set('straal', String(maxAfstand));
+
       if (fromDate) {
         params.set('fromDate', fromDate);
       }
@@ -125,6 +129,7 @@ export function HomeSearch() {
 
   return (
     <div>
+      {/* Categorie Tabs bovenaan */}
       <div className="flex space-x-1 pl-2 overflow-x-auto pb-1">
         {[
           { id: 'campers', label: 'Campers', icon: Van },
@@ -151,13 +156,15 @@ export function HomeSearch() {
         })}
       </div>
 
-      <div className="bg-white rounded-b-2xl rounded-tr-2xl shadow-xl p-3 border border-gray-100">
+      {/* Zoekbalk container */}
+      <div className="bg-white rounded-b-3xl rounded-tr-3xl shadow-xl p-3 border border-gray-100">
         <form onSubmit={handleSearch} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
           
-          <div className="md:col-span-4 relative px-4 py-2 md:border-r border-gray-200" ref={wrapperRef}>
-            <label className="block text-[10px] uppercase font-bold text-gray-400 mb-0.5">Bestemming</label>
+          {/* 1. Startlocatie */}
+          <div className="md:col-span-3 relative px-4 py-2 md:border-r border-gray-200" ref={wrapperRef}>
+            <label className="block text-[10px] uppercase font-bold text-gray-400 mb-0.5">Startlocatie</label>
             <div className="flex items-center space-x-3">
-              <MapPin className="w-4 h-4 text-navy shrink-0" />
+              <MapPin className="w-4 h-4 text-emerald-700 shrink-0" />
               <input 
                 type="text" 
                 value={destination}
@@ -166,7 +173,7 @@ export function HomeSearch() {
                   setShowSuggestions(true);
                 }}
                 onFocus={() => setShowSuggestions(true)}
-                placeholder="Waar wil je naartoe?" 
+                placeholder="Bijv. Venlo of Amsterdam" 
                 className="bg-transparent text-sm w-full outline-none font-medium text-navy placeholder-gray-400" 
               />
             </div>
@@ -200,15 +207,37 @@ export function HomeSearch() {
             )}
           </div>
 
+          {/* 2. Max Straal */}
+          <div className="md:col-span-3 px-4 py-2 md:border-r border-gray-200">
+            <div className="flex items-center space-x-2">
+              <SlidersHorizontal className="w-4 h-4 text-emerald-700 shrink-0" />
+              <div className="w-full">
+                <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wide">
+                  Max straal: <span className="text-emerald-700 font-extrabold">{maxAfstand} km</span>
+                </label>
+                <input
+                  type="range"
+                  min={10}
+                  max={300}
+                  step={10}
+                  value={maxAfstand}
+                  onChange={(e) => setMaxAfstand(Number(e.target.value))}
+                  className="w-full accent-emerald-700 cursor-pointer mt-1.5"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* 3. Wanneer */}
           <div 
-            className="md:col-span-3 relative px-4 py-2 md:border-r border-gray-200 cursor-pointer hover:bg-gray-50 rounded-lg" 
+            className="md:col-span-2 relative px-4 py-2 md:border-r border-gray-200 cursor-pointer hover:bg-gray-50 rounded-lg" 
             ref={dateRef}
             onClick={() => setShowDateDropdown(!showDateDropdown)}
           >
-            <label className="block text-[10px] uppercase font-bold text-gray-400 mb-0.5">Periode</label>
+            <label className="block text-[10px] uppercase font-bold text-gray-400 mb-0.5">Wanneer</label>
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-3">
-                <Calendar className="w-4 h-4 text-navy shrink-0" />
+                <Calendar className="w-4 h-4 text-emerald-700 shrink-0" />
                 <span className={`text-sm font-medium ${!fromDate ? 'text-gray-400' : 'text-navy'}`}>
                   {periodText}
                 </span>
@@ -279,15 +308,16 @@ export function HomeSearch() {
             )}
           </div>
 
+          {/* 4. Reizigers */}
           <div 
-            className="md:col-span-3 relative px-4 py-2 cursor-pointer hover:bg-gray-50 rounded-lg" 
+            className="md:col-span-2 relative px-4 py-2 cursor-pointer hover:bg-gray-50 rounded-lg" 
             ref={travelerRef}
             onClick={() => setShowTravelerDropdown(!showTravelerDropdown)}
           >
-            <label className="block text-[10px] uppercase font-bold text-gray-400 mb-0.5">Gezelschap</label>
+            <label className="block text-[10px] uppercase font-bold text-gray-400 mb-0.5">Reizigers</label>
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-3">
-                <Users className="w-4 h-4 text-navy shrink-0" />
+                <Users className="w-4 h-4 text-emerald-700 shrink-0" />
                 <span className="text-sm font-medium text-navy">{travelers}</span>
               </div>
               <ChevronDown className="w-4 h-4 text-gray-400" />
@@ -315,10 +345,11 @@ export function HomeSearch() {
             )}
           </div>
 
+          {/* 5. Zoeken Knop */}
           <div className="md:col-span-2">
             <button 
               type="submit" 
-              className="w-full bg-gold hover:bg-yellow-500 text-navy font-bold py-3 px-4 rounded-xl shadow-sm transition text-center flex items-center justify-center space-x-2 text-sm"
+              className="w-full bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold py-3.5 px-4 rounded-2xl shadow transition text-sm flex items-center justify-center space-x-2"
             >
               <span>Zoeken</span>
               <span>&rarr;</span>
