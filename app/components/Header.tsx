@@ -4,7 +4,7 @@ import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import { Search, Heart, User, X, Lock, Mail, LogOut } from 'lucide-react';
+import { Search, Heart, User, X, Lock, Mail, LogOut, Menu } from 'lucide-react';
 
 type AuthMode = 'signin' | 'signup';
 
@@ -24,6 +24,7 @@ function HeaderContent() {
   const pathname = usePathname();
 
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // ReX modal
   const [showAiModal, setShowAiModal] = useState(false);
@@ -53,6 +54,11 @@ function HeaderContent() {
     return () => subscription.unsubscribe();
   }, []);
 
+  // Sluit mobiel menu bij route wijziging
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
   // Luisteren naar "open-rex" van andere componenten/pagina's
   useEffect(() => {
     const handler = () => setShowAiModal(true);
@@ -66,6 +72,7 @@ function HeaderContent() {
       if (e.key === 'Escape') {
         setShowAuthModal(false);
         setShowAiModal(false);
+        setMobileMenuOpen(false);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -77,6 +84,7 @@ function HeaderContent() {
     setAuthError(null);
     setAuthSuccess(null);
     setShowAuthModal(true);
+    setMobileMenuOpen(false);
   };
 
   const closeAuthModal = () => {
@@ -160,17 +168,17 @@ function HeaderContent() {
   return (
     <>
       <header className="bg-white border-b border-gray-100 sticky top-0 z-50 shadow-sm">
-        <div className="max-w-7xl mx-auto px-6 py-3 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between">
 
           {/* Logo & Titel */}
           <Link href="/" className="flex items-center space-x-3 shrink-0 mr-4">
             <img
               src="/logo.png"
               alt="RoadXplorer"
-              className="h-12 md:h-16 w-auto object-contain"
+              className="h-10 sm:h-12 md:h-16 w-auto object-contain"
             />
             <div className="flex flex-col">
-              <span className="text-lg md:text-xl font-extrabold text-navy tracking-tight leading-none">
+              <span className="text-base sm:text-lg md:text-xl font-extrabold text-navy tracking-tight leading-none">
                 Road<span className="text-gold">X</span>plorer
               </span>
               <span className="text-[9px] md:text-[10px] text-gray-500 font-medium tracking-wide mt-1 hidden sm:block">
@@ -179,7 +187,7 @@ function HeaderContent() {
             </div>
           </Link>
 
-          {/* Navigatiemenu */}
+          {/* Desktop Navigatiemenu */}
           <nav className="hidden lg:flex items-center space-x-3 xl:space-x-5 text-xs xl:text-sm font-medium whitespace-nowrap shrink-0">
             <Link href="/" className={navClass('/')}>Home</Link>
             <Link href="/voertuigen" className={navClass('/voertuigen')}>Voertuigen</Link>
@@ -192,8 +200,8 @@ function HeaderContent() {
             <Link href="/#over-ons" className="text-gray-600 hover:text-navy transition pb-1">Over ons</Link>
           </nav>
 
-          {/* Actieknoppen rechts */}
-          <div className="flex items-center space-x-2 text-sm whitespace-nowrap shrink-0">
+          {/* Actieknoppen rechts (Desktop & Tablet) */}
+          <div className="hidden sm:flex items-center space-x-2 text-sm whitespace-nowrap shrink-0">
             <div className="hidden md:flex items-center space-x-2 text-navy text-base pr-2 border-r border-gray-200">
               <button title="Zoeken" className="hover:text-gold transition"><Search className="w-4 h-4" /></button>
               <button
@@ -255,7 +263,100 @@ function HeaderContent() {
             </span>
           </div>
 
+          {/* Hamburger knop voor mobiel */}
+          <div className="flex items-center space-x-2 sm:hidden">
+            <button
+              onClick={() => setShowAiModal(true)}
+              className="px-3 py-1.5 rounded-full bg-gold text-navy text-xs font-bold shadow-sm"
+            >
+              ReX
+            </button>
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="p-2 rounded-xl text-navy hover:bg-gray-100 transition focus:outline-none"
+              aria-label="Menu openen"
+            >
+              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            </button>
+          </div>
+
         </div>
+
+        {/* Mobiel Uitschuifmenu */}
+        {mobileMenuOpen && (
+          <div className="lg:hidden bg-white border-t border-gray-100 px-6 py-6 space-y-5 shadow-xl animate-in slide-in-from-top duration-200">
+            <nav className="flex flex-col space-y-3 font-semibold text-sm text-navy">
+              <Link href="/" className="py-2 border-b border-gray-50 flex items-center justify-between">
+                <span>Home</span>
+                <span>&rarr;</span>
+              </Link>
+              <Link href="/voertuigen" className="py-2 border-b border-gray-50 flex items-center justify-between">
+                <span>Voertuigen</span>
+                <span>&rarr;</span>
+              </Link>
+              <button 
+                onClick={() => { setShowAiModal(true); setMobileMenuOpen(false); }} 
+                className="py-2 border-b border-gray-50 text-left flex items-center justify-between text-teal font-bold"
+              >
+                <span>Reisplanner (ReX AI)</span>
+                <span>🤖</span>
+              </button>
+              <Link href="/#campings" className="py-2 border-b border-gray-50 flex items-center justify-between">
+                <span>Campings</span>
+                <span>&rarr;</span>
+              </Link>
+              <Link href="/#uitrusting" className="py-2 border-b border-gray-50 flex items-center justify-between">
+                <span>Uitrusting</span>
+                <span>&rarr;</span>
+              </Link>
+              <Link href="/#inspiratie" className="py-2 border-b border-gray-50 flex items-center justify-between">
+                <span>Inspiratie</span>
+                <span>&rarr;</span>
+              </Link>
+              <Link href="/#over-ons" className="py-2 border-b border-gray-50 flex items-center justify-between">
+                <span>Over ons</span>
+                <span>&rarr;</span>
+              </Link>
+            </nav>
+
+            <div className="pt-2 flex flex-col space-y-3">
+              {isLoggedIn ? (
+                <>
+                  <Link
+                    href="/mijn-account"
+                    className="flex items-center justify-center space-x-2 py-3 rounded-xl border border-gray-300 text-navy text-xs font-bold bg-gray-50 shadow-sm"
+                  >
+                    <User className="w-4 h-4" />
+                    <span>Mijn account</span>
+                  </Link>
+                  <button
+                    onClick={() => { handleLogout(); setMobileMenuOpen(false); }}
+                    className="flex items-center justify-center space-x-2 py-3 rounded-xl border border-red-200 text-red-600 bg-red-50 text-xs font-bold transition"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    <span>Uitloggen</span>
+                  </button>
+                </>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={() => openAuthModal('signin')}
+                    className="flex items-center justify-center space-x-1 py-3 rounded-xl border border-gray-300 text-navy text-xs font-bold bg-white shadow-sm"
+                  >
+                    <User className="w-4 h-4" />
+                    <span>Inloggen</span>
+                  </button>
+                  <button
+                    onClick={() => openAuthModal('signup')}
+                    className="flex items-center justify-center space-x-1 py-3 rounded-xl bg-navy text-white text-xs font-bold shadow-sm"
+                  >
+                    <span>Registreren</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </header>
 
       {/* AUTH MODAL: INLOGGEN + REGISTREREN */}
