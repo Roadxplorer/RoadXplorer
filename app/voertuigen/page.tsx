@@ -138,7 +138,10 @@ function VoertuigenContent() {
   const [startLocatie, setStartLocatie] = useState(searchParams.get('locatie') || searchParams.get('destination') || '');
   const [locatieGeldig, setLocatieGeldig] = useState<boolean | null>(true);
   const [sugesties, setSugesties] = useState<string[]>([]);
+  const [showDropdown, setShowDropdown] = useState(false);
   const [bezigMetValideren, setBezigMetValideren] = useState(false);
+
+  const locatieWrapperRef = useRef<HTMLDivElement>(null);
 
   const [maxAfstand, setMaxAfstand] = useState<number>(initialStraal);
   const [datum, setDatum] = useState(searchParams.get('datum') || searchParams.get('period') || '');
@@ -162,6 +165,17 @@ function VoertuigenContent() {
 
   const kaartRef = useRef<HTMLDivElement>(null);
 
+  // Klik-buiten-sluiten logica voor de suggestie-dropdown
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (locatieWrapperRef.current && !locatieWrapperRef.current.contains(event.target as Node)) {
+        setShowDropdown(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   // Synchroniseer parameters direct als ze wijzigen via URL
   useEffect(() => {
     const typeP = searchParams.get('type');
@@ -181,9 +195,11 @@ function VoertuigenContent() {
     if (r) setReizigers(Number(r));
   }, [searchParams]);
 
+  // Live suggesties ophalen via Nominatim API met gecontroleerde dropdown
   useEffect(() => {
     if (!startLocatie || startLocatie.length < 2) {
       setSugesties([]);
+      setShowDropdown(false);
       setLocatieGeldig(true);
       return;
     }
@@ -197,9 +213,11 @@ function VoertuigenContent() {
         if (data && data.length > 0) {
           setLocatieGeldig(true);
           setSugesties(data.map((item: any) => item.display_name));
+          setShowDropdown(true); // Open alleen wanneer er actieve suggesties zijn
         } else {
           setLocatieGeldig(false);
           setSugesties([]);
+          setShowDropdown(false);
         }
       } catch (err) {
         console.error('Fout bij valideren locatie:', err);
@@ -317,7 +335,7 @@ function VoertuigenContent() {
       if (v.type !== selectedType) return false;
       if (v.prijs > maxPrice) return false;
 
-      // Reizigers capaciteit check (inclusief flexibiliteit voor grotere voertuigen)
+      // Reizigers capaciteit check
       if (reizigers !== '') {
         const reqReizigers = Number(reizigers);
         const heeftGenoegPlek = v.personen >= reqReizigers || v.slaapplaatsen >= reqReizigers;
@@ -331,17 +349,14 @@ function VoertuigenContent() {
       if (abroadAllowed && !v.buitenland) return false;
       if (unlimitedKm && !v.onbeperktKm) return false;
 
-      // SLIMME STRAAL & LOCATIE FILTER
+      // Straal & locatie filter
       if (startLocatie.trim() !== '') {
         const zoekTerm = startLocatie.toLowerCase().trim();
         const voertuigLocatie = v.locatie.toLowerCase();
 
-        // Als de zoekterm overeenkomt met de locatie of "heel nederland" is
         if (zoekTerm.includes('nederland') || voertuigLocatie.includes(zoekTerm)) {
-          // Binnen de straal
+          // Binnen straal
         } else {
-          // Verschillende locaties (bijv. Amsterdam gezocht, maar voertuig staat in Venlo)
-          // Wijs een fictieve afstand toe (bijv. 150 km), waardoor deze buiten de maxAfstand valt
           const berekendeAfstand = 150;
           if (berekendeAfstand > maxAfstand) return false;
         }
@@ -390,40 +405,51 @@ function VoertuigenContent() {
             onSubmit={(e) => e.preventDefault()}
             className="bg-white rounded-3xl shadow-2xl p-4 max-w-6xl text-slate-900 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 items-center relative border border-gray-100"
           >
-            <div className="lg:col-span-3 flex items-center space-x-3 px-3 py-2 lg:border-r border-gray-200 relative">
-              <MapPin className={`w-4 h-4 shrink-0 ${locatieGeldig === false ? 'text-red-500' : 'text-emerald-700'}`} />
-              <div className="w-full relative">
-                <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wide flex justify-between">
-                  <span>Startlocatie</span>
-                  {bezigMetValideren && <span className="text-[8px] text-amber-600">controleren...</span>}
-                </label>
+            {/* Startlocatie met gecontroleerde, stijlvolle suggestie-dropdown */}
+            <div className="lg:col-span-3 px-3 py-2 lg:border-r border-gray-200 relative" ref={locatieWrapperRef}>
+              <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wide flex justify-between">
+                <span>Startlocatie</span>
+                {bezigMetValideren && <span className="text-[8px] text-amber-600">controleren...</span>}
+              </label>
+              <div className="flex items-center space-x-3 mt-0.5">
+                <MapPin className={`w-4 h-4 shrink-0 ${locatieGeldig === false ? 'text-red-500' : 'text-emerald-700'}`} />
                 <input
                   type="text"
                   value={startLocatie}
                   onChange={(e) => setStartLocatie(e.target.value)}
+                  onFocus={() => {
+                    if (sugesties.length > 0) setShowDropdown(true);
+                  }}
                   placeholder="Bijv. Venlo of Amsterdam"
-                  className={`bg-transparent text-xs sm:text-sm w-full outline-none font-semibold text-slate-800 placeholder-gray-400 ${
-                    locatieGeldig === false ? 'text-red-600' : ''
+                  className={`bg-transparent text-xs sm:text-sm w-full outline-none font-semibold placeholder-gray-400 ${
+                    locatieGeldig === false ? 'text-red-600' : 'text-slate-800'
                   }`}
                 />
-                {sugesties.length > 0 && (
-                  <div className="absolute top-full left-0 right-0 bg-white border border-gray-200 rounded-3xl shadow-2xl mt-2 z-50 max-h-48 overflow-y-auto text-xs py-2">
-                    {sugesties.map((s, idx) => (
-                      <div
-                        key={idx}
-                        onClick={() => {
-                          setStartLocatie(s.split(',')[0]);
-                          setSugesties([]);
-                          setLocatieGeldig(true);
-                        }}
-                        className="px-4 py-2.5 hover:bg-emerald-50 cursor-pointer truncate text-slate-700 font-semibold"
-                      >
-                        📍 {s}
-                      </div>
-                    ))}
-                  </div>
-                )}
               </div>
+
+              {/* Stijlvolle suggestie-dropdown die automatisch sluit bij selectie of buitenklik */}
+              {showDropdown && sugesties.length > 0 && (
+                <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-3xl shadow-2xl border border-gray-100 z-50 max-h-52 overflow-y-auto py-2 px-1 text-xs">
+                  <div className="px-3 py-1 text-[9px] font-extrabold uppercase tracking-wider text-gray-400 mb-1">
+                    Gevonden locaties
+                  </div>
+                  {sugesties.map((s, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => {
+                        setStartLocatie(s.split(',')[0]); // Sla hoofdnaam op
+                        setShowDropdown(false); // Sluit direct
+                        setLocatieGeldig(true);
+                      }}
+                      className="w-full text-left px-3 py-2 hover:bg-emerald-50 rounded-2xl truncate text-slate-700 font-semibold transition flex items-center space-x-2"
+                    >
+                      <MapPin className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                      <span className="truncate">{s}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="lg:col-span-3 flex items-center space-x-3 px-3 py-2 lg:border-r border-gray-200">
