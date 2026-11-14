@@ -32,7 +32,7 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-sand text-navy font-sans">
+    <div className="min-h-screen bg-sand text-navy font-sans overflow-x-hidden">
       <style jsx global>{`
         @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
         
@@ -45,16 +45,14 @@ export default function Home() {
         }
       `}</style>
 
-      {/* De header staat nu in components/Header.tsx en wordt via app/layout.tsx getoond */}
-
       {/* 1. Hero Section */}
-      <section className="relative text-navy overflow-hidden py-16 px-6 lg:py-24 bg-white">
+      <section className="relative text-navy overflow-hidden py-12 md:py-20 px-4 sm:px-6 bg-white">
         <div 
           className="absolute inset-0 bg-cover bg-center bg-no-repeat" 
           style={{ backgroundImage: `url('/homepage background.webp')` }}
         />
         
-        <div className="absolute inset-0 bg-gradient-to-r from-white/95 via-white/50 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-white/95 via-white/70 lg:via-white/50 to-transparent" />
 
         <div className="absolute top-8 right-[37%] hidden xl:block z-10 pointer-events-none rotate-[-6deg]">
           <span className="font-handwriting text-navy/90 text-3xl leading-tight block drop-shadow-sm">
@@ -71,29 +69,29 @@ export default function Home() {
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center relative z-10">
           
           <div className="lg:col-span-6 space-y-6">
-            <span className="text-xs tracking-widest text-gray-700 font-bold uppercase block">
+            <span className="text-[10px] sm:text-xs tracking-widest text-gray-700 font-bold uppercase block">
               CAMPERS. CARAVANS. ROUTES. CAMPINGS. UITRUSTING.
             </span>
 
-            <h1 className="text-4xl md:text-6xl font-extrabold leading-tight text-navy">
+            <h1 className="text-3xl sm:text-4xl md:text-6xl font-extrabold leading-tight text-navy">
               Droom. Plan. Ga. <br />
               <span className="text-navy">Met de kracht van ReX.</span>
             </h1>
-            <p className="text-gray-700 text-base md:text-lg max-w-xl leading-relaxed font-medium">
+            <p className="text-gray-700 text-sm sm:text-base md:text-lg max-w-xl leading-relaxed font-medium">
               Huur campers en caravans, krijg een persoonlijke reisroute, boek campings en regel je uitrusting. Alles op één plek. Voor een zorgeloze reis.
             </p>
             
             <div className="flex flex-wrap gap-4 pt-2">
               <button 
                 onClick={openRex}
-                className="bg-gold text-navy font-bold px-6 py-3.5 rounded-full hover:bg-yellow-500 transition shadow-lg flex items-center space-x-2"
+                className="bg-gold text-navy font-bold px-6 py-3.5 rounded-full hover:bg-yellow-500 transition shadow-lg flex items-center space-x-2 text-sm sm:text-base w-full sm:w-auto justify-center"
               >
                 <span>Plan jouw reis met ReX</span>
                 <span>&rarr;</span>
               </button>
               <button 
                 onClick={() => alert('Bekijk de video of handleiding over hoe RoadXplorer ReX werkt!')}
-                className="border border-navy/30 bg-white/85 backdrop-blur-sm text-navy font-semibold px-6 py-3.5 rounded-full hover:bg-white transition flex items-center space-x-2"
+                className="border border-navy/30 bg-white/85 backdrop-blur-sm text-navy font-semibold px-6 py-3.5 rounded-full hover:bg-white transition flex items-center space-x-2 text-sm sm:text-base w-full sm:w-auto justify-center"
               >
                 <span>▶ Bekijk hoe het werkt</span>
               </button>
@@ -120,7 +118,7 @@ export default function Home() {
             </div>
 
             {/* ReX Kaart */}
-            <div className="bg-white/95 backdrop-blur-md text-navy p-4 md:p-5 rounded-3xl border border-gray-100 shadow-2xl space-y-3 relative z-10 max-w-sm lg:-ml-6">
+            <div className="bg-white/95 backdrop-blur-md text-navy p-4 md:p-5 rounded-3xl border border-gray-100 shadow-2xl space-y-3 relative z-10 max-w-sm mx-auto lg:mx-0 lg:-ml-6">
               <div className="flex items-center space-x-3">
                 <div className="w-10 h-10 rounded-full bg-teal flex items-center justify-center font-bold text-white text-base shadow-md">
                   🤖
@@ -159,42 +157,32 @@ export default function Home() {
       </section>
 
       {/* 2. Interactieve Zoekbalk */}
-      <section className="max-w-5xl mx-auto -mt-10 px-6 relative z-30">
-        <div className="flex space-x-1 pl-2">
-          <button 
-            onClick={() => setActiveTab('campers')}
-            className={`font-semibold text-xs md:text-sm px-5 py-2.5 rounded-t-xl flex items-center space-x-2 shadow-md transition ${activeTab === 'campers' ? 'bg-navy text-white' : 'bg-white text-navy hover:bg-gray-50 border-t border-x border-gray-100'}`}
-          >
-            <Van className="w-4 h-4" />
-            <span>Campers</span>
-          </button>
-          <button 
-            onClick={() => setActiveTab('caravans')}
-            className={`font-semibold text-xs md:text-sm px-5 py-2.5 rounded-t-xl flex items-center space-x-2 shadow-md transition ${activeTab === 'caravans' ? 'bg-navy text-white' : 'bg-white text-navy hover:bg-gray-50 border-t border-x border-gray-100'}`}
-          >
-            <Car className="w-4 h-4" />
-            <span>Caravans</span>
-          </button>
-          <button 
-            onClick={() => setActiveTab('campings')}
-            className={`font-semibold text-xs md:text-sm px-5 py-2.5 rounded-t-xl flex items-center space-x-2 shadow-md transition ${activeTab === 'campings' ? 'bg-navy text-white' : 'bg-white text-navy hover:bg-gray-50 border-t border-x border-gray-100'}`}
-          >
-            <Tent className="w-4 h-4" />
-            <span>Campings</span>
-          </button>
-          <button 
-            onClick={() => setActiveTab('uitrusting')}
-            className={`font-semibold text-xs md:text-sm px-5 py-2.5 rounded-t-xl flex items-center space-x-2 shadow-md transition ${activeTab === 'uitrusting' ? 'bg-navy text-white' : 'bg-white text-navy hover:bg-gray-50 border-t border-x border-gray-100'}`}
-          >
-            <Backpack className="w-4 h-4" />
-            <span>Uitrusting</span>
-          </button>
+      <section className="max-w-5xl mx-auto -mt-6 sm:-mt-10 px-4 sm:px-6 relative z-30">
+        <div className="flex space-x-1 pl-2 overflow-x-auto pb-1">
+          {[
+            { id: 'campers', label: 'Campers', icon: Van },
+            { id: 'caravans', label: 'Caravans', icon: Car },
+            { id: 'campings', label: 'Campings', icon: Tent },
+            { id: 'uitrusting', label: 'Uitrusting', icon: Backpack },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <button 
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id as any)}
+                className={`font-semibold text-xs md:text-sm px-4 sm:px-5 py-2.5 rounded-t-xl flex items-center space-x-2 shadow-md transition whitespace-nowrap ${activeTab === tab.id ? 'bg-navy text-white' : 'bg-white text-navy hover:bg-gray-50 border-t border-x border-gray-100'}`}
+              >
+                <Icon className="w-4 h-4" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         <div className="bg-white rounded-b-2xl rounded-tr-2xl shadow-xl p-3 border border-gray-100">
           <form onSubmit={handleSearch} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
             
-            <div className="md:col-span-4 flex items-center space-x-3 px-4 py-2 border-r border-gray-200">
+            <div className="md:col-span-4 flex items-center space-x-3 px-4 py-2 md:border-r border-gray-200">
               <MapPin className="w-4 h-4 text-navy shrink-0" />
               <input 
                 type="text" 
@@ -205,7 +193,7 @@ export default function Home() {
               />
             </div>
 
-            <div className="md:col-span-3 flex items-center space-x-3 px-4 py-2 border-r border-gray-200">
+            <div className="md:col-span-3 flex items-center space-x-3 px-4 py-2 md:border-r border-gray-200">
               <Calendar className="w-4 h-4 text-navy shrink-0" />
               <input 
                 type="text" 
@@ -236,8 +224,8 @@ export default function Home() {
       </section>
 
       {/* 3. USP-balk */}
-      <section className="max-w-6xl mx-auto py-14 px-6">
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-8 text-center items-start">
+      <section className="max-w-6xl mx-auto py-12 px-4 sm:px-6">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-6 sm:gap-8 text-center items-start">
           
           <div className="flex flex-col items-center space-y-3">
             <div className="w-14 h-14 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
@@ -278,7 +266,7 @@ export default function Home() {
       </section>
 
       {/* 4. Hoe het werkt & Populaire reizen */}
-      <section id="inspiratie" className="bg-white py-16 px-6 border-t border-gray-100">
+      <section id="inspiratie" className="bg-white py-16 px-4 sm:px-6 border-t border-gray-100">
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12">
           
           <div className="lg:col-span-6 space-y-6">
@@ -287,7 +275,7 @@ export default function Home() {
               <p className="text-gray-500 text-xs mt-1">Van droom tot roadtrip in 4 eenvoudige stappen.</p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 pt-2">
               {[
                 { num: '01', title: 'Vertel ons je wensen', desc: 'Bestemming, reisduur, reizigers en voorkeuren.' },
                 { num: '02', title: 'Ontvang een ReX-reisplan', desc: 'Persoonlijke route, campings en highlights.' },
@@ -351,7 +339,7 @@ export default function Home() {
       <footer id="over-ons" className="bg-navy text-white relative overflow-hidden">
         <div className="w-full grid grid-cols-1 lg:grid-cols-12 items-center">
           
-          <div className="lg:col-span-8 py-14 px-8 md:px-12 grid grid-cols-1 md:grid-cols-5 gap-8 items-center">
+          <div className="lg:col-span-8 py-12 sm:py-14 px-6 sm:px-8 md:px-12 grid grid-cols-1 md:grid-cols-5 gap-8 items-center">
             
             <div className="md:col-span-2 space-y-4">
               <div className="w-10 h-10 rounded-full border border-gold/40 flex items-center justify-center text-gold">
@@ -398,14 +386,14 @@ export default function Home() {
 
           </div>
 
-          <div className="lg:col-span-4 relative h-72 lg:h-full min-h-[300px] overflow-hidden w-full">
+          <div className="lg:col-span-4 relative h-64 sm:h-72 lg:h-full min-h-[300px] overflow-hidden w-full">
             <div 
               className="absolute inset-0 bg-cover bg-center bg-no-repeat w-full h-full lg:[clip-path:polygon(20%_0%,100%_0%,100%_100%,0%_100%)]" 
               style={{ backgroundImage: `url('/homepage background.webp')` }}
             >
               <div className="absolute inset-0 bg-navy/20" />
               <div className="absolute inset-0 flex items-center justify-center p-6">
-                <span className="font-handwriting text-white text-4xl md:text-5xl tracking-wide drop-shadow-lg text-center rotate-[-6deg]">
+                <span className="font-handwriting text-white text-3xl sm:text-4xl md:text-5xl tracking-wide drop-shadow-lg text-center rotate-[-6deg]">
                   Good People Great Places
                 </span>
               </div>
