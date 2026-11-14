@@ -726,7 +726,7 @@ export default function AddVoertuigModal({ isOpen, onClose, currentUser, onVoert
                   value={
                     formData.inbegrepen_kilometers === 'Onbeperkt' 
                       ? 31 
-                      : formData.inbegrepen_kilometers === '' 
+                      : String(formData.inbegrepen_kilometers) === '' 
                         ? 0 
                         : Number(formData.inbegrepen_kilometers) === 0 
                           ? 0 

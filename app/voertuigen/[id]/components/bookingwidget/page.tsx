@@ -163,7 +163,6 @@ export default function BookingWidget({
                 modifiersClassNames={{
                   blocked: 'line-through text-red-400 opacity-60 cursor-not-allowed',
                 }}
-                fromDate={new Date()}
                 showOutsideDays={false}
                 className="p-1"
               />
