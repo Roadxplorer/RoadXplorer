@@ -1,18 +1,14 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import { openRex } from '@/app/components/Header';
+import { HomeSearch } from '@/app/home-search'; // Pas dit pad aan naar @/app/components/home-search indien het in een componentenmap staat
 import { 
   Compass, 
   Van, 
   Tent, 
   Backpack, 
   ShieldCheck, 
-  MapPin, 
-  Calendar, 
-  Users, 
-  ChevronDown, 
-  Car, 
   Leaf, 
   Users2, 
   Star, 
@@ -22,15 +18,6 @@ import {
 } from 'lucide-react';
 
 export default function Home() {
-  const [activeTab, setActiveTab] = useState<'campers' | 'caravans' | 'campings' | 'uitrusting'>('campers');
-  const [destination, setDestination] = useState('');
-  const [date, setDate] = useState('');
-
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    alert(`Zoeken naar ${activeTab} in "${destination || 'Elke bestemming'}" voor periode "${date || 'flexibel'}"...`);
-  };
-
   return (
     <div className="min-h-screen bg-sand text-navy font-sans overflow-x-hidden">
       <style jsx global>{`
@@ -156,71 +143,9 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 2. Interactieve Zoekbalk */}
-      <section className="max-w-5xl mx-auto -mt-6 sm:-mt-10 px-4 sm:px-6 relative z-30">
-        <div className="flex space-x-1 pl-2 overflow-x-auto pb-1">
-          {[
-            { id: 'campers', label: 'Campers', icon: Van },
-            { id: 'caravans', label: 'Caravans', icon: Car },
-            { id: 'campings', label: 'Campings', icon: Tent },
-            { id: 'uitrusting', label: 'Uitrusting', icon: Backpack },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            return (
-              <button 
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
-                className={`font-semibold text-xs md:text-sm px-4 sm:px-5 py-2.5 rounded-t-xl flex items-center space-x-2 shadow-md transition whitespace-nowrap ${activeTab === tab.id ? 'bg-navy text-white' : 'bg-white text-navy hover:bg-gray-50 border-t border-x border-gray-100'}`}
-              >
-                <Icon className="w-4 h-4" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="bg-white rounded-b-2xl rounded-tr-2xl shadow-xl p-3 border border-gray-100">
-          <form onSubmit={handleSearch} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-            
-            <div className="md:col-span-4 flex items-center space-x-3 px-4 py-2 md:border-r border-gray-200">
-              <MapPin className="w-4 h-4 text-navy shrink-0" />
-              <input 
-                type="text" 
-                value={destination}
-                onChange={(e) => setDestination(e.target.value)}
-                placeholder="Waar wil je naartoe?" 
-                className="bg-transparent text-sm w-full outline-none font-medium text-navy placeholder-gray-400" 
-              />
-            </div>
-
-            <div className="md:col-span-3 flex items-center space-x-3 px-4 py-2 md:border-r border-gray-200">
-              <Calendar className="w-4 h-4 text-navy shrink-0" />
-              <input 
-                type="text" 
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                placeholder="Wanneer?" 
-                className="bg-transparent text-sm w-full outline-none font-medium text-navy placeholder-gray-400" 
-              />
-            </div>
-
-            <div className="md:col-span-3 flex items-center justify-between px-4 py-2 cursor-pointer hover:bg-gray-50 rounded-lg" onClick={() => alert('Reizigersselectie openen...')}>
-              <div className="flex items-center space-x-3">
-                <Users className="w-4 h-4 text-navy shrink-0" />
-                <span className="text-sm font-medium text-navy">2 reizigers</span>
-              </div>
-              <ChevronDown className="w-4 h-4 text-gray-400" />
-            </div>
-
-            <div className="md:col-span-2">
-              <button type="submit" className="w-full bg-gold hover:bg-yellow-500 text-navy font-bold py-3 px-4 rounded-xl shadow-sm transition text-center flex items-center justify-center space-x-2 text-sm">
-                <span>Zoeken</span>
-                <span>&rarr;</span>
-              </button>
-            </div>
-
-          </form>
-        </div>
+      {/* 2. Interactieve Zoekbalk & Resultaten (HomeSearch component) */}
+      <section className="max-w-5xl mx-auto -mt-6 sm:-mt-10 px-4 sm:px-6 relative z-30 pb-12">
+        <HomeSearch />
       </section>
 
       {/* 3. USP-balk */}
