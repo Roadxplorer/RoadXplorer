@@ -175,7 +175,7 @@ export function HomeSearch() {
             )}
           </div>
 
-          {/* 2. Periode / Kalender Keuze met extra ronde randen en website-stijl */}
+          {/* 2. Periode / Kalender Keuze */}
           <div 
             className="md:col-span-3 relative px-4 py-2 md:border-r border-gray-200 cursor-pointer hover:bg-gray-50 rounded-lg" 
             ref={dateRef}
@@ -192,7 +192,7 @@ export function HomeSearch() {
               <ChevronDown className="w-4 h-4 text-gray-400" />
             </div>
 
-            {/* Kalender / Datumprikker Dropdown in strakke huisstijl & rounded-3xl */}
+            {/* Kalender / Datumprikker Dropdown met extra ronde pill-inputs */}
             {showDateDropdown && (
               <div 
                 className="absolute top-full left-0 mt-3 w-80 bg-white rounded-3xl shadow-2xl border border-gray-100 z-50 p-5 space-y-4 text-navy animate-in fade-in zoom-in duration-200"
@@ -208,8 +208,8 @@ export function HomeSearch() {
                 <div className="space-y-3">
                   <div>
                     <label className="block text-[11px] font-bold text-gray-500 mb-1">Ophaaldatum</label>
-                    <div className="flex items-center space-x-2 bg-gray-50 border border-gray-200 rounded-2xl px-3 py-2.5 focus-within:border-navy transition">
-                      <Calendar className="w-4 h-4 text-gray-400 shrink-0" />
+                    <div className="flex items-center space-x-2 bg-white border border-gray-200 rounded-full px-4 py-3 shadow-sm focus-within:border-teal focus-within:ring-2 focus-within:ring-teal/20 transition">
+                      <Calendar className="w-4 h-4 text-teal shrink-0" />
                       <input 
                         type="date"
                         value={fromDate}
@@ -220,8 +220,8 @@ export function HomeSearch() {
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-gray-500 mb-1">Inleverdatum</label>
-                    <div className="flex items-center space-x-2 bg-gray-50 border border-gray-200 rounded-2xl px-3 py-2.5 focus-within:border-navy transition">
-                      <Calendar className="w-4 h-4 text-gray-400 shrink-0" />
+                    <div className="flex items-center space-x-2 bg-white border border-gray-200 rounded-full px-4 py-3 shadow-sm focus-within:border-teal focus-within:ring-2 focus-within:ring-teal/20 transition">
+                      <Calendar className="w-4 h-4 text-teal shrink-0" />
                       <input 
                         type="date"
                         value={toDate}
@@ -240,14 +240,14 @@ export function HomeSearch() {
                       setFromDate('');
                       setToDate('');
                     }}
-                    className="flex-1 py-2.5 rounded-2xl border border-gray-200 text-xs font-bold text-gray-600 hover:bg-gray-50 transition"
+                    className="flex-1 py-2.5 rounded-full border border-gray-200 text-xs font-bold text-gray-600 hover:bg-gray-50 transition"
                   >
                     Wis
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowDateDropdown(false)}
-                    className="flex-1 py-2.5 rounded-2xl bg-gold hover:bg-yellow-500 text-navy text-xs font-bold transition shadow-sm"
+                    className="flex-1 py-2.5 rounded-full bg-gold hover:bg-yellow-500 text-navy text-xs font-bold transition shadow-sm"
                   >
                     Bevestig
                   </button>
