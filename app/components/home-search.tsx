@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
-import { Van, Car, Tent, Backpack } from "lucide-react";
+import { useMemo, useState, type FormEvent, useRef, useEffect } from "react";
+import { Van, Car, Tent, Backpack, MapPin } from "lucide-react";
 
 type Camper = {
   id: string;
@@ -52,7 +52,22 @@ const CAMPERS: Camper[] = [
   },
 ];
 
-const CITIES = ["Amsterdam", "Rotterdam", "Utrecht", "Groningen"] as const;
+const POPULAIRE_LOCATIES = [
+  "Amsterdam",
+  "Rotterdam",
+  "Utrecht",
+  "Den Haag",
+  "Eindhoven",
+  "Groningen",
+  "Arnhem",
+  "Zwolle",
+  "Maastricht",
+  "Venlo",
+  "Breda",
+  "Nijmegen",
+  "Tilburg",
+  "Heel Nederland",
+];
 
 type Filters = {
   city: string;
@@ -82,11 +97,38 @@ export function HomeSearch() {
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [requested, setRequested] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+
+  const wrapperRef = useRef<HTMLDivElement>(null);
+
+  // Sluit suggesties bij klikken buiten de zoekbalk
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) {
+        setShowSuggestions(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const gefilterdeLocaties = useMemo(() => {
+    const query = draft.city.toLowerCase().trim();
+    if (!query) return POPULAIRE_LOCATIES;
+    return POPULAIRE_LOCATIES.filter((locatie) =>
+      locatie.toLowerCase().includes(query)
+    );
+  }, [draft.city]);
 
   const results = useMemo(() => {
     const minSleeps = filters.sleeps ? Number(filters.sleeps) : 0;
     return CAMPERS.filter((camper) => {
-      if (filters.city && camper.city !== filters.city) return false;
+      if (filters.city) {
+        const query = filters.city.toLowerCase().trim();
+        if (query && query !== "heel nederland" && !camper.city.toLowerCase().includes(query)) {
+          return false;
+        }
+      }
       if (minSleeps && camper.sleeps < minSleeps) return false;
       return true;
     });
@@ -108,6 +150,7 @@ export function HomeSearch() {
     setFilters(draft);
     setSelectedId(null);
     setRequested(false);
+    setShowSuggestions(false);
   }
 
   function choose(id: string) {
@@ -147,23 +190,58 @@ export function HomeSearch() {
       {/* Zoekformulier */}
       <form
         onSubmit={search}
-        className="grid gap-3 rounded-2xl rounded-tl-none bg-white p-3 shadow-[0_18px_50px_rgba(11,39,53,0.16)] sm:grid-cols-[1.2fr_1fr_1fr_0.8fr_auto] sm:items-end border border-gray-100"
+        className="grid gap-3 rounded-2xl rounded-tl-none bg-white p-3 shadow-[0_18px_50px_rgba(11,39,53,0.16)] sm:grid-cols-[1.2fr_1fr_1fr_0.8fr_auto] sm:items-end border border-gray-100 relative"
       >
-        <label className="flex flex-col gap-1 px-2 py-1 text-xs font-medium text-navy/70">
-          Vertrekplaats
-          <select
-            value={draft.city}
-            onChange={(event) => updateDraft("city", event.target.value)}
-            className="h-10 bg-transparent text-base font-medium text-navy outline-none"
-          >
-            <option value="">Heel Nederland</option>
-            {CITIES.map((city) => (
-              <option key={city} value={city}>
-                {city}
-              </option>
-            ))}
-          </select>
-        </label>
+        {/* Vertrekplaats met Maps-achtige autocomplete dropdown */}
+        <div className="relative" ref={wrapperRef}>
+          <label className="flex flex-col gap-1 px-2 py-1 text-xs font-medium text-navy/70">
+            Vertrekplaats
+            <div className="flex items-center space-x-2 h-10">
+              <MapPin className="w-4 h-4 text-teal shrink-0" />
+              <input
+                type="text"
+                value={draft.city}
+                onChange={(event) => {
+                  updateDraft("city", event.target.value);
+                  setShowSuggestions(true);
+                }}
+                onFocus={() => setShowSuggestions(true)}
+                placeholder="Stad of regio..."
+                className="bg-transparent text-base font-medium text-navy outline-none placeholder-gray-400 w-full"
+              />
+            </div>
+          </label>
+
+          {/* Google Maps achtige suggesties lijst */}
+          {showSuggestions && (
+            <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl shadow-2xl border border-gray-100 z-50 max-h-60 overflow-y-auto py-2">
+              <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                Populaire locaties & steden
+              </div>
+              {gefilterdeLocaties.length > 0 ? (
+                gefilterdeLocaties.map((locatie) => (
+                  <button
+                    key={locatie}
+                    type="button"
+                    onClick={() => {
+                      updateDraft("city", locatie === "Heel Nederland" ? "" : locatie);
+                      setShowSuggestions(false);
+                    }}
+                    className="w-full text-left px-4 py-2.5 text-xs font-semibold text-navy hover:bg-teal/10 flex items-center space-x-2 transition"
+                  >
+                    <MapPin className="w-3.5 h-3.5 text-teal" />
+                    <span>{locatie}</span>
+                  </button>
+                ))
+              ) : (
+                <div className="px-4 py-3 text-xs text-gray-500 italic">
+                  Geen locaties gevonden. Druk op zoeken om zelf te typen.
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
         <label className="flex flex-col gap-1 px-2 py-1 text-xs font-medium text-navy/70">
           Ophalen
           <input
@@ -220,8 +298,7 @@ export function HomeSearch() {
 
         {results.length === 0 ? (
           <p className="mt-6 rounded-2xl border border-navy/10 bg-white px-5 py-8 text-navy/70">
-            Geen campers voor deze combinatie. Kies een andere stad of minder
-            slaapplaatsen.
+            Geen campers voor deze combinatie. Kies een andere locatie of minder slaapplaatsen.
           </p>
         ) : (
           <ul className="mt-6 grid gap-4 sm:grid-cols-2">
