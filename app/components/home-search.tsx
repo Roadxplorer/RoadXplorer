@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, type FormEvent, useRef, useEffect, useMemo } from 'react';
+import React, { useState, type FormEvent, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { 
   Van, 
@@ -14,23 +14,6 @@ import {
   SlidersHorizontal 
 } from 'lucide-react';
 
-const POPULAIRE_LOCATIES = [
-  "Amsterdam",
-  "Rotterdam",
-  "Utrecht",
-  "Den Haag",
-  "Eindhoven",
-  "Groningen",
-  "Arnhem",
-  "Zwolle",
-  "Maastricht",
-  "Venlo",
-  "Breda",
-  "Nijmegen",
-  "Tilburg",
-  "Heel Nederland",
-];
-
 function formatDate(value: string) {
   if (!value) return "";
   return new Intl.DateTimeFormat("nl-NL", {
@@ -42,26 +25,55 @@ function formatDate(value: string) {
 export function HomeSearch() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'campers' | 'caravans' | 'campings' | 'uitrusting'>('campers');
-  const [destination, setDestination] = useState('');
-  const [maxAfstand, setMaxAfstand] = useState<number>(100);
   
+  // Startlocatie & live validatie
+  const [destination, setDestination] = useState('');
+  const [locatieGeldig, setLocatieGeldig] = useState<boolean | null>(null);
+  const [bezigMetValideren, setBezigMetValideren] = useState(false);
+
+  const [maxAfstand, setMaxAfstand] = useState<number>(100);
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [travelers, setTravelers] = useState('2 reizigers');
   
-  const [showSuggestions, setShowSuggestions] = useState(false);
   const [showDateDropdown, setShowDateDropdown] = useState(false);
   const [showTravelerDropdown, setShowTravelerDropdown] = useState(false);
 
-  const wrapperRef = useRef<HTMLDivElement>(null);
   const dateRef = useRef<HTMLDivElement>(null);
   const travelerRef = useRef<HTMLDivElement>(null);
 
+  // Gratis locatie validatie via OpenStreetMap Nominatim API
+  useEffect(() => {
+    if (!destination || destination.length < 2) {
+      setLocatieGeldig(null);
+      setBezigMetValideren(false);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      setBezigMetValideren(true);
+      try {
+        const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(destination)}&addressdetails=1&limit=1`);
+        const data = await response.json();
+        
+        if (data && data.length > 0) {
+          setLocatieGeldig(true);
+        } else {
+          setLocatieGeldig(false);
+        }
+      } catch (err) {
+        console.error('Fout bij valideren locatie:', err);
+        setLocatieGeldig(true); // Niet blokkeren bij netwerkfout
+      } finally {
+        setBezigMetValideren(false);
+      }
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [destination]);
+
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) {
-        setShowSuggestions(false);
-      }
       if (dateRef.current && !dateRef.current.contains(event.target as Node)) {
         setShowDateDropdown(false);
       }
@@ -73,14 +85,6 @@ export function HomeSearch() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const gefilterdeLocaties = useMemo(() => {
-    const query = destination.toLowerCase().trim();
-    if (!query) return POPULAIRE_LOCATIES;
-    return POPULAIRE_LOCATIES.filter((locatie) =>
-      locatie.toLowerCase().includes(query)
-    );
-  }, [destination]);
-
   const periodText =
     fromDate && toDate
       ? `${formatDate(fromDate)} – ${formatDate(toDate)}`
@@ -90,7 +94,6 @@ export function HomeSearch() {
 
   const handleSearch = (e: FormEvent) => {
     e.preventDefault();
-    setShowSuggestions(false);
     setShowDateDropdown(false);
     setShowTravelerDropdown(false);
 
@@ -160,51 +163,26 @@ export function HomeSearch() {
       <div className="bg-white rounded-b-3xl rounded-tr-3xl shadow-xl p-3 border border-gray-100">
         <form onSubmit={handleSearch} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
           
-          {/* 1. Startlocatie */}
-          <div className="md:col-span-3 relative px-4 py-2 md:border-r border-gray-200" ref={wrapperRef}>
-            <label className="block text-[10px] uppercase font-bold text-gray-400 mb-0.5">Startlocatie</label>
+          {/* 1. Startlocatie (Vrij tekstveld met Nominatim validatie) */}
+          <div className="md:col-span-3 px-4 py-2 md:border-r border-gray-200 relative">
+            <label className="block text-[10px] uppercase font-bold text-gray-400 mb-0.5 flex justify-between">
+              <span>Startlocatie</span>
+              {bezigMetValideren && <span className="text-[8px] text-amber-600">controleren...</span>}
+              {!bezigMetValideren && locatieGeldig === true && <span className="text-[8px] text-emerald-600">✓ geldig</span>}
+              {!bezigMetValideren && locatieGeldig === false && <span className="text-[8px] text-red-600">✗ onbekend</span>}
+            </label>
             <div className="flex items-center space-x-3">
-              <MapPin className="w-4 h-4 text-emerald-700 shrink-0" />
+              <MapPin className={`w-4 h-4 shrink-0 ${locatieGeldig === false ? 'text-red-500' : 'text-emerald-700'}`} />
               <input 
                 type="text" 
                 value={destination}
-                onChange={(e) => {
-                  setDestination(e.target.value);
-                  setShowSuggestions(true);
-                }}
-                onFocus={() => setShowSuggestions(true)}
+                onChange={(e) => setDestination(e.target.value)}
                 placeholder="Bijv. Venlo of Amsterdam" 
-                className="bg-transparent text-sm w-full outline-none font-medium text-navy placeholder-gray-400" 
+                className={`bg-transparent text-sm w-full outline-none font-medium placeholder-gray-400 ${
+                  locatieGeldig === false ? 'text-red-600' : 'text-navy'
+                }`} 
               />
             </div>
-
-            {showSuggestions && (
-              <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-3xl shadow-2xl border border-gray-100 z-50 max-h-60 overflow-y-auto py-3 px-2">
-                <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1">
-                  Populaire locaties & steden
-                </div>
-                {gefilterdeLocaties.length > 0 ? (
-                  gefilterdeLocaties.map((locatie) => (
-                    <button
-                      key={locatie}
-                      type="button"
-                      onClick={() => {
-                        setDestination(locatie === "Heel Nederland" ? "" : locatie);
-                        setShowSuggestions(false);
-                      }}
-                      className="w-full text-left px-3 py-2.5 text-xs font-semibold text-navy hover:bg-teal/10 rounded-2xl flex items-center space-x-2 transition"
-                    >
-                      <MapPin className="w-3.5 h-3.5 text-teal" />
-                      <span>{locatie}</span>
-                    </button>
-                  ))
-                ) : (
-                  <div className="px-4 py-3 text-xs text-gray-500 italic">
-                    Geen locaties gevonden. Druk op zoeken om zelf te typen.
-                  </div>
-                )}
-              </div>
-            )}
           </div>
 
           {/* 2. Max Straal */}
