@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { openRex } from '@/app/components/Header';
-import { HomeSearch } from '@/app/home-search'; // Pas dit pad aan naar @/app/components/home-search indien het in een componentenmap staat
+import { HomeSearch } from '@/app/components/home-search';
 import { 
   Compass, 
   Van, 
