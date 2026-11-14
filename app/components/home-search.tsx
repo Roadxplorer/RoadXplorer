@@ -29,19 +29,22 @@ const POPULAIRE_LOCATIES = [
   "Heel Nederland",
 ];
 
-const POPULAIRE_PERIODES = [
-  "Flexibele data",
-  "Dit weekend",
-  "Volgende week",
-  "Komende maand",
-  "Zomerseizoen",
-  "Voorjaar / Meivakantie"
-];
+function formatDate(value: string) {
+  if (!value) return "";
+  return new Intl.DateTimeFormat("nl-NL", {
+    day: "numeric",
+    month: "short",
+  }).format(new Date(`${value}T00:00:00`));
+}
 
 export function HomeSearch() {
   const [activeTab, setActiveTab] = useState<'campers' | 'caravans' | 'campings' | 'uitrusting'>('campers');
   const [destination, setDestination] = useState('');
-  const [date, setDate] = useState('Wanneer?');
+  
+  // Datums voor de periode
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+
   const [travelers, setTravelers] = useState('2 reizigers');
   
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -77,12 +80,19 @@ export function HomeSearch() {
     );
   }, [destination]);
 
+  const periodText =
+    fromDate && toDate
+      ? `${formatDate(fromDate)} – ${formatDate(toDate)}`
+      : fromDate
+      ? `Vanaf ${formatDate(fromDate)}`
+      : "Wanneer?";
+
   const handleSearch = (e: FormEvent) => {
     e.preventDefault();
     setShowSuggestions(false);
     setShowDateDropdown(false);
     setShowTravelerDropdown(false);
-    alert(`Zoeken naar ${activeTab} in "${destination || 'Elke bestemming'}" voor periode "${date}" met ${travelers}...`);
+    alert(`Zoeken naar ${activeTab} in "${destination || 'Elke bestemming'}" van ${fromDate || 'onbekend'} t/m ${toDate || 'onbekend'} met ${travelers}...`);
   };
 
   return (
@@ -118,7 +128,7 @@ export function HomeSearch() {
       <div className="bg-white rounded-b-2xl rounded-tr-2xl shadow-xl p-3 border border-gray-100">
         <form onSubmit={handleSearch} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
           
-          {/* 1. Waar wil je naartoe? met Google Maps-achtige suggesties */}
+          {/* 1. Bestemming */}
           <div className="md:col-span-4 relative px-4 py-2 md:border-r border-gray-200" ref={wrapperRef}>
             <label className="block text-[10px] uppercase font-bold text-gray-400 mb-0.5">Bestemming</label>
             <div className="flex items-center space-x-3">
@@ -136,7 +146,6 @@ export function HomeSearch() {
               />
             </div>
 
-            {/* Google Maps achtige suggesties dropdown */}
             {showSuggestions && (
               <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl shadow-2xl border border-gray-100 z-50 max-h-60 overflow-y-auto py-2">
                 <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-gray-400">
@@ -166,7 +175,7 @@ export function HomeSearch() {
             )}
           </div>
 
-          {/* 2. Wanneer? met handige periode dropdown */}
+          {/* 2. Periode / Kalender Keuze */}
           <div 
             className="md:col-span-3 relative px-4 py-2 md:border-r border-gray-200 cursor-pointer hover:bg-gray-50 rounded-lg" 
             ref={dateRef}
@@ -176,39 +185,69 @@ export function HomeSearch() {
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-3">
                 <Calendar className="w-4 h-4 text-navy shrink-0" />
-                <span className={`text-sm font-medium ${date === 'Wanneer?' ? 'text-gray-400' : 'text-navy'}`}>
-                  {date}
+                <span className={`text-sm font-medium ${!fromDate ? 'text-gray-400' : 'text-navy'}`}>
+                  {periodText}
                 </span>
               </div>
               <ChevronDown className="w-4 h-4 text-gray-400" />
             </div>
 
-            {/* Periode selectie dropdown */}
+            {/* Kalender / Datumprikker Dropdown */}
             {showDateDropdown && (
-              <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl shadow-2xl border border-gray-100 z-50 p-3 space-y-1">
-                <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                  Kies een reisperiode
+              <div 
+                className="absolute top-full left-0 mt-2 w-72 bg-white rounded-2xl shadow-2xl border border-gray-100 z-50 p-4 space-y-4"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="text-xs font-bold text-navy uppercase tracking-wider">
+                  Kies reisperiode
                 </div>
-                {POPULAIRE_PERIODES.map((periode) => (
+                
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-gray-600 mb-1">Ophalen</label>
+                    <input 
+                      type="date"
+                      value={fromDate}
+                      onChange={(e) => setFromDate(e.target.value)}
+                      className="w-full p-2.5 border border-gray-200 rounded-xl text-xs font-medium text-navy bg-gray-50 outline-none focus:border-teal"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-gray-600 mb-1">Inleveren</label>
+                    <input 
+                      type="date"
+                      value={toDate}
+                      min={fromDate || undefined}
+                      onChange={(e) => setToDate(e.target.value)}
+                      className="w-full p-2.5 border border-gray-200 rounded-xl text-xs font-medium text-navy bg-gray-50 outline-none focus:border-teal"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex space-x-2 pt-1">
                   <button
-                    key={periode}
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setDate(periode);
-                      setShowDateDropdown(false);
+                    onClick={() => {
+                      setFromDate('');
+                      setToDate('');
                     }}
-                    className="w-full text-left px-3 py-2 text-xs font-semibold text-navy hover:bg-teal/10 rounded-xl transition flex items-center space-x-2"
+                    className="flex-1 py-2 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50 transition"
                   >
-                    <Calendar className="w-3.5 h-3.5 text-teal" />
-                    <span>{periode}</span>
+                    Wis
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    onClick={() => setShowDateDropdown(false)}
+                    className="flex-1 py-2 rounded-xl bg-navy text-white text-xs font-bold hover:bg-navy/90 transition shadow-sm"
+                  >
+                    Bevestig
+                  </button>
+                </div>
               </div>
             )}
           </div>
 
-          {/* 3. Reizigers */}
+          {/* 3. Gezelschap / Reizigers */}
           <div 
             className="md:col-span-3 relative px-4 py-2 cursor-pointer hover:bg-gray-50 rounded-lg" 
             ref={travelerRef}
@@ -223,15 +262,16 @@ export function HomeSearch() {
               <ChevronDown className="w-4 h-4 text-gray-400" />
             </div>
 
-            {/* Reizigers selectie dropdown */}
             {showTravelerDropdown && (
-              <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl shadow-2xl border border-gray-100 z-50 p-3 space-y-1">
+              <div 
+                className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl shadow-2xl border border-gray-100 z-50 p-3 space-y-1"
+                onClick={(e) => e.stopPropagation()}
+              >
                 {['1 reiziger', '2 reizigers', '3 reizigers', '4 reizigers', '5+ reizigers'].map((opt) => (
                   <button
                     key={opt}
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
+                    onClick={() => {
                       setTravelers(opt);
                       setShowTravelerDropdown(false);
                     }}
