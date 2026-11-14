@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import {
@@ -14,13 +15,22 @@ import {
   Check,
 } from 'lucide-react';
 
-// Geïmporteerde componenten aangepast naar de platte bestandsstructuur
+// Geïmporteerde componenten
 import Navbar from './components/navbar';
 import BookingWidget from './components/bookingwidget';
 import VehicleSpecs from './components/vehiclespecs';
 import PopularRoutes from './components/popularroutes';
 import SimilarVehicles from './components/similarvehicles';
-import KaartVeilig from './components/kaartveilig';
+
+// Dynamisch importeren van de kaart om "window is not defined" tijdens SSR/prerender te voorkomen
+const KaartVeilig = dynamic(() => import('./components/kaartveilig'), {
+  ssr: false,
+  loading: () => (
+    <div className="h-full min-h-[220px] bg-[#F4F6F7] flex items-center justify-center text-xs font-semibold text-gray-400">
+      Kaart laden...
+    </div>
+  ),
+});
 
 function VoertuigDetailContent() {
   const params = useParams();
