@@ -33,7 +33,7 @@ export default function Home() {
       `}</style>
 
       {/* 1. Hero Section */}
-      <section className="relative text-navy overflow-hidden py-12 md:py-20 px-4 sm:px-6 bg-white">
+      <section className="relative text-navy overflow-hidden py-12 md:py-20 px-4 sm:px-6 md:px-8 bg-white">
         <div 
           className="absolute inset-0 bg-cover bg-center bg-no-repeat" 
           style={{ backgroundImage: `url('/homepage background.webp')` }}
@@ -55,7 +55,7 @@ export default function Home() {
 
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center relative z-10">
           
-          <div className="lg:col-span-6 space-y-6">
+          <div className="lg:col-span-6 space-y-6 text-center lg:text-left">
             <span className="text-[10px] sm:text-xs tracking-widest text-gray-700 font-bold uppercase block">
               CAMPERS. CARAVANS. ROUTES. CAMPINGS. UITRUSTING.
             </span>
@@ -64,21 +64,21 @@ export default function Home() {
               Droom. Plan. Ga. <br />
               <span className="text-navy">Met de kracht van ReX.</span>
             </h1>
-            <p className="text-gray-700 text-sm sm:text-base md:text-lg max-w-xl leading-relaxed font-medium">
+            <p className="text-gray-700 text-sm sm:text-base md:text-lg max-w-xl mx-auto lg:mx-0 leading-relaxed font-medium">
               Huur campers en caravans, krijg een persoonlijke reisroute, boek campings en regel je uitrusting. Alles op één plek. Voor een zorgeloze reis.
             </p>
             
-            <div className="flex flex-wrap gap-4 pt-2">
+            <div className="flex flex-col sm:flex-row gap-4 pt-2 justify-center lg:justify-start">
               <button 
                 onClick={openRex}
-                className="bg-gold text-navy font-bold px-6 py-3.5 rounded-full hover:bg-yellow-500 transition shadow-lg flex items-center space-x-2 text-sm sm:text-base w-full sm:w-auto justify-center"
+                className="bg-gold text-navy font-bold px-6 py-3.5 rounded-full hover:bg-yellow-500 transition shadow-lg flex items-center justify-center space-x-2 text-sm sm:text-base w-full sm:w-auto"
               >
                 <span>Plan jouw reis met ReX</span>
                 <span>&rarr;</span>
               </button>
               <button 
                 onClick={() => alert('Bekijk de video of handleiding over hoe RoadXplorer ReX werkt!')}
-                className="border border-navy/30 bg-white/85 backdrop-blur-sm text-navy font-semibold px-6 py-3.5 rounded-full hover:bg-white transition flex items-center space-x-2 text-sm sm:text-base w-full sm:w-auto justify-center"
+                className="border border-navy/30 bg-white/85 backdrop-blur-sm text-navy font-semibold px-6 py-3.5 rounded-full hover:bg-white transition flex items-center justify-center space-x-2 text-sm sm:text-base w-full sm:w-auto"
               >
                 <span>▶ Bekijk hoe het werkt</span>
               </button>
@@ -190,7 +190,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 4. Hoe het werkt & Populaire reizen */}
+      {/* 4. Hoe het werkt & Populaire reizen (Tablet-geoptimaliseerd grid) */}
       <section id="inspiratie" className="bg-white py-16 px-4 sm:px-6 border-t border-gray-100">
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12">
           
@@ -227,7 +227,8 @@ export default function Home() {
               <a href="#alle-reizen" onClick={(e) => { e.preventDefault(); alert('Alle reizen overzicht wordt geladen...'); }} className="text-xs font-bold text-teal hover:underline">Alle reizen bekijken &rarr;</a>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {/* Hier is de tablet-optimale grid toegepast: sm:grid-cols-2 md:grid-cols-3 */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
               {[
                 { title: 'Noorwegen Klassieker', days: '14 dagen', stops: '8 stops', tags: ['Natuur', 'Bergen'] },
                 { title: 'Zuid-Frankrijk Ontdekken', days: '10 dagen', stops: '6 stops', tags: ['Zon', 'Culinair'] },
