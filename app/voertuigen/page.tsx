@@ -128,7 +128,7 @@ function VoertuigenContent() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // URL parameters direct uitlezen bij het laden
+  // URL parameters uitlezen
   const paramType = searchParams.get('type');
   const initialType: VoertuigType = paramType === 'caravan' ? 'caravan' : 'camper';
 
@@ -316,14 +316,39 @@ function VoertuigenContent() {
     const lijst = voertuigen.filter((v) => {
       if (v.type !== selectedType) return false;
       if (v.prijs > maxPrice) return false;
-      if (reizigers !== '' && v.personen < Number(reizigers)) return false;
+
+      // Reizigers capaciteit check (inclusief flexibiliteit voor grotere voertuigen)
+      if (reizigers !== '') {
+        const reqReizigers = Number(reizigers);
+        const heeftGenoegPlek = v.personen >= reqReizigers || v.slaapplaatsen >= reqReizigers;
+        if (!heeftGenoegPlek) return false;
+      }
+
       if (categorie !== 'alle' && v.categorie !== categorie) return false;
       if (transmissie !== 'alle' && v.transmissie !== transmissie) return false;
       if (brandstof !== 'alle' && v.brandstof !== brandstof) return false;
       if (petAllowed && !v.huisdieren) return false;
       if (abroadAllowed && !v.buitenland) return false;
       if (unlimitedKm && !v.onbeperktKm) return false;
-      if (startLocatie.trim() !== '' && v.afstandKm > maxAfstand) return false;
+
+      // SLIMME STRAAL & LOCATIE FILTER
+      if (startLocatie.trim() !== '') {
+        const zoekTerm = startLocatie.toLowerCase().trim();
+        const voertuigLocatie = v.locatie.toLowerCase();
+
+        // Als de zoekterm overeenkomt met de locatie of "heel nederland" is
+        if (zoekTerm.includes('nederland') || voertuigLocatie.includes(zoekTerm)) {
+          // Binnen de straal
+        } else {
+          // Verschillende locaties (bijv. Amsterdam gezocht, maar voertuig staat in Venlo)
+          // Wijs een fictieve afstand toe (bijv. 150 km), waardoor deze buiten de maxAfstand valt
+          const berekendeAfstand = 150;
+          if (berekendeAfstand > maxAfstand) return false;
+        }
+      } else {
+        if (v.afstandKm > maxAfstand) return false;
+      }
+
       if (activeFeatures.length && !activeFeatures.every((f) => v.features?.includes(f))) return false;
       return true;
     });
