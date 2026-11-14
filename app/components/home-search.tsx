@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
+import { Van, Car, Tent, Backpack } from "lucide-react";
 
 type Camper = {
   id: string;
@@ -76,6 +77,7 @@ function formatDate(value: string) {
 }
 
 export function HomeSearch() {
+  const [activeTab, setActiveTab] = useState<'campers' | 'caravans' | 'campings' | 'uitrusting'>('campers');
   const [draft, setDraft] = useState<Filters>(EMPTY_FILTERS);
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -114,10 +116,38 @@ export function HomeSearch() {
   }
 
   return (
-    <>
+    <div>
+      {/* Categorie Tabs bovenaan */}
+      <div className="flex space-x-1 pl-2 overflow-x-auto pb-1">
+        {[
+          { id: 'campers', label: 'Campers', icon: Van },
+          { id: 'caravans', label: 'Caravans', icon: Car },
+          { id: 'campings', label: 'Campings', icon: Tent },
+          { id: 'uitrusting', label: 'Uitrusting', icon: Backpack },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          return (
+            <button 
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id as any)}
+              className={`font-semibold text-xs md:text-sm px-4 sm:px-5 py-2.5 rounded-t-xl flex items-center space-x-2 shadow-md transition whitespace-nowrap ${
+                activeTab === tab.id 
+                  ? 'bg-navy text-white' 
+                  : 'bg-white text-navy hover:bg-gray-50 border-t border-x border-gray-100'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Zoekformulier */}
       <form
         onSubmit={search}
-        className="grid gap-3 rounded-2xl bg-white p-3 shadow-[0_18px_50px_rgba(11,39,53,0.16)] sm:grid-cols-[1.2fr_1fr_1fr_0.8fr_auto] sm:items-end"
+        className="grid gap-3 rounded-2xl rounded-tl-none bg-white p-3 shadow-[0_18px_50px_rgba(11,39,53,0.16)] sm:grid-cols-[1.2fr_1fr_1fr_0.8fr_auto] sm:items-end border border-gray-100"
       >
         <label className="flex flex-col gap-1 px-2 py-1 text-xs font-medium text-navy/70">
           Vertrekplaats
@@ -168,9 +198,10 @@ export function HomeSearch() {
         </label>
         <button
           type="submit"
-          className="h-12 rounded-xl bg-teal px-6 text-sm font-semibold text-sand transition-colors hover:bg-teal/90"
+          className="h-12 rounded-xl bg-gold hover:bg-yellow-500 px-6 text-sm font-bold text-navy transition-colors shadow-sm flex items-center justify-center space-x-2"
         >
-          Zoek campers
+          <span>Zoeken</span>
+          <span>&rarr;</span>
         </button>
       </form>
 
@@ -259,6 +290,6 @@ export function HomeSearch() {
           </div>
         ) : null}
       </section>
-    </>
+    </div>
   );
 }
