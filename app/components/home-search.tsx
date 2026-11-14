@@ -43,10 +43,8 @@ export function HomeSearch() {
   const [activeTab, setActiveTab] = useState<'campers' | 'caravans' | 'campings' | 'uitrusting'>('campers');
   const [destination, setDestination] = useState('');
   
-  // Datums voor ophalen en inleveren
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
-
   const [travelers, setTravelers] = useState('2 reizigers');
   
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -57,7 +55,6 @@ export function HomeSearch() {
   const dateRef = useRef<HTMLDivElement>(null);
   const travelerRef = useRef<HTMLDivElement>(null);
 
-  // Sluit dropdowns bij klikken buiten de elementen
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) {
@@ -95,7 +92,6 @@ export function HomeSearch() {
     setShowDateDropdown(false);
     setShowTravelerDropdown(false);
 
-    // Als er gezocht wordt naar Campers of Caravans, stuur direct door naar de voertuigenpagina met filters
     if (activeTab === 'campers' || activeTab === 'caravans') {
       const typeParam = activeTab === 'campers' ? 'camper' : 'caravan';
       const params = new URLSearchParams();
@@ -104,13 +100,18 @@ export function HomeSearch() {
       if (destination) {
         params.set('locatie', destination);
       }
+      if (fromDate) {
+        params.set('fromDate', fromDate);
+      }
+      if (toDate) {
+        params.set('toDate', toDate);
+      }
       if (fromDate && toDate) {
         params.set('datum', `${formatDate(fromDate)} t/m ${formatDate(toDate)}`);
       } else if (fromDate) {
         params.set('datum', `Vanaf ${formatDate(fromDate)}`);
       }
 
-      // Haal getal uit reizigers (bijv. "2 reizigers" -> "2")
       const travelerNum = travelers.replace(/\D/g, '');
       if (travelerNum) {
         params.set('reizigers', travelerNum);
@@ -124,7 +125,6 @@ export function HomeSearch() {
 
   return (
     <div>
-      {/* Categorie Tabs bovenaan */}
       <div className="flex space-x-1 pl-2 overflow-x-auto pb-1">
         {[
           { id: 'campers', label: 'Campers', icon: Van },
@@ -151,11 +151,9 @@ export function HomeSearch() {
         })}
       </div>
 
-      {/* Zoekbalk container */}
       <div className="bg-white rounded-b-2xl rounded-tr-2xl shadow-xl p-3 border border-gray-100">
         <form onSubmit={handleSearch} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
           
-          {/* 1. Bestemming */}
           <div className="md:col-span-4 relative px-4 py-2 md:border-r border-gray-200" ref={wrapperRef}>
             <label className="block text-[10px] uppercase font-bold text-gray-400 mb-0.5">Bestemming</label>
             <div className="flex items-center space-x-3">
@@ -202,7 +200,6 @@ export function HomeSearch() {
             )}
           </div>
 
-          {/* 2. Periode / Kalender Keuze */}
           <div 
             className="md:col-span-3 relative px-4 py-2 md:border-r border-gray-200 cursor-pointer hover:bg-gray-50 rounded-lg" 
             ref={dateRef}
@@ -219,7 +216,6 @@ export function HomeSearch() {
               <ChevronDown className="w-4 h-4 text-gray-400" />
             </div>
 
-            {/* Kalender / Datumprikker Dropdown met extra ronde pill-inputs */}
             {showDateDropdown && (
               <div 
                 className="absolute top-full left-0 mt-3 w-80 bg-white rounded-3xl shadow-2xl border border-gray-100 z-50 p-5 space-y-4 text-navy animate-in fade-in zoom-in duration-200"
@@ -283,7 +279,6 @@ export function HomeSearch() {
             )}
           </div>
 
-          {/* 3. Gezelschap / Reizigers */}
           <div 
             className="md:col-span-3 relative px-4 py-2 cursor-pointer hover:bg-gray-50 rounded-lg" 
             ref={travelerRef}
@@ -320,7 +315,6 @@ export function HomeSearch() {
             )}
           </div>
 
-          {/* 4. Zoeken Knop */}
           <div className="md:col-span-2">
             <button 
               type="submit" 
