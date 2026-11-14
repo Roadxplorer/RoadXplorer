@@ -28,6 +28,9 @@ export default function BookingWidget({
   setRetourDatum: (d: string) => void;
   geblokkeerdeDatums: string[];
 }) {
+  // Beveiliging tegen prerender-crashes tijdens de Vercel build
+  if (!vehicle) return null;
+
   const [showCalendar, setShowCalendar] = useState(false);
   const [datumFout, setDatumFout] = useState<string | null>(null);
 
