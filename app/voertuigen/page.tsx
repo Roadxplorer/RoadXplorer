@@ -128,6 +128,10 @@ function VoertuigenContent() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // URL parameters direct uitlezen bij het laden
+  const paramType = searchParams.get('type');
+  const initialType: VoertuigType = paramType === 'caravan' ? 'caravan' : 'camper';
+
   const [startLocatie, setStartLocatie] = useState(searchParams.get('locatie') || searchParams.get('destination') || '');
   const [locatieGeldig, setLocatieGeldig] = useState<boolean | null>(true);
   const [sugesties, setSugesties] = useState<string[]>([]);
@@ -139,7 +143,7 @@ function VoertuigenContent() {
   const [bestemming, setBestemming] = useState('');
 
   const [sortering, setSortering] = useState<'populair' | 'prijs-laag' | 'prijs-hoog' | 'rating'>('populair');
-  const [selectedType, setSelectedType] = useState<VoertuigType>('camper');
+  const [selectedType, setSelectedType] = useState<VoertuigType>(initialType);
   const [maxPrice, setMaxPrice] = useState(500);
   const [categorie, setCategorie] = useState('alle');
   const [transmissie, setTransmissie] = useState('alle');
@@ -460,10 +464,9 @@ function VoertuigenContent() {
           </button>
         </div>
 
-        {/* 3 kolommen: Links filters, Midden 2 kolommen voor kaarten, Rechts kaart */}
         <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)_420px] gap-8 items-start">
 
-          {/* AFGEPLITST FILTER COMPONENT */}
+          {/* FILTER COMPONENT */}
           <VoertuigFilters
             sortering={sortering} setSortering={setSortering}
             selectedType={selectedType} setSelectedType={setSelectedType}
@@ -479,7 +482,7 @@ function VoertuigenContent() {
             filtersRijden={FILTERS_RIJDEN} filtersBoord={FILTERS_BOORD} filtersExtra={FILTERS_EXTRA}
           />
 
-          {/* MIDDEN: Resultaten (nu op groot scherm 2 kolommen i.p.v. 3 voor perfecte uitlijning) */}
+          {/* MIDDEN: Resultaten */}
           <div className="space-y-6 min-w-0">
             <div className="bg-gradient-to-r from-sky-50 to-white rounded-3xl border border-sky-100 shadow-sm p-5 flex items-center gap-4">
               <div className="w-12 h-12 rounded-full bg-teal flex items-center justify-center text-2xl shrink-0 shadow">🤖</div>
@@ -529,7 +532,6 @@ function VoertuigenContent() {
                 </button>
               </div>
             ) : (
-              // Aangepast naar 2 kolommen (xl:grid-cols-2) zodat kaarten royaal ogen op PC
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-2 gap-6">
                 {gefilterd.map((v) => (
                   <article key={v.id} className="bg-white rounded-3xl border border-gray-200 overflow-hidden shadow-sm hover:shadow-2xl transition flex flex-col group">

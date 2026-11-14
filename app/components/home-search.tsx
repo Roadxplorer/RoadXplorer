@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, type FormEvent, useRef, useEffect, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { 
   Van, 
   Car, 
@@ -38,6 +39,7 @@ function formatDate(value: string) {
 }
 
 export function HomeSearch() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<'campers' | 'caravans' | 'campings' | 'uitrusting'>('campers');
   const [destination, setDestination] = useState('');
   
@@ -92,7 +94,32 @@ export function HomeSearch() {
     setShowSuggestions(false);
     setShowDateDropdown(false);
     setShowTravelerDropdown(false);
-    alert(`Zoeken naar ${activeTab} in "${destination || 'Elke bestemming'}" van ${fromDate || 'onbekend'} t/m ${toDate || 'onbekend'} met ${travelers}...`);
+
+    // Als er gezocht wordt naar Campers of Caravans, stuur direct door naar de voertuigenpagina met filters
+    if (activeTab === 'campers' || activeTab === 'caravans') {
+      const typeParam = activeTab === 'campers' ? 'camper' : 'caravan';
+      const params = new URLSearchParams();
+      params.set('type', typeParam);
+
+      if (destination) {
+        params.set('locatie', destination);
+      }
+      if (fromDate && toDate) {
+        params.set('datum', `${formatDate(fromDate)} t/m ${formatDate(toDate)}`);
+      } else if (fromDate) {
+        params.set('datum', `Vanaf ${formatDate(fromDate)}`);
+      }
+
+      // Haal getal uit reizigers (bijv. "2 reizigers" -> "2")
+      const travelerNum = travelers.replace(/\D/g, '');
+      if (travelerNum) {
+        params.set('reizigers', travelerNum);
+      }
+
+      router.push(`/voertuigen?${params.toString()}`);
+    } else {
+      alert(`Zoeken naar ${activeTab} in "${destination || 'Elke bestemming'}"...`);
+    }
   };
 
   return (
