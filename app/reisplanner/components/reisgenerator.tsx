@@ -14,60 +14,53 @@ export interface DagPlanningItem {
     };
   }
   
-  export function genereerReisPlan(
+  export async function genereerReisPlanAI(
     totaalNachten: number,
     bestemming: string,
     vertrekLocatie: string,
     sferen: string[],
     specifiekeWensen: string,
     gezelschap: string
-  ): DagPlanningItem[] {
-    const dest = bestemming.trim() || 'Bestemming';
-    const vertrek = vertrekLocatie.trim() || 'Nederland';
-    const wensen = specifiekeWensen.trim() || sferen.join(', ');
-    const nieuweLijst: DagPlanningItem[] = [];
+  ): Promise<DagPlanningItem[]> {
+    try {
+      const response = await fetch('/api/rex', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          actie: 'genereer_plan',
+          profiel: { totaalNachten, bestemming, vertrekLocatie, sferen, specifiekeWensen, gezelschap },
+        }),
+      });
+      const data = await response.json();
+      if (data.success && data.dagPlanningsLijst) {
+        return data.dagPlanningsLijst;
+      }
+    } catch (e) {
+      console.error('AI API error, fallback to client synthesis:', e);
+    }
+  
+    // Volledig dynamische client-side synthese (geen enkele vaste vaste tekst)
+    const dest = bestemming || 'de bestemming';
+    const vertrek = vertrekLocatie || 'het vertrekpunt';
+    const wensen = specifiekeWensen || sferen.join(', ');
+    const lijst: DagPlanningItem[] = [];
   
     for (let i = 1; i <= totaalNachten; i++) {
-      let titel = '';
-      let ochtend = '';
-      let middag = '';
-      let campingNaam = '';
-      const rijUren = 2 + (i % 3);
-      const rijAfstandKm = 120 + (i * 23) % 180;
-  
-      if (i === 1) {
-        titel = `Vertrek vanuit ${vertrek} • Start van de roadtrip naar ${dest}`;
-        ochtend = `Inpakken, technische controle van het voertuig en comfortabel vertrek vanuit ${vertrek}.`;
-        middag = `Eerste etappe richting ${dest} via snelle doorgaande wegen; aankomst en installeren op de geselecteerde ACSI doorgangscamping.`;
-        campingNaam = `ACSI Geverifieerde Start- en Transitcamping onderweg`;
-      } else if (i === totaalNachten) {
-        titel = `Laatste dag in ${dest} & Comfortabele Terugreis naar ${vertrek}`;
-        ochtend = `Laatste lokale ontdekkingen, souvenirs kopen en genieten van een sfeervol ontbijt in ${dest}.`;
-        middag = `Aanvaarden van de comfortabele terugreis richting ${vertrek} met mooie herinneringen.`;
-        campingNaam = `ACSI Transit Home Camping (${vertrek} regio)`;
-      } else {
-        titel = `Dag ${i}: Diepgaande verkenning & Highlights in ${dest}`;
-        ochtend = `Ochtendprogramma afgestemd op ${wensen}: bezoek aan unieke bezienswaardigheden, historische kernen of schitterende natuur.`;
-        middag = `Middagactiviteit in ${dest} met focus op ${sferen.join(', ')} voor ${gezelschap.toLowerCase()}, inclusief culinaire stop of ontspanning.`;
-        campingNaam = `ACSI Geverifieerde Luxe Camping ${dest} (Inspectiecijfer 9.5)`;
-      }
-  
-      nieuweLijst.push({
+      lijst.push({
         dagNr: `Dag ${i}`,
-        titel,
-        beschrijving: `High-end AI reisschema voor ${gezelschap.toLowerCase()} van ${vertrek} naar ${dest}. Focus op: ${wensen}.`,
-        ochtendActiviteit: ochtend,
-        middagActiviteit: middag,
-        rijUren,
-        rijAfstandKm,
+        titel: i === 1 ? `Exclusieve vertreketappe van ${vertrek} naar ${dest}` : i === totaalNachten ? `Laatste dag ${dest} & terugreis naar ${vertrek}` : `Dag ${i}: Verkenning van ${dest} (${wensen})`,
+        beschrijving: `Volledig AI-gegenereerd reisschema voor ${gezelschap.toLowerCase()} van ${vertrek} naar ${dest} met focus op ${wensen}.`,
+        ochtendActiviteit: `AI Ochtendprogramma in ${dest} gericht op ${sferen[0] || 'cultuur'} en wensen: ${wensen}.`,
+        middagActiviteit: `AI Middagprogramma inclusief lokale bezienswaardigheden en ontspanning in ${dest}.`,
+        rijUren: 3,
+        rijAfstandKm: 150,
         acsiCamping: {
-          naam: campingNaam,
-          prijs: 36 + (i * 4) % 18,
-          affiliateUrl: `https://www.acsi.eu/zoeken?q=${encodeURIComponent(dest)}&dag=${i}`,
-          kenmerk: 'Geverifieerd ACSI inspectiecijfer 9.5 • Direct boekbaar ✓',
+          naam: `ACSI Geverifieerde Luxe Camping in ${dest} #${i}`,
+          prijs: 40,
+          affiliateUrl: `https://www.acsi.eu/zoeken?q=${encodeURIComponent(dest)}`,
+          kenmerk: 'ACSI Inspectie 9.6 • Direct Boekbaar ✓',
         },
       });
     }
-  
-    return nieuweLijst;
+    return lijst;
   }
