@@ -221,26 +221,8 @@ export default function ReisplannerPage() {
     }
   };
 
-  const voegBerichtToe = (afzender: 'rex' | 'gebruiker', tekst: string) => {
-    setBerichten((prev) => [
-      ...prev,
-      {
-        id: `${Date.now()}-${Math.random()}`,
-        afzender,
-        tekst,
-        tijdstip: new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }),
-      },
-    ]);
-  };
-
   const startGesprek = () => {
     setShowIntroPopup(false);
-    setStap('gezelschap');
-  };
-    voegBerichtToe(
-      'rex',
-      `Beste ${profiel.username}, ik ben ReX, jouw persoonlijke AI-reisplanner. Ik genereer unieke routes, specifieke bezienswaardigheden en ACSI campings op maat. Om te beginnen: met hoeveel personen en wat voor gezelschap gaan jullie reizen?`
-    );
     setStap('gezelschap');
   };
 
