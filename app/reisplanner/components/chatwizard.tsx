@@ -1,24 +1,20 @@
 'use client';
 
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Users, Calendar, Compass, Gauge, Van, Eye } from 'lucide-react';
+import { Users, Calendar, Compass, Gauge, Van, Eye, Send } from 'lucide-react';
 
 interface ChatWizardProps {
   berichten: any[];
+  setBerichten: React.Dispatch<React.SetStateAction<any[]>>;
   rexTypt: boolean;
-  gebezigdeTekst: string;
+  setRexTypt: (val: boolean) => void;
   stap: string;
+  setStap: (stap: any) => void;
   profiel: any;
   setProfiel: React.Dispatch<React.SetStateAction<any>>;
-  bevestigGezelschap: () => void;
-  bevestigDatums: () => void;
-  bevestigBestemmingEnSfeer: () => void;
-  bevestigTempoAndBudget: () => void;
-  kiesVoertuigOptie: (optie: any, label: string) => void;
   voertuigenLaden: boolean;
   intelligenteVoertuigen: any[];
-  bevestigVoertuigDetails: () => void;
   genereerVolledigeDagPlanning: () => void;
   displayVertrek: string;
   displayBestemming: string;
@@ -26,28 +22,106 @@ interface ChatWizardProps {
 
 export default function ChatWizard({
   berichten,
+  setBerichten,
   rexTypt,
-  gebezigdeTekst,
+  setRexTypt,
   stap,
+  setStap,
   profiel,
   setProfiel,
-  bevestigGezelschap,
-  bevestigDatums,
-  bevestigBestemmingEnSfeer,
-  bevestigTempoAndBudget,
-  kiesVoertuigOptie,
   voertuigenLaden,
   intelligenteVoertuigen,
-  bevestigVoertuigDetails,
   genereerVolledigeDagPlanning,
   displayVertrek,
   displayBestemming,
 }: ChatWizardProps) {
   const chatEindeRef = useRef<HTMLDivElement>(null);
+  const [vrijeTekstInput, setVrijeTekstInput] = useState('');
 
   useEffect(() => {
     chatEindeRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [berichten, gebezigdeTekst, stap]);
+  }, [berichten, stap]);
+
+  const voegBerichtToe = (afzender: 'rex' | 'gebruiker', tekst: string) => {
+    setBerichten((prev) => [
+      ...prev,
+      {
+        id: `${Date.now()}-${Math.random()}`,
+        afzender,
+        tekst,
+        tijdstip: new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }),
+      },
+    ]);
+  };
+
+  const vraagRexOmReactie = async (gebruikersTekst: string, huidigeStap: string, volgendeStap?: string) => {
+    voegBerichtToe('gebruiker', gebruikersTekst);
+    setRexTypt(true);
+
+    try {
+      const res = await fetch('/api/rex', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          actie: 'chat_antwoord',
+          profiel,
+          gebruikersInput: gebruikersTekst,
+          huidigeStap,
+        }),
+      });
+      const data = await res.json();
+      setRexTypt(false);
+      if (data.success && data.antwoord) {
+        voegBerichtToe('rex', data.antwoord);
+        if (volgendeStap) setStap(volgendeStap);
+      } else {
+        voegBerichtToe('rex', 'Dat is genoteerd! Laten we doorgaan naar de volgende stap.');
+        if (volgendeStap) setStap(volgendeStap);
+      }
+    } catch (e) {
+      setRexTypt(false);
+      voegBerichtToe('rex', 'Top, ik heb het verwerkt.');
+      if (volgendeStap) setStap(volgendeStap);
+    }
+  };
+
+  const handleBevestigGezelschap = () => {
+    if (!profiel.gezelschap) setProfiel((p: any) => ({ ...p, gezelschap: 'Stel' }));
+    const tekst = `${profiel.gezelschap || 'Stel'} (${profiel.aantalPersonen}p)${profiel.huisdierenMee ? ', inclusief huisdieren 🐾' : ''}`;
+    vraagRexOmReactie(tekst, 'gezelschap', 'datums');
+  };
+
+  const handleBevestigDatums = () => {
+    if (!profiel.startDatum || !profiel.eindDatum || profiel.totaalNachten <= 0) {
+      alert('Selecteer zowel een geldige vertrekdatum als terugreisdatum.');
+      return;
+    }
+    const tekst = `Van ${profiel.startDatum} t/m ${profiel.eindDatum} (${profiel.totaalNachten} nachten)`;
+    vraagRexOmReactie(tekst, 'datums', 'bestemming_sfeer');
+  };
+
+  const handleBevestigBestemming = () => {
+    const vertrek = profiel.vertrekLocatie.trim() || 'Utrecht';
+    const dest = profiel.bestemming.trim() || 'Italië';
+    setProfiel((p: any) => ({ ...p, vertrekLocatie: vertrek, bestemming: dest }));
+    const tekst = `Vertrek vanuit ${vertrek} naar ${dest}. Sferen: ${profiel.sfeer.join(', ') || 'Natuur'}. Wensen: ${profiel.specifiekeWensen || 'Geen'}`;
+    vraagRexOmReactie(tekst, 'bestemming_sfeer', 'tempo_budget');
+  };
+
+  const handleBevestigTempoBudget = () => {
+    const tekst = `Max ${profiel.maxRijUrenPerDag} uur rijden per dag, budgetniveau: ${profiel.budgetNiveau}`;
+    vraagRexOmReactie(tekst, 'tempo_budget', 'voertuig_keuze');
+  };
+
+  const handleKiesVoertuig = (optie: string, label: string) => {
+    setProfiel((p: any) => ({ ...p, voertuigType: optie, gekozenHuurVoertuig: undefined }));
+    vraagRexOmReactie(label, 'voertuig_keuze', 'voertuig_details');
+  };
+
+  const handleBevestigVoertuigDetails = () => {
+    const tekst = `Voertuigdetails en specificaties opgeslagen.`;
+    vraagRexOmReactie(tekst, 'voertuig_details', 'route_voorstellen');
+  };
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -69,7 +143,7 @@ export default function ChatWizard({
             <div className="flex items-start gap-3">
               <div className="w-9 h-9 rounded-full bg-[#0B7A7B] text-white flex items-center justify-center text-sm shrink-0 shadow-sm">🤖</div>
               <div className="max-w-[82%] bg-[#F4F6F7] text-[#0B2735] rounded-3xl rounded-tl-md px-4 py-3 text-xs sm:text-sm leading-relaxed">
-                <p>{gebezigdeTekst}<span className="inline-block w-1.5 h-4 bg-[#0B7A7B] ml-1 animate-pulse" /></p>
+                <p className="animate-pulse">ReX denkt na en formuleert een persoonlijke reactie...</p>
               </div>
             </div>
           )}
@@ -80,7 +154,7 @@ export default function ChatWizard({
           <div className="bg-white rounded-3xl border-2 border-[#0B7A7B]/30 shadow-xl p-6 space-y-5">
             {stap === 'gezelschap' && (
               <div className="space-y-4">
-                <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]"><Users className="w-5 h-5 text-[#0B7A7B]" /> 1. Wie gaan er mee op reis?</h3>
+                <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]"><Users className="w-5 h-5 text-[#0B7A7B]" /> 1. Met wie reizen jullie?</h3>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   {['Solo', 'Stel', 'Gezin', 'Vriendengroep'].map((optie) => (
                     <button key={optie} type="button" onClick={() => setProfiel((p: any) => ({ ...p, gezelschap: optie }))} className={`p-3 rounded-2xl border text-xs font-bold transition text-left ${profiel.gezelschap === optie ? 'bg-[#0B2735] text-white border-[#0B7A7B]' : 'bg-[#F4F6F7] text-[#0B2735]'}`}>{optie}</button>
@@ -93,7 +167,7 @@ export default function ChatWizard({
                     <span className="text-xs font-bold text-[#0B2735]">🐾 Huisdieren mee op reis</span>
                   </label>
                 </div>
-                <button onClick={bevestigGezelschap} className="w-full bg-[#D6A23A] text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs sm:text-sm shadow">Bevestig gezelschap &rarr;</button>
+                <button onClick={handleBevestigGezelschap} className="w-full bg-[#D6A23A] text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs sm:text-sm shadow hover:bg-yellow-500 transition">Bevestig gezelschap &rarr;</button>
               </div>
             )}
 
@@ -109,7 +183,7 @@ export default function ChatWizard({
                       type="date"
                       value={profiel.startDatum}
                       onChange={(e) => setProfiel((p: any) => ({ ...p, startDatum: e.target.value }))}
-                      className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-xs font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B] transition shadow-sm"
+                      className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-xs font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B] shadow-sm"
                     />
                   </div>
                   <div>
@@ -119,7 +193,7 @@ export default function ChatWizard({
                       value={profiel.eindDatum}
                       min={profiel.startDatum}
                       onChange={(e) => setProfiel((p: any) => ({ ...p, eindDatum: e.target.value }))}
-                      className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-xs font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B] transition shadow-sm"
+                      className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-xs font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B] shadow-sm"
                     />
                   </div>
                 </div>
@@ -128,9 +202,9 @@ export default function ChatWizard({
                   <span className="font-extrabold text-[#0B2735]">{profiel.totaalNachten > 0 ? `${profiel.totaalNachten} nachten` : 'Nog selecteren'}</span>
                 </div>
                 <button 
-                  onClick={bevestigDatums} 
+                  onClick={handleBevestigDatums} 
                   disabled={!profiel.startDatum || !profiel.eindDatum || profiel.totaalNachten <= 0}
-                  className="w-full bg-[#D6A23A] text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs sm:text-sm shadow hover:bg-yellow-500 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full bg-[#D6A23A] text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs sm:text-sm shadow hover:bg-yellow-500 transition disabled:opacity-50"
                 >
                   Datums opslaan &rarr;
                 </button>
@@ -139,22 +213,22 @@ export default function ChatWizard({
 
             {stap === 'bestemming_sfeer' && (
               <div className="space-y-4">
-                <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]"><Compass className="w-5 h-5 text-[#0B7A7B]" /> 3. Vertreklocatie, Bestemming &amp; Must-Sees</h3>
+                <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]"><Compass className="w-5 h-5 text-[#0B7A7B]" /> 3. Bestemming &amp; Sferen</h3>
                 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Vertreklocatie (Stad/Regio)</label>
-                    <input type="text" value={profiel.vertrekLocatie} onChange={(e) => setProfiel((p: any) => ({ ...p, vertrekLocatie: e.target.value }))} placeholder="Bijv. Amsterdam of Utrecht" className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none" />
+                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Vertreklocatie</label>
+                    <input type="text" value={profiel.vertrekLocatie} onChange={(e) => setProfiel((p: any) => ({ ...p, vertrekLocatie: e.target.value }))} placeholder="Bijv. Utrecht" className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none" />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Eindbestemming / Regio</label>
-                    <input type="text" value={profiel.bestemming} onChange={(e) => setProfiel((p: any) => ({ ...p, bestemming: e.target.value }))} placeholder="Bijv. Italië of Noorwegen" className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none" />
+                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Eindbestemming</label>
+                    <input type="text" value={profiel.bestemming} onChange={(e) => setProfiel((p: any) => ({ ...p, bestemming: e.target.value }))} placeholder="Bijv. Italië" className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none" />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Specifieke wensen of must-see bezienswaardigheden</label>
-                  <input type="text" value={profiel.specifiekeWensen} onChange={(e) => setProfiel((p: any) => ({ ...p, specifiekeWensen: e.target.value }))} placeholder="Bijv. Colosseum, fjorden..." className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none" />
+                  <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Specifieke wensen of must-sees</label>
+                  <input type="text" value={profiel.specifiekeWensen} onChange={(e) => setProfiel((p: any) => ({ ...p, specifiekeWensen: e.target.value }))} placeholder="Bijv. Colosseum, meren..." className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none" />
                 </div>
 
                 <div>
@@ -169,7 +243,7 @@ export default function ChatWizard({
                   </div>
                 </div>
 
-                <button onClick={bevestigBestemmingEnSfeer} className="w-full bg-[#D6A23A] text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow">Verder naar tempo &amp; budget &rarr;</button>
+                <button onClick={handleBevestigBestemming} className="w-full bg-[#D6A23A] text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow hover:bg-yellow-500 transition">Verder naar tempo &amp; budget &rarr;</button>
               </div>
             )}
 
@@ -183,7 +257,7 @@ export default function ChatWizard({
                     <button key={niv} type="button" onClick={() => setProfiel((p: any) => ({ ...p, budgetNiveau: niv }))} className={`py-3 rounded-2xl border text-xs font-extrabold ${profiel.budgetNiveau === niv ? 'bg-[#0B2735] text-white' : 'bg-[#F4F6F7]'}`}>{niv}</button>
                   ))}
                 </div>
-                <button onClick={bevestigTempoAndBudget} className="w-full bg-[#D6A23A] text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow">Naar voertuigselectie &rarr;</button>
+                <button onClick={handleBevestigTempoBudget} className="w-full bg-[#D6A23A] text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow hover:bg-yellow-500 transition">Naar voertuigselectie &rarr;</button>
               </div>
             )}
 
@@ -191,19 +265,19 @@ export default function ChatWizard({
               <div className="space-y-4">
                 <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]"><Van className="w-5 h-5 text-[#0B7A7B]" /> 5. Kies jouw vervoermiddel</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <button type="button" onClick={() => kiesVoertuigOptie('huur_camper', 'Camper huren')} className="p-4 rounded-2xl border border-gray-200 bg-[#F4F6F7] hover:border-[#0B7A7B] text-left">
+                  <button type="button" onClick={() => handleKiesVoertuig('huur_camper', 'Camper huren')} className="p-4 rounded-2xl border border-gray-200 bg-[#F4F6F7] hover:border-[#0B7A7B] text-left">
                     <span className="text-[10px] font-extrabold text-[#0B7A7B]">Optie A</span>
                     <p className="font-extrabold text-sm text-[#0B2735]">Camper huren</p>
                   </button>
-                  <button type="button" onClick={() => kiesVoertuigOptie('huur_caravan', 'Caravan huren')} className="p-4 rounded-2xl border border-gray-200 bg-[#F4F6F7] hover:border-[#0B7A7B] text-left">
+                  <button type="button" onClick={() => handleKiesVoertuig('huur_caravan', 'Caravan huren')} className="p-4 rounded-2xl border border-gray-200 bg-[#F4F6F7] hover:border-[#0B7A7B] text-left">
                     <span className="text-[10px] font-extrabold text-[#0B7A7B]">Optie B</span>
                     <p className="font-extrabold text-sm text-[#0B2735]">Caravan huren</p>
                   </button>
-                  <button type="button" onClick={() => kiesVoertuigOptie('eigen_camper', 'Eigen camper')} className="p-4 rounded-2xl border border-gray-200 bg-[#F4F6F7] hover:border-[#0B7A7B] text-left">
+                  <button type="button" onClick={() => handleKiesVoertuig('eigen_camper', 'Eigen camper')} className="p-4 rounded-2xl border border-gray-200 bg-[#F4F6F7] hover:border-[#0B7A7B] text-left">
                     <span className="text-[10px] font-extrabold text-[#0B7A7B]">Optie C</span>
                     <p className="font-extrabold text-sm text-[#0B2735]">Met eigen camper</p>
                   </button>
-                  <button type="button" onClick={() => kiesVoertuigOptie('eigen_caravan', 'Eigen caravan')} className="p-4 rounded-2xl border border-gray-200 bg-[#F4F6F7] hover:border-[#0B7A7B] text-left">
+                  <button type="button" onClick={() => handleKiesVoertuig('eigen_caravan', 'Eigen caravan')} className="p-4 rounded-2xl border border-gray-200 bg-[#F4F6F7] hover:border-[#0B7A7B] text-left">
                     <span className="text-[10px] font-extrabold text-[#0B7A7B]">Optie D</span>
                     <p className="font-extrabold text-sm text-[#0B2735]">Met eigen caravan</p>
                   </button>
@@ -215,20 +289,11 @@ export default function ChatWizard({
               <div className="space-y-4">
                 {(profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan') ? (
                   <>
-                    <h3 className="font-extrabold text-base text-[#0B2735]">
-                      Beschikbare {profiel.voertuigType === 'huur_caravan' ? 'caravans' : 'campers'} in onze listing
-                    </h3>
-                    <p className="text-xs text-gray-500">Gematched op basis van jouw sfeer ({profiel.sfeer.join(', ')}) en gezelschap ({profiel.aantalPersonen}p).</p>
-
+                    <h3 className="font-extrabold text-base text-[#0B2735]">Beschikbare voertuigen in onze listing</h3>
                     {voertuigenLaden ? (
-                      <div className="p-6 text-center text-xs text-gray-500 bg-[#F4F6F7] rounded-2xl">
-                        Actuele voertuigen ophalen uit database...
-                      </div>
+                      <div className="p-6 text-center text-xs text-gray-500 bg-[#F4F6F7] rounded-2xl">Voertuigen ophalen...</div>
                     ) : intelligenteVoertuigen.length === 0 ? (
-                      <div className="p-5 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900 space-y-2">
-                        <p className="font-extrabold">Er staan op dit moment nog geen actieve {profiel.voertuigType === 'huur_caravan' ? 'caravans' : 'campers'} in de listing.</p>
-                        <p>Je kunt doorgaan met het genereren van je reisplanning.</p>
-                      </div>
+                      <div className="p-5 bg-amber-50 rounded-2xl text-xs text-amber-900">Geen actieve voertuigen gevonden. Je kunt doorgaan.</div>
                     ) : (
                       <div className="space-y-3">
                         {intelligenteVoertuigen.map((v) => {
@@ -237,25 +302,12 @@ export default function ChatWizard({
                             <div key={v.id} className={`p-4 rounded-2xl border transition ${isGekozen ? 'border-[#0B7A7B] bg-[#0B7A7B]/10' : 'border-gray-200 bg-[#F4F6F7]'}`}>
                               <div className="flex items-center justify-between gap-2">
                                 <div>
-                                  <div className="flex items-center gap-2">
-                                    <span className="bg-emerald-800 text-white text-[10px] font-black px-2 py-0.5 rounded-full">{v.matchPct}% Match</span>
-                                    <p className="font-extrabold text-xs text-[#0B2735]">{v.title}</p>
-                                  </div>
-                                  <p className="text-[11px] text-gray-600 mt-1">{v.aiReden}</p>
-                                  <p className="text-[10px] text-gray-400 mt-0.5">€{v.prijs}/dag • {v.personen} pers. • {v.lengte}m</p>
+                                  <p className="font-extrabold text-xs text-[#0B2735]">{v.title}</p>
+                                  <p className="text-[10px] text-gray-400">€{v.prijs}/dag • {v.personen} pers. • {v.lengte}m</p>
                                 </div>
-                                <div className="flex gap-2 shrink-0">
-                                  <Link
-                                    href={`/voertuigen/${v.id}`}
-                                    target="_blank"
-                                    className="bg-white px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1 hover:bg-gray-50 text-[#0B2735]"
-                                  >
-                                    <Eye className="w-3.5 h-3.5" /> Bekijk
-                                  </Link>
-                                  <button type="button" onClick={() => setProfiel((p: any) => ({ ...p, gekozenHuurVoertuig: v }))} className={`px-3 py-1.5 rounded-xl text-xs font-bold ${isGekozen ? 'bg-[#0B7A7B] text-white' : 'bg-[#0B2735] text-white'}`}>
-                                    {isGekozen ? 'Gekozen ✓' : 'Kies'}
-                                  </button>
-                                </div>
+                                <button type="button" onClick={() => setProfiel((p: any) => ({ ...p, gekozenHuurVoertuig: v }))} className={`px-3 py-1.5 rounded-xl text-xs font-bold ${isGekozen ? 'bg-[#0B7A7B] text-white' : 'bg-[#0B2735] text-white'}`}>
+                                  {isGekozen ? 'Gekozen ✓' : 'Kies'}
+                                </button>
                               </div>
                             </div>
                           );
@@ -264,44 +316,27 @@ export default function ChatWizard({
                     )}
                   </>
                 ) : (
-                  <>
-                    <h3 className="font-extrabold text-base text-[#0B2735]">
-                      Specificaties van jullie eigen {profiel.voertuigType === 'eigen_caravan' ? 'caravan & trekauto' : 'camper'}
-                    </h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                      {profiel.voertuigType === 'eigen_caravan' && (
-                        <>
-                          <div>
-                            <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Merk &amp; Model Trekauto</label>
-                            <input type="text" value={profiel.autoMerkModel} onChange={(e) => setProfiel((p: any) => ({ ...p, autoMerkModel: e.target.value }))} placeholder="Bijv. Volvo XC60" className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 font-bold outline-none" />
-                          </div>
-                          <div>
-                            <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Max. Trekgewicht (kg)</label>
-                            <input type="number" value={profiel.maxTrekgewichtKg} onChange={(e) => setProfiel((p: any) => ({ ...p, maxTrekgewichtKg: Number(e.target.value) }))} className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 font-bold outline-none" />
-                          </div>
-                        </>
-                      )}
-                      <div>
-                        <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Totale Lengte (meter)</label>
-                        <input type="number" step="0.1" value={profiel.lengteMeter} onChange={(e) => setProfiel((p: any) => ({ ...p, lengteMeter: Number(e.target.value) }))} className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 font-bold outline-none" />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Hoogte (meter)</label>
-                        <input type="number" step="0.1" value={profiel.hoogteMeter} onChange={(e) => setProfiel((p: any) => ({ ...p, hoogteMeter: Number(e.target.value) }))} className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 font-bold outline-none" />
-                      </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div>
+                      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Totale Lengte (meter)</label>
+                      <input type="number" step="0.1" value={profiel.lengteMeter} onChange={(e) => setProfiel((p: any) => ({ ...p, lengteMeter: Number(e.target.value) }))} className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 font-bold outline-none" />
                     </div>
-                  </>
+                    <div>
+                      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Hoogte (meter)</label>
+                      <input type="number" step="0.1" value={profiel.hoogteMeter} onChange={(e) => setProfiel((p: any) => ({ ...p, hoogteMeter: Number(e.target.value) }))} className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 font-bold outline-none" />
+                    </div>
+                  </div>
                 )}
 
-                <button onClick={bevestigVoertuigDetails} className="w-full bg-[#D6A23A] text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow">Genereer AI reisplanning &rarr;</button>
+                <button onClick={handleBevestigVoertuigDetails} className="w-full bg-[#D6A23A] text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow hover:bg-yellow-500 transition">Genereer AI reisplanning &rarr;</button>
               </div>
             )}
 
             {stap === 'route_voorstellen' && (
               <div className="space-y-4">
-                <h3 className="font-extrabold text-base text-[#0B2735]">Genereer AI-gedreven Dagplanning</h3>
-                <p className="text-xs text-gray-600">ReX genereert nu on-the-fly een volledig uniek reisschema van {displayVertrek} naar **{displayBestemming}**.</p>
-                <button onClick={genereerVolledigeDagPlanning} className="w-full bg-[#D6A23A] text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow">Start AI generatie voor {profiel.totaalNachten || 7} dagen &rarr;</button>
+                <h3 className="font-extrabold text-base text-[#0B2735]">Klaar voor AI Generatie</h3>
+                <p className="text-xs text-gray-600">ReX staat klaar om een unieke reis van {displayVertrek} naar **{displayBestemming}** te genereren.</p>
+                <button onClick={genereerVolledigeDagPlanning} className="w-full bg-[#D6A23A] text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow hover:bg-yellow-500 transition">Start AI generatie &rarr;</button>
               </div>
             )}
           </div>

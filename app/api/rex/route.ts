@@ -1,13 +1,56 @@
 import { NextResponse } from 'next/server';
-import OpenAI from 'openai';
+import { GoogleGenerativeAI } from '@google/generative-ai';
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { actie, profiel } = body;
+    const { actie, profiel, gebruikersInput, huidigeStap } = body;
 
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      throw new Error('Ontbrekende GEMINI_API_KEY in environment variables.');
+    }
+
+    const genAI = new GoogleGenerativeAI(apiKey);
+    const model = genAI.getGenerativeModel({ 
+      model: 'gemini-2.5-flash',
+      generationConfig: { responseMimeType: 'application/json' }
+    });
+
+    // 1. DYNAMISCHE CHATREACTIE VAN REX
+    if (actie === 'chat_antwoord') {
+      const chatPrompt = `Je bent ReX, een slimme, persoonlijke en vlotte AI-reisplanner van RoadXplorer. 
+      Je helpt de reiziger (${profiel.username || 'Reiziger'}) stap voor stap met het samenstellen van een unieke roadtrip.
+      
+      Huidige reasdossier status:
+      - Gezelschap: ${profiel.gezelschap || 'Nog onbekend'} (${profiel.aantalPersonen || 2}p) ${profiel.huisdierenMee ? '+ huisdieren 🐾' : ''}
+      - Datums: ${profiel.startDatum || 'Nog niet'} t/m ${profiel.eindDatum || 'Nog niet'} (${profiel.totaalNachten || 0} nachten)
+      - Bestemming & Vertrek: Van ${profiel.vertrekLocatie || 'Nog te kiezen'} naar ${profiel.bestemming || 'Nog te kiezen'}
+      - Sferen: ${profiel.sfeer?.join(', ') || 'Nog te kiezen'}
+      - Voertuig: ${profiel.voertuigType || 'Nog te kiezen'}
+
+      De reiziger reageerde net in stap "${huidigeStap}" met: "${gebruikersInput}".
+
+      VEREISTEN VOOR JOUW REACTIE:
+      - Reageer persoonlijk, vlot en intelligent op wat de reiziger net heeft ingevoerd.
+      - Geef een korte, enthousiaste bevestiging en stel direct een logische vervolgvraag om de volgende stap in de reis te bepalen.
+      - Houd het natuurlijk en conversatiegericht (geen saaie opsommingen of formele woorden zoals "conciërge").
+      - Geef je antwoord STRICT terug als een geldig JSON object in dit formaat:
+      {
+        "rexAntwoord": "Jouw persoonlijke tekst hier..."
+      }`;
+
+      const chatResult = await model.generateContent(chatPrompt);
+      const chatJson = JSON.parse(chatResult.response.text() || '{}');
+
+      return NextResponse.json({
+        success: true,
+        antwoord: chatJson.rexAntwoord || "Interessant! Vertel me meer over jullie plannen."
+      });
+    }
+
+    // 2. VOLLEDIGE REISPLANNING GENEREREN
     if (actie === 'genereer_plan') {
-      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
       const { 
         totaalNachten, 
         bestemming, 
@@ -25,37 +68,40 @@ export async function POST(request: Request) {
         autoMerkModel
       } = profiel;
 
-      const prompt = `Je bent ReX, de ultieme high-end AI-reisconciërge van RoadXplorer. 
+      const planModel = genAI.getGenerativeModel({ 
+        model: 'gemini-2.5-flash',
+        generationConfig: { responseMimeType: 'application/json' }
+      });
+
+      const prompt = `Je bent ReX, de AI-reisplanner van RoadXplorer. 
       Genereer een volledig uniek, rijk en meeslepend dag-voor-dag reisschema van ${vertrekLocatie || 'Nederland'} naar ${bestemming || 'Europa'} voor ${totaalNachten} nachten.
       
       STRIKTE VOERTUIG- EN ROUTE-OPTIMALISATIE VEREIST:
       - Voertuigtype: ${voertuigType || 'Camper'} 
         * Specificaties: Lengte: ${lengteMeter || 6.0}m, Hoogte: ${hoogteMeter || 2.8}m${maxTrekgewichtKg ? `, Trekgewicht: ${maxTrekgewichtKg}kg (Trekauto: ${autoMerkModel || 'Nvt'})` : ''}.
-        * KRITISCHE ROUTE-REGEL VOOR BERGEN EN PASSEN: 
-          - Als het voertuig een CARAVAN is (of een zware combinatie), stuur de reiziger NIET over smalle, steile of verboden bergpassen (zoals extreme alpenpassen met caravanverbod). Kies veilige hoofdwegen, dalroutes, tunnels en comfortabele transitcorridors.
-          - Als het een BREDE/LANGE CAMPER is (> 6.5 meter of hoog), vermijd dan historische stadscentra met smalle straatjes en gevaarlijke bergweggetjes waar campers vast kunnen komen te zitten. Kies logische, veilige camperroutes en goed bereikbare campings.
+        * ROUTE-REGEL: Geen onbegaanbare bergpassen voor zware caravans of te smalle straatjes voor lange campers. Kies veilige hoofdwegen en dalroutes.
       
       GEZELSCHAP & SFEREN:
-      - Gezelschap: ${gezelschap} (${aantalPersonen || 2} personen) ${huisdierenMee ? 'inclusief huisdieren 🐾' : ''}. (Bij gezinnen met kinderen: focus op kindvriendelijke afwisseling en faciliteiten).
-      - Sferen: ${sferen.join(', ') || 'Natuur, Cultuur'}. (Bij "Stad": focus op cultuur en stadsgezichten; bij "Natuur": focus op nationale parken en landschappen).
-      - Specifieke wensen: ${specifiekeWensen || 'Geen'}
-      - Budgetniveau: ${budgetNiveau}
+      - Gezelschap: ${gezelschap} (${aantalPersonen || 2} personen) ${huisdierenMee ? 'inclusief huisdieren 🐾' : ''}.
+      - Sferen: ${sferen?.join(', ') || 'Natuur, Cultuur'}.
+      - Wensen: ${specifiekeWensen || 'Geen'}
+      - Budget: ${budgetNiveau}
 
       VEREISTEN VOOR DE INHOUD:
-      - Schrijf net als een exclusieve reisgids: diepgaand, sfeervol en met concrete geografische details per dag die rekening houden met de rij-eigenschappen van het gekozen voertuig.
+      - Schrijf als een exclusieve reisgids: diepgaand, sfeervol en met concrete geografische details per dag.
       - Geef het antwoord STRICT terug als een geldig JSON object in exact dit formaat:
       {
         "dagPlanningsLijst": [
           {
             "dagNr": "Dag 1",
             "titel": "Sfeervolle titel over de etappe",
-            "beschrijving": "Uitgebreide inleiding van deze dag, inclusief vermelding van de veilige routekeuze voor het voertuig.",
+            "beschrijving": "Uitgebreide inleiding van deze dag, inclusief veilige routekeuze voor het voertuig.",
             "ochtendActiviteit": "Gedetailleerde beschrijving van het ochtendprogramma.",
             "middagActiviteit": "Gedetailleerde beschrijving van het middagprogramma.",
             "rijUren": 3,
             "rijAfstandKm": 180,
             "acsiCamping": {
-              "naam": "Realistische ACSI geverifieerde camping met goede bereikbaarheid voor dit voertuig",
+              "naam": "Realistische ACSI geverifieerde camping",
               "prijs": 42,
               "affiliateUrl": "https://www.acsi.eu",
               "kenmerk": "ACSI Inspectie 9.6 • Direct Boekbaar ✓"
@@ -65,14 +111,8 @@ export async function POST(request: Request) {
       }
       Zorg dat de array exact ${totaalNachten} elementen bevat (van Dag 1 t/m Dag ${totaalNachten}).`;
 
-      const completion = await openai.chat.completions.create({
-        model: 'gpt-4o',
-        messages: [{ role: 'user', content: prompt }],
-        response_format: { type: 'json_object' },
-        temperature: 0.7,
-      });
-
-      const responseText = completion.choices[0].message.content || '{}';
+      const result = await planModel.generateContent(prompt);
+      const responseText = result.response.text() || '{}';
       const parsedData = JSON.parse(responseText);
 
       return NextResponse.json({ 
@@ -83,7 +123,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: false, error: 'Onbekende actie' }, { status: 400 });
   } catch (error: any) {
-    console.error('Live AI Error:', error);
+    console.error('Gemini AI Error:', error);
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
