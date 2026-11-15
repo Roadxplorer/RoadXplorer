@@ -190,6 +190,14 @@ const FALLBACK_HUURVOERTUIGEN = [
 ];
 
 export default function ReisplannerPage() {
+  const [ingelogdeUser, setIngelogdeUser] = useState<any>(null);
+  const [authModus, setAuthModus] = useState<'login' | 'register'>('login');
+  const [email, setEmail] = useState('');
+  const [wachtwoord, setWachtwoord] = useState('');
+  const [voornaam, setVoornaam] = useState('');
+  const [authFout, setAuthFout] = useState('');
+  const [authBezig, setAuthBezig] = useState(false);
+
   const [showIntroPopup, setShowIntroPopup] = useState(true);
   const [stap, setStap] = useState<Stap>('intro');
   const [berichten, setBerichten] = useState<ChatBericht[]>([]);
@@ -199,8 +207,6 @@ export default function ReisplannerPage() {
 
   const [dbVoertuigen, setDbVoertuigen] = useState<any[]>(FALLBACK_HUURVOERTUIGEN);
   const [eigenHighlightNaam, setEigenHighlightNaam] = useState('');
-  const [geselecteerdeRegioVoorWissel, setGeselecteerdeRegioVoorWissel] = useState<string | null>(null);
-  const [boekingBevestigd, setBoekingBevestigd] = useState(false);
 
   const chatEindeRef = useRef<HTMLDivElement>(null);
 
@@ -212,7 +218,7 @@ export default function ReisplannerPage() {
     startDatum: '2026-08-14',
     eindDatum: '2026-09-05',
     totaalNachten: 22,
-    bestemming: '', // <-- HIER LEEG GEZET
+    bestemming: '',
     sfeer: ['Natuur', 'Rust'],
     maxRijUrenPerDag: 4,
     budgetNiveau: 'Comfort',
@@ -230,13 +236,25 @@ export default function ReisplannerPage() {
     campings: [],
   });
 
+  // --- AUTH & SUPABASE INITIALISATIE ---
   useEffect(() => {
     async function initData() {
       try {
         const { data: { user } } = await supabase.auth.getUser();
         if (user) {
+          setIngelogdeUser(user);
           const naam = user.user_metadata?.full_name || user.email?.split('@')[0] || 'Reiziger';
           setProfiel((prev) => ({ ...prev, username: naam }));
+
+          const { data: bestaandPlan } = await supabase
+            .from('reisplannen')
+            .select('plan_data')
+            .eq('user_id', user.id)
+            .single();
+
+          if (bestaandPlan?.plan_data) {
+            setProfiel(bestaandPlan.plan_data);
+          }
         }
 
         const { data: voertuigenData } = await supabase
@@ -266,11 +284,27 @@ export default function ReisplannerPage() {
     initData();
   }, []);
 
+  // --- OPSLAAN IN LOCALSTORAGE EN SUPABASE ---
   useEffect(() => {
     if (typeof window !== 'undefined') {
       localStorage.setItem('roadxplorer_rex_reisplan', JSON.stringify(profiel));
     }
-  }, [profiel]);
+
+    if (ingelogdeUser?.id) {
+      const slaOpInSupabase = async () => {
+        await supabase.from('reisplannen').upsert(
+          {
+            user_id: ingelogdeUser.id,
+            bestemming: profiel.bestemming,
+            plan_data: profiel,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'user_id' }
+        );
+      };
+      slaOpInSupabase();
+    }
+  }, [profiel, ingelogdeUser]);
 
   useEffect(() => {
     if (profiel.startDatum && profiel.eindDatum) {
@@ -282,6 +316,45 @@ export default function ReisplannerPage() {
       }
     }
   }, [profiel.startDatum, profiel.eindDatum]);
+
+  // --- HANDLE LOGIN / REGISTER ---
+  const handleAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthFout('');
+    setAuthBezig(true);
+
+    try {
+      if (authModus === 'register') {
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password: wachtwoord,
+          options: {
+            data: { full_name: voornaam || email.split('@')[0] },
+          },
+        });
+        if (error) throw error;
+        if (data.user) {
+          setIngelogdeUser(data.user);
+          setProfiel((prev) => ({ ...prev, username: voornaam || email.split('@')[0] }));
+        }
+      } else {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email,
+          password: wachtwoord,
+        });
+        if (error) throw error;
+        if (data.user) {
+          setIngelogdeUser(data.user);
+          const naam = data.user.user_metadata?.full_name || data.user.email?.split('@')[0] || 'Reiziger';
+          setProfiel((prev) => ({ ...prev, username: naam }));
+        }
+      }
+    } catch (err: any) {
+      setAuthFout(err.message || 'Inloggen mislukt. Controleer je gegevens.');
+    } finally {
+      setAuthBezig(false);
+    }
+  };
 
   // --- REX TRAGE NATUURLIJKE TYPEWRITER (45ms) ---
   const stuurRexBericht = (volledigeTekst: string, volgendeStap?: Stap) => {
@@ -425,26 +498,6 @@ export default function ReisplannerPage() {
     });
   };
 
-  const voegEigenHighlightToe = () => {
-    if (!eigenHighlightNaam.trim()) return;
-    const nieuw: Highlight = {
-      id: `custom-${Date.now()}`,
-      naam: eigenHighlightNaam.trim(),
-      type: 'Activiteit',
-      extraKm: 25,
-      extraMinuten: 30,
-      kindvriendelijk: true,
-      maxStijging: 5,
-    };
-    setProfiel((prev) => ({ ...prev, actieveHighlights: [...prev.actieveHighlights, nieuw] }));
-    setEigenHighlightNaam('');
-  };
-
-  const gekozenBasisRoute = useMemo(
-    () => BASIS_ROUTES.find((r) => r.id === profiel.gekozenRouteId) || BASIS_ROUTES[0],
-    [profiel.gekozenRouteId]
-  );
-
   const herberekenEnZoekCampings = () => {
     setHerberekeningBezig(true);
     voegGebruikerAntwoordToe(`Highlights bijgewerkt (${profiel.actieveHighlights.length} stuks). Route herberekend.`);
@@ -521,53 +574,155 @@ export default function ReisplannerPage() {
     }).sort((a, b) => b.matchPct - a.matchPct);
   }, [dbVoertuigen, profiel.sfeer, profiel.aantalPersonen, profiel.budgetNiveau]);
 
-  const totaalCampingKosten = useMemo(
-    () => profiel.campings.reduce((sum, c) => sum + c.nachten * c.prijsPerNacht, 0),
-    [profiel.campings]
-  );
-
-  const totaalVoertuigKosten = useMemo(() => {
-    return profiel.gekozenHuurVoertuig ? profiel.gekozenHuurVoertuig.prijs * profiel.totaalNachten : 95 * profiel.totaalNachten;
-  }, [profiel.gekozenHuurVoertuig, profiel.totaalNachten]);
-
   const displayBestemming = profiel.bestemming.trim() || 'Jouw bestemming';
 
   return (
     <div className="min-h-screen bg-[#F4F6F7] text-[#0B2735] font-sans pb-24 print:bg-white print:pb-0">
       
-      {/* INTRO POPUP MODAL */}
+      {/* INTRO POPUP MODAL (VERPLICHT INLOGGEN / REGISTREREN) */}
       {showIntroPopup && (
-        <div className="fixed inset-0 z-50 bg-[#0B2735]/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-8 shadow-2xl border border-gray-100 text-center space-y-6 relative overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-[#0B2735]/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-white rounded-3xl max-w-md w-full p-8 shadow-2xl border border-gray-100 text-center space-y-6 relative overflow-hidden">
             <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[#0B2735] to-[#0B7A7B] text-white flex items-center justify-center text-4xl mx-auto shadow-lg ring-4 ring-[#D6A23A]/40">
               🤖
             </div>
-            <div className="space-y-2">
-              <span className="inline-block bg-[#0B7A7B]/10 text-[#0B7A7B] text-xs font-extrabold uppercase tracking-wider px-3.5 py-1 rounded-full">
-                RoadXplorer AI Reisplanner
-              </span>
-              <h2 className="text-2xl md:text-3xl font-extrabold text-[#0B2735]">
-                Beste {profiel.username}, ik ben ReX!
-              </h2>
-              <p className="text-sm text-gray-600 leading-relaxed">
-                Ik ben de persoonlijke AI-assistent van <strong className="text-[#0B2735]">RoadXplorer</strong>. Samen stellen we stap voor stap jouw ideale reis naar elke gewenste bestemming samen.
-              </p>
-            </div>
-            <div className="flex flex-col sm:flex-row gap-3 pt-2">
-              <Link
-                href="/"
-                className="flex-1 py-3.5 px-4 rounded-2xl border border-gray-200 text-xs font-bold text-gray-600 hover:bg-gray-50 transition"
-              >
-                Terug naar home
-              </Link>
-              <button
-                onClick={startGesprek}
-                className="flex-1 py-3.5 px-6 rounded-2xl bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-extrabold text-sm shadow-md transition flex items-center justify-center space-x-2"
-              >
-                <span>Start gesprek met ReX</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
+
+            {!ingelogdeUser ? (
+              <div className="space-y-4 text-left">
+                <div className="text-center space-y-1">
+                  <span className="inline-block bg-[#0B7A7B]/10 text-[#0B7A7B] text-[10px] font-extrabold uppercase tracking-wider px-3 py-1 rounded-full">
+                    Persoonlijk Reisprofiel
+                  </span>
+                  <h2 className="text-xl font-extrabold text-[#0B2735]">
+                    Log in om je reis met ReX op te slaan
+                  </h2>
+                  <p className="text-xs text-gray-500">
+                    Zo blijven al jouw routes, voertuiggegevens en campings veilig bewaard in jouw account.
+                  </p>
+                </div>
+
+                <div className="flex bg-[#F4F6F7] p-1 rounded-2xl text-xs font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setAuthModus('login')}
+                    className={`flex-1 py-2 rounded-xl transition ${
+                      authModus === 'login' ? 'bg-white text-[#0B2735] shadow-sm' : 'text-gray-500'
+                    }`}
+                  >
+                    Inloggen
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAuthModus('register')}
+                    className={`flex-1 py-2 rounded-xl transition ${
+                      authModus === 'register' ? 'bg-white text-[#0B2735] shadow-sm' : 'text-gray-500'
+                    }`}
+                  >
+                    Account aanmaken
+                  </button>
+                </div>
+
+                <form onSubmit={handleAuth} className="space-y-3">
+                  {authModus === 'register' && (
+                    <div>
+                      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">
+                        Voornaam (zo spreekt ReX je aan)
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={voornaam}
+                        onChange={(e) => setVoornaam(e.target.value)}
+                        placeholder="Bijv. Sander"
+                        className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none focus:border-[#0B7A7B]"
+                      />
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">
+                      E-mailadres
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="naam@voorbeeld.nl"
+                      className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none focus:border-[#0B7A7B]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">
+                      Wachtwoord
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={wachtwoord}
+                      onChange={(e) => setWachtwoord(e.target.value)}
+                      placeholder="Minimaal 6 tekens"
+                      className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none focus:border-[#0B7A7B]"
+                    />
+                  </div>
+
+                  {authFout && (
+                    <p className="text-[11px] text-red-600 bg-red-50 p-2.5 rounded-xl font-semibold">
+                      {authFout}
+                    </p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={authBezig}
+                    className="w-full py-3.5 px-6 rounded-2xl bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-extrabold text-sm shadow-md transition"
+                  >
+                    {authBezig
+                      ? 'Even geduld...'
+                      : authModus === 'login'
+                      ? 'Inloggen & doorgaan'
+                      : 'Registreren & doorgaan'}
+                  </button>
+                </form>
+
+                <div className="text-center pt-1">
+                  <Link href="/" className="text-xs text-gray-400 hover:text-gray-600 underline">
+                    Terug naar homepage
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="space-y-2">
+                  <span className="inline-block bg-[#0B7A7B]/10 text-[#0B7A7B] text-xs font-extrabold uppercase tracking-wider px-3.5 py-1 rounded-full">
+                    Ingelogd als {profiel.username}
+                  </span>
+                  <h2 className="text-2xl md:text-3xl font-extrabold text-[#0B2735]">
+                    Beste {profiel.username}, ik ben ReX!
+                  </h2>
+                  <p className="text-sm text-gray-600 leading-relaxed">
+                    Ik ben de persoonlijke AI-assistent van <strong className="text-[#0B2735]">RoadXplorer</strong>. Al jouw antwoorden en routes worden direct opgeslagen in jouw account.
+                  </p>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-3 pt-2">
+                  <Link
+                    href="/"
+                    className="flex-1 py-3.5 px-4 rounded-2xl border border-gray-200 text-xs font-bold text-gray-600 hover:bg-gray-50 transition"
+                  >
+                    Terug naar home
+                  </Link>
+                  <button
+                    onClick={startGesprek}
+                    className="flex-1 py-3.5 px-6 rounded-2xl bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-extrabold text-sm shadow-md transition flex items-center justify-center space-x-2"
+                  >
+                    <span>Start gesprek met ReX</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
