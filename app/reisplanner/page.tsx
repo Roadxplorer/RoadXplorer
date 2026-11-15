@@ -69,7 +69,6 @@ export default function ReisplannerPage() {
   const [stap, setStap] = useState<Stap>('intro');
   const [berichten, setBerichten] = useState<ChatBericht[]>([]);
   const [rexTypt, setRexTypt] = useState(false);
-  const [gebezigdeTekst, setGebezigdeTekst] = useState('');
   const [dbVoertuigen, setDbVoertuigen] = useState<any[]>([]);
   const [voertuigenLaden, setVoertuigenLaden] = useState(true);
 
@@ -222,39 +221,12 @@ export default function ReisplannerPage() {
     }
   };
 
-  const stuurRexBericht = (volledigeTekst: string, volgendeStap?: Stap) => {
-    setRexTypt(true);
-    setGebezigdeTekst('');
-    let index = 0;
-
-    const interval = setInterval(() => {
-      index += 1;
-      setGebezigdeTekst(volledigeTekst.slice(0, index));
-
-      if (index >= volledigeTekst.length) {
-        clearInterval(interval);
-        setRexTypt(false);
-        setGebezigdeTekst('');
-        setBerichten((prev) => [
-          ...prev,
-          {
-            id: `${Date.now()}-${Math.random()}`,
-            afzender: 'rex',
-            tekst: volledigeTekst,
-            tijdstip: new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }),
-          },
-        ]);
-        if (volgendeStap) setStap(volgendeStap);
-      }
-    }, 40);
-  };
-
-  const voegGebruikerAntwoordToe = (tekst: string) => {
+  const voegBerichtToe = (afzender: 'rex' | 'gebruiker', tekst: string) => {
     setBerichten((prev) => [
       ...prev,
       {
         id: `${Date.now()}-${Math.random()}`,
-        afzender: 'gebruiker',
+        afzender,
         tekst,
         tijdstip: new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }),
       },
@@ -263,49 +235,11 @@ export default function ReisplannerPage() {
 
   const startGesprek = () => {
     setShowIntroPopup(false);
-    stuurRexBericht(
-      `Beste ${profiel.username}, ik ben ReX, jouw persoonlijke AI-reisplanner. Ik genereer unieke routes, specifieke bezienswaardigheden en ACSI campings op maat. Om te beginnen: met hoeveel personen en wat voor gezelschap gaan jullie reizen?`,
-      'gezelschap'
+    voegBerichtToe(
+      'rex',
+      `Beste ${profiel.username}, ik ben ReX, jouw persoonlijke AI-reisplanner. Ik genereer unieke routes, specifieke bezienswaardigheden en ACSI campings op maat. Om te beginnen: met hoeveel personen en wat voor gezelschap gaan jullie reizen?`
     );
-  };
-
-  const bevestigGezelschap = () => {
-    if (!profiel.gezelschap) setProfiel(p => ({ ...p, gezelschap: 'Stel' }));
-    voegGebruikerAntwoordToe(`${profiel.gezelschap || 'Stel'} (${profiel.aantalPersonen}p)${profiel.huisdierenMee ? ', huisdieren mee 🐾' : ''}`);
-    stuurRexBericht(`Uitstekend. Wat zijn de gewenste reisdatums en de duur in nachten?`, 'datums');
-  };
-
-  const bevestigDatums = () => {
-    if (!profiel.startDatum || !profiel.eindDatum || profiel.totaalNachten <= 0) {
-      alert('Selecteer zowel een geldige vertrekdatum als terugreisdatum.');
-      return;
-    }
-    voegGebruikerAntwoordToe(`Van ${profiel.startDatum} t/m ${profiel.eindDatum} (${profiel.totaalNachten} nachten)`);
-    stuurRexBericht(`Prachtig. Wat is jullie **vertreklocatie** (stad/regio), de **eindbestemming**, en welke specifieke wensen of must-sees willen jullie absoluut beleven?`, 'bestemming_sfeer');
-  };
-
-  const bevestigBestemmingEnSfeer = () => {
-    const vertrek = profiel.vertrekLocatie.trim() || 'Utrecht';
-    const dest = profiel.bestemming.trim() || 'Italië';
-    setProfiel(p => ({ ...p, vertrekLocatie: vertrek, bestemming: dest }));
-    voegGebruikerAntwoordToe(`Vertrek: ${vertrek} → Bestemming: ${dest}. Sferen: ${profiel.sfeer.join(', ') || 'Natuur'}`);
-    stuurRexBericht(`Fantastisch. Wat is het gewenste reistempo (max rijuren per dag) en jullie budgetniveau?`, 'tempo_budget');
-  };
-
-  const bevestigTempoAndBudget = () => {
-    voegGebruikerAntwoordToe(`Max ${profiel.maxRijUrenPerDag}u rijden per dag, budgetniveau: ${profiel.budgetNiveau}`);
-    stuurRexBericht(`Met welk type voertuig reizen jullie?`, 'voertuig_keuze');
-  };
-
-  const kiesVoertuigOptie = (optie: VoertuigKeuzeType, label: string) => {
-    setProfiel((prev) => ({ ...prev, voertuigType: optie, gekozenHuurVoertuig: undefined }));
-    voegGebruikerAntwoordToe(label);
-
-    if (optie === 'huur_camper' || optie === 'huur_caravan') {
-      stuurRexBericht(`Ik heb de beschikbare voertuigen geselecteerd op basis van jullie reisprofiel.`, 'voertuig_details');
-    } else {
-      stuurRexBericht(`Vul hieronder de specificaties van jullie eigen voertuig in.`, 'voertuig_details');
-    }
+    setStap('gezelschap');
   };
 
   const intelligenteVoertuigen = useMemo(() => {
@@ -315,11 +249,6 @@ export default function ReisplannerPage() {
       .map((v) => ({ ...v, matchPct: 98, aiReden: 'Optimale match met jullie reiswensen.' }))
       .sort((a, b) => b.matchPct - a.matchPct);
   }, [dbVoertuigen, profiel.voertuigType]);
-
-  const bevestigVoertuigDetails = () => {
-    voegGebruikerAntwoordToe(`Voertuigbevestiging opgeslagen.`);
-    stuurRexBericht(`Alle parameters zijn geladen. Ik genereer nu via AI de volledige dagplanning van ${profiel.vertrekLocatie} naar ${profiel.bestemming}!`, 'route_voorstellen');
-  };
 
   const genereerVolledigeDagPlanning = async () => {
     try {
@@ -338,7 +267,7 @@ export default function ReisplannerPage() {
     } catch (e) {
       console.error('AI fetch error:', e);
     }
-    stuurRexBericht(`Jullie AI roadtrip is met succes gegenereerd en gesynchroniseerd met de routekaart!`, 'overzicht_afronding');
+    setStap('overzicht_afronding');
   };
 
   const voegDagToe = () => {
@@ -445,19 +374,15 @@ export default function ReisplannerPage() {
       ) : (
         <ChatWizard
           berichten={berichten}
+          setBerichten={setBerichten}
           rexTypt={rexTypt}
-          gebezigdeTekst={gebezigdeTekst}
+          setRexTypt={setRexTypt}
           stap={stap}
+          setStap={setStap}
           profiel={profiel}
           setProfiel={setProfiel}
-          bevestigGezelschap={bevestigGezelschap}
-          bevestigDatums={bevestigDatums}
-          bevestigBestemmingEnSfeer={bevestigBestemmingEnSfeer}
-          bevestigTempoAndBudget={bevestigTempoAndBudget}
-          kiesVoertuigOptie={kiesVoertuigOptie}
           voertuigenLaden={voertuigenLaden}
           intelligenteVoertuigen={intelligenteVoertuigen}
-          bevestigVoertuigDetails={bevestigVoertuigDetails}
           genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
           displayVertrek={displayVertrek}
           displayBestemming={displayBestemming}
