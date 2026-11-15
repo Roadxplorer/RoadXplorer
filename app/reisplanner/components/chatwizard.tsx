@@ -2,13 +2,14 @@
 
 import React, { useRef, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Users, Calendar, Compass, Gauge, Van, Eye, Send } from 'lucide-react';
+import { Users, Calendar, Compass, Gauge, Van, Eye } from 'lucide-react';
 
 interface ChatWizardProps {
   berichten: any[];
   setBerichten: React.Dispatch<React.SetStateAction<any[]>>;
   rexTypt: boolean;
   setRexTypt: (val: boolean) => void;
+  gebezigdeTekst?: string; // Optioneel gemaakt om TypeScript fouten te voorkomen
   stap: string;
   setStap: (stap: any) => void;
   profiel: any;
@@ -25,6 +26,7 @@ export default function ChatWizard({
   setBerichten,
   rexTypt,
   setRexTypt,
+  gebezigdeTekst,
   stap,
   setStap,
   profiel,
@@ -36,11 +38,10 @@ export default function ChatWizard({
   displayBestemming,
 }: ChatWizardProps) {
   const chatEindeRef = useRef<HTMLDivElement>(null);
-  const [vrijeTekstInput, setVrijeTekstInput] = useState('');
 
   useEffect(() => {
     chatEindeRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [berichten, stap]);
+  }, [berichten, gebezigdeTekst, stap]);
 
   const voegBerichtToe = (afzender: 'rex' | 'gebruiker', tekst: string) => {
     setBerichten((prev) => [
