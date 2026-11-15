@@ -9,6 +9,7 @@ import AuthModal from './components/authmodal';
 import DagDetailModal from './components/dagdetailmodal';
 import ChatWizard from './components/chatwizard';
 import ReisDashboard from './components/reisdashboard';
+import { genereerReisPlanAI } from './components/reisgenerator'; // Zorg dat deze import klopt op basis van je mappenstructuur
 
 type Stap =
   | 'intro'
@@ -236,18 +237,17 @@ export default function ReisplannerPage() {
 
   const genereerVolledigeDagPlanning = async () => {
     try {
-      const response = await fetch('/api/rex', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          actie: 'genereer_plan',
-          profiel,
-        }),
-      });
-      const data = await response.json();
-      if (data.success && data.dagPlanningsLijst) {
-        setProfiel((prev) => ({ ...prev, dagPlanningsLijst: data.dagPlanningsLijst }));
-      }
+      const planLijst = await genereerReisPlanAI(
+        profiel.totaalNachten || 7,
+        profiel.bestemming,
+        profiel.vertrekLocatie,
+        profiel.sfeer,
+        profiel.specifiekeWensen,
+        profiel.gezelschap,
+        profiel.username,
+        profiel.huisdierenMee
+      );
+      setProfiel((prev) => ({ ...prev, dagPlanningsLijst: planLijst }));
     } catch (e) {
       console.error('AI fetch error:', e);
     }
@@ -297,13 +297,11 @@ export default function ReisplannerPage() {
   return (
     <div className="min-h-screen bg-[#F4F6F7] text-[#0B2735] font-sans pb-24 print:bg-white print:pb-0 relative">
       
-      {/* MODAL VOOR DAGDETAILS */}
       <DagDetailModal
         actieveDagDetail={actieveDagDetail}
         setActieveDagDetail={setActieveDagDetail}
       />
 
-      {/* INTRO LOGIN / REGISTREREN POPUP */}
       <AuthModal
         showIntroPopup={showIntroPopup}
         ingelogdeUser={ingelogdeUser}
@@ -322,7 +320,6 @@ export default function ReisplannerPage() {
         startGesprek={startGesprek}
       />
 
-      {/* HEADER */}
       <div className="bg-[#0B2735] text-white py-6 px-4 sm:px-8 shadow-md print:hidden">
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center space-x-4">
@@ -341,7 +338,6 @@ export default function ReisplannerPage() {
         </div>
       </div>
 
-      {/* DASHBOARD OF CHAT WIZARD */}
       {stap === 'overzicht_afronding' ? (
         <ReisDashboard
           profiel={profiel}

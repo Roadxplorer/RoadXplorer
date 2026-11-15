@@ -42,7 +42,6 @@ export default function ChatWizard({
     chatEindeRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [berichten, gebezigdeTekst, stap]);
 
-  // Persoonlijke introductie door ReX bij de start
   useEffect(() => {
     if (stap === 'gezelschap' && berichten.length === 0 && !rexTypt) {
       const fetchIntro = async () => {
@@ -187,7 +186,6 @@ export default function ChatWizard({
             </div>
           ))}
 
-          {/* Live typ-animatie bubbel */}
           {rexTypt && gebezigdeTekst && (
             <div className="flex items-start gap-3">
               <div className="w-9 h-9 rounded-full bg-[#0B7A7B] text-white flex items-center justify-center text-sm shrink-0 shadow-sm">🤖</div>
