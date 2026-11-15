@@ -3,38 +3,29 @@ import OpenAI from 'openai';
 
 export async function POST(request: Request) {
   try {
-    // Initialiseer de AI client pas binnen de handler om build-fouten te voorkomen
-    const openai = new OpenAI({
-      apiKey: process.env.OPENAI_API_KEY,
-    });
-
     const body = await request.json();
     const { actie, profiel } = body;
 
     if (actie === 'genereer_plan') {
+      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
       const { totaalNachten, bestemming, vertrekLocatie, sferen, specifiekeWensen, gezelschap, budgetNiveau } = profiel;
 
-      const prompt = `Je bent ReX, de ultieme high-end AI-reisconciërge van het platform RoadXplorer. 
-      Genereer een volledig uniek, op maat gemaakt dag-voor-dag reisschema voor een roadtrip op basis van deze reizigersgegevens:
-      - Vertreklocatie: ${vertrekLocatie || 'Nederland'}
-      - Eindbestemming: ${bestemming || 'Europa'}
-      - Aantal nachten: ${totaalNachten}
-      - Gezelschap: ${gezelschap} (${profiel.aantalPersonen || 2} personen)
-      - Sferen/Interesses: ${sferen.join(', ')}
-      - Specifieke wensen / must-sees: ${specifiekeWensen || 'Geen specifieke toevoegingen'}
-      - Budgetniveau: ${budgetNiveau}
+      const prompt = `Je bent ReX, de ultieme high-end AI-reisconciërge van RoadXplorer. 
+      Genereer een volledig uniek, rijk en meeslepend dag-voor-dag reisschema van ${vertrekLocatie || 'Nederland'} naar ${bestemming || 'Europa'} voor ${totaalNachten} nachten.
+      Gezelschap: ${gezelschap} (${profiel.aantalPersonen || 2} personen). Sferen: ${sferen.join(', ')}. Wensen: ${specifiekeWensen || 'Geen'}. Budget: ${budgetNiveau}.
 
-      VEREISTEN:
-      1. Geen generieke tekst; gebruik echte steden, bergpassen, cultuurhighlights en bezienswaardigheden die passen bij de route van ${vertrekLocatie} naar ${bestemming}.
-      2. Geef het antwoord STRICT terug in het volgende JSON-formaat (zonder extra markdown wrappers om de JSON heen, of als een geldig JSON object):
+      VEREISTEN VOOR DE INHOUD:
+      - Schrijf net als een exclusieve reisgids (zoals in professionele magazines): diepgaand, sfeervol en met concrete historische of geografische details per dag.
+      - Geen generieke of vage taal; benoem echte steden, monumenten, bergpassen en lokale cultuur.
+      - Geef het antwoord STRICT terug als een geldig JSON object in exact dit formaat:
       {
         "dagPlanningsLijst": [
           {
             "dagNr": "Dag 1",
-            "titel": "Concrete titel met specifieke locatie",
-            "beschrijving": "Uitgebreide beschrijving van de dagetappe",
-            "ochtendActiviteit": "Concrete ochtendbezienswaardigheid of activiteit",
-            "middagActiviteit": "Concrete middagactiviteit of culinaire stop",
+            "titel": "Sfeervolle titel over de eerste etappe",
+            "beschrijving": "Uitgebreide inleiding van deze dag en wat de reiziger ervaart.",
+            "ochtendActiviteit": "Gedetailleerde beschrijving van het ochtendprogramma met specifieke bezienswaardigheden.",
+            "middagActiviteit": "Gedetailleerde beschrijving van het middagprogramma met cultuur of ontspanning.",
             "rijUren": 3,
             "rijAfstandKm": 180,
             "acsiCamping": {
