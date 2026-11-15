@@ -54,7 +54,6 @@ export default function ChatWizard({
     ]);
   };
 
-  // Typewriter effect om ReX live te laten typen
   const startTypeAnimatie = (volledigeTekst: string, volgendeStap?: string) => {
     setRexTypt(true);
     setGebezigdeTekst('');
@@ -71,7 +70,7 @@ export default function ChatWizard({
         voegBerichtToe('rex', volledigeTekst);
         if (volgendeStap) setStap(volgendeStap);
       }
-    }, 25); // Snelheid van typen (milliseconden per teken)
+    }, 20);
   };
 
   const vraagRexOmReactie = async (gebruikersTekst: string, huidigeStap: string, volgendeStap?: string) => {
@@ -92,11 +91,14 @@ export default function ChatWizard({
       const data = await res.json();
       setRexTypt(false);
 
-      const antwoordTekst = (data.success && data.antwoord) ? data.antwoord : 'Dat is genoteerd! Laten we doorgaan naar de volgende stap.';
+      const antwoordTekst = (data.success && data.antwoord) 
+        ? data.antwoord 
+        > ? data.antwoord 
+        : `Wat geweldig, ${profiel.username}! Laten we doorgaan met de volgende stap van jullie avontuur.`;
       startTypeAnimatie(antwoordTekst, volgendeStap);
     } catch (e) {
       setRexTypt(false);
-      startTypeAnimatie('Top, ik heb het verwerkt.', volgendeStap);
+      startTypeAnimatie(`Helemaal goed, ${profiel.username}! We gaan door naar de volgende stap.`, volgendeStap);
     }
   };
 
@@ -327,13 +329,17 @@ export default function ChatWizard({
                         {intelligenteVoertuigen.map((v) => {
                           const isGekozen = profiel.gekozenHuurVoertuig?.id === v.id;
                           return (
-                            <div key={v.id} className={`p-4 rounded-2xl border transition ${isGekozen ? 'border-[#0B7A7B] bg-[#0B7A7B]/10' : 'border-gray-200 bg-[#F4F6F7]'}`}>
+                            <div key={v.id} className={`p-4 rounded-2xl border transition ${isGekozen ? 'border-[#0B7A7B] bg-[#0B7A7B]/10 shadow-sm' : 'border-gray-200 bg-[#F4F6F7]'}`}>
                               <div className="flex items-center justify-between gap-2">
                                 <div>
                                   <p className="font-extrabold text-xs text-[#0B2735]">{v.title}</p>
                                   <p className="text-[10px] text-gray-400">€{v.prijs}/dag • {v.personen} pers. • {v.lengte}m</p>
                                 </div>
-                                <button type="button" onClick={() => setProfiel((p: any) => ({ ...p, gekozenHuurVoertuig: v }))} className={`px-3 py-1.5 rounded-xl text-xs font-bold ${isGekozen ? 'bg-[#0B7A7B] text-white' : 'bg-[#0B2735] text-white'}`}>
+                                <button 
+                                  type="button" 
+                                  onClick={() => setProfiel((p: any) => ({ ...p, gekozenHuurVoertuig: v }))} 
+                                  className={`px-4 py-2 rounded-xl text-xs font-bold transition ${isGekozen ? 'bg-[#0B7A7B] text-white shadow' : 'bg-[#0B2735] text-white hover:bg-[#0B7A7B]'}`}
+                                >
                                   {isGekozen ? 'Gekozen ✓' : 'Kies'}
                                 </button>
                               </div>
