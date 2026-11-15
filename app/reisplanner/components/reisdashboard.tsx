@@ -152,10 +152,20 @@ export default function ReisDashboard({
                   <h4 className="font-extrabold text-sm text-[#0B2735]">{dag.titel}</h4>
                   <p className="text-xs text-gray-600 truncate">🌅 Ochtend: {dag.ochtendActiviteit}</p>
                   <p className="text-xs text-gray-600 truncate">☀️ Middag: {dag.middagActiviteit}</p>
-                  <div className="pt-2 border-t flex items-center justify-between text-xs">
-                    <span className="text-[#0B7A7B] font-bold">⛺ {dag.acsiCamping.naam} (€{dag.acsiCamping.prijs}/n)</span>
-                    <a href={dag.acsiCamping.affiliateUrl} target="_blank" rel="noopener noreferrer" className="bg-[#D6A23A] text-[#0B2735] font-extrabold px-3 py-1.5 rounded-xl text-[11px] flex items-center gap-1 hover:bg-yellow-500">
-                      Boek ACSI <ExternalLink className="w-3 h-3" />
+                  <div className="pt-2 border-t flex items-center justify-between text-xs gap-2">
+                    <span className="text-[#0B7A7B] font-bold truncate">
+                      ⛺ {dag.acsiCamping.naam}{' '}
+                      {dag.acsiCamping.prijs !== null && dag.acsiCamping.prijs !== undefined
+                        ? `(€${dag.acsiCamping.prijs}/n)`
+                        : ''}
+                    </span>
+                    <a
+                      href={dag.acsiCamping.affiliateUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="bg-[#D6A23A] text-[#0B2735] font-extrabold px-3 py-1.5 rounded-xl text-[11px] flex items-center gap-1 hover:bg-yellow-500 shrink-0"
+                    >
+                      Bekijk prijs <ExternalLink className="w-3 h-3" />
                     </a>
                   </div>
                 </div>
