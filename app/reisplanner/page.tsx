@@ -121,7 +121,7 @@ interface ReisProfiel {
 
 // --- MOCK / DYNAMISCHE DATA ---
 const BESCHIKBARE_HIGHLIGHTS: Highlight[] = [
-  { id: 'h1', naam: 'Panoramisch Uitzichtpunt & Fjorden', type: 'Natuur', extraKm: 45, extraMinuten: 55, kindvriendelijk: true, maxStijging: 9 },
+  { id: 'h1', naam: 'Panoramisch Uitzichtpunt & Natuurgebied', type: 'Natuur', extraKm: 45, extraMinuten: 55, kindvriendelijk: true, maxStijging: 9 },
   { id: 'h2', naam: 'Historisch Stadscentrum & Cultuur', type: 'Cultuur', extraKm: 20, extraMinuten: 25, kindvriendelijk: true, maxStijging: 4 },
   { id: 'h3', naam: 'Spectaculaire Bergpas & Serpentines', type: 'Natuur', extraKm: 65, extraMinuten: 85, kindvriendelijk: false, maxStijging: 12 },
   { id: 'h4', naam: 'Family Waterpark & Klimbos', type: 'Activiteit', extraKm: 15, extraMinuten: 20, kindvriendelijk: true, maxStijging: 3 },
@@ -212,7 +212,7 @@ export default function ReisplannerPage() {
     startDatum: '2026-08-14',
     eindDatum: '2026-09-05',
     totaalNachten: 22,
-    bestemming: 'Noorwegen',
+    bestemming: '', // <-- HIER LEEG GEZET
     sfeer: ['Natuur', 'Rust'],
     maxRijUrenPerDag: 4,
     budgetNiveau: 'Comfort',
@@ -283,14 +283,14 @@ export default function ReisplannerPage() {
     }
   }, [profiel.startDatum, profiel.eindDatum]);
 
-  // --- REX TRAGE NATUURLIJKE TYPEWRITER (Aangepast naar 45ms per letter) ---
+  // --- REX TRAGE NATUURLIJKE TYPEWRITER (45ms) ---
   const stuurRexBericht = (volledigeTekst: string, volgendeStap?: Stap) => {
     setRexTypt(true);
     setGebezigdeTekst('');
     let index = 0;
 
     const interval = setInterval(() => {
-      index += 1; // Langzamer typen voor een persoonlijker gevoel
+      index += 1;
       setGebezigdeTekst(volledigeTekst.slice(0, index));
 
       if (index >= volledigeTekst.length) {
@@ -310,7 +310,7 @@ export default function ReisplannerPage() {
           setStap(volgendeStap);
         }
       }
-    }, 45); // Vertraagd van 18ms naar 45ms
+    }, 45);
   };
 
   const voegGebruikerAntwoordToe = (tekst: string) => {
@@ -332,7 +332,7 @@ export default function ReisplannerPage() {
   const startGesprek = () => {
     setShowIntroPopup(false);
     stuurRexBericht(
-      `Beste ${profiel.username}, ik ben ReX, de AI-reisassistent van RoadXplorer! Wat ontzettend leuk dat we samen jouw droomreis gaan uitstippelen. Ik sla al je voorkeuren direct op. Om te beginnen: wie gaan er allemaal mee op avontuur?`,
+      `Beste ${profiel.username}, ik ben ReX, de AI-reisassistent van RoadXplorer! Wat ontzettend leuk dat we samen jouw droomreis gaan uitstippelen. Om te beginnen: wie gaan er allemaal mee op avontuur?`,
       'gezelschap'
     );
   };
@@ -350,16 +350,17 @@ export default function ReisplannerPage() {
     const tekst = `Van ${profiel.startDatum} t/m ${profiel.eindDatum} (${profiel.totaalNachten} nachten).`;
     voegGebruikerAntwoordToe(tekst);
     stuurRexBericht(
-      `Top, ${profiel.totaalNachten} nachten is een prachtige reistijd! Naar welk land of regio willen jullie toe en welke sfeer zoeken jullie (bijv. Natuur, Stad, Rust, Strand)?`,
+      `Top, ${profiel.totaalNachten} nachten is een prachtige reistijd! Naar welk land of regio willen jullie toe en welke sfeer zoeken jullie?`,
       'bestemming_sfeer'
     );
   };
 
   const bevestigBestemmingEnSfeer = () => {
-    const tekst = `Bestemming: ${profiel.bestemming}. Sfeer: ${profiel.sfeer.join(', ')}.`;
+    const bestemmingNaam = profiel.bestemming.trim() || 'Jullie droombestemming';
+    const tekst = `Bestemming: ${bestemmingNaam}. Sfeer: ${profiel.sfeer.join(', ')}.`;
     voegGebruikerAntwoordToe(tekst);
     stuurRexBericht(
-      `${profiel.bestemming} met focus op ${profiel.sfeer.join(' & ').toLowerCase()} klinkt fantastisch! Hoeveel uur willen jullie maximaal per dag rijden en welk budgetniveau past het beste bij jullie?`,
+      `${bestemmingNaam} met focus op ${profiel.sfeer.join(' & ').toLowerCase()} klinkt fantastisch! Hoeveel uur willen jullie maximaal per dag rijden en welk budgetniveau past het beste bij jullie?`,
       'tempo_budget'
     );
   };
@@ -368,7 +369,7 @@ export default function ReisplannerPage() {
     const tekst = `Maximaal ${profiel.maxRijUrenPerDag} uur rijden per dag, budgetniveau: ${profiel.budgetNiveau}.`;
     voegGebruikerAntwoordToe(tekst);
     stuurRexBericht(
-      `Helder! Nu de belangrijkste stap voor de voertuigselectie: met welk vervoermiddel gaan jullie reizen?`,
+      `Helder! Met welk vervoermiddel willen jullie reizen?`,
       'voertuig_keuze'
     );
   };
@@ -379,7 +380,7 @@ export default function ReisplannerPage() {
 
     if (optie === 'huur_camper') {
       stuurRexBericht(
-        `Ik selecteer op basis van jullie wensen (${profiel.sfeer.join(', ')}, ${profiel.budgetNiveau}) de beste huurcampers met slimme match-percentages!`,
+        `Ik selecteer op basis van jullie wensen de beste huurcampers met slimme match-percentages!`,
         'voertuig_details'
       );
     } else if (optie === 'huur_caravan') {
@@ -398,7 +399,7 @@ export default function ReisplannerPage() {
   const bevestigVoertuigDetails = () => {
     voegGebruikerAntwoordToe(`Voertuigspecificaties en match-check opgeslagen.`);
     stuurRexBericht(
-      `Alle gegevens zijn verwerkt! Ik heb 4 unieke routes voor ${profiel.bestemming} gegenereerd. Welke spreekt jullie het meeste aan?`,
+      `Alle gegevens zijn verwerkt! Ik heb 4 unieke routes voor ${profiel.bestemming || 'jullie bestemming'} gegenereerd. Welke spreekt jullie het meeste aan?`,
       'route_voorstellen'
     );
   };
@@ -444,24 +445,17 @@ export default function ReisplannerPage() {
     [profiel.gekozenRouteId]
   );
 
-  const routeStatistieken = useMemo(() => {
-    const extraKm = profiel.actieveHighlights.reduce((acc, h) => acc + h.extraKm, 0);
-    const extraUren = profiel.actieveHighlights.reduce((acc, h) => acc + h.extraMinuten / 60, 0);
-    const totaalKm = gekozenBasisRoute.basisKm + extraKm;
-    const totaalUren = Number((gekozenBasisRoute.basisRijuren + extraUren).toFixed(1));
-    return { totaalKm, totaalUren, veilig: true, waarschuwing: `100% Veilig: Getest voor ${profiel.bestemming}.` };
-  }, [gekozenBasisRoute, profiel.actieveHighlights, profiel.bestemming]);
-
   const herberekenEnZoekCampings = () => {
     setHerberekeningBezig(true);
     voegGebruikerAntwoordToe(`Highlights bijgewerkt (${profiel.actieveHighlights.length} stuks). Route herberekend.`);
 
     setTimeout(() => {
       const n = profiel.totaalNachten;
+      const best = profiel.bestemming || 'de regio';
       const gegenereerdeCampings: CampingStop[] = [
         {
           id: 'camp-1',
-          regio: `Doorgangsregio ${profiel.bestemming}`,
+          regio: `Doorgangsregio ${best}`,
           naam: 'Transit & Nature Camp',
           type: 'Doorgangscamping',
           prijsPerNacht: 32,
@@ -471,8 +465,8 @@ export default function ReisplannerPage() {
         },
         {
           id: 'camp-2',
-          regio: `Hart van ${profiel.bestemming}`,
-          naam: profiel.sfeer.includes('Natuur') ? 'Fjordblick Eco & Natuurcamping' : 'City & Nature Resort',
+          regio: `Hart van ${best}`,
+          naam: profiel.sfeer.includes('Natuur') ? 'Eco & Natuurcamping' : 'City & Nature Resort',
           type: 'Natuurcamping',
           prijsPerNacht: 42,
           nachten: Math.max(5, Math.floor(n / 2)),
@@ -481,8 +475,8 @@ export default function ReisplannerPage() {
         },
         {
           id: 'camp-3',
-          regio: `Kust & Terugreis ${profiel.bestemming}`,
-          naam: 'Skagerrak Zeezicht Camping',
+          regio: `Kust & Terugreis ${best}`,
+          naam: 'Zeezicht Camping',
           type: 'Gezinscamping',
           prijsPerNacht: 45,
           nachten: n - 2 - Math.max(5, Math.floor(n / 2)),
@@ -493,7 +487,7 @@ export default function ReisplannerPage() {
 
       setProfiel((prev) => ({ ...prev, campings: gegenereerdeCampings }));
       setHerberekeningBezig(false);
-      stuurRexBericht(`Campings gekoppeld aan ${profiel.bestemming}! Pas hierna de nachten aan.`, 'campings_nachten');
+      stuurRexBericht(`Campings gekoppeld! Pas hierna de nachten aan.`, 'campings_nachten');
     }, 800);
   };
 
@@ -511,10 +505,9 @@ export default function ReisplannerPage() {
 
   const bevestigCampingsEnNaarOverzicht = () => {
     voegGebruikerAntwoordToe(`Campings bevestigd (${ingeplandeNachten} nachten).`);
-    stuurRexBericht(`Jouw reisplan voor ${profiel.bestemming} is gereed! Bekijk hieronder het eindoverschot.`, 'overzicht_afronding');
+    stuurRexBericht(`Jouw reisplan is gereed! Bekijk hieronder het eindoverschot.`, 'overzicht_afronding');
   };
 
-  // --- SLIMME MATCH BEREKENING VOOR CAMPERS/CARAVANS ---
   const bewijsbareMatchVoertuigen = useMemo(() => {
     return dbVoertuigen.map((v) => {
       let score = 75;
@@ -536,6 +529,8 @@ export default function ReisplannerPage() {
   const totaalVoertuigKosten = useMemo(() => {
     return profiel.gekozenHuurVoertuig ? profiel.gekozenHuurVoertuig.prijs * profiel.totaalNachten : 95 * profiel.totaalNachten;
   }, [profiel.gekozenHuurVoertuig, profiel.totaalNachten]);
+
+  const displayBestemming = profiel.bestemming.trim() || 'Jouw bestemming';
 
   return (
     <div className="min-h-screen bg-[#F4F6F7] text-[#0B2735] font-sans pb-24 print:bg-white print:pb-0">
@@ -587,7 +582,7 @@ export default function ReisplannerPage() {
             <div>
               <div className="flex items-center space-x-2">
                 <h1 className="text-lg sm:text-xl font-extrabold tracking-tight">
-                  ReX AI Reisplanner — Bestemming: {profiel.bestemming}
+                  ReX AI Reisplanner {profiel.bestemming ? `— Bestemming: ${profiel.bestemming}` : ''}
                 </h1>
                 <span className="bg-[#D6A23A] text-[#0B2735] text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full">
                   Live
@@ -608,14 +603,11 @@ export default function ReisplannerPage() {
       {stap === 'overzicht_afronding' ? (
         <div className="max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-8 animate-in fade-in duration-500">
           
-          {/* TOP DASHBOARD KAARTEN (ZOALS OP DE FOTO) */}
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-            
-            {/* Kaart 1: Reis */}
             <div className="bg-white rounded-3xl p-5 border border-gray-200 shadow-sm space-y-2 flex flex-col justify-between">
               <div>
                 <span className="text-[10px] font-extrabold text-gray-400 uppercase tracking-wider">Reis</span>
-                <h3 className="font-extrabold text-sm text-[#0B2735] mt-1">Reis naar {profiel.bestemming}</h3>
+                <h3 className="font-extrabold text-sm text-[#0B2735] mt-1">Reis naar {displayBestemming}</h3>
                 <p className="text-[11px] text-gray-500 mt-0.5">{profiel.startDatum} t/m {profiel.eindDatum} ({profiel.totaalNachten} dagen)</p>
               </div>
               <button onClick={() => setStap('bestemming_sfeer')} className="text-xs font-bold text-[#0B7A7B] hover:underline flex items-center gap-1">
@@ -623,7 +615,6 @@ export default function ReisplannerPage() {
               </button>
             </div>
 
-            {/* Kaart 2: Voertuig */}
             <div className="bg-white rounded-3xl p-5 border border-gray-200 shadow-sm space-y-2 flex flex-col justify-between">
               <div>
                 <span className="text-[10px] font-extrabold text-gray-400 uppercase tracking-wider">Voertuig</span>
@@ -635,7 +626,6 @@ export default function ReisplannerPage() {
               </button>
             </div>
 
-            {/* Kaart 3: Campings */}
             <div className="bg-white rounded-3xl p-5 border border-gray-200 shadow-sm space-y-2 flex flex-col justify-between">
               <div>
                 <span className="text-[10px] font-extrabold text-gray-400 uppercase tracking-wider">Campings</span>
@@ -647,7 +637,6 @@ export default function ReisplannerPage() {
               </button>
             </div>
 
-            {/* Kaart 4: Uitrusting */}
             <div className="bg-white rounded-3xl p-5 border border-gray-200 shadow-sm space-y-2 flex flex-col justify-between">
               <div>
                 <span className="text-[10px] font-extrabold text-gray-400 uppercase tracking-wider">Uitrusting</span>
@@ -659,7 +648,6 @@ export default function ReisplannerPage() {
               </button>
             </div>
 
-            {/* Kaart 5: Reis gereed (78%) */}
             <div className="bg-gradient-to-br from-[#0B2735] to-[#0B7A7B] text-white rounded-3xl p-5 shadow-md flex items-center justify-between">
               <div>
                 <span className="text-[10px] font-extrabold text-teal-200 uppercase tracking-wider">Reis gereed</span>
@@ -677,13 +665,9 @@ export default function ReisplannerPage() {
                 Checklist &rarr;
               </button>
             </div>
-
           </div>
 
-          {/* MIDDEN: DAGPLANNING + KAART + REX ASSISTENT (ZOALS OP DE FOTO) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            
-            {/* Links: Dagplanning */}
             <div className="lg:col-span-4 bg-white rounded-3xl p-6 border border-gray-200 shadow-sm space-y-4 max-h-[700px] overflow-y-auto">
               <div className="flex items-center justify-between">
                 <h3 className="font-extrabold text-base text-[#0B2735]">Dagplanning</h3>
@@ -709,13 +693,12 @@ export default function ReisplannerPage() {
               </button>
             </div>
 
-            {/* Midden: Interactieve Kaart */}
             <div className="lg:col-span-5 bg-white rounded-3xl p-4 border border-gray-200 shadow-sm relative h-[700px] flex flex-col justify-between overflow-hidden">
               <div className="absolute inset-0 bg-cover bg-center opacity-85" style={{ backgroundImage: `url('/homepage background.webp')` }} />
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
 
               <div className="relative z-10 flex justify-between items-center bg-white/90 backdrop-blur px-4 py-2.5 rounded-2xl shadow">
-                <span className="font-bold text-xs text-[#0B2735]">📍 Bestemming: {profiel.bestemming}</span>
+                <span className="font-bold text-xs text-[#0B2735]">📍 Bestemming: {displayBestemming}</span>
                 <span className="text-xs text-emerald-700 font-extrabold">● Live GPS Actief</span>
               </div>
 
@@ -731,7 +714,6 @@ export default function ReisplannerPage() {
               </div>
             </div>
 
-            {/* Rechts: ReX Chat / Assist */}
             <div className="lg:col-span-3 bg-white rounded-3xl p-5 border border-gray-200 shadow-sm space-y-4 flex flex-col justify-between">
               <div className="flex items-center gap-3 border-b pb-3">
                 <div className="w-10 h-10 rounded-full bg-[#0B7A7B] text-white flex items-center justify-center text-xl shadow">🤖</div>
@@ -743,7 +725,7 @@ export default function ReisplannerPage() {
 
               <div className="space-y-3 text-xs bg-[#F4F6F7] p-3.5 rounded-2xl">
                 <p className="font-semibold text-[#0B2735]">Hoi {profiel.username}! 👋</p>
-                <p className="text-gray-600">Jouw reis naar {profiel.bestemming} ziet er geweldig uit! Wil je nog tips voor onderweg of extra campings toevoegen?</p>
+                <p className="text-gray-600">Jouw reis naar {displayBestemming} ziet er geweldig uit! Wil je nog tips voor onderweg of extra campings toevoegen?</p>
               </div>
 
               <div className="space-y-2">
@@ -760,10 +742,9 @@ export default function ReisplannerPage() {
 
         </div>
       ) : (
-        /* NORMAAL GESPREK MET REX (STAPPEN 1 T/M 9) */
+        /* NORMAAL GESPREK MET REX */
         <div className="max-w-6xl mx-auto px-4 sm:px-6 mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           
-          {/* LINKERKOLOM (7 kolommen): Chat & Invoer */}
           <div className="lg:col-span-7 space-y-6 print:hidden">
             
             <div className="bg-white rounded-3xl border border-gray-200 shadow-sm p-5 sm:p-6 space-y-4 max-h-[460px] overflow-y-auto">
@@ -791,7 +772,6 @@ export default function ReisplannerPage() {
               <div ref={chatEindeRef} />
             </div>
 
-            {/* INTERACTIEVE INVOERKAARTEN */}
             {!rexTypt && stap !== 'intro' && (
               <div className="bg-white rounded-3xl border-2 border-[#0B7A7B]/30 shadow-xl p-6 space-y-5">
                 
@@ -803,8 +783,7 @@ export default function ReisplannerPage() {
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                       {['Solo', 'Stel', 'Gezin met jonge kinderen', 'Vriendengroep'].map((optie) => (
                         <button
-                          key={optie}
-                          type="button"
+                          key={optie} type="button"
                           onClick={() => setProfiel((p) => ({ ...p, gezelschap: optie }))}
                           className={`p-3 rounded-2xl border text-xs font-bold transition text-left ${profiel.gezelschap === optie ? 'bg-[#0B2735] text-white border-[#0B2735]' : 'bg-[#F4F6F7] text-[#0B2735] border-gray-200 hover:bg-gray-100'}`}
                         >
@@ -884,7 +863,7 @@ export default function ReisplannerPage() {
                       <input
                         type="text" value={profiel.bestemming}
                         onChange={(e) => setProfiel((p) => ({ ...p, bestemming: e.target.value }))}
-                        placeholder="Bijv. Noorwegen, Zweden, Frankrijk, Italië..."
+                        placeholder="Bijv. Zweden, Frankrijk, Italië..."
                         className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-sm font-bold outline-none"
                       />
                     </div>
@@ -964,7 +943,7 @@ export default function ReisplannerPage() {
                 {stap === 'voertuig_details' && (
                   <div className="space-y-4">
                     <h3 className="font-extrabold text-base text-[#0B2735]">
-                      Slimme Voertuig Match voor {profiel.bestemming}
+                      Slimme Voertuig Match voor {displayBestemming}
                     </h3>
                     <div className="space-y-2">
                       {bewijsbareMatchVoertuigen.map((v) => {
@@ -997,7 +976,7 @@ export default function ReisplannerPage() {
 
                 {stap === 'route_voorstellen' && (
                   <div className="space-y-4">
-                    <h3 className="font-extrabold text-base text-[#0B2735]">6. Kies basisroute voor {profiel.bestemming}</h3>
+                    <h3 className="font-extrabold text-base text-[#0B2735]">6. Kies basisroute voor {displayBestemming}</h3>
                     <div className="space-y-3">
                       {BASIS_ROUTES.map((route) => (
                         <div key={route.id} onClick={() => kiesBasisRoute(route)} className="p-4 rounded-3xl border border-gray-200 bg-[#F4F6F7] hover:border-[#0B7A7B] cursor-pointer space-y-1">
@@ -1075,11 +1054,10 @@ export default function ReisplannerPage() {
             )}
           </div>
 
-          {/* RECHTERKOLOM (5 kolommen): Live Dossier */}
           <div className="lg:col-span-5 space-y-5 sticky top-24">
             <div className="bg-white rounded-3xl border border-gray-200 shadow-lg p-6 space-y-5">
               <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#0B7A7B]">Live Reisdossier</span>
-              <h2 className="text-lg font-extrabold text-[#0B2735]">Reis naar {profiel.bestemming}</h2>
+              <h2 className="text-lg font-extrabold text-[#0B2735]">Reis naar {displayBestemming}</h2>
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <div className="bg-[#F4F6F7] p-3 rounded-2xl">
                   <span className="text-[10px] font-bold text-gray-400 uppercase block">Gezelschap</span>
