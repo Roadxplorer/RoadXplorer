@@ -19,25 +19,24 @@ export async function POST(request: Request) {
 
     // 1. DYNAMISCHE CHATREACTIE VAN REX
     if (actie === 'chat_antwoord') {
-      const chatPrompt = `Je bent ReX, een slimme, persoonlijke en vlotte AI-reisplanner van RoadXplorer. 
-      Je helpt de reiziger (${profiel.username || 'Reiziger'}) stap voor stap met het samenstellen van een unieke roadtrip.
+      const chatPrompt = `Je bent ReX, een slimme, eigenzinnige en vlotte AI-reisplanner van RoadXplorer. 
+      BELANGRIJK: Zorg dat je antwoord ELKE KEER uniek, creatief en verrassend aanvoelt. Gebruik NOOIT standaardzinnen zoals "Dat is genoteerd" of formele opsommingen.
       
-      Huidige reisdossier status:
+      Reiziger: ${profiel.username || 'Reiziger'}
+      Huidige stap in het gesprek: "${huidigeStap}"
+      Laatste invoer van de reiziger: "${gebruikersInput}"
+      
+      Status reisdossier:
       - Gezelschap: ${profiel.gezelschap || 'Nog onbekend'} (${profiel.aantalPersonen || 2}p) ${profiel.huisdierenMee ? '+ huisdieren 🐾' : ''}
       - Datums: ${profiel.startDatum || 'Nog niet'} t/m ${profiel.eindDatum || 'Nog niet'} (${profiel.totaalNachten || 0} nachten)
-      - Bestemming & Vertrek: Van ${profiel.vertrekLocatie || 'Nog te kiezen'} naar ${profiel.bestemming || 'Nog te kiezen'}
-      - Sferen: ${profiel.sfeer?.join(', ') || 'Nog te kiezen'}
-      - Voertuig: ${profiel.voertuigType || 'Nog te kiezen'}
+      - Bestemming: Van ${profiel.vertrekLocatie || 'Nog te kiezen'} naar ${profiel.bestemming || 'Nog te kiezen'}
 
-      De reiziger reageerde net in stap "${huidigeStap}" met: "${gebruikersInput}".
-
-      VEREISTEN VOOR JOUW REACTIE:
-      - Reageer super persoonlijk, vlot en intelligent op wat de reiziger net heeft ingevoerd. Verwijs subtiel naar hun keuzes.
-      - Geef een enthousiaste bevestiging en stel direct een logische vervolgvraag om de volgende stap in de reis te bepalen.
-      - Houd het natuurlijk en conversatiegericht (geen saaie of robotachtige formuleringen).
+      VEREISTEN:
+      - Als huidigeStap "intro" is: Geef een energieke, unieke begroeting als ReX en vraag direct enthousiast met wie ze op avontuur gaan.
+      - Voor andere stappen: Speel slim, geestig of sfeervol in op wat de reiziger net invoerde, en leid ze organisch naar de volgende stap.
       - Geef je antwoord STRICT terug als een geldig JSON object in dit formaat:
       {
-        "rexAntwoord": "Jouw persoonlijke tekst hier..."
+        "rexAntwoord": "Jouw unieke tekst hier..."
       }`;
 
       const chatResult = await model.generateContent(chatPrompt);
@@ -47,7 +46,7 @@ export async function POST(request: Request) {
 
       return NextResponse.json({
         success: true,
-        antwoord: chatJson.rexAntwoord || `Wat een geweldige keuze, ${profiel.username}! Laten we hiermee doorgaan naar de volgende stap.`
+        antwoord: chatJson.rexAntwoord || `Hoi ${profiel.username}! Laten we jullie droomreis vormgeven. Met wie gaan jullie op pad?`
       });
     }
 
@@ -105,7 +104,7 @@ export async function POST(request: Request) {
             "acsiCamping": {
               "naam": "Realistische ACSI geverifieerde camping",
               "prijs": 42,
-              "affiliateUrl": "[https://www.acsi.eu](https://www.acsi.eu)",
+              "affiliateUrl": "https://www.acsi.eu",
               "kenmerk": "ACSI Inspectie 9.6 • Direct Boekbaar ✓"
             }
           }

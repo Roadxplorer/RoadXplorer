@@ -235,6 +235,8 @@ export default function ReisplannerPage() {
 
   const startGesprek = () => {
     setShowIntroPopup(false);
+    setStap('gezelschap');
+  };
     voegBerichtToe(
       'rex',
       `Beste ${profiel.username}, ik ben ReX, jouw persoonlijke AI-reisplanner. Ik genereer unieke routes, specifieke bezienswaardigheden en ACSI campings op maat. Om te beginnen: met hoeveel personen en wat voor gezelschap gaan jullie reizen?`

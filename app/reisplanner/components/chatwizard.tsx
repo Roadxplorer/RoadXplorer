@@ -42,6 +42,37 @@ export default function ChatWizard({
     chatEindeRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [berichten, gebezigdeTekst, stap]);
 
+  // Automatisch de eerste dynamische intro ophalen van Gemini als er nog geen berichten zijn
+  useEffect(() => {
+    if (stap === 'gezelschap' && berichten.length === 0 && !rexTypt) {
+      const fetchIntro = async () => {
+        setRexTypt(true);
+        try {
+          const res = await fetch('/api/rex', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              actie: 'chat_antwoord',
+              profiel,
+              gebruikersInput: 'Start het avontuur',
+              huidigeStap: 'intro',
+            }),
+          });
+          const data = await res.json();
+          setRexTypt(false);
+          const introTekst = (data.success && data.antwoord) 
+            ? data.antwoord 
+            : `Hoi ${profiel.username}! Ik ben ReX, jouw persoonlijke AI-reisplanner. Met wie gaan jullie op avontuur?`;
+          startTypeAnimatie(introTekst);
+        } catch (e) {
+          setRexTypt(false);
+          startTypeAnimatie(`Hoi ${profiel.username}! Ik ben ReX. Met wie gaan jullie op pad?`);
+        }
+      };
+      fetchIntro();
+    }
+  }, [stap]);
+
   const voegBerichtToe = (afzender: 'rex' | 'gebruiker', tekst: string) => {
     setBerichten((prev) => [
       ...prev,
@@ -93,7 +124,7 @@ export default function ChatWizard({
 
       const antwoordTekst = (data.success && data.antwoord) 
         ? data.antwoord 
-        : `Wat geweldig, ${profiel.username}! Laten we doorgaan met de volgende stap van jullie avontuur.`;
+        : `Wat geweldig, ${profiel.username}! Laten we doorgaan met de volgende stap.`;
       
       startTypeAnimatie(antwoordTekst, volgendeStap);
     } catch (e) {
