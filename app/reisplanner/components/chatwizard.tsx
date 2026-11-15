@@ -1,56 +1,49 @@
 'use client';
 
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Users, Calendar, Compass, Gauge, Van, Eye } from 'lucide-react';
 
 interface ChatWizardProps {
-  berichten?: any[];
-  setBerichten?: React.Dispatch<React.SetStateAction<any[]>>;
-  rexTypt?: boolean;
-  setRexTypt?: (val: boolean) => void;
-  gebezigdeTekst?: string;
-  stap?: string;
-  setStap?: (stap: any) => void;
-  profiel?: any;
-  setProfiel?: React.Dispatch<React.SetStateAction<any>>;
-  voertuigenLaden?: boolean;
-  intelligenteVoertuigen?: any[];
-  genereerVolledigeDagPlanning?: () => void;
-  displayVertrek?: string;
-  displayBestemming?: string;
-  bevestigGezelschap?: any;
-  bevestigDatums?: any;
-  bevestigBestemmingEnSfeer?: any;
-  bevestigTempoAndBudget?: any;
-  kiesVoertuigOptie?: any;
-  bevestigVoertuigDetails?: any;
+  berichten: any[];
+  setBerichten: React.Dispatch<React.SetStateAction<any[]>>;
+  rexTypt: boolean;
+  setRexTypt: (val: boolean) => void;
+  stap: string;
+  setStap: (stap: any) => void;
+  profiel: any;
+  setProfiel: React.Dispatch<React.SetStateAction<any>>;
+  voertuigenLaden: boolean;
+  intelligenteVoertuigen: any[];
+  genereerVolledigeDagPlanning: () => void;
+  displayVertrek: string;
+  displayBestemming: string;
 }
 
 export default function ChatWizard({
-  berichten = [],
-  setBerichten = () => {},
-  rexTypt = false,
-  setRexTypt = () => {},
-  gebezigdeTekst = '',
-  stap = 'gezelschap',
-  setStap = () => {},
-  profiel = {},
-  setProfiel = () => {},
-  voertuigenLaden = false,
-  intelligenteVoertuigen = [],
-  genereerVolledigeDagPlanning = () => {},
-  displayVertrek = 'Utrecht',
-  displayBestemming = 'Italië',
+  berichten,
+  setBerichten,
+  rexTypt,
+  setRexTypt,
+  stap,
+  setStap,
+  profiel,
+  setProfiel,
+  voertuigenLaden,
+  intelligenteVoertuigen,
+  genereerVolledigeDagPlanning,
+  displayVertrek,
+  displayBestemming,
 }: ChatWizardProps) {
   const chatEindeRef = useRef<HTMLDivElement>(null);
+  const [gebezigdeTekst, setGebezigdeTekst] = useState('');
 
   useEffect(() => {
     chatEindeRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [berichten, gebezigdeTekst, stap]);
 
   const voegBerichtToe = (afzender: 'rex' | 'gebruiker', tekst: string) => {
-    setBerichten((prev: any[]) => [
+    setBerichten((prev) => [
       ...prev,
       {
         id: `${Date.now()}-${Math.random()}`,
@@ -59,6 +52,26 @@ export default function ChatWizard({
         tijdstip: new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }),
       },
     ]);
+  };
+
+  // Typewriter effect om ReX live te laten typen
+  const startTypeAnimatie = (volledigeTekst: string, volgendeStap?: string) => {
+    setRexTypt(true);
+    setGebezigdeTekst('');
+    let index = 0;
+
+    const interval = setInterval(() => {
+      index += 1;
+      setGebezigdeTekst(volledigeTekst.slice(0, index));
+
+      if (index >= volledigeTekst.length) {
+        clearInterval(interval);
+        setRexTypt(false);
+        setGebezigdeTekst('');
+        voegBerichtToe('rex', volledigeTekst);
+        if (volgendeStap) setStap(volgendeStap);
+      }
+    }, 25); // Snelheid van typen (milliseconden per teken)
   };
 
   const vraagRexOmReactie = async (gebruikersTekst: string, huidigeStap: string, volgendeStap?: string) => {
@@ -78,17 +91,12 @@ export default function ChatWizard({
       });
       const data = await res.json();
       setRexTypt(false);
-      if (data.success && data.antwoord) {
-        voegBerichtToe('rex', data.antwoord);
-        if (volgendeStap) setStap(volgendeStap);
-      } else {
-        voegBerichtToe('rex', 'Dat is genoteerd! Laten we doorgaan naar de volgende stap.');
-        if (volgendeStap) setStap(volgendeStap);
-      }
+
+      const antwoordTekst = (data.success && data.antwoord) ? data.antwoord : 'Dat is genoteerd! Laten we doorgaan naar de volgende stap.';
+      startTypeAnimatie(antwoordTekst, volgendeStap);
     } catch (e) {
       setRexTypt(false);
-      voegBerichtToe('rex', 'Top, ik heb het verwerkt.');
-      if (volgendeStap) setStap(volgendeStap);
+      startTypeAnimatie('Top, ik heb het verwerkt.', volgendeStap);
     }
   };
 
@@ -108,10 +116,10 @@ export default function ChatWizard({
   };
 
   const handleBevestigBestemming = () => {
-    const vertrek = profiel.vertrekLocatie?.trim() || 'Utrecht';
-    const dest = profiel.bestemming?.trim() || 'Italië';
+    const vertrek = profiel.vertrekLocatie.trim() || 'Utrecht';
+    const dest = profiel.bestemming.trim() || 'Italië';
     setProfiel((p: any) => ({ ...p, vertrekLocatie: vertrek, bestemming: dest }));
-    const tekst = `Vertrek vanuit ${vertrek} naar ${dest}. Sferen: ${profiel.sfeer?.join(', ') || 'Natuur'}. Wensen: ${profiel.specifiekeWensen || 'Geen'}`;
+    const tekst = `Vertrek vanuit ${vertrek} naar ${dest}. Sferen: ${profiel.sfeer.join(', ') || 'Natuur'}. Wensen: ${profiel.specifiekeWensen || 'Geen'}`;
     vraagRexOmReactie(tekst, 'bestemming_sfeer', 'tempo_budget');
   };
 
@@ -137,7 +145,7 @@ export default function ChatWizard({
           {berichten.map((msg: any) => (
             <div key={msg.id} className={`flex items-start gap-3 ${msg.afzender === 'gebruiker' ? 'flex-row-reverse' : ''}`}>
               <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold shrink-0 shadow-sm ${msg.afzender === 'rex' ? 'bg-[#0B7A7B] text-white' : 'bg-[#D6A23A] text-[#0B2735]'}`}>
-                {msg.afzender === 'rex' ? '🤖' : profiel.username?.charAt(0).toUpperCase() || 'R'}
+                {msg.afzender === 'rex' ? '🤖' : profiel.username.charAt(0).toUpperCase()}
               </div>
               <div className={`max-w-[82%] rounded-3xl px-4 py-3 text-xs sm:text-sm leading-relaxed shadow-sm ${msg.afzender === 'rex' ? 'bg-[#F4F6F7] text-[#0B2735] rounded-tl-md' : 'bg-[#0B2735] text-white rounded-tr-md'}`}>
                 <p>{msg.tekst}</p>
@@ -146,7 +154,20 @@ export default function ChatWizard({
             </div>
           ))}
 
-          {rexTypt && (
+          {/* Live typ-animatie bubbel */}
+          {rexTypt && gebezigdeTekst && (
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-full bg-[#0B7A7B] text-white flex items-center justify-center text-sm shrink-0 shadow-sm">🤖</div>
+              <div className="max-w-[82%] bg-[#F4F6F7] text-[#0B2735] rounded-3xl rounded-tl-md px-4 py-3 text-xs sm:text-sm leading-relaxed shadow-sm">
+                <p>
+                  {gebezigdeTekst}
+                  <span className="inline-block w-1.5 h-3.5 bg-[#0B7A7B] ml-1 animate-pulse"></span>
+                </p>
+              </div>
+            </div>
+          )}
+
+          {rexTypt && !gebezigdeTekst && (
             <div className="flex items-start gap-3">
               <div className="w-9 h-9 rounded-full bg-[#0B7A7B] text-white flex items-center justify-center text-sm shrink-0 shadow-sm">🤖</div>
               <div className="max-w-[82%] bg-[#F4F6F7] text-[#0B2735] rounded-3xl rounded-tl-md px-4 py-3 text-xs sm:text-sm leading-relaxed">
@@ -242,9 +263,9 @@ export default function ChatWizard({
                   <span className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Gewenste sferen</span>
                   <div className="flex flex-wrap gap-2">
                     {['Natuur', 'Rust', 'Actief', 'Strand', 'Stad', 'Cultuur'].map((sfeerOptie) => {
-                      const actief = profiel.sfeer?.includes(sfeerOptie);
+                      const actief = profiel.sfeer.includes(sfeerOptie);
                       return (
-                        <button key={sfeerOptie} type="button" onClick={() => setProfiel((p: any) => ({ ...p, sfeer: actief ? p.sfeer.filter((s: string) => s !== sfeerOptie) : [...(p.sfeer || []), sfeerOptie] }))} className={`px-4 py-2 rounded-full text-xs font-bold border ${actief ? 'bg-[#0B7A7B] text-white border-[#0B7A7B]' : 'bg-[#F4F6F7] text-[#0B2735]'}`}>{actief ? `✓ ${sfeerOptie}` : sfeerOptie}</button>
+                        <button key={sfeerOptie} type="button" onClick={() => setProfiel((p: any) => ({ ...p, sfeer: actief ? p.sfeer.filter((s: string) => s !== sfeerOptie) : [...p.sfeer, sfeerOptie] }))} className={`px-4 py-2 rounded-full text-xs font-bold border ${actief ? 'bg-[#0B7A7B] text-white border-[#0B7A7B]' : 'bg-[#F4F6F7] text-[#0B2735]'}`}>{actief ? `✓ ${sfeerOptie}` : sfeerOptie}</button>
                       );
                     })}
                   </div>
