@@ -9,7 +9,7 @@ interface ChatWizardProps {
   setBerichten: React.Dispatch<React.SetStateAction<any[]>>;
   rexTypt: boolean;
   setRexTypt: (val: boolean) => void;
-  gebezigdeTekst?: string; // Optioneel gemaakt voor TypeScript compatibiliteit
+  gebezigdeTekst?: string;
   stap: string;
   setStap: (stap: any) => void;
   profiel: any;
@@ -19,6 +19,13 @@ interface ChatWizardProps {
   genereerVolledigeDagPlanning: () => void;
   displayVertrek: string;
   displayBestemming: string;
+  // Optionele props om TypeScript-conflicten met page.tsx volledig te voorkomen:
+  bevestigGezelschap?: any;
+  bevestigDatums?: any;
+  bevestigBestemmingEnSfeer?: any;
+  bevestigTempoAndBudget?: any;
+  kiesVoertuigOptie?: any;
+  bevestigVoertuigDetails?: any;
 }
 
 export default function ChatWizard({
