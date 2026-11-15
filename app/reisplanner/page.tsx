@@ -440,6 +440,7 @@ export default function ReisplannerPage() {
           voegDagToe={voegDagToe}
           verwijderDag={verwijderDag}
           setActieveDagDetail={setActieveDagDetail}
+          genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
         />
       ) : (
         <ChatWizard

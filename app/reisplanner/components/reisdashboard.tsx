@@ -2,7 +2,7 @@
 
 import React from 'react';
 import dynamic from 'next/dynamic';
-import { Plus, Minus, Navigation, Eye, ExternalLink, FileText, MapPin } from 'lucide-react';
+import { Plus, Minus, Navigation, Eye, ExternalLink, FileText, MapPin, Sparkles } from 'lucide-react';
 
 const KaartVeilig = dynamic(() => import('@/app/voertuigen/[id]/components/kaartveilig'), {
   ssr: false,
@@ -23,6 +23,7 @@ interface ReisDashboardProps {
   voegDagToe: () => void;
   verwijderDag: (idx: number) => void;
   setActieveDagDetail: (dag: any) => void;
+  genereerVolledigeDagPlanning: () => void;
 }
 
 export default function ReisDashboard({
@@ -35,6 +36,7 @@ export default function ReisDashboard({
   voegDagToe,
   verwijderDag,
   setActieveDagDetail,
+  genereerVolledigeDagPlanning,
 }: ReisDashboardProps) {
   return (
     <div className="max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-8 animate-in fade-in duration-500">
@@ -79,7 +81,9 @@ export default function ReisDashboard({
           <div>
             <span className="text-[10px] font-extrabold text-teal-200 uppercase tracking-wider">Reis gereed</span>
             <div className="flex items-center gap-2 mt-1">
-              <div className="w-10 h-10 rounded-full bg-[#D6A23A] text-[#0B2735] font-black flex items-center justify-center text-xs shadow">100%</div>
+              <div className="w-10 h-10 rounded-full bg-[#D6A23A] text-[#0B2735] font-black flex items-center justify-center text-xs shadow">
+                {profiel.dagPlanningsLijst.length > 0 ? '100%' : '0%'}
+              </div>
               <div className="text-[11px] space-y-0.5">
                 <p>✓ AI route van {displayVertrek}</p>
                 <p>✓ {profiel.dagPlanningsLijst.length} dagen gepland</p>
@@ -111,35 +115,53 @@ export default function ReisDashboard({
             </button>
           </div>
 
-          <div className="space-y-4">
-            {profiel.dagPlanningsLijst.map((dag: any, idx: number) => (
-              <div key={idx} className="p-4 rounded-2xl bg-[#F4F6F7] border border-gray-100 space-y-2 relative">
-                <div className="flex items-center justify-between">
-                  <span className="bg-[#0B2735] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full">{dag.dagNr}</span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => setActieveDagDetail(dag)}
-                      className="bg-[#0B7A7B]/10 text-[#0B7A7B] hover:bg-[#0B7A7B] hover:text-white px-2.5 py-1 rounded-xl text-[11px] font-bold transition flex items-center gap-1"
-                    >
-                      <Eye className="w-3 h-3" /> Details
-                    </button>
-                    <button onClick={() => verwijderDag(idx)} className="text-red-600 hover:text-red-800 text-xs font-bold flex items-center gap-1">
-                      <Minus className="w-3 h-3" /> Verwijder
-                    </button>
+          {profiel.dagPlanningsLijst.length === 0 ? (
+            <div className="p-8 text-center bg-[#F4F6F7] rounded-2xl space-y-4 border border-dashed border-gray-300">
+              <div className="w-12 h-12 bg-[#0B7A7B]/10 text-[#0B7A7B] rounded-full flex items-center justify-center mx-auto text-xl font-bold">
+                <Sparkles className="w-6 h-6" />
+              </div>
+              <div className="space-y-1">
+                <p className="font-extrabold text-sm text-[#0B2735]">Nog geen dagplanning gegenereerd</p>
+                <p className="text-xs text-gray-500">Laat ReX direct een complete reis op maat genereren op basis van je gekozen route.</p>
+              </div>
+              <button
+                onClick={genereerVolledigeDagPlanning}
+                className="w-full bg-[#D6A23A] text-[#0B2735] font-extrabold py-3 rounded-2xl text-xs shadow hover:bg-yellow-500 transition"
+              >
+                Genereer AI-dagplanning nu &rarr;
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {profiel.dagPlanningsLijst.map((dag: any, idx: number) => (
+                <div key={idx} className="p-4 rounded-2xl bg-[#F4F6F7] border border-gray-100 space-y-2 relative">
+                  <div className="flex items-center justify-between">
+                    <span className="bg-[#0B2735] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full">{dag.dagNr}</span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => setActieveDagDetail(dag)}
+                        className="bg-[#0B7A7B]/10 text-[#0B7A7B] hover:bg-[#0B7A7B] hover:text-white px-2.5 py-1 rounded-xl text-[11px] font-bold transition flex items-center gap-1"
+                      >
+                        <Eye className="w-3 h-3" /> Details
+                      </button>
+                      <button onClick={() => verwijderDag(idx)} className="text-red-600 hover:text-red-800 text-xs font-bold flex items-center gap-1">
+                        <Minus className="w-3 h-3" /> Verwijder
+                      </button>
+                    </div>
+                  </div>
+                  <h4 className="font-extrabold text-sm text-[#0B2735]">{dag.titel}</h4>
+                  <p className="text-xs text-gray-600 truncate">🌅 Ochtend: {dag.ochtendActiviteit}</p>
+                  <p className="text-xs text-gray-600 truncate">☀️ Middag: {dag.middagActiviteit}</p>
+                  <div className="pt-2 border-t flex items-center justify-between text-xs">
+                    <span className="text-[#0B7A7B] font-bold">⛺ {dag.acsiCamping.naam} (€{dag.acsiCamping.prijs}/n)</span>
+                    <a href={dag.acsiCamping.affiliateUrl} target="_blank" rel="noopener noreferrer" className="bg-[#D6A23A] text-[#0B2735] font-extrabold px-3 py-1.5 rounded-xl text-[11px] flex items-center gap-1 hover:bg-yellow-500">
+                      Boek ACSI <ExternalLink className="w-3 h-3" />
+                    </a>
                   </div>
                 </div>
-                <h4 className="font-extrabold text-sm text-[#0B2735]">{dag.titel}</h4>
-                <p className="text-xs text-gray-600 truncate">🌅 Ochtend: {dag.ochtendActiviteit}</p>
-                <p className="text-xs text-gray-600 truncate">☀️ Middag: {dag.middagActiviteit}</p>
-                <div className="pt-2 border-t flex items-center justify-between text-xs">
-                  <span className="text-[#0B7A7B] font-bold">⛺ {dag.acsiCamping.naam} (€{dag.acsiCamping.prijs}/n)</span>
-                  <a href={dag.acsiCamping.affiliateUrl} target="_blank" rel="noopener noreferrer" className="bg-[#D6A23A] text-[#0B2735] font-extrabold px-3 py-1.5 rounded-xl text-[11px] flex items-center gap-1 hover:bg-yellow-500">
-                    Boek ACSI <ExternalLink className="w-3 h-3" />
-                  </a>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="lg:col-span-4 bg-white rounded-3xl p-4 border border-gray-200 shadow-sm relative h-[750px] flex flex-col justify-between overflow-hidden">
