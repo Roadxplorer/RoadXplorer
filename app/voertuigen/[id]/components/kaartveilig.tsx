@@ -1,11 +1,19 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, Polyline } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 
-export default function KaartVeilig({ lat, lng, locationName }: { lat: number; lng: number; locationName: string }) {
+interface KaartVeiligProps {
+  lat: number;
+  lng: number;
+  locationName: string;
+  routePunt1?: [number, number]; // Coördinaten vertreklocatie (bijv. [lat, lng])
+  routePunt2?: [number, number]; // Coördinaten eindbestemming (bijv. [lat, lng])
+}
+
+export default function KaartVeilig({ lat, lng, locationName, routePunt1, routePunt2 }: KaartVeiligProps) {
   const [klaar, setKlaar] = useState(false);
 
   useEffect(() => {
@@ -22,27 +30,44 @@ export default function KaartVeilig({ lat, lng, locationName }: { lat: number; l
   if (!klaar) {
     return (
       <div className="h-full min-h-[220px] bg-[#F4F6F7] flex items-center justify-center text-xs font-semibold text-gray-400">
-        Kaart laden...
+        Satellietkaart laden...
       </div>
     );
   }
 
+  // Bepaal de route lijn als beide punten bekend zijn
+  const routeLijn: [number, number][] = routePunt1 && routePunt2 ? [routePunt1, routePunt2] : [];
+
   return (
     <MapContainer
       center={[lat, lng]}
-      zoom={13}
+      zoom={6}
       scrollWheelZoom={false}
       style={{ height: '100%', width: '100%' }}
     >
+      {/* Esri World Imagery Satellietweergave i.p.v. standaard wegenkaart */}
       <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        attribution='Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community'
+        url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
       />
+
+      {/* Hoofdmarker / Bestemming */}
       <Marker position={[lat, lng]}>
         <Popup>
-          Ophaallocatie: <b>{locationName}</b>
+          Eindbestemming: <b>{locationName}</b>
         </Popup>
       </Marker>
+
+      {/* Optioneel: Vertrekmarker en de volledige route-lijn */}
+      {routePunt1 && (
+        <Marker position={routePunt1}>
+          <Popup>Vertreklocatie</Popup>
+        </Marker>
+      )}
+
+      {routeLijn.length > 0 && (
+        <Polyline positions={routeLijn} color="#D6A23A" weight={4} opacity={0.85} />
+      )}
     </MapContainer>
   );
 }

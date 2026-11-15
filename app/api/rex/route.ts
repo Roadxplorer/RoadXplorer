@@ -1,4 +1,10 @@
 import { NextResponse } from 'next/server';
+import OpenAI from 'openai';
+
+// Initialiseer de AI client (zorg dat OPENAI_API_KEY in je .env.local staat)
+const openai = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY,
+});
 
 export async function POST(request: Request) {
   try {
@@ -6,60 +12,62 @@ export async function POST(request: Request) {
     const { actie, profiel } = body;
 
     if (actie === 'genereer_plan') {
-      const { totaalNachten, bestemming, vertrekLocatie, sferen, specifiekeWensen, gezelschap } = profiel;
-      const dest = bestemming || 'de gekozen bestemming';
-      const vertrek = vertrekLocatie || 'Nederland';
-      const wensen = specifiekeWensen || sferen.join(', ');
+      const { totaalNachten, bestemming, vertrekLocatie, sferen, specifiekeWensen, gezelschap, budgetNiveau } = profiel;
 
-      const dagPlanningsLijst = [];
+      // Constructie van de prompt voor de live AI chatbot
+      const prompt = `Je bent ReX, de ultieme high-end AI-reisconciërge van het platform RoadXplorer. 
+      Genereer een volledig uniek, op maat gemaakt dag-voor-dag reisschema voor een roadtrip op basis van deze reizigersgegevens:
+      - Vertreklocatie: ${vertrekLocatie || 'Nederland'}
+      - Eindbestemming: ${bestemming || 'Europa'}
+      - Aantal nachten: ${totaalNachten}
+      - Gezelschap: ${gezelschap} (${profiel.aantalPersonen || 2} personen)
+      - Sferen/Interesses: ${sferen.join(', ')}
+      - Specifieke wensen / must-sees: ${specifiekeWensen || 'Geen specifieke toevoegingen'}
+      - Budgetniveau: ${budgetNiveau}
 
-      for (let i = 1; i <= totaalNachten; i++) {
-        let titel = '';
-        let ochtend = '';
-        let middag = '';
-        let campingNaam = '';
-        const rijUren = 2 + (i % 3);
-        const rijAfstandKm = 130 + (i * 19) % 170;
-
-        if (i === 1) {
-          titel = `Exclusieve start vanuit ${vertrek} richting ${dest}`;
-          ochtend = `Persoonlijke briefing, voertuigcheck en comfortabele afreis vanuit ${vertrek} via geselecteerde transitroutes.`;
-          middag = `Eerste etappe richting ${dest}, inclusief een stijlvolle onderbreking en aankomst op een geverifieerde ACSI 5-sterren stopover.`;
-          campingNaam = `ACSI Elite Transit Camping (${dest} corridor)`;
-        } else if (i === totaalNachten) {
-          titel = `Laatste beleving in ${dest} & Terugreis naar ${vertrek}`;
-          ochtend = `Exclusief ontbijt in ${dest}, laatste culturele hoogtepunten en inkopen van streekproducten.`;
-          middag = `Aanvaarden van de comfortabele terugreis naar ${vertrek} met volledige routebegeleiding.`;
-          campingNaam = `ACSI Geverifieerde Home-Return Camping (${vertrek} regio)`;
-        } else {
-          titel = `Dag ${i}: Meesterlijke ontdekking van ${dest} (${wensen})`;
-          ochtend = `AI-geoptimaliseerd ochtendprogramma met focus op ${sferen[0] || 'cultuur'}: bezoek aan verborgen parels, lokale markten of unieke erfgoederen.`;
-          middag = `Middagbeleving in ${dest} afgestemd op ${gezelschap.toLowerCase()} (${wensen}), inclusief culinaire aanbeveling en ontspanning.`;
-          campingNaam = `ACSI Geverifieerde Luxe Camping ${dest} (Inspectiecijfer 9.6)`;
-        }
-
-        dagPlanningsLijst.push({
-          dagNr: `Dag ${i}`,
-          titel,
-          beschrijving: `Volledig AI-gesynthetiseerd reisschema voor ${gezelschap.toLowerCase()} op route van ${vertrek} naar ${dest}. Sferen: ${sferen.join(', ')}. Wensen: ${wensen}.`,
-          ochtendActiviteit: ochtend,
-          middagActiviteit: middag,
-          rijUren,
-          rijAfstandKm,
-          acsiCamping: {
-            naam: campingNaam,
-            prijs: 38 + (i * 3) % 17,
-            affiliateUrl: `https://www.acsi.eu/zoeken?q=${encodeURIComponent(dest)}&dag=${i}`,
-            kenmerk: 'Exclusieve ACSI Inspectie 9.6 • Direct Boekbaar ✓',
-          },
-        });
+      VEREISTEN:
+      1. Geen generieke tekst; gebruik echte steden, bergpassen, cultuurhighlights en bezienswaardigheden die passen bij de route van ${vertrekLocatie} naar ${bestemming}.
+      2. Geef het antwoord STRICT terug in het volgende JSON-formaat (zonder extra markdown wrappers om de JSON heen, of als een geldig JSON object):
+      {
+        "dagPlanningsLijst": [
+          {
+            "dagNr": "Dag 1",
+            "titel": "Concrete titel met specifieke locatie",
+            "beschrijving": "Uitgebreide beschrijving van de dagetappe",
+            "ochtendActiviteit": "Concrete ochtendbezienswaardigheid of activiteit",
+            "middagActiviteit": "Concrete middagactiviteit of culinaire stop",
+            "rijUren": 3,
+            "rijAfstandKm": 180,
+            "acsiCamping": {
+              "naam": "Realistische ACSI geverifieerde campingnaam ter plaatse",
+              "prijs": 42,
+              "affiliateUrl": "https://www.acsi.eu",
+              "kenmerk": "ACSI Inspectie 9.6 • Direct Boekbaar ✓"
+            }
+          }
+        ]
       }
+      Zorg dat de array exact ${totaalNachten} elementen bevat (van Dag 1 t/m Dag ${totaalNachten}).`;
 
-      return NextResponse.json({ success: true, dagPlanningsLijst });
+      const completion = await openai.chat.completions.create({
+        model: 'gpt-4o',
+        messages: [{ role: 'user', content: prompt }],
+        response_format: { type: 'json_object' },
+        temperature: 0.7,
+      });
+
+      const responseText = completion.choices[0].message.content || '{}';
+      const parsedData = JSON.parse(responseText);
+
+      return NextResponse.json({ 
+        success: true, 
+        dagPlanningsLijst: parsedData.dagPlanningsLijst || [] 
+      });
     }
 
     return NextResponse.json({ success: false, error: 'Onbekende actie' }, { status: 400 });
   } catch (error: any) {
+    console.error('Live AI Error:', error);
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
