@@ -1,20 +1,19 @@
 import { NextResponse } from 'next/server';
 import OpenAI from 'openai';
 
-// Initialiseer de AI client (zorg dat OPENAI_API_KEY in je .env.local staat)
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
-
 export async function POST(request: Request) {
   try {
+    // Initialiseer de AI client pas binnen de handler om build-fouten te voorkomen
+    const openai = new OpenAI({
+      apiKey: process.env.OPENAI_API_KEY,
+    });
+
     const body = await request.json();
     const { actie, profiel } = body;
 
     if (actie === 'genereer_plan') {
       const { totaalNachten, bestemming, vertrekLocatie, sferen, specifiekeWensen, gezelschap, budgetNiveau } = profiel;
 
-      // Constructie van de prompt voor de live AI chatbot
       const prompt = `Je bent ReX, de ultieme high-end AI-reisconciërge van het platform RoadXplorer. 
       Genereer een volledig uniek, op maat gemaakt dag-voor-dag reisschema voor een roadtrip op basis van deze reizigersgegevens:
       - Vertreklocatie: ${vertrekLocatie || 'Nederland'}
