@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { Users, Calendar, Compass, Gauge, Van, Eye } from 'lucide-react';
 
@@ -9,7 +9,7 @@ interface ChatWizardProps {
   setBerichten: React.Dispatch<React.SetStateAction<any[]>>;
   rexTypt: boolean;
   setRexTypt: (val: boolean) => void;
-  gebezigdeTekst?: string; // Optioneel gemaakt om TypeScript fouten te voorkomen
+  gebezigdeTekst?: string; // Optioneel gemaakt voor TypeScript compatibiliteit
   stap: string;
   setStap: (stap: any) => void;
   profiel: any;
