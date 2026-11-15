@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link'; // <-- Belangrijk: Link importeren voor routering
 import { openRex } from '@/app/components/Header';
 import { HomeSearch } from '@/app/components/home-search';
 import { 
@@ -68,14 +69,15 @@ export default function Home() {
               Huur campers en caravans, krijg een persoonlijke reisroute, boek campings en regel je uitrusting. Alles op één plek. Voor een zorgeloze reis.
             </p>
             
+            {/* HIER GEWIJZIGD: Knoppen verwijzen nu direct naar /reisplanner */}
             <div className="flex flex-col sm:flex-row gap-4 pt-2 justify-center lg:justify-start">
-              <button 
-                onClick={openRex}
+              <Link 
+                href="/reisplanner"
                 className="bg-gold text-navy font-bold px-6 py-3.5 rounded-full hover:bg-yellow-500 transition shadow-lg flex items-center justify-center space-x-2 text-sm sm:text-base w-full sm:w-auto"
               >
                 <span>Plan jouw reis met ReX</span>
                 <span>&rarr;</span>
-              </button>
+              </Link>
               <button 
                 onClick={() => alert('Bekijk de video of handleiding over hoe RoadXplorer ReX werkt!')}
                 className="border border-navy/30 bg-white/85 backdrop-blur-sm text-navy font-semibold px-6 py-3.5 rounded-full hover:bg-white transition flex items-center justify-center space-x-2 text-sm sm:text-base w-full sm:w-auto"
@@ -131,12 +133,13 @@ export default function Home() {
                 </li>
               </ul>
 
-              <button 
-                onClick={openRex}
-                className="w-full bg-navy hover:bg-navy/90 text-white text-xs font-bold py-2.5 rounded-xl transition shadow-md"
+              {/* HIER GEWIJZIGD: Ook deze knop leidt nu direct naar de nieuwe reisplanner pagina */}
+              <Link 
+                href="/reisplanner"
+                className="w-full bg-navy hover:bg-navy/90 text-white text-xs font-bold py-2.5 rounded-xl transition shadow-md block text-center"
               >
                 Maak mijn reisplan &rarr;
-              </button>
+              </Link>
             </div>
           </div>
 
