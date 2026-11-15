@@ -22,7 +22,7 @@ import {
   MapPin,
   Check,
 } from 'lucide-react';
-import { genereerReisPlan, DagPlanningItem } from '@/components/reisgenerator';
+import { genereerReisPlan, DagPlanningItem } from './components/reisgenerator';
 
 const KaartVeilig = dynamic(() => import('./components/kaartveilig'), {
   ssr: false,
