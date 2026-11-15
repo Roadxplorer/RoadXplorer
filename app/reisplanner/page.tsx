@@ -181,6 +181,8 @@ export default function ReisplannerPage() {
       const diffDagen = Math.round((eind.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
       if (diffDagen > 0) {
         setProfiel((prev) => ({ ...prev, totaalNachten: diffDagen }));
+      } else {
+        setProfiel((prev) => ({ ...prev, totaalNachten: 0 }));
       }
     }
   }, [profiel.startDatum, profiel.eindDatum]);
@@ -274,8 +276,11 @@ export default function ReisplannerPage() {
   };
 
   const bevestigDatums = () => {
-    if (!profiel.startDatum) setProfiel(p => ({ ...p, startDatum: '2026-08-14', eindDatum: '2026-08-30', totaalNachten: 16 }));
-    voegGebruikerAntwoordToe(`Van ${profiel.startDatum} t/m ${profiel.eindDatum} (${profiel.totaalNachten || 16} nachten)`);
+    if (!profiel.startDatum || !profiel.eindDatum || profiel.totaalNachten <= 0) {
+      alert('Selecteer zowel een geldige vertrekdatum als terugreisdatum.');
+      return;
+    }
+    voegGebruikerAntwoordToe(`Van ${profiel.startDatum} t/m ${profiel.eindDatum} (${profiel.totaalNachten} nachten)`);
     stuurRexBericht(`Prachtig. Wat is jullie **vertreklocatie** (stad/regio), de **eindbestemming**, en welke specifieke wensen of must-sees willen jullie absoluut beleven?`, 'bestemming_sfeer');
   };
 

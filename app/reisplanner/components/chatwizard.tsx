@@ -108,19 +108,8 @@ export default function ChatWizard({
                     <input
                       type="date"
                       value={profiel.startDatum}
-                      onChange={(e) => {
-                        const newStart = e.target.value;
-                        setProfiel((p: any) => {
-                          let newEnd = p.eindDatum;
-                          if (!newEnd || newEnd < newStart) {
-                            const d = new Date(newStart);
-                            d.setDate(d.getDate() + 7);
-                            newEnd = d.toISOString().split('T')[0];
-                          }
-                          return { ...p, startDatum: newStart, eindDatum: newEnd };
-                        });
-                      }}
-                      className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-xs font-bold outline-none focus:border-[#0B7A7B]"
+                      onChange={(e) => setProfiel((p: any) => ({ ...p, startDatum: e.target.value }))}
+                      className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-xs font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B] transition shadow-sm"
                     />
                   </div>
                   <div>
@@ -130,15 +119,19 @@ export default function ChatWizard({
                       value={profiel.eindDatum}
                       min={profiel.startDatum}
                       onChange={(e) => setProfiel((p: any) => ({ ...p, eindDatum: e.target.value }))}
-                      className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-xs font-bold outline-none focus:border-[#0B7A7B]"
+                      className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-xs font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B] transition shadow-sm"
                     />
                   </div>
                 </div>
-                <div className="bg-[#0B7A7B]/10 p-3 rounded-2xl flex items-center justify-between text-xs">
+                <div className="bg-[#0B7A7B]/10 p-3.5 rounded-2xl flex items-center justify-between text-xs border border-[#0B7A7B]/20">
                   <span className="font-bold text-[#0B7A7B]">Totale reisduur:</span>
-                  <span className="font-extrabold text-[#0B2735]">{profiel.totaalNachten || 0} nachten</span>
+                  <span className="font-extrabold text-[#0B2735]">{profiel.totaalNachten > 0 ? `${profiel.totaalNachten} nachten` : 'Nog selecteren'}</span>
                 </div>
-                <button onClick={bevestigDatums} className="w-full bg-[#D6A23A] text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs sm:text-sm shadow hover:bg-yellow-500 transition">
+                <button 
+                  onClick={bevestigDatums} 
+                  disabled={!profiel.startDatum || !profiel.eindDatum || profiel.totaalNachten <= 0}
+                  className="w-full bg-[#D6A23A] text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs sm:text-sm shadow hover:bg-yellow-500 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                >
                   Datums opslaan &rarr;
                 </button>
               </div>
