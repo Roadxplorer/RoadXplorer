@@ -93,8 +93,8 @@ export default function ChatWizard({
 
       const antwoordTekst = (data.success && data.antwoord) 
         ? data.antwoord 
-        > ? data.antwoord 
         : `Wat geweldig, ${profiel.username}! Laten we doorgaan met de volgende stap van jullie avontuur.`;
+      
       startTypeAnimatie(antwoordTekst, volgendeStap);
     } catch (e) {
       setRexTypt(false);
