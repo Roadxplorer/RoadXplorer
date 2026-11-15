@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { genereerReisPlan, DagPlanningItem } from './components/reisgenerator';
 
-const KaartVeilig = dynamic(() => import('./components/kaartveilig'), {
+const KaartVeilig = dynamic(() => import('../voertuigen/[id]/components/kaartveilig'), { ... })
   ssr: false,
   loading: () => (
     <div className="h-full min-h-[220px] bg-[#F4F6F7] flex items-center justify-center text-xs font-semibold text-gray-400">
