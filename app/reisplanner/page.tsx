@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { supabase } from '@/lib/supabase';
 import {
   Users,
@@ -16,7 +17,21 @@ import {
   X,
   Eye,
   ExternalLink,
+  BookOpen,
+  FileText,
+  MapPin,
+  Check,
 } from 'lucide-react';
+import { genereerReisPlan, DagPlanningItem } from '@/components/reisgenerator';
+
+const KaartVeilig = dynamic(() => import('./components/kaartveilig'), {
+  ssr: false,
+  loading: () => (
+    <div className="h-full min-h-[220px] bg-[#F4F6F7] flex items-center justify-center text-xs font-semibold text-gray-400">
+      Kaart laden...
+    </div>
+  ),
+});
 
 type Stap =
   | 'intro'
@@ -40,22 +55,6 @@ interface ChatBericht {
   tijdstip: string;
 }
 
-interface DagPlanningItem {
-  dagNr: string;
-  titel: string;
-  beschrijving: string;
-  ochtendActiviteit: string;
-  middagActiviteit: string;
-  rijUren: number;
-  rijAfstandKm: number;
-  acsiCamping: {
-    naam: string;
-    prijs: number;
-    affiliateUrl: string;
-    kenmerk: string;
-  };
-}
-
 interface ReisProfiel {
   username: string;
   gezelschap: string;
@@ -77,6 +76,7 @@ interface ReisProfiel {
   gewichtKg: number;
   milieuklasse: string;
   dagPlanningsLijst: DagPlanningItem[];
+  notities: string;
 }
 
 export default function ReisplannerPage() {
@@ -95,7 +95,8 @@ export default function ReisplannerPage() {
   const [gebezigdeTekst, setGebezigdeTekst] = useState('');
   const [dbVoertuigen, setDbVoertuigen] = useState<any[]>([]);
   const [voertuigenLaden, setVoertuigenLaden] = useState(true);
-  const [bekijkVoertuigModal, setBekijkVoertuigModal] = useState<any | null>(null);
+
+  const [actieveDagDetail, setActieveDagDetail] = useState<DagPlanningItem | null>(null);
 
   const chatEindeRef = useRef<HTMLDivElement>(null);
 
@@ -119,6 +120,7 @@ export default function ReisplannerPage() {
     gewichtKg: 3100,
     milieuklasse: 'Euro 6',
     dagPlanningsLijst: [],
+    notities: 'Belangrijk: Paspoorten controleren, ACSI kaart meenemen en hondendocumenten in orde maken.',
   });
 
   useEffect(() => {
@@ -160,7 +162,8 @@ export default function ReisplannerPage() {
             lengte: Number(v.lengte) || 6.0,
             maxToegestaanGewicht: Number(v.max_gewicht) || 1350,
             foto: v.foto_urls?.[0] || '/homepage background.webp',
-            beschrijving: v.description || '',
+            lat: v.lat ? Number(v.lat) : 51.3705,
+            lng: v.lng ? Number(v.lng) : 6.1724,
           }));
           setDbVoertuigen(mapped);
         }
@@ -351,115 +354,15 @@ export default function ReisplannerPage() {
     stuurRexBericht(`Ik genereer nu een unieke dag-voor-dag planning op maat voor jullie reis naar ${profiel.bestemming || 'jullie bestemming'}!`, 'route_voorstellen');
   };
 
-  // --- DYNAMISCHE AI ITINERARY GENERATOR OP MAAT VAN BESTEMMING & SFEER ---
   const genereerVolledigeDagPlanning = () => {
-    const n = profiel.totaalNachten;
-    const dest = profiel.bestemming.trim() || 'Europa';
-    const destLower = dest.toLowerCase();
-    const sferen = profiel.sfeer;
-    const nieuweLijst: DagPlanningItem[] = [];
-
-    const isItalië = destLower.includes('ital') || destLower.includes('italie');
-    const isNoorwegen = destLower.includes('noorwegen') || destLower.includes('norway');
-    const isFrankrijk = destLower.includes('frankrijk') || destLower.includes('france');
-    const isSpanje = destLower.includes('spanje') || destLower.includes('spain');
-
-    for (let i = 1; i <= n; i++) {
-      let titel = '';
-      let ochtend = '';
-      let middag = '';
-      let campingNaam = '';
-      let rijUren = 2 + (i % 3);
-      let km = 110 + (i * 12) % 140;
-
-      if (isItalië) {
-        if (i === 1) {
-          titel = 'Aankomst via de Brennerpas & Alpenzicht';
-          ochtend = 'Panoramische rit door Oostenrijk richting Zuid-Tirol';
-          middag = 'Eerste echte Italiaanse espresso in Vipiteno & inrichten op de camping';
-          campingNaam = 'Camping Wildsee (Dolomieten / Zuid-Tirol)';
-        } else if (i === Math.floor(n / 3)) {
-          titel = 'Wandelen & Uitzichten in de Dolomieten';
-          ochtend = 'Alpemeer wandeling rond de Tre Cime di Lavaredo';
-          middag = 'Proeven van lokale kazen en streekgerechten op een alpenweide';
-          campingNaam = 'Camping Caravan Park Sexten';
-        } else if (i === Math.floor(n / 2)) {
-          titel = 'Aan het azuurblauwe Gardameer';
-          ochtend = 'Afdaling door olijfboomgaarden naar het water';
-          middag = sferen.includes('Strand') ? 'Zwemmen en ontspannen aan het strandje van Sirmione' : 'Historische kasteelbezoek in het oude stadscentrum';
-          campingNaam = 'Camping Bella Italia (Peschiera del Garda)';
-        } else if (i === n) {
-          titel = 'Laatste Italiaanse gelato & Terugreis';
-          ochtend = 'Ontspannen ochtend aan het water en inkopen doen';
-          middag = 'Start van de comfortabele terugreis naar huis';
-          campingNaam = 'ACSI Transit Camping Noord-Italië';
-        } else {
-          titel = sferen.includes('Cultuur') ? `Cultuur & Historie in Toscane (Dag ${i})` : `Natuur & Rust in de Apennijnen (Dag ${i})`;
-          ochtend = sferen.includes('Cultuur') ? 'Bezoek aan middeleeuwse historische stadjes' : 'Stille natuurwandeling door glooiende heuvels';
-          middag = sferen.includes('Stad') ? 'Slenteren door sfeervolle straatjes en lokale markt' : 'Wijnproeverij of picknick in het groen';
-          campingNaam = `ACSI Agri-Camping Chianti Valley #${i}`;
-        }
-      } else if (isNoorwegen) {
-        if (i === 1) {
-          titel = 'Start van de fjordenenreis & Veerboot';
-          ochtend = 'Inscheping en rustige overtocht naar Scandinavië';
-          middag = 'Eerste rit langs indrukwekkende Noorse rotswanden';
-          campingNaam = 'Lyngørporten Camping & Fjord';
-        } else if (i === Math.floor(n / 2)) {
-          titel = 'De spectaculaire Trollstigen & Geirangerfjord';
-          ochtend = 'Rijden over de adembenemende haarspeldbochten';
-          middag = 'Boottocht door de diepe, wereldberoemde Geirangerfjord';
-          campingNaam = 'Geiranger Fjord Camping';
-        } else if (i === n) {
-          titel = 'Laatste fjordenzicht & Terugreis';
-          ochtend = 'Panoramafoto’s bij een glashelder bergmeer';
-          middag = 'Inpakken en vertrek richting veerboot';
-          campingNaam = 'Transit Fjord Camping';
-        } else {
-          titel = `Wildernis & Watervallen (Dag ${i})`;
-          ochtend = 'Actieve wandeling naar een verborgen gletsjermeer';
-          middag = 'Kajakken op kalm fjordwater en wildlife spotten';
-          campingNaam = `Wild Nature Camping Norway #${i}`;
-        }
-      } else {
-        // Universele slimme generator op basis van sfeer en bestemming
-        if (i === 1) {
-          titel = `Vertrek & Start van de reis naar ${dest}`;
-          ochtend = 'Inpakken, routecheck en eerste etappe';
-          middag = 'Aankomst en installeren op de eerste doorgangscamping';
-          campingNaam = `ACSI Start Stopover ${dest} #1`;
-        } else if (i === n) {
-          titel = 'Laatste etappe & Terugreis';
-          ochtend = 'Rustig ontbijt en laatste souvenirs kopen';
-          middag = 'Comfortabele terugreis naar huis';
-          campingNaam = 'Transit Home Camping';
-        } else {
-          titel = `Ontdekkingstocht in ${dest} (Dag ${i})`;
-          ochtend = sferen.includes('Natuur') ? 'Verkenning van nationale parken en wandelroutes' : sferen.includes('Stad') ? 'Stadswandeling door historisch centrum' : 'Bezoek aan culturele bezienswaardigheid';
-          middag = sferen.includes('Strand') ? 'Relaxen aan de kust / strand' : 'Lokale markt bezoeken en dineren bij de camper';
-          campingNaam = `ACSI Geverifieerde Camping ${dest} #${i}`;
-        }
-      }
-
-      nieuweLijst.push({
-        dagNr: `Dag ${i}`,
-        titel,
-        beschrijving: `Uniek geplande dag op basis van sfeer (${sferen.join(', ')}) voor ${profiel.gezelschap.toLowerCase()}.`,
-        ochtendActiviteit: ochtend,
-        middagActiviteit: middag,
-        rijUren,
-        rijAfstandKm: km,
-        acsiCamping: {
-          naam: campingNaam,
-          prijs: 34 + (i * 3) % 16,
-          affiliateUrl: `https://www.acsi.eu/zoeken?q=${encodeURIComponent(dest)}&dag=${i}`,
-          kenmerk: 'Geverifieerd ACSI inspectiecijfer 9.3 • Direct boekbaar ✓',
-        },
-      });
-    }
-
+    const nieuweLijst = genereerReisPlan(
+      profiel.totaalNachten,
+      profiel.bestemming,
+      profiel.sfeer,
+      profiel.gezelschap
+    );
     setProfiel((prev) => ({ ...prev, dagPlanningsLijst: nieuweLijst }));
-    stuurRexBericht(`Jouw volledig op maat gemaakte dagplanning van ${n} dagen naar ${dest} is gereed!`, 'overzicht_afronding');
+    stuurRexBericht(`Jouw volledig op maat gemaakte dagplanning van ${profiel.totaalNachten} dagen is gereed!`, 'overzicht_afronding');
   };
 
   const voegDagToe = () => {
@@ -504,39 +407,51 @@ export default function ReisplannerPage() {
   return (
     <div className="min-h-screen bg-[#F4F6F7] text-[#0B2735] font-sans pb-24 print:bg-white print:pb-0">
       
-      {/* VOERTUIG DETAILS MODAL */}
-      {bekijkVoertuigModal && (
+      {/* MODAL VOOR DAGDETAILS */}
+      {actieveDagDetail && (
         <div className="fixed inset-0 z-50 bg-[#0B2735]/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 relative">
-            <button onClick={() => setBekijkVoertuigModal(null)} className="absolute top-4 right-4 bg-gray-100 p-2 rounded-full hover:bg-gray-200">
+            <button onClick={() => setActieveDagDetail(null)} className="absolute top-4 right-4 bg-gray-100 p-2 rounded-full hover:bg-gray-200">
               <X className="w-5 h-5" />
             </button>
-            <div className="h-48 rounded-2xl bg-cover bg-center" style={{ backgroundImage: `url('${bekijkVoertuigModal.foto || '/homepage background.webp'}')` }} />
-            <h3 className="text-lg font-extrabold text-[#0B2735]">{bekijkVoertuigModal.title}</h3>
-            <p className="text-xs text-emerald-800 font-bold">AI Match: {bekijkVoertuigModal.matchPct}% — {bekijkVoertuigModal.aiReden}</p>
-            {bekijkVoertuigModal.beschrijving && (
-              <p className="text-xs text-gray-600">{bekijkVoertuigModal.beschrijving}</p>
-            )}
-            <div className="grid grid-cols-2 gap-2 text-xs bg-[#F4F6F7] p-3 rounded-2xl">
-              <p><strong>Prijs:</strong> €{bekijkVoertuigModal.prijs} / dag</p>
-              <p><strong>Personen:</strong> {bekijkVoertuigModal.personen}</p>
-              <p><strong>Model/Luxe:</strong> {bekijkVoertuigModal.luxe}</p>
-              <p><strong>Lengte:</strong> {bekijkVoertuigModal.lengte}m</p>
+            <span className="bg-[#0B2735] text-white text-[10px] font-bold px-3 py-1 rounded-full">
+              {actieveDagDetail.dagNr}
+            </span>
+            <h3 className="text-xl font-extrabold text-[#0B2735]">{actieveDagDetail.titel}</h3>
+            <p className="text-xs text-gray-600 leading-relaxed">{actieveDagDetail.beschrijving}</p>
+
+            <div className="space-y-2 bg-[#F4F6F7] p-4 rounded-2xl text-xs">
+              <p><strong>🌅 Ochtend:</strong> {actieveDagDetail.ochtendActiviteit}</p>
+              <p><strong>☀️ Middag:</strong> {actieveDagDetail.middagActiviteit}</p>
+              <p><strong>🚗 Rijden:</strong> ~{actieveDagDetail.rijUren} uur ({actieveDagDetail.rijAfstandKm} km)</p>
             </div>
+
+            <div className="border-t pt-3 flex items-center justify-between text-xs">
+              <div>
+                <p className="font-extrabold text-[#0B2735]">⛺ {actieveDagDetail.acsiCamping.naam}</p>
+                <p className="text-gray-500 text-[11px]">{actieveDagDetail.acsiCamping.kenmerk} • €{actieveDagDetail.acsiCamping.prijs}/nacht</p>
+              </div>
+              <a
+                href={actieveDagDetail.acsiCamping.affiliateUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="bg-[#D6A23A] text-[#0B2735] font-extrabold px-4 py-2 rounded-xl text-xs flex items-center gap-1 hover:bg-yellow-500 shadow-sm"
+              >
+                Boek ACSI <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+
             <button
-              onClick={() => {
-                setProfiel((p) => ({ ...p, gekozenHuurVoertuig: bekijkVoertuigModal }));
-                setBekijkVoertuigModal(null);
-              }}
+              onClick={() => setActieveDagDetail(null)}
               className="w-full bg-[#0B7A7B] text-white font-bold py-3 rounded-2xl text-xs hover:bg-[#096364] transition"
             >
-              Dit voertuig kiezen ✓
+              Sluiten
             </button>
           </div>
         </div>
       )}
 
-      {/* INTRO LOGIN / REGISTREREN & WARE INTRODUCTIE POPUP */}
+      {/* INTRO LOGIN / REGISTREREN POPUP */}
       {showIntroPopup && (
         <div className="fixed inset-0 z-50 bg-[#0B2735]/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-md w-full p-8 shadow-2xl border border-gray-100 text-center space-y-6">
@@ -690,11 +605,12 @@ export default function ReisplannerPage() {
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             
+            {/* VOLLEDIGE DAGPLANNING */}
             <div className="lg:col-span-5 bg-white rounded-3xl p-6 border border-gray-200 shadow-sm space-y-4 max-h-[750px] overflow-y-auto">
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="font-extrabold text-base text-[#0B2735]">Complete Dagplanning ({profiel.dagPlanningsLijst.length} dagen)</h3>
-                  <p className="text-xs text-gray-500">Volledig op maat gemaakt door ReX voor {displayBestemming}.</p>
+                  <p className="text-xs text-gray-500">Uniek op maat gemaakt voor {displayBestemming}.</p>
                 </div>
                 <button onClick={voegDagToe} className="bg-[#0B7A7B] text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1 hover:bg-[#096364]">
                   <Plus className="w-3.5 h-3.5" /> Dag toevoegen
@@ -706,13 +622,21 @@ export default function ReisplannerPage() {
                   <div key={idx} className="p-4 rounded-2xl bg-[#F4F6F7] border border-gray-100 space-y-2 relative">
                     <div className="flex items-center justify-between">
                       <span className="bg-[#0B2735] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full">{dag.dagNr}</span>
-                      <button onClick={() => verwijderDag(idx)} className="text-red-600 hover:text-red-800 text-xs font-bold flex items-center gap-1">
-                        <Minus className="w-3 h-3" /> Verwijder
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => setActieveDagDetail(dag)}
+                          className="bg-[#0B7A7B]/10 text-[#0B7A7B] hover:bg-[#0B7A7B] hover:text-white px-2.5 py-1 rounded-xl text-[11px] font-bold transition flex items-center gap-1"
+                        >
+                          <Eye className="w-3 h-3" /> Details
+                        </button>
+                        <button onClick={() => verwijderDag(idx)} className="text-red-600 hover:text-red-800 text-xs font-bold flex items-center gap-1">
+                          <Minus className="w-3 h-3" /> Verwijder
+                        </button>
+                      </div>
                     </div>
                     <h4 className="font-extrabold text-sm text-[#0B2735]">{dag.titel}</h4>
-                    <p className="text-xs text-gray-600">🌅 Ochtend: {dag.ochtendActiviteit}</p>
-                    <p className="text-xs text-gray-600">☀️ Middag: {dag.middagActiviteit}</p>
+                    <p className="text-xs text-gray-600 truncate">🌅 Ochtend: {dag.ochtendActiviteit}</p>
+                    <p className="text-xs text-gray-600 truncate">☀️ Middag: {dag.middagActiviteit}</p>
                     <div className="pt-2 border-t flex items-center justify-between text-xs">
                       <span className="text-[#0B7A7B] font-bold">⛺ {dag.acsiCamping.naam} (€{dag.acsiCamping.prijs}/n)</span>
                       <a href={dag.acsiCamping.affiliateUrl} target="_blank" rel="noopener noreferrer" className="bg-[#D6A23A] text-[#0B2735] font-extrabold px-3 py-1.5 rounded-xl text-[11px] flex items-center gap-1 hover:bg-yellow-500">
@@ -724,16 +648,25 @@ export default function ReisplannerPage() {
               </div>
             </div>
 
+            {/* KAART */}
             <div className="lg:col-span-4 bg-white rounded-3xl p-4 border border-gray-200 shadow-sm relative h-[750px] flex flex-col justify-between overflow-hidden">
-              <div className="absolute inset-0 bg-cover bg-center opacity-85" style={{ backgroundImage: `url('/homepage background.webp')` }} />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-
-              <div className="relative z-10 flex justify-between items-center bg-white/90 backdrop-blur px-4 py-2.5 rounded-2xl shadow">
-                <span className="font-bold text-xs text-[#0B2735]">📍 Volledige Route: {displayBestemming}</span>
-                <span className="text-xs text-emerald-700 font-extrabold">● GPS Live</span>
+              <div className="p-3 border-b border-gray-100 flex justify-between items-center text-xs">
+                <span className="font-bold text-[#0B2735] flex items-center space-x-1">
+                  <MapPin className="w-4 h-4 text-[#0B7A7B]" />
+                  <span>Hele routekaart: {displayBestemming}</span>
+                </span>
+                <span className="text-[#0B7A7B] font-bold">GPS Actief</span>
               </div>
 
-              <div className="relative z-10 space-y-3 bg-white/95 backdrop-blur p-4 rounded-2xl shadow-xl">
+              <div className="h-[520px] relative rounded-2xl overflow-hidden my-2">
+                <KaartVeilig
+                  lat={profiel.gekozenHuurVoertuig?.lat || 51.3705}
+                  lng={profiel.gekozenHuurVoertuig?.lng || 6.1724}
+                  locationName={displayBestemming}
+                />
+              </div>
+
+              <div className="space-y-3 bg-[#F4F6F7] p-3 rounded-2xl">
                 <p className="font-extrabold text-xs text-[#0B2735]">Start route per dagdeel:</p>
                 <div className="grid grid-cols-2 gap-2">
                   <button onClick={() => alert('Start navigatie voor Ochtendetappe in Google Maps')} className="bg-[#0B2735] text-white text-xs font-bold py-2.5 rounded-xl flex items-center justify-center gap-1 hover:bg-slate-800">
@@ -746,23 +679,40 @@ export default function ReisplannerPage() {
               </div>
             </div>
 
-            <div className="lg:col-span-3 bg-white rounded-3xl p-5 border border-gray-200 shadow-sm space-y-4 flex flex-col justify-between">
-              <div className="flex items-center gap-3 border-b pb-3">
-                <div className="w-10 h-10 rounded-full bg-[#0B7A7B] text-white flex items-center justify-center text-xl shadow">🤖</div>
-                <div>
-                  <h4 className="font-extrabold text-sm text-[#0B2735]">ReX • Opgeslagen</h4>
-                  <p className="text-[10px] text-gray-500">Cloud synchronisatie actief</p>
+            {/* NOTITIES & REX */}
+            <div className="lg:col-span-3 space-y-6">
+              <div className="bg-white rounded-3xl p-5 border border-gray-200 shadow-sm space-y-3">
+                <div className="flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-[#0B7A7B]" />
+                  <h4 className="font-extrabold text-sm text-[#0B2735]">Reisnotities & Aantekeningen</h4>
                 </div>
+                <textarea
+                  value={profiel.notities}
+                  onChange={(e) => setProfiel((p) => ({ ...p, notities: e.target.value }))}
+                  placeholder="Schrijf hier al je notities voor de reis..."
+                  className="w-full h-36 bg-[#F4F6F7] border border-gray-200 rounded-2xl p-3 text-xs outline-none focus:border-[#0B7A7B]"
+                />
+                <button
+                  onClick={() => alert('Reisnotities succesvol opgeslagen!')}
+                  className="w-full bg-[#0B7A7B] text-white text-xs font-bold py-2.5 rounded-xl hover:bg-[#096364] transition"
+                >
+                  Notities opslaan
+                </button>
               </div>
 
-              <div className="space-y-3 text-xs bg-[#F4F6F7] p-3.5 rounded-2xl">
-                <p className="font-semibold text-[#0B2735]">Alles staat veilig opgeslagen! ✅</p>
-                <p className="text-gray-600">Je kunt dit dashboard tijdens je reis blijven aanpassen, dagen toevoegen of navigatielinks starten.</p>
+              <div className="bg-white rounded-3xl p-5 border border-gray-200 shadow-sm space-y-4">
+                <div className="flex items-center gap-3 border-b pb-3">
+                  <div className="w-10 h-10 rounded-full bg-[#0B7A7B] text-white flex items-center justify-center text-xl shadow">🤖</div>
+                  <div>
+                    <h4 className="font-extrabold text-sm text-[#0B2735]">ReX • Online</h4>
+                    <p className="text-[10px] text-gray-500">Cloud synchronisatie actief</p>
+                  </div>
+                </div>
+                <p className="text-xs text-gray-600">Jouw reis naar {displayBestemming} is compleet en klaar om opgeslagen of gedownload te worden als PDF.</p>
+                <button onClick={() => alert('Reisplan handmatig opgeslagen!')} className="w-full bg-[#0B2735] text-white text-xs font-bold py-3 rounded-xl hover:bg-slate-800 transition">
+                  Reis handmatig opslaan
+                </button>
               </div>
-
-              <button onClick={() => alert('Reisplan succesvol handmatig opgeslagen in jouw account!')} className="w-full bg-[#0B2735] text-white text-xs font-bold py-3 rounded-xl hover:bg-slate-800 transition">
-                Reis handmatig opslaan
-              </button>
             </div>
 
           </div>
@@ -919,9 +869,13 @@ export default function ReisplannerPage() {
                                       <p className="text-[10px] text-gray-400 mt-0.5">€{v.prijs}/dag • {v.personen} pers. • {v.lengte}m</p>
                                     </div>
                                     <div className="flex gap-2 shrink-0">
-                                      <button type="button" onClick={() => setBekijkVoertuigModal(v)} className="bg-white px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1 hover:bg-gray-50">
+                                      <Link
+                                        href={`/voertuigen/${v.id}`}
+                                        target="_blank"
+                                        className="bg-white px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1 hover:bg-gray-50 text-[#0B2735]"
+                                      >
                                         <Eye className="w-3.5 h-3.5" /> Bekijk
-                                      </button>
+                                      </Link>
                                       <button type="button" onClick={() => setProfiel((p) => ({ ...p, gekozenHuurVoertuig: v }))} className={`px-3 py-1.5 rounded-xl text-xs font-bold ${isGekozen ? 'bg-[#0B7A7B] text-white' : 'bg-[#0B2735] text-white'}`}>
                                         {isGekozen ? 'Gekozen ✓' : 'Kies'}
                                       </button>
