@@ -247,10 +247,17 @@ export default function ReisplannerPage() {
           profiel,
         }),
       });
-      const data = await response.json();
+
+      const responseText = await response.text();
+      let data;
+      try {
+        data = JSON.parse(responseText);
+      } catch (err) {
+        throw new Error(`Serverfout (geen geldige JSON): ${responseText.slice(0, 150)}`);
+      }
 
       if (!response.ok || !data.success) {
-        alert(`Fout vanuit Gemini API: ${data.fout || 'Controleer je GEMINI_API_KEY in Vercel of .env.local.'}`);
+        alert(`Fout vanuit Gemini API: ${data.fout || 'Onbekende serverfout'}`);
         return;
       }
 

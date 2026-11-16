@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 
 export const maxDuration = 60;
 
-// Bijgewerkte modelnamen volgens de actuele Google Gemini API standaarden
 async function vraagGeminiMetFallback(apiKey: string, payload: any) {
   const modellen = [
     'gemini-3.5-flash-lite',
@@ -52,28 +51,28 @@ export async function POST(request: Request) {
     const { actie, profiel } = body;
 
     if (actie === 'genereer_plan') {
-      const aantalDagen = Math.min(Number(profiel.totaalNachten) || 7, 21);
+      // Beperk tot max 14 dagen om Vercel timeouts en rate limits te voorkomen
+      const aantalDagen = Math.min(Number(profiel.totaalNachten) || 7, 14);
       const voertuigInfo = profiel.gekozenHuurVoertuig?.title || `${profiel.voertuigType || 'Camper'} (${profiel.lengteMeter || 6}m)`;
 
       const prompt = `Je bent ReX, de persoonlijke AI-roadtrip-expert van RoadXplorer. 
 Maak voor ${profiel.username} in één keer een enthousiaste, persoonlijke samenvatting én een complete, realistische dag-tot-dag reisplanning van exact ${aantalDagen} dagen van ${profiel.vertrekLocatie || 'Nederland'} naar ${profiel.bestemming}.
 
-Volledig reizigersprofiel:
+Profiel:
 - Naam: ${profiel.username}
-- Gezelschap: ${profiel.gezelschap || 'Stel'} (${profiel.aantalPersonen || 2} personen)
-- Huisdieren mee: ${profiel.huisdierenMee ? 'Ja (kies uitsluitend huisdiervriendelijke stops en campings)' : 'Nee'}
-- Gewenste sferen: ${profiel.sfeer?.join(', ') || 'Natuur, Cultuur'}
-- Specifieke wensen: ${profiel.specifiekeWensen || 'Alle grote highlights van het land'}
-- Max rij-uren per dag: ${profiel.maxRijUrenPerDag || 4} uur
-- Budget/comfortniveau: ${profiel.budgetNiveau || 'Comfort'}
+- Gezelschap: ${profiel.gezelschap || 'Stel'} (${profiel.aantalPersonen || 2} pers.)
+- Huisdieren mee: ${profiel.huisdierenMee ? 'Ja (huisdiervriendelijke campings)' : 'Nee'}
+- Sferen: ${profiel.sfeer?.join(', ') || 'Natuur, Cultuur'}
+- Wensen: ${profiel.specifiekeWensen || 'Highlights'}
+- Max rij-uren/dag: ${profiel.maxRijUrenPerDag || 4} uur
 - Voertuig: ${voertuigInfo}
 
 Regels:
-1. Schrijf onder "persoonlijkeFeedback" een warme, enthousiaste persoonlijke reactie aan ${profiel.username} (3-4 zinnen) waarin je ingaat op het gezelschap, het gekozen voertuig, eventuele huisdieren en waarom deze route door ${profiel.bestemming} zo goed bij hen past.
-2. Verwerk onder "dagPlanningsLijst" alle echte, bekende highlights van ${profiel.bestemming} in een logische geografische route over ${aantalDagen} dagen.
-3. Gebruik alleen bestaande campings. Verzin NOOIT prijzen of openingstijden; zet "prijs" altijd op null.
+1. Schrijf onder "persoonlijkeFeedback" een korte, warme reactie aan ${profiel.username} (2-3 zinnen).
+2. Verwerk onder "dagPlanningsLijst" de highlights van ${profiel.bestemming} over ${aantalDagen} dagen.
+3. Gebruik bestaande campings. Zet "prijs" altijd op null.
 
-Antwoord UITSLUITEND met pure JSON zonder tekst ervoor of erna:
+Antwoord UITSLUITEND met pure JSON zonder markdown (geen \`\`\`json):
 {
   "persoonlijkeFeedback": "...",
   "dagPlanningsLijst": [
@@ -83,10 +82,10 @@ Antwoord UITSLUITEND met pure JSON zonder tekst ervoor of erna:
       "beschrijving": "...",
       "ochtendActiviteit": "...",
       "middagActiviteit": "...",
-      "rijUren": 3.5,
-      "rijAfstandKm": 240,
+      "rijUren": 3.0,
+      "rijAfstandKm": 200,
       "acsiCamping": {
-        "naam": "Bestaande campingnaam",
+        "naam": "Camping naam",
         "prijs": null,
         "affiliateUrl": "https://www.acsi.eu",
         "kenmerk": "ACSI Geverifieerd • Direct Boekbaar ✓"
@@ -120,6 +119,6 @@ Antwoord UITSLUITEND met pure JSON zonder tekst ervoor of erna:
     return NextResponse.json({ success: false, fout: 'Onbekende actie' }, { status: 400 });
   } catch (error: any) {
     console.error('API Rex Error:', error);
-    return NextResponse.json({ success: false, fout: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, fout: error.message || 'Interne serverfout' }, { status: 500 });
   }
 }
