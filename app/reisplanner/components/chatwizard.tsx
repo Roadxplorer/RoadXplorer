@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useRef, useEffect, useState } from 'react';
-import { Users, Calendar, Compass, Gauge, Van, Sparkles, ExternalLink, Loader2, Route } from 'lucide-react';
+import { Users, Calendar, Compass, Gauge, Van, Sparkles, ExternalLink, Loader2, Route, AlertCircle } from 'lucide-react';
 
 interface ChatWizardProps {
   berichten: any[];
@@ -83,7 +83,12 @@ export default function ChatWizard({
   };
 
   const handleBevestigGezelschap = () => {
-    reageerLokaal(`${profiel.gezelschap || 'Stel'} (${profiel.aantalPersonen} pers.)`, `Top! Welke reisdatums wil je aanhouden voor deze trip?`, 'datums');
+    const totaalPers = (profiel.aantalPersonen || 2) + (profiel.aantalKinderen || 0);
+    reageerLokaal(
+      `${profiel.gezelschap || 'Stel'}: ${profiel.aantalPersonen || 2} volwassenen${profiel.aantalKinderen ? `, ${profiel.aantalKinderen} kinderen` : ''}${profiel.huisdierenMee ? ' 🐾' : ''}`,
+      `Top! ${totaalPers} personen aan boord. Welke reisdatums willen jullie aanhouden?`,
+      'datums'
+    );
   };
 
   const handleBevestigDatums = () => {
@@ -101,12 +106,12 @@ export default function ChatWizard({
 
   const handleKiesVoertuig = (optie: string, label: string) => {
     setProfiel((p: any) => ({ ...p, voertuigType: optie, gekozenHuurVoertuig: undefined }));
-    reageerLokaal(label, `Voertuig genoteerd. Configureer hieronder de specificaties.`, 'voertuig_details');
+    reageerLokaal(label, `Voertuig genoteerd. Configureer hieronder de specificaties en bekijk de geschikte modellen.`, 'voertuig_details');
   };
 
   const handleBevestigVoertuigDetails = () => {
     const slotTekst = gebruikersNaam ? ` Uitstekend, ${gebruikersNaam}!` : ' Uitstekend!';
-    reageerLokaal(`Voertuig ingesteld.`, `${slotTekst} Ik heb op basis van jullie wensen 4 unieke route-stijlen voorbereid. Kies welke stijl jullie aanspreekt:`, 'route_voorstellen');
+    reageerLokaal(`Voertuig ingesteld.`, `${slotTekst} Ik heb op basis van jullie gezelschap en wensen 4 unieke route-stijlen voorbereid. Kies welke stijl jullie aanspreekt:`, 'route_voorstellen');
   };
 
   const handleKiesRouteOptie = (optieNaam: string) => {
@@ -122,6 +127,8 @@ export default function ChatWizard({
       setIsPlanningGenereren(false);
     }
   };
+
+  const totaalReizigers = (Number(profiel.aantalPersonen) || 2) + (Number(profiel.aantalKinderen) || 0);
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -150,14 +157,33 @@ export default function ChatWizard({
 
         {!rexTypt && stap !== 'intro' && (
           <div className="bg-white rounded-3xl border-2 border-[#0B7A7B]/30 shadow-xl p-6 space-y-5">
+            
+            {/* STAP 1: GEZELSCHAP INCLUSIEF VOLWASSENEN, KINDEREN & HUISDIEREN */}
             {stap === 'gezelschap' && (
               <div className="space-y-4">
-                <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]"><Users className="w-5 h-5 text-[#0B7A7B]" /> 1. Gezelschap</h3>
+                <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]"><Users className="w-5 h-5 text-[#0B7A7B]" /> 1. Gezelschap &amp; Samenstelling</h3>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   {['Solo', 'Stel', 'Gezin', 'Vriendengroep'].map((optie) => (
                     <button key={optie} type="button" onClick={() => setProfiel((p: any) => ({ ...p, gezelschap: optie }))} className={`p-3 rounded-2xl border text-xs font-bold transition text-left ${profiel.gezelschap === optie ? 'bg-[#0B2735] text-white border-[#0B7A7B]' : 'bg-[#F4F6F7] text-[#0B2735]'}`}>{optie}</button>
                   ))}
                 </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                  <div className="bg-[#F4F6F7] p-3.5 rounded-2xl border border-gray-200">
+                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Aantal volwassenen</label>
+                    <input type="number" min={1} max={8} value={profiel.aantalPersonen || 2} onChange={(e) => setProfiel((p: any) => ({ ...p, aantalPersonen: Number(e.target.value) || 1 }))} className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735] outline-none" />
+                  </div>
+                  <div className="bg-[#F4F6F7] p-3.5 rounded-2xl border border-gray-200">
+                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Aantal kinderen</label>
+                    <input type="number" min={0} max={6} value={profiel.aantalKinderen || 0} onChange={(e) => setProfiel((p: any) => ({ ...p, aantalKinderen: Number(e.target.value) || 0 }))} className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735] outline-none" />
+                  </div>
+                </div>
+
+                <label className="flex items-center space-x-3 bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 cursor-pointer">
+                  <input type="checkbox" checked={profiel.huisdierenMee} onChange={(e) => setProfiel((p: any) => ({ ...p, huisdierenMee: e.target.checked }))} className="w-4 h-4 accent-[#0B7A7B]" />
+                  <span className="text-xs font-bold text-[#0B2735]">🐾 Huisdieren gaan gezellig mee</span>
+                </label>
+
                 <button onClick={handleBevestigGezelschap} className="w-full bg-[#D6A23A] text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow">Bevestig gezelschap &rarr;</button>
               </div>
             )}
@@ -219,7 +245,7 @@ export default function ChatWizard({
 
             {stap === 'voertuig_keuze' && (
               <div className="space-y-4">
-                <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
+                <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B7A7B]">
                   <Van className="w-5 h-5 text-[#0B7A7B]" /> 5. Kies jullie vervoermiddel
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -247,11 +273,18 @@ export default function ChatWizard({
               </div>
             )}
 
+            {/* VOERTUIG DETAILS & SLIMME CAPACITEITS- CHECK VOOR HET GEZELSCHAP */}
             {stap === 'voertuig_details' && (
               <div className="space-y-4">
                 {(profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan') ? (
                   <>
-                    <h3 className="font-extrabold text-base text-[#0B2735]">Beschikbare voertuigen</h3>
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-extrabold text-base text-[#0B2735]">Beschikbare voertuigen</h3>
+                      <span className="text-[11px] bg-teal-50 text-[#0B7A7B] font-bold px-3 py-1 rounded-full border border-teal-200">
+                        👥 Gezelschap: {totaalReizigers} pers.
+                      </span>
+                    </div>
+
                     {voertuigenLaden ? (
                       <div className="p-6 text-center text-xs text-gray-500 bg-[#F4F6F7] rounded-2xl">Voertuigen ophalen...</div>
                     ) : intelligenteVoertuigen.length === 0 ? (
@@ -260,6 +293,8 @@ export default function ChatWizard({
                       <div className="space-y-3">
                         {intelligenteVoertuigen.map((v) => {
                           const isGekozen = profiel.gekozenHuurVoertuig?.id === v.id;
+                          const isTeKlein = v.personen < totaalReizigers;
+
                           return (
                             <div key={v.id} className={`p-3.5 rounded-2xl border transition flex items-center justify-between gap-3 ${isGekozen ? 'border-[#0B7A7B] bg-[#0B7A7B]/10 shadow-sm' : 'border-gray-200 bg-[#F4F6F7]'}`}>
                               <div className="flex items-center gap-3 min-w-0">
@@ -275,7 +310,13 @@ export default function ChatWizard({
                                       {v.matchPct}% match
                                     </span>
                                   </div>
-                                  <p className="text-[11px] text-gray-500 mt-0.5">€{v.prijs}/dag • {v.personen} pers. • {v.lengte}m</p>
+                                  <p className="text-[11px] text-gray-500 mt-0.5">€{v.prijs}/dag • {v.personen} pers. max • {v.lengte}m</p>
+                                  
+                                  {isTeKlein && (
+                                    <p className="text-[10px] text-rose-600 font-extrabold flex items-center gap-1 mt-1">
+                                      <AlertCircle className="w-3 h-3" /> Let op: geschikt voor max {v.personen} pers. (jullie zijn met {totaalReizigers})
+                                    </p>
+                                  )}
                                 </div>
                               </div>
                               <button 
@@ -314,10 +355,10 @@ export default function ChatWizard({
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {[
-                    { naam: 'Optie 1: De Comfortabele / Directe Route', desc: 'Minimale stijgingen, brede hoofdwegen, ontspannen rijden met caravan of grote camper.' },
-                    { naam: 'Optie 2: De Natuur & Scenic Route', desc: 'Binnendoorroutes langs adembenemende landschappen en natuurgebieden.' },
-                    { naam: 'Optie 3: De Kindvriendelijke / Thematische Route', desc: 'Korte rijafstanden, veel afwisseling en kindvriendelijke stopovers.' },
-                    { naam: 'Optie 4: De Ontdekkers-Route', desc: 'Alternatieve routes langs minder bekende, unieke plekken.' }
+                    { naam: 'Optie 1: De Comfortabele / Directe Route', desc: 'Minimale stijgingen, brede hoofdwegen, ontspannen rijden met caravan of grote camper[cite: 3].' },
+                    { naam: 'Optie 2: De Natuur & Scenic Route', desc: 'Binnendoorroutes langs adembenemende landschappen en natuurgebieden[cite: 3].' },
+                    { naam: 'Optie 3: De Kindvriendelijke / Thematische Route', desc: 'Korte rijafstanden, veel afwisseling en kindvriendelijke stopovers[cite: 3].' },
+                    { naam: 'Optie 4: De Ontdekkers-Route', desc: 'Alternatieve routes langs minder bekende, unieke plekken[cite: 3].' }
                   ].map((opt) => (
                     <button 
                       key={opt.naam} 
@@ -372,7 +413,9 @@ export default function ChatWizard({
             <div className="bg-[#F4F6F7] p-3.5 rounded-2xl flex items-center justify-between">
               <div>
                 <span className="text-[9px] font-bold text-gray-400 uppercase block">Gezelschap</span>
-                <span className="font-extrabold text-[#0B2735]">{profiel.gezelschap || 'Stel'} ({profiel.aantalPersonen || 2}p) {profiel.huisdierenMee ? '🐾' : ''}</span>
+                <span className="font-extrabold text-[#0B2735]">
+                  {profiel.gezelschap || 'Stel'} ({profiel.aantalPersonen || 2} volw. {profiel.aantalKinderen ? `+ ${profiel.aantalKinderen} kind.` : ''}) {profiel.huisdierenMee ? '🐾' : ''}
+                </span>
               </div>
               <button onClick={() => setStap('gezelschap')} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0">Wijzig</button>
             </div>
