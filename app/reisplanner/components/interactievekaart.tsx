@@ -20,13 +20,11 @@ export default function InteractieveKaart({ vertrek, bestemming, dagLijst, bezie
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    // Controleer of Leaflet al is geladen
     if ((window as any).L) {
       setLeafletLoaded(true);
       return;
     }
 
-    // Laad Leaflet CSS
     if (!document.getElementById('leaflet-css')) {
       const link = document.createElement('link');
       link.id = 'leaflet-css';
@@ -35,7 +33,6 @@ export default function InteractieveKaart({ vertrek, bestemming, dagLijst, bezie
       document.head.appendChild(link);
     }
 
-    // Laad Leaflet JS
     if (!document.getElementById('leaflet-js')) {
       const script = document.createElement('script');
       script.id = 'leaflet-js';
@@ -54,7 +51,6 @@ export default function InteractieveKaart({ vertrek, bestemming, dagLijst, bezie
     const L = (window as any).L;
     if (!L) return;
 
-    // Coördinaten fallback (bijv. van Utrecht/Zwolle naar Noorwegen/Italië)
     const startCoords = [52.0907, 5.1214]; // Utrecht
     const destCoords = bestemming.toLowerCase().includes('noorwegen') ? [60.4720, 8.4689] : [45.4642, 9.1900]; // Italië / Noorwegen
 
@@ -69,14 +65,12 @@ export default function InteractieveKaart({ vertrek, bestemming, dagLijst, bezie
 
     const map = mapInstanceRef.current;
 
-    // Verwijder oude tile layers
     map.eachLayer((layer: any) => {
       if (layer instanceof L.TileLayer) {
         map.removeLayer(layer);
       }
     });
 
-    // Kies tile layer op basis van stijl (Kaart vs Satellite)
     let tileUrl = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
     if (kaartStijl === 'satellite') {
       tileUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
@@ -88,17 +82,15 @@ export default function InteractieveKaart({ vertrek, bestemming, dagLijst, bezie
       maxZoom: 19,
     }).addTo(map);
 
-    // Verwijder oude markers/polylines
     map.eachLayer((layer: any) => {
       if (layer instanceof L.Marker || layer instanceof L.Polyline) {
         map.removeLayer(layer);
       }
     });
 
-    // Voeg route lijn toe tussen start en bestemming
     const routePoints = [
       startCoords,
-      [55.0, 8.0], // Tussenpunt
+      [55.0, 8.0],
       destCoords
     ];
 
@@ -112,13 +104,11 @@ export default function InteractieveKaart({ vertrek, bestemming, dagLijst, bezie
     // Start marker
     L.marker(startCoords).addTo(map).bindPopup(`<b>Start:</b> ${vertrek}`);
 
-    // Bestemming marker
-    L.marker(destCoords).addTo(map).bindPopup(`<b>Bestemming:</b> ${destCoadsLabel = bestemming}`);
+    // Bestemming marker (typefout opgelost)
+    L.marker(destCoords).addTo(map).bindPopup(`<b>Bestemming:</b> ${bestemming}`);
 
-    // Voeg campings en hotspots toe uit de daglijst
     dagLijst.forEach((dag, idx) => {
       if (dag.acsiCamping) {
-        // Willekeurige lichte verspreiding rond de route voor demo
         const latOffset = (idx - dagLijst.length / 2) * 0.3;
         const lngOffset = (idx % 2 === 0 ? 1 : -1) * 0.4;
         const campingCoords = [destCoords[0] + latOffset, destCoords[1] + lngOffset];
@@ -136,7 +126,6 @@ export default function InteractieveKaart({ vertrek, bestemming, dagLijst, bezie
       }
     });
 
-    // Fix map size na render
     setTimeout(() => {
       map.invalidateSize();
     }, 250);
@@ -151,7 +140,6 @@ export default function InteractieveKaart({ vertrek, bestemming, dagLijst, bezie
   return (
     <div className="bg-[#0B2735] rounded-3xl border border-[#0B7A7B]/40 shadow-2xl p-5 text-white space-y-4 relative overflow-hidden">
       
-      {/* Top Header & Stijl Tabs (Kaart / Satellite / 3D) */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-white/10 pb-4">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-[#0B7A7B] flex items-center justify-center shadow">
@@ -163,7 +151,6 @@ export default function InteractieveKaart({ vertrek, bestemming, dagLijst, bezie
           </div>
         </div>
 
-        {/* Stijl Knoppen (Kaart, Satellite, 3D zoals in jouw afbeelding) */}
         <div className="flex items-center bg-white/10 p-1 rounded-xl text-xs font-bold">
           <button 
             onClick={() => setKaartStijl('kaart')} 
@@ -186,13 +173,10 @@ export default function InteractieveKaart({ vertrek, bestemming, dagLijst, bezie
         </div>
       </div>
 
-      {/* Kaart Container + Legende Overlay */}
       <div className="relative w-full h-[420px] rounded-2xl overflow-hidden border border-white/15 shadow-inner bg-[#071922]">
         
-        {/* Echte Leaflet Kaart Div */}
         <div ref={mapRef} className="w-full h-full z-0" />
 
-        {/* Legende Box (Zwevend linksboven zoals op jouw screenshot) */}
         <div className="absolute top-3 left-3 z-[400] bg-white/95 backdrop-blur-md text-[#0B2735] p-3 rounded-2xl shadow-xl border border-gray-200 text-xs space-y-1.5 max-w-[210px]">
           <p className="font-extrabold text-[10px] text-gray-500 uppercase tracking-wider border-b pb-1">Kaart Legende</p>
           <div className="flex items-center gap-2 font-bold"><span className="w-3 h-3 rounded-full bg-[#0B7A7B] inline-block"></span> Hoofdroute</div>
@@ -201,7 +185,6 @@ export default function InteractieveKaart({ vertrek, bestemming, dagLijst, bezie
           <div className="flex items-center gap-2 font-bold"><span className="text-sm">⛴️</span> Ferry / Boot</div>
         </div>
 
-        {/* Open in Google Maps Knop (Rechtsonder zoals in jouw screenshot) */}
         <div className="absolute bottom-3 right-3 z-[400]">
           <button
             onClick={openGoogleMapsDirections}
