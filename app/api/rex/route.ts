@@ -2,11 +2,12 @@ import { NextResponse } from 'next/server';
 
 export const maxDuration = 60;
 
+// Bijgewerkte modelnamen volgens de actuele Google Gemini API standaarden
 async function vraagGeminiMetFallback(apiKey: string, payload: any) {
   const modellen = [
+    'gemini-3.5-flash-lite',
     'gemini-3.8-flash',
-    'gemini-3.8-flash-lite',
-    'gemini-2.5-flash-lite',
+    'gemini-3.5-flash',
   ];
 
   let laatsteFout = 'Onbekende fout bij Gemini API';
