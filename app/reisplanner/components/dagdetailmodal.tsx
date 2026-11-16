@@ -1,16 +1,29 @@
 'use client';
 
 import React from 'react';
-import { X, Footprints, Car, Tent, Clock, MapPin, CheckCircle2 } from 'lucide-react';
+import { X, Footprints, Car, Tent, CheckCircle2 } from 'lucide-react';
 
 interface DagDetailModalProps {
-  dag: any;
-  isOpen: boolean;
-  onClose: () => void;
+  dag?: any;
+  isOpen?: boolean;
+  onClose?: () => void;
+  actieveDagDetail?: any;
+  setActieveDagDetail?: React.Dispatch<any>;
 }
 
-export default function DagDetailModal({ dag, isOpen, onClose }: DagDetailModalProps) {
-  if (!isOpen || !dag) return null;
+export default function DagDetailModal({ 
+  dag, 
+  isOpen, 
+  onClose, 
+  actieveDagDetail, 
+  setActieveDagDetail 
+}: DagDetailModalProps) {
+  // Ondersteun zowel de oude als de nieuwe prop-namen
+  const huidigeDag = dag || actieveDagDetail;
+  const isGelijkOpen = isOpen !== undefined ? isOpen : !!actieveDagDetail;
+  const sluitHandler = onClose || (() => setActieveDagDetail?.(null));
+
+  if (!isGelijkOpen || !huidigeDag) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fadeIn">
@@ -20,11 +33,11 @@ export default function DagDetailModal({ dag, isOpen, onClose }: DagDetailModalP
         <div className="bg-[#0B2735] text-white p-6 rounded-t-3xl flex items-center justify-between relative overflow-hidden">
           <div className="absolute right-0 top-0 translate-x-8 -translate-y-8 w-40 h-40 bg-[#0B7A7B]/20 rounded-full blur-2xl pointer-events-none"></div>
           <div>
-            <span className="text-xs font-extrabold uppercase tracking-widest text-[#D6A23A]">{dag.dagNr}</span>
-            <h2 className="text-xl sm:text-2xl font-extrabold mt-1">{dag.titel}</h2>
+            <span className="text-xs font-extrabold uppercase tracking-widest text-[#D6A23A]">{huidigeDag.dagNr}</span>
+            <h2 className="text-xl sm:text-2xl font-extrabold mt-1">{huidigeDag.titel}</h2>
           </div>
           <button 
-            onClick={onClose}
+            onClick={sluitHandler}
             className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition text-white"
           >
             <X className="w-5 h-5" />
@@ -34,41 +47,38 @@ export default function DagDetailModal({ dag, isOpen, onClose }: DagDetailModalP
         {/* Content Body */}
         <div className="p-6 sm:p-8 space-y-6 text-[#0B2735]">
           
-          {/* Beschrijving */}
           <div>
             <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Overzicht van de dag</h4>
-            <p className="text-sm sm:text-base leading-relaxed text-gray-700">{dag.beschrijving}</p>
+            <p className="text-sm sm:text-base leading-relaxed text-gray-700">{huidigeDag.beschrijving}</p>
           </div>
 
-          {/* Activiteiten Blok */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="bg-[#F4F6F7] p-4 rounded-2xl border border-gray-200/60">
               <span className="text-xs font-extrabold text-[#0B7A7B] uppercase block mb-1">🌅 Ochtendprogramma</span>
-              <p className="text-xs sm:text-sm text-gray-700 leading-relaxed">{dag.ochtendActiviteit}</p>
+              <p className="text-xs sm:text-sm text-gray-700 leading-relaxed">{huidigeDag.ochtendActiviteit}</p>
             </div>
             <div className="bg-[#F4F6F7] p-4 rounded-2xl border border-gray-200/60">
               <span className="text-xs font-extrabold text-[#0B7A7B] uppercase block mb-1">☀️ Middagprogramma</span>
-              <p className="text-xs sm:text-sm text-gray-700 leading-relaxed">{dag.middagActiviteit}</p>
+              <p className="text-xs sm:text-sm text-gray-700 leading-relaxed">{huidigeDag.middagActiviteit}</p>
             </div>
           </div>
 
-          {/* Wandel- & ReistSpecs */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {dag.wandeling && (
+            {huidigeDag.wandeling && (
               <div className="bg-amber-50/60 border border-amber-200/70 p-4 rounded-2xl flex items-start gap-3.5">
                 <div className="w-10 h-10 rounded-xl bg-[#D6A23A]/20 flex items-center justify-center shrink-0 text-[#D6A23A]">
                   <Footprints className="w-5 h-5 text-[#0B2735]" />
                 </div>
                 <div className="space-y-1">
                   <span className="text-[10px] font-extrabold text-amber-800 uppercase tracking-wider">Wandeling / Trail</span>
-                  <p className="text-xs sm:text-sm font-extrabold text-[#0B2735]">{dag.wandeling.naam}</p>
+                  <p className="text-xs sm:text-sm font-extrabold text-[#0B2735]">{huidigeDag.wandeling.naam}</p>
                   <p className="text-xs text-gray-600 flex items-center gap-2">
-                    <span>⏱️ {dag.wandeling.duur}</span>
+                    <span>⏱️ {huidigeDag.wandeling.duur}</span>
                     <span>•</span>
-                    <span>📏 {dag.wandeling.afstandKm} km</span>
+                    <span>📏 {huidigeDag.wandeling.afstandKm} km</span>
                   </p>
                   <span className="inline-block text-[10px] bg-white text-amber-900 font-bold px-2 py-0.5 rounded-md border border-amber-200 mt-1">
-                    {dag.wandeling.intensiteit}
+                    {huidigeDag.wandeling.intensiteit}
                   </span>
                 </div>
               </div>
@@ -82,16 +92,15 @@ export default function DagDetailModal({ dag, isOpen, onClose }: DagDetailModalP
                 <span className="text-[10px] font-extrabold text-[#0B7A7B] uppercase tracking-wider">Rij-etappe</span>
                 <p className="text-xs sm:text-sm font-extrabold text-[#0B2735]">Reistijd &amp; Afstand</p>
                 <p className="text-xs text-gray-600 flex items-center gap-2">
-                  <span>⏱️ ca. {dag.rijUren} uur</span>
+                  <span>⏱️ ca. {huidigeDag.rijUren} uur</span>
                   <span>•</span>
-                  <span>🛣️ {dag.rijAfstandKm} km</span>
+                  <span>🛣️ {huidigeDag.rijAfstandKm} km</span>
                 </p>
               </div>
             </div>
           </div>
 
-          {/* ACSI Camping */}
-          {dag.acsiCamping && (
+          {huidigeDag.acsiCamping && (
             <div className="bg-[#0B7A7B]/10 border border-[#0B7A7B]/30 p-4 rounded-2xl flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-[#0B7A7B] text-white flex items-center justify-center shrink-0">
@@ -99,14 +108,14 @@ export default function DagDetailModal({ dag, isOpen, onClose }: DagDetailModalP
                 </div>
                 <div>
                   <span className="text-[10px] font-extrabold text-[#0B7A7B] uppercase tracking-wider">Aanbevolen Verblijf</span>
-                  <p className="text-xs sm:text-sm font-extrabold text-[#0B2735]">{dag.acsiCamping.naam}</p>
+                  <p className="text-xs sm:text-sm font-extrabold text-[#0B2735]">{huidigeDag.acsiCamping.naam}</p>
                   <p className="text-[11px] text-emerald-700 font-bold flex items-center gap-1 mt-0.5">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> {dag.acsiCamping.kenmerk}
+                    <CheckCircle2 className="w-3.5 h-3.5" /> {huidigeDag.acsiCamping.kenmerk}
                   </p>
                 </div>
               </div>
               <a
-                href={dag.acsiCamping.affiliateUrl || 'https://www.acsi.eu'}
+                href={huidigeDag.acsiCamping.affiliateUrl || 'https://www.acsi.eu'}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="px-4 py-2.5 rounded-xl bg-[#0B7A7B] text-white text-xs font-extrabold hover:bg-[#095f60] transition shrink-0 shadow-sm"
@@ -121,7 +130,7 @@ export default function DagDetailModal({ dag, isOpen, onClose }: DagDetailModalP
         {/* Footer */}
         <div className="p-4 sm:px-8 sm:py-5 bg-gray-50 border-t border-gray-100 flex justify-end rounded-b-3xl">
           <button
-            onClick={onClose}
+            onClick={sluitHandler}
             className="px-6 py-2.5 rounded-xl bg-[#0B2735] text-white text-xs font-extrabold hover:bg-black transition"
           >
             Sluiten

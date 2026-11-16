@@ -1,16 +1,18 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Sparkles, MapPin, Tent, Footprints, Car, Calendar, ArrowRight, Plus, Compass, Layers } from 'lucide-react';
+import { Sparkles, MapPin, Tent, Footprints, Car, Calendar, Plus, Compass, Layers } from 'lucide-react';
 import DagDetailModal from './dagdetailmodal';
 
 interface ReisDashboardProps {
   profiel: any;
   setProfiel: React.Dispatch<React.SetStateAction<any>>;
-  onReset: () => void;
+  onReset?: () => void;
+  setStap?: React.Dispatch<any>;
+  [key: string]: any; // Vangt eventuele extra props uit page.tsx op om type-fouten te voorkomen
 }
 
-export default function ReisDashboard({ profiel, setProfiel, onReset }: ReisDashboardProps) {
+export default function ReisDashboard({ profiel, setProfiel, onReset, setStap }: ReisDashboardProps) {
   const [geselecteerdeDag, setGeselecteerdeDag] = useState<any>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [gekozenHotspotVoorDag, setGekozenHotspotVoorDag] = useState<string | null>(null);
@@ -21,7 +23,6 @@ export default function ReisDashboard({ profiel, setProfiel, onReset }: ReisDash
   };
 
   const voegHotspotToeAanDag = (hotspotNaam: string, dagNr: string) => {
-    // Voeg de hotspot toe aan de beschrijving van de desbetreffende dag in de state
     const nieuweLijst = profiel.dagPlanningsLijst.map((dag: any) => {
       if (dag.dagNr === dagNr) {
         return {
@@ -35,6 +36,14 @@ export default function ReisDashboard({ profiel, setProfiel, onReset }: ReisDash
     setProfiel((p: any) => ({ ...p, dagPlanningsLijst: nieuweLijst }));
     setGekozenHotspotVoorDag(null);
     alert(`"${hotspotNaam}" is succesvol ingepland op ${dagNr}!`);
+  };
+
+  const handleResetKlik = () => {
+    if (onReset) {
+      onReset();
+    } else if (setStap) {
+      setStap('gezelschap');
+    }
   };
 
   return (
@@ -71,7 +80,7 @@ export default function ReisDashboard({ profiel, setProfiel, onReset }: ReisDash
               <Calendar className="w-5 h-5 text-[#0B7A7B]" /> Jouw Dag-tot-Dag Planning
             </h2>
             <button
-              onClick={onReset}
+              onClick={handleResetKlik}
               className="text-xs font-bold text-gray-500 hover:text-[#0B7A7B] transition"
             >
               Nieuwe reis plannen &larr;
@@ -125,7 +134,6 @@ export default function ReisDashboard({ profiel, setProfiel, onReset }: ReisDash
         {/* Rechterkolom: Interactieve Kaart met Legende & Hotspots */}
         <div className="lg:col-span-5 space-y-6 sticky top-24">
           
-          {/* Kaart Container */}
           <div className="bg-white rounded-3xl border border-gray-200 shadow-xl overflow-hidden">
             <div className="bg-[#0B2735] p-4 text-white flex items-center justify-between">
               <span className="text-xs font-extrabold uppercase tracking-wider flex items-center gap-2">
@@ -136,7 +144,6 @@ export default function ReisDashboard({ profiel, setProfiel, onReset }: ReisDash
               </span>
             </div>
 
-            {/* Visualisatie van de Kaart */}
             <div className="relative h-72 sm:h-80 bg-gray-100 flex items-center justify-center overflow-hidden">
               <img
                 src="/homepage background.webp"
@@ -148,7 +155,6 @@ export default function ReisDashboard({ profiel, setProfiel, onReset }: ReisDash
                 <span className="text-gray-300 text-[10px]">Inclusief geverifieerde ACSI campings &amp; hotspots</span>
               </div>
 
-              {/* LEGENDE OVERLAY */}
               <div className="absolute top-3 left-3 bg-white/90 backdrop-blur-md p-3 rounded-2xl shadow-lg border border-gray-200 space-y-1.5 text-[11px] font-bold text-[#0B2735]">
                 <div className="flex items-center gap-2 text-gray-500 uppercase text-[9px] tracking-wider mb-1">
                   <Layers className="w-3 h-3 text-[#0B7A7B]" /> Kaart Legende
@@ -169,7 +175,6 @@ export default function ReisDashboard({ profiel, setProfiel, onReset }: ReisDash
             </div>
           </div>
 
-          {/* Vrije Bezienswaardigheden om in te plannen */}
           {profiel.interessanteBezienswaardighedenKaart && profiel.interessanteBezienswaardighedenKaart.length > 0 && (
             <div className="bg-white rounded-3xl border border-gray-200 shadow-sm p-5 sm:p-6 space-y-4">
               <div className="flex items-center justify-between">
@@ -191,7 +196,6 @@ export default function ReisDashboard({ profiel, setProfiel, onReset }: ReisDash
                     </div>
                     <p className="text-[11px] text-gray-600 leading-relaxed">{spot.beschrijving}</p>
 
-                    {/* Inplan selector */}
                     <div className="pt-2 flex items-center gap-2">
                       {gekozenHotspotVoorDag === spot.id ? (
                         <div className="flex items-center gap-2 w-full">
@@ -232,7 +236,6 @@ export default function ReisDashboard({ profiel, setProfiel, onReset }: ReisDash
 
       </div>
 
-      {/* Modal voor Dagdetails */}
       <DagDetailModal
         dag={geselecteerdeDag}
         isOpen={isModalOpen}
