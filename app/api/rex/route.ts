@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+// Volledige benutting van Vercel Fluid Compute (tot 300 seconden)
 export const maxDuration = 300;
 
 async function vraagGeminiMetFallback(apiKey: string, payload: any) {
@@ -22,9 +23,13 @@ async function vraagGeminiMetFallback(apiKey: string, payload: any) {
       });
 
       const data = await res.json();
-      if (res.ok) return data;
+
+      if (res.ok) {
+        return data;
+      }
 
       laatsteFout = data.error?.message || `HTTP ${res.status}`;
+      console.warn(`Model ${model} niet beschikbaar (${res.status}), probeer volgend model...`);
     } catch (err: any) {
       laatsteFout = err.message;
     }
@@ -37,7 +42,10 @@ export async function POST(request: Request) {
   try {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
-      return NextResponse.json({ success: false, fout: 'GEMINI_API_KEY ontbreekt.' }, { status: 500 });
+      return NextResponse.json(
+        { success: false, fout: 'GEMINI_API_KEY ontbreekt in Environment Variables.' },
+        { status: 500 }
+      );
     }
 
     const body = await request.json();
@@ -45,34 +53,39 @@ export async function POST(request: Request) {
 
     if (actie === 'genereer_plan') {
       const aantalDagen = Number(profiel.totaalNachten) || 7;
+      const routeStijl = profiel.gekozenRouteOptie || 'Optie 2: De Natuur & Scenic Route';
       const voertuigInfo = profiel.gekozenHuurVoertuig?.title || `${profiel.voertuigType || 'Camper'} (${profiel.lengteMeter || 6}m)`;
 
       const prompt = `Je bent ReX, de exclusieve AI-roadtrip-expert van RoadXplorer. 
 Genereer een ultra-gedetailleerde, high-end dag-tot-dag reisplanning van exact ${aantalDagen} dagen van ${profiel.vertrekLocatie || 'Nederland'} naar ${profiel.bestemming} voor ${profiel.username}.
+GEKOZEN ROUTESTIJL: ${routeStijl}. Pas de route, wandelduur, intensiteit en landschappen hier strikt op aan!
 
-Profiel:
+Profiel & Wensen:
 - Naam: ${profiel.username}
 - Gezelschap: ${profiel.gezelschap || 'Stel'} (${profiel.aantalPersonen || 2} pers.)
+- Huisdieren mee: ${profiel.huisdierenMee ? 'Ja (huisdiervriendelijke campings)' : 'Nee'}
 - Sferen: ${profiel.sfeer?.join(', ') || 'Natuur, Cultuur'}
-- Wensen: ${profiel.specifiekeWensen || 'Highlights'}
+- Specifieke Wensen: ${profiel.specifiekeWensen || 'Highlights'}
+- Max rij-uren/dag: ${profiel.maxRijUrenPerDag || 4} uur
 - Voertuig: ${voertuigInfo}
 
 VEREISTEN VOOR HIGH-END DETAIL:
 1. Geef per dag uitgebreide achtergrondinformatie over de bezochte plekken.
-2. Voeg bij wandelingen specifiek de **duur** (bijv. "2.5 uur"), **afstand** (bijv. "6.5 km") en **intensiteit** toe.
+2. Voeg bij wandelingen specifiek de duur (bijv. "2.5 uur"), afstand (bijv. "6.5 km") en intensiteit toe.
 3. Geef exacte reistijden en kilometers voor de rij-etappes.
-4. Voeg een lijst toe van **interessanteBezienswaardighedenKaart** (extra hotspots langs de route met ruwe lat/lng coördinaten en categorie), zodat deze op de interactieve kaart getoond kunnen worden voor de reiziger.
+4. Voeg een lijst toe van interessanteBezienswaardighedenKaart (extra hotspots langs de route met ruwe lat/lng coördinaten en categorie).
+5. Zorg voor ACSI-geverifieerde campings per dag (prijs op null zetten).
 
-Antwoord UITSLUITEND in pure JSON (geen markdown):
+Antwoord UITSLUITEND met pure JSON zonder markdown (geen \`\`\`json):
 {
-  "persoonlijkeFeedback": "Luxe en warme introductie aan ${profiel.username}.",
+  "persoonlijkeFeedback": "Warme en enthousiaste introductie aan ${profiel.username} specifiek afgestemd op de ${routeStijl}.",
   "dagPlanningsLijst": [
     {
       "dagNr": "Dag 1",
       "titel": "Klassieke start & panoramische route",
       "beschrijving": "Uitgebreide beschrijving van de regio, cultuur en hoogtepunten van deze dag.",
       "ochtendActiviteit": "Diepgaande omschrijving van het ochtendprogramma met unieke tips.",
-      "middagActiviteit": "Diepgaande omschrijving van de middag.",
+      "middagActiviteit": "Diepgaande omschrijving van het middagprogramma.",
       "wandeling": {
         "naam": "Naam van de wandeling of trail",
         "duur": "2.5 uur",
@@ -106,13 +119,15 @@ Antwoord UITSLUITEND in pure JSON (geen markdown):
         generationConfig: {
           temperature: 0.3,
           responseMimeType: 'application/json',
-          maxOutputTokens: 8192, // Volledige ruimte voor diepgaande beschrijvingen
+          maxOutputTokens: 8192,
         },
       });
 
       const textResult = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
       const jsonMatch = textResult.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) throw new Error('Geen geldige JSON ontvangen.');
+      if (!jsonMatch) {
+        throw new Error('Geen geldig JSON-formaat ontvangen van Gemini.');
+      }
 
       const parsed = JSON.parse(jsonMatch[0]);
       return NextResponse.json({
@@ -126,6 +141,6 @@ Antwoord UITSLUITEND in pure JSON (geen markdown):
     return NextResponse.json({ success: false, fout: 'Onbekende actie' }, { status: 400 });
   } catch (error: any) {
     console.error('API Rex Error:', error);
-    return NextResponse.json({ success: false, fout: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, fout: error.message || 'Interne serverfout' }, { status: 500 });
   }
 }

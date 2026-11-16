@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { X, Footprints, Car, Tent, CheckCircle2 } from 'lucide-react';
+import { X, Footprints, Car, Tent, CheckCircle2, Navigation } from 'lucide-react';
 
 interface DagDetailModalProps {
   dag?: any;
@@ -18,12 +18,16 @@ export default function DagDetailModal({
   actieveDagDetail, 
   setActieveDagDetail 
 }: DagDetailModalProps) {
-  // Ondersteun zowel de oude als de nieuwe prop-namen
   const huidigeDag = dag || actieveDagDetail;
   const isGelijkOpen = isOpen !== undefined ? isOpen : !!actieveDagDetail;
   const sluitHandler = onClose || (() => setActieveDagDetail?.(null));
 
   if (!isGelijkOpen || !huidigeDag) return null;
+
+  const startNavigatie = (bestemmingNaam: string) => {
+    const query = encodeURIComponent(bestemmingNaam);
+    window.open(`https://www.google.com/maps/dir/?api=1&destination=${query}`, '_blank');
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fadeIn">
@@ -84,10 +88,7 @@ export default function DagDetailModal({
               </div>
             )}
 
-            <div className="bg-teal-50/60 border border-teal-200/70 p-4 rounded-2xl flex items-start gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-[#0B7A7B]/20 flex items-center justify-center shrink-0 text-[#0B7A7B]">
-                <Car className="w-5 h-5" />
-              </div>
+            <div className="bg-teal-50/60 border border-teal-200/70 p-4 rounded-2xl flex flex-col justify-between">
               <div className="space-y-1">
                 <span className="text-[10px] font-extrabold text-[#0B7A7B] uppercase tracking-wider">Rij-etappe</span>
                 <p className="text-xs sm:text-sm font-extrabold text-[#0B2735]">Reistijd &amp; Afstand</p>
@@ -97,6 +98,12 @@ export default function DagDetailModal({
                   <span>🛣️ {huidigeDag.rijAfstandKm} km</span>
                 </p>
               </div>
+              <button
+                onClick={() => startNavigatie(huidigeDag.titel)}
+                className="mt-3 text-[11px] font-bold text-[#0B7A7B] hover:underline flex items-center gap-1"
+              >
+                <Navigation className="w-3 h-3" /> Start route van deze etappe
+              </button>
             </div>
           </div>
 
@@ -114,16 +121,31 @@ export default function DagDetailModal({
                   </p>
                 </div>
               </div>
-              <a
-                href={huidigeDag.acsiCamping.affiliateUrl || 'https://www.acsi.eu'}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-4 py-2.5 rounded-xl bg-[#0B7A7B] text-white text-xs font-extrabold hover:bg-[#095f60] transition shrink-0 shadow-sm"
-              >
-                Bekijk Camping
-              </a>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={() => startNavigatie(huidigeDag.acsiCamping.naam)}
+                  className="px-3 py-2 rounded-xl bg-[#0B2735] text-white text-xs font-extrabold hover:bg-black transition flex items-center gap-1 shadow-sm"
+                >
+                  <Navigation className="w-3.5 h-3.5" /> Navigeer
+                </button>
+                <a
+                  href={huidigeDag.acsiCamping.affiliateUrl || 'https://www.acsi.eu'}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-2 rounded-xl bg-[#0B7A7B] text-white text-xs font-extrabold hover:bg-[#095f60] transition shadow-sm"
+                >
+                  Boek
+                </a>
+              </div>
             </div>
           )}
+
+          <button
+            onClick={() => startNavigatie(huidigeDag.acsiCamping?.naam || huidigeDag.titel)}
+            className="w-full bg-[#0B7A7B] text-white py-3.5 rounded-2xl text-xs font-extrabold flex items-center justify-center gap-2 shadow hover:bg-[#095f60] transition"
+          >
+            <Navigation className="w-4 h-4" /> Start Direct Navigatie (Google Maps) &rarr;
+          </button>
 
         </div>
 

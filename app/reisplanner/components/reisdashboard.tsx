@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Sparkles, MapPin, Tent, Footprints, Car, Calendar, Plus, Compass, Layers } from 'lucide-react';
+import { Sparkles, MapPin, Tent, Footprints, Car, Calendar, Plus, Compass, Layers, Navigation } from 'lucide-react';
 import DagDetailModal from './dagdetailmodal';
 
 interface ReisDashboardProps {
@@ -9,7 +9,7 @@ interface ReisDashboardProps {
   setProfiel: React.Dispatch<React.SetStateAction<any>>;
   onReset?: () => void;
   setStap?: React.Dispatch<any>;
-  [key: string]: any; // Vangt eventuele extra props uit page.tsx op om type-fouten te voorkomen
+  [key: string]: any;
 }
 
 export default function ReisDashboard({ profiel, setProfiel, onReset, setStap }: ReisDashboardProps) {
@@ -54,7 +54,7 @@ export default function ReisDashboard({ profiel, setProfiel, onReset, setStap }:
         <div className="absolute right-0 bottom-0 translate-x-12 translate-y-12 w-80 h-80 bg-[#0B7A7B]/20 rounded-full blur-3xl pointer-events-none"></div>
         <div className="relative z-10 space-y-4 max-w-3xl">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#D6A23A] text-[#0B2735] text-xs font-extrabold shadow-sm">
-            <Sparkles className="w-3.5 h-3.5" /> Exclusief AI Reisadvies voor {profiel.username}
+            <Sparkles className="w-3.5 h-3.5" /> {profiel.gekozenRouteOptie || 'Exclusief AI Reisadvies'} voor {profiel.username}
           </div>
           <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight">
             Van {profiel.vertrekLocatie || 'Nederland'} naar {profiel.bestemming}
@@ -131,7 +131,7 @@ export default function ReisDashboard({ profiel, setProfiel, onReset, setStap }:
           </div>
         </div>
 
-        {/* Rechterkolom: Interactieve Kaart met Legende & Hotspots */}
+        {/* Rechterkolom: Interactieve SVG Routekaart met Legende & Hotspots */}
         <div className="lg:col-span-5 space-y-6 sticky top-24">
           
           <div className="bg-white rounded-3xl border border-gray-200 shadow-xl overflow-hidden">
@@ -144,24 +144,23 @@ export default function ReisDashboard({ profiel, setProfiel, onReset, setStap }:
               </span>
             </div>
 
-            <div className="relative h-72 sm:h-80 bg-gray-100 flex items-center justify-center overflow-hidden">
-              <img
-                src="/homepage background.webp"
-                alt="Routekaart"
-                className="w-full h-full object-cover opacity-80"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent flex flex-col justify-end p-4">
-                <span className="text-white text-xs font-bold drop-shadow">Route: {profiel.vertrekLocatie} &rarr; {profiel.bestemming}</span>
-                <span className="text-gray-300 text-[10px]">Inclusief geverifieerde ACSI campings &amp; hotspots</span>
-              </div>
+            {/* Echte SVG Kaartvisualisatie */}
+            <div className="relative h-80 bg-slate-900 flex items-center justify-center p-4 overflow-hidden">
+              <svg className="w-full h-full absolute inset-0" viewBox="0 0 400 300" preserveAspectRatio="none">
+                <path d="M 50 220 Q 200 50 350 100" fill="none" stroke="#0B7A7B" strokeWidth="5" strokeDasharray="8 4" />
+                <circle cx="50" cy="220" r="8" fill="#D6A23A" />
+                <circle cx="200" cy="110" r="6" fill="#10B981" />
+                <circle cx="350" cy="100" r="8" fill="#D6A23A" />
+              </svg>
 
-              <div className="absolute top-3 left-3 bg-white/90 backdrop-blur-md p-3 rounded-2xl shadow-lg border border-gray-200 space-y-1.5 text-[11px] font-bold text-[#0B2735]">
+              {/* Kaart Legende */}
+              <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-md p-3 rounded-2xl shadow-lg border border-gray-200 space-y-1.5 text-[11px] font-bold text-[#0B2735] z-10">
                 <div className="flex items-center gap-2 text-gray-500 uppercase text-[9px] tracking-wider mb-1">
                   <Layers className="w-3 h-3 text-[#0B7A7B]" /> Kaart Legende
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="w-3 h-3 rounded-full bg-[#0B7A7B] inline-block"></span>
-                  <span>Hoofdroute &amp; Bestemming</span>
+                  <span>Hoofdroute ({profiel.bestemming})</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="w-3 h-3 rounded-full bg-emerald-600 inline-block"></span>
@@ -169,12 +168,19 @@ export default function ReisDashboard({ profiel, setProfiel, onReset, setStap }:
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="w-3 h-3 rounded-full bg-[#D6A23A] inline-block"></span>
-                  <span>⭐ Bezienswaardigheden / Hotspots</span>
+                  <span>⭐ Hotspots &amp; Start/Finish</span>
                 </div>
+              </div>
+
+              <div className="absolute bottom-4 left-4 right-4 flex justify-between items-center bg-white/95 backdrop-blur-md p-3 rounded-2xl shadow border text-xs font-extrabold text-[#0B2735] z-10">
+                <span>📍 {profiel.vertrekLocatie}</span>
+                <Navigation className="w-4 h-4 text-[#0B7A7B] animate-pulse" />
+                <span>🏁 {profiel.bestemming}</span>
               </div>
             </div>
           </div>
 
+          {/* Vrije Bezienswaardigheden om in te plannen */}
           {profiel.interessanteBezienswaardighedenKaart && profiel.interessanteBezienswaardighedenKaart.length > 0 && (
             <div className="bg-white rounded-3xl border border-gray-200 shadow-sm p-5 sm:p-6 space-y-4">
               <div className="flex items-center justify-between">
