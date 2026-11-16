@@ -38,6 +38,23 @@ async function vraagGeminiMetFallback(apiKey: string, payload: any) {
   throw new Error(laatsteFout);
 }
 
+// Veilige JSON parser die kleine syntaxfoutjes (zoals trailing commas van de AI) automatisch herstelt
+function parseJSONSafe(text: string) {
+  try {
+    return JSON.parse(text);
+  } catch (err1) {
+    try {
+      // Verwijder overtollige komma's voor } of ]
+      const cleaned = text
+        .replace(/,\s*([}\]])/g, '$1')
+        .replace(/[\u0000-\u001F]+/g, ' ');
+      return JSON.parse(cleaned);
+    } catch (err2) {
+      throw new Error(`Kon JSON niet parsen: ${err1 instanceof Error ? err1.message : 'Onbekende fout'}`);
+    }
+  }
+}
+
 export async function POST(request: Request) {
   try {
     const apiKey = process.env.GEMINI_API_KEY;
@@ -67,6 +84,7 @@ Profiel & Wensen:
 - Sferen: ${profiel.sfeer?.join(', ') || 'Natuur, Cultuur'}
 - Specifieke Wensen: ${profiel.specifiekeWensen || 'Highlights'}
 - Max rij-uren/dag: ${profiel.maxRijUrenPerDag || 4} uur
+- Dagbudget: ${profiel.budgetNiveau || 'Comfort'}
 - Voertuig: ${voertuigInfo}
 
 VEREISTEN VOOR HIGH-END DETAIL:
@@ -129,7 +147,9 @@ Antwoord UITSLUITEND met pure JSON zonder markdown (geen \`\`\`json):
         throw new Error('Geen geldig JSON-formaat ontvangen van Gemini.');
       }
 
-      const parsed = JSON.parse(jsonMatch[0]);
+      // Gebruik de veilige parser die kleine syntaxfoutjes automatisch repareert
+      const parsed = parseJSONSafe(jsonMatch[0]);
+
       return NextResponse.json({
         success: true,
         persoonlijkeFeedback: parsed.persoonlijkeFeedback || '',
