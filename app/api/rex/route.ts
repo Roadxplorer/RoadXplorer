@@ -1,64 +1,66 @@
 import { NextResponse } from 'next/server';
-import { GoogleGenAI } from '@google/genai';
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+export const maxDuration = 60;
 
 export async function POST(request: Request) {
   try {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return NextResponse.json(
+        { success: false, fout: 'GEMINI_API_KEY ontbreekt in Vercel Environment Variables.' },
+        { status: 500 }
+      );
+    }
+
     const body = await request.json();
     const { actie, profiel, gebruikersInput, huidigeStap } = body;
+    
+    // Model bijgewerkt naar gemini-3.8-flash zoals gevraagd door de Google API
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${apiKey}`;
 
-    // 1. Chatantwoord genereren via Gemini
+    // 1. Chatantwoord genereren
     if (actie === 'chat_antwoord') {
       const chatPrompt = `Je bent ReX, de persoonlijke, enthousiaste AI-reisplanner van RoadXplorer. 
 De reiziger heet ${profiel.username}. 
-Huidige stap in de wizard: ${huidigeStap}.
-Gebruikersinput: "${gebruikersInput}".
-Reisprofiel tot nu toe: ${JSON.stringify(profiel)}.
-Geef een kort, pakkend, empathisch en persoonlijk antwoord in het Nederlands (max 2-3 zinnen) om de reiziger te begeleiden naar de volgende stap.`;
+Huidige stap: ${huidigeStap}.
+Input: "${gebruikersInput}".
+Reisprofiel: ${JSON.stringify(profiel)}.
+Geef een kort, enthousiast en persoonlijk antwoord in het Nederlands (max 2 zinnen).`;
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: chatPrompt,
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: chatPrompt }] }],
+        }),
       });
 
-      return NextResponse.json({ success: true, antwoord: response.text });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || 'Fout bij Gemini API');
+
+      const antwoord = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      return NextResponse.json({ success: true, antwoord });
     }
 
-    // 2. Complete dagplanning met actuele data via Google Search Grounding
+    // 2. Complete dagplanning genereren
     if (actie === 'genereer_plan') {
-      const {
-        totaalNachten,
-        bestemming,
-        vertrekLocatie,
-        sferen,
-        specifiekeWensen,
-        gezelschap,
-        username,
-        huisdierenMee,
-        maxRijUrenPerDag,
-        budgetNiveau,
-      } = profiel;
+      const aantalDagen = Math.min(Number(profiel.totaalNachten) || 7, 21);
 
-      const prompt = `Je bent ReX, een expert AI-roadtrip-planner. Genereer een complete, realistische en uitgebreide dag-tot-dag reisplanning voor exact ${totaalNachten} nachten van ${vertrekLocatie || 'Nederland'} naar ${bestemming}.
+      const prompt = `Je bent ReX, een expert AI-roadtrip-planner. Maak een realistische dag-tot-dag reisplanning van exact ${aantalDagen} dagen van ${profiel.vertrekLocatie || 'Nederland'} naar ${profiel.bestemming}.
 
-Reizigersprofiel:
-- Naam: ${username}
-- Gezelschap: ${gezelschap}
-- Huisdieren mee: ${huisdierenMee ? 'Ja (kies uitsluitend huisdiervriendelijke stops en campings)' : 'Nee'}
-- Gewenste sferen: ${sferen?.join(', ') || 'Natuur, Cultuur'}
-- Specifieke wensen / must-sees: ${specifiekeWensen || 'Geen'}
-- Maximaal aantal rij-uren per dag: ${maxRijUrenPerDag || 4} uur
-- Budgetniveau: ${budgetNiveau || 'Comfort'}
+Profiel:
+- Reiziger: ${profiel.username} (${profiel.gezelschap || 'Stel'}, ${profiel.aantalPersonen || 2} pers.)
+- Huisdieren mee: ${profiel.huisdierenMee ? 'Ja (kies huisdiervriendelijke campings)' : 'Nee'}
+- Sferen: ${profiel.sfeer?.join(', ') || 'Natuur, Cultuur'}
+- Wensen: ${profiel.specifiekeWensen || 'Alle grote highlights van het land'}
+- Max rij-uren per dag: ${profiel.maxRijUrenPerDag || 4} uur
 
-STRIKTE REGELS VOOR FEITELIJKE JUISTHEID (GEEN HALLUCINATIES):
-1. Gebruik Google Search om te verifiëren dat alle genoemde bezienswaardigheden, routes en ACSI-campings daadwerkelijk bestaan op de juiste geografische locatie.
-2. VERZIN NOOIT prijzen, entreegelden of exacte openingstijden.
-3. Noem alleen openingstijden of prijzen in de tekst als je deze via Google Search actueel hebt kunnen verifiëren. Anders laat je prijzen en tijden weg of verwijs je naar de officiële website.
-4. Zet bij "prijs" onder "acsiCamping" ALLEEN een getal als je de actuele overnachtingsprijs via Google Search hebt gevonden. Als je de actuele prijs niet zeker weet, zet dan verplicht null (geen schatting!).
-5. Zorg dat alle grote highlights van ${bestemming} logisch en geografisch over de ${totaalNachten} dagen zijn verdeeld.
+Regels:
+1. Verwerk de echte, bekende highlights van ${profiel.bestemming} in een logische geografische route.
+2. Gebruik alleen bestaande campings. Verzin NOOIT prijzen of openingstijden; zet "prijs" altijd op null.
+3. Houd de teksten per dag krachtig en overzichtelijk (2-3 zinnen per veld) zodat alle ${aantalDagen} dagen compleet in de JSON passen.
 
-Antwoord UITSLUITEND met valid JSON in exact deze structuur (zonder uitleg ervoor of erna):
+Antwoord UITSLUITEND met pure JSON zonder tekst ervoor of erna:
 {
   "dagPlanningsLijst": [
     {
@@ -67,10 +69,10 @@ Antwoord UITSLUITEND met valid JSON in exact deze structuur (zonder uitleg ervoo
       "beschrijving": "...",
       "ochtendActiviteit": "...",
       "middagActiviteit": "...",
-      "rijUren": 3.0,
-      "rijAfstandKm": 180,
+      "rijUren": 3.5,
+      "rijAfstandKm": 240,
       "acsiCamping": {
-        "naam": "Echte geverifieerde campingnaam in de buurt",
+        "naam": "Bestaande campingnaam",
         "prijs": null,
         "affiliateUrl": "https://www.acsi.eu",
         "kenmerk": "ACSI Geverifieerd • Direct Boekbaar ✓"
@@ -79,22 +81,30 @@ Antwoord UITSLUITEND met valid JSON in exact deze structuur (zonder uitleg ervoo
   ]
 }`;
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: prompt,
-        config: {
-          // Schakel Google Search Grounding in voor actuele, geverifieerde informatie
-          tools: [{ googleSearch: {} }],
-          temperature: 0.2, // Lage temperatuur zorgt voor minder fantasie en meer feitelijke nauwkeurigheid
-        },
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.2,
+            responseMimeType: 'application/json',
+          },
+        }),
       });
 
-      let textResult = response.text || '{}';
-      // Verwijder eventuele markdown JSON-codeblokken (```json ... ```)
-      textResult = textResult.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || 'Fout bij Gemini API');
 
-      const parsed = JSON.parse(textResult);
-      const dagPlanningsLijst = parsed.dagPlanningsLijst || parsed;
+      let textResult = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      
+      const jsonMatch = textResult.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        throw new Error('Geen geldig JSON-formaat ontvangen van Gemini.');
+      }
+
+      const parsed = JSON.parse(jsonMatch[0]);
+      const dagPlanningsLijst = parsed.dagPlanningsLijst || [];
 
       return NextResponse.json({ success: true, dagPlanningsLijst });
     }
