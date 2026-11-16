@@ -1,71 +1,133 @@
 'use client';
 
 import React from 'react';
-import { X, ExternalLink } from 'lucide-react';
+import { X, Footprints, Car, Tent, Clock, MapPin, CheckCircle2 } from 'lucide-react';
 
 interface DagDetailModalProps {
-  actieveDagDetail: any | null;
-  setActieveDagDetail: (dag: any | null) => void;
+  dag: any;
+  isOpen: boolean;
+  onClose: () => void;
 }
 
-export default function DagDetailModal({ actieveDagDetail, setActieveDagDetail }: DagDetailModalProps) {
-  if (!actieveDagDetail) return null;
+export default function DagDetailModal({ dag, isOpen, onClose }: DagDetailModalProps) {
+  if (!isOpen || !dag) return null;
 
   return (
-    <div className="fixed inset-0 z-[9999] bg-[#0B2735]/85 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
-      <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 relative border border-white/20">
-        <button
-          onClick={() => setActieveDagDetail(null)}
-          className="absolute top-4 right-4 bg-gray-100 p-2.5 rounded-full hover:bg-gray-200 transition"
-        >
-          <X className="w-5 h-5 text-[#0B2735]" />
-        </button>
-
-        <span className="bg-[#0B7A7B] text-white text-[10px] font-extrabold px-3 py-1 rounded-full uppercase tracking-wider">
-          {actieveDagDetail.dagNr} • ReX AI Assistent
-        </span>
-
-        <h3 className="text-xl font-extrabold text-[#0B2735]">{actieveDagDetail.titel}</h3>
-        <p className="text-xs text-gray-600 leading-relaxed">{actieveDagDetail.beschrijving}</p>
-
-        <div className="space-y-2 bg-[#F4F6F7] p-4 rounded-2xl text-xs border border-gray-100">
-          <p>
-            <strong>🌅 Ochtend:</strong> {actieveDagDetail.ochtendActiviteit}
-          </p>
-          <p>
-            <strong>☀️ Middag:</strong> {actieveDagDetail.middagActiviteit}
-          </p>
-          <p>
-            <strong>🚗 Reisduur:</strong> ~{actieveDagDetail.rijUren} uur ({actieveDagDetail.rijAfstandKm} km)
-          </p>
-        </div>
-
-        <div className="border-t pt-3 flex items-center justify-between text-xs gap-3">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fadeIn">
+      <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-gray-100 flex flex-col">
+        
+        {/* Header */}
+        <div className="bg-[#0B2735] text-white p-6 rounded-t-3xl flex items-center justify-between relative overflow-hidden">
+          <div className="absolute right-0 top-0 translate-x-8 -translate-y-8 w-40 h-40 bg-[#0B7A7B]/20 rounded-full blur-2xl pointer-events-none"></div>
           <div>
-            <p className="font-extrabold text-[#0B2735]">⛺ {actieveDagDetail.acsiCamping.naam}</p>
-            <p className="text-gray-500 text-[11px]">
-              {actieveDagDetail.acsiCamping.kenmerk} •{' '}
-              {actieveDagDetail.acsiCamping.prijs !== null && actieveDagDetail.acsiCamping.prijs !== undefined
-                ? `€${actieveDagDetail.acsiCamping.prijs}/nacht`
-                : 'Actuele prijs op ACSI'}
-            </p>
+            <span className="text-xs font-extrabold uppercase tracking-widest text-[#D6A23A]">{dag.dagNr}</span>
+            <h2 className="text-xl sm:text-2xl font-extrabold mt-1">{dag.titel}</h2>
           </div>
-          <a
-            href={actieveDagDetail.acsiCamping.affiliateUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="bg-[#D6A23A] text-[#0B2735] font-extrabold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1 hover:bg-yellow-500 shadow transition shrink-0"
+          <button 
+            onClick={onClose}
+            className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition text-white"
           >
-            Bekijk op ACSI <ExternalLink className="w-3.5 h-3.5" />
-          </a>
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
-        <button
-          onClick={() => setActieveDagDetail(null)}
-          className="w-full bg-[#0B7A7B] text-white font-bold py-3 rounded-2xl text-xs hover:bg-[#096364] transition shadow"
-        >
-          Sluiten
-        </button>
+        {/* Content Body */}
+        <div className="p-6 sm:p-8 space-y-6 text-[#0B2735]">
+          
+          {/* Beschrijving */}
+          <div>
+            <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Overzicht van de dag</h4>
+            <p className="text-sm sm:text-base leading-relaxed text-gray-700">{dag.beschrijving}</p>
+          </div>
+
+          {/* Activiteiten Blok */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="bg-[#F4F6F7] p-4 rounded-2xl border border-gray-200/60">
+              <span className="text-xs font-extrabold text-[#0B7A7B] uppercase block mb-1">🌅 Ochtendprogramma</span>
+              <p className="text-xs sm:text-sm text-gray-700 leading-relaxed">{dag.ochtendActiviteit}</p>
+            </div>
+            <div className="bg-[#F4F6F7] p-4 rounded-2xl border border-gray-200/60">
+              <span className="text-xs font-extrabold text-[#0B7A7B] uppercase block mb-1">☀️ Middagprogramma</span>
+              <p className="text-xs sm:text-sm text-gray-700 leading-relaxed">{dag.middagActiviteit}</p>
+            </div>
+          </div>
+
+          {/* Wandel- & ReistSpecs */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {dag.wandeling && (
+              <div className="bg-amber-50/60 border border-amber-200/70 p-4 rounded-2xl flex items-start gap-3.5">
+                <div className="w-10 h-10 rounded-xl bg-[#D6A23A]/20 flex items-center justify-center shrink-0 text-[#D6A23A]">
+                  <Footprints className="w-5 h-5 text-[#0B2735]" />
+                </div>
+                <div className="space-y-1">
+                  <span className="text-[10px] font-extrabold text-amber-800 uppercase tracking-wider">Wandeling / Trail</span>
+                  <p className="text-xs sm:text-sm font-extrabold text-[#0B2735]">{dag.wandeling.naam}</p>
+                  <p className="text-xs text-gray-600 flex items-center gap-2">
+                    <span>⏱️ {dag.wandeling.duur}</span>
+                    <span>•</span>
+                    <span>📏 {dag.wandeling.afstandKm} km</span>
+                  </p>
+                  <span className="inline-block text-[10px] bg-white text-amber-900 font-bold px-2 py-0.5 rounded-md border border-amber-200 mt-1">
+                    {dag.wandeling.intensiteit}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <div className="bg-teal-50/60 border border-teal-200/70 p-4 rounded-2xl flex items-start gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-[#0B7A7B]/20 flex items-center justify-center shrink-0 text-[#0B7A7B]">
+                <Car className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <span className="text-[10px] font-extrabold text-[#0B7A7B] uppercase tracking-wider">Rij-etappe</span>
+                <p className="text-xs sm:text-sm font-extrabold text-[#0B2735]">Reistijd &amp; Afstand</p>
+                <p className="text-xs text-gray-600 flex items-center gap-2">
+                  <span>⏱️ ca. {dag.rijUren} uur</span>
+                  <span>•</span>
+                  <span>🛣️ {dag.rijAfstandKm} km</span>
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* ACSI Camping */}
+          {dag.acsiCamping && (
+            <div className="bg-[#0B7A7B]/10 border border-[#0B7A7B]/30 p-4 rounded-2xl flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#0B7A7B] text-white flex items-center justify-center shrink-0">
+                  <Tent className="w-5 h-5" />
+                </div>
+                <div>
+                  <span className="text-[10px] font-extrabold text-[#0B7A7B] uppercase tracking-wider">Aanbevolen Verblijf</span>
+                  <p className="text-xs sm:text-sm font-extrabold text-[#0B2735]">{dag.acsiCamping.naam}</p>
+                  <p className="text-[11px] text-emerald-700 font-bold flex items-center gap-1 mt-0.5">
+                    <CheckCircle2 className="w-3.5 h-3.5" /> {dag.acsiCamping.kenmerk}
+                  </p>
+                </div>
+              </div>
+              <a
+                href={dag.acsiCamping.affiliateUrl || 'https://www.acsi.eu'}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-4 py-2.5 rounded-xl bg-[#0B7A7B] text-white text-xs font-extrabold hover:bg-[#095f60] transition shrink-0 shadow-sm"
+              >
+                Bekijk Camping
+              </a>
+            </div>
+          )}
+
+        </div>
+
+        {/* Footer */}
+        <div className="p-4 sm:px-8 sm:py-5 bg-gray-50 border-t border-gray-100 flex justify-end rounded-b-3xl">
+          <button
+            onClick={onClose}
+            className="px-6 py-2.5 rounded-xl bg-[#0B2735] text-white text-xs font-extrabold hover:bg-black transition"
+          >
+            Sluiten
+          </button>
+        </div>
+
       </div>
     </div>
   );
