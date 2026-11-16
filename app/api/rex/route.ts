@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 
-// Volledige benutting van Vercel Fluid Compute (tot 300 seconden)
 export const maxDuration = 300;
 
 async function vraagGeminiMetFallback(apiKey: string, payload: any) {
@@ -38,13 +37,11 @@ async function vraagGeminiMetFallback(apiKey: string, payload: any) {
   throw new Error(laatsteFout);
 }
 
-// Veilige JSON parser die kleine syntaxfoutjes (zoals trailing commas van de AI) automatisch herstelt
 function parseJSONSafe(text: string) {
   try {
     return JSON.parse(text);
   } catch (err1) {
     try {
-      // Verwijder overtollige komma's voor } of ]
       const cleaned = text
         .replace(/,\s*([}\]])/g, '$1')
         .replace(/[\u0000-\u001F]+/g, ' ');
@@ -71,32 +68,42 @@ export async function POST(request: Request) {
     if (actie === 'genereer_plan') {
       const aantalDagen = Number(profiel.totaalNachten) || 7;
       const routeStijl = profiel.gekozenRouteOptie || 'Optie 2: De Natuur & Scenic Route';
-      const voertuigInfo = profiel.gekozenHuurVoertuig?.title || `${profiel.voertuigType || 'Camper'} (${profiel.lengteMeter || 6}m)`;
+      
+      const voertuigType = profiel.voertuigType || 'Camper';
+      const huurTitel = profiel.gekozenHuurVoertuig?.title || '';
+      const voertuigLengte = profiel.gekozenHuurVoertuig?.lengte || profiel.lengteMeter || 6.0;
+      const voertuigHoogte = profiel.hoogteMeter || 2.8;
+      const isCaravan = voertuigType.includes('caravan');
+      const totaalReizigers = (Number(profiel.aantalPersonen) || 2) + (Number(profiel.aantalKinderen) || 0);
+
+      const maxRijHeen = profiel.maxRijUrenHeenreis || 6;
+      const maxRijLokaal = profiel.maxRijUrenOpBestemming || 2;
+
+      const voertuigBeschrijving = huurTitel 
+        ? `${huurTitel} (Huurvoertuig, lengte ca. ${voertuigLengte}m, geschikt voor ${totaalReizigers} personen)`
+        : `${voertuigType === 'eigen_caravan' ? 'Eigen caravan achter de auto' : 'Eigen camper'} (Lengte: ${voertuigLengte}m, Hoogte: ${voertuigHoogte}m, ${totaalReizigers} pers.)`;
 
       const prompt = `Je bent ReX, de exclusieve AI-roadtrip-expert van RoadXplorer. 
 Genereer een ultra-gedetailleerde, high-end dag-tot-dag reisplanning van exact ${aantalDagen} dagen van ${profiel.vertrekLocatie || 'Nederland'} naar ${profiel.bestemming} voor ${profiel.username}.
+
 GEKOZEN ROUTESTIJL: ${routeStijl}. Pas de route, wandelduur, intensiteit en landschappen hier strikt op aan!
 
-Profiel & Wensen:
+REISGEGEVENS & VOERTUIG:
 - Naam: ${profiel.username}
-- Gezelschap: ${profiel.gezelschap || 'Stel'} (${profiel.aantalPersonen || 2} pers.)
+- Gezelschap: ${profiel.gezelschap || 'Stel'} (${totaalReizigers} personen ${profiel.aantalKinderen ? `inclusief ${profiel.aantalKinderen} kinderen` : ''})
 - Huisdieren mee: ${profiel.huisdierenMee ? 'Ja (huisdiervriendelijke campings)' : 'Nee'}
-- Sferen: ${profiel.sfeer?.join(', ') || 'Natuur, Cultuur'}
-- Specifieke Wensen: ${profiel.specifiekeWensen || 'Highlights'}
-- Max rij-uren/dag: ${profiel.maxRijUrenPerDag || 4} uur
-- Dagbudget: ${profiel.budgetNiveau || 'Comfort'}
-- Voertuig: ${voertuigInfo}
+- Reistempo Heenreis naar ${profiel.bestemming}: Maximaal ${maxRijHeen} uur rijden per dag (om comfortabel door te rijden over de hoofdwegen vanuit ${profiel.vertrekLocatie || 'Nederland'}).
+- Reistempo eenmaal op bestemming: Maximaal ${maxRijLokaal} uur rijden per dag (rustige etappes, kortere afstanden en lokale uitstapjes).
+- Vervoermiddel & Afmetingen: ${voertuigBeschrijving}
 
-VEREISTEN VOOR HIGH-END DETAIL:
-1. Geef per dag uitgebreide achtergrondinformatie over de bezochte plekken.
-2. Voeg bij wandelingen specifiek de duur (bijv. "2.5 uur"), afstand (bijv. "6.5 km") en intensiteit toe.
-3. Geef exacte reistijden en kilometers voor de rij-etappes.
-4. Voeg een lijst toe van interessanteBezienswaardighedenKaart (extra hotspots langs de route met ruwe lat/lng coördinaten en categorie).
-5. Zorg voor ACSI-geverifieerde campings per dag (prijs op null zetten).
+STRIKTE ROUTE- EN VEILIGHEIDSEISEN VOOR HET VOERTUIG:
+1. Houd rekening met de afmetingen (${voertuigLengte}m lang, ${voertuigHoogte}m hoog). Vermijd in de routebeschrijving extreem smalle bergpassen, lage tunneltjes of onverharde paden waar ${isCaravan ? 'een caravancombinatie' : 'deze camper'} vast kan komen te zitten.
+2. Selecteer veilige hoofdwegen, brede panoramaroutes en geschikte doorgaande wegen die naadloos aansluiten bij ${routeStijl}.
+3. Voeg ACSI-geverifieerde campings toe die goed bereikbaar zijn met ${isCaravan ? 'een caravan' : 'deze camper'}.
 
 Antwoord UITSLUITEND met pure JSON zonder markdown (geen \`\`\`json):
 {
-  "persoonlijkeFeedback": "Warme en enthousiaste introductie aan ${profiel.username} specifiek afgestemd op de ${routeStijl}.",
+  "persoonlijkeFeedback": "Warme en enthousiaste introductie aan ${profiel.username} specifiek afgestemd op jullie ${voertuigBeschrijving} en de ${routeStijl}.",
   "dagPlanningsLijst": [
     {
       "dagNr": "Dag 1",
@@ -110,13 +117,13 @@ Antwoord UITSLUITEND met pure JSON zonder markdown (geen \`\`\`json):
         "afstandKm": 6.5,
         "intensiteit": "Gemiddeld • Alpiene paden"
       },
-      "rijUren": 3.5,
-      "rijAfstandKm": 240,
+      "rijUren": ${maxRijHeen},
+      "rijAfstandKm": 350,
       "acsiCamping": {
         "naam": "Luxe Campingnaam",
         "prijs": null,
         "affiliateUrl": "https://www.acsi.eu",
-        "kenmerk": "ACSI Geverifieerd • Direct Boekbaar ✓"
+        "kenmerk": "ACSI Geverifieerd • Geschikt voor ${voertuigType} ✓"
       }
     }
   ],
@@ -147,7 +154,6 @@ Antwoord UITSLUITEND met pure JSON zonder markdown (geen \`\`\`json):
         throw new Error('Geen geldig JSON-formaat ontvangen van Gemini.');
       }
 
-      // Gebruik de veilige parser die kleine syntaxfoutjes automatisch repareert
       const parsed = parseJSONSafe(jsonMatch[0]);
 
       return NextResponse.json({

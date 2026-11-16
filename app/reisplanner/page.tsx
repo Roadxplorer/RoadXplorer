@@ -9,7 +9,7 @@ import AuthModal from './components/authmodal';
 import DagDetailModal from './components/dagdetailmodal';
 import ChatWizard from './components/chatwizard';
 import ReisDashboard from './components/reisdashboard';
-import { genereerReisPlanAI } from './components/reisgenerator';
+import InteractieveKaart from './components/interactievekaart';
 
 type Stap =
   | 'intro'
@@ -35,6 +35,7 @@ interface ReisProfiel {
   username: string;
   gezelschap: string;
   aantalPersonen: number;
+  aantalKinderen: number;
   huisdierenMee: boolean;
   startDatum: string;
   eindDatum: string;
@@ -43,7 +44,8 @@ interface ReisProfiel {
   vertrekLocatie: string;
   specifiekeWensen: string;
   sfeer: string[];
-  maxRijUrenPerDag: number;
+  maxRijUrenHeenreis: number;
+  maxRijUrenOpBestemming: number;
   budgetNiveau: 'Budget' | 'Comfort' | 'Luxe';
   voertuigType: VoertuigKeuzeType | '';
   gekozenHuurVoertuig?: any;
@@ -54,6 +56,7 @@ interface ReisProfiel {
   gewichtKg: number;
   milieuklasse: string;
   dagPlanningsLijst: any[];
+  interessanteBezienswaardighedenKaart: any[];
   rexAdvies: string;
   notities: string;
 }
@@ -80,6 +83,7 @@ export default function ReisplannerPage() {
     username: 'Reiziger',
     gezelschap: '',
     aantalPersonen: 2,
+    aantalKinderen: 0,
     huisdierenMee: false,
     startDatum: '',
     eindDatum: '',
@@ -88,7 +92,8 @@ export default function ReisplannerPage() {
     vertrekLocatie: '',
     specifiekeWensen: '',
     sfeer: [],
-    maxRijUrenPerDag: 4,
+    maxRijUrenHeenreis: 6,
+    maxRijUrenOpBestemming: 2,
     budgetNiveau: 'Comfort',
     voertuigType: '',
     autoMerkModel: '',
@@ -98,6 +103,7 @@ export default function ReisplannerPage() {
     gewichtKg: 3100,
     milieuklasse: 'Euro 6',
     dagPlanningsLijst: [],
+    interessanteBezienswaardighedenKaart: [],
     rexAdvies: '',
     notities: '',
   });
@@ -231,11 +237,20 @@ export default function ReisplannerPage() {
 
   const intelligenteVoertuigen = useMemo(() => {
     const gewenstType = profiel.voertuigType === 'huur_caravan' ? 'caravan' : 'camper';
+    const totaalReizigers = (Number(profiel.aantalPersonen) || 2) + (Number(profiel.aantalKinderen) || 0);
+
     return dbVoertuigen
       .filter((v) => v.type === gewenstType)
-      .map((v) => ({ ...v, matchPct: 98, aiReden: 'Optimale match met jullie reiswensen.' }))
+      .map((v) => {
+        const isGeschikt = v.personen >= totaalReizigers;
+        return {
+          ...v,
+          matchPct: isGeschikt ? 98 : 75,
+          aiReden: isGeschikt ? 'Optimale match met jullie reiswensen.' : 'Let op: minder zit/slaapplaatsen dan het aantal reizigers.',
+        };
+      })
       .sort((a, b) => b.matchPct - a.matchPct);
-  }, [dbVoertuigen, profiel.voertuigType]);
+  }, [dbVoertuigen, profiel.voertuigType, profiel.aantalPersonen, profiel.aantalKinderen]);
 
   const genereerVolledigeDagPlanning = async () => {
     try {
@@ -266,6 +281,7 @@ export default function ReisplannerPage() {
           ...prev,
           rexAdvies: data.persoonlijkeFeedback || '',
           dagPlanningsLijst: data.dagPlanningsLijst,
+          interessanteBezienswaardighedenKaart: data.interessanteBezienswaardighedenKaart || [],
         }));
         setStap('overzicht_afronding');
       } else {
@@ -362,18 +378,28 @@ export default function ReisplannerPage() {
       </div>
 
       {stap === 'overzicht_afronding' ? (
-        <ReisDashboard
-          profiel={profiel}
-          setProfiel={setProfiel}
-          setStap={setStap}
-          displayVertrek={displayVertrek}
-          displayBestemming={displayBestemming}
-          getGekozenVoertuigLabel={getGekozenVoertuigLabel}
-          voegDagToe={voegDagToe}
-          verwijderDag={verwijderDag}
-          setActieveDagDetail={setActieveDagDetail}
-          genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
-        />
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 mt-8 space-y-8">
+          {/* De nieuwe Interactieve Kaart direct boven of in het dashboard */}
+          <InteractieveKaart
+            vertrek={displayVertrek}
+            bestemming={displayBestemming}
+            dagLijst={profiel.dagPlanningsLijst}
+            bezienswaardigheden={profiel.interessanteBezienswaardighedenKaart}
+          />
+
+          <ReisDashboard
+            profiel={profiel}
+            setProfiel={setProfiel}
+            setStap={setStap}
+            displayVertrek={displayVertrek}
+            displayBestemming={displayBestemming}
+            getGekozenVoertuigLabel={getGekozenVoertuigLabel}
+            voegDagToe={voegDagToe}
+            verwijderDag={verwijderDag}
+            setActieveDagDetail={setActieveDagDetail}
+            genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
+          />
+        </div>
       ) : (
         <ChatWizard
           berichten={berichten}
