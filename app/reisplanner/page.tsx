@@ -9,7 +9,7 @@ import AuthModal from './components/authmodal';
 import DagDetailModal from './components/dagdetailmodal';
 import ChatWizard from './components/chatwizard';
 import ReisDashboard from './components/reisdashboard';
-import { genereerReisPlanAI } from './components/reisgenerator'; // Zorg dat deze import klopt op basis van je mappenstructuur
+import { genereerReisPlanAI } from './components/reisgenerator';
 
 type Stap =
   | 'intro'
@@ -54,6 +54,7 @@ interface ReisProfiel {
   gewichtKg: number;
   milieuklasse: string;
   dagPlanningsLijst: any[];
+  rexAdvies: string;
   notities: string;
 }
 
@@ -97,6 +98,7 @@ export default function ReisplannerPage() {
     gewichtKg: 3100,
     milieuklasse: 'Euro 6',
     dagPlanningsLijst: [],
+    rexAdvies: '',
     notities: '',
   });
 
@@ -237,21 +239,35 @@ export default function ReisplannerPage() {
 
   const genereerVolledigeDagPlanning = async () => {
     try {
-      const planLijst = await genereerReisPlanAI(
-        profiel.totaalNachten || 7,
-        profiel.bestemming,
-        profiel.vertrekLocatie,
-        profiel.sfeer,
-        profiel.specifiekeWensen,
-        profiel.gezelschap,
-        profiel.username,
-        profiel.huisdierenMee
-      );
-      setProfiel((prev) => ({ ...prev, dagPlanningsLijst: planLijst }));
-    } catch (e) {
+      const response = await fetch('/api/rex', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          actie: 'genereer_plan',
+          profiel,
+        }),
+      });
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        alert(`Fout vanuit Gemini API: ${data.fout || 'Controleer je GEMINI_API_KEY in Vercel of .env.local.'}`);
+        return;
+      }
+
+      if (data.dagPlanningsLijst && data.dagPlanningsLijst.length > 0) {
+        setProfiel((prev) => ({
+          ...prev,
+          rexAdvies: data.persoonlijkeFeedback || '',
+          dagPlanningsLijst: data.dagPlanningsLijst,
+        }));
+        setStap('overzicht_afronding');
+      } else {
+        alert('Gemini gaf een leeg antwoord terug. Probeer het opnieuw.');
+      }
+    } catch (e: any) {
       console.error('AI fetch error:', e);
+      alert(`Netwerkfout bij ophalen reisplan: ${e.message}`);
     }
-    setStap('overzicht_afronding');
   };
 
   const voegDagToe = () => {
@@ -266,7 +282,7 @@ export default function ReisplannerPage() {
         rijAfstandKm: 100,
         acsiCamping: {
           naam: 'ACSI Geverifieerde Stopover',
-          prijs: 39,
+          prijs: null,
           affiliateUrl: 'https://www.acsi.eu',
           kenmerk: 'Direct beschikbaar',
         },

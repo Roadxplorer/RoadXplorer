@@ -19,6 +19,21 @@ interface ChatWizardProps {
   displayBestemming: string;
 }
 
+// Hulpfunctie om willekeurig een natuurlijke variatie te kiezen
+function kiesVariatie(opties: string[]): string {
+  return opties[Math.floor(Math.random() * opties.length)];
+}
+
+// Hulpfunctie om het seizoen te bepalen op basis van de gekozen startdatum
+function bepaalSeizoen(datumStr: string): string {
+  if (!datumStr) return '';
+  const maand = new Date(datumStr).getMonth() + 1;
+  if (maand >= 3 && maand <= 5) return 'in het voorjaar';
+  if (maand >= 6 && maand <= 8) return 'midden in de zomer';
+  if (maand >= 9 && maand <= 11) return 'in het najaar';
+  return 'in de winter';
+}
+
 export default function ChatWizard({
   berichten,
   setBerichten,
@@ -42,33 +57,16 @@ export default function ChatWizard({
     chatEindeRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [berichten, gebezigdeTekst, stap]);
 
+  // Dynamische, gevarieerde welkomstboodschap bij elke nieuwe sessie
   useEffect(() => {
     if (stap === 'gezelschap' && berichten.length === 0 && !rexTypt) {
-      const fetchIntro = async () => {
-        setRexTypt(true);
-        try {
-          const res = await fetch('/api/rex', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              actie: 'chat_antwoord',
-              profiel,
-              gebruikersInput: 'Start het avontuur',
-              huidigeStap: 'intro',
-            }),
-          });
-          const data = await res.json();
-          setRexTypt(false);
-          const introTekst = (data.success && data.antwoord) 
-            ? data.antwoord 
-            : `Welkom ${profiel.username}! Ik ben ReX, jouw persoonlijke AI-reisplanner. Samen stippelen we een onvergetelijke roadtrip uit. Met wie ga je op pad?`;
-          startTypeAnimatie(introTekst);
-        } catch (e) {
-          setRexTypt(false);
-          startTypeAnimatie(`Hoi ${profiel.username}! Ik ben ReX, jouw persoonlijke roadtrip-expert. Met wie gaan jullie op avontuur?`);
-        }
-      };
-      fetchIntro();
+      const introOpties = [
+        `Welkom ${profiel.username}! Ik ben ReX, jouw AI-roadtrip-expert. Klaar om samen een route vol verborgen parels en highlights uit te stippelen? Met wie ga je op avontuur?`,
+        `Hoi ${profiel.username}! Leuk dat je weer een reis komt plannen. Ik zorg voor de mooiste routes en geverifieerde campings—jij bepaalt het tempo. Met wie reis je deze keer?`,
+        `Dag ${profiel.username}! Tijd om de vrijheid tegemoet te rijden. Vertel eens: hoe ziet jullie reisgezelschap eruit voor deze trip?`,
+        `Welkom terug, ${profiel.username}! Of het nu een ontspannen getaway of een grote ontdekkingsreis wordt, ik zet alles voor je op een rij. Met wie ga je op pad?`,
+      ];
+      startTypeAnimatie(kiesVariatie(introOpties));
     }
   }, [stap]);
 
@@ -90,7 +88,7 @@ export default function ChatWizard({
     let index = 0;
 
     const interval = setInterval(() => {
-      index += 1;
+      index += 2;
       setGebezigdeTekst(volledigeTekst.slice(0, index));
 
       if (index >= volledigeTekst.length) {
@@ -103,43 +101,43 @@ export default function ChatWizard({
     }, 15);
   };
 
-  const vraagRexOmReactie = async (gebruikersTekst: string, huidigeStap: string, volgendeStap?: string) => {
+  const reageerLokaal = (gebruikersTekst: string, rexAntwoord: string, volgendeStap?: string) => {
     voegBerichtToe('gebruiker', gebruikersTekst);
-    setRexTypt(true);
-
-    try {
-      const res = await fetch('/api/rex', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          actie: 'chat_antwoord',
-          profiel,
-          gebruikersInput: gebruikersTekst,
-          huidigeStap,
-        }),
-      });
-      const data = await res.json();
-      setRexTypt(false);
-
-      if (!data.success) {
-        console.warn('API waarschuwing:', data.fout);
-      }
-
-      const antwoordTekst = (data.success && data.antwoord) 
-        ? data.antwoord 
-        : `Genoteerd, ${profiel.username}! (${gebruikersTekst}). Laten we de volgende stap invullen.`;
-      
-      startTypeAnimatie(antwoordTekst, volgendeStap);
-    } catch (e) {
-      setRexTypt(false);
-      startTypeAnimatie(`Genoteerd, ${profiel.username}! We gaan door naar de volgende stap.`, volgendeStap);
-    }
+    startTypeAnimatie(rexAntwoord, volgendeStap);
   };
 
   const handleBevestigGezelschap = () => {
-    if (!profiel.gezelschap) setProfiel((p: any) => ({ ...p, gezelschap: 'Stel' }));
-    const tekst = `${profiel.gezelschap || 'Stel'} (${profiel.aantalPersonen} personen)${profiel.huisdierenMee ? ', inclusief huisdieren 🐾' : ''}`;
-    vraagRexOmReactie(tekst, 'gezelschap', 'datums');
+    const typeGezelschap = profiel.gezelschap || 'Stel';
+    if (!profiel.gezelschap) setProfiel((p: any) => ({ ...p, gezelschap: typeGezelschap }));
+
+    const tekst = `${typeGezelschap} (${profiel.aantalPersonen} personen)${profiel.huisdierenMee ? ', inclusief huisdieren 🐾' : ''}`;
+
+    let reactie = '';
+    if (profiel.huisdierenMee) {
+      reactie = kiesVariatie([
+        `Wat gezellig, ${profiel.username}! Een roadtrip als ${typeGezelschap.toLowerCase()} mét trouwe viervoeter 🐾. Ik let straks extra op huisdiervriendelijke campings en wandelroutes. Wanneer willen jullie vertrekken?`,
+        `Super dat de huisdieren ook meegaan 🐾! Reizen met een camper of caravan is daar ideaal voor. Welke datums heb je in gedachten voor jullie ${typeGezelschap.toLowerCase()}?`,
+        `Genoteerd: ${profiel.aantalPersonen} personen en pootjes aan boord 🐾! Ik neem dat direct mee in mijn selectie. Wanneer staat het vertrek gepland?`,
+      ]);
+    } else if (typeGezelschap === 'Solo') {
+      reactie = kiesVariatie([
+        `Heerlijk solo op pad, ${profiel.username}! Alle vrijheid om te stoppen waar en wanneer jij wilt. Welke reisperiode heb je op het oog?`,
+        `Een solo-roadtrip is het ultieme avontuur, ${profiel.username}. Wanneer vertrek je en hoe lang mag de reis duren?`,
+      ]);
+    } else if (typeGezelschap === 'Gezin') {
+      reactie = kiesVariatie([
+        `Op gezinsavontuur met ${profiel.aantalPersonen} personen! Ik zorg voor een fijne balans tussen rijtijd en leuke stops voor iedereen. Welke datums gaan jullie weg?`,
+        `Wat een mooi vooruitzicht voor het gezin, ${profiel.username}! Wanneer beginnen jullie aan deze reis?`,
+      ]);
+    } else {
+      reactie = kiesVariatie([
+        `Top, ${profiel.username}! Met ${profiel.aantalPersonen} personen (${typeGezelschap.toLowerCase()}) op pad. Welke reisdatums heb je in gedachten?`,
+        `Klinkt als een geweldige samenstelling, ${profiel.username}! Wanneer willen jullie de trossen losgooien?`,
+        `Staat genoteerd! Een trip voor ${profiel.aantalPersonen} personen. Welke periode mag ik in de agenda zetten?`,
+      ]);
+    }
+
+    reageerLokaal(tekst, reactie, 'datums');
   };
 
   const handleBevestigDatums = () => {
@@ -147,31 +145,90 @@ export default function ChatWizard({
       alert('Selecteer zowel een geldige vertrekdatum als terugreisdatum.');
       return;
     }
-    const tekst = `Van ${profiel.startDatum} t/m ${profiel.eindDatum} (${profiel.totaalNachten} nachten)`;
-    vraagRexOmReactie(tekst, 'datums', 'bestemming_sfeer');
+    const nachten = profiel.totaalNachten;
+    const seizoen = bepaalSeizoen(profiel.startDatum);
+    const tekst = `Van ${profiel.startDatum} t/m ${profiel.eindDatum} (${nachten} nachten)`;
+
+    const duurOpmerking =
+      nachten <= 5
+        ? 'Een heerlijk compacte trip om er even helemaal uit te zijn!'
+        : nachten <= 12
+        ? 'Een ideale reisduur om echt tot rust te komen en veel te zien.'
+        : 'Wat een luxe om zoveel dagen de tijd te hebben voor een diepe verkenning!';
+
+    const reactie = kiesVariatie([
+      `${nachten} nachten ${seizoen}—${duurOpmerking} Waar gaat de reis naartoe en welke sfeer zoeken jullie?`,
+      `Dat belooft een prachtige tijd te worden ${seizoen}! ${duurOpmerking} Welke bestemming en reissferen staan bovenaan jullie lijstje?`,
+      `Genoteerd: ${nachten} nachten onderweg ${seizoen}. Vertel, waar zetten we koers naartoe en wat mag er niet ontbreken?`,
+    ]);
+
+    reageerLokaal(tekst, reactie, 'bestemming_sfeer');
   };
 
   const handleBevestigBestemming = () => {
     const vertrek = profiel.vertrekLocatie.trim() || 'Utrecht';
     const dest = profiel.bestemming.trim() || 'Italië';
     setProfiel((p: any) => ({ ...p, vertrekLocatie: vertrek, bestemming: dest }));
-    const tekst = `Vanuit ${vertrek} naar ${dest}. Sfeer: ${profiel.sfeer.join(', ') || 'Natuur & Rust'}. Wensen: ${profiel.specifiekeWensen || 'Geen'}`;
-    vraagRexOmReactie(tekst, 'bestemming_sfeer', 'tempo_budget');
+
+    const gekozenSferen = profiel.sfeer.length > 0 ? profiel.sfeer.join(', ') : 'Natuur & Cultuur';
+    const tekst = `Vanuit ${vertrek} naar ${dest}. Sfeer: ${gekozenSferen}.${profiel.specifiekeWensen ? ` Wensen: ${profiel.specifiekeWensen}` : ''}`;
+
+    const reactie = kiesVariatie([
+      `${dest} vanuit ${vertrek} is een schot in de roos voor liefhebbers van ${gekozenSferen.toLowerCase()}! Ik ga de mooiste highlights van ${dest} in de route verwerken. Hoeveel uur per dag willen jullie maximaal rijden?`,
+      `Wat een heerlijke bestemming, ${profiel.username}! Vanuit ${vertrek} richting ${dest} met focus op ${gekozenSferen.toLowerCase()}. Hoe ziet jullie ideale reistempo en budget eruit?`,
+      `Ik krijg direct zin om de kaart van ${dest} erbij te pakken! Ik combineer alle bekende highlights met jullie voorkeur voor ${gekozenSferen.toLowerCase()}. Wat is het maximale aantal rij-uren per dag?`,
+    ]);
+
+    reageerLokaal(tekst, reactie, 'tempo_budget');
   };
 
   const handleBevestigTempoBudget = () => {
-    const tekst = `Max ${profiel.maxRijUrenPerDag} uur rijden per dag, budgetniveau: ${profiel.budgetNiveau}`;
-    vraagRexOmReactie(tekst, 'tempo_budget', 'voertuig_keuze');
+    const tekst = `Max ${profiel.maxRijUrenPerDag} uur rijden per dag, niveau: ${profiel.budgetNiveau}`;
+    const uren = profiel.maxRijUrenPerDag;
+
+    const tempoReactie =
+      uren <= 3
+        ? 'Lekker rustig aan dus, met volop tijd om onderweg te genieten.'
+        : uren <= 5
+        ? 'Een mooi gebalanceerd reistempo waarmee we flinke afstanden kunnen overbruggen.'
+        : 'Lekker kilometers maken zodat jullie snel op de mooiste plekken zijn!';
+
+    const reactie = kiesVariatie([
+      `${tempoReactie} Ik stem de campings af op het niveau '${profiel.budgetNiveau}'. Waarmee gaan jullie deze roadtrip maken?`,
+      `Helder: maximaal ${uren} uur sturen per dag en comfortniveau '${profiel.budgetNiveau}'. Kies hieronder jullie gewenste vervoermiddel.`,
+      `Genoteerd, ${profiel.username}! ${tempoReactie} Hebben jullie een eigen voertuig of zoeken jullie een huurcamper of -caravan?`,
+    ]);
+
+    reageerLokaal(tekst, reactie, 'voertuig_keuze');
   };
 
   const handleKiesVoertuig = (optie: string, label: string) => {
     setProfiel((p: any) => ({ ...p, voertuigType: optie, gekozenHuurVoertuig: undefined }));
-    vraagRexOmReactie(label, 'voertuig_keuze', 'voertuig_details');
+    const isHuur = optie.startsWith('huur_');
+
+    const reactie = isHuur
+      ? kiesVariatie([
+          `Goede keuze! Ik heb direct de best passende huurvoertuigen uit onze vloot voor jullie klaargezet. Bekijk de foto's en kies jullie favoriet.`,
+          `Top! Ik heb onze actuele verhuurvloot gefilterd op jullie wensen. Klik gerust op 'Bekijk foto's & specs' om ze van binnen te bewonderen.`,
+        ])
+      : kiesVariatie([
+          `Heerlijk op pad met je eigen vertrouwde voertuig! Vul nog even de afmetingen in zodat ik geschikte wegen en campings selecteer.`,
+          `Niets fijner dan je eigen huis op wielen! Geef nog even de lengte en hoogte door, dan houd ik daar rekening mee in de route.`,
+        ]);
+
+    reageerLokaal(label, reactie, 'voertuig_details');
   };
 
   const handleBevestigVoertuigDetails = () => {
-    const voertuigNaam = profiel.gekozenHuurVoertuig?.title || 'Eigen voertuig';
-    vraagRexOmReactie(`Voertuig geselecteerd: ${voertuigNaam}`, 'voertuig_details', 'route_voorstellen');
+    const voertuigNaam = profiel.gekozenHuurVoertuig?.title || `Eigen voertuig (${profiel.lengteMeter}m)`;
+    const tekst = `Voertuig: ${voertuigNaam}`;
+
+    const reactie = kiesVariatie([
+      `Alles staat klaar, ${profiel.username}! Ik heb al jullie voorkeuren verzameld. Klik op de knop hieronder, dan duik ik in de route om een complete dagplanning vol highlights in ${displayBestemming} voor je te bouwen.`,
+      `Compleet plaatje! Van ${displayVertrek} naar ${displayBestemming} met ${voertuigNaam}. Start hieronder de AI-generatie voor jouw persoonlijke reisadvies en dag-tot-dag planning.`,
+    ]);
+
+    reageerLokaal(tekst, reactie, 'route_voorstellen');
   };
 
   const handleStartGeneratie = async () => {
@@ -207,15 +264,6 @@ export default function ChatWizard({
                   {gebezigdeTekst}
                   <span className="inline-block w-1.5 h-3.5 bg-[#0B7A7B] ml-1 animate-pulse"></span>
                 </p>
-              </div>
-            </div>
-          )}
-
-          {rexTypt && !gebezigdeTekst && (
-            <div className="flex items-start gap-3">
-              <div className="w-9 h-9 rounded-full bg-[#0B7A7B] text-white flex items-center justify-center text-sm shrink-0 shadow-sm">🤖</div>
-              <div className="max-w-[82%] bg-[#F4F6F7] text-[#0B2735] rounded-3xl rounded-tl-md px-4 py-3 text-xs sm:text-sm leading-relaxed">
-                <p className="animate-pulse">ReX typt een persoonlijk bericht...</p>
               </div>
             </div>
           )}
@@ -430,10 +478,10 @@ export default function ChatWizard({
             {stap === 'route_voorstellen' && (
               <div className="space-y-4">
                 <h3 className="font-extrabold text-base text-[#0B2735] flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-[#0B7A7B]" /> Klaar om jouw complete reis te genereren
+                  <Sparkles className="w-5 h-5 text-[#0B7A7B]" /> Klaar voor jouw complete AI-reisplanning
                 </h3>
                 <p className="text-xs text-gray-600">
-                  ReX zoekt nu live alle top-highlights en geverifieerde ACSI-campings voor jouw {profiel.totaalNachten}-daagse roadtrip van {displayVertrek} naar <strong>{displayBestemming}</strong>.
+                  ReX combineert nu al je keuzes in één keer tot een persoonlijk reisadvies en een complete dag-tot-dag planning van {displayVertrek} naar <strong>{displayBestemming}</strong> ({profiel.totaalNachten} dagen).
                 </p>
                 <button
                   onClick={handleStartGeneratie}
@@ -443,10 +491,10 @@ export default function ChatWizard({
                   {isPlanningGenereren ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>ReX stelt jouw complete planning samen (even geduld)...</span>
+                      <span>ReX schrijft jouw persoonlijke advies &amp; dagplanning...</span>
                     </>
                   ) : (
-                    <span>Start complete AI-generatie &rarr;</span>
+                    <span>Genereer complete AI-reisplanning &rarr;</span>
                   )}
                 </button>
               </div>
