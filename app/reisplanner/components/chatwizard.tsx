@@ -38,7 +38,6 @@ export default function ChatWizard({
   const [gebezigdeTekst, setGebezigdeTekst] = useState('');
   const [isPlanningGenereren, setIsPlanningGenereren] = useState(false);
 
-  // Haal de echte naam op als deze bestaat en niet 'Reiziger' is
   const gebruikersNaam = profiel.username && profiel.username.trim() !== '' && profiel.username !== 'Reiziger' ? profiel.username : '';
 
   useEffect(() => {
@@ -350,10 +349,10 @@ export default function ChatWizard({
               </div>
             )}
           </div>
-        </div>
+        )}
       </div>
 
-      {/* RECHTERKOLOM: VOLLEDIG REISDOSSIER MET WIJZIG-KNOPPEN */}
+      {/* RECHTERKOLOM: REISDOSSIER */}
       <div className="lg:col-span-5 space-y-5 sticky top-24">
         <div className="bg-white rounded-3xl border border-gray-200 shadow-lg p-6 space-y-5">
           <div className="flex items-center justify-between border-b border-gray-100 pb-3">
