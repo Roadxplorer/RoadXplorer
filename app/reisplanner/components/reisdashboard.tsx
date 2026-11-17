@@ -45,6 +45,7 @@ interface ReisDashboardProps {
   verwijderDag?: (idx: number) => void;
   setActieveDagDetail?: (dag: any) => void;
   genereerVolledigeDagPlanning?: () => Promise<void>;
+  onUpdateDag?: (bijgewerkteDag: any) => void; // Toegevoegd om TypeScript-fout op te lossen
 }
 
 // Reële fallback etappes
@@ -179,6 +180,7 @@ export default function ReisDashboard({
   verwijderDag,
   setActieveDagDetail,
   genereerVolledigeDagPlanning,
+  onUpdateDag,
 }: ReisDashboardProps) {
   const [actieveDagIndex, setActieveDagIndex] = useState(2); // Standaard Dag 3 geselecteerd
   const [showChecklistModal, setShowChecklistModal] = useState(false);
@@ -827,6 +829,7 @@ export default function ReisDashboard({
           dag={geselecteerdeDagVoorModal}
           isOpen={!!geselecteerdeDagVoorModal}
           onClose={() => setGeselecteerdeDagVoorModal(null)}
+          onUpdateDag={onUpdateDag}
         />
       )}
 
