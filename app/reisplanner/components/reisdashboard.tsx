@@ -46,6 +46,7 @@ interface ReisDashboardProps {
   setActieveDagDetail?: (dag: any) => void;
   genereerVolledigeDagPlanning?: () => Promise<void>;
   onUpdateDag?: (bijgewerkteDag: any) => void; // Toegevoegd om TypeScript-fout op te lossen
+  onOpenAuth?: () => void;
 }
 
 // Reële fallback etappes
