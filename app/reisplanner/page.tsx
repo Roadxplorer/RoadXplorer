@@ -34,6 +34,7 @@ interface ChatBericht {
 interface ReisProfiel {
   username: string;
   gezelschap: string;
+  voorWie?: string;
   aantalPersonen: number;
   aantalKinderen: number;
   huisdierenMee: boolean;

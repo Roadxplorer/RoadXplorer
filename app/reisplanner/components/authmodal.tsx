@@ -85,17 +85,17 @@ export default function AuthModal({
           </div>
         ) : (
           <div className="space-y-4">
-            <span className="inline-block bg-[#0B7A7B]/10 text-[#0B7A7B] text-xs font-extrabold uppercase tracking-wider px-3.5 py-1 rounded-full">
-              Ingelogd als {profiel.username}
-            </span>
-            <div className="space-y-1">
-              <h2 className="text-2xl md:text-3xl font-extrabold text-[#0B2735]">
-                Beste {profiel.username}, ik ben ReX!
-              </h2>
-              <p className="text-xs text-gray-600 leading-relaxed">
-                Ik ben de AI-reisplanner van <strong className="text-[#0B2735]">RoadXplorer</strong>. Samen stellen we jouw unieke roadtrip samen.
-              </p>
-            </div>
+<span className="inline-block bg-[#0B7A7B]/10 text-[#0B7A7B] text-xs font-extrabold uppercase tracking-wider px-3.5 py-1 rounded-full">
+                Ingelogd als {profiel.username}
+              </span>
+              <div className="space-y-1">
+                <h2 className="text-2xl md:text-3xl font-extrabold text-[#0B2735]">
+                  Beste {profiel.username}, ik ben ReX!
+                </h2>
+                <p className="text-xs text-gray-600 leading-relaxed">
+                  Ik ben de AI-reisplanner van <strong className="text-[#0B2735]">RoadXplorer</strong>. Samen stellen we jouw unieke roadtrip samen — of je nu voor jezelf reist of een persoonlijk cadeau voor een dierbare in petto hebt.
+                </p>
+              </div>
             <button
               onClick={startGesprek}
               className="w-full py-3.5 px-6 rounded-2xl bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-extrabold text-sm shadow-md transition flex items-center justify-center space-x-2"

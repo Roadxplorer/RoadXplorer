@@ -60,6 +60,13 @@ const SFEER_OPTIES = [
   { id: 'Avontuur & Hikes', label: 'Avontuur & Hikes', icoon: Zap, desc: 'Bergpassen, uitdagende wandelingen en outdoor' },
 ];
 
+const GEZELSCHAP_OPTIES = [
+  { id: 'Solo', label: 'Solo', desc: 'Alleen op reis' },
+  { id: 'Stel', label: 'Stel', desc: 'Twee samen' },
+  { id: 'Gezin', label: 'Gezin', desc: 'Met kinderen' },
+  { id: 'Persoonlijk', label: 'Persoonlijk', desc: 'Voor iemand else' },
+];
+
 export default function ChatWizard({
   berichten,
   setBerichten,
@@ -81,14 +88,16 @@ export default function ChatWizard({
 
   const gebruikersNaam = profiel.username && profiel.username.trim() !== '' && profiel.username !== 'Reiziger' ? profiel.username : '';
 
+  const reisVoorNaam = profiel.voorWie && profiel.voorWie.trim() !== '' ? profiel.voorWie.trim() : gebruikersNaam;
+
   useEffect(() => {
     chatEindeRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [berichten, gebezigdeTekst, stap]);
 
   useEffect(() => {
     if (stap === 'gezelschap' && berichten.length === 0 && !rexTypt) {
-      const greeting = gebruikersNaam ? `Welkom ${gebruikersNaam}!` : 'Welkom!';
-      startTypeAnimatie(`${greeting} Ik ben ReX, jouw exclusieve AI-roadtrip-architect. Met wie ga je binnenkort op avontuur?`);
+      const greeting = reisVoorNaam ? `Beste ${reisVoorNaam}!` : 'Welkom!';
+      startTypeAnimatie(`${greeting} Ik ben ReX, jouw persoonlijke AI-roadtrip-architect. Met wie ga je binnenkort op avontuur?`);
     }
   }, [stap]);
 
@@ -246,13 +255,14 @@ export default function ChatWizard({
       <div className="lg:col-span-7 space-y-5 print:hidden">
         
         {/* CHAT BERICHTEN VENSTER */}
-        <div className="bg-white rounded-3xl border border-gray-200 shadow-xs p-5 sm:p-6 space-y-4 max-h-[440px] overflow-y-auto">
+        <div className="relative bg-white/80 backdrop-blur-xl rounded-3xl border border-white/60 shadow-[0_8px_40px_-12px_rgba(11,122,123,0.25)] p-5 sm:p-6 space-y-4 max-h-[440px] overflow-y-auto">
+          <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-white/40 via-transparent to-transparent pointer-events-none" />
           {berichten.map((msg: any) => (
             <div key={msg.id} className={`flex items-start gap-3 ${msg.afzender === 'gebruiker' ? 'flex-row-reverse' : ''}`}>
-              <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold shrink-0 shadow-xs ${msg.afzender === 'rex' ? 'bg-[#0B7A7B] text-white' : 'bg-[#D6A23A] text-[#0B2735]'}`}>
+              <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold shrink-0 shadow-lg ${msg.afzender === 'rex' ? 'bg-gradient-to-br from-[#0B7A7B] to-[#054849] text-white' : 'bg-gradient-to-br from-[#D6A23A] to-[#B8892F] text-[#0B2735]'}`}>
                 {msg.afzender === 'rex' ? '🤖' : (gebruikersNaam ? gebruikersNaam.charAt(0).toUpperCase() : 'U')}
               </div>
-              <div className={`max-w-[85%] rounded-3xl px-4 py-3 text-xs sm:text-sm leading-relaxed shadow-2xs ${msg.afzender === 'rex' ? 'bg-[#EEF5F7] text-[#0B2735] rounded-tl-sm border border-[#D5E6EB]' : 'bg-[#0B2735] text-white rounded-tr-sm'}`}>
+              <div className={`max-w-[85%] rounded-3xl px-4 py-3 text-xs sm:text-sm leading-relaxed shadow-lg ${msg.afzender === 'rex' ? 'bg-white/90 backdrop-blur-sm text-[#0B2735] rounded-tl-sm border border-white/80' : 'bg-gradient-to-br from-[#0B2735] to-[#071F29] text-white rounded-tr-sm'}`}>
                 <p>{msg.tekst}</p>
               </div>
             </div>
@@ -260,9 +270,9 @@ export default function ChatWizard({
 
           {rexTypt && gebezigdeTekst && (
             <div className="flex items-start gap-3">
-              <div className="w-9 h-9 rounded-full bg-[#0B7A7B] text-white flex items-center justify-center text-sm shrink-0 shadow-xs">🤖</div>
-              <div className="max-w-[85%] bg-[#EEF5F7] text-[#0B2735] rounded-3xl rounded-tl-sm px-4 py-3 text-xs sm:text-sm border border-[#D5E6EB]">
-                <p>{gebezigdeTekst}<span className="inline-block w-1.5 h-3.5 bg-[#0B7A7B] ml-1 animate-pulse"></span></p>
+              <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#0B7A7B] to-[#054849] text-white flex items-center justify-center text-sm shrink-0 shadow-lg">🤖</div>
+              <div className="max-w-[85%] bg-white/90 backdrop-blur-sm text-[#0B2735] rounded-3xl rounded-tl-sm px-4 py-3 text-xs sm:text-sm border border-white/80">
+                <p>{gebezigdeTekst}<span className="inline-block w-1.5 h-3.5 bg-gradient-to-b from-[#0B7A7B] to-[#054849] ml-1 animate-pulse"></span></p>
               </div>
             </div>
           )}
@@ -284,17 +294,31 @@ export default function ChatWizard({
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                  {['Solo', 'Stel', 'Gezin', 'Vriendengroep'].map((optie) => (
+                  {GEZELSCHAP_OPTIES.map((optie) => (
                     <button 
-                      key={optie} 
+                      key={optie.id} 
                       type="button" 
-                      onClick={() => setProfiel((p: any) => ({ ...p, gezelschap: optie }))} 
-                      className={`p-3 rounded-2xl border text-xs font-bold transition text-left cursor-pointer ${profiel.gezelschap === optie ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-xs' : 'bg-[#F4F6F7] text-[#0B2735] hover:border-[#0B7A7B]'}`}
+                      onClick={() => setProfiel((p: any) => ({ ...p, gezelschap: optie.id }))} 
+                      className={`p-3 rounded-2xl border text-xs font-bold transition text-left cursor-pointer ${profiel.gezelschap === optie.id ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-xs' : 'bg-[#F4F6F7] text-[#0B2735] hover:border-[#0B7A7B]'}`}
                     >
-                      {optie}
+                      {optie.label}
                     </button>
                   ))}
                 </div>
+
+                {/* Persoonlijk: field for who the trip is for */}
+                {profiel.gezelschap === 'Persoonlijk' && (
+                  <div className="bg-[#F4F6F7] p-3.5 rounded-2xl border border-gray-200">
+                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Voor wie is deze reis?</label>
+                    <input 
+                      type="text" 
+                      value={profiel.voorWie || ''} 
+                      onChange={(e) => setProfiel((p: any) => ({ ...p, voorWie: e.target.value }))} 
+                      placeholder="Bijv. Mijn partner, ouders, collega..." 
+                      className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735] outline-none" 
+                    />
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                   <div className="bg-[#F4F6F7] p-3.5 rounded-2xl border border-gray-200">
@@ -805,6 +829,7 @@ export default function ChatWizard({
                 <span className="text-[9px] font-bold text-gray-400 uppercase block">Gezelschap</span>
                 <span className="font-extrabold text-[#0B2735] text-xs">
                   {profiel.gezelschap || 'Stel'} ({profiel.aantalPersonen || 2} volw. {profiel.aantalKinderen ? `+ ${profiel.aantalKinderen} kind.` : ''}) {profiel.huisdierenMee ? '🐾' : ''}
+                  {profiel.gezelschap === 'Persoonlijk' && profiel.voorWie ? ` • Voor: ${profiel.voorWie}` : ''}
                 </span>
               </div>
               <button onClick={() => setStap('gezelschap')} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0">Wijzig</button>
