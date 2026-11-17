@@ -21,6 +21,7 @@ interface InteractieveKaartProps {
    * Laat de parent (bv. de plek waar DagDetailModal z'n data vandaan haalt) de dagplanning bijwerken.
    */
   onAddHighlight?: (dagIndex: number, highlight: any) => void;
+  variant?: 'standalone' | 'dashboard';
 }
 
 type StopKind = 'start' | 'camping' | 'dag' | 'dest';
@@ -131,6 +132,7 @@ export default function InteractieveKaart({
   dagLijst,
   bezienswaardigheden,
   onAddHighlight,
+  variant = 'standalone',
 }: InteractieveKaartProps) {
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
@@ -442,26 +444,31 @@ export default function InteractieveKaart({
       const icon = isPlanned ? circle('#059669', '✓', 26) : circle('#D6A23A', '★', 26);
 
       const el = document.createElement('div');
-      el.style.minWidth = '210px';
+      el.style.minWidth = '220px';
+      el.style.maxWidth = '260px';
       const options = dayLabels
         .map(
           (l, i) =>
             `<option value="${i}" ${i === (plannedDay ?? 0) ? 'selected' : ''}>${esc(l)}</option>`
         )
         .join('');
+      const highlightImg = h.raw?.foto || 'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=400&q=80';
       el.innerHTML = `
-        <div style="font-weight:800;font-size:13px">${esc(h.naam)}</div>
-        ${h.beschrijving ? `<div style="margin-top:4px;font-size:12px;color:#444">${esc(h.beschrijving)}</div>` : ''}
-        ${
-          isPlanned
-            ? `<div style="margin-top:8px;font-size:12px;color:#047857;font-weight:700">✓ In planning: ${esc(
-                dayLabels[plannedDay] ?? ''
-              )}</div>`
-            : ''
-        }
-        <div style="margin-top:8px;display:flex;gap:6px;align-items:center">
-          <select data-role="day" style="flex:1;font-size:12px;padding:4px;border:1px solid #ccc;border-radius:6px">${options}</select>
-          <button data-role="add" style="background:#0B7A7B;color:#fff;font-weight:700;font-size:12px;padding:5px 10px;border-radius:6px;border:none;cursor:pointer">Toevoegen</button>
+        <div style="font-family: inherit; font-size:12px;">
+          <img src="${highlightImg}" style="width:100%;height:95px;object-fit:cover;border-radius:12px;margin-bottom:8px;box-shadow:0 1px 3px rgba(0,0,0,0.1);" alt="${esc(h.naam)}" />
+          <div style="font-weight:800;font-size:13px;color:#0B2735;margin-bottom:2px">${esc(h.naam)}</div>
+          <div style="font-size:11px;color:#6b7280;margin-bottom:6px">${esc(h.beschrijving || 'Bezienswaardigheid')}</div>
+          ${
+            isPlanned
+              ? `<div style="margin-bottom:8px;font-size:11px;color:#059669;font-weight:700">✓ In planning: ${esc(
+                  dayLabels[plannedDay] ?? ''
+                )}</div>`
+              : ''
+          }
+          <div style="display:flex;gap:6px;align-items:center;margin-top:6px;">
+            <select data-role="day" style="flex:1;font-size:11px;padding:5px 6px;border:1px solid #d1d5db;border-radius:8px;background:#fff">${options}</select>
+            <button data-role="add" style="background:#0B7A7B;color:#fff;font-weight:800;font-size:11px;padding:6px 10px;border-radius:8px;border:none;cursor:pointer;white-space:nowrap;">+ Voeg toe</button>
+          </div>
         </div>`;
       const btn = el.querySelector('[data-role="add"]') as HTMLButtonElement;
       const sel = el.querySelector('[data-role="day"]') as HTMLSelectElement;
@@ -509,6 +516,121 @@ export default function InteractieveKaart({
   const dagStops = stopsResolved.filter((s) => s.kind === 'dag');
 
   /* ---------- Render ---------- */
+  if (variant === 'dashboard') {
+    return (
+      <div className="relative w-full h-[540px] rounded-3xl overflow-hidden border border-gray-200 shadow-sm bg-[#E5E9EC]">
+        <div ref={mapRef} className="w-full h-full z-0" />
+
+        {/* Top Left: Segmented control + Layer Pill Box */}
+        <div className="absolute top-3 left-3 z-[400] flex flex-col gap-2 pointer-events-auto">
+          <div className="flex items-center bg-white/95 backdrop-blur-md p-1 rounded-xl shadow-md border border-gray-200 text-xs font-bold text-gray-700">
+            {(['kaart', 'satellite', '3d'] as const).map((stijl) => (
+              <button
+                key={stijl}
+                type="button"
+                onClick={() => setKaartStijl(stijl)}
+                className={`px-3 py-1 rounded-lg transition text-xs font-bold ${
+                  kaartStijl === stijl ? 'bg-[#0B7A7B] text-white shadow-xs' : 'text-gray-600 hover:text-black hover:bg-gray-100'
+                }`}
+              >
+                {stijl === 'kaart' ? 'Kaart' : stijl === 'satellite' ? 'Satelliet' : '3D'}
+              </button>
+            ))}
+          </div>
+
+          {/* Floating Layer Toggle Box */}
+          <div className="bg-white/95 backdrop-blur-md p-2 rounded-2xl shadow-lg border border-gray-200 text-[11px] font-bold text-[#0B2735] flex flex-col gap-1 w-fit min-w-[125px]">
+            <div className="flex items-center gap-1.5 px-1 py-0.5 text-blue-600 font-extrabold">
+              <span className="w-2.5 h-0.5 bg-blue-600 rounded-full inline-block"></span>
+              <span>Route</span>
+            </div>
+            <div className="flex items-center gap-1.5 px-1 py-0.5 text-gray-700 font-medium">
+              <span>⛺</span> <span>Overnachting</span>
+            </div>
+            <div className="flex items-center gap-1.5 px-1 py-0.5 text-emerald-700 font-medium">
+              <span>🌲</span> <span>Camping</span>
+            </div>
+            <div className="flex items-center gap-1.5 px-1 py-0.5 text-amber-600 font-medium">
+              <span>⭐</span> <span>Highlight</span>
+            </div>
+            <div className="flex items-center gap-1.5 px-1 py-0.5 text-sky-600 font-medium">
+              <span>⛴</span> <span>Ferry</span>
+            </div>
+            <div className="flex items-center gap-1.5 px-1 py-0.5 text-red-600 font-medium">
+              <span>⛽</span> <span>Tankstation</span>
+            </div>
+            <div className="flex items-center gap-1.5 px-1 py-0.5 text-purple-600 font-medium">
+              <span>🛒</span> <span>Supermarkt</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Top Right: Zoom controls and Fullscreen */}
+        <div className="absolute top-3 right-3 z-[400] flex flex-col items-center gap-2 pointer-events-auto">
+          <div className="bg-white/95 backdrop-blur-md rounded-xl shadow-md border border-gray-200 flex flex-col overflow-hidden text-sm font-bold text-gray-700">
+            <button 
+              type="button"
+              onClick={() => mapInstanceRef.current?.zoomIn()} 
+              className="w-8 h-8 flex items-center justify-center hover:bg-gray-100 transition border-b border-gray-150"
+              title="Inzoomen"
+            >
+              +
+            </button>
+            <button 
+              type="button"
+              onClick={() => mapInstanceRef.current?.zoomOut()} 
+              className="w-8 h-8 flex items-center justify-center hover:bg-gray-100 transition"
+              title="Uitzoomen"
+            >
+              -
+            </button>
+          </div>
+          <button 
+            type="button"
+            onClick={() => {
+              if (!document.fullscreenElement) {
+                mapRef.current?.parentElement?.requestFullscreen();
+              } else {
+                document.exitFullscreen();
+              }
+            }}
+            className="w-8 h-8 bg-white/95 backdrop-blur-md rounded-xl shadow-md border border-gray-200 flex items-center justify-center text-xs text-gray-700 hover:bg-gray-100 transition"
+            title="Volledig scherm"
+          >
+            ⛶
+          </button>
+        </div>
+
+        {/* Toast notification */}
+        {toast && (
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[500] bg-emerald-600 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-xl flex items-center gap-2">
+            <Check className="w-4 h-4" /> {toast}
+          </div>
+        )}
+
+        {/* Bottom Bar: Scale / Tag Pills on left, Open in Google Maps on right */}
+        <div className="absolute bottom-3 left-3 z-[400] flex items-center gap-2 bg-white/90 backdrop-blur-md px-3 py-1.5 rounded-xl shadow-md border border-gray-200 text-[10px] font-bold text-gray-700 pointer-events-auto">
+          <span className="text-gray-400 border-r border-gray-300 pr-2">50 km</span>
+          <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-blue-500"></span> Reis</span>
+          <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-emerald-500"></span> Noorwegen</span>
+          <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-amber-500"></span> Campings</span>
+          <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-teal-500"></span> Punten</span>
+        </div>
+
+        <div className="absolute bottom-3 right-3 z-[400] pointer-events-auto">
+          <button
+            type="button"
+            onClick={openGoogleMapsDirections}
+            className="bg-[#0E2931] hover:bg-[#0B7A7B] text-white font-extrabold px-3.5 py-2 rounded-xl text-xs shadow-xl flex items-center gap-2 transition border border-white/20"
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+            <span>Open in Google Maps</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="bg-[#0B2735] rounded-3xl border border-[#0B7A7B]/40 shadow-2xl p-5 text-white space-y-4 relative overflow-hidden">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-white/10 pb-4">

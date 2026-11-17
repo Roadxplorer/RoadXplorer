@@ -378,15 +378,7 @@ export default function ReisplannerPage() {
       </div>
 
       {stap === 'overzicht_afronding' ? (
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 mt-8 space-y-8">
-          {/* De nieuwe Interactieve Kaart direct boven of in het dashboard */}
-          <InteractieveKaart
-            vertrek={displayVertrek}
-            bestemming={displayBestemming}
-            dagLijst={profiel.dagPlanningsLijst}
-            bezienswaardigheden={profiel.interessanteBezienswaardighedenKaart}
-          />
-
+        <div className="max-w-[1600px] mx-auto px-3 sm:px-6 mt-6 pb-12">
           <ReisDashboard
             profiel={profiel}
             setProfiel={setProfiel}
