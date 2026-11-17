@@ -238,19 +238,78 @@ export default function ReisplannerPage() {
   const intelligenteVoertuigen = useMemo(() => {
     const gewenstType = profiel.voertuigType === 'huur_caravan' ? 'caravan' : 'camper';
     const totaalReizigers = (Number(profiel.aantalPersonen) || 2) + (Number(profiel.aantalKinderen) || 0);
+    const sfeerLijst = Array.isArray(profiel.sfeer) ? profiel.sfeer : [];
+    const isSteden = sfeerLijst.some((s: string) => s.toLowerCase().includes('stad') || s.toLowerCase().includes('cultuur'));
+    const isNatuur = sfeerLijst.some((s: string) => s.toLowerCase().includes('natuur') || s.toLowerCase().includes('off-grid') || s.toLowerCase().includes('avontuur') || s.toLowerCase().includes('hike'));
 
     return dbVoertuigen
       .filter((v) => v.type === gewenstType)
       .map((v) => {
-        const isGeschikt = v.personen >= totaalReizigers;
+        let score = 82;
+        const redenen: string[] = [];
+
+        // 1. Gezelschap & slaapplaatsen
+        if (v.personen < totaalReizigers) {
+          score -= 35;
+          redenen.push(`⚠️ Slechts ${v.personen} slaapplaatsen (${totaalReizigers} reizigers)`);
+        } else if (v.personen === totaalReizigers || v.personen === totaalReizigers + 1) {
+          score += 8;
+          redenen.push(`✓ Optimale capaciteit voor ${totaalReizigers} personen`);
+        } else {
+          score += 4;
+        }
+
+        // 2. Steden vs Voertuiglengte
+        const lengte = Number(v.lengte) || 6.0;
+        if (isSteden) {
+          if (lengte <= 6.0) {
+            score += 12;
+            redenen.push(`✓ Compacte lengte (${lengte}m): uiterst wendbaar in historische steden en milieuzones`);
+          } else if (lengte >= 6.8) {
+            score -= 22;
+            redenen.push(`⚠️ Grote camper (${lengte}m): lastiger parkeren en manoeuvreren in stadscentra`);
+          }
+        }
+
+        // 3. Natuur & Off-grid vs Zonnepanelen
+        if (isNatuur) {
+          if (v.offgrid || v.zonnepaneel) {
+            score += 12;
+            redenen.push(`✓ Voorzien van zonnepaneel & off-grid stroom: ideaal voor vrije natuurcampings`);
+          } else {
+            score -= 10;
+            redenen.push(`○ Geen zonnepaneel: afhankelijk van 230V stroomaansluiting op campings`);
+          }
+        }
+
+        // 4. Budget match
+        const prijs = Number(v.prijs) || 100;
+        if (profiel.budgetNiveau === 'Budget') {
+          if (prijs <= 95) {
+            score += 6;
+            redenen.push(`✓ Voordelig dagtarief (€${prijs}/dag)`);
+          } else if (prijs > 140) {
+            score -= 10;
+          }
+        } else if (profiel.budgetNiveau === 'Luxe') {
+          if (prijs >= 130) {
+            score += 6;
+            redenen.push(`✓ Hoogwaardige luxe uitvoering`);
+          }
+        }
+
+        // Begrenzen tussen 35% en 99%
+        const finalScore = Math.max(35, Math.min(99, score));
+
         return {
           ...v,
-          matchPct: isGeschikt ? 98 : 75,
-          aiReden: isGeschikt ? 'Optimale match met jullie reiswensen.' : 'Let op: minder zit/slaapplaatsen dan het aantal reizigers.',
+          matchPct: finalScore,
+          aiReden: redenen[0] || (v.personen >= totaalReizigers ? 'Goede allround match voor jullie reis.' : 'Minder zit/slaapplaatsen dan reizigers.'),
+          alleRedenen: redenen,
         };
       })
       .sort((a, b) => b.matchPct - a.matchPct);
-  }, [dbVoertuigen, profiel.voertuigType, profiel.aantalPersonen, profiel.aantalKinderen]);
+  }, [dbVoertuigen, profiel.voertuigType, profiel.aantalPersonen, profiel.aantalKinderen, profiel.sfeer, profiel.budgetNiveau]);
 
   const genereerVolledigeDagPlanning = async () => {
     try {

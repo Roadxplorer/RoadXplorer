@@ -3,10 +3,12 @@ import { NextResponse } from 'next/server';
 export const maxDuration = 300;
 
 async function vraagGeminiMetFallback(apiKey: string, payload: any) {
+  // Meest actuele en betrouwbare Gemini modellen met automatische fallback
   const modellen = [
+    'gemini-2.5-flash',
+    'gemini-1.5-flash',
+    'gemini-2.0-flash',
     'gemini-3.5-flash-lite',
-    'gemini-3.8-flash',
-    'gemini-3.5-flash',
   ];
 
   let laatsteFout = 'Onbekende fout bij Gemini API';
@@ -66,75 +68,102 @@ export async function POST(request: Request) {
     const { actie, profiel } = body;
 
     if (actie === 'genereer_plan') {
-      const aantalDagen = Number(profiel.totaalNachten) || 7;
-      const routeStijl = profiel.gekozenRouteOptie || 'Optie 2: De Natuur & Scenic Route';
+      const aantalDagen = Number(profiel?.totaalNachten) || 7;
+      const routeStijl = profiel?.gekozenRouteOptie || 'De Natuur & Scenic Route';
       
-      const voertuigType = profiel.voertuigType || 'Camper';
-      const huurTitel = profiel.gekozenHuurVoertuig?.title || '';
-      const voertuigLengte = profiel.gekozenHuurVoertuig?.lengte || profiel.lengteMeter || 6.0;
-      const voertuigHoogte = profiel.hoogteMeter || 2.8;
-      const isCaravan = voertuigType.includes('caravan');
-      const totaalReizigers = (Number(profiel.aantalPersonen) || 2) + (Number(profiel.aantalKinderen) || 0);
+      const vertrek = profiel?.vertrekLocatie || 'Nederland (Utrecht)';
+      const bestemming = profiel?.bestemming || 'Noorwegen';
+      const landen = Array.isArray(profiel?.multiCountryLijst) && profiel.multiCountryLijst.length > 0
+        ? profiel.multiCountryLijst.join(', ')
+        : bestemming;
+      const isMultiCountry = (profiel?.multiCountryLijst?.length > 1) || landen.includes(',') || landen.includes('&');
 
-      const maxRijHeen = profiel.maxRijUrenHeenreis || 6;
-      const maxRijLokaal = profiel.maxRijUrenOpBestemming || 2;
+      const sfeer = Array.isArray(profiel?.sfeer) ? profiel.sfeer.join(', ') : (profiel?.sfeer || 'Natuur & Vrijheid');
+      const isSteden = sfeer.toLowerCase().includes('stad') || sfeer.toLowerCase().includes('cultuur');
+      const isNatuur = sfeer.toLowerCase().includes('natuur') || sfeer.toLowerCase().includes('off-grid') || sfeer.toLowerCase().includes('hike');
+
+      const voertuigType = profiel?.voertuigType || 'Camper';
+      const huurTitel = profiel?.gekozenHuurVoertuig?.title || '';
+      const voertuigLengte = profiel?.gekozenHuurVoertuig?.lengte || profiel?.lengteMeter || 6.0;
+      const voertuigHoogte = profiel?.hoogteMeter || 2.8;
+      const isCaravan = voertuigType.includes('caravan');
+      const totaalReizigers = (Number(profiel?.aantalPersonen) || 2) + (Number(profiel?.aantalKinderen) || 0);
+
+      const maxRijHeen = profiel?.maxRijUrenHeenreis || 6;
+      const maxRijLokaal = profiel?.maxRijUrenOpBestemming || 2.5;
 
       const voertuigBeschrijving = huurTitel 
-        ? `${huurTitel} (Huurvoertuig, lengte ca. ${voertuigLengte}m, geschikt voor ${totaalReizigers} personen)`
-        : `${voertuigType === 'eigen_caravan' ? 'Eigen caravan achter de auto' : 'Eigen camper'} (Lengte: ${voertuigLengte}m, Hoogte: ${voertuigHoogte}m, ${totaalReizigers} pers.)`;
+        ? `${huurTitel} (Lengte ca. ${voertuigLengte}m, geschikt voor ${totaalReizigers} personen)`
+        : `${isCaravan ? 'Caravan achter auto' : 'Camper'} (Lengte: ${voertuigLengte}m, Hoogte: ${voertuigHoogte}m, ${totaalReizigers} pers.)`;
 
-      const prompt = `Je bent ReX, de exclusieve AI-roadtrip-expert van RoadXplorer. 
-Genereer een ultra-gedetailleerde, high-end dag-tot-dag reisplanning van exact ${aantalDagen} dagen van ${profiel.vertrekLocatie || 'Nederland'} naar ${profiel.bestemming} voor ${profiel.username}.
+      const prompt = `Je bent ReX, de exclusieve AI-roadtrip-expert en gecertificeerd route-architect van RoadXplorer.
+Genereer een ultra-realistische, high-end dag-tot-dag camper reisplanning van exact ${aantalDagen} dagen van ${vertrek} naar ${landen} voor ${profiel.username || 'de reiziger'}.
 
-GEKOZEN ROUTESTIJL: ${routeStijl}. Pas de route, wandelduur, intensiteit en landschappen hier strikt op aan!
+BELANGRIJK: NIETS VERZINNEN. ALLE PLAATSNAMEN, WEGEN, BEZIENSWAARDIGHEDEN, WANDELROUTES EN ACSI-CAMPINGS MOETEN ECHT BESTAAN IN DE WERKELIJKHEID MET REËLE AFSTANDEN EN COÖRDINATEN!
 
-REISGEGEVENS & VOERTUIG:
-- Naam: ${profiel.username}
-- Gezelschap: ${profiel.gezelschap || 'Stel'} (${totaalReizigers} personen ${profiel.aantalKinderen ? `inclusief ${profiel.aantalKinderen} kinderen` : ''})
-- Huisdieren mee: ${profiel.huisdierenMee ? 'Ja (huisdiervriendelijke campings)' : 'Nee'}
-- Reistempo Heenreis naar ${profiel.bestemming}: Maximaal ${maxRijHeen} uur rijden per dag (om comfortabel door te rijden over de hoofdwegen vanuit ${profiel.vertrekLocatie || 'Nederland'}).
-- Reistempo eenmaal op bestemming: Maximaal ${maxRijLokaal} uur rijden per dag (rustige etappes, kortere afstanden en lokale uitstapjes).
-- Vervoermiddel & Afmetingen: ${voertuigBeschrijving}
+${isMultiCountry ? `MULTI-COUNTRY ROUTE INSTRUCTIE:
+De reiziger bezoekt meerdere landen: ${landen}.
+Stippel een aaneengesloten, logische camperroute uit die deze landen soepel met elkaar verbindt. Houd rekening met reële grensovergangen, tolwegen/vignetten (zoals in Oostenrijk/Zwitserland) en zorg dat de ${aantalDagen} dagen evenwichtig verdeeld worden over de etappes in deze landen.` : `BESTEMMING: ${bestemming}`}
 
-STRIKTE ROUTE- EN VEILIGHEIDSEISEN VOOR HET VOERTUIG:
-1. Houd rekening met de afmetingen (${voertuigLengte}m lang, ${voertuigHoogte}m hoog). Vermijd in de routebeschrijving extreem smalle bergpassen, lage tunneltjes of onverharde paden waar ${isCaravan ? 'een caravancombinatie' : 'deze camper'} vast kan komen te zitten.
-2. Selecteer veilige hoofdwegen, brede panoramaroutes en geschikte doorgaande wegen die naadloos aansluiten bij ${routeStijl}.
-3. Voeg ACSI-geverifieerde campings toe die goed bereikbaar zijn met ${isCaravan ? 'een caravan' : 'deze camper'}.
+GEKOZEN ROUTESTIJL & SFEER:
+- Stijl: ${routeStijl}
+- Sfeervoorkeuren: ${sfeer}
+${isSteden ? '- De reiziger heeft voorkeur voor steden/cultuur: kies overnachtingen en camperparkings die goed bereikbaar zijn voor stadsbezoeken, met P+R of openbaar vervoer naar het centrum.' : ''}
+${isNatuur ? '- De reiziger houdt van natuur en off-grid: kies campings aan meren, rivieren, bergen en panoramische natuurparken.' : ''}
 
-Antwoord UITSLUITEND met pure JSON zonder markdown (geen \`\`\`json):
+REISGEZELSCHAP & VOERTUIG:
+- Reizigers: ${profiel.gezelschap || 'Gezin / Stel'} (${totaalReizigers} personen ${profiel.aantalKinderen ? `inclusief ${profiel.aantalKinderen} kinderen` : ''})
+- Huisdieren: ${profiel.huisdierenMee ? 'Ja (alle geselecteerde campings MOETEN honden/huisdieren toelaten)' : 'Nee'}
+- Vervoermiddel: ${voertuigBeschrijving}
+- Max rij-uren per dag tijdens doorreis/heenreis: maximaal ${maxRijHeen} uur.
+- Max rij-uren per dag op bestemming: maximaal ${maxRijLokaal} uur.
+- Budgetniveau: ${profiel.budgetNiveau || 'Comfort'}
+
+STRIKTE EISEN:
+1. Exact ${aantalDagen} opeenvolgende dagen in "dagPlanningsLijst". Dag 1 start in ${vertrek}.
+2. Reële afstanden in kilometers en reële camper-reistijden in uren (campers rijden gemiddeld 75-90 km/u op hoofdwegen).
+3. Echte ACSI-campings met bestaande namen.
+4. Echte wandelroutes met naam, reële afstand (km) en wandeltijd.
+5. In "interessanteBezienswaardighedenKaart": genereer 10 tot 15 ECHTE, bekende highlights/sights langs deze route met ECHTE GPS lat en lng coördinaten!
+
+Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
 {
-  "persoonlijkeFeedback": "Warme en enthousiaste introductie aan ${profiel.username} specifiek afgestemd op jullie ${voertuigBeschrijving} en de ${routeStijl}.",
+  "persoonlijkeFeedback": "Inspirerend, warm en deskundig advies van ReX aan ${profiel.username || 'de reiziger'} over de route door ${landen}, specifiek afgestemd op jullie ${voertuigBeschrijving}.",
   "dagPlanningsLijst": [
     {
       "dagNr": "Dag 1",
-      "titel": "Klassieke start & panoramische route",
-      "beschrijving": "Uitgebreide beschrijving van de regio, cultuur en hoogtepunten van deze dag.",
-      "ochtendActiviteit": "Diepgaande omschrijving van het ochtendprogramma met unieke tips.",
-      "middagActiviteit": "Diepgaande omschrijving van het middagprogramma.",
+      "datum": "do 14 aug",
+      "titel": "Plaats A → Plaats B (Routeomschrijving)",
+      "startpunt": "Plaats A",
+      "eindpunt": "Plaats B",
+      "beschrijving": "Rijke beschrijving van de etappe, landschappen en wat je onderweg tegenkomt.",
+      "ochtendActiviteit": "Concreet ochtendprogramma met vertrektijd en tussenstop.",
+      "middagActiviteit": "Middagprogramma met aankomst en bezichtiging.",
       "wandeling": {
-        "naam": "Naam van de wandeling of trail",
-        "duur": "2.5 uur",
-        "afstandKm": 6.5,
-        "intensiteit": "Gemiddeld • Alpiene paden"
+        "naam": "Echte wandelroute of trail",
+        "duur": "2 uur",
+        "afstandKm": 5.2,
+        "intensiteit": "Eenvoudig • Goed begaanbare paden"
       },
-      "rijUren": ${maxRijHeen},
-      "rijAfstandKm": 350,
+      "rijUren": 3.5,
+      "rijAfstandKm": 260,
       "acsiCamping": {
-        "naam": "Luxe Campingnaam",
-        "prijs": null,
-        "affiliateUrl": "https://www.acsi.eu",
-        "kenmerk": "ACSI Geverifieerd • Geschikt voor ${voertuigType} ✓"
+        "naam": "Bestaande ACSI Campingnaam",
+        "kenmerk": "ACSI Geverifieerd • Geschikt voor ${isCaravan ? 'caravan' : 'camper'} ✓",
+        "affiliateUrl": "https://www.acsi.eu"
       }
     }
   ],
   "interessanteBezienswaardighedenKaart": [
     {
       "id": "spot-1",
-      "naam": "Historisch Uitzichtpunt / Kasteel",
-      "categorie": "Cultuur & Uitzicht",
-      "lat": 45.4642,
-      "lng": 9.1900,
-      "beschrijving": "Prachtige historische locatie direct langs de route om in te plannen."
+      "naam": "Naam van echte bezienswaardigheid",
+      "categorie": "Natuur / Waterval / Cultuur & Historie / Uitzichtpunt / Wandeling",
+      "lat": 60.1234,
+      "lng": 6.5678,
+      "beschrijving": "Beknopte, aantrekkelijke beschrijving van deze bezienswaardigheid en waarom je hem niet mag missen.",
+      "foto": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=400&q=80",
+      "aanbevolenDag": 1
     }
   ]
 }`;
@@ -142,7 +171,7 @@ Antwoord UITSLUITEND met pure JSON zonder markdown (geen \`\`\`json):
       const data = await vraagGeminiMetFallback(apiKey, {
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: {
-          temperature: 0.3,
+          temperature: 0.25,
           responseMimeType: 'application/json',
           maxOutputTokens: 8192,
         },

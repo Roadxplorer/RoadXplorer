@@ -518,7 +518,7 @@ export default function InteractieveKaart({
   /* ---------- Render ---------- */
   if (variant === 'dashboard') {
     return (
-      <div className="relative w-full h-[540px] rounded-3xl overflow-hidden border border-gray-200 shadow-sm bg-[#E5E9EC]">
+      <div className="relative isolate w-full h-[540px] rounded-3xl overflow-hidden border border-gray-200 shadow-sm bg-[#E5E9EC]">
         <div ref={mapRef} className="w-full h-full z-0" />
 
         {/* Top Left: Segmented control + Layer Pill Box */}
