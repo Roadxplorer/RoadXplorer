@@ -96,6 +96,14 @@ export async function POST(request: Request) {
         ? `${huurTitel} (Lengte ca. ${voertuigLengte}m, geschikt voor ${totaalReizigers} personen)`
         : `${isCaravan ? 'Caravan achter auto' : 'Camper'} (Lengte: ${voertuigLengte}m, Hoogte: ${voertuigHoogte}m, ${totaalReizigers} pers.)`;
 
+      const camperErvaring = profiel?.camperErvaring || 'Ervaren';
+      const reisritme = profiel?.reisritme || 'Evenwichtig tempo (afwisselend reizen en rustdagen)';
+      const campingVoorkeur = profiel?.campingVoorkeur || 'Kwaliteitscampings met goede faciliteiten';
+      const tolwegenVoorkeur = profiel?.tolwegenVoorkeur || 'Snelste en meest comfortabele route';
+      const interesses = Array.isArray(profiel?.specifiekeInteresses) && profiel.specifiekeInteresses.length > 0
+        ? profiel.specifiekeInteresses.join(', ')
+        : 'Panoramische natuur, lokale cultuur & ontspannen kamperen';
+
       const prompt = `Je bent ReX, de exclusieve AI-roadtrip-expert en gecertificeerd route-architect van RoadXplorer.
 Genereer een ultra-realistische, high-end dag-tot-dag camper reisplanning van exact ${aantalDagen} dagen van ${vertrek} naar ${landen} voor ${profiel.username || 'de reiziger'}.
 
@@ -108,6 +116,11 @@ Stippel een aaneengesloten, logische camperroute uit die deze landen soepel met 
 GEKOZEN ROUTESTIJL & SFEER:
 - Stijl: ${routeStijl}
 - Sfeervoorkeuren: ${sfeer}
+- Interesses van het gezelschap: ${interesses}
+- Camper-ervaring: ${camperErvaring} ${camperErvaring.toLowerCase().includes('beginner') ? '(LET OP: Reiziger is beginner met camper/caravan! Vermijd krappe haarspeldbochten, extreem steile passen en kies campings met ruime inrij-plaatsen).' : '(Ervaren bestuurder: panoramische bergpassen en binnendoorroutes zijn welkom).'}
+- Gewenst reisritme: ${reisritme} ${reisritme.toLowerCase().includes('rustig') ? '(LET OP: Rustig tempo gewenst! Plan voor bepaalde campings 2 opeenvolgende nachten zodat één van de dagen een rustige lokale verkenningsdag is met weinig kilometers).' : ''}
+- Campingvoorkeur: ${campingVoorkeur}
+- Tolwegenvoorkeur: ${tolwegenVoorkeur}
 ${isSteden ? '- De reiziger heeft voorkeur voor steden/cultuur: kies overnachtingen en camperparkings die goed bereikbaar zijn voor stadsbezoeken, met P+R of openbaar vervoer naar het centrum.' : ''}
 ${isNatuur ? '- De reiziger houdt van natuur en off-grid: kies campings aan meren, rivieren, bergen en panoramische natuurparken.' : ''}
 

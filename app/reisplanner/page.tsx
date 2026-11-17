@@ -59,6 +59,13 @@ interface ReisProfiel {
   interessanteBezienswaardighedenKaart: any[];
   rexAdvies: string;
   notities: string;
+  multiCountryLijst?: string[];
+  gekozenRouteOptie?: string;
+  camperErvaring?: string;
+  reisritme?: string;
+  campingVoorkeur?: string;
+  tolwegenVoorkeur?: string;
+  specifiekeInteresses?: string[];
 }
 
 export default function ReisplannerPage() {
@@ -106,6 +113,13 @@ export default function ReisplannerPage() {
     interessanteBezienswaardighedenKaart: [],
     rexAdvies: '',
     notities: '',
+    multiCountryLijst: [],
+    gekozenRouteOptie: 'De Natuur & Scenic Route',
+    camperErvaring: 'Ervaren',
+    reisritme: 'Rustig (2-3 nachten per camping)',
+    campingVoorkeur: 'Natuurcampings met goede faciliteiten',
+    tolwegenVoorkeur: 'Snelste route',
+    specifiekeInteresses: ['Natuur & Panoramas', 'Lokale cultuur'],
   });
 
   useEffect(() => {
@@ -382,6 +396,21 @@ export default function ReisplannerPage() {
     });
   };
 
+  const handleUpdateDag = (bijgewerkteDag: any) => {
+    setProfiel((prev) => {
+      const idx = prev.dagPlanningsLijst.findIndex(
+        (d: any) => (d.dagNr && d.dagNr === bijgewerkteDag.dagNr) || (d.datum && d.datum === bijgewerkteDag.datum)
+      );
+      let nieuweLijst = [...prev.dagPlanningsLijst];
+      if (idx !== -1) {
+        nieuweLijst[idx] = bijgewerkteDag;
+      } else {
+        nieuweLijst.push(bijgewerkteDag);
+      }
+      return { ...prev, dagPlanningsLijst: nieuweLijst };
+    });
+  };
+
   const displayVertrek = profiel.vertrekLocatie.trim() || 'Nog te kiezen';
   const displayBestemming = profiel.bestemming.trim() || 'Nog te kiezen';
 
@@ -398,6 +427,7 @@ export default function ReisplannerPage() {
       <DagDetailModal
         actieveDagDetail={actieveDagDetail}
         setActieveDagDetail={setActieveDagDetail}
+        onUpdateDag={handleUpdateDag}
       />
 
       <AuthModal
@@ -449,6 +479,8 @@ export default function ReisplannerPage() {
             verwijderDag={verwijderDag}
             setActieveDagDetail={setActieveDagDetail}
             genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
+            onUpdateDag={handleUpdateDag}
+            onOpenAuth={() => setShowIntroPopup(true)}
           />
         </div>
       ) : (
