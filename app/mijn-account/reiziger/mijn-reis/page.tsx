@@ -48,7 +48,11 @@ export default function MijnReisPage() {
             .eq('user_id', session.user.id)
             .maybeSingle();
 
-          if (supabasePlan?.plan_data) {
+          const missingTable = !!error && ((error.message || '').includes('Could not find the table') || ((error.message || '').includes('relation') && (error.message || '').includes('does not exist')) || error.code === '42P01');
+          if (error && !missingTable) {
+            console.warn('Supabase reisplan ophalen mislukt:', error.message);
+          }
+          if (!missingTable && supabasePlan?.plan_data) {
             setProfiel(supabasePlan.plan_data);
             setLaden(false);
             return;

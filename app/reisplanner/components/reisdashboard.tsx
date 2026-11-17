@@ -286,12 +286,24 @@ export default function ReisDashboard({
         },
         { onConflict: 'user_id' }
       );
-      if (error) throw error;
+      if (error) {
+        const msg = error.message || '';
+        const missingTable = msg.includes("Could not find the table") || (msg.includes('relation') && msg.includes('does not exist')) || error.code === '42P01';
+        if (missingTable) {
+          try { localStorage.setItem('roadxplorer_rex_reisplan', JSON.stringify(planData)); } catch {}
+          setSaveMsg('Supabase-tabel "reisplannen" ontbreekt nog. Route is lokaal opgeslagen; voer de migratie uit (supabase/migrations/20261117_create_reisplannen.sql) om cloud-opslag te activeren.');
+          setToast('Lokaal opgeslagen (Supabase-tabel ontbreekt)');
+          return;
+        }
+        throw error;
+      }
+      try { localStorage.setItem('roadxplorer_rex_reisplan', JSON.stringify(planData)); } catch {}
       setRouteSaved(true);
       setSaveMsg('Route opgeslagen in Supabase.');
       setToast('Route opgeslagen');
     } catch (e: any) {
-      setSaveMsg(`Opslaan mislukt: ${e?.message || 'onbekende fout'}`);
+      try { localStorage.setItem('roadxplorer_rex_reisplan', JSON.stringify({ ...profiel, bestemming, vertrekLocatie: vertrek, dagPlanningsLijst: dagLijst, interessanteBezienswaardighedenKaart: highlightsLijst })); } catch {}
+      setSaveMsg(`Opslaan in Supabase mislukt: ${e?.message || 'onbekende fout'} (route lokaal bewaard)`);
     } finally {
       setSavingRoute(false);
     }

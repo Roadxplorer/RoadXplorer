@@ -60,6 +60,12 @@ const SFEER_OPTIES = [
   { id: 'Avontuur & Hikes', label: 'Avontuur & Hikes', icoon: Zap, desc: 'Bergpassen, uitdagende wandelingen en outdoor' },
 ];
 
+const INTERESSE_OPTIES = [
+  'Watervallen', 'Uitzichtpunten', 'Meren & fjorden', 'Wandelen & trails',
+  'Historische steden', 'Musea & cultuur', 'Lokale eten & drinken', 'Kindvriendelijke stops',
+  'Wildlife & natuur', 'Stranden', 'Rustdagen op camping', 'Fotogenieke plekken',
+];
+
 const GEZELSCHAP_OPTIES = [
   { id: 'Solo', label: 'Solo', desc: 'Alleen op reis' },
   { id: 'Stel', label: 'Stel', desc: 'Twee samen' },
@@ -179,6 +185,14 @@ export default function ChatWizard({
     });
   };
 
+  const toggleInteresse = (item: string) => {
+    setProfiel((prev: any) => {
+      const huidig: string[] = Array.isArray(prev.specifiekeInteresses) ? [...prev.specifiekeInteresses] : [];
+      const nieuw = huidig.includes(item) ? huidig.filter((i: string) => i !== item) : [...huidig, item];
+      return { ...prev, specifiekeInteresses: nieuw };
+    });
+  };
+
   const handleBevestigBestemming = () => {
     const gekozenBestemming = profiel.bestemming || 'Noorwegen';
     const isMulti = (profiel.multiCountryLijst?.length > 1) || gekozenBestemming.includes(',');
@@ -196,9 +210,12 @@ export default function ChatWizard({
   const handleBevestigTempoBudget = () => {
     const rijHeen = profiel.maxRijUrenHeenreis || 6;
     const rijLokaal = profiel.maxRijUrenOpBestemming || 2.5;
+    const interesses = Array.isArray(profiel.specifiekeInteresses) && profiel.specifiekeInteresses.length ? ` • Interesses: ${profiel.specifiekeInteresses.slice(0, 4).join(', ')}` : '';
+    const ritme = profiel.reisritme ? ` • Ritme: ${profiel.reisritme}` : '';
+    const wensen = (profiel.specifiekeWensen || '').trim() ? ' • Must-sees/wensen opgegeven' : '';
     reageerLokaal(
-      `Heenreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag • Budget: ${profiel.budgetNiveau || 'Comfort'}`, 
-      `Duidelijk. Nu koppelen we het juiste voertuig. Ik bereken direct een realtime AI match-score op basis van jullie gezelschap, bestemming en off-grid wensen!`, 
+      `Heenreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag • Budget: ${profiel.budgetNiveau || 'Comfort'}${ritme}${interesses}${wensen}`,
+      `Duidelijk. Met jullie voorkeuren en must-sees kan ik een rijkere planning maken met meer passende highlights per dag. Nu koppelen we het juiste voertuig met een realtime AI match-score!`,
       'voertuig_keuze'
     );
   };
@@ -558,10 +575,10 @@ export default function ChatWizard({
                       { niveau: 'Comfort', prijs: '€90 - €150 p.d.', desc: 'Goede campings' },
                       { niveau: 'Luxe', prijs: '€180+ p.d.', desc: 'Luxe plekken & culinair' },
                     ].map((item) => (
-                      <button 
-                        key={item.niveau} 
-                        type="button" 
-                        onClick={() => setProfiel((p: any) => ({ ...p, budgetNiveau: item.niveau }))} 
+                      <button
+                        key={item.niveau}
+                        type="button"
+                        onClick={() => setProfiel((p: any) => ({ ...p, budgetNiveau: item.niveau }))}
                         className={`p-3 rounded-2xl border text-left transition cursor-pointer ${profiel.budgetNiveau === item.niveau ? 'bg-[#0B2735] text-white border-[#0B7A7B]' : 'bg-[#F4F6F7] text-[#0B2735] hover:border-[#0B7A7B]'}`}
                       >
                         <p className="font-extrabold text-xs">{item.niveau}</p>
@@ -572,11 +589,74 @@ export default function ChatWizard({
                   </div>
                 </div>
 
-                <button 
-                  onClick={handleBevestigTempoBudget} 
+                {/* Extra voorkeuren voor rijkere AI-output */}
+                <div className="space-y-3 bg-[#F8FAFB] p-4 rounded-2xl border border-gray-200">
+                  <p className="text-xs font-extrabold text-[#0B2735]">Vertel ReX meer (voor meer highlights &amp; betere planning)</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Camper-ervaring</label>
+                      <select value={profiel.camperErvaring || 'Ervaren'} onChange={(e) => setProfiel((p: any) => ({ ...p, camperErvaring: e.target.value }))} className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]">
+                        <option>Beginner</option>
+                        <option>Enige ervaring</option>
+                        <option>Ervaren</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Reisritme</label>
+                      <select value={profiel.reisritme || 'Evenwichtig tempo'} onChange={(e) => setProfiel((p: any) => ({ ...p, reisritme: e.target.value }))} className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]">
+                        <option>Rustig (veel rustdagen, 2 nachten per plek)</option>
+                        <option>Evenwichtig tempo</option>
+                        <option>Actief (veel zien en doen)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Campingvoorkeur</label>
+                      <select value={profiel.campingVoorkeur || 'Kwaliteitscampings met goede faciliteiten'} onChange={(e) => setProfiel((p: any) => ({ ...p, campingVoorkeur: e.target.value }))} className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]">
+                        <option>Natuurcampings en kleinschalig</option>
+                        <option>Kwaliteitscampings met goede faciliteiten</option>
+                        <option>Luxe campings/resorts</option>
+                        <option>Camperplaatsen dicht bij steden</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Tolwegen/vignetten</label>
+                      <select value={profiel.tolwegenVoorkeur || 'Snelste route'} onChange={(e) => setProfiel((p: any) => ({ ...p, tolwegenVoorkeur: e.target.value }))} className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]">
+                        <option>Snelste route (tol/vignet mag)</option>
+                        <option>Liever tolwegen vermijden waar mogelijk</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1.5">Interesses / bezienswaardigheden (kies meerdere)</label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {INTERESSE_OPTIES.map((item) => {
+                        const actief = Array.isArray(profiel.specifiekeInteresses) && profiel.specifiekeInteresses.includes(item);
+                        return (
+                          <button key={item} type="button" onClick={() => toggleInteresse(item)} className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer ${actief ? 'bg-[#0B7A7B] text-white border-[#0B7A7B]' : 'bg-white text-gray-700 border-gray-200 hover:border-[#0B7A7B]'}`}>
+                            {item}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Must-sees &amp; specifieke wensen (belangrijk voor AI)</label>
+                    <textarea
+                      rows={3}
+                      value={profiel.specifiekeWensen || ''}
+                      onChange={(e) => setProfiel((p: any) => ({ ...p, specifiekeWensen: e.target.value }))}
+                      placeholder="Bijv. Geirangerfjord, Trollstigen, bergen/hiken met kinderen, favoriete steden, foodspots, zwemmen..."
+                      className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-[#0B2735] outline-none resize-y"
+                    />
+                    <p className="text-[10px] text-gray-500 mt-1">Hoe concreter je wensen, hoe meer passende highlights en bezienswaardigheden per dag ReX kan inplannen.</p>
+                  </div>
+                </div>
+
+                <button
+                  onClick={handleBevestigTempoBudget}
                   className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer"
                 >
-                  Bevestig tempo &amp; sfeer &rarr;
+                  Bevestig tempo &amp; voorkeuren &rarr;
                 </button>
               </div>
             )}

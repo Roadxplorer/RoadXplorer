@@ -183,15 +183,24 @@ export default function ReisplannerPage() {
 
     if (ingelogdeUser?.id && profiel.bestemming) {
       const slaOpInSupabase = async () => {
-        await supabase.from('reisplannen').upsert(
-          {
-            user_id: ingelogdeUser.id,
-            bestemming: profiel.bestemming,
-            plan_data: profiel,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: 'user_id' }
-        );
+        try {
+          const { error } = await supabase.from('reisplannen').upsert(
+            {
+              user_id: ingelogdeUser.id,
+              bestemming: profiel.bestemming,
+              plan_data: profiel,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: 'user_id' }
+          );
+          if (error) {
+            const msg = error.message || '';
+            const missingTable = msg.includes('Could not find the table') || (msg.includes('relation') && msg.includes('does not exist')) || error.code === '42P01';
+            if (!missingTable) console.warn('Supabase autosave mislukt:', error.message);
+          }
+        } catch (e) {
+          console.warn('Supabase autosave fout:', e);
+        }
       };
       slaOpInSupabase();
     }
