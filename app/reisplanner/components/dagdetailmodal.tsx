@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { X, Footprints, Car, Tent, CheckCircle2, Navigation } from 'lucide-react';
+import { X, Footprints, Car, Tent, CheckCircle2, Navigation, Star } from 'lucide-react';
 
 interface DagDetailModalProps {
   dag?: any;
@@ -28,6 +28,9 @@ export default function DagDetailModal({
     const query = encodeURIComponent(bestemmingNaam);
     window.open(`https://www.google.com/maps/dir/?api=1&destination=${query}`, '_blank');
   };
+
+  // Highlights die via de interactieve kaart aan deze dag zijn toegevoegd
+  const extraHighlights: any[] = Array.isArray(huidigeDag.extraHighlights) ? huidigeDag.extraHighlights : [];
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fadeIn">
@@ -66,6 +69,35 @@ export default function DagDetailModal({
               <p className="text-xs sm:text-sm text-gray-700 leading-relaxed">{huidigeDag.middagActiviteit}</p>
             </div>
           </div>
+
+          {extraHighlights.length > 0 && (
+            <div className="bg-amber-50/60 border border-amber-200/70 p-4 rounded-2xl space-y-2">
+              <span className="text-[10px] font-extrabold text-amber-800 uppercase tracking-wider flex items-center gap-1">
+                <Star className="w-3 h-3" /> Toegevoegde highlights
+              </span>
+              <ul className="space-y-1.5">
+                {extraHighlights.map((h, i) => {
+                  const naam = h?.naam || h?.titel || h?.name || String(h);
+                  return (
+                    <li key={`${naam}-${i}`} className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-xs sm:text-sm font-extrabold text-[#0B2735]">{naam}</p>
+                        {(h?.beschrijving || h?.omschrijving) && (
+                          <p className="text-xs text-gray-600">{h.beschrijving || h.omschrijving}</p>
+                        )}
+                      </div>
+                      <button
+                        onClick={() => startNavigatie(naam)}
+                        className="shrink-0 text-[11px] font-bold text-[#0B7A7B] hover:underline flex items-center gap-1"
+                      >
+                        <Navigation className="w-3 h-3" /> Route
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {huidigeDag.wandeling && (
