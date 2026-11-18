@@ -22,6 +22,8 @@ interface InteractieveKaartProps {
    */
   onAddHighlight?: (dagIndex: number, highlight: any) => void;
   variant?: 'standalone' | 'dashboard';
+  /** Geselecteerde landencodes uit de chatwizard (bijv. ['NO', 'SE']) om highlights te filteren */
+  landen?: string[];
 }
 
 type StopKind = 'start' | 'camping' | 'dag' | 'dest';
@@ -42,6 +44,7 @@ interface HighlightItem {
   beschrijving?: string;
   query: string;
   coords: LatLng | null;
+  pos?: LatLng | null;
   raw: any;
 }
 
@@ -122,6 +125,54 @@ async function geocode(q: string): Promise<LatLng | null> {
 
 const UTRECHT: LatLng = [52.0907, 5.1214];
 
+/* Land bounding boxes [minLat, minLng, maxLat, maxLng] voor filtering */
+const LAND_BOUNDS: Record<string, [number, number, number, number]> = {
+  NO: [57.5, 4.0, 71.5, 31.5],     // Noorwegen
+  SE: [55.0, 10.5, 69.5, 24.5],    // Zweden
+  FI: [59.5, 19.0, 70.5, 32.0],    // Finland
+  DK: [54.5, 7.5, 58.0, 15.5],     // Denemarken
+  DE: [47.0, 5.5, 55.5, 15.5],     // Duitsland
+  NL: [50.5, 3.0, 54.0, 7.5],      // Nederland
+  BE: [49.5, 2.5, 51.5, 6.5],      // België
+  FR: [41.0, -5.5, 51.5, 9.5],     // Frankrijk
+  ES: [36.0, -9.5, 44.0, 4.5],     // Spanje
+  PT: [36.5, -9.5, 42.5, -6.0],    // Portugal
+  IT: [35.5, 6.5, 47.5, 18.5],     // Italië
+  AT: [46.0, 9.5, 49.5, 17.5],     // Oostenrijk
+  CH: [45.5, 5.5, 48.0, 10.5],     // Zwitserland
+  HR: [42.0, 13.0, 46.5, 19.5],    // Kroatië
+  SI: [45.5, 13.0, 47.0, 16.5],    // Slovenië
+  PL: [49.0, 14.0, 55.0, 24.5],    // Polen
+  CZ: [48.5, 12.0, 51.0, 19.0],    // Tsjechië
+  HU: [45.5, 16.0, 48.5, 23.0],    // Hongarije
+  SK: [47.5, 16.5, 49.5, 22.5],    // Slowakije
+  RO: [43.5, 20.0, 48.5, 29.5],    // Roemenië
+  BG: [41.0, 22.0, 44.5, 28.5],    // Bulgarije
+  GR: [34.5, 19.0, 42.0, 29.5],    // Griekenland
+  EE: [57.5, 21.5, 60.0, 28.5],    // Estland
+  LV: [55.5, 20.5, 58.5, 28.5],    // Lettland
+  LT: [53.5, 20.5, 56.5, 27.0],    // Litouwen
+  IE: [51.0, -10.5, 55.5, -5.5],   // Ierland
+  GB: [49.5, -8.5, 61.0, 2.0],     // Verenigd Koninkrijk
+};
+
+/* Check of een lat/lng binnen een land valt */
+const inLand = (lat: number, lng: number, landCode: string): boolean => {
+  const bounds = LAND_BOUNDS[landCode];
+  if (!bounds) return true; // onbekend land = toestaan
+  const [minLat, minLng, maxLat, maxLng] = bounds;
+  return lat >= minLat && lat <= maxLat && lng >= minLng && lng <= maxLng;
+};
+
+/* Filter highlights op geselecteerde landen */
+const filterHighlightsByLanden = (highlights: HighlightItem[], landen: string[]): HighlightItem[] => {
+  if (!landen || landen.length === 0) return highlights;
+  return highlights.filter((h) => {
+    if (!h.pos) return true; // geen coords = toestaan (wordt later wel opgezocht)
+    return landen.some((land) => inLand(h.pos![0], h.pos![1], land));
+  });
+};
+
 /* ------------------------------------------------------------------ */
 /*  Component                                                          */
 /* ------------------------------------------------------------------ */
@@ -133,6 +184,7 @@ export default function InteractieveKaart({
   bezienswaardigheden,
   onAddHighlight,
   variant = 'standalone',
+  landen = [],
 }: InteractieveKaartProps) {
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
@@ -239,6 +291,12 @@ export default function InteractieveKaart({
     [bezienswaardigheden, bestemming]
   );
 
+  /* Highlights filteren op geselecteerde landen */
+  const filteredHighlights = useMemo(
+    () => filterHighlightsByLanden(highlights, landen),
+    [highlights, landen]
+  );
+
   /* ---------- Ontbrekende coördinaten ophalen ---------- */
   useEffect(() => {
     let cancelled = false;
@@ -281,19 +339,19 @@ export default function InteractieveKaart({
   );
 
   const highlightsResolved = useMemo(
-    () => highlights.map((h) => ({ ...h, pos: h.coords ?? coordsMap[h.query] ?? null })),
-    [highlights, coordsMap]
+    () => filteredHighlights.map((h) => ({ ...h, pos: h.coords ?? coordsMap[h.query] ?? null })),
+    [filteredHighlights, coordsMap]
   );
 
   /* ---------- Welke highlights zitten al in de planning? ---------- */
   const planned: Record<string, number> = useMemo(() => {
     const result: Record<string, number> = {};
-    highlights.forEach((h) => {
+    filteredHighlights.forEach((h) => {
       const idx = dagLijst.findIndex((d) => dagBevatHighlight(d, h.naam));
       if (idx >= 0) result[h.key] = idx;
     });
     return { ...result, ...added };
-  }, [highlights, dagLijst, added]);
+  }, [filteredHighlights, dagLijst, added]);
 
   const dayLabels = useMemo(() => dagLijst.map((d, i) => dagLabel(d, i)), [dagLijst]);
 
@@ -622,7 +680,13 @@ export default function InteractieveKaart({
         <div className="absolute bottom-3 left-3 z-[400] flex items-center gap-2 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl shadow-md border border-gray-200 text-[10px] font-bold text-gray-700 pointer-events-auto">
           <span className="text-gray-400 border-r border-gray-300 pr-2">50 km</span>
           <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-blue-500"></span> Reis</span>
-          <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-amber-500"></span> Noorwegen</span>
+          {landen.length > 0 ? (
+            landen.map((land) => (
+              <span key={land} className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-amber-500"></span> {land}</span>
+            ))
+          ) : (
+            <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-amber-500"></span> {bestemming || 'Bestemming'}</span>
+          )}
           <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-amber-400"></span> Campings</span>
           <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-teal-500"></span> Punten</span>
           <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-blue-600"></span> Reis</span>

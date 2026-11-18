@@ -1083,6 +1083,7 @@ export default function ReisDashboard({
             bezienswaardigheden={highlightsLijst}
             onAddHighlight={addHighlightToDag}
             variant="dashboard"
+            landen={profiel?.multiCountryLijst || []}
           />
 
           {/* ONDER DE KAART: SNELLE BALK VOOR BEZIENSWAARDIGHEDEN OP BESTEMMING */}
@@ -1093,7 +1094,8 @@ export default function ReisDashboard({
               </span>
               <div>
                 <p className="text-xs font-extrabold text-[#0B2735]">
-                  {highlightsLijst.length} bezienswaardigheden in {bestemming}
+                  {highlightsLijst.length} bezienswaardigheden
+                  {profiel?.multiCountryLijst?.length ? ` in ${profiel.multiCountryLijst.join(', ')}` : ` in ${bestemming}`}
                 </p>
                 <p className="text-[11px] text-gray-500">
                   Bekijk ook niet-geplande highlights en voeg ze toe met één klik.
