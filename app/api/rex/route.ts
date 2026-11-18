@@ -214,6 +214,137 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       });
     }
 
+    if (actie === 'haal_bezienswaardigheden') {
+      const bestemming = body.bestemming || profiel?.bestemming || 'Noorwegen';
+      const prompt = `Je bent ReX, de exclusieve AI-roadtrip-expert en gecertificeerd route-architect van RoadXplorer.
+Genereer een complete, gevarieerde en inspirerende lijst van 25 tot 35 ECHTE, bekende én verborgen bezienswaardigheden, stops en natuurwonderen in ${bestemming}.
+Denk aan: spectaculaire watervallen, bergpassen, panoramische uitzichtpunten, fjorden, nationale parken, gletsjers, wandelroutes, historische dorpen/steden en unieke camperstops.
+
+BELANGRIJK: NIETS VERZINNEN. Alle locaties moeten echt bestaan met nauwkeurige GPS lat en lng coördinaten.
+Geef per bezienswaardigheid een concrete beschrijving van 1-2 zinnen over waarom een camperreiziger hier moet stoppen.
+
+Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
+{
+  "bestemming": "${bestemming}",
+  "totaalGevonden": 30,
+  "highlights": [
+    {
+      "id": "hl-1",
+      "naam": "Naam van echte bezienswaardigheid",
+      "categorie": "Natuur|Waterval|Uitzichtpunt|Wandeling|Cultuur & Historie|Fjord & Kust|Bergpas",
+      "lat": 60.1234,
+      "lng": 6.5678,
+      "beschrijving": "Beknopte, aantrekkelijke beschrijving van deze bezienswaardigheid.",
+      "foto": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=600&q=80",
+      "regio": "Naam van regio of vallei",
+      "geschatteTijdUur": 1.5,
+      "kindvriendelijk": true
+    }
+  ]
+}`;
+
+      const data = await vraagGeminiMetFallback(apiKey, {
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0.2,
+          responseMimeType: 'application/json',
+          maxOutputTokens: 65536,
+        },
+      });
+
+      const textResult = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      const jsonMatch = textResult.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        throw new Error('Geen geldig JSON-formaat ontvangen van Gemini.');
+      }
+
+      const parsed = parseJSONSafe(jsonMatch[0]);
+
+      return NextResponse.json({
+        success: true,
+        bestemming: parsed.bestemming || bestemming,
+        highlights: Array.isArray(parsed.highlights) ? parsed.highlights : [],
+      });
+    }
+
+    if (actie === 'herbereken_route') {
+      const { dagPlanningsLijst, geselecteerdeHighlights, bestemming, vertrekLocatie } = body;
+      const aantalDagen = dagPlanningsLijst?.length || 7;
+
+      const prompt = `Je bent ReX, de exclusieve AI-roadtrip-expert en route-architect van RoadXplorer.
+De camperreiziger heeft extra bezienswaardigheden geselecteerd voor de reis van ${vertrekLocatie || 'Utrecht'} naar ${bestemming || 'Noorwegen'}.
+
+NIEUWE / GESELECTEERDE BEZIENSWAARDIGHEDEN:
+${JSON.stringify(geselecteerdeHighlights || [])}
+
+HUIDIGE DAGPLANNING (${aantalDagen} dagen):
+${JSON.stringify(dagPlanningsLijst || [])}
+
+OPDRACHT:
+Herbereken en herstructureer de dagplanning van exact ${aantalDagen} dagen zodanig dat:
+1. De nieuw gekozen bezienswaardigheden logisch en geografisch optimaal worden ingepland in de opeenvolgende etappes, zonder onlogische omwegen.
+2. De route blijft een vloeiend aaneengesloten geheel (startpunt van dag N+1 sluit aan op eindpunt van dag N).
+3. De afstanden (rijAfstandKm) en reistijden (rijUren) worden realistisch geactualiseerd voor campers.
+4. Ochtendactiviteit en middagactiviteit worden bijgewerkt zodat de nieuwe bezienswaardigheden er natuurlijk en ontspannen in verwerkt zijn.
+5. In "extraHighlights" per dag staan de concrete bezienswaardigheden die op die dag worden bezocht.
+6. Geschikte ACSI of campercampings worden behouden of passend geselecteerd nabij het eindpunt van de dag.
+
+Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
+{
+  "routeToelichting": "Inspirerende en deskundige toelichting van ReX over hoe de route is geoptimaliseerd met de nieuwe bezienswaardigheden.",
+  "dagPlanningsLijst": [
+    {
+      "dagNr": "Dag 1",
+      "datum": "do 14 aug",
+      "titel": "Startpunt → Eindpunt (Etappeomschrijving)",
+      "startpunt": "Startpunt",
+      "eindpunt": "Eindpunt",
+      "beschrijving": "Rijke beschrijving van deze etappe.",
+      "ochtendActiviteit": "Ochtendplanning inclusief tussenstop.",
+      "middagActiviteit": "Middagplanning inclusief bezichtiging.",
+      "rijAfstandKm": 180,
+      "rijUren": 2.5,
+      "foto": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=600&q=80",
+      "acsiCamping": {
+        "naam": "Campingnaam",
+        "kenmerk": "ACSI Geverifieerd • kenmerken"
+      },
+      "extraHighlights": [
+        {
+          "naam": "Naam bezienswaardigheid",
+          "categorie": "Natuur|Waterval|Uitzichtpunt|Wandeling|Cultuur & Historie",
+          "beschrijving": "Korte toelichting"
+        }
+      ],
+      "wandeling": null
+    }
+  ]
+}`;
+
+      const data = await vraagGeminiMetFallback(apiKey, {
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0.25,
+          responseMimeType: 'application/json',
+          maxOutputTokens: 65536,
+        },
+      });
+
+      const textResult = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      const jsonMatch = textResult.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        throw new Error('Geen geldig JSON-formaat ontvangen van Gemini.');
+      }
+
+      const parsed = parseJSONSafe(jsonMatch[0]);
+
+      return NextResponse.json({
+        success: true,
+        routeToelichting: parsed.routeToelichting || 'Route succesvol geoptimaliseerd met nieuwe bezienswaardigheden door ReX.',
+        dagPlanningsLijst: Array.isArray(parsed.dagPlanningsLijst) ? parsed.dagPlanningsLijst : dagPlanningsLijst,
+      });
+    }
+
     return NextResponse.json({ success: false, fout: 'Onbekende actie' }, { status: 400 });
   } catch (error: any) {
     console.error('API Rex Error:', error);

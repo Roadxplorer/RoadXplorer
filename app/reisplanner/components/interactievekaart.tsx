@@ -444,8 +444,8 @@ export default function InteractieveKaart({
       const icon = isPlanned ? circle('#059669', '✓', 26) : circle('#D6A23A', '★', 26);
 
       const el = document.createElement('div');
-      el.style.minWidth = '240px';
-      el.style.maxWidth = '290px';
+      el.style.minWidth = '260px';
+      el.style.maxWidth = '310px';
       const options = dayLabels
         .map(
           (l, i) =>
@@ -454,22 +454,33 @@ export default function InteractieveKaart({
         .join('');
       const highlightImg = h.raw?.foto || 'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=400&q=80';
       el.innerHTML = `
-        <div style="font-family: inherit; font-size:12px; display:flex; gap:10px; align-items:center;">
-          <img src="${highlightImg}" style="width:85px; height:80px; object-fit:cover; border-radius:12px; shrink-0; box-shadow:0 1px 3px rgba(0,0,0,0.1);" alt="${esc(h.naam)}" />
-          <div style="flex:1; min-width:0;">
-            <div style="font-weight:800; font-size:12px; color:#0B2735; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(h.naam)}</div>
-            <div style="font-size:11px; color:#6b7280; margin-bottom:6px;">${esc(h.raw?.categorie || 'Waterval')}</div>
-            <div style="display:flex; gap:6px; align-items:center;">
-              <button data-role="add" style="background:#057A55; color:#fff; font-weight:700; font-size:10px; padding:4px 8px; border-radius:8px; border:none; cursor:pointer;">+ Voeg toe</button>
-              <button data-role="info" style="background:#fff; color:#0B2735; font-weight:700; font-size:10px; padding:4px 8px; border-radius:8px; border:1px solid #d1d5db; cursor:pointer;">Meer info</button>
+        <div style="font-family: inherit; font-size:12px;">
+          <div style="display:flex; gap:10px; align-items:flex-start; margin-bottom:8px;">
+            <img src="${highlightImg}" style="width:80px; height:75px; object-fit:cover; border-radius:10px; shrink-0; box-shadow:0 1px 3px rgba(0,0,0,0.1);" alt="${esc(h.naam)}" />
+            <div style="flex:1; min-width:0;">
+              <div style="font-weight:800; font-size:13px; color:#0B2735; line-height:1.2;">${esc(h.naam)}</div>
+              <div style="font-size:10px; font-weight:700; color:#0B7A7B; margin-top:2px;">${esc(h.raw?.categorie || 'Bezienswaardigheid')}</div>
+              <div style="font-size:11px; color:${isPlanned ? '#059669' : '#D97706'}; font-weight:700; margin-top:3px;">
+                ${isPlanned ? `✓ In route (${esc(dayLabels[plannedDay] || '')})` : '★ Beschikbaar voor planning'}
+              </div>
             </div>
+          </div>
+          <div style="font-size:11px; color:#4B5563; line-height:1.35; margin-bottom:10px;">${esc(h.beschrijving || 'Mooie bezienswaardigheid op de bestemming.')}</div>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <select data-role="day" style="flex:1; font-size:11px; padding:5px 6px; border:1px solid #d1d5db; border-radius:8px; background:#fff; font-weight:700; color:#0B2735;">${options}</select>
+            <button data-role="add" style="background:#057A55; color:#fff; font-weight:700; font-size:11px; padding:6px 10px; border-radius:8px; border:none; cursor:pointer; white-space:nowrap;">
+              ${isPlanned ? 'Verplaats' : '+ Voeg toe'}
+            </button>
+            <button data-role="info" style="background:#fff; color:#0B2735; font-weight:700; font-size:11px; padding:5px 8px; border-radius:8px; border:1px solid #d1d5db; cursor:pointer;" title="Maps">Maps ↗</button>
           </div>
         </div>`;
       const btnAdd = el.querySelector('[data-role="add"]') as HTMLButtonElement;
       const btnInfo = el.querySelector('[data-role="info"]') as HTMLButtonElement;
+      const selDay = el.querySelector('[data-role="day"]') as HTMLSelectElement;
       btnAdd.addEventListener('click', (e) => {
         e.stopPropagation();
-        addRef.current(h, plannedDay ?? 2);
+        const chosenDay = parseInt(selDay.value, 10);
+        addRef.current(h, isNaN(chosenDay) ? 0 : chosenDay);
         map.closePopup();
       });
       btnInfo.addEventListener('click', (e) => {
