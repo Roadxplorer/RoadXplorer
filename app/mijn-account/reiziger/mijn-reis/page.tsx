@@ -28,6 +28,16 @@ const DEFAULT_PROFIEL = {
     { id: 'spot-3', naam: 'Trollstigen Bergpas', categorie: 'Panoramas & Uitzicht', lat: 62.4572, lng: 7.6698, beschrijving: 'Adembenemende bergpas met 11 haarspeldbochten.', foto: 'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=400&q=80', aanbevolenDag: 6 },
     { id: 'spot-4', naam: 'Geirangerfjord', categorie: 'Natuur & Waterval', lat: 62.1015, lng: 7.0941, beschrijving: 'UNESCO Werelderfgoed fjord met steile rotswanden.', foto: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80', aanbevolenDag: 7 }
   ],
+  uitrustingPakket: 'Pakket B - Gezin',
+  aantalCampings: 8,
+  weer: { stad: 'Kristiansand', status: 'Zonnig', temp: 22, minTemp: 14, maxTemp: 24 },
+  checklist: [
+    { id: '1', label: 'Voertuig geregeld', completed: true },
+    { id: '2', label: 'Route gepland', completed: true },
+    { id: '3', label: 'Campings geselecteerd', completed: true },
+    { id: '4', label: 'Uitrusting geregeld', completed: true },
+    { id: '5', label: 'Nog 2 open actiepunten', completed: false },
+  ],
   notities: '• Paspoorten\n• Deryan tentjes voor Noé & Senn\n• Hond Balou - dierenpaspoort\n• Campingcard ACSI\n• GoPro + opladers',
 };
 

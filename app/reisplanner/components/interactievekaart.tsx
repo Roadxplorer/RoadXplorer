@@ -444,8 +444,8 @@ export default function InteractieveKaart({
       const icon = isPlanned ? circle('#059669', '✓', 26) : circle('#D6A23A', '★', 26);
 
       const el = document.createElement('div');
-      el.style.minWidth = '220px';
-      el.style.maxWidth = '260px';
+      el.style.minWidth = '240px';
+      el.style.maxWidth = '290px';
       const options = dayLabels
         .map(
           (l, i) =>
@@ -454,28 +454,27 @@ export default function InteractieveKaart({
         .join('');
       const highlightImg = h.raw?.foto || 'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=400&q=80';
       el.innerHTML = `
-        <div style="font-family: inherit; font-size:12px;">
-          <img src="${highlightImg}" style="width:100%;height:95px;object-fit:cover;border-radius:12px;margin-bottom:8px;box-shadow:0 1px 3px rgba(0,0,0,0.1);" alt="${esc(h.naam)}" />
-          <div style="font-weight:800;font-size:13px;color:#0B2735;margin-bottom:2px">${esc(h.naam)}</div>
-          <div style="font-size:11px;color:#6b7280;margin-bottom:6px">${esc(h.beschrijving || 'Bezienswaardigheid')}</div>
-          ${
-            isPlanned
-              ? `<div style="margin-bottom:8px;font-size:11px;color:#059669;font-weight:700">✓ In planning: ${esc(
-                  dayLabels[plannedDay] ?? ''
-                )}</div>`
-              : ''
-          }
-          <div style="display:flex;gap:6px;align-items:center;margin-top:6px;">
-            <select data-role="day" style="flex:1;font-size:11px;padding:5px 6px;border:1px solid #d1d5db;border-radius:8px;background:#fff">${options}</select>
-            <button data-role="add" style="background:#0B7A7B;color:#fff;font-weight:800;font-size:11px;padding:6px 10px;border-radius:8px;border:none;cursor:pointer;white-space:nowrap;">+ Voeg toe</button>
+        <div style="font-family: inherit; font-size:12px; display:flex; gap:10px; align-items:center;">
+          <img src="${highlightImg}" style="width:85px; height:80px; object-fit:cover; border-radius:12px; shrink-0; box-shadow:0 1px 3px rgba(0,0,0,0.1);" alt="${esc(h.naam)}" />
+          <div style="flex:1; min-width:0;">
+            <div style="font-weight:800; font-size:12px; color:#0B2735; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(h.naam)}</div>
+            <div style="font-size:11px; color:#6b7280; margin-bottom:6px;">${esc(h.raw?.categorie || 'Waterval')}</div>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <button data-role="add" style="background:#057A55; color:#fff; font-weight:700; font-size:10px; padding:4px 8px; border-radius:8px; border:none; cursor:pointer;">+ Voeg toe</button>
+              <button data-role="info" style="background:#fff; color:#0B2735; font-weight:700; font-size:10px; padding:4px 8px; border-radius:8px; border:1px solid #d1d5db; cursor:pointer;">Meer info</button>
+            </div>
           </div>
         </div>`;
-      const btn = el.querySelector('[data-role="add"]') as HTMLButtonElement;
-      const sel = el.querySelector('[data-role="day"]') as HTMLSelectElement;
-      btn.addEventListener('click', (e) => {
+      const btnAdd = el.querySelector('[data-role="add"]') as HTMLButtonElement;
+      const btnInfo = el.querySelector('[data-role="info"]') as HTMLButtonElement;
+      btnAdd.addEventListener('click', (e) => {
         e.stopPropagation();
-        addRef.current(h, parseInt(sel.value, 10));
+        addRef.current(h, plannedDay ?? 2);
         map.closePopup();
+      });
+      btnInfo.addEventListener('click', (e) => {
+        e.stopPropagation();
+        window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.naam + ' ' + bestemming)}`, '_blank');
       });
 
       const m = L.marker(h.pos, { icon }).addTo(group).bindPopup(el);
@@ -609,21 +608,23 @@ export default function InteractieveKaart({
         )}
 
         {/* Bottom Bar: Scale / Tag Pills on left, Open in Google Maps on right */}
-        <div className="absolute bottom-3 left-3 z-[400] flex items-center gap-2 bg-white/90 backdrop-blur-md px-3 py-1.5 rounded-xl shadow-md border border-gray-200 text-[10px] font-bold text-gray-700 pointer-events-auto">
+        <div className="absolute bottom-3 left-3 z-[400] flex items-center gap-2 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl shadow-md border border-gray-200 text-[10px] font-bold text-gray-700 pointer-events-auto">
           <span className="text-gray-400 border-r border-gray-300 pr-2">50 km</span>
           <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-blue-500"></span> Reis</span>
-          <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-emerald-500"></span> Noorwegen</span>
-          <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-amber-500"></span> Campings</span>
+          <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-amber-500"></span> Noorwegen</span>
+          <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-amber-400"></span> Campings</span>
           <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-teal-500"></span> Punten</span>
+          <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-blue-600"></span> Reis</span>
+          <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-rose-500"></span> Routewijzigingen</span>
         </div>
 
         <div className="absolute bottom-3 right-3 z-[400] pointer-events-auto">
           <button
             type="button"
             onClick={openGoogleMapsDirections}
-            className="bg-[#0E2931] hover:bg-[#0B7A7B] text-white font-extrabold px-3.5 py-2 rounded-xl text-xs shadow-xl flex items-center gap-2 transition border border-white/20"
+            className="bg-[#0E2931] hover:bg-[#0B7A7B] text-white font-extrabold px-3.5 py-2 rounded-xl text-xs shadow-xl flex items-center gap-2 transition border border-white/20 cursor-pointer"
           >
-            <ExternalLink className="w-3.5 h-3.5" />
+            <Compass className="w-3.5 h-3.5" />
             <span>Open in Google Maps</span>
           </button>
         </div>

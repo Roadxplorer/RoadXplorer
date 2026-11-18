@@ -4,24 +4,23 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { 
-  Compass, 
+  Map, 
   Car, 
-  Navigation, 
+  MapPin, 
   Tent, 
   Backpack, 
   Calendar, 
   Camera, 
   Heart, 
   HelpCircle,
-  MapPin,
   Sparkles
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
 const reizigerNavItems = [
-  { href: '/mijn-account/reiziger/mijn-reis', label: 'Mijn Reis', icon: Compass },
+  { href: '/mijn-account/reiziger/mijn-reis', label: 'Mijn Reis', icon: Map },
   { href: '/mijn-account/reiziger/mijn-voertuig', label: 'Mijn Voertuig', icon: Car },
-  { href: '/mijn-account/reiziger/mijn-route', label: 'Mijn Route', icon: Navigation },
+  { href: '/mijn-account/reiziger/mijn-route', label: 'Mijn Route', icon: MapPin },
   { href: '/mijn-account/reiziger/mijn-campings', label: 'Mijn Campings', icon: Tent },
   { href: '/mijn-account/reiziger/mijn-uitrusting', label: 'Mijn Uitrusting', icon: Backpack },
   { href: '/mijn-account/reiziger/mijn-boekingen', label: 'Mijn Boekingen', icon: Calendar },
@@ -50,11 +49,11 @@ export default function ReizigerLayout({ children }: { children: React.ReactNode
       `}</style>
 
       {/* LINKER ZIJBALK CONFORM DE AFBEELDING */}
-      <aside className="w-44 lg:w-48 bg-[#0E2931] text-white hidden md:flex flex-col justify-between shrink-0 border-r border-[#1B404B] z-30 select-none relative overflow-hidden">
+      <aside className="w-24 lg:w-28 bg-[#0E2931] text-white hidden md:flex flex-col justify-between shrink-0 border-r border-[#1B404B] z-30 select-none relative overflow-hidden">
         
         {/* Navigatieknoppen */}
-        <div className="p-2.5 space-y-1.5 relative z-10">
-          <nav className="space-y-1 text-xs">
+        <div className="p-2 space-y-1 relative z-10">
+          <nav className="space-y-1.5 text-center">
             {reizigerNavItems.map((item) => {
               const Icon = item.icon;
               const isActive = pathname === item.href;
@@ -62,14 +61,14 @@ export default function ReizigerLayout({ children }: { children: React.ReactNode
                 <Link 
                   key={item.href} 
                   href={item.href} 
-                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-2xl transition ${
+                  className={`w-full flex flex-col items-center justify-center py-2.5 px-1 rounded-2xl transition ${
                     isActive 
                       ? 'bg-[#214954] text-white font-bold border border-[#346270] shadow-sm' 
                       : 'text-gray-300 hover:bg-white/5 hover:text-white font-medium'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-teal-300' : 'text-gray-400'}`} />
-                  <span className="truncate">{item.label}</span>
+                  <Icon className={`w-5 h-5 mb-1 ${isActive ? 'text-teal-300' : 'text-gray-300'}`} />
+                  <span className="text-[10px] lg:text-[11px] leading-tight text-center">{item.label}</span>
                 </Link>
               );
             })}
@@ -77,7 +76,7 @@ export default function ReizigerLayout({ children }: { children: React.ReactNode
         </div>
 
         {/* Onderkant van sidebar met handgeschreven quote & bergachtergrond */}
-        <div className="relative p-4 z-10 mt-auto">
+        <div className="relative p-3 z-10 mt-auto">
           {/* Subtiele bergwatermerk achtergrond onderin */}
           <div 
             className="absolute inset-0 bg-cover bg-bottom opacity-20 pointer-events-none mix-blend-screen"
@@ -85,7 +84,7 @@ export default function ReizigerLayout({ children }: { children: React.ReactNode
           />
           
           <div className="relative z-10 text-center space-y-1">
-            <p className="font-handwriting text-xl text-white/90 tracking-wide drop-shadow-sm leading-snug">
+            <p className="font-handwriting text-lg text-white/90 tracking-wide drop-shadow-sm leading-snug">
               Good<br />Trips<br />Happen<br />Here ♡
             </p>
           </div>
