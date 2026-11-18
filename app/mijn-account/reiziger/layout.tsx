@@ -19,6 +19,7 @@ import { supabase } from '@/lib/supabase';
 
 const reizigerNavItems = [
   { href: '/mijn-account/reiziger/mijn-reis', label: 'Mijn Reis', icon: Map },
+  { href: '/reisplanner?chat=true', label: 'ReX Wizard', icon: Sparkles },
   { href: '/mijn-account/reiziger/mijn-voertuig', label: 'Mijn Voertuig', icon: Car },
   { href: '/mijn-account/reiziger/mijn-route', label: 'Mijn Route', icon: MapPin },
   { href: '/mijn-account/reiziger/mijn-campings', label: 'Mijn Campings', icon: Tent },

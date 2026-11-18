@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, Lock, MessageSquare, Map, Plus, ArrowRight, CheckCircle2, Loader2, User } from 'lucide-react';
 
 import AuthModal from './components/authmodal';
 import DagDetailModal from './components/dagdetailmodal';
@@ -71,6 +71,7 @@ interface ReisProfiel {
 
 export default function ReisplannerPage() {
   const [ingelogdeUser, setIngelogdeUser] = useState<any>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [authModus, setAuthModus] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [wachtwoord, setWachtwoord] = useState('');
@@ -78,7 +79,7 @@ export default function ReisplannerPage() {
   const [authFout, setAuthFout] = useState('');
   const [authBezig, setAuthBezig] = useState(false);
 
-  const [showIntroPopup, setShowIntroPopup] = useState(true);
+  const [showIntroPopup, setShowIntroPopup] = useState(false);
   const [stap, setStap] = useState<Stap>('intro');
   const [berichten, setBerichten] = useState<ChatBericht[]>([]);
   const [rexTypt, setRexTypt] = useState(false);
@@ -126,6 +127,7 @@ export default function ReisplannerPage() {
   useEffect(() => {
     async function initData() {
       setVoertuigenLaden(true);
+      setAuthLoading(true);
       try {
         const { data: { user } } = await supabase.auth.getUser();
         if (user) {
@@ -140,9 +142,46 @@ export default function ReisplannerPage() {
             .eq('user_id', user.id)
             .single();
 
+          const urlParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+          const wilChat = urlParams?.get('chat') === 'true' || urlParams?.get('tab') === 'chat';
+          const wilDashboard = urlParams?.get('tab') === 'dashboard';
+
           if (bestaandPlan?.plan_data) {
             setProfiel(bestaandPlan.plan_data);
+            if (wilChat) {
+              setStap('gezelschap');
+            } else if (wilDashboard || (bestaandPlan.plan_data.dagPlanningsLijst && bestaandPlan.plan_data.dagPlanningsLijst.length > 0)) {
+              setStap('overzicht_afronding');
+            } else {
+              setStap('gezelschap');
+            }
+          } else {
+            // Geen bestaand plan in Supabase, check localStorage
+            if (typeof window !== 'undefined') {
+              const local = localStorage.getItem('roadxplorer_rex_reisplan');
+              if (local) {
+                try {
+                  const p = JSON.parse(local);
+                  if (p?.dagPlanningsLijst?.length > 0) {
+                    setProfiel(p);
+                    if (!wilChat) setStap('overzicht_afronding');
+                    else setStap('gezelschap');
+                  } else {
+                    setStap('gezelschap');
+                  }
+                } catch {
+                  setStap('gezelschap');
+                }
+              } else {
+                setStap('gezelschap');
+              }
+            } else {
+              setStap('gezelschap');
+            }
           }
+        } else {
+          setIngelogdeUser(null);
+          setStap('intro');
         }
 
         const { data: voertuigenData, error } = await supabase
@@ -171,9 +210,25 @@ export default function ReisplannerPage() {
         console.error('Init error:', err);
       } finally {
         setVoertuigenLaden(false);
+        setAuthLoading(false);
       }
     }
     initData();
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      if (session?.user) {
+        setIngelogdeUser(session.user);
+        let naam = session.user.user_metadata?.full_name || session.user.email?.split('@')[0] || 'Reiziger';
+        if (naam.toLowerCase() === 'rx') naam = 'Reiziger';
+        setProfiel((prev) => ({ ...prev, username: naam }));
+        setStap((prev) => (prev === 'intro' ? 'gezelschap' : prev));
+      } else {
+        setIngelogdeUser(null);
+        setStap('intro');
+      }
+    });
+
+    return () => subscription.unsubscribe();
   }, []);
 
   useEffect(() => {
@@ -236,6 +291,8 @@ export default function ReisplannerPage() {
           let n = voornaam || email.split('@')[0];
           if (n.toLowerCase() === 'rx') n = 'Reiziger';
           setProfiel((prev) => ({ ...prev, username: n }));
+          setShowIntroPopup(false);
+          setStap('gezelschap');
         }
       } else {
         const { data, error } = await supabase.auth.signInWithPassword({ email, password: wachtwoord });
@@ -245,6 +302,8 @@ export default function ReisplannerPage() {
           let naam = data.user.user_metadata?.full_name || data.user.email?.split('@')[0] || 'Reiziger';
           if (naam.toLowerCase() === 'rx') naam = 'Reiziger';
           setProfiel((prev) => ({ ...prev, username: naam }));
+          setShowIntroPopup(false);
+          setStap('gezelschap');
         }
       }
     } catch (err: any) {
@@ -431,6 +490,9 @@ export default function ReisplannerPage() {
     return 'Nog te kiezen';
   };
 
+  const isDashboardView = stap === 'overzicht_afronding';
+  const heeftBestaandPlan = Array.isArray(profiel.dagPlanningsLijst) && profiel.dagPlanningsLijst.length > 0;
+
   return (
     <div className="min-h-screen bg-[#F4F6F7] text-[#0B2735] font-sans pb-24 print:bg-white print:pb-0 relative">
       
@@ -458,25 +520,214 @@ export default function ReisplannerPage() {
         startGesprek={startGesprek}
       />
 
-      <div className="bg-[#0B2735] text-white py-6 px-4 sm:px-8 shadow-md print:hidden">
-        <div className="max-w-6xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center space-x-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#0B7A7B] flex items-center justify-center text-2xl shadow-inner border border-white/15">🤖</div>
+      {/* TOPNAV HEADER BANNER */}
+      <div className="bg-[#0B2735] text-white py-4 sm:py-5 px-4 sm:px-8 shadow-md print:hidden sticky top-0 z-40">
+        <div className="max-w-[1600px] mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center space-x-3 sm:space-x-4">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-[#0B7A7B] flex items-center justify-center text-xl sm:text-2xl shadow-inner border border-white/15 shrink-0">
+              🤖
+            </div>
             <div>
-              <div className="flex items-center space-x-2">
-                <h1 className="text-lg sm:text-xl font-extrabold tracking-tight">ReX AI Reisplanner {profiel.bestemming ? `— ${displayVertrek} naar ${displayBestemming}` : ''}</h1>
+              <div className="flex items-center flex-wrap gap-2">
+                <h1 className="text-base sm:text-lg md:text-xl font-extrabold tracking-tight">
+                  ReX AI Reisplanner {profiel.bestemming ? `— ${displayVertrek} naar ${displayBestemming}` : ''}
+                </h1>
                 <span className="bg-[#D6A23A] text-[#0B2735] text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full flex items-center gap-1">
                   <Sparkles className="w-3 h-3" /> 100% AI-Driven
                 </span>
               </div>
-              <p className="text-xs text-teal-100 mt-0.5">Volledig dynamisch gegenereerd voor {profiel.username}.</p>
+              <p className="text-xs text-teal-100/90 mt-0.5">
+                {ingelogdeUser 
+                  ? `Ingelogd als ${profiel.username || 'Reiziger'} • Alles wordt automatisch opgeslagen.` 
+                  : 'Start jouw ultieme roadtrip met onze intelligente AI-assistent.'}
+              </p>
             </div>
           </div>
-          <Link href="/" className="text-xs text-gray-300 hover:text-white underline">&larr; Terug naar homepage</Link>
+
+          <div className="flex items-center flex-wrap gap-2.5">
+            {ingelogdeUser && heeftBestaandPlan && (
+              <div className="flex items-center bg-white/10 p-1 rounded-2xl border border-white/15 backdrop-blur-xs">
+                <button
+                  type="button"
+                  onClick={() => setStap('gezelschap')}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition flex items-center gap-1.5 cursor-pointer ${
+                    !isDashboardView
+                      ? 'bg-[#D6A23A] text-[#0B2735] shadow-sm'
+                      : 'text-white hover:bg-white/10'
+                  }`}
+                >
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  <span>💬 ReX ChatWizard</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStap('overzicht_afronding')}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition flex items-center gap-1.5 cursor-pointer ${
+                    isDashboardView
+                      ? 'bg-[#D6A23A] text-[#0B2735] shadow-sm'
+                      : 'text-white hover:bg-white/10'
+                  }`}
+                >
+                  <Map className="w-3.5 h-3.5" />
+                  <span>🗺️ ReisDashboard</span>
+                </button>
+              </div>
+            )}
+
+            {ingelogdeUser && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (confirm('Wil je een nieuw reisplan starten met ReX? Je huidige stappen worden vernieuwd.')) {
+                    setBerichten([]);
+                    setStap('gezelschap');
+                  }
+                }}
+                className="text-xs font-bold text-gray-200 hover:text-white bg-white/10 hover:bg-white/20 border border-white/20 px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 cursor-pointer"
+                title="Begin een nieuwe chatwizard reisplanning"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Nieuwe reis</span>
+              </button>
+            )}
+
+            <Link 
+              href="/" 
+              className="text-xs font-medium text-gray-300 hover:text-white underline px-2 py-1 transition"
+            >
+              &larr; Homepage
+            </Link>
+          </div>
         </div>
       </div>
 
-      {stap === 'overzicht_afronding' ? (
+      {/* BODY CONTENT */}
+      {authLoading ? (
+        <div className="max-w-md mx-auto py-24 text-center space-y-3">
+          <div className="w-12 h-12 border-4 border-[#0B7A7B] border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-xs font-bold text-gray-500">ReX AI Reisplanner initialiseren...</p>
+        </div>
+      ) : !ingelogdeUser ? (
+        /* AUTH GATE: CHATWIZARD KAN ALLEEN GESTART WORDEN ALS INLOGD */
+        <div className="max-w-xl mx-auto px-4 py-10 sm:py-16 animate-in fade-in zoom-in-95 duration-200">
+          <div className="bg-white rounded-3xl p-6 sm:p-10 shadow-xl border border-gray-100 text-center space-y-6">
+            <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-[#0B2735] to-[#0B7A7B] text-white flex items-center justify-center text-4xl mx-auto shadow-lg ring-4 ring-[#D6A23A]/30">
+              🤖
+            </div>
+
+            <div className="space-y-2">
+              <span className="inline-flex items-center gap-1.5 bg-[#0B7A7B]/10 text-[#0B7A7B] text-xs font-extrabold uppercase tracking-wider px-3.5 py-1 rounded-full">
+                <Lock className="w-3 h-3" /> Inloggen vereist voor ReX ChatWizard
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0B2735]">
+                Log in om de ChatWizard te starten
+              </h2>
+              <p className="text-xs sm:text-sm text-gray-600 leading-relaxed max-w-md mx-auto">
+                Om samen met AI-assistent <strong className="text-[#0B2735]">ReX</strong> jouw gepersonaliseerde roadtrip samen te stellen, routes te genereren en campings op te slaan, moet je ingelogd zijn.
+              </p>
+            </div>
+
+            <div className="flex bg-[#F4F6F7] p-1.5 rounded-2xl text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => { setAuthModus('login'); setAuthFout(''); }}
+                className={`flex-1 py-2.5 rounded-xl transition cursor-pointer ${
+                  authModus === 'login' ? 'bg-white text-[#0B2735] shadow-sm' : 'text-gray-500 hover:text-gray-800'
+                }`}
+              >
+                Inloggen
+              </button>
+              <button
+                type="button"
+                onClick={() => { setAuthModus('register'); setAuthFout(''); }}
+                className={`flex-1 py-2.5 rounded-xl transition cursor-pointer ${
+                  authModus === 'register' ? 'bg-white text-[#0B2735] shadow-sm' : 'text-gray-500 hover:text-gray-800'
+                }`}
+              >
+                Account aanmaken
+              </button>
+            </div>
+
+            <form onSubmit={handleAuth} className="space-y-3.5 text-left">
+              {authModus === 'register' && (
+                <div>
+                  <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Jouw naam / voornaam</label>
+                  <input
+                    type="text"
+                    required
+                    value={voornaam}
+                    onChange={(e) => setVoornaam(e.target.value)}
+                    placeholder="Bijv. Sander of Familie de Vries"
+                    className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-xs font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B] transition"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">E-mailadres</label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="naam@voorbeeld.nl"
+                  className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-xs font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B] transition"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Wachtwoord</label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={wachtwoord}
+                  onChange={(e) => setWachtwoord(e.target.value)}
+                  placeholder="Minimaal 6 tekens"
+                  className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-xs font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B] transition"
+                />
+              </div>
+
+              {authFout && (
+                <p className="text-xs text-red-600 bg-red-50 p-3 rounded-2xl font-semibold border border-red-100">
+                  ⚠️ {authFout}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={authBezig}
+                className="w-full py-4 px-6 rounded-2xl bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black text-sm shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {authBezig ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Even verifiëren...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>{authModus === 'login' ? 'Inloggen & Start ChatWizard' : 'Account aanmaken & Start ChatWizard'}</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
+            </form>
+
+            <div className="pt-2 border-t border-gray-100 flex items-center justify-center gap-4 text-[11px] text-gray-500 font-medium">
+              <span className="flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Veilig opgeslagen
+              </span>
+              <span className="flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> ACSI Campings
+              </span>
+              <span className="flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> 100% Gratis
+              </span>
+            </div>
+          </div>
+        </div>
+      ) : isDashboardView ? (
+        /* REISDASHBOARD WEERGAVE */
         <div className="max-w-[1600px] mx-auto px-3 sm:px-6 mt-6 pb-12">
           <ReisDashboard
             profiel={profiel}
@@ -494,21 +745,24 @@ export default function ReisplannerPage() {
           />
         </div>
       ) : (
-        <ChatWizard
-          berichten={berichten}
-          setBerichten={setBerichten}
-          rexTypt={rexTypt}
-          setRexTypt={setRexTypt}
-          stap={stap}
-          setStap={setStap}
-          profiel={profiel}
-          setProfiel={setProfiel}
-          voertuigenLaden={voertuigenLaden}
-          intelligenteVoertuigen={intelligenteVoertuigen}
-          genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
-          displayVertrek={displayVertrek}
-          displayBestemming={displayBestemming}
-        />
+        /* CHATWIZARD WEERGAVE */
+        <div className="max-w-6xl mx-auto px-2 sm:px-4 mt-4 pb-12">
+          <ChatWizard
+            berichten={berichten}
+            setBerichten={setBerichten}
+            rexTypt={rexTypt}
+            setRexTypt={setRexTypt}
+            stap={stap}
+            setStap={setStap}
+            profiel={profiel}
+            setProfiel={setProfiel}
+            voertuigenLaden={voertuigenLaden}
+            intelligenteVoertuigen={intelligenteVoertuigen}
+            genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
+            displayVertrek={displayVertrek}
+            displayBestemming={displayBestemming}
+          />
+        </div>
       )}
 
     </div>

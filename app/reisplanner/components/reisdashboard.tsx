@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import {
   MapPin,
@@ -238,6 +239,7 @@ function clone<T>(v: T): T {
 export default function ReisDashboard({
   profiel = {},
   setProfiel,
+  setStap,
   displayVertrek,
   displayBestemming,
   getGekozenVoertuigLabel,
@@ -246,6 +248,15 @@ export default function ReisDashboard({
   onUpdateDag,
   onOpenAuth,
 }: ReisDashboardProps) {
+  const router = useRouter();
+
+  const handleStartChatWizard = () => {
+    if (setStap) {
+      setStap('gezelschap');
+    } else {
+      router.push('/reisplanner?chat=true');
+    }
+  };
   const bestemming = displayBestemming || profiel?.bestemming || 'Noorwegen';
   const vertrek = displayVertrek || profiel?.vertrekLocatie || 'Utrecht';
   const startDatum = profiel?.startDatum || '14 aug';
@@ -770,6 +781,15 @@ export default function ReisDashboard({
             <div className="flex items-center gap-2 print:hidden" data-html2canvas-ignore="true">
               <button
                 type="button"
+                onClick={handleStartChatWizard}
+                className="bg-white/20 hover:bg-white/35 text-white font-black text-xs px-3.5 py-2 rounded-xl backdrop-blur-md border border-white/30 transition flex items-center gap-1.5 shadow-sm cursor-pointer"
+                title="Open ReX AI ChatWizard"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#D6A23A]" />
+                <span>ReX ChatWizard</span>
+              </button>
+              <button
+                type="button"
                 onClick={handleShare}
                 className="bg-black/40 hover:bg-black/60 text-white font-bold text-xs px-3.5 py-2 rounded-xl backdrop-blur-md border border-white/20 transition flex items-center gap-1.5 shadow-sm cursor-pointer"
               >
@@ -1138,6 +1158,16 @@ export default function ReisDashboard({
                   : 'Wil je nog iets aanpassen of heb je tips nodig voor leuke stops met de kinderen?'}
               </p>
             </div>
+
+            {/* Directe knop naar ReX ChatWizard */}
+            <button
+              type="button"
+              onClick={handleStartChatWizard}
+              className="w-full bg-gradient-to-r from-[#0B7A7B] to-[#0B2735] hover:opacity-95 text-white font-extrabold text-xs py-2.5 px-3 rounded-xl transition flex items-center justify-center gap-2 shadow-sm cursor-pointer print:hidden"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#D6A23A]" />
+              <span>💬 Open / Start ReX ChatWizard</span>
+            </button>
 
             {/* 4 Actieknoppen in 2x2 grid */}
             <div className="grid grid-cols-2 gap-2 text-[11px] font-extrabold print:hidden" data-html2canvas-ignore="true">

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { Search, Heart, User, X, Lock, Mail, LogOut, Menu } from 'lucide-react';
 
@@ -22,16 +22,15 @@ export const openRex = () => {
 
 function HeaderContent() {
   const pathname = usePathname();
+  const router = useRouter();
 
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // ReX modal
-  const [showAiModal, setShowAiModal] = useState(false);
-
   // Auth modal (inloggen + registreren)
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState<AuthMode>('signin');
+  const [redirectToRexAfterAuth, setRedirectToRexAfterAuth] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -59,19 +58,27 @@ function HeaderContent() {
     setMobileMenuOpen(false);
   }, [pathname]);
 
+  const handleOpenReisplanner = () => {
+    if (!isLoggedIn) {
+      setRedirectToRexAfterAuth(true);
+      openAuthModal('signin');
+      return;
+    }
+    router.push('/reisplanner');
+  };
+
   // Luisteren naar "open-rex" van andere componenten/pagina's
   useEffect(() => {
-    const handler = () => setShowAiModal(true);
+    const handler = () => handleOpenReisplanner();
     window.addEventListener('open-rex', handler);
     return () => window.removeEventListener('open-rex', handler);
-  }, []);
+  }, [isLoggedIn]);
 
   // Escape sluit modals
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setShowAuthModal(false);
-        setShowAiModal(false);
         setMobileMenuOpen(false);
       }
     };
@@ -131,6 +138,10 @@ function HeaderContent() {
       if (data.session) {
         setIsLoggedIn(true);
         closeAuthModal();
+        if (redirectToRexAfterAuth) {
+          setRedirectToRexAfterAuth(false);
+          router.push('/reisplanner');
+        }
       } else {
         setAuthSuccess('✨ Account aangemaakt! Check je e-mail en bevestig je adres om in te loggen.');
       }
@@ -150,6 +161,10 @@ function HeaderContent() {
       if (data.session) {
         setIsLoggedIn(true);
         closeAuthModal();
+        if (redirectToRexAfterAuth) {
+          setRedirectToRexAfterAuth(false);
+          router.push('/reisplanner');
+        }
       }
     }
   };
@@ -191,13 +206,18 @@ function HeaderContent() {
           <nav className="hidden lg:flex items-center space-x-3 xl:space-x-5 text-xs xl:text-sm font-medium whitespace-nowrap shrink-0">
             <Link href="/" className={navClass('/')}>Home</Link>
             <Link href="/voertuigen" className={navClass('/voertuigen')}>Voertuigen</Link>
-            <button onClick={() => setShowAiModal(true)} className="text-gray-600 hover:text-navy transition pb-1 text-left">
-              Reisplanner (ReX)
+            <button
+              type="button"
+              onClick={handleOpenReisplanner}
+              className="text-gray-600 hover:text-navy transition pb-1 text-left flex items-center gap-1 cursor-pointer font-medium"
+            >
+              <span>Reisplanner (ReX)</span>
+              <span className="text-[10px] bg-[#D6A23A]/20 text-[#0B2735] font-extrabold px-1.5 py-0.2 rounded-full">AI</span>
             </button>
-            <Link href="/#campings" className="text-gray-600 hover:text-navy transition pb-1">Campings</Link>
-            <Link href="/#uitrusting" className="text-gray-600 hover:text-navy transition pb-1">Uitrusting</Link>
-            <Link href="/#inspiratie" className="text-gray-600 hover:text-navy transition pb-1">Inspiratie</Link>
-            <Link href="/#over-ons" className="text-gray-600 hover:text-navy transition pb-1">Over ons</Link>
+            <Link href="/#campings" className={navClass('/#campings')}>Campings</Link>
+            <Link href="/#uitrusting" className={navClass('/#uitrusting')}>Uitrusting</Link>
+            <Link href="/#inspiratie" className={navClass('/#inspiratie')}>Inspiratie</Link>
+            <Link href="/#over-ons" className={navClass('/#over-ons')}>Over ons</Link>
           </nav>
 
           {/* Actieknoppen rechts (Alleen zichtbaar op PC >= 1024px) */}
@@ -250,8 +270,9 @@ function HeaderContent() {
             )}
 
             <button
-              onClick={() => setShowAiModal(true)}
-              className="flex items-center space-x-1 px-3.5 py-2 rounded-full bg-gold text-navy text-xs font-semibold hover:bg-yellow-500 transition shadow-sm"
+              type="button"
+              onClick={handleOpenReisplanner}
+              className="flex items-center space-x-1 px-3.5 py-2 rounded-full bg-gold text-navy text-xs font-semibold hover:bg-yellow-500 transition shadow-sm cursor-pointer"
             >
               <span>Start jouw reis</span>
               <span>&rarr;</span>
@@ -266,8 +287,9 @@ function HeaderContent() {
           {/* Hamburger knop voor Mobiel & Tablet (Zichtbaar op schermen kleiner dan 1024px) */}
           <div className="flex items-center space-x-2 lg:hidden">
             <button
-              onClick={() => setShowAiModal(true)}
-              className="px-3 py-1.5 rounded-full bg-gold text-navy text-xs font-bold shadow-sm"
+              type="button"
+              onClick={handleOpenReisplanner}
+              className="px-3 py-1.5 rounded-full bg-gold text-navy text-xs font-bold shadow-sm cursor-pointer"
             >
               ReX
             </button>
@@ -295,7 +317,7 @@ function HeaderContent() {
                 <span>&rarr;</span>
               </Link>
               <button 
-                onClick={() => { setShowAiModal(true); setMobileMenuOpen(false); }} 
+                onClick={() => { handleOpenReisplanner(); setMobileMenuOpen(false); }} 
                 className="py-2 border-b border-gray-50 text-left flex items-center justify-between text-teal font-bold"
               >
                 <span>Reisplanner (ReX AI)</span>
@@ -490,61 +512,6 @@ function HeaderContent() {
                 </>
               )}
             </p>
-          </div>
-        </div>
-      )}
-
-      {/* REX AI MODAL */}
-      {showAiModal && (
-        <div
-          className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setShowAiModal(false)}
-        >
-          <div
-            className="bg-white rounded-3xl max-w-lg w-full p-6 md:p-8 space-y-6 relative shadow-2xl text-navy animate-in fade-in zoom-in duration-200"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              onClick={() => setShowAiModal(false)}
-              className="absolute top-6 right-6 p-2 rounded-full bg-gray-100 hover:bg-gray-200 transition"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <div className="flex items-center space-x-3">
-              <div className="w-12 h-12 rounded-full bg-teal flex items-center justify-center text-white text-xl font-bold shadow-md">
-                🤖
-              </div>
-              <div>
-                <h3 className="text-xl font-bold">RoadXplorer ReX AI</h3>
-                <p className="text-xs text-gray-500">Jouw persoonlijke reisassistent</p>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-1">Waar wil je naartoe op avontuur?</label>
-                <input type="text" placeholder="Bijv. Scandinavië, Alpen, Zuid-Frankrijk..." className="w-full p-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-navy" />
-              </div>
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-1">Hoeveel dagen duurt je reis?</label>
-                <input type="text" placeholder="Bijv. 14 dagen" className="w-full p-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-navy" />
-              </div>
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-1">Wat zijn je favoriete activiteiten?</label>
-                <input type="text" placeholder="Bijv. Natuur, rustige campings, wandelen" className="w-full p-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-navy" />
-              </div>
-            </div>
-
-            <button
-              onClick={() => {
-                alert('ReX is je persoonlijke reisplan aan het genereren! Een moment geduld...');
-                setShowAiModal(false);
-              }}
-              className="w-full bg-gold hover:bg-yellow-500 text-navy font-bold py-3.5 rounded-xl transition shadow-md"
-            >
-              Genereer mijn ReX Roadtrip &rarr;
-            </button>
           </div>
         </div>
       )}
