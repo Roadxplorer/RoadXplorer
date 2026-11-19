@@ -43,6 +43,7 @@ import {
   Loader2
 } from 'lucide-react';
 import InteractieveKaart from './interactievekaart';
+import WeatherWidget from './weatherwidget';
 
 interface ReisDashboardProps {
   profiel?: any;
@@ -821,6 +822,15 @@ export default function ReisDashboard({
             </div>
           </div>
         </div>
+      </div>
+
+      {/* WEERWIDGET - LIVE WEER + 15-DAAGSE VOORSPELLING */}
+      <div className="w-full">
+        <WeatherWidget
+          bestemming={bestemming}
+          startDatum={startDatum}
+          eindDatum={eindDatum}
+        />
       </div>
 
       {/* 2. SUMMARY STRIP (5 CARDS CONFORM HET DESIGN) */}
@@ -1943,8 +1953,18 @@ export default function ReisDashboard({
                           <ul className="space-y-1">
                             {extra.map((h: any, hi: number) => (
                               <li key={hi} className="flex items-center gap-1.5">
-                                <span className="font-bold">{h.naam || h.titel}</span>
-                                {h.beschrijving && <span className="text-gray-500">• {h.beschrijving}</span>}
+                                {h.foto && (
+                                  <img
+                                    src={h.foto}
+                                    alt={h.naam || h.titel}
+                                    className="w-7 h-7 rounded-lg object-cover shrink-0 border border-gray-200"
+                                    onError={(e) => { (e.target as any).src = '/homepage background.webp'; }}
+                                  />
+                                )}
+                                <div className="min-w-0 flex-1">
+                                  <span className="font-bold text-xs block">{h.naam || h.titel}</span>
+                                  {h.beschrijving && <span className="text-[9px] text-gray-500">• {h.beschrijving}</span>}
+                                </div>
                               </li>
                             ))}
                           </ul>
