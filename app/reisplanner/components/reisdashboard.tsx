@@ -246,6 +246,8 @@ export default function ReisDashboard({
   getGekozenVoertuigLabel,
   voegDagToe,
   verwijderDag,
+  setActieveDagDetail,
+  genereerVolledigeDagPlanning,
   onUpdateDag,
   onOpenAuth,
 }: ReisDashboardProps) {
@@ -722,7 +724,7 @@ export default function ReisDashboard({
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
             <button
               type="button"
               onClick={handleHerberekenRouteAI}
@@ -730,7 +732,16 @@ export default function ReisDashboard({
               className="bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black text-xs px-3.5 py-2 rounded-xl shadow-md transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               {aiRecalculatingRoute ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-              <span>{aiRecalculatingRoute ? 'ReX optimaliseert...' : '⚡ Herbereken route met ReX'}</span>
+              <span>{aiRecalculatingRoute ? 'ReX optimaliseert...' : '⚡ Herbereken route'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={genereerVolledigeDagPlanning}
+              disabled={aiLoadingHighlights || aiRecalculatingRoute}
+              className="bg-[#0B2735] hover:bg-[#0B4455] text-white font-black text-xs px-3.5 py-2 rounded-xl shadow-md transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <Compass className="w-3.5 h-3.5" />
+              <span>Volledige planning herberekenen</span>
             </button>
             <button
               type="button"
@@ -827,9 +838,8 @@ export default function ReisDashboard({
       {/* WEERWIDGET - LIVE WEER + 15-DAAGSE VOORSPELLING */}
       <div className="w-full">
         <WeatherWidget
-          bestemming={bestemming}
-          startDatum={startDatum}
-          eindDatum={eindDatum}
+          landen={profiel?.multiCountryLijst?.length ? profiel.multiCountryLijst : [bestemming]}
+          useGpsFallback={!profiel?.multiCountryLijst?.length}
         />
       </div>
 
@@ -1861,16 +1871,27 @@ export default function ReisDashboard({
               </div>
             </div>
 
-            <div className="p-4 bg-gray-50 border-t border-gray-200 flex justify-between items-center shrink-0">
-              <button
-                type="button"
-                onClick={handleHerberekenRouteAI}
-                disabled={aiRecalculatingRoute}
-                className="bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] text-xs font-black px-4 py-2.5 rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>Route herberekenen met ReX</span>
-              </button>
+            <div className="p-4 bg-gray-50 border-t border-gray-200 flex flex-col sm:flex-row gap-3 justify-between items-center shrink-0">
+              <div className="flex flex-col sm:flex-row gap-2 w-full sm:auto">
+                <button
+                  type="button"
+                  onClick={handleHerberekenRouteAI}
+                  disabled={aiRecalculatingRoute}
+                  className="bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black text-xs px-4 py-2.5 rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 w-full sm:w-auto"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Route herberekenen met ReX</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={genereerVolledigeDagPlanning}
+                  disabled={aiLoadingHighlights || aiRecalculatingRoute}
+                  className="bg-[#0B2735] hover:bg-[#0B4455] text-white font-black text-xs px-4 py-2.5 rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 w-full sm:w-auto"
+                >
+                  <Loader2 className="w-3.5 h-3.5" />
+                  <span>Volledige planning herberekenen</span>
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => {
@@ -1946,27 +1967,35 @@ export default function ReisDashboard({
                         </div>
                       ) : null}
                       {extra.length > 0 && (
-                        <div className="bg-white border border-gray-200 rounded-xl p-3">
-                          <p className="text-[10px] font-extrabold uppercase text-amber-800 mb-1 flex items-center gap-1">
-                            <Star className="w-3.5 h-3.5 text-amber-500" /> Highlights op deze dag ({extra.length})
+                        <div className="bg-white border border-amber-200/50 rounded-xl p-3 shadow-sm">
+                          <p className="text-[10px] font-extrabold uppercase text-amber-800 mb-2 flex items-center gap-1.5">
+                            <Star className="w-3.5 h-3.5 text-amber-500" /> Bezienswaardigheden op deze dag ({extra.length})
                           </p>
-                          <ul className="space-y-1">
-                            {extra.map((h: any, hi: number) => (
-                              <li key={hi} className="flex items-center gap-1.5">
-                                {h.foto && (
-                                  <img
-                                    src={h.foto}
-                                    alt={h.naam || h.titel}
-                                    className="w-7 h-7 rounded-lg object-cover shrink-0 border border-gray-200"
-                                    onError={(e) => { (e.target as any).src = '/homepage background.webp'; }}
-                                  />
-                                )}
-                                <div className="min-w-0 flex-1">
-                                  <span className="font-bold text-xs block">{h.naam || h.titel}</span>
-                                  {h.beschrijving && <span className="text-[9px] text-gray-500">• {h.beschrijving}</span>}
-                                </div>
-                              </li>
-                            ))}
+                          <ul className="space-y-2">
+                            {extra.map((h: any, hi: number) => {
+                              const wandelDuur = dag.wandeling?.duur;
+                              const highlightTijd = h.tijdsduur || (wandelDuur ? `± ${wandelDuur}` : '± 1-2 uur');
+                              return (
+                                <li key={hi} className="flex items-start gap-1.5 bg-gray-50 border border-gray-150 rounded-lg p-2">
+                                  {h.foto && (
+                                    <img
+                                      src={h.foto}
+                                      alt={h.naam || h.titel}
+                                      className="w-7 h-7 rounded-lg object-cover shrink-0 border border-gray-200"
+                                      onError={(e) => { (e.target as any).src = '/homepage background.webp'; }}
+                                    />
+                                  )}
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex items-center gap-1 mb-0.5">
+                                      <span className="font-bold text-xs text-[#0B2735]">{h.naam || h.titel}</span>
+                                      <span className="text-[9px] bg-amber-100 text-amber-800 font-bold px-1.5 py-0.5 rounded-full">⏱️ {highlightTijd}</span>
+                                    </div>
+                                    {h.beschrijving && <span className="text-[9px] text-gray-600 leading-relaxed block mb-1">• {h.beschrijving}</span>}
+                                    <span className="text-[8px] text-gray-400 italic block">{h.categorie || 'Bezienswaardigheid'}</span>
+                                  </div>
+                                </li>
+                              );
+                            })}
                           </ul>
                         </div>
                       )}

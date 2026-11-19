@@ -443,30 +443,57 @@ export default function InteractieveKaart({
     group.clearLayers();
     markerRefs.current = {};
 
-    const pin = (html: string, size = 30) =>
+    const pin = (html: string, size = 34) =>
       L.divIcon({
         className: 'custom-div-icon',
         html,
         iconSize: [size, size],
         iconAnchor: [size / 2, size / 2],
-        popupAnchor: [0, -size / 2],
+        popupAnchor: [0, -size / 2 + 4],
       });
-    const circle = (bg: string, content: string, size = 30) =>
+
+    /* Premium marker: glassmorphism circle with crisp SVG/emoji core */
+    const premiumMarker = (bg: string, content: string, size = 34, border = '#fff', glow = 'rgba(0,0,0,0.35)') =>
       pin(
-        `<div style="background:${bg};color:#fff;width:${size}px;height:${size}px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:${Math.round(
-          size * 0.45
-        )}px;box-shadow:0 2px 6px rgba(0,0,0,.35);border:2px solid #fff;">${content}</div>`,
+        `<div style="
+          background: linear-gradient(135deg, ${bg}, ${adjustColor(bg, -20)});
+          color:#fff;width:${size}px;height:${size}px;border-radius:50%;
+          display:flex;align-items:center;justify-content:center;
+          font-size:${Math.round(size * 0.5)}px;
+          box-shadow:0 4px 12px ${glow}, 0 0 0 3px ${border};
+          border:2px solid ${border};
+          font-weight:900;
+        ">${content}</div>`,
         size
       );
+
+    const startMarker = () => premiumMarker('#0B2735', '🚩', 36, '#F4F6F7');
+    const destMarker = () => premiumMarker('#0B2735', '🏁', 36, '#F4F6F7');
+    const campingMarker = () => premiumMarker('#10B981', '🏕️', 34, '#F4F6F7');
+    const dayMarker = (n: number) => premiumMarker('#0B7A7B', String(n), 30, '#F4F6F7');
+    const highlightPlannedMarker = () => premiumMarker('#059669', '✓', 30, '#F4F6F7');
+    const highlightAvailableMarker = () => premiumMarker('#D6A23A', '★', 30, '#F4F6F7');
+
+    // Helper: make color slightly darker for gradient
+    function adjustColor(hex: string, amount: number): string {
+      if (!hex) return hex;
+      const c = hex.replace('#', '');
+      const r = Math.max(0, Math.min(255, parseInt(c.substring(0, 2), 16) + amount));
+      const g = Math.max(0, Math.min(255, parseInt(c.substring(2, 4), 16) + amount));
+      const b = Math.max(0, Math.min(255, parseInt(c.substring(4, 6), 16) + amount));
+      return `rgb(${r},${g},${b})`;
+    }
 
     // Route
     const line: LatLng[] = routeLine && routeLine.length > 1 ? routeLine : routePoints;
     if (line.length > 1) {
       L.polyline(line, {
         color: '#0B7A7B',
-        weight: 5,
+        weight: 6,
         opacity: 0.85,
-        dashArray: routeLine ? undefined : '8, 8',
+        dashArray: routeLine ? undefined : '10, 10',
+        lineJoin: 'round',
+        lineCap: 'round',
       }).addTo(group);
     }
 
@@ -476,19 +503,19 @@ export default function InteractieveKaart({
       let icon;
       let popup = '';
       if (s.kind === 'start') {
-        icon = circle('#0B2735', '🚩');
-        popup = `<b>Start:</b> ${esc(s.label)}`;
+        icon = startMarker();
+        popup = `<b style="color:#0B2735">Start:</b> ${esc(s.label)}`;
       } else if (s.kind === 'dest') {
-        icon = circle('#0B2735', '🏁');
-        popup = `<b>Bestemming:</b> ${esc(s.label)}`;
+        icon = destMarker();
+        popup = `<b style="color:#0B2735">Bestemming:</b> ${esc(s.label)}`;
       } else if (s.kind === 'camping') {
-        icon = circle('#10B981', '🏕️', 28);
-        popup = `<b>${esc(s.label)}</b><br>${esc(dayLabels[s.dayIdx ?? 0])}${
+        icon = campingMarker();
+        popup = `<b style="color:#0B2735">${esc(s.label)}</b><br><span style="color:#4B5563;font-size:11px;">${esc(dayLabels[s.dayIdx ?? 0])}${
           s.raw?.plaats ? `<br>${esc(s.raw.plaats)}` : ''
-        }`;
+        }</span>`;
       } else {
-        icon = circle('#0B7A7B', String((s.dayIdx ?? 0) + 1), 24);
-        popup = `<b>${esc(dayLabels[s.dayIdx ?? 0])}</b><br>${esc(s.label)}`;
+        icon = dayMarker(s.dayIdx ?? 0);
+        popup = `<b style="color:#0B2735">${esc(dayLabels[s.dayIdx ?? 0])}</b><br><span style="color:#4B5563;font-size:11px;">${esc(s.label)}</span>`;
       }
       const m = L.marker(s.pos, { icon }).addTo(group).bindPopup(popup);
       markerRefs.current[s.key] = m;
@@ -499,7 +526,7 @@ export default function InteractieveKaart({
       if (!h.pos) return;
       const plannedDay = planned[h.key];
       const isPlanned = plannedDay !== undefined;
-      const icon = isPlanned ? circle('#059669', '✓', 26) : circle('#D6A23A', '★', 26);
+      const icon = isPlanned ? highlightPlannedMarker() : highlightAvailableMarker();
 
       const el = document.createElement('div');
       el.style.minWidth = '260px';
