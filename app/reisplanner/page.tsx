@@ -158,7 +158,10 @@ export default function ReisplannerPage() {
           setProfiel((prev) => ({ ...prev, username: naam }));
 
           // Bij een volledig nieuw reisplan (?nieuw=true) laad we GEEN bestaand plan uit Supabase
-          if (!nieuwReisplan) {
+          // en gaan we altijd direct naar de chatwizard (stap 'gezelschap')
+          if (nieuwReisplan) {
+            setStap('gezelschap');
+          } else {
             const { data: bestaandPlan } = await supabase
               .from('reisplannen')
               .select('plan_data')
@@ -202,8 +205,6 @@ export default function ReisplannerPage() {
                 setStap('gezelschap');
               }
             }
-          } else {
-            setStap('gezelschap');
           }
         } else {
           setIngelogdeUser(null);
