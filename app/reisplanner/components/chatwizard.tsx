@@ -91,6 +91,7 @@ export default function ChatWizard({
   const chatEindeRef = useRef<HTMLDivElement>(null);
   const [gebezigdeTekst, setGebezigdeTekst] = useState('');
   const [isPlanningGenereren, setIsPlanningGenereren] = useState(false);
+  const [rexInsight, setRexInsight] = useState<string>('');
 
   const gebruikersNaam = profiel.username && profiel.username.trim() !== '' && profiel.username !== 'Reiziger' ? profiel.username : '';
 
@@ -106,6 +107,57 @@ export default function ChatWizard({
       startTypeAnimatie(`${greeting} Ik ben ReX, jouw persoonlijke AI-roadtrip-architect. Met wie ga je binnenkort op avontuur?`);
     }
   }, [stap]);
+
+  // Live AI insights per stap — wat ReX "berekent" op basis van keuzes
+  const getLiveInsight = (): string => {
+    if (stap === 'gezelschap') {
+      if (!profiel.gezelschap) return 'Vertel me met wie je reist, dan pas ik alles aan op jullie groep.';
+      if (profiel.gezelschap === 'Gezin') return `Perfect voor een gezin${profiel.aantalKinderen ? ` met ${profiel.aantalKinderen} kind${profiel.aantalKinderen > 1 ? 'eren' : ''}` : ''}! Ik selecteer kindvriendelijke campings en korte etappes.`;
+      if (profiel.gezelschap === 'Solo') return 'Solo-reizigers krijgen van mij de meest avontuurlijke routes — en ik zoek budgetvriendelijke solo-campings.';
+      if (profiel.gezelschap === 'Stel') return 'Voor jullie tweeën zoek ik de mooiste rustige plekken en romantische stopplaatsen.';
+      return `Mooi gezelschap! ${profiel.aantalPersonen || 2} personen — ik houd rekening met capaciteit en slaapcomfort.`;
+    }
+    if (stap === 'datums') {
+      if (!profiel.startDatum || !profiel.eindDatum) return 'Zodra ik de data weet, bereken ik hoeveel etappes en highlights er passen.';
+      const nachten = profiel.totaalNachten || 0;
+      if (nachten < 7) return `${nachten} nachten — een compacte trip. Ik plan max 2-3 stops voor een ontspannen tempo.`;
+      if (nachten >= 14) return `${nachten} nachten — genoeg ruimte voor een echte rondreis! Ik kan een multi-country route plannen.`;
+      return `${nachten} nachten — de ideale lengte voor een volwaardige camperreis met genoeg variatie.`;
+    }
+    if (stap === 'bestemming_sfeer') {
+      const landen = profiel.multiCountryLijst || [];
+      if (landen.length === 0) return 'Kies je bestemming — ik geef je daarna een gepersonaliseerde route met de mooiste plekken.';
+      if (landen.length === 1) return `${landen[0]} is een top camperbestemming. Ik ken er honderden ACSI-campings en verborgen pareltjes.`;
+      if (landen.length >= 3) return `Ambitieuze rondreis door ${landen.length} landen! Ik plan logische grensovergangen en de mooiste doorgaande routes.`;
+      return `${landen.join(' → ')} — een mooie combinatie. Ik optimaliseer de overgang tussen de landen.`;
+    }
+    if (stap === 'tempo_budget') {
+      const sfeer = profiel.sfeer || [];
+      if (sfeer.length === 0) return 'Je sfeerkeuze bepaalt welke highlights en campings ik voor je selecteer.';
+      const budget = profiel.budgetNiveau || 'Comfort';
+      return `${sfeer.join(' + ')} met ${budget}-budget — ik zoek nu campings en highlights die hier perfect bij passen.`;
+    }
+    if (stap === 'voertuig_keuze') {
+      return 'Het voertuig bepaalt mee welke routes en campings geschikt zijn — brede campers kunnen niet overal.';
+    }
+    if (stap === 'voertuig_details') {
+      const voertuig = profiel.gekozenHuurVoertuig;
+      if (voertuig) return `✓ ${voertuig.title} geselecteerd (${voertuig.matchPct}% match). Ik pas de routes aan op de afmetingen.`;
+      return 'Kies je voertuig — ik berekend real-time welk voertuig het best past bij jouw reisprofiel.';
+    }
+    if (stap === 'route_voorstellen') {
+      return 'De route-stijl is de DNA van je reis — dit bepaalt de mix van snelwegen, bergpassen en verborgen weggetjes.';
+    }
+    if (stap === 'genereren_klaar') {
+      const bestemming = displayBestemming || profiel.bestemming || '';
+      return `Ik analyseer nu ${bestemming}, bereken alle etappes op basis van jullie tempo, en zoek de beste ACSI-campings per stop.`;
+    }
+    return 'ReX is klaar om jouw perfecte route samen te stellen.';
+  };
+
+  useEffect(() => {
+    setRexInsight(getLiveInsight());
+  }, [stap, profiel.gezelschap, profiel.aantalPersonen, profiel.aantalKinderen, profiel.multiCountryLijst, profiel.sfeer, profiel.budgetNiveau, profiel.gekozenHuurVoertuig, profiel.startDatum, profiel.eindDatum]);
 
   const voegBerichtToe = (afzender: 'rex' | 'gebruiker', tekst: string) => {
     setBerichten((prev) => [
@@ -252,6 +304,20 @@ export default function ChatWizard({
     }
   };
 
+  // Step-specific "what ReX is thinking" labels
+  const STAP_CONTEXT: Record<string, { label: string; vraag: string }> = {
+    gezelschap: { label: 'ReX bepaalt: voertuigcapaciteit, campingtype, etappelengte', vraag: 'Met wie ga je op avontuur?' },
+    datums: { label: 'ReX berekent: aantal etappes, haalbaarheid, seizoensadvies', vraag: 'Wanneer wil je vertrekken?' },
+    bestemming_sfeer: { label: 'ReX zoekt: routes, grensovergangen, regionale highlights', vraag: 'Welke bestemming trekt jullie?' },
+    tempo_budget: { label: 'ReX filtert: campings, dagafstanden, highlights per sfeer', vraag: 'Wat is jullie reistijl & budget?' },
+    voertuig_keuze: { label: 'ReX matcht: campings op afmeting, routes op breedte & hoogte', vraag: 'Met welk voertuig gaan jullie?' },
+    voertuig_details: { label: 'ReX analyseert: capaciteit, afmetingen, match met route', vraag: 'Kies het meest passende voertuig' },
+    route_voorstellen: { label: 'ReX genereert: 4 routes op maat van jullie profiel', vraag: 'Welke reisstijl past bij jullie?' },
+    genereren_klaar: { label: 'ReX is klaar: alle info is verwerkt, planning kan starten', vraag: 'Start jullie AI-reisplanning' },
+  };
+
+  const liveInsight = getLiveInsight();
+
   const totaalReizigers = (Number(profiel.aantalPersonen) || 2) + (Number(profiel.aantalKinderen) || 0);
 
   // Stepper stappen indicator
@@ -299,6 +365,36 @@ export default function ChatWizard({
         {/* INTERACTIEVE STAP FORMULIEREN */}
         {!rexTypt && stap !== 'intro' && (
           <div className="bg-white rounded-3xl border border-[#0B7A7B]/30 shadow-md p-6 space-y-5 animate-fadeIn">
+            
+            {/* AI CONTEXT HEADER — wat ReX op basis van deze stap berekent */}
+            {STAP_CONTEXT[stap] && (
+              <div className="bg-gradient-to-r from-[#0B2735] to-[#0B4455] px-5 py-3 flex items-center gap-3">
+                <div className="w-6 h-6 rounded-full bg-[#D6A23A]/20 flex items-center justify-center shrink-0">
+                  <Sparkles className="w-3.5 h-3.5 text-[#D6A23A]" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-white font-extrabold text-xs leading-none">{STAP_CONTEXT[stap]?.vraag}</p>
+                  <p className="text-teal-300/80 text-[10px] mt-0.5 font-medium truncate">ReX berekent op basis hiervan: {STAP_CONTEXT[stap]?.label}</p>
+                </div>
+                <span className="text-[10px] text-white/40 font-bold shrink-0">
+                  {(STAPPEN_LIJST.find(s => s.id === stap)?.nr || 1)} / 6
+                </span>
+              </div>
+            )}
+            
+            {/* REX INZICHT — wat ReX op basis van jullie keuzes berekent */}
+            {liveInsight && (
+              <div className="bg-[#EEF5F7] border border-[#D5E6EB]/60 rounded-2xl p-4 mb-2">
+                <div className="flex items-start gap-2">
+                  <div className="w-5 h-5 rounded-full bg-[#0B7A7B] flex items-center justify-center shrink-0 mt-0.5">
+                    <Sparkles className="w-2.5 h-2.5 text-white" />
+                  </div>
+                  <p className="text-[11px] text-[#0B2735] font-medium leading-relaxed">
+                    {liveInsight}
+                  </p>
+                </div>
+              </div>
+            )}
             
             {/* 1. GEZELSCHAP */}
             {stap === 'gezelschap' && (
@@ -376,7 +472,7 @@ export default function ChatWizard({
                   onClick={handleBevestigGezelschap} 
                   className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer"
                 >
-                  Bevestig gezelschap &rarr;
+                  ReX, ik ben klaar &rarr;
                 </button>
               </div>
             )}
@@ -417,7 +513,7 @@ export default function ChatWizard({
                   onClick={handleBevestigDatums} 
                   className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer"
                 >
-                  Bevestig datums &rarr;
+                  ReX, ik ben klaar &rarr;
                 </button>
               </div>
             )}
@@ -427,7 +523,7 @@ export default function ChatWizard({
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
-                    <Globe className="w-5 h-5 text-[#0B7A7B]" /> 3. Bestemming &amp; Rondreis door meerdere landen
+                    <Globe className="w-5 h-5 text-[#0B7A7B]" /> Waar gaan jullie heen?
                   </h3>
                   <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 3 van 6</span>
                 </div>
@@ -493,7 +589,7 @@ export default function ChatWizard({
                   onClick={handleBevestigBestemming} 
                   className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer"
                 >
-                  Bevestig bestemming &rarr;
+                  ReX, ik ben klaar &rarr;
                 </button>
               </div>
             )}
@@ -503,7 +599,7 @@ export default function ChatWizard({
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
-                    <Gauge className="w-5 h-5 text-[#0B7A7B]" /> 4. Sfeervoorkeur &amp; Reistempo
+                    <Gauge className="w-5 h-5 text-[#0B7A7B]" /> Wat is jullie reisstijl?
                   </h3>
                   <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 4 van 6</span>
                 </div>
@@ -656,7 +752,7 @@ export default function ChatWizard({
                   onClick={handleBevestigTempoBudget}
                   className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer"
                 >
-                  Bevestig tempo &amp; voorkeuren &rarr;
+                  ReX, ik ben klaar &rarr;
                 </button>
               </div>
             )}
@@ -666,7 +762,7 @@ export default function ChatWizard({
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B7A7B]">
-                    <Van className="w-5 h-5 text-[#0B7A7B]" /> 5. Kies jullie vervoermiddel
+                    <Van className="w-5 h-5 text-[#0B7A7B]" /> Welk voertuig past bij jullie?
                   </h3>
                   <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 5 van 6</span>
                 </div>
@@ -809,7 +905,7 @@ export default function ChatWizard({
                   onClick={handleBevestigVoertuigDetails} 
                   className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer"
                 >
-                  Kies route-stijlen &rarr;
+                  ReX, ik ben klaar &rarr;
                 </button>
               </div>
             )}
@@ -819,7 +915,7 @@ export default function ChatWizard({
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
-                    <Route className="w-5 h-5 text-[#0B7A7B]" /> 6. Kies jullie favoriete Route-Stijl
+                    <Route className="w-5 h-5 text-[#0B7A7B]" /> Welke route-stijl past bij jullie?
                   </h3>
                   <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 6 van 6</span>
                 </div>
@@ -954,6 +1050,37 @@ export default function ChatWizard({
                 <button onClick={() => setStap('route_voorstellen')} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0">Wijzig</button>
               </div>
             )}
+            
+            {/* REX LIVE ANALYSE — wat ReX momenteel berekent */}
+            <div className="bg-gradient-to-r from-[#0B2735] to-[#0B4455] border border-white/10 p-4 rounded-2xl">
+              <div className="flex items-start gap-2 mb-3">
+                <div className="w-5 h-5 rounded-full bg-[#D6A23A] flex items-center justify-center shrink-0 mt-0.5">
+                  <Sparkles className="w-2.5 h-2.5 text-white" />
+                </div>
+                <div>
+                  <p className="text-[9px] font-extrabold text-[#D6A23A] uppercase tracking-wider mb-0.5">ReX's Live Analyse</p>
+                  <p className="text-[10px] text-teal-100 font-medium leading-relaxed">
+                    {liveInsight || 'ReX wacht op jullie eerste keuze...'}
+                  </p>
+                </div>
+              </div>
+              <div className="space-y-2 pt-2 border-t border-white/10">
+                <div className="flex items-start gap-2">
+                  <span className="w-3 h-3 rounded-full bg-[#0B7A7B] shrink-0 mt-1"></span>
+                  <span className="text-[10px] text-gray-200 font-medium">
+                    {profiel.specifiekeWensen?.trim() 
+                      ? `Must-sees genoteerd: ${profiel.specifiekeWensen.slice(0, 60)}...` 
+                      : 'Geen specifieke must-sees nog'}
+                  </span>
+                </div>
+                <div className="flex items-start gap-2">
+                  <span className="w-3 h-3 rounded-full bg-[#0B7A7B] shrink-0 mt-1"></span>
+                  <span className="text-[10px] text-gray-200 font-medium">
+                    Interesses: {profiel.specifiekeInteresses?.length ? profiel.specifiekeInteresses.slice(0, 3).join(', ') : 'nog niet gekozen'}
+                  </span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
