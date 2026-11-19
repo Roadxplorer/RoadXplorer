@@ -88,7 +88,10 @@ export default function ReisplannerPage() {
 
   const [actieveDagDetail, setActieveDagDetail] = useState<any | null>(null);
 
-  const [profiel, setProfiel] = useState<ReisProfiel>({
+  // Lees ?nieuw=true uit de URL (bijv. vanaf homepage knop "Maak mijn reisplan")
+  const nieuwReisplan = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('nieuw') === 'true' : false;
+
+  const DEFAULT_PROFIEL: ReisProfiel = {
     username: 'Reiziger',
     gezelschap: '',
     aantalPersonen: 2,
@@ -116,13 +119,29 @@ export default function ReisplannerPage() {
     rexAdvies: '',
     notities: '',
     multiCountryLijst: [],
-    gekozenRouteOptie: 'De Natuur & Scenic Route',
-    camperErvaring: 'Ervaren',
-    reisritme: 'Rustig (2-3 nachten per camping)',
-    campingVoorkeur: 'Natuurcampings met goede faciliteiten',
-    tolwegenVoorkeur: 'Snelste route',
-    specifiekeInteresses: ['Natuur & Panoramas', 'Lokale cultuur'],
-  });
+    gekozenRouteOptie: undefined,
+    camperErvaring: undefined,
+    reisritme: undefined,
+    campingVoorkeur: undefined,
+    tolwegenVoorkeur: undefined,
+    specifiekeInteresses: undefined,
+  };
+
+  // Reset alles naar een volledig nieuw reisplan wanneer ?nieuw=true uit de homepage komt
+  useEffect(() => {
+    if (nieuwReisplan) {
+      setProfiel(DEFAULT_PROFIEL);
+      setBerichten([]);
+      setStap('gezelschap');
+      setRexTypt(false);
+      // Verwijder lokaal opgeslagen plan zodat er geen oude data overlapt
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('roadxplorer_rex_reisplan');
+      }
+    }
+  }, [nieuwReisplan]);
+
+  const [profiel, setProfiel] = useState<ReisProfiel>(DEFAULT_PROFIEL);
 
   useEffect(() => {
     async function initData() {

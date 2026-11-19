@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { 
   Users, 
   Calendar, 
@@ -94,6 +95,7 @@ export default function ChatWizard({
   const [isPlanningGenereren, setIsPlanningGenereren] = useState(false);
   const [rexInsight, setRexInsight] = useState<string>('');
   const [selectedVehicleDetail, setSelectedVehicleDetail] = useState<any>(null);
+  const router = useRouter();
 
   const gebruikersNaam = profiel.username && profiel.username.trim() !== '' && profiel.username !== 'Reiziger' ? profiel.username : '';
 
@@ -944,7 +946,7 @@ export default function ChatWizard({
                                 </button>
                                 <button 
                                   type="button" 
-                                  onClick={() => setSelectedVehicleDetail(v)}
+                                  onClick={() => router.push(`/voertuigen/${v.id}?terug=chatwizard`)}
                                   className="px-4 py-2 rounded-xl text-[10px] font-bold text-[#0B7A7B] hover:text-[#0B4455] bg-transparent border border-[#0B7A7B]/30 hover:bg-[#0B7A7B]/10 transition cursor-pointer shrink-0"
                                 >
                                   Details &rarr;

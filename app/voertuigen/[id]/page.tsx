@@ -3,7 +3,7 @@
 import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import {
   Star,
@@ -33,7 +33,10 @@ const KaartVeilig = dynamic(() => import('./components/kaartveilig'), {
 
 function VoertuigDetailContent() {
   const params = useParams();
+  const searchParams = useSearchParams();
+  const router = useRouter();
   const vehicleId = Number(params?.id) || 1;
+  const terugNaarChatwizard = searchParams.get('terug') === 'chatwizard';
 
   const [vehicle, setVehicle] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -181,6 +184,14 @@ function VoertuigDetailContent() {
 
       {/* BREADCRUMBS */}
       <div className="max-w-7xl mx-auto px-6 py-3 text-xs text-gray-500 flex items-center space-x-2">
+        {terugNaarChatwizard && (
+          <button
+            onClick={() => router.push('/reisplanner')}
+            className="flex items-center gap-1 text-[#0B7A7B] font-bold hover:underline cursor-pointer"
+          >
+            <ChevronLeft className="w-3 h-3" /> Terug naar ReX ChatWizard
+          </button>
+        )}
         <Link href="/" className="hover:underline">Home</Link>
         <span>&gt;</span>
         <Link href="/voertuigen" className="hover:underline">Voertuigen</Link>
