@@ -137,6 +137,8 @@ export default function ReisplannerPage() {
       // Verwijder lokaal opgeslagen plan zodat er geen oude data overlapt
       if (typeof window !== 'undefined') {
         localStorage.removeItem('roadxplorer_rex_reisplan');
+        // Verwijder ?nieuw=true uit de URL zodat een refresh niet telkens reset
+        window.history.replaceState({}, document.title, window.location.pathname);
       }
     }
   }, [nieuwReisplan]);
@@ -155,48 +157,53 @@ export default function ReisplannerPage() {
           if (naam.toLowerCase() === 'rx') naam = 'Reiziger';
           setProfiel((prev) => ({ ...prev, username: naam }));
 
-          const { data: bestaandPlan } = await supabase
-            .from('reisplannen')
-            .select('plan_data')
-            .eq('user_id', user.id)
-            .single();
+          // Bij een volledig nieuw reisplan (?nieuw=true) laad we GEEN bestaand plan uit Supabase
+          if (!nieuwReisplan) {
+            const { data: bestaandPlan } = await supabase
+              .from('reisplannen')
+              .select('plan_data')
+              .eq('user_id', user.id)
+              .single();
 
-          const urlParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
-          const wilChat = urlParams?.get('chat') === 'true' || urlParams?.get('tab') === 'chat';
-          const wilDashboard = urlParams?.get('tab') === 'dashboard';
+            const urlParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+            const wilChat = urlParams?.get('chat') === 'true' || urlParams?.get('tab') === 'chat';
+            const wilDashboard = urlParams?.get('tab') === 'dashboard';
 
-          if (bestaandPlan?.plan_data) {
-            setProfiel(bestaandPlan.plan_data);
-            if (wilChat) {
-              setStap('gezelschap');
-            } else if (wilDashboard || (bestaandPlan.plan_data.dagPlanningsLijst && bestaandPlan.plan_data.dagPlanningsLijst.length > 0)) {
-              setStap('overzicht_afronding');
+            if (bestaandPlan?.plan_data) {
+              setProfiel(bestaandPlan.plan_data);
+              if (wilChat) {
+                setStap('gezelschap');
+              } else if (wilDashboard || (bestaandPlan.plan_data.dagPlanningsLijst && bestaandPlan.plan_data.dagPlanningsLijst.length > 0)) {
+                setStap('overzicht_afronding');
+              } else {
+                setStap('gezelschap');
+              }
             } else {
-              setStap('gezelschap');
-            }
-          } else {
-            // Geen bestaand plan in Supabase, check localStorage
-            if (typeof window !== 'undefined') {
-              const local = localStorage.getItem('roadxplorer_rex_reisplan');
-              if (local) {
-                try {
-                  const p = JSON.parse(local);
-                  if (p?.dagPlanningsLijst?.length > 0) {
-                    setProfiel(p);
-                    if (!wilChat) setStap('overzicht_afronding');
-                    else setStap('gezelschap');
-                  } else {
+              // Geen bestaand plan in Supabase, check localStorage
+              if (typeof window !== 'undefined') {
+                const local = localStorage.getItem('roadxplorer_rex_reisplan');
+                if (local) {
+                  try {
+                    const p = JSON.parse(local);
+                    if (p?.dagPlanningsLijst?.length > 0) {
+                      setProfiel(p);
+                      if (!wilChat) setStap('overzicht_afronding');
+                      else setStap('gezelschap');
+                    } else {
+                      setStap('gezelschap');
+                    }
+                  } catch {
                     setStap('gezelschap');
                   }
-                } catch {
+                } else {
                   setStap('gezelschap');
                 }
               } else {
                 setStap('gezelschap');
               }
-            } else {
-              setStap('gezelschap');
             }
+          } else {
+            setStap('gezelschap');
           }
         } else {
           setIngelogdeUser(null);
