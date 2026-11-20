@@ -2,6 +2,7 @@
 
 import React, { useRef, useEffect, useState } from 'react';
 import { 
+  Home,
   User,
   Users, 
   Calendar, 
@@ -34,6 +35,8 @@ interface ChatWizardProps {
   setRexTypt: (val: boolean) => void;
   stap: string;
   setStap: (stap: any) => void;
+  returnToStap: string;
+  setReturnToStap: (stap: any) => void;
   profiel: any;
   setProfiel: React.Dispatch<React.SetStateAction<any>>;
   voertuigenLaden: boolean;
@@ -85,6 +88,8 @@ export default function ChatWizard({
   setRexTypt,
   stap,
   setStap,
+  returnToStap,
+  setReturnToStap,
   profiel,
   setProfiel,
   voertuigenLaden,
@@ -351,6 +356,19 @@ export default function ChatWizard({
 
   const totaalReizigers = (Number(profiel.aantalPersonen) || 2) + (Number(profiel.aantalKinderen) || 0);
 
+  // Compleetheid van het reisprofiel (0-100%)
+  const compleetheid = Math.round(
+    [
+      profiel.gezelschap ? 1 : 0,
+      profiel.startDatum && profiel.eindDatum ? 1 : 0,
+      (profiel.multiCountryLijst?.length || 0) > 0 || profiel.bestemming ? 1 : 0,
+      profiel.voertuigType ? 1 : 0,
+      profiel.maxRijUrenHeenreis && profiel.budgetNiveau ? 1 : 0,
+      profiel.gekozenRouteOptie ? 1 : 0,
+      profiel.specifiekeWensen?.trim() ? 1 : 0,
+    ].reduce((a, b) => a + b, 0) / 7 * 100
+  );
+
   // Stepper stappen indicator
   const STAPPEN_LIJST = [
     { id: 'gezelschap', nr: 1, label: 'Gezelschap' },
@@ -474,6 +492,19 @@ export default function ChatWizard({
             )}
             
             <div className="p-6 space-y-5">
+            
+            {/* Terug naar overzicht knop (wordt getoond bij wijzigen vanuit dossier) */}
+            {returnToStap === 'overzicht_afronding' && (
+              <div className="mb-3">
+                <button 
+                  onClick={() => setStap('overzicht_afronding')}
+                  className="flex items-center gap-1.5 text-[11px] font-bold text-[#0B7A7B] hover:text-[#0B4455] hover:underline cursor-pointer"
+                >
+                  <span className="w-3 h-3">←</span>
+                  Terug naar overzicht
+                </button>
+              </div>
+            )}
             
             {/* 1. GEZELSCHAP */}
             {stap === 'gezelschap' && (
@@ -1074,76 +1105,144 @@ export default function ChatWizard({
       {/* RECHTER KOLOM: LIVE DOSSIER KAART (5 COLS) */}
       <div className="lg:col-span-5 space-y-4 sticky top-20">
         
-        <div className="bg-white rounded-3xl border border-gray-200/90 shadow-sm p-6 space-y-4">
-          <div className="flex items-center justify-between border-b border-gray-150 pb-3">
-            <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#0B7A7B]">Jouw Reisprofiel</span>
+        {/* Dossier header met voortgang */}
+        <div className="bg-white rounded-3xl border border-gray-200/90 shadow-sm p-6">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#0B7A7B] flex items-center gap-1.5">
+                <Home className="w-3 h-3" /> Jouw Reisprofiel
+              </span>
+            </div>
             <span className="text-[10px] bg-[#0B7A7B]/10 text-[#0B7A7B] font-extrabold px-2.5 py-1 rounded-full">Live Overzicht</span>
           </div>
-
-          <div className="space-y-2.5 text-xs">
-            <div className="bg-[#F8FAFB] p-3 rounded-2xl flex items-center justify-between border border-gray-200/60">
-              <div>
-                <span className="text-[9px] font-bold text-gray-400 uppercase block">Route &amp; Landen</span>
-                <span className="font-extrabold text-[#0B2735] text-xs">
-                  {displayVertrek || 'Start'} &rarr; {displayBestemming || 'Bestemming'}
-                </span>
-              </div>
-              <button onClick={() => setStap('bestemming_sfeer')} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0">Wijzig</button>
+          
+          {/* Voortgangsbalk */}
+          <div className="mb-4">
+            <div className="flex items-center justify-between text-[9px] font-bold text-gray-400 mb-1">
+              <span>Voltooid</span>
+              <span>{compleetheid}%</span>
             </div>
-
-            <div className="bg-[#F8FAFB] p-3 rounded-2xl flex items-center justify-between border border-gray-200/60">
-              <div>
-                <span className="text-[9px] font-bold text-gray-400 uppercase block">Gezelschap</span>
-                <span className="font-extrabold text-[#0B2735] text-xs">
-                  {profiel.gezelschap || 'Stel'} ({profiel.aantalPersonen || 2} volw. {profiel.aantalKinderen ? `+ ${profiel.aantalKinderen} kind.` : ''}) {profiel.huisdierenMee ? '🐾' : ''}
-                  {profiel.gezelschap === 'Persoonlijk' && profiel.voorWie ? ` • Voor: ${profiel.voorWie}` : ''}
-                </span>
-              </div>
-              <button onClick={() => setStap('gezelschap')} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0">Wijzig</button>
+            <div className="w-full bg-gray-200 rounded-full h-1.5">
+              <div className="bg-gradient-to-r from-[#0B7A7B] to-[#D6A23A] h-1.5 rounded-full" style={{ width: `${compleetheid}%` }} />
             </div>
+          </div>
 
-            <div className="bg-[#F8FAFB] p-3 rounded-2xl flex items-center justify-between border border-gray-200/60">
-              <div>
-                <span className="text-[9px] font-bold text-gray-400 uppercase block">Reisperiode</span>
-                <span className="font-extrabold text-[#0B2735] text-xs">
-                  {profiel.totaalNachten > 0 ? `${profiel.startDatum} t/m ${profiel.eindDatum} (${profiel.totaalNachten} nachten)` : 'Nog niet geselecteerd'}
-                </span>
-              </div>
-              <button onClick={() => setStap('datums')} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0">Wijzig</button>
-            </div>
-
-            <div className="bg-[#F8FAFB] p-3 rounded-2xl flex items-center justify-between border border-gray-200/60">
-              <div>
-                <span className="text-[9px] font-bold text-gray-400 uppercase block">Reistempo &amp; Sfeer</span>
-                <span className="font-extrabold text-[#0B2735] text-xs">
-                  Heen: max {profiel.maxRijUrenHeenreis || 6}u • {profiel.budgetNiveau || 'Comfort'}
-                </span>
-              </div>
-              <button onClick={() => setStap('tempo_budget')} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0">Wijzig</button>
-            </div>
-
-            <div className="bg-[#F8FAFB] p-3 rounded-2xl flex items-center justify-between border border-gray-200/60">
-              <div>
-                <span className="text-[9px] font-bold text-gray-400 uppercase block">Vervoermiddel</span>
-                <span className="font-extrabold text-[#0B2735] text-xs">
-                  {profiel.gekozenHuurVoertuig?.title || profiel.voertuigType || 'Nog te kiezen'}
-                </span>
-              </div>
-              <button onClick={() => setStap('voertuig_keuze')} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0">Wijzig</button>
-            </div>
-
-            {profiel.gekozenRouteOptie && (
-              <div className="bg-[#0B7A7B]/10 border border-[#0B7A7B]/30 p-3 rounded-2xl flex items-center justify-between">
-                <div>
-                  <span className="text-[9px] font-extrabold text-[#0B7A7B] uppercase block">Gekozen Route-Stijl</span>
-                  <span className="font-extrabold text-[#0B2735] text-xs">{profiel.gekozenRouteOptie}</span>
+          {/* Dossier kaarten - in logische volgorde */}
+          <div className="space-y-2.5">
+            {/* 1. Gezelschap */}
+            <div className="bg-[#F8FAFB] p-3.5 rounded-2xl flex items-center justify-between border border-gray-200/60 group">
+              <div className="flex items-center gap-3">
+                <div className="w-7 h-7 rounded-xl bg-[#0B7A7B]/10 flex items-center justify-center">
+                  <Users className="w-3.5 h-3.5 text-[#0B7A7B]" />
                 </div>
-                <button onClick={() => setStap('route_voorstellen')} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0">Wijzig</button>
+                <div>
+                  <span className="text-[9px] font-bold text-gray-400 uppercase block">Gezelschap</span>
+                  <span className="font-extrabold text-[#0B2735] text-xs">
+                    {profiel.gezelschap || 'Stel'} ({profiel.aantalPersonen || 2} volw. {profiel.aantalKinderen ? `+ ${profiel.aantalKinderen} kind.` : ''}) {profiel.huisdierenMee ? '🐾' : ''}
+                    {profiel.gezelschap === 'Persoonlijk' && profiel.voorWie ? ` • Voor: ${profiel.voorWie}` : ''}
+                  </span>
+                </div>
+              </div>
+              <button onClick={() => { setReturnToStap('overzicht_afronding'); setStap('gezelschap'); }} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0 group-hover:text-[#0B4455] transition">Wijzig</button>
+            </div>
+
+            {/* 2. Reisperiode */}
+            <div className="bg-[#F8FAFB] p-3.5 rounded-2xl flex items-center justify-between border border-gray-200/60 group">
+              <div className="flex items-center gap-3">
+                <div className="w-7 h-7 rounded-xl bg-[#0B7A7B]/10 flex items-center justify-center">
+                  <Calendar className="w-3.5 h-3.5 text-[#0B7A7B]" />
+                </div>
+                <div>
+                  <span className="text-[9px] font-bold text-gray-400 uppercase block">Reisperiode</span>
+                  <span className="font-extrabold text-[#0B2735] text-xs">
+                    {profiel.totaalNachten > 0 ? `${profiel.startDatum} t/m ${profiel.eindDatum} (${profiel.totaalNachten} nachten)` : 'Nog niet geselecteerd'}
+                  </span>
+                </div>
+              </div>
+              <button onClick={() => { setReturnToStap('overzicht_afronding'); setStap('datums'); }} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0 group-hover:text-[#0B4455] transition">Wijzig</button>
+            </div>
+
+            {/* 3. Bestemming & Landen */}
+            <div className="bg-[#F8FAFB] p-3.5 rounded-2xl flex items-center justify-between border border-gray-200/60 group">
+              <div className="flex items-center gap-3">
+                <div className="w-7 h-7 rounded-xl bg-[#0B7A7B]/10 flex items-center justify-center">
+                  <Globe className="w-3.5 h-3.5 text-[#0B7A7B]" />
+                </div>
+                <div>
+                  <span className="text-[9px] font-bold text-gray-400 uppercase block">Bestemming &amp; Landen</span>
+                  <span className="font-extrabold text-[#0B2735] text-xs">
+                    {displayVertrek || 'Start'} &rarr; {displayBestemming || 'Bestemming'}
+                  </span>
+                </div>
+              </div>
+              <button onClick={() => { setReturnToStap('overzicht_afronding'); setStap('bestemming_sfeer'); }} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0 group-hover:text-[#0B4455] transition">Wijzig</button>
+            </div>
+
+            {/* 4. Vervoermiddel */}
+            <div className="bg-[#F8FAFB] p-3.5 rounded-2xl flex items-center justify-between border border-gray-200/60 group">
+              <div className="flex items-center gap-3">
+                <div className="w-7 h-7 rounded-xl bg-[#0B7A7B]/10 flex items-center justify-center">
+                  <Van className="w-3.5 h-3.5 text-[#0B7A7B]" />
+                </div>
+                <div>
+                  <span className="text-[9px] font-bold text-gray-400 uppercase block">Vervoermiddel</span>
+                  <span className="font-extrabold text-[#0B2735] text-xs">
+                    {profiel.gekozenHuurVoertuig?.title || profiel.voertuigType || 'Nog te kiezen'}
+                  </span>
+                </div>
+              </div>
+              <button onClick={() => { setReturnToStap('overzicht_afronding'); setStap('voertuig_keuze'); }} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0 group-hover:text-[#0B4455] transition">Wijzig</button>
+            </div>
+
+            {/* 5. Reistempo & Budget */}
+            <div className="bg-[#F8FAFB] p-3.5 rounded-2xl flex items-center justify-between border border-gray-200/60 group">
+              <div className="flex items-center gap-3">
+                <div className="w-7 h-7 rounded-xl bg-[#0B7A7B]/10 flex items-center justify-center">
+                  <Gauge className="w-3.5 h-3.5 text-[#0B7A7B]" />
+                </div>
+                <div>
+                  <span className="text-[9px] font-bold text-gray-400 uppercase block">Reistempo &amp; Budget</span>
+                  <span className="font-extrabold text-[#0B2735] text-xs">
+                    Heen: max {profiel.maxRijUrenHeenreis || 6}u • {profiel.budgetNiveau || 'Comfort'}
+                  </span>
+                </div>
+              </div>
+              <button onClick={() => { setReturnToStap('overzicht_afronding'); setStap('tempo_budget'); }} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0 group-hover:text-[#0B4455] transition">Wijzig</button>
+            </div>
+
+            {/* 6. Route-stijl */}
+            {profiel.gekozenRouteOptie && (
+              <div className="bg-[#0B7A7B]/10 border border-[#0B7A7B]/30 p-3.5 rounded-2xl flex items-center justify-between group">
+                <div className="flex items-center gap-3">
+                  <div className="w-7 h-7 rounded-xl bg-[#0B7A7B] flex items-center justify-center">
+                    <Route className="w-3.5 h-3.5 text-white" />
+                  </div>
+                  <div>
+                    <span className="text-[9px] font-extrabold text-[#0B7A7B] uppercase block">Route-stijl</span>
+                    <span className="font-extrabold text-[#0B2735] text-xs">{profiel.gekozenRouteOptie}</span>
+                  </div>
+                </div>
+                <button onClick={() => { setReturnToStap('overzicht_afronding'); setStap('route_voorstellen'); }} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0 group-hover:text-[#0B4455] transition">Wijzig</button>
+              </div>
+            )}
+
+            {/* 7. Specifieke wensen */}
+            {(profiel.specifiekeWensen && profiel.specifiekeWensen.trim()) && (
+              <div className="bg-[#F8FAFB] p-3.5 rounded-2xl flex items-center justify-between border border-amber-200/60 group">
+                <div className="flex items-center gap-3">
+                  <div className="w-7 h-7 rounded-xl bg-amber-100 flex items-center justify-center">
+                    <Star className="w-3.5 h-3.5 text-amber-600" />
+                  </div>
+                  <div>
+                    <span className="text-[9px] font-bold text-gray-400 uppercase block">Specifieke wensen</span>
+                    <span className="font-extrabold text-[#0B2735] text-xs truncate max-w-[200px]">{profiel.specifiekeWensen}</span>
+                  </div>
+                </div>
+                <button onClick={() => { setReturnToStap('overzicht_afronding'); setStap('tempo_budget'); }} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0 group-hover:text-[#0B4455] transition">Wijzig</button>
               </div>
             )}
           </div>
         </div>
-
       </div>
 
     </div>

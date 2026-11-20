@@ -81,6 +81,7 @@ export default function ReisplannerPage() {
 
   const [showIntroPopup, setShowIntroPopup] = useState(false);
   const [stap, setStap] = useState<Stap>('intro');
+  const [returnToStap, setReturnToStap] = useState<Stap>('overzicht_afronding');
   const [berichten, setBerichten] = useState<ChatBericht[]>([]);
   const [rexTypt, setRexTypt] = useState(false);
   const [dbVoertuigen, setDbVoertuigen] = useState<any[]>([]);
@@ -781,6 +782,8 @@ export default function ReisplannerPage() {
             setRexTypt={setRexTypt}
             stap={stap}
             setStap={setStap}
+            returnToStap={returnToStap}
+            setReturnToStap={setReturnToStap}
             profiel={profiel}
             setProfiel={setProfiel}
             voertuigenLaden={voertuigenLaden}
