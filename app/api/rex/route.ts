@@ -54,37 +54,110 @@ function parseJSONSafe(text: string) {
   }
 }
 
-// Echte, trefwoord-gebaseerde foto (geen generieke placeholder). loremflickr
-// serveert echte CC-foto's op basis van trefwoorden; de deterministische lock
-// zorgt dat hetzelfde trefwoord steeds dezelfde foto oplevert (stabiel & cachebaar).
-function echteFoto(trefwoord: string, w = 640, h = 420): string {
-  const bron = (trefwoord || '').toString().trim();
-  const q = encodeURIComponent(bron || 'travel landscape');
-  let hash = 0;
-  for (let i = 0; i < bron.length; i++) {
-    hash = (hash * 31 + bron.charCodeAt(i)) & 0x7fffffff;
+// Foto-aanrijking: echte, relevante foto's zonder generieke placeholders.
+// 1) Wikipedia (nl → en) levert de daadwerkelijke foto van de bezienswaardigheid.
+// 2) Lukt dat niet (geen pagina/timeout), dan een deterministische Picsum-foto
+//    op basis van de naam — altijd zichtbaar, nooit eenbroken URL.
+// Resultaten worden per naam gecachet (warm) en met beperkte concurrency opgehaald.
+
+const FOTO_CACHE = new Map<string, string>();
+
+// Deterministische fallback-foto (Picsum) op basis van een trefwoord.
+function picsumFoto(trefwoord: string, w: number, h: number): string {
+  const seed = encodeURIComponent(
+    (trefwoord || 'travel').toString().trim().toLowerCase().slice(0, 48) || 'travel'
+  );
+  return `https://picsum.photos/seed/${seed}/${w}/${h}`;
+}
+
+// Probeer een echte thumbnail van Wikipedia op te halen (nl, dan en).
+async function wikipediaFoto(naam: string): Promise<string | null> {
+  const key = (naam || '').trim().toLowerCase();
+  if (!key) return null;
+  if (FOTO_CACHE.has(key)) return FOTO_CACHE.get(key)!;
+
+  const cleaned = key
+    .replace(/\s*\(.*?\)\s*/g, ' ') // haakjes-inhoud zoals "(UNESCO)" weglaten
+    .replace(/\s+/g, ' ')
+    .trim();
+  const candidates = cleaned ? [cleaned, key] : [key];
+
+  for (const kandidaat of candidates) {
+    for (const wiki of ['nl', 'en']) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 1500);
+        const res = await fetch(
+          `https://${wiki}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(kandidaat)}`,
+          {
+            signal: controller.signal,
+            headers: {
+              // Wikimedia vereist een beschrijvende User-Agent.
+              'User-Agent': 'RoadXplorer/1.0 (https://roadxplorer.com; contact@roadxplorer.com)',
+              Accept: 'application/json',
+            },
+          }
+        );
+        clearTimeout(timer);
+        if (res.ok) {
+          const data = await res.json();
+          const src: string | undefined = data?.thumbnail?.source || data?.originalimage?.source;
+          if (src) {
+            FOTO_CACHE.set(key, src);
+            return src;
+          }
+        }
+      } catch {
+        // volgende kandidaat/taal proberen
+      }
+    }
   }
-  const lock = hash % 100000;
-  return `https://loremflickr.com/${w}/${h}/${q}?lock=${lock}`;
+  return null;
 }
 
-// Voeg per dag een echte foto toe (op basis van eindpunt/titel) en per
-// extraHighlight een echte foto (op basis van de naam).
-function verrijkDagenMetFoto(dagLijst: any[]): any[] {
-  if (!Array.isArray(dagLijst)) return dagLijst;
-  return dagLijst.map((dag) => ({
-    ...dag,
-    foto: echteFoto(dag?.eindpunt || dag?.titel || dag?.startpunt, 800, 480),
-    extraHighlights: Array.isArray(dag?.extraHighlights)
-      ? dag.extraHighlights.map((eh: any) => ({ ...eh, foto: echteFoto(eh?.naam || eh?.titel, 240, 160) }))
-      : dag?.extraHighlights,
-  }));
+// Beperkte-concurrency map ( voorkomt rate-limits bij vele Wikipedia-calls ).
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let cursor = 0;
+  const workerCount = Math.max(1, Math.min(limit, items.length));
+  const workers = Array.from({ length: workerCount }).map(async () => {
+    while (cursor < items.length) {
+      const current = cursor++;
+      results[current] = await fn(items[current]);
+    }
+  });
+  await Promise.all(workers);
+  return results;
 }
 
-// Voeg per bezienswaardigheid een echte foto toe (op basis van de naam).
-function verrijkHighlightsMetFoto(highlights: any[]): any[] {
+// Voeg per highlight een echte foto toe (Wikipedia, anders Picsum).
+async function verrijkHighlightsMetFoto(highlights: any[]): Promise<any[]> {
   if (!Array.isArray(highlights)) return highlights;
-  return highlights.map((h) => ({ ...h, foto: echteFoto(h?.naam || h?.titel, 640, 420) }));
+  return mapLimit(highlights, 10, async (h) => {
+    const naam = h?.naam || h?.titel || '';
+    const wiki = await wikipediaFoto(naam);
+    return { ...h, foto: wiki || picsumFoto(naam, 640, 420) };
+  });
+}
+
+// Voeg per dag een echte foto toe (Wikipedia op eindpunt/titel, anders Picsum).
+// extraHighlights krijgen een lichte Picsum-foto (geen extra API-calls).
+async function verrijkDagenMetFoto(dagLijst: any[]): Promise<any[]> {
+  if (!Array.isArray(dagLijst)) return dagLijst;
+  return mapLimit(dagLijst, 10, async (dag) => {
+    const naam = dag?.eindpunt || dag?.titel || dag?.startpunt || '';
+    const wiki = await wikipediaFoto(naam);
+    return {
+      ...dag,
+      foto: wiki || picsumFoto(naam, 800, 480),
+      extraHighlights: Array.isArray(dag?.extraHighlights)
+        ? dag.extraHighlights.map((eh: any) => ({
+            ...eh,
+            foto: picsumFoto(eh?.naam || eh?.titel || '', 240, 160),
+          }))
+        : dag?.extraHighlights,
+    };
+  });
 }
 
 export async function POST(request: Request) {
@@ -239,11 +312,16 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
 
       const parsed = parseJSONSafe(jsonMatch[0]);
 
+      const [dagen, highlights] = await Promise.all([
+        verrijkDagenMetFoto(parsed.dagPlanningsLijst || []),
+        verrijkHighlightsMetFoto(parsed.interessanteBezienswaardighedenKaart || []),
+      ]);
+
       return NextResponse.json({
         success: true,
         persoonlijkeFeedback: parsed.persoonlijkeFeedback || '',
-        dagPlanningsLijst: verrijkDagenMetFoto(parsed.dagPlanningsLijst || []),
-        interessanteBezienswaardighedenKaart: verrijkHighlightsMetFoto(parsed.interessanteBezienswaardighedenKaart || []),
+        dagPlanningsLijst: dagen,
+        interessanteBezienswaardighedenKaart: highlights,
       });
     }
 
@@ -296,7 +374,7 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       return NextResponse.json({
         success: true,
         bestemming: parsed.bestemming || bestemming,
-        highlights: verrijkHighlightsMetFoto(parsed.highlights || []),
+        highlights: await verrijkHighlightsMetFoto(parsed.highlights || []),
       });
     }
 
@@ -374,7 +452,7 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       return NextResponse.json({
         success: true,
         routeToelichting: parsed.routeToelichting || 'Route succesvol geoptimaliseerd met nieuwe bezienswaardigheden door ReX.',
-        dagPlanningsLijst: verrijkDagenMetFoto(
+        dagPlanningsLijst: await verrijkDagenMetFoto(
           Array.isArray(parsed.dagPlanningsLijst) ? parsed.dagPlanningsLijst : dagPlanningsLijst
         ),
       });
