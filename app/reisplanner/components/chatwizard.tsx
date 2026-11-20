@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useRef, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { 
   Users, 
   Calendar, 
@@ -21,7 +20,10 @@ import {
   Waves,
   Zap,
   Info,
-  X
+  Brain,
+  ChevronRight,
+  Star,
+  Lightbulb
 } from 'lucide-react';
 
 interface ChatWizardProps {
@@ -69,10 +71,10 @@ const INTERESSE_OPTIES = [
 ];
 
 const GEZELSCHAP_OPTIES = [
-  { id: 'Solo', label: 'Solo', desc: 'Alleen op reis' },
-  { id: 'Stel', label: 'Stel', desc: 'Twee samen' },
-  { id: 'Gezin', label: 'Gezin', desc: 'Met kinderen' },
-  { id: 'Persoonlijk', label: 'Persoonlijk', desc: 'Voor iemand else' },
+  { id: 'Solo', label: '🧍 Solo', desc: 'Alleen op reis' },
+  { id: 'Stel', label: '👫 Stel', desc: 'Twee samen' },
+  { id: 'Gezin', label: '👨‍👩‍👧 Gezin', desc: 'Met kinderen' },
+  { id: 'Persoonlijk', label: '🎁 Cadeau-reis', desc: 'Voor iemand anders' },
 ];
 
 export default function ChatWizard({
@@ -94,23 +96,10 @@ export default function ChatWizard({
   const [gebezigdeTekst, setGebezigdeTekst] = useState('');
   const [isPlanningGenereren, setIsPlanningGenereren] = useState(false);
   const [rexInsight, setRexInsight] = useState<string>('');
-  const [selectedVehicleDetail, setSelectedVehicleDetail] = useState<any>(null);
-  const router = useRouter();
 
   const gebruikersNaam = profiel.username && profiel.username.trim() !== '' && profiel.username !== 'Reiziger' ? profiel.username : '';
 
   const reisVoorNaam = profiel.voorWie && profiel.voorWie.trim() !== '' ? profiel.voorWie.trim() : gebruikersNaam;
-
-  useEffect(() => {
-    chatEindeRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [berichten, gebezigdeTekst, stap]);
-
-  useEffect(() => {
-    if (stap === 'gezelschap' && berichten.length === 0 && !rexTypt) {
-      const greeting = reisVoorNaam ? `Beste ${reisVoorNaam}!` : 'Welkom!';
-      startTypeAnimatie(`${greeting} Ik ben ReX, jouw persoonlijke AI-roadtrip-architect. Ik begeleid jullie stap voor stap naar een reis die volledig aansluit bij jullie wensen en stijl. Met wie gaan jullie op avontuur?`);
-    }
-  }, [stap]);
 
   // Live AI insights per stap — wat ReX "berekent" op basis van keuzes
   const getLiveInsight = (): string => {
@@ -131,7 +120,7 @@ export default function ChatWizard({
     if (stap === 'bestemming_sfeer') {
       const landen = profiel.multiCountryLijst || [];
       if (landen.length === 0) return 'Kies je bestemming — ik geef je daarna een gepersonaliseerde route met de mooiste plekken.';
-      if (landen.length === 1) return `${landen[0]} is een top camperbestemming. Ik ken er honderden ACSI-campings en verborgen pareltjes.`;
+      if (landen.length === 1) return `${landen[0]} staat genoteerd. Ik combineer deze bestemming straks met jullie reisstijl, budget en interesses om een persoonlijke route op te bouwen.`;
       if (landen.length >= 3) return `Ambitieuze rondreis door ${landen.length} landen! Ik plan logische grensovergangen en de mooiste doorgaande routes.`;
       return `${landen.join(' → ')} — een mooie combinatie. Ik optimaliseer de overgang tussen de landen.`;
     }
@@ -162,6 +151,17 @@ export default function ChatWizard({
   useEffect(() => {
     setRexInsight(getLiveInsight());
   }, [stap, profiel.gezelschap, profiel.aantalPersonen, profiel.aantalKinderen, profiel.multiCountryLijst, profiel.sfeer, profiel.budgetNiveau, profiel.gekozenHuurVoertuig, profiel.startDatum, profiel.eindDatum]);
+
+  useEffect(() => {
+    chatEindeRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [berichten, gebezigdeTekst, stap]);
+
+  useEffect(() => {
+    if (stap === 'gezelschap' && berichten.length === 0 && !rexTypt) {
+      const naam = reisVoorNaam ? `, ${reisVoorNaam}` : '';
+      startTypeAnimatie(`Hoi${naam}! 👋 Ik ben ReX — de AI die jouw perfecte camperroadtrip samenstelt. Ik analyseer jouw wensen, combineer duizenden campings en routes, en maak een plan dat écht bij jullie past. Laten we beginnen: met wie ga je op avontuur?`);
+    }
+  }, [stap]);
 
   const voegBerichtToe = (afzender: 'rex' | 'gebruiker', tekst: string) => {
     setBerichten((prev) => [
@@ -198,16 +198,16 @@ export default function ChatWizard({
     const totaalPers = (profiel.aantalPersonen || 2) + (profiel.aantalKinderen || 0);
     const gezelschap = profiel.gezelschap || 'Stel';
     
-    // Contextual ReX response based on group type — premium tone
+    // Contextual ReX response based on group type
     let rexReactie = '';
     if (gezelschap === 'Gezin' && profiel.aantalKinderen > 0) {
-      rexReactie = `Een gezin met ${profiel.aantalKinderen} kind${profiel.aantalKinderen > 1 ? 'eren' : ''} — ik selecteer automatisch kindvriendelijke campings met zwemplassen, korte etappes en genoeg avontuur voor iedereen. Wanneer vertrekken jullie?`;
+      rexReactie = `Perfect! Een gezin met ${profiel.aantalKinderen} kind${profiel.aantalKinderen > 1 ? 'eren' : ''} — ik selecteer automatisch kindvriendelijke campings met zwemplassen, korte etappes en genoeg avontuur voor iedereen. Wanneer willen jullie vertrekken?`;
     } else if (gezelschap === 'Solo') {
-      rexReactie = `Solo op pad — jullie hebben alle vrijheid. Ik zoek de meest avontuurlijke routes en solo-vriendelijke campings voor jullie uit. Wanneer gaan jullie?`;
+      rexReactie = `Lekker! Solo op pad — dan heb je alle vrijheid. Ik zoek de meest avontuurlijke routes en solo-vriendelijke campings voor je uit. Wanneer ga je?`;
     } else if (gezelschap === 'Persoonlijk' && profiel.voorWie) {
-      rexReactie = `Een roadtrip voor ${profiel.voorWie}! Ik maak er iets speciaals van. Wanneer moet de reis plaatsvinden?`;
+      rexReactie = `Wat een mooi gebaar — een roadtrip voor ${profiel.voorWie}! Ik maak er iets speciaals van. Wanneer moet de reis plaatsvinden?`;
     } else {
-      rexReactie = `${totaalPers} personen aan boord${profiel.huisdierenMee ? ' — inclusief het huisdier 🐾, ik zoek alleen huisdiervriendelijke campings' : ''}. Welke data hebben jullie in gedachten?`;
+      rexReactie = `Mooi! ${totaalPers} personen aan boord${profiel.huisdierenMee ? ' — inclusief huisdier(en) 🐾, ik zoek alleen huisdiervriendelijke overnachtingslocaties en activiteiten' : ''}. Welke data hebben jullie in gedachten?`;
     }
     
     reageerLokaal(
@@ -221,7 +221,7 @@ export default function ChatWizard({
     const nachten = profiel.totaalNachten || 0;
     let rexReactie = '';
     if (nachten >= 21) {
-      rexReactie = `${nachten} nachten — een echte roadtrip! Dat is genoeg voor een rondreis door meerdere landen. Waar wil je naartoe? Je kunt meerdere landen combineren voor een complete route.`;
+      rexReactie = `${nachten} nachten — wat een roadtrip! Dat is genoeg voor een echte rondreis door meerdere landen. Waar wil je naartoe? Je kunt meerdere landen combineren voor een complete route.`;
     } else if (nachten >= 14) {
       rexReactie = `${nachten} nachten — de perfecte lengte voor een diepgaande camperreis. Je kunt comfortabel 2-3 regio's ontdekken. Welke landen of regio's spreken jullie aan?`;
     } else if (nachten >= 7) {
@@ -278,6 +278,7 @@ export default function ChatWizard({
     const gekozenBestemming = profiel.bestemming || 'Noorwegen';
     const isMulti = (profiel.multiCountryLijst?.length > 1) || gekozenBestemming.includes(',');
     
+    // Destination-specific personal insights
     const destinationInsights: Record<string, string> = {
       'Noorwegen': 'Noorwegen is een camperparadijs — fjorden, watervallen en de middernachtzon. Ik ken honderden off-the-beaten-path campings langs de fjorden.',
       'Italië': 'Italië heeft alles: dolce vita, Dolomieten, kust én cultuur. Ik plan slimme routes die de touristentrap omzeilen.',
@@ -291,7 +292,7 @@ export default function ChatWizard({
     let rexTekst = '';
     
     if (isMulti) {
-      rexTekst = `Wat een ambitieuze rondreis door ${gekozenBestemming}! Ik stippel een aaneengesloten corridor uit met logische grensovergangen en de mooiste doorgaande routes. Wat is jullie gewenste reistempo en dagbudget?`;
+      rexTekst = `Wat een ambitieuze rondreis door ${gekozenBestemming}! Ik stippel een aaneengesloten corridor uit met logische grensovergangen en de mooiste doorgaande routes. Wat is jullie reistempo en sfeervoorkeur?`;
     } else {
       const insight = destinationInsights[gekozenBestemming] || `${gekozenBestemming} staat op mijn lijst als top camperbestemming. Ik ken er de mooiste routes en verborgen campingplekken.`;
       rexTekst = `${insight} Wat is jullie gewenste reistempo en dagbudget?`;
@@ -307,12 +308,22 @@ export default function ChatWizard({
   const handleBevestigTempoBudget = () => {
     const rijHeen = profiel.maxRijUrenHeenreis || 6;
     const rijLokaal = profiel.maxRijUrenOpBestemming || 2.5;
-    const interesses = Array.isArray(profiel.specifiekeInteresses) && profiel.specifiekeInteresses.length ? ` • Interesses: ${profiel.specifiekeInteresses.slice(0, 4).join(', ')}` : '';
-    const ritme = profiel.reisritme ? ` • Ritme: ${profiel.reisritme}` : '';
-    const wensen = (profiel.specifiekeWensen || '').trim() ? ' • Must-sees/wensen opgegeven' : '';
+    const sfeer = Array.isArray(profiel.sfeer) && profiel.sfeer.length ? profiel.sfeer : [];
+    const interesses = Array.isArray(profiel.specifiekeInteresses) && profiel.specifiekeInteresses.length ? profiel.specifiekeInteresses : [];
+    const budget = profiel.budgetNiveau || 'Comfort';
+    
+    // Build a genuinely personalized summary
+    let sfeerSamenvatting = sfeer.length > 0 ? sfeer.join(' & ') : 'Avontuur';
+    let interesseSamenvatting = interesses.length > 0 ? interesses.slice(0, 3).join(', ') : '';
+    
+    let rexReactie = `Helder! Ik heb jullie profiel goed begrepen: ${sfeerSamenvatting}, ${budget}-budget, max ${rijLokaal}u rijden per dag op locatie`;
+    if (interesseSamenvatting) rexReactie += `, met nadruk op ${interesseSamenvatting}`;
+    if (profiel.specifiekeWensen?.trim()) rexReactie += `. En ik heb jullie must-sees genoteerd — die komen zeker terug in de planning`;
+    rexReactie += `. Nu koppel ik het beste voertuig aan jullie profiel — inclusief een realtime AI match-score!`;
+    
     reageerLokaal(
-      `Heenreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag • Budget: ${profiel.budgetNiveau || 'Comfort'}${ritme}${interesses}${wensen}`,
-      `Duidelijk. Met jullie voorkeuren en must-sees kan ik een rijkere planning maken met meer passende highlights per dag. Nu koppelen we het juiste voertuig met een realtime AI match-score!`,
+      `Heenreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag • Budget: ${budget}${sfeer.length ? ` • ${sfeerSamenvatting}` : ''}`,
+      rexReactie,
       'voertuig_keuze'
     );
   };
@@ -335,10 +346,20 @@ export default function ChatWizard({
   };
 
   const handleBevestigVoertuigDetails = () => {
-    const slotTekst = gebruikersNaam ? ` Uitstekend, ${gebruikersNaam}!` : ' Uitstekend!';
+    const naam = gebruikersNaam ? ` ${gebruikersNaam}` : '';
+    const voertuig = profiel.gekozenHuurVoertuig;
+    const bestemming = profiel.bestemming || displayBestemming || 'je bestemming';
+    
+    let rexReactie = '';
+    if (voertuig) {
+      rexReactie = `Uitstekende keuze${naam}! De ${voertuig.title} heeft een ${voertuig.matchPct}% match met jullie reisprofiel. Nu heb ik alle informatie om 4 unieke route-stijlen voor ${bestemming} samen te stellen. Kies de stijl die het beste bij jullie past:`;
+    } else {
+      rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen. Op basis hiervan filter ik routes die passen voor jullie afmetingen. Welke route-stijl spreekt jullie aan?`;
+    }
+    
     reageerLokaal(
-      `Voertuig ingesteld.`, 
-      `${slotTekst} Ik heb op basis van jullie gezelschap, route en sfeervoorkeuren 4 unieke route-stijlen voorbereid. Kies welke stijl jullie aanspreekt:`, 
+      voertuig ? `${voertuig.title} geselecteerd (${voertuig.matchPct}% match)` : 'Eigen voertuig ingesteld', 
+      rexReactie, 
       'route_voorstellen'
     );
   };
@@ -350,6 +371,7 @@ export default function ChatWizard({
     const nachten = profiel.totaalNachten || 0;
     const aantalEtappes = Math.max(Math.round(nachten * 0.7), 3);
     
+    // Route-specific personalized confirmations
     let rexReactie = '';
     if (optieNaam.includes('Natuur') || optieNaam.includes('Scenic')) {
       rexReactie = `Perfecte keuze! De scenic route door ${bestemming} geeft jullie de mooiste landschappen. Ik plan nu ${aantalEtappes} etappes langs de meest fotogenieke plekken — inclusief verborgen passen en meren die de meeste toeristen nooit zien. Genereer de volledige planning:`;
@@ -377,32 +399,79 @@ export default function ChatWizard({
     }
   };
 
-  // Step-specific "what ReX is thinking" labels
-  const STAP_CONTEXT: Record<string, { label: string; vraag: string }> = {
-    gezelschap: { label: 'ReX bepaalt: voertuigcapaciteit, campingtype, etappelengte', vraag: 'Met wie ga je op avontuur?' },
-    datums: { label: 'ReX berekent: aantal etappes, haalbaarheid, seizoensadvies', vraag: 'Wanneer wil je vertrekken?' },
-    bestemming_sfeer: { label: 'ReX zoekt: routes, grensovergangen, regionale highlights', vraag: 'Welke bestemming trekt jullie?' },
-    tempo_budget: { label: 'ReX filtert: campings, dagafstanden, highlights per sfeer', vraag: 'Wat is jullie reistijl & budget?' },
-    voertuig_keuze: { label: 'ReX matcht: campings op afmeting, routes op breedte & hoogte', vraag: 'Met welk voertuig gaan jullie?' },
-    voertuig_details: { label: 'ReX analyseert: capaciteit, afmetingen, match met route', vraag: 'Kies het meest passende voertuig' },
-    route_voorstellen: { label: 'ReX genereert: 4 routes op maat van jullie profiel', vraag: 'Welke reisstijl past bij jullie?' },
-    genereren_klaar: { label: 'ReX is klaar: alle info is verwerkt, planning kan starten', vraag: 'Start jullie AI-reisplanning' },
-  };
-
-  const liveInsight = getLiveInsight();
-
   const totaalReizigers = (Number(profiel.aantalPersonen) || 2) + (Number(profiel.aantalKinderen) || 0);
 
   // Stepper stappen indicator
   const STAPPEN_LIJST = [
     { id: 'gezelschap', nr: 1, label: 'Gezelschap' },
     { id: 'datums', nr: 2, label: 'Datums' },
-    { id: 'bestemming_sfeer', nr: 3, label: 'Bestemming & Landen' },
-    { id: 'tempo_budget', nr: 4, label: 'Tempo & Sfeer' },
-    { id: 'voertuig_keuze', nr: 5, label: 'Vervoermiddel' },
-    { id: 'voertuig_details', nr: 5, label: 'AI Voertuig Match' },
-    { id: 'route_voorstellen', nr: 6, label: 'Route-Stijl' },
+    { id: 'bestemming_sfeer', nr: 3, label: 'Bestemming' },
+    { id: 'tempo_budget', nr: 4, label: 'Stijl & Budget' },
+    { id: 'voertuig_keuze', nr: 5, label: 'Vervoer' },
+    { id: 'voertuig_details', nr: 5, label: 'AI Match' },
+    { id: 'route_voorstellen', nr: 6, label: 'Route-stijl' },
   ];
+
+  // AI insight that updates live as selections change
+  const getLiveInsight = (): string => {
+    if (stap === 'gezelschap') {
+      if (!profiel.gezelschap) return 'Vertel me met wie je reist — dan pas ik alles aan op jullie groep.';
+      if (profiel.gezelschap === 'Gezin') return `Ik selecteer automatisch kindvriendelijke campings en korte etappes voor ${profiel.aantalKinderen || 0} kind${(profiel.aantalKinderen || 0) !== 1 ? 'eren' : ''}.`;
+      if (profiel.gezelschap === 'Solo') return 'Solo? Dan krijg je de meest avontuurlijke routes én budgetvriendelijke solo-campings van mij.';
+      if (profiel.gezelschap === 'Stel') return 'Voor jullie tweeën zoek ik de mooiste rustige plekken en romantische stopplaatsen.';
+      return `${profiel.aantalPersonen || 2} personen — ik houd rekening met capaciteit, slaapcomfort en gezelligheid.`;
+    }
+    if (stap === 'datums') {
+      if (!profiel.startDatum || !profiel.eindDatum) return 'Zodra ik de data weet, bereken ik hoeveel etappes en highlights er passen.';
+      const nachten = profiel.totaalNachten || 0;
+      if (nachten >= 14) return `${nachten} nachten — perfect voor een echte rondreis. Ik kan meerdere regio’s of zelfs meerdere landen combineren in één logische route.`;
+      if (nachten >= 7) return `${nachten} nachten — de ideale lengte voor een volwaardige camperreis.`;
+      return `${nachten} nachten — compact maar waardevol. Ik plan de beste highlights dichtbij.`;
+    }
+    if (stap === 'bestemming_sfeer') {
+      const landen = profiel.multiCountryLijst || [];
+      if (landen.length === 0) return 'Kies je bestemming — ik geef je een route met de mooiste plekken die erbij passen.';
+      if (landen.length >= 3) return `${landen.length} landen — ambitieus! Ik plan logische grensovergangen en de beste doorgaande routes.`;
+      if (landen.length === 2) return `${landen.join(' → ')} — mooie combinatie. Ik optimaliseer de overgang tussen de landen.`;
+      return `${landen[0]} is een top camperbestemming. Ik ken er honderden ACSI-campings en verborgen routes.`;
+    }
+    if (stap === 'tempo_budget') {
+      const sfeer = profiel.sfeer || [];
+      const budget = profiel.budgetNiveau || 'Comfort';
+      if (sfeer.length === 0) return 'Je sfeerkeuze bepaalt welke highlights en campings ik voor je selecteer.';
+      return `${sfeer.join(' + ')} met ${budget}-budget — ik zoek nu campings die hier perfect bij passen.`;
+    }
+    if (stap === 'voertuig_keuze') {
+      return 'Het voertuig bepaalt mee welke routes en campings geschikt zijn — brede campers kunnen niet overal.';
+    }
+    if (stap === 'voertuig_details') {
+      const voertuig = profiel.gekozenHuurVoertuig;
+      if (voertuig) return `✓ ${voertuig.title} geselecteerd (${voertuig.matchPct}% match). Ik pas routes aan op de afmetingen.`;
+      return 'Ik bereken real-time welk voertuig het best past bij jouw reisprofiel en gezelschap.';
+    }
+    if (stap === 'route_voorstellen') {
+      return 'De route-stijl is de DNA van je reis — dit bepaalt de mix van snelwegen, bergpassen en verborgen weggetjes.';
+    }
+    if (stap === 'genereren_klaar') {
+      const bestemming = displayBestemming || profiel.bestemming || '';
+      return `Ik analyseer ${bestemming}, bereken alle etappes op basis van jullie tempo, en zoek de beste ACSI-campings per stop.`;
+    }
+    return 'ReX is klaar om jouw perfecte route samen te stellen.';
+  };
+
+  const liveInsight = getLiveInsight();
+
+  // Step-specific "what ReX is thinking" labels
+  const STAP_CONTEXT: Record<string, { label: string; vraag: string }> = {
+    gezelschap: { label: 'voertuigcapaciteit, campingtype, etappelengte', vraag: 'Met wie ga je op avontuur?' },
+    datums: { label: 'Aantal etappes, haalbaarheid, seizoensadvies', vraag: 'Wanneer wil je vertrekken?' },
+    bestemming_sfeer: { label: 'routes, grensovergangen, regionale highlights', vraag: 'Welke bestemming trekt jullie?' },
+    tempo_budget: { label: 'campings, dagafstanden, highlights per sfeer', vraag: 'Wat is jullie reistijl & budget?' },
+    voertuig_keuze: { label: 'ReX matcht: campings op afmeting, routes op breedte & hoogte', vraag: 'Met welk voertuig gaan jullie?' },
+    voertuig_details: { label: 'ReX analyseert: capaciteit, afmetingen, match met route', vraag: 'Kies het meest passende voertuig' },
+    route_voorstellen: { label: 'ReX genereert: 4 routes op maat van jullie profiel', vraag: 'Welke reisstijl past bij jullie?' },
+    genereren_klaar: { label: 'ReX is klaar: alle info is verwerkt, planning kan starten', vraag: 'Start jullie AI-reisplanning' },
+  };
 
   return (
     <div className="max-w-[1500px] mx-auto px-4 sm:px-6 mt-6 grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
@@ -437,7 +506,7 @@ export default function ChatWizard({
 
         {/* INTERACTIEVE STAP FORMULIEREN */}
         {!rexTypt && stap !== 'intro' && (
-          <div className="bg-white rounded-3xl border border-[#0B7A7B]/30 shadow-md p-6 space-y-5 animate-fadeIn">
+          <div className="bg-white rounded-3xl border border-[#0B7A7B]/20 shadow-md overflow-hidden">
             
             {/* AI CONTEXT HEADER — wat ReX op basis van deze stap berekent */}
             {STAP_CONTEXT[stap] && (
@@ -455,39 +524,25 @@ export default function ChatWizard({
               </div>
             )}
             
-            {/* REX INZICHT — wat ReX op basis van jullie keuzes berekent */}
-            {liveInsight && (
-              <div className="bg-[#EEF5F7] border border-[#D5E6EB]/60 rounded-2xl p-4 mb-2">
-                <div className="flex items-start gap-2">
-                  <div className="w-5 h-5 rounded-full bg-[#0B7A7B] flex items-center justify-center shrink-0 mt-0.5">
-                    <Sparkles className="w-2.5 h-2.5 text-white" />
-                  </div>
-                  <p className="text-[11px] text-[#0B2735] font-medium leading-relaxed">
-                    {liveInsight}
-                  </p>
-                </div>
-              </div>
-            )}
+            <div className="p-6 space-y-5">
             
             {/* 1. GEZELSCHAP */}
             {stap === 'gezelschap' && (
               <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
-                    <Users className="w-5 h-5 text-[#0B7A7B]" /> 1. Gezelschap &amp; Samenstelling
-                  </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 1 van 6</span>
-                </div>
-
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   {GEZELSCHAP_OPTIES.map((optie) => (
                     <button 
                       key={optie.id} 
                       type="button" 
                       onClick={() => setProfiel((p: any) => ({ ...p, gezelschap: optie.id }))} 
-                      className={`p-3 rounded-2xl border text-xs font-bold transition text-left cursor-pointer ${profiel.gezelschap === optie.id ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-xs' : 'bg-[#F4F6F7] text-[#0B2735] hover:border-[#0B7A7B]'}`}
+                      className={`p-3.5 rounded-2xl border text-xs font-bold transition text-left cursor-pointer relative ${profiel.gezelschap === optie.id ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-sm' : 'bg-[#F4F6F7] text-[#0B2735] hover:border-[#0B7A7B] hover:bg-white'}`}
                     >
-                      {optie.label}
+                      <span className="text-base block mb-1">{optie.label.split(' ')[0]}</span>
+                      <span className="font-extrabold block">{optie.label.split(' ').slice(1).join(' ') || optie.label}</span>
+                      <span className={`text-[10px] mt-0.5 block ${profiel.gezelschap === optie.id ? 'text-gray-300' : 'text-gray-500'}`}>{optie.desc}</span>
+                      {profiel.gezelschap === optie.id && (
+                        <Check className="w-3.5 h-3.5 absolute top-2.5 right-2.5 text-[#D6A23A]" />
+                      )}
                     </button>
                   ))}
                 </div>
@@ -545,7 +600,7 @@ export default function ChatWizard({
                   onClick={handleBevestigGezelschap} 
                   className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer"
                 >
-                  ReX, ik ben klaar &rarr;
+                  Bevestig gezelschap &rarr;
                 </button>
               </div>
             )}
@@ -553,16 +608,9 @@ export default function ChatWizard({
             {/* 2. DATUMS */}
             {stap === 'datums' && (
               <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
-                    <Calendar className="w-5 h-5 text-[#0B7A7B]" /> 2. Reisperiode &amp; Datums
-                  </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 2 van 6</span>
-                </div>
-
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="bg-[#F4F6F7] p-3.5 rounded-2xl border border-gray-200">
-                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Vertrekdatum</label>
+                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">📅 Vertrekdatum</label>
                     <input 
                       type="date" 
                       value={profiel.startDatum} 
@@ -571,7 +619,7 @@ export default function ChatWizard({
                     />
                   </div>
                   <div className="bg-[#F4F6F7] p-3.5 rounded-2xl border border-gray-200">
-                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Einddatum</label>
+                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">🏁 Einddatum</label>
                     <input 
                       type="date" 
                       value={profiel.eindDatum} 
@@ -582,11 +630,22 @@ export default function ChatWizard({
                   </div>
                 </div>
 
+                {/* Live calculation preview */}
+                {profiel.totaalNachten > 0 && (
+                  <div className="bg-[#EEF9F9] border border-teal-200 rounded-2xl px-4 py-3 flex items-center gap-3">
+                    <Sparkles className="w-4 h-4 text-[#0B7A7B] shrink-0" />
+                    <div>
+                      <p className="text-xs font-extrabold text-[#0B2735]">{profiel.totaalNachten} nachten — {profiel.totaalNachten >= 14 ? 'een volwaardige rondreis!' : profiel.totaalNachten >= 7 ? 'een mooie vakantielengte.' : 'compact en krachtig.'}</p>
+                      <p className="text-[11px] text-[#0B7A7B] font-medium">ReX plant ca. {Math.max(Math.round(profiel.totaalNachten * 0.75), 3)} etappes voor dit schema.</p>
+                    </div>
+                  </div>
+                )}
+
                 <button 
                   onClick={handleBevestigDatums} 
                   className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer"
                 >
-                  ReX, ik ben klaar &rarr;
+                  Bevestig datums &rarr;
                 </button>
               </div>
             )}
@@ -596,7 +655,7 @@ export default function ChatWizard({
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
-                    <Globe className="w-5 h-5 text-[#0B7A7B]" /> Waar gaan jullie heen?
+                    <Globe className="w-5 h-5 text-[#0B7A7B]" /> 3. Bestemming &amp; Rondreis door meerdere landen
                   </h3>
                   <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 3 van 6</span>
                 </div>
@@ -662,7 +721,7 @@ export default function ChatWizard({
                   onClick={handleBevestigBestemming} 
                   className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer"
                 >
-                  ReX, ik ben klaar &rarr;
+                  Bevestig bestemming &rarr;
                 </button>
               </div>
             )}
@@ -672,7 +731,7 @@ export default function ChatWizard({
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
-                    <Gauge className="w-5 h-5 text-[#0B7A7B]" /> Wat is jullie reisstijl?
+                    <Gauge className="w-5 h-5 text-[#0B7A7B]" /> 4. Sfeervoorkeur &amp; Reistempo
                   </h3>
                   <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 4 van 6</span>
                 </div>
@@ -760,7 +819,7 @@ export default function ChatWizard({
 
                 {/* Extra voorkeuren voor rijkere AI-output */}
                 <div className="space-y-3 bg-[#F8FAFB] p-4 rounded-2xl border border-gray-200">
-                  <p className="text-xs font-extrabold text-[#0B2735]">Vertel ReX meer (voor meer highlights &amp; betere planning)</p>
+                  <p className="text-xs font-extrabold text-[#0B2735]">Deze voorkeuren maken jullie route persoonlijker</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Camper-ervaring</label>
@@ -775,16 +834,17 @@ export default function ChatWizard({
                       <select value={profiel.reisritme || 'Evenwichtig tempo'} onChange={(e) => setProfiel((p: any) => ({ ...p, reisritme: e.target.value }))} className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]">
                         <option>Rustig (veel rustdagen, 2 nachten per plek)</option>
                         <option>Evenwichtig tempo</option>
-                        <option>Actief (veel zien en doen)</option>
+                        <option>Actief (Ik plan meer highlights per dag in en beperk langere rustdagen.)</option>
                       </select>
                     </div>
                     <div>
                       <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Campingvoorkeur</label>
                       <select value={profiel.campingVoorkeur || 'Kwaliteitscampings met goede faciliteiten'} onChange={(e) => setProfiel((p: any) => ({ ...p, campingVoorkeur: e.target.value }))} className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]">
-                        <option>Natuurcampings en kleinschalig</option>
-                        <option>Kwaliteitscampings met goede faciliteiten</option>
-                        <option>Luxe campings/resorts</option>
-                        <option>Camperplaatsen dicht bij steden</option>
+                        <option>Kleine Natuurcampings</option>
+                        <option>Familiecampings</option>
+                        <option>Luxe campings</option>
+                        <option>Camperplaatsen</option>
+                        <option>Mix van campings & Camperplaatsen</option>
                       </select>
                     </div>
                     <div>
@@ -809,7 +869,7 @@ export default function ChatWizard({
                     </div>
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Must-sees &amp; specifieke wensen (belangrijk voor AI)</label>
+                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Wat mag absoluut niet ontbreken?</label>
                     <textarea
                       rows={3}
                       value={profiel.specifiekeWensen || ''}
@@ -825,7 +885,7 @@ export default function ChatWizard({
                   onClick={handleBevestigTempoBudget}
                   className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer"
                 >
-                  ReX, ik ben klaar &rarr;
+                  Bevestig tempo &amp; voorkeuren &rarr;
                 </button>
               </div>
             )}
@@ -835,7 +895,7 @@ export default function ChatWizard({
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B7A7B]">
-                    <Van className="w-5 h-5 text-[#0B7A7B]" /> Welk voertuig past bij jullie?
+                    <Van className="w-5 h-5 text-[#0B7A7B]" /> 5. Kies jullie vervoermiddel
                   </h3>
                   <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 5 van 6</span>
                 </div>
@@ -923,35 +983,26 @@ export default function ChatWizard({
                                     €{v.prijs}/dag • {v.personen} slaapplekken • Lengte: {v.lengte}m {v.offgrid ? '• ☀️ Zonnepaneel' : ''}
                                   </p>
 
-                                  {/* AI Match toelichting — prominent */}
+                                  {/* AI Match toelichting */}
                                   {v.aiReden && (
-                                    <div className="mt-2 p-2 rounded-xl border border-[#0B7A7B]/20 bg-[#0B7A7B]/5">
-                                      <p className={`text-[10px] font-semibold flex items-center gap-1 ${isTeKlein ? 'text-rose-600' : 'text-[#0B7A7B]'}`}>
-                                        <Info className="w-3 h-3 shrink-0" /> {v.aiReden}
-                                      </p>
-                                    </div>
+                                    <p className={`text-[10px] font-semibold mt-1 flex items-center gap-1 ${
+                                      isTeKlein ? 'text-rose-600 font-extrabold' : 'text-[#0B7A7B]'
+                                    }`}>
+                                      <Info className="w-3 h-3 shrink-0" /> {v.aiReden}
+                                    </p>
                                   )}
                                 </div>
                               </div>
 
-                              <div className="flex flex-col gap-1.5 shrink-0">
-                                <button 
-                                  type="button" 
-                                  onClick={() => setProfiel((p: any) => ({ ...p, gekozenHuurVoertuig: v }))} 
-                                  className={`px-4 py-2.5 rounded-xl text-xs font-extrabold transition shrink-0 cursor-pointer ${
-                                    isGekozen ? 'bg-[#0B7A7B] text-white shadow' : 'bg-[#0B2735] text-white hover:bg-[#0B7A7B]'
-                                  }`}
-                                >
-                                  {isGekozen ? 'Gekozen ✓' : 'Kies'}
-                                </button>
-                                <button 
-                                  type="button" 
-                                  onClick={() => router.push(`/voertuigen/${v.id}?terug=chatwizard`)}
-                                  className="px-4 py-2 rounded-xl text-[10px] font-bold text-[#0B7A7B] hover:text-[#0B4455] bg-transparent border border-[#0B7A7B]/30 hover:bg-[#0B7A7B]/10 transition cursor-pointer shrink-0"
-                                >
-                                  Details &rarr;
-                                </button>
-                              </div>
+                              <button 
+                                type="button" 
+                                onClick={() => setProfiel((p: any) => ({ ...p, gekozenHuurVoertuig: v }))} 
+                                className={`px-4 py-2.5 rounded-xl text-xs font-extrabold transition shrink-0 cursor-pointer ${
+                                  isGekozen ? 'bg-[#0B7A7B] text-white shadow' : 'bg-[#0B2735] text-white hover:bg-[#0B7A7B]'
+                                }`}
+                              >
+                                {isGekozen ? 'Gekozen ✓' : 'Kies'}
+                              </button>
                             </div>
                           );
                         })}
@@ -987,7 +1038,7 @@ export default function ChatWizard({
                   onClick={handleBevestigVoertuigDetails} 
                   className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer"
                 >
-                  ReX, ik ben klaar &rarr;
+                  Kies route-stijlen &rarr;
                 </button>
               </div>
             )}
@@ -997,7 +1048,7 @@ export default function ChatWizard({
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
-                    <Route className="w-5 h-5 text-[#0B7A7B]" /> Welke route-stijl past bij jullie?
+                    <Route className="w-5 h-5 text-[#0B7A7B]" /> 6. Kies jullie favoriete Route-Stijl
                   </h3>
                   <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 6 van 6</span>
                 </div>
@@ -1067,7 +1118,7 @@ export default function ChatWizard({
         
         <div className="bg-white rounded-3xl border border-gray-200/90 shadow-sm p-6 space-y-4">
           <div className="flex items-center justify-between border-b border-gray-150 pb-3">
-            <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#0B7A7B]">Jouw Reisdossier</span>
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#0B7A7B]">Jouw Reisprofiel</span>
             <span className="text-[10px] bg-[#0B7A7B]/10 text-[#0B7A7B] font-extrabold px-2.5 py-1 rounded-full">Live Overzicht</span>
           </div>
 
@@ -1120,13 +1171,7 @@ export default function ChatWizard({
                   {profiel.gekozenHuurVoertuig?.title || profiel.voertuigType || 'Nog te kiezen'}
                 </span>
               </div>
-              {profiel.gekozenHuurVoertuig?.aiReden ? (
-                <div className="text-[10px] text-[#0B7A7B] font-semibold flex items-center gap-1 cursor-pointer hover:text-[#0B4455]" onClick={() => setSelectedVehicleDetail(profiel.gekozenHuurVoertuig)}>
-                  <Info className="w-3 h-3 shrink-0" /> Waarom dit voertuig?
-                </div>
-              ) : (
-                <button onClick={() => setStap('voertuig_keuze')} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0">Wijzig</button>
-              )}
+              <button onClick={() => setStap('voertuig_keuze')} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0">Wijzig</button>
             </div>
 
             {profiel.gekozenRouteOptie && (
@@ -1138,37 +1183,6 @@ export default function ChatWizard({
                 <button onClick={() => setStap('route_voorstellen')} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0">Wijzig</button>
               </div>
             )}
-            
-            {/* REX LIVE ANALYSE — wat ReX momenteel berekent */}
-            <div className="bg-gradient-to-r from-[#0B2735] to-[#0B4455] border border-white/10 p-4 rounded-2xl">
-              <div className="flex items-start gap-2 mb-3">
-                <div className="w-5 h-5 rounded-full bg-[#D6A23A] flex items-center justify-center shrink-0 mt-0.5">
-                  <Sparkles className="w-2.5 h-2.5 text-white" />
-                </div>
-                <div>
-                  <p className="text-[9px] font-extrabold text-[#D6A23A] uppercase tracking-wider mb-0.5">ReX's Live Analyse</p>
-                  <p className="text-[10px] text-teal-100 font-medium leading-relaxed">
-                    {liveInsight || 'ReX wacht op jullie eerste keuze...'}
-                  </p>
-                </div>
-              </div>
-              <div className="space-y-2 pt-2 border-t border-white/10">
-                <div className="flex items-start gap-2">
-                  <span className="w-3 h-3 rounded-full bg-[#0B7A7B] shrink-0 mt-1"></span>
-                  <span className="text-[10px] text-gray-200 font-medium">
-                    {profiel.specifiekeWensen?.trim() 
-                      ? `Must-sees genoteerd: ${profiel.specifiekeWensen.slice(0, 60)}...` 
-                      : 'Geen specifieke must-sees nog'}
-                  </span>
-                </div>
-                <div className="flex items-start gap-2">
-                  <span className="w-3 h-3 rounded-full bg-[#0B7A7B] shrink-0 mt-1"></span>
-                  <span className="text-[10px] text-gray-200 font-medium">
-                    Interesses: {profiel.specifiekeInteresses?.length ? profiel.specifiekeInteresses.slice(0, 3).join(', ') : 'nog niet gekozen'}
-                  </span>
-                </div>
-              </div>
-            </div>
           </div>
         </div>
 
@@ -1176,97 +1190,4 @@ export default function ChatWizard({
 
     </div>
   );
-
-  {/* VEHICLE DETAIL MODAL — waarom dit voertuig en volledige specificaties */}
-  if (selectedVehicleDetail) {
-    return (
-      <>
-        <div className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm" onClick={() => setSelectedVehicleDetail(null)} />
-        <div className="fixed inset-0 z-[101] flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl shadow-2xl border border-white/20 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-6 border-b border-gray-100 flex items-center justify-between">
-              <h2 className="text-xl font-extrabold text-[#0B2735]">Voertuig Details</h2>
-              <button 
-                onClick={() => setSelectedVehicleDetail(null)}
-                className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-600 hover:text-[#0B7A7B] transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            
-            <div className="p-6">
-              <div className="flex items-center gap-4 mb-6">
-                <img
-                  src={selectedVehicleDetail.foto || '/homepage background.webp'}
-                  alt={selectedVehicleDetail.title}
-                  className="w-24 h-24 rounded-2xl object-cover shadow-lg border border-gray-200"
-                  onError={(e) => { (e.target as any).src = '/homepage background.webp'; }}
-                />
-                <div className="flex-1">
-                  <div className="flex items-center gap-2">
-                    <p className="font-extrabold text-lg text-[#0B2735]">{selectedVehicleDetail.title}</p>
-                    <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                      {selectedVehicleDetail.matchPct || 80}% AI Match
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-gray-500 mt-1">
-                    €{selectedVehicleDetail.prijs}/dag • {selectedVehicleDetail.personen} slaapplekken • Lengte: {selectedVehicleDetail.lengte}m • Hoogte: {selectedVehicleDetail.hoogte}m{selectedVehicleDetail.offgrid ? ' • ☀️ Zonnepaneel' : ''}
-                  </p>
-                </div>
-              </div>
-
-              {/* Match reasoning — prominent */}
-              {selectedVehicleDetail.aiReden && (
-                <div className="bg-[#0B7A7B]/5 border border-[#0B7A7B]/20 rounded-2xl p-4 mb-6">
-                  <div className="flex items-start gap-2 mb-2">
-                    <div className="w-5 h-5 rounded-full bg-[#0B7A7B] flex items-center justify-center shrink-0">
-                      <Info className="w-3 h-3 text-white" />
-                    </div>
-                    <h3 className="font-extrabold text-sm text-[#0B2735]">Waarom ReX dit voertuig aanbeveelt</h3>
-                  </div>
-                  <p className="text-sm text-[#0B2735] leading-relaxed">{selectedVehicleDetail.aiReden}</p>
-                </div>
-              )}
-
-              {/* Full specifications */}
-              <h3 className="font-extrabold text-sm text-[#0B2735] mb-3">Specificaties</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="bg-[#F8FAFB] p-3 rounded-xl border border-gray-200">
-                  <span className="text-[10px] font-bold text-gray-400 uppercase block">Prijs per dag</span>
-                  <span className="font-extrabold text-[#0B2735]">€{selectedVehicleDetail.prijs}</span>
-                </div>
-                <div className="bg-[#F8FAFB] p-3 rounded-xl border border-gray-200">
-                  <span className="text-[10px] font-bold text-gray-400 uppercase block">Capaciteit</span>
-                  <span className="font-extrabold text-[#0B2735]">{selectedVehicleDetail.personen} personen</span>
-                </div>
-                <div className="bg-[#F8FAFB] p-3 rounded-xl border border-gray-200">
-                  <span className="text-[10px] font-bold text-gray-400 uppercase block">Lengte</span>
-                  <span className="font-extrabold text-[#0B2735]">{selectedVehicleDetail.lengte}m</span>
-                </div>
-                <div className="bg-[#F8FAFB] p-3 rounded-xl border border-gray-200">
-                  <span className="text-[10px] font-bold text-gray-400 uppercase block">Hoogte</span>
-                  <span className="font-extrabold text-[#0B2735]">{selectedVehicleDetail.hoogte}m</span>
-                </div>
-                {selectedVehicleDetail.offgrid && (
-                  <div className="bg-[#F8FAFB] p-3 rounded-xl border border-gray-200">
-                    <span className="text-[10px] font-bold text-gray-400 uppercase block">Off-grid</span>
-                    <span className="font-extrabold text-[#0B7A7B]">☀️ Zonnepaneel</span>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="p-6 border-t border-gray-100 bg-[#F8FAFB] flex justify-end gap-3">
-              <button 
-                onClick={() => setProfiel((p: any) => ({ ...p, gekozenHuurVoertuig: selectedVehicleDetail }))}
-                className="px-6 py-2.5 bg-[#0B2735] text-white font-extrabold rounded-xl text-xs hover:bg-[#0B4455] transition cursor-pointer"
-              >
-                {profiel.gekozenHuurVoertuig?.id === selectedVehicleDetail.id ? 'Gekozen ✓' : 'Kies dit voertuig'}
-              </button>
-            </div>
-          </div>
-        </div>
-      </>
-    );
-  }
 }
