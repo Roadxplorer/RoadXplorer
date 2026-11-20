@@ -371,44 +371,53 @@ export default function ReisplannerPage() {
       .sort((a, b) => b.matchPct - a.matchPct);
   }, [dbVoertuigen, profiel.voertuigType, profiel.aantalPersonen, profiel.aantalKinderen, profiel.sfeer, profiel.budgetNiveau]);
 
-  const genereerVolledigeDagPlanning = async () => {
-    try {
-      const response = await fetch('/api/rex', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          actie: 'genereer_plan',
-          profiel,
-        }),
-      });
-
-      const responseText = await response.text();
-      let data;
+  const genereerVolledigeDagPlanning = async (): Promise<void> => {
+    // Blijf plannen genereren tot er echte AI-output is. We vallen nooit terug op
+    // vaste voorbeelddata en stoppen niet bij een (tijdelijke) AI-fout: de wizard
+    // blijft laden en probeert opnieuw met een korte backoff tot de planning klaar is.
+    let poging = 0;
+    for (;;) {
+      poging += 1;
       try {
-        data = JSON.parse(responseText);
-      } catch (err) {
-        throw new Error(`Serverfout (geen geldige JSON): ${responseText.slice(0, 150)}`);
+        const response = await fetch('/api/rex', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            actie: 'genereer_plan',
+            profiel,
+          }),
+        });
+
+        const responseText = await response.text();
+        let data: any;
+        try {
+          data = JSON.parse(responseText);
+        } catch {
+          throw new Error(`Serverfout (geen geldige JSON): ${responseText.slice(0, 150)}`);
+        }
+
+        if (
+          response.ok &&
+          data?.success &&
+          Array.isArray(data.dagPlanningsLijst) &&
+          data.dagPlanningsLijst.length > 0
+        ) {
+          setProfiel((prev) => ({
+            ...prev,
+            rexAdvies: data.persoonlijkeFeedback || '',
+            dagPlanningsLijst: data.dagPlanningsLijst,
+            interessanteBezienswaardighedenKaart: data.interessanteBezienswaardighedenKaart || [],
+          }));
+          setStap('overzicht_afronding');
+          return;
+        }
+        console.warn(`ReX planning poging ${poging}: geen (geldige) planning ontvangen, opnieuw proberen...`);
+      } catch (e: any) {
+        console.error(`AI fetch error (poging ${poging}):`, e?.message || e);
       }
 
-      if (!response.ok || !data.success) {
-        alert(`Fout vanuit Gemini API: ${data.fout || 'Onbekende serverfout'}`);
-        return;
-      }
-
-      if (data.dagPlanningsLijst && data.dagPlanningsLijst.length > 0) {
-        setProfiel((prev) => ({
-          ...prev,
-          rexAdvies: data.persoonlijkeFeedback || '',
-          dagPlanningsLijst: data.dagPlanningsLijst,
-          interessanteBezienswaardighedenKaart: data.interessanteBezienswaardighedenKaart || [],
-        }));
-        setStap('overzicht_afronding');
-      } else {
-        alert('Gemini gaf een leeg antwoord terug. Probeer het opnieuw.');
-      }
-    } catch (e: any) {
-      console.error('AI fetch error:', e);
-      alert(`Netwerkfout bij ophalen reisplan: ${e.message}`);
+      // Korte backoff (max ~12s) en probeer opnieuw.
+      await new Promise((resolve) => setTimeout(resolve, Math.min(3000 + poging * 1000, 12000)));
     }
   };
 

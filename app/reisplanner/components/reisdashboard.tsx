@@ -285,11 +285,11 @@ export default function ReisDashboard({
 
   const uitrustingNaam = profiel?.uitrustingPakket || 'Nog te bepalen';
 
-  // State
+  // State — uitsluitend echte AI-data uit de planning. Geen vaste voorbeelddata:
+  // ontbreekt de planning (nog), dan tonen we een laadscherm en blijft ReX
+  // genereren tot er echte output is (zie het laad-/retry-effect hieronder).
   const [dagLijst, setDagLijst] = useState<any[]>(() => {
-    const src = Array.isArray(profiel?.dagPlanningsLijst) && profiel.dagPlanningsLijst.length > 0
-      ? profiel.dagPlanningsLijst
-      : DEFAULT_ETAPPES;
+    const src = Array.isArray(profiel?.dagPlanningsLijst) ? profiel.dagPlanningsLijst : [];
     return clone(src);
   });
 
@@ -309,13 +309,11 @@ export default function ReisDashboard({
   });
 
   const [checklist, setChecklist] = useState<any[]>(() => {
-    return Array.isArray(profiel?.checklist) && profiel.checklist.length > 0
-      ? profiel.checklist
-      : DEFAULT_CHECKLIST;
+    return Array.isArray(profiel?.checklist) ? profiel.checklist : [];
   });
 
   const [notitiesTekst, setNotitiesTekst] = useState<string>(() => {
-    return profiel?.notities || DEFAULT_NOTITIES;
+    return profiel?.notities || '';
   });
 
   const [activeDayIdx, setActiveDayIdx] = useState<number>(2); // Standaard Dag 3 geselecteerd zoals in design
@@ -325,6 +323,9 @@ export default function ReisDashboard({
   const [aiRecalculatingRoute, setAiRecalculatingRoute] = useState(false);
   const [recenteToegevoegdeHighlights, setRecenteToegevoegdeHighlights] = useState<any[]>([]);
   const [routeToelichting, setRouteToelichting] = useState<string | null>(null);
+
+  // Planning-generatie: zolang er geen echte AI-planning is, blijven we genereren.
+  const [planPoging, setPlanPoging] = useState(0);
 
   // Modals
   const [showFullPlanning, setShowFullPlanning] = useState(false);
@@ -376,6 +377,58 @@ export default function ReisDashboard({
     const t = setTimeout(() => setToast(null), 3500);
     return () => clearTimeout(t);
   }, [toast]);
+
+  // Geen echte AI-planning? Blijf plannen genereren tot er output is. We vallen
+  // nooit terug op vaste voorbeelddata: er is een laadscherm zolang dagLijst leeg
+  // is en ReX probeert opnieuw (met korte backoff) zodra de AI even niet werkt.
+  const planPogingRef = React.useRef(0);
+  useEffect(() => {
+    if (dagLijst.length > 0) return; // echte planning aanwezig → niets doen
+    let geannuleerd = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const genereer = async () => {
+      if (geannuleerd) return;
+      try {
+        const res = await fetch('/api/rex', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ actie: 'genereer_plan', profiel }),
+        });
+        const data = await res.json();
+        if (
+          !geannuleerd &&
+          data?.success &&
+          Array.isArray(data.dagPlanningsLijst) &&
+          data.dagPlanningsLijst.length > 0
+        ) {
+          setDagLijst(data.dagPlanningsLijst);
+          setHighlightsLijst(
+            Array.isArray(data.interessanteBezienswaardighedenKaart)
+              ? data.interessanteBezienswaardighedenKaart
+              : []
+          );
+          return;
+        }
+      } catch {
+        // AI (nog) niet bereikbaar → hieronder opnieuw proberen
+      }
+      if (!geannuleerd) {
+        planPogingRef.current += 1;
+        setPlanPoging(planPogingRef.current);
+        const wachttijd = Math.min(3000 + planPogingRef.current * 1000, 12000);
+        timer = setTimeout(genereer, wachttijd);
+      }
+    };
+
+    genereer();
+
+    return () => {
+      geannuleerd = true;
+      if (timer) clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dagLijst.length]);
 
   // Berekening welke highlights al in welke dag van de planning zitten
   const highlightsPlanningStatus = useMemo(() => {
@@ -445,15 +498,17 @@ export default function ReisDashboard({
 
   // Live AI-highlights bij openen: als de generatie (nog) geen echte
   // bezienswaardigheden opleverde, haal ze direct via ReX op — nooit hardcoded.
+  // Wacht tot de planning geladen is, zodat we niet dubbel genereren.
   const highlightsAutoFetchRef = React.useRef(false);
   useEffect(() => {
     if (highlightsAutoFetchRef.current) return;
+    if (dagLijst.length === 0) return; // planning nog niet geladen
     if (!bestemming || bestemming === 'Nog te kiezen') return;
     if (highlightsLijst.length >= 8) return;
     highlightsAutoFetchRef.current = true;
     fetchAIHighlights();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bestemming]);
+  }, [bestemming, dagLijst.length]);
 
   // 2. AI: Route herberekenen en-optimaliseren na toevoegen van bezienswaardigheden
   const handleHerberekenRouteAI = async () => {
@@ -843,6 +898,48 @@ export default function ReisDashboard({
   }, [highlightsLijst, highlightFilter, highlightStatusFilter, highlightSearchQuery, highlightsPlanningStatus]);
 
   const activeDay = dagLijst[activeDayIdx] || dagLijst[0];
+
+  // Geen echte AI-planning (nog) beschikbaar → laadscherm. We tonen nooit vaste
+  // voorbeelddata; ReX blijft op de achtergrond genereren tot er echte output is.
+  if (dagLijst.length === 0) {
+    return (
+      <div className="w-full max-w-2xl mx-auto mt-10 px-4" id="pdf-export-area">
+        <div className="bg-white rounded-3xl border border-gray-200/90 shadow-sm p-8 sm:p-10 flex flex-col items-center text-center space-y-5">
+          <div className="relative">
+            <div className="w-20 h-20 rounded-3xl bg-[#E6F3F5] border border-teal-200/80 flex items-center justify-center overflow-hidden">
+              <img
+                src="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=160&q=80"
+                alt="ReX"
+                className="w-full h-full object-cover mix-blend-multiply opacity-80"
+              />
+            </div>
+            <span className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#0B7A7B] text-white flex items-center justify-center shadow-md">
+              <Loader2 className="w-4 h-4 animate-spin" />
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            <h2 className="text-xl sm:text-2xl font-black text-[#0B2735]">
+              ReX is je reis{bestemming && bestemming !== 'Nog te kiezen' ? ` naar ${bestemming}` : ''} aan het plannen
+            </h2>
+            <p className="text-sm text-gray-500 font-medium max-w-md mx-auto">
+              De AI stelt je dag-tot-dag route, campings en bezienswaardigheden samen.
+              Soms duurt dit even — we blijven het automatisch opnieuw proberen tot je planning klaar is.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 text-[11px] font-bold text-[#0B7A7B] bg-[#EBF5F6] border border-teal-200 px-4 py-2 rounded-full">
+            <span className="flex gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#0B7A7B] animate-bounce" style={{ animationDelay: '0ms' }} />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#0B7A7B] animate-bounce" style={{ animationDelay: '150ms' }} />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#0B7A7B] animate-bounce" style={{ animationDelay: '300ms' }} />
+            </span>
+            <span>{planPoging > 0 ? `Opnieuw proberen… (poging ${planPoging})` : 'Verbinden met ReX…'}</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full space-y-4" id="pdf-export-area">
