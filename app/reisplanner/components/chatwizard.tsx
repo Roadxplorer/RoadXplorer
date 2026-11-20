@@ -26,7 +26,6 @@ import {
   ChevronRight,
   Star,
   Lightbulb,
-  X,
 } from 'lucide-react';
 
 interface ChatWizardProps {
@@ -102,7 +101,6 @@ export default function ChatWizard({
   const chatEindeRef = useRef<HTMLDivElement>(null);
   const [gebezigdeTekst, setGebezigdeTekst] = useState('');
   const [isPlanningGenereren, setIsPlanningGenereren] = useState(false);
-  const [selectedVehicleDetail, setSelectedVehicleDetail] = useState<any>(null);
 
   const gebruikersNaam = profiel.username && profiel.username.trim() !== '' && profiel.username !== 'Reiziger' ? profiel.username : '';
 
@@ -992,13 +990,14 @@ export default function ChatWizard({
                               </div>
 
                               <div className="flex items-center gap-2 shrink-0">
-                                <button 
-                                  type="button" 
-                                  onClick={() => setSelectedVehicleDetail(v)}
+                                <a
+                                  href={`/voertuigen/${v.id}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
                                   className="px-3 py-2.5 rounded-xl text-[11px] font-bold text-[#0B7A7B] border border-[#0B7A7B]/40 hover:bg-[#0B7A7B]/10 transition cursor-pointer"
                                 >
                                   Details
-                                </button>
+                                </a>
                                 <button 
                                   type="button" 
                                   onClick={() => setProfiel((p: any) => ({ ...p, gekozenHuurVoertuig: v }))} 
@@ -1262,98 +1261,6 @@ export default function ChatWizard({
           </div>
         </div>
       </div>
-
-      {/* VOERTUIG DETAIL MODAL — volledige specificaties & AI match-uitleg */}
-      {selectedVehicleDetail && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 print:hidden">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setSelectedVehicleDetail(null)} />
-          <div className="relative bg-white rounded-3xl shadow-2xl border border-white/20 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-6 border-b border-gray-100 flex items-center justify-between">
-              <h2 className="text-xl font-extrabold text-[#0B2735]">Voertuig Details</h2>
-              <button
-                onClick={() => setSelectedVehicleDetail(null)}
-                className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-600 hover:text-[#0B7A7B] transition cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="p-6">
-              <div className="flex items-center gap-4 mb-6">
-                <img
-                  src={selectedVehicleDetail.foto || '/homepage background.webp'}
-                  alt={selectedVehicleDetail.title}
-                  className="w-24 h-24 rounded-2xl object-cover shadow-lg border border-gray-200"
-                  onError={(e) => { (e.target as any).src = '/homepage background.webp'; }}
-                />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <p className="font-extrabold text-lg text-[#0B2735]">{selectedVehicleDetail.title}</p>
-                    <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                      {selectedVehicleDetail.matchPct || 80}% AI Match
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-gray-500 mt-1">
-                    €{selectedVehicleDetail.prijs}/dag • {selectedVehicleDetail.personen} slaapplekken • Lengte: {selectedVehicleDetail.lengte}m{selectedVehicleDetail.hoogte ? ` • Hoogte: ${selectedVehicleDetail.hoogte}m` : ''}{selectedVehicleDetail.offgrid ? ' • ☀️ Zonnepaneel' : ''}
-                  </p>
-                </div>
-              </div>
-
-              {selectedVehicleDetail.aiReden && (
-                <div className="bg-[#0B7A7B]/5 border border-[#0B7A7B]/20 rounded-2xl p-4 mb-6">
-                  <div className="flex items-start gap-2 mb-2">
-                    <div className="w-5 h-5 rounded-full bg-[#0B7A7B] flex items-center justify-center shrink-0">
-                      <Info className="w-3 h-3 text-white" />
-                    </div>
-                    <h3 className="font-extrabold text-sm text-[#0B2735]">Waarom ReX dit voertuig aanbeveelt</h3>
-                  </div>
-                  <p className="text-sm text-[#0B2735] leading-relaxed">{selectedVehicleDetail.aiReden}</p>
-                </div>
-              )}
-
-              <h3 className="font-extrabold text-sm text-[#0B2735] mb-3">Specificaties</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="bg-[#F8FAFB] p-3 rounded-xl border border-gray-200">
-                  <span className="text-[10px] font-bold text-gray-400 uppercase block">Prijs per dag</span>
-                  <span className="font-extrabold text-[#0B2735]">€{selectedVehicleDetail.prijs}</span>
-                </div>
-                <div className="bg-[#F8FAFB] p-3 rounded-xl border border-gray-200">
-                  <span className="text-[10px] font-bold text-gray-400 uppercase block">Capaciteit</span>
-                  <span className="font-extrabold text-[#0B2735]">{selectedVehicleDetail.personen} personen</span>
-                </div>
-                <div className="bg-[#F8FAFB] p-3 rounded-xl border border-gray-200">
-                  <span className="text-[10px] font-bold text-gray-400 uppercase block">Lengte</span>
-                  <span className="font-extrabold text-[#0B2735]">{selectedVehicleDetail.lengte}m</span>
-                </div>
-                {selectedVehicleDetail.hoogte ? (
-                  <div className="bg-[#F8FAFB] p-3 rounded-xl border border-gray-200">
-                    <span className="text-[10px] font-bold text-gray-400 uppercase block">Hoogte</span>
-                    <span className="font-extrabold text-[#0B2735]">{selectedVehicleDetail.hoogte}m</span>
-                  </div>
-                ) : null}
-                {selectedVehicleDetail.offgrid && (
-                  <div className="bg-[#F8FAFB] p-3 rounded-xl border border-gray-200">
-                    <span className="text-[10px] font-bold text-gray-400 uppercase block">Off-grid</span>
-                    <span className="font-extrabold text-[#0B7A7B]">☀️ Zonnepaneel</span>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="p-6 border-t border-gray-100 bg-[#F8FAFB] flex justify-end gap-3">
-              <button
-                onClick={() => {
-                  setProfiel((p: any) => ({ ...p, gekozenHuurVoertuig: selectedVehicleDetail }));
-                  setSelectedVehicleDetail(null);
-                }}
-                className="px-6 py-2.5 bg-[#0B2735] text-white font-extrabold rounded-xl text-xs hover:bg-[#0B4455] transition cursor-pointer"
-              >
-                {profiel.gekozenHuurVoertuig?.id === selectedVehicleDetail.id ? 'Gekozen ✓' : 'Kies dit voertuig'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
     </div>
   );

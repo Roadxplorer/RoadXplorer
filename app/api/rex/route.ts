@@ -54,6 +54,39 @@ function parseJSONSafe(text: string) {
   }
 }
 
+// Echte, trefwoord-gebaseerde foto (geen generieke placeholder). loremflickr
+// serveert echte CC-foto's op basis van trefwoorden; de deterministische lock
+// zorgt dat hetzelfde trefwoord steeds dezelfde foto oplevert (stabiel & cachebaar).
+function echteFoto(trefwoord: string, w = 640, h = 420): string {
+  const bron = (trefwoord || '').toString().trim();
+  const q = encodeURIComponent(bron || 'travel landscape');
+  let hash = 0;
+  for (let i = 0; i < bron.length; i++) {
+    hash = (hash * 31 + bron.charCodeAt(i)) & 0x7fffffff;
+  }
+  const lock = hash % 100000;
+  return `https://loremflickr.com/${w}/${h}/${q}?lock=${lock}`;
+}
+
+// Voeg per dag een echte foto toe (op basis van eindpunt/titel) en per
+// extraHighlight een echte foto (op basis van de naam).
+function verrijkDagenMetFoto(dagLijst: any[]): any[] {
+  if (!Array.isArray(dagLijst)) return dagLijst;
+  return dagLijst.map((dag) => ({
+    ...dag,
+    foto: echteFoto(dag?.eindpunt || dag?.titel || dag?.startpunt, 800, 480),
+    extraHighlights: Array.isArray(dag?.extraHighlights)
+      ? dag.extraHighlights.map((eh: any) => ({ ...eh, foto: echteFoto(eh?.naam || eh?.titel, 240, 160) }))
+      : dag?.extraHighlights,
+  }));
+}
+
+// Voeg per bezienswaardigheid een echte foto toe (op basis van de naam).
+function verrijkHighlightsMetFoto(highlights: any[]): any[] {
+  if (!Array.isArray(highlights)) return highlights;
+  return highlights.map((h) => ({ ...h, foto: echteFoto(h?.naam || h?.titel, 640, 420) }));
+}
+
 export async function POST(request: Request) {
   try {
     const apiKey = process.env.GEMINI_API_KEY;
@@ -209,8 +242,8 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       return NextResponse.json({
         success: true,
         persoonlijkeFeedback: parsed.persoonlijkeFeedback || '',
-        dagPlanningsLijst: parsed.dagPlanningsLijst || [],
-        interessanteBezienswaardighedenKaart: parsed.interessanteBezienswaardighedenKaart || [],
+        dagPlanningsLijst: verrijkDagenMetFoto(parsed.dagPlanningsLijst || []),
+        interessanteBezienswaardighedenKaart: verrijkHighlightsMetFoto(parsed.interessanteBezienswaardighedenKaart || []),
       });
     }
 
@@ -263,7 +296,7 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       return NextResponse.json({
         success: true,
         bestemming: parsed.bestemming || bestemming,
-        highlights: Array.isArray(parsed.highlights) ? parsed.highlights : [],
+        highlights: verrijkHighlightsMetFoto(parsed.highlights || []),
       });
     }
 
@@ -341,7 +374,9 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       return NextResponse.json({
         success: true,
         routeToelichting: parsed.routeToelichting || 'Route succesvol geoptimaliseerd met nieuwe bezienswaardigheden door ReX.',
-        dagPlanningsLijst: Array.isArray(parsed.dagPlanningsLijst) ? parsed.dagPlanningsLijst : dagPlanningsLijst,
+        dagPlanningsLijst: verrijkDagenMetFoto(
+          Array.isArray(parsed.dagPlanningsLijst) ? parsed.dagPlanningsLijst : dagPlanningsLijst
+        ),
       });
     }
 
