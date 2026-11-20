@@ -260,18 +260,30 @@ export default function ReisDashboard({
       router.push('/reisplanner?chat=true');
     }
   };
-  const bestemming = displayBestemming || profiel?.bestemming || 'Noorwegen';
-  const vertrek = displayVertrek || profiel?.vertrekLocatie || 'Utrecht';
-  const startDatum = profiel?.startDatum || '14 aug';
-  const eindDatum = profiel?.eindDatum || '5 sep 2026';
-  const totaalDagen = profiel?.totaalNachten || 22;
+  const bestemming = displayBestemming || profiel?.bestemming || 'Nog te kiezen';
+  const vertrek = displayVertrek || profiel?.vertrekLocatie || 'Nog te kiezen';
+
+  // Datumformattering (nl) — toont echte chatwizard-datums in "14 aug" / "5 sep 2026" stijl.
+  const formatDatum = (iso?: string, metJaar = false): string => {
+    if (!iso) return '';
+    const maanden = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    const dag = d.getDate();
+    const maand = maanden[d.getMonth()];
+    return metJaar ? `${dag} ${maand} ${d.getFullYear()}` : `${dag} ${maand}`;
+  };
+
+  const startDatum = formatDatum(profiel?.startDatum) || '—';
+  const eindDatum = formatDatum(profiel?.eindDatum, true) || '—';
+
   const voertuigNaam = profiel?.voertuigLabelOverride
     ? profiel.voertuigLabelOverride
     : getGekozenVoertuigLabel
     ? getGekozenVoertuigLabel()
-    : profiel?.gekozenHuurVoertuig?.title || profiel?.autoMerkModel || 'Volkswagen Crafter';
+    : profiel?.gekozenHuurVoertuig?.title || profiel?.autoMerkModel || 'Nog te kiezen';
 
-  const uitrustingNaam = profiel?.uitrustingPakket || 'Pakket B - Gezin';
+  const uitrustingNaam = profiel?.uitrustingPakket || 'Nog te bepalen';
 
   // State
   const [dagLijst, setDagLijst] = useState<any[]>(() => {
@@ -281,11 +293,18 @@ export default function ReisDashboard({
     return clone(src);
   });
 
-  // Alle bezienswaardigheden op de bestemming (standaard 25+ echte highlights)
+  // Dagen: echte planning telt zoveel etappes als er zijn; anders totaalNachten uit de wizard.
+  const totaalDagen = dagLijst.length > 0
+    ? dagLijst.length
+    : (profiel?.totaalNachten || null);
+
+  // Alle bezienswaardigheden op de bestemming — uitsluitend echte AI-data uit de
+  // chatwizard/generatie. Geen hardcoded aannames (zoals Noorwegen): ontbreekt de
+  // AI-lijst, dan starten we leeg en laat ReX hieronder live echte highlights ophalen.
   const [highlightsLijst, setHighlightsLijst] = useState<any[]>(() => {
-    const src = Array.isArray(profiel?.interessanteBezienswaardighedenKaart) && profiel.interessanteBezienswaardighedenKaart.length > 5
+    const src = Array.isArray(profiel?.interessanteBezienswaardighedenKaart)
       ? profiel.interessanteBezienswaardighedenKaart
-      : EXTENSIVE_NORWAY_HIGHLIGHTS;
+      : [];
     return clone(src);
   });
 
@@ -424,7 +443,19 @@ export default function ReisDashboard({
     }
   };
 
-  // 2. AI: Route herberekenen en optimaliseren na toevoegen van bezienswaardigheden
+  // Live AI-highlights bij openen: als de generatie (nog) geen echte
+  // bezienswaardigheden opleverde, haal ze direct via ReX op — nooit hardcoded.
+  const highlightsAutoFetchRef = React.useRef(false);
+  useEffect(() => {
+    if (highlightsAutoFetchRef.current) return;
+    if (!bestemming || bestemming === 'Nog te kiezen') return;
+    if (highlightsLijst.length >= 8) return;
+    highlightsAutoFetchRef.current = true;
+    fetchAIHighlights();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bestemming]);
+
+  // 2. AI: Route herberekenen en-optimaliseren na toevoegen van bezienswaardigheden
   const handleHerberekenRouteAI = async () => {
     setAiRecalculatingRoute(true);
     try {
@@ -979,14 +1010,14 @@ export default function ReisDashboard({
         <div className="bg-white p-3.5 rounded-2xl border border-gray-200/90 shadow-xs flex items-center gap-3">
           <img
             src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=240&q=80"
-            alt="Noorwegen"
+            alt={bestemming}
             className="w-16 h-16 rounded-xl object-cover shrink-0 border border-gray-100"
           />
           <div className="min-w-0 flex-1">
             <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Reis naar</p>
             <h3 className="font-extrabold text-sm text-[#0B2735] truncate">{bestemming}</h3>
             <p className="text-[11px] text-gray-500 font-medium leading-tight">{startDatum} - {eindDatum}</p>
-            <p className="text-[11px] text-gray-400 font-medium">{totaalDagen} dagen</p>
+            <p className="text-[11px] text-gray-400 font-medium">{totaalDagen ? `${totaalDagen} dagen` : 'Duur nog te bepalen'}</p>
           </div>
         </div>
 
@@ -994,7 +1025,7 @@ export default function ReisDashboard({
         <div className="bg-white p-3.5 rounded-2xl border border-gray-200/90 shadow-xs flex items-center gap-3">
           <img
             src="https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=240&q=80"
-            alt="Crafter"
+            alt={voertuigNaam}
             className="w-16 h-16 rounded-xl object-cover shrink-0 border border-gray-100"
           />
           <div className="min-w-0 flex-1">
@@ -1363,7 +1394,7 @@ export default function ReisDashboard({
               <div className="min-w-0">
                 <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Weer op je bestemming</p>
                 <h4 className="font-extrabold text-xs text-[#0B2735] truncate mt-0.5">
-                  {activeDay.eindpunt || 'Kristiansand'}
+                  {activeDay.eindpunt || bestemming}
                 </h4>
                 
                 <div className="flex items-center gap-3 mt-2">
@@ -2701,7 +2732,7 @@ export default function ReisDashboard({
             <div className="p-5 bg-[#0E2931] text-white flex items-center justify-between">
               <div>
                 <p className="text-[10px] uppercase font-extrabold tracking-wider text-[#D6A23A]">Weersvoorspelling</p>
-                <h3 className="text-lg font-black">{activeDay.eindpunt || 'Kristiansand'} (Noorwegen)</h3>
+                <h3 className="text-lg font-black">{activeDay.eindpunt || bestemming}{profiel?.multiCountryLijst?.length === 1 ? ` (${profiel.multiCountryLijst[0]})` : ''}</h3>
               </div>
               <button
                 type="button"

@@ -233,6 +233,13 @@ export default function ChatWizard({
   const handleBevestigBestemming = () => {
     const gekozenBestemming = profiel.multiCountryLijst?.length > 0 ? profiel.multiCountryLijst.join(', ') : (profiel.bestemming || 'Noorwegen');
     const isMulti = (profiel.multiCountryLijst?.length > 1) || gekozenBestemming.includes(',');
+
+    // Leg de gekozen bestemming vast in profiel.bestemming zodat dashboard, header,
+    // autosave en de API dezelfde bestemming zien (fixes "niet overgenomen"-regressie).
+    setProfiel((prev: any) => ({
+      ...prev,
+      bestemming: prev.bestemming && prev.bestemming.trim().length > 0 ? prev.bestemming : gekozenBestemming,
+    }));
     
     // Destination-specific personal insights
     const destinationInsights: Record<string, string> = {
