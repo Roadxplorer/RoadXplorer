@@ -2,6 +2,7 @@
 
 import React, { useRef, useEffect, useState } from 'react';
 import { 
+  User,
   Users, 
   Calendar, 
   Compass, 
@@ -20,6 +21,7 @@ import {
   Waves,
   Zap,
   Info,
+  Gift,
   ChevronRight,
   Star,
   Lightbulb
@@ -70,10 +72,10 @@ const INTERESSE_OPTIES = [
 ];
 
 const GEZELSCHAP_OPTIES = [
-  { id: 'Solo', label: '🧍 Solo', desc: 'Alleen op reis' },
-  { id: 'Stel', label: '👫 Stel', desc: 'Twee samen' },
-  { id: 'Gezin', label: '👨‍👩‍👧 Gezin', desc: 'Met kinderen' },
-  { id: 'Persoonlijk', label: '🎁 Cadeau-reis', desc: 'Voor iemand anders' },
+  { id: 'Solo', label: 'Solo', desc: 'Alleen op reis', icoon: User },
+  { id: 'Stel', label: 'Stel', desc: 'Twee samen', icoon: Users },
+  { id: 'Gezin', label: 'Gezin', desc: 'Met kinderen', icoon: Users },
+  { id: 'Persoonlijk', label: 'Cadeau-reis', desc: 'Voor iemand anders', icoon: Gift },
 ];
 
 export default function ChatWizard({
@@ -477,21 +479,26 @@ export default function ChatWizard({
             {stap === 'gezelschap' && (
               <div className="space-y-4">
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                  {GEZELSCHAP_OPTIES.map((optie) => (
-                    <button 
-                      key={optie.id} 
-                      type="button" 
-                      onClick={() => setProfiel((p: any) => ({ ...p, gezelschap: optie.id }))} 
-                      className={`p-3.5 rounded-2xl border text-xs font-bold transition text-left cursor-pointer relative ${profiel.gezelschap === optie.id ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-sm' : 'bg-[#F4F6F7] text-[#0B2735] hover:border-[#0B7A7B] hover:bg-white'}`}
-                    >
-                      <span className="text-base block mb-1">{optie.label.split(' ')[0]}</span>
-                      <span className="font-extrabold block">{optie.label.split(' ').slice(1).join(' ') || optie.label}</span>
-                      <span className={`text-[10px] mt-0.5 block ${profiel.gezelschap === optie.id ? 'text-gray-300' : 'text-gray-500'}`}>{optie.desc}</span>
-                      {profiel.gezelschap === optie.id && (
-                        <Check className="w-3.5 h-3.5 absolute top-2.5 right-2.5 text-[#D6A23A]" />
-                      )}
-                    </button>
-                  ))}
+                  {GEZELSCHAP_OPTIES.map((optie) => {
+                    const Icon = optie.icoon;
+                    return (
+                      <button 
+                        key={optie.id} 
+                        type="button" 
+                        onClick={() => setProfiel((p: any) => ({ ...p, gezelschap: optie.id }))} 
+                        className={`p-3.5 rounded-2xl border text-xs font-bold transition text-left cursor-pointer relative ${profiel.gezelschap === optie.id ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-sm' : 'bg-[#F4F6F7] text-[#0B2735] hover:border-[#0B7A7B] hover:bg-white'}`}
+                      >
+                        <div className="flex items-center justify-center mb-1.5">
+                          <Icon className={`w-5 h-5 ${profiel.gezelschap === optie.id ? 'text-[#D6A23A]' : 'text-[#0B7A7B]'}`} />
+                        </div>
+                        <p className="font-extrabold text-xs">{optie.label}</p>
+                        <span className={`text-[10px] mt-0.5 block ${profiel.gezelschap === optie.id ? 'text-gray-300' : 'text-gray-500'}`}>{optie.desc}</span>
+                        {profiel.gezelschap === optie.id && (
+                          <Check className="w-3.5 h-3.5 absolute top-2 right-2 text-[#D6A23A]" />
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
 
                 {/* Persoonlijk: field for who the trip is for */}
@@ -508,30 +515,33 @@ export default function ChatWizard({
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                  <div className="bg-[#F4F6F7] p-3.5 rounded-2xl border border-gray-200">
-                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Aantal volwassenen</label>
-                    <input 
-                      type="number" 
-                      min={1} 
-                      max={8} 
-                      value={profiel.aantalPersonen || 2} 
-                      onChange={(e) => setProfiel((p: any) => ({ ...p, aantalPersonen: Number(e.target.value) || 1 }))} 
-                      className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735] outline-none" 
-                    />
+                {/* Aantal volwassenen en kinderen (verborgen voor Solo en Stel) */}
+                {profiel.gezelschap !== 'Solo' && profiel.gezelschap !== 'Stel' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <div className="bg-[#F4F6F7] p-3.5 rounded-2xl border border-gray-200">
+                      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Aantal volwassenen</label>
+                      <input 
+                        type="number" 
+                        min={1} 
+                        max={8} 
+                        value={profiel.aantalPersonen || 2} 
+                        onChange={(e) => setProfiel((p: any) => ({ ...p, aantalPersonen: Number(e.target.value) || 1 }))} 
+                        className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735] outline-none" 
+                      />
+                    </div>
+                    <div className="bg-[#F4F6F7] p-3.5 rounded-2xl border border-gray-200">
+                      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Aantal kinderen</label>
+                      <input 
+                        type="number" 
+                        min={0} 
+                        max={6} 
+                        value={profiel.aantalKinderen || 0} 
+                        onChange={(e) => setProfiel((p: any) => ({ ...p, aantalKinderen: Number(e.target.value) || 0 }))} 
+                        className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735] outline-none" 
+                      />
+                    </div>
                   </div>
-                  <div className="bg-[#F4F6F7] p-3.5 rounded-2xl border border-gray-200">
-                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Aantal kinderen</label>
-                    <input 
-                      type="number" 
-                      min={0} 
-                      max={6} 
-                      value={profiel.aantalKinderen || 0} 
-                      onChange={(e) => setProfiel((p: any) => ({ ...p, aantalKinderen: Number(e.target.value) || 0 }))} 
-                      className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735] outline-none" 
-                    />
-                  </div>
-                </div>
+                )}
 
                 <label className="flex items-center space-x-3 bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 cursor-pointer">
                   <input 
@@ -540,7 +550,7 @@ export default function ChatWizard({
                     onChange={(e) => setProfiel((p: any) => ({ ...p, huisdierenMee: e.target.checked }))} 
                     className="w-4 h-4 accent-[#0B7A7B]" 
                   />
-                  <span className="text-xs font-bold text-[#0B2735]">🐾 Huisdieren gaan gezellig mee (we tonen alleen huisdiervriendelijke campings)</span>
+                  <span className="text-xs font-bold text-[#0B2735]">🐾 Huisdieren gaan gezellig mee</span>
                 </label>
 
                 <button 
