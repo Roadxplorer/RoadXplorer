@@ -1,124 +1,223 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import ReisDashboard from '@/app/reisplanner/components/reisdashboard';
 import { supabase } from '@/lib/supabase';
+import { Compass, MapPin, Calendar, Car, Plus, Sparkles, ArrowRight, Clock } from 'lucide-react';
 
-// Fallback profiel als er nog geen reis in Supabase of LocalStorage staat
-const DEFAULT_PROFIEL = {
+// Fallback profiel als er nog geen reis is
+const DEFAULT_PROFIEL: any = {
   username: 'Familie',
   bestemming: 'Noorwegen',
   vertrekLocatie: 'Utrecht',
-  startDatum: '14 aug',
-  eindDatum: '5 sep 2026',
-  totaalNachten: 22,
-  autoMerkModel: 'Volkswagen Crafter',
-  dagPlanningsLijst: [
-    { dagNr: 'Dag 1', datum: 'do 14 aug', titel: 'Utrecht → Hirtshals', rijAfstandKm: 780, rijUren: 9, startpunt: 'Utrecht', eindpunt: 'Hirtshals', foto: 'https://images.unsplash.com/photo-1517411032315-54ef2cb783bb?auto=format&fit=crop&w=600&q=80', beschrijving: 'Comfortabele startrit noordwaarts over de Duitse en Deense snelwegen richting de haven.', ochtendActiviteit: 'Vroeg vertrek met ontspannen stop.', middagActiviteit: 'Aankomst bij Hirtshals en inchecken.', acsiCamping: { naam: 'Hirtshals Camping & Hytter', kenmerk: 'ACSI Geverifieerd • Aan zee ✓' } },
-    { dagNr: 'Dag 2', datum: 'vr 15 aug', titel: 'Hirtshals → Kristiansand', rijAfstandKm: 200, rijUren: 3, startpunt: 'Hirtshals', eindpunt: 'Kristiansand', foto: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=600&q=80', beschrijving: 'Spectaculaire ferry-overtocht over het Skagerrak naar Noorwegen!', ochtendActiviteit: 'Ferrytocht met uitzicht over het water.', middagActiviteit: 'Aankomst in Kristiansand en eerste fjordencamping.', acsiCamping: { naam: 'Roligheden Camping Kristiansand', kenmerk: 'ACSI Geverifieerd • Aan het water ✓' } },
-    { dagNr: 'Dag 3', datum: 'za 16 aug', titel: 'Kristiansand → Evje', rijAfstandKm: 120, rijUren: 2, startpunt: 'Kristiansand', eindpunt: 'Evje', foto: 'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=600&q=80', beschrijving: 'Schitterende rit langs de Otra-rivier het Setesdal in vol watervallen en bossen.', ochtendActiviteit: 'Rijden langs weg 9 met fotostops bij Kilefjord.', middagActiviteit: 'Kanoën op de Otra rivier.', acsiCamping: { naam: 'Odden Camping Evje', kenmerk: 'ACSI Geverifieerd • Ruime camperplaatsen ✓' } },
-    { dagNr: 'Dag 4', datum: 'zo 17 aug', titel: 'Evje → Lysebotn', rijAfstandKm: 210, rijUren: 4, startpunt: 'Evje', eindpunt: 'Lysebotn', foto: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80', beschrijving: 'Over de ruige hoogvlaktes naar het adembenemende Lysefjord met 27 haarspeldbochten.', ochtendActiviteit: 'Hooggebergterit door toendralandschap.', middagActiviteit: 'Afdaling via haarspeldbochten naar Lysebotn.', acsiCamping: { naam: 'Lysebotn Camping & Resort', kenmerk: 'ACSI Geverifieerd • Spectaculaire ligging ✓' } },
-    { dagNr: 'Dag 5', datum: 'ma 18 aug', titel: 'Lysebotn → Preikestolen', rijAfstandKm: 80, rijUren: 2, startpunt: 'Lysebotn', eindpunt: 'Preikestolen', foto: 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=600&q=80', beschrijving: 'Hike naar de wereldberoemde klif van Preikestolen, 604 meter boven het fjord.', ochtendActiviteit: 'Vroege wandeling naar Preikestolen plateau.', middagActiviteit: 'Afdalen en uitrusten bij basecamp.', acsiCamping: { naam: 'Preikestolen Camping AS', kenmerk: 'ACSI Geverifieerd • Nabij trailhead ✓' } },
-    { dagNr: 'Dag 6', datum: 'di 19 aug', titel: 'Preikestolen → Stavanger', rijAfstandKm: 40, rijUren: 1, startpunt: 'Preikestolen', eindpunt: 'Stavanger', foto: 'https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=600&q=80', beschrijving: 'Onderzeese tunnel naar de gezellige havenstad Stavanger met witte vissershuisjes.', ochtendActiviteit: 'Wandeling door Gamle Stavanger.', middagActiviteit: 'Koffiedrinken in de kleurrijke winkelstraat.', acsiCamping: { naam: 'Mosvangen Camping Stavanger', kenmerk: 'ACSI Geverifieerd • Aan meer bij centrum ✓' } },
-    { dagNr: 'Dag 7', datum: 'wo 20 aug', titel: 'Stavanger → Bergen', rijAfstandKm: 160, rijUren: 3, startpunt: 'Stavanger', eindpunt: 'Bergen', foto: 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=600&q=80', beschrijving: 'Kustroute langs fjorden en twee veerboten naar Hanzestad Bergen.', ochtendActiviteit: 'Veerboottochten en kustrit over E39.', middagActiviteit: 'Bezoek aan Bryggen en kabelbaan Fløibanen.', acsiCamping: { naam: 'Bratland Camping Bergen', kenmerk: 'ACSI Geverifieerd • Rustig gelegen ✓' } },
-  ],
-  interessanteBezienswaardighedenKaart: [
-    { id: 'spot-1', naam: 'Låtefossen Tweelingwaterval', categorie: 'Natuur & Waterval', lat: 59.9482, lng: 6.5843, beschrijving: 'Spectaculaire dubbele waterval van 165 meter direct naast weg 13.', foto: 'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=400&q=80', aanbevolenDag: 3 },
-    { id: 'spot-2', naam: 'Preikestolen Klif', categorie: 'Panoramas & Uitzicht', lat: 58.9864, lng: 6.1887, beschrijving: 'Beroemd klifplateau met uitzicht over het Lysefjord.', foto: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=400&q=80', aanbevolenDag: 5 },
-    { id: 'spot-3', naam: 'Trollstigen Bergpas', categorie: 'Panoramas & Uitzicht', lat: 62.4572, lng: 7.6698, beschrijving: 'Adembenemende bergpas met 11 haarspeldbochten.', foto: 'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=400&q=80', aanbevolenDag: 6 },
-    { id: 'spot-4', naam: 'Geirangerfjord', categorie: 'Natuur & Waterval', lat: 62.1015, lng: 7.0941, beschrijving: 'UNESCO Werelderfgoed fjord met steile rotswanden.', foto: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80', aanbevolenDag: 7 }
-  ],
-  uitrustingPakket: 'Pakket B - Gezin',
-  aantalCampings: 8,
-  weer: { stad: 'Kristiansand', status: 'Zonnig', temp: 22, minTemp: 14, maxTemp: 24 },
-  checklist: [
-    { id: '1', label: 'Voertuig geregeld', completed: true },
-    { id: '2', label: 'Route gepland', completed: true },
-    { id: '3', label: 'Campings geselecteerd', completed: true },
-    { id: '4', label: 'Uitrusting geregeld', completed: true },
-    { id: '5', label: 'Nog 2 open actiepunten', completed: false },
-  ],
-  notities: '• Paspoorten\n• Deryan tentjes voor Noé & Senn\n• Hond Balou - dierenpaspoort\n• Campingcard ACSI\n• GoPro + opladers',
+  startDatum: '',
+  eindDatum: '',
+  totaalNachten: 0,
+  dagPlanningsLijst: [],
+  interessanteBezienswaardighedenKaart: [],
+  notities: '',
+  uitrustingPakket: '',
+  aantalCampings: 0,
 };
 
 export default function MijnReisPage() {
-  const [profiel, setProfiel] = useState<any>(DEFAULT_PROFIEL);
+  const [trips, setTrips] = useState<any[]>([]);
+  const [selectedTrip, setSelectedTrip] = useState<any>(null);
   const [laden, setLaden] = useState(true);
+  const [fout, setFout] = useState<string | null>(null);
 
   useEffect(() => {
-    async function loadData() {
+    async function loadTrips() {
       try {
+        setLaden(true);
         const { data: { session } } = await supabase.auth.getSession();
-        
-        // 1. Probeer eerst opgeslagen reisplan uit Supabase op te halen
-        if (session?.user?.id) {
-          const { data: supabasePlan, error } = await supabase
-            .from('reisplannen')
-            .select('*')
-            .eq('user_id', session.user.id)
-            .maybeSingle();
 
-          const missingTable = !!error && ((error.message || '').includes('Could not find the table') || ((error.message || '').includes('relation') && (error.message || '').includes('does not exist')) || error.code === '42P01');
-          if (error && !missingTable) {
-            console.warn('Supabase reisplan ophalen mislukt:', error.message);
-          }
-          if (!missingTable && supabasePlan?.plan_data) {
-            setProfiel(supabasePlan.plan_data);
-            setLaden(false);
-            return;
-          }
+        if (!session?.user?.id) {
+          setLaden(false);
+          return;
         }
 
-        // 2. Probeer opgeslagen reisplan uit LocalStorage op te halen
-        if (typeof window !== 'undefined') {
-          const localStr = localStorage.getItem('roadxplorer_rex_reisplan');
-          if (localStr) {
-            try {
-              const parsed = JSON.parse(localStr);
-              if (parsed?.dagPlanningsLijst?.length > 0) {
-                setProfiel(parsed);
-                setLaden(false);
-                return;
-              }
-            } catch (e) {
-              console.warn('Kon lokaal reisplan niet parsen:', e);
-            }
+        // Laad ALLE opgeslagen trips voor deze user (niet maar één)
+        const { data, error } = await supabase
+          .from('reisplannen')
+          .select('*')
+          .eq('user_id', session.user.id)
+          .order('updated_at', { ascending: false });
+
+        const missingTable = !!error && ((error.message || '').includes('Could not find the table') || ((error.message || '').includes('relation') && (error.message || '').includes('does not exist')) || error.code === '42P01');
+        if (error && !missingTable) {
+          console.warn('Supabase trips ophalen mislukt:', error.message);
+          setFout('Kon opgeslagen reizen niet laden.');
+        }
+
+        if (data && data.length > 0) {
+          setTrips(data);
+          // Selecteer de meest recente trip als er nog geen actieve is
+          if (!selectedTrip) {
+            setSelectedTrip(data[0]);
           }
         }
 
-        // 3. Fallback naar default demo profiel
-        if (session?.user) {
-          const userName = session.user.user_metadata?.full_name || session.user.email?.split('@')[0] || 'Familie';
-          setProfiel((p: any) => ({ ...p, username: userName }));
-        }
+        setLaden(false);
       } catch (err) {
-        console.error('Fout bij ophalen reisplan:', err);
-      } finally {
+        console.error('Fout bij ophalen trips:', err);
+        setFout('Er is een fout opgetreden bij het laden van je reizen.');
         setLaden(false);
       }
     }
 
-    loadData();
+    loadTrips();
   }, []);
+
+  const selectTrip = (trip: any) => {
+    setSelectedTrip(trip);
+  };
+
+  const startNieuweReis = () => {
+    // Leeg profiel → fresh start in chatwizard
+    setSelectedTrip(null);
+    // Navigeer naar chatwizard met frisse start
+    if (typeof window !== 'undefined') {
+      window.location.href = '/reisplanner?nieuw=true';
+    }
+  };
+
+  const planData = selectedTrip?.plan_data || null;
 
   if (laden) {
     return (
       <div className="w-full h-96 flex items-center justify-center">
         <div className="text-center space-y-2">
           <div className="w-10 h-10 border-4 border-[#0B7A7B] border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-xs font-bold text-gray-500">Jouw reisdossier laden vanuit Supabase...</p>
+          <p className="text-xs font-bold text-gray-500">Jouw reisdossier laden...</p>
         </div>
       </div>
     );
   }
 
+  // Geen trips én geen geselecteerde trip → toon trip-selectie scherm
+  if (!planData && trips.length === 0) {
+    return (
+      <div className="max-w-2xl mx-auto px-6 py-12">
+        <div className="text-center">
+          <div className="w-16 h-16 rounded-full bg-[#0B7A7B]/10 flex items-center justify-center text-4xl mx-auto mb-6">
+            <Compass className="w-8 h-8 text-[#0B7A7B]" />
+          </div>
+          <h1 className="text-3xl font-extrabold text-[#0B2735] mb-2">Geen opgeslagen reizen</h1>
+          <p className="text-gray-600 mb-8">
+            Je hebt nog geen reizen opgeslagen. Start een nieuwe reis met ReX.
+          </p>
+          <Link href="/reisplanner?nieuw=true">
+            <button className="w-full bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black py-4 px-8 rounded-2xl shadow-lg font-extrabold text-sm transition flex items-center justify-center gap-2">
+              <Plus className="w-4 h-4" /> Start een nieuwe reis
+            </button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  // Trip-selectie scherm (wanneer er meerdere trips zijn maar nog geen is geselecteerd voor dashboard-weergave)
+  if (!planData && trips.length > 0) {
+    return (
+      <div className="max-w-4xl mx-auto px-6 py-12">
+        <div className="flex items-center justify-between mb-8">
+          <div>
+            <h1 className="text-3xl font-extrabold text-[#0B2735] mb-1">Mijn reisdossier</h1>
+            <p className="text-gray-600">Selecteer een opgeslagen reis om verder te plannen</p>
+          </div>
+          <Link href="/reisplanner?nieuw=true">
+            <button className="bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black py-3 px-6 rounded-2xl shadow-md font-bold flex items-center gap-2 transition">
+              <Plus className="w-4 h-4" /> Nieuwe reis starten
+            </button>
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {trips.map((trip: any) => {
+            const pd = trip.plan_data || {};
+            const dagen = pd.dagPlanningsLijst || [];
+            const bestemming = pd.bestemming || 'Onbekend';
+            const updated = trip.updated_at ? new Date(trip.updated_at).toLocaleDateString('nl-NL') : '';
+            return (
+              <Link
+                key={trip.id}
+                href="#"
+                onClick={(e) => {
+                  e.preventDefault();
+                  selectTrip(trip);
+                }}
+                className={`group cursor-pointer border rounded-3xl p-5 hover:border-[#0B7A7B]/50 hover:shadow-lg transition-all duration-300 flex flex-col h-full ${selectedTrip?.id === trip.id ? 'border-[#0B7A7B] bg-[#0B7A7B]/5 ring-2 ring-[#0B7A7B]/20' : 'border-gray-200 hover:border-gray-300 bg-white'}`}
+              >
+                <div className="flex items-center justify-between mb-3">
+                  <div className="w-10 h-10 rounded-xl bg-[#F4F6F7] flex items-center justify-center">
+                    <MapPin className="w-5 h-5 text-[#0B7A7B]" />
+                  </div>
+                  <span className="text-[10px] font-bold text-[#0B7A7B]">{updated}</span>
+                </div>
+                <h3 className="font-extrabold text-[#0B2735] mb-1 text-lg">{bestemming}</h3>
+                <p className="text-[11px] text-gray-500 mb-3 flex items-center gap-1">
+                  <Clock className="w-3 h-3" /> {dagen.length} dagen
+                </p>
+                <div className="mt-auto pt-4 border-t border-gray-100">
+                  <button
+                    onClick={(e) => {
+                      e.preventDefault();
+                      selectTrip(trip);
+                    }}
+                    className="w-full bg-white hover:bg-[#0B2735]/5 text-[#0B7A7B] font-bold py-2.5 rounded-xl text-sm border border-[#0B7A7B]/20 transition"
+                  >
+                    Selecteer reis <ArrowRight className="w-3 h-3 ml-1" />
+                  </button>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+
+        <div className="mt-10 text-center">
+          <hr className="border-gray-100 mb-6" />
+          <p className="text-[11px] text-gray-500 mb-4">Of start helemaal opnieuw:</p>
+          <Link href="/reisplanner?nieuw=true">
+            <button className="w-full bg-[#0B2735] hover:bg-[#0B4455] text-white font-bold py-3 px-6 rounded-2xl shadow-sm font-bold flex items-center justify-center gap-2 transition">
+              <Compass className="w-4 h-4" /> Start een nieuwe reis
+            </button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  // Dashboard-weergave voor de geselecteerde trip
   return (
-    <ReisDashboard 
-      profiel={profiel}
-      setProfiel={setProfiel}
-      displayVertrek={profiel.vertrekLocatie}
-      displayBestemming={profiel.bestemming}
-      getGekozenVoertuigLabel={() => profiel.gekozenHuurVoertuig?.title || profiel.autoMerkModel || 'Camper'}
-    />
+    <div className="max-w-[1600px] mx-auto px-3 sm:px-6 mt-4 pb-12">
+      <div className="flex items-center justify-between mb-8">
+        <div>
+          <Link href="/mijn-account/reiziger/mijn-reis">
+            <button className="flex items-center gap-2 text-[11px] font-bold text-[#0B7A7B] hover:underline mb-2">
+              <span className="w-3 h-3">←</span> Terug naar reisdossier
+            </button>
+          </Link>
+          <h1 className="text-3xl font-extrabold text-[#0B2735] mb-1">{planData.bestemming || 'Mijn Reis'}</h1>
+          <p className="text-[11px] text-gray-500">{planData.vertrekLocatie} → {planData.bestemming}</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <Link href="/reisplanner?nieuw=true">
+            <button className="bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black py-3 px-6 rounded-2xl shadow-md font-bold flex items-center gap-2 transition">
+              <Plus className="w-4 h-4" /> Nieuwe reis
+            </button>
+          </Link>
+        </div>
+      </div>
+
+      <ReisDashboard
+        profiel={planData}
+        setProfiel={setSelectedTrip}
+        displayVertrek={planData.vertrekLocatie}
+        displayBestemming={planData.bestemming}
+        getGekozenVoertuigLabel={() => planData.gekozenHuurVoertuig?.title || planData.autoMerkModel || 'Camper'}
+      />
+    </div>
   );
 }
