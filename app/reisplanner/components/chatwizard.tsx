@@ -20,7 +20,6 @@ import {
   Waves,
   Zap,
   Info,
-  Brain,
   ChevronRight,
   Star,
   Lightbulb
@@ -95,62 +94,10 @@ export default function ChatWizard({
   const chatEindeRef = useRef<HTMLDivElement>(null);
   const [gebezigdeTekst, setGebezigdeTekst] = useState('');
   const [isPlanningGenereren, setIsPlanningGenereren] = useState(false);
-  const [rexInsight, setRexInsight] = useState<string>('');
 
   const gebruikersNaam = profiel.username && profiel.username.trim() !== '' && profiel.username !== 'Reiziger' ? profiel.username : '';
 
   const reisVoorNaam = profiel.voorWie && profiel.voorWie.trim() !== '' ? profiel.voorWie.trim() : gebruikersNaam;
-
-  // Live AI insights per stap — wat ReX "berekent" op basis van keuzes
-  const getLiveInsight = (): string => {
-    if (stap === 'gezelschap') {
-      if (!profiel.gezelschap) return 'Vertel me met wie je reist, dan pas ik alles aan op jullie groep.';
-      if (profiel.gezelschap === 'Gezin') return `Perfect voor een gezin${profiel.aantalKinderen ? ` met ${profiel.aantalKinderen} kind${profiel.aantalKinderen > 1 ? 'eren' : ''}` : ''}! Ik selecteer kindvriendelijke campings en korte etappes.`;
-      if (profiel.gezelschap === 'Solo') return 'Solo-reizigers krijgen van mij de meest avontuurlijke routes — en ik zoek budgetvriendelijke solo-campings.';
-      if (profiel.gezelschap === 'Stel') return 'Voor jullie tweeën zoek ik de mooiste rustige plekken en romantische stopplaatsen.';
-      return `Mooi gezelschap! ${profiel.aantalPersonen || 2} personen — ik houd rekening met capaciteit en slaapcomfort.`;
-    }
-    if (stap === 'datums') {
-      if (!profiel.startDatum || !profiel.eindDatum) return 'Zodra ik de data weet, bereken ik hoeveel etappes en highlights er passen.';
-      const nachten = profiel.totaalNachten || 0;
-      if (nachten < 7) return `${nachten} nachten — een compacte trip. Ik plan max 2-3 stops voor een ontspannen tempo.`;
-      if (nachten >= 14) return `${nachten} nachten — genoeg ruimte voor een echte rondreis! Ik kan een multi-country route plannen.`;
-      return `${nachten} nachten — de ideale lengte voor een volwaardige camperreis met genoeg variatie.`;
-    }
-    if (stap === 'bestemming_sfeer') {
-      const landen = profiel.multiCountryLijst || [];
-      if (landen.length === 0) return 'Kies je bestemming — ik geef je daarna een gepersonaliseerde route met de mooiste plekken.';
-      if (landen.length === 1) return `${landen[0]} staat genoteerd. Ik combineer deze bestemming straks met jullie reisstijl, budget en interesses om een persoonlijke route op te bouwen.`;
-      if (landen.length >= 3) return `Ambitieuze rondreis door ${landen.length} landen! Ik plan logische grensovergangen en de mooiste doorgaande routes.`;
-      return `${landen.join(' → ')} — een mooie combinatie. Ik optimaliseer de overgang tussen de landen.`;
-    }
-    if (stap === 'tempo_budget') {
-      const sfeer = profiel.sfeer || [];
-      if (sfeer.length === 0) return 'Je sfeerkeuze bepaalt welke highlights en campings ik voor je selecteer.';
-      const budget = profiel.budgetNiveau || 'Comfort';
-      return `${sfeer.join(' + ')} met ${budget}-budget — ik zoek nu campings en highlights die hier perfect bij passen.`;
-    }
-    if (stap === 'voertuig_keuze') {
-      return 'Het voertuig bepaalt mee welke routes en campings geschikt zijn — brede campers kunnen niet overal.';
-    }
-    if (stap === 'voertuig_details') {
-      const voertuig = profiel.gekozenHuurVoertuig;
-      if (voertuig) return `✓ ${voertuig.title} geselecteerd (${voertuig.matchPct}% match). Ik pas de routes aan op de afmetingen.`;
-      return 'Kies je voertuig — ik berekend real-time welk voertuig het best past bij jouw reisprofiel.';
-    }
-    if (stap === 'route_voorstellen') {
-      return 'De route-stijl is de DNA van je reis — dit bepaalt de mix van snelwegen, bergpassen en verborgen weggetjes.';
-    }
-    if (stap === 'genereren_klaar') {
-      const bestemming = displayBestemming || profiel.bestemming || '';
-      return `Ik analyseer nu ${bestemming}, bereken alle etappes op basis van jullie tempo, en zoek de beste ACSI-campings per stop.`;
-    }
-    return 'ReX is klaar om jouw perfecte route samen te stellen.';
-  };
-
-  useEffect(() => {
-    setRexInsight(getLiveInsight());
-  }, [stap, profiel.gezelschap, profiel.aantalPersonen, profiel.aantalKinderen, profiel.multiCountryLijst, profiel.sfeer, profiel.budgetNiveau, profiel.gekozenHuurVoertuig, profiel.startDatum, profiel.eindDatum]);
 
   useEffect(() => {
     chatEindeRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -248,7 +195,7 @@ export default function ChatWizard({
       return {
         ...prev,
         multiCountryLijst: nieuweLijst,
-        bestemming: nieuweLijst.length > 0 ? nieuweLijst.join(', ') : prev.bestemming,
+        // bestemming niet overschrijven: de vrije tekst invoer en handleBevestigBestemming bepalen dat
       };
     });
   };
@@ -275,7 +222,7 @@ export default function ChatWizard({
   };
 
   const handleBevestigBestemming = () => {
-    const gekozenBestemming = profiel.bestemming || 'Noorwegen';
+    const gekozenBestemming = profiel.multiCountryLijst?.length > 0 ? profiel.multiCountryLijst.join(', ') : (profiel.bestemming || 'Noorwegen');
     const isMulti = (profiel.multiCountryLijst?.length > 1) || gekozenBestemming.includes(',');
     
     // Destination-specific personal insights
@@ -394,6 +341,7 @@ export default function ChatWizard({
     setIsPlanningGenereren(true);
     try {
       await genereerVolledigeDagPlanning();
+      setStap('overzicht_afronding');
     } finally {
       setIsPlanningGenereren(false);
     }
@@ -408,8 +356,9 @@ export default function ChatWizard({
     { id: 'bestemming_sfeer', nr: 3, label: 'Bestemming' },
     { id: 'tempo_budget', nr: 4, label: 'Stijl & Budget' },
     { id: 'voertuig_keuze', nr: 5, label: 'Vervoer' },
-    { id: 'voertuig_details', nr: 5, label: 'AI Match' },
-    { id: 'route_voorstellen', nr: 6, label: 'Route-stijl' },
+    { id: 'voertuig_details', nr: 6, label: 'AI Match' },
+    { id: 'route_voorstellen', nr: 7, label: 'Route-stijl' },
+    { id: 'genereren_klaar', nr: 8, label: 'Klaar om te starten' },
   ];
 
   // AI insight that updates live as selections change
@@ -458,8 +407,6 @@ export default function ChatWizard({
     }
     return 'ReX is klaar om jouw perfecte route samen te stellen.';
   };
-
-  const liveInsight = getLiveInsight();
 
   // Step-specific "what ReX is thinking" labels
   const STAP_CONTEXT: Record<string, { label: string; vraag: string }> = {
@@ -519,7 +466,7 @@ export default function ChatWizard({
                   <p className="text-teal-300/80 text-[10px] mt-0.5 font-medium truncate">ReX berekent op basis hiervan: {STAP_CONTEXT[stap]?.label}</p>
                 </div>
                 <span className="text-[10px] text-white/40 font-bold shrink-0">
-                  {(STAPPEN_LIJST.find(s => s.id === stap)?.nr || 1)} / 6
+                  {(STAPPEN_LIJST.find(s => s.id === stap)?.nr || 1)} / {STAPPEN_LIJST.length}
                 </span>
               </div>
             )}
@@ -1108,6 +1055,7 @@ export default function ChatWizard({
               </div>
             )}
 
+          </div>
           </div>
         )}
 
