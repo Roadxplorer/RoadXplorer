@@ -171,6 +171,7 @@ export default function ReisplannerPage() {
             luxe: v.model || 'Standaard',
             offgrid: Boolean(v.zonnepaneel),
             lengte: Number(v.lengte) || 6.0,
+            hoogte: Number(v.hoogte) || 0,
             maxToegestaanGewicht: Number(v.max_gewicht) || 1350,
             foto: v.foto_urls?.[0] || '/homepage background.webp',
             lat: v.lat ? Number(v.lat) : 51.3705,
@@ -457,7 +458,13 @@ export default function ReisplannerPage() {
   };
 
   const displayVertrek = profiel.vertrekLocatie.trim() || 'Nog te kiezen';
-  const displayBestemming = profiel.bestemming.trim() || 'Nog te kiezen';
+  // De API genereert de route op basis van multiCountryLijst zodra die gevuld is
+  // (landen hebben voorrang op de vrije tekst). De titel in chatwizard/dashboard
+  // moet datzelfde tonen, anders lijkt de gekozen bestemming "niet overgenomen".
+  const displayBestemming =
+    (Array.isArray(profiel.multiCountryLijst) && profiel.multiCountryLijst.length > 0
+      ? profiel.multiCountryLijst.join(', ')
+      : profiel.bestemming.trim()) || 'Nog te kiezen';
 
   const getGekozenVoertuigLabel = () => {
     if (profiel.gekozenHuurVoertuig?.title) return profiel.gekozenHuurVoertuig.title;
