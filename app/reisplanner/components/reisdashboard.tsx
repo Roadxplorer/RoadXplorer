@@ -265,7 +265,9 @@ export default function ReisDashboard({
   const startDatum = profiel?.startDatum || '14 aug';
   const eindDatum = profiel?.eindDatum || '5 sep 2026';
   const totaalDagen = profiel?.totaalNachten || 22;
-  const voertuigNaam = getGekozenVoertuigLabel
+  const voertuigNaam = profiel?.voertuigLabelOverride
+    ? profiel.voertuigLabelOverride
+    : getGekozenVoertuigLabel
     ? getGekozenVoertuigLabel()
     : profiel?.gekozenHuurVoertuig?.title || profiel?.autoMerkModel || 'Volkswagen Crafter';
 
@@ -319,6 +321,11 @@ export default function ReisDashboard({
   const [showUitrustingModal, setShowUitrustingModal] = useState(false);
   const [showBoekingenModal, setShowBoekingenModal] = useState(false);
   const [showVerhaalModal, setShowVerhaalModal] = useState(false);
+  const [showTripEditModal, setShowTripEditModal] = useState(false);
+  const [tripEditForm, setTripEditForm] = useState({ bestemming: '', vertrekLocatie: '', startDatum: '', eindDatum: '', voertuigLabel: '' });
+  const [showHighlightEditModal, setShowHighlightEditModal] = useState(false);
+  const [highlightEditIndex, setHighlightEditIndex] = useState<number | null>(null);
+  const [highlightEditForm, setHighlightEditForm] = useState({ naam: '', categorie: '', beschrijving: '', regio: '' });
 
   // Filter & custom highlight
   const [highlightFilter, setHighlightFilter] = useState('Alle');
@@ -564,10 +571,124 @@ export default function ReisDashboard({
     setShowHighlightModal(false);
   };
 
+  // Bestaande bezienswaardigheid bewerken
+  const openHighlightEdit = (index: number) => {
+    const hl = highlightsLijst[index];
+    if (!hl) return;
+    setHighlightEditIndex(index);
+    setHighlightEditForm({
+      naam: hl.naam || hl.titel || '',
+      categorie: hl.categorie || '',
+      beschrijving: hl.beschrijving || '',
+      regio: hl.regio || '',
+    });
+    setShowHighlightEditModal(true);
+  };
+
+  const handleSaveHighlightEdit = () => {
+    if (highlightEditIndex === null || !highlightEditForm.naam.trim()) return;
+    const oudNaam = (highlightsLijst[highlightEditIndex]?.naam || '').toLowerCase().trim();
+    const nieuwNaam = highlightEditForm.naam.trim();
+
+    setHighlightsLijst((prev) => {
+      const next = [...prev];
+      next[highlightEditIndex] = {
+        ...next[highlightEditIndex],
+        naam: nieuwNaam,
+        categorie: highlightEditForm.categorie.trim() || 'Highlight',
+        beschrijving: highlightEditForm.beschrijving.trim(),
+        regio: highlightEditForm.regio.trim(),
+      };
+      return next;
+    });
+
+    // Werk ook reeds geplande highlights in de dagplanning bij als de naam veranderde
+    if (oudNaam && oudNaam !== nieuwNaam.toLowerCase()) {
+      setDagLijst((prev) =>
+        prev.map((dag) => {
+          if (!Array.isArray(dag.extraHighlights)) return dag;
+          return {
+            ...dag,
+            extraHighlights: dag.extraHighlights.map((h: any) =>
+              ((h.naam || h.titel || '').toLowerCase().trim() === oudNaam)
+                ? { ...h, naam: nieuwNaam, categorie: highlightEditForm.categorie.trim() || h.categorie, beschrijving: highlightEditForm.beschrijving.trim() || h.beschrijving }
+                : h
+            ),
+          };
+        })
+      );
+    }
+
+    setShowHighlightEditModal(false);
+    setHighlightEditIndex(null);
+    setRouteSaved(false);
+    setToast('Bezienswaardigheid bijgewerkt');
+  };
+
+  const handleDeleteHighlight = (index: number) => {
+    if (index < 0 || index >= highlightsLijst.length) return;
+    const hl = highlightsLijst[index];
+    const naam = (hl?.naam || hl?.titel || '').toLowerCase().trim();
+    if (!confirm(`Bezienswaardigheid "${hl?.naam || hl?.titel || ''}" verwijderen?`)) return;
+    setHighlightsLijst((prev) => prev.filter((_, i) => i !== index));
+    // Verwijder ook uit de dagplanning als het daar gepland was
+    if (naam) {
+      setDagLijst((prev) =>
+        prev.map((dag) => {
+          if (!Array.isArray(dag.extraHighlights)) return dag;
+          return {
+            ...dag,
+            extraHighlights: dag.extraHighlights.filter((h: any) => (h.naam || h.titel || '').toLowerCase().trim() !== naam),
+          };
+        })
+      );
+    }
+    setRouteSaved(false);
+    setToast('Bezienswaardigheid verwijderd');
+  };
+
   const handleToggleChecklist = (id: string) => {
     setChecklist((prev) =>
       prev.map((item) => (item.id === id ? { ...item, completed: !item.completed } : item))
     );
+  };
+
+  // Trip-gegevens (bestemming datums voertuig) bewerken
+  const openTripEditModal = () => {
+    setTripEditForm({
+      bestemming: bestemming || '',
+      vertrekLocatie: vertrek || '',
+      startDatum: profiel?.startDatum || '',
+      eindDatum: profiel?.eindDatum || '',
+      voertuigLabel: voertuigNaam || '',
+    });
+    setShowTripEditModal(true);
+  };
+
+  const handleSaveTripDetails = () => {
+    if (setProfiel) {
+      setProfiel((prev: any) => {
+        const next: any = { ...prev };
+        if (tripEditForm.bestemming.trim()) next.bestemming = tripEditForm.bestemming.trim();
+        if (tripEditForm.vertrekLocatie.trim()) next.vertrekLocatie = tripEditForm.vertrekLocatie.trim();
+        if (tripEditForm.startDatum) next.startDatum = tripEditForm.startDatum;
+        if (tripEditForm.eindDatum) next.eindDatum = tripEditForm.eindDatum;
+        if (tripEditForm.voertuigLabel.trim()) next.voertuigLabelOverride = tripEditForm.voertuigLabel.trim();
+        else delete next.voertuigLabelOverride;
+        // Numerieke totaalDagen opnieuw berekenen als beide datums bekend zijn
+        if (next.startDatum && next.eindDatum) {
+          const s = new Date(next.startDatum).getTime();
+          const e = new Date(next.eindDatum).getTime();
+          if (!Number.isNaN(s) && !Number.isNaN(e) && e >= s) {
+            next.totaalNachten = Math.max(1, Math.round((e - s) / (1000 * 60 * 60 * 24)));
+          }
+        }
+        return next;
+      });
+    }
+    setShowTripEditModal(false);
+    setRouteSaved(false);
+    setToast(' Reisgegevens bijgewerkt');
   };
 
   // Opslaan in Supabase & LocalStorage
@@ -791,6 +912,15 @@ export default function ReisDashboard({
               </p>
             </div>
             <div className="flex items-center gap-2 print:hidden" data-html2canvas-ignore="true">
+              <button
+                type="button"
+                onClick={openTripEditModal}
+                className="bg-white/20 hover:bg-white/35 text-white font-black text-xs px-3.5 py-2 rounded-xl backdrop-blur-md border border-white/30 transition flex items-center gap-1.5 shadow-sm cursor-pointer"
+                title="Reis aanpassen (bestemming, datums, voertuig)"
+              >
+                <Edit3 className="w-3.5 h-3.5 text-teal-200" />
+                <span>Reis bewerken</span>
+              </button>
               <button
                 type="button"
                 onClick={handleStartChatWizard}
@@ -1576,6 +1706,7 @@ export default function ReisDashboard({
                     const naamKey = (hl.naam || '').toLowerCase().trim();
                     const plannedDayIdx = highlightsPlanningStatus[naamKey];
                     const isPlanned = plannedDayIdx !== undefined;
+                    const realIndex = highlightsLijst.indexOf(hl);
 
                     return (
                       <div
@@ -1636,6 +1767,22 @@ export default function ReisDashboard({
                               className="bg-[#0B7A7B] hover:bg-teal-700 text-white text-[11px] font-extrabold px-3 py-1.5 rounded-lg cursor-pointer whitespace-nowrap shadow-xs"
                             >
                               {isPlanned ? 'Verplaats' : '+ Voeg toe'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openHighlightEdit(realIndex)}
+                              className="p-1.5 text-gray-400 hover:text-[#0B7A7B] border border-gray-200 rounded-lg"
+                              title="Bewerk bezienswaardigheid"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteHighlight(realIndex)}
+                              className="p-1.5 text-gray-400 hover:text-rose-600 border border-gray-200 rounded-lg"
+                              title="Verwijder bezienswaardigheid"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
                             </button>
                             <button
                               type="button"
@@ -1717,6 +1864,84 @@ export default function ReisDashboard({
                 className="bg-white hover:bg-gray-100 text-[#0B2735] text-xs font-bold px-4 py-2.5 rounded-xl border border-gray-300 cursor-pointer"
               >
                 Sluiten
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* MODAL: BEZIENSWAARDIGHEID BEWERKEN                            */}
+      {/* ============================================================== */}
+      {showHighlightEditModal && (
+        <div className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md p-3 sm:p-6 overflow-y-auto print:hidden" data-html2canvas-ignore="true">
+          <div className="bg-white rounded-3xl max-w-lg w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
+            <div className="p-5 bg-[#0E2931] text-white flex items-center justify-between">
+              <div>
+                <p className="text-[10px] uppercase font-extrabold tracking-wider text-[#D6A23A]">Bezienswaardigheid</p>
+                <h3 className="text-lg font-black">Bezienswaardigheid bewerken</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowHighlightEditModal(false)}
+                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4 text-white" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3.5 max-h-[75vh] overflow-y-auto">
+              <div>
+                <label className="text-[10px] font-bold text-gray-500 uppercase">Naam</label>
+                <input
+                  value={highlightEditForm.naam}
+                  onChange={(e) => setHighlightEditForm((p) => ({ ...p, naam: e.target.value }))}
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735] outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-gray-500 uppercase">Categorie</label>
+                <input
+                  value={highlightEditForm.categorie}
+                  onChange={(e) => setHighlightEditForm((p) => ({ ...p, categorie: e.target.value }))}
+                  placeholder="bijv. Natuur, Uitzichtpunt, Waterval"
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-[#0B2735] outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-gray-500 uppercase">Regio</label>
+                <input
+                  value={highlightEditForm.regio}
+                  onChange={(e) => setHighlightEditForm((p) => ({ ...p, regio: e.target.value }))}
+                  placeholder="bijv. Vestland"
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-[#0B2735] outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-gray-500 uppercase">Beschrijving</label>
+                <textarea
+                  rows={3}
+                  value={highlightEditForm.beschrijving}
+                  onChange={(e) => setHighlightEditForm((p) => ({ ...p, beschrijving: e.target.value }))}
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-[#0B2735] outline-none resize-y"
+                />
+              </div>
+            </div>
+
+            <div className="p-4 bg-gray-50 border-t border-gray-200 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowHighlightEditModal(false)}
+                className="bg-white hover:bg-gray-100 text-[#0B2735] text-xs font-bold px-4 py-2 rounded-xl border border-gray-300 cursor-pointer"
+              >
+                Annuleren
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveHighlightEdit}
+                className="bg-[#0B7A7B] hover:bg-teal-700 text-white text-xs font-bold px-4 py-2 rounded-xl cursor-pointer"
+              >
+                Opslaan
               </button>
             </div>
           </div>
@@ -2193,6 +2418,97 @@ export default function ReisDashboard({
       )}
 
       {/* ============================================================== */}
+      {/* MODAL: REIS BEWERKEN (BESTEMMING, DATUMS, VOERTUIG)           */}
+      {/* ============================================================== */}
+      {showTripEditModal && (
+        <div className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md p-3 sm:p-6 overflow-y-auto print:hidden" data-html2canvas-ignore="true">
+          <div className="bg-white rounded-3xl max-w-lg w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
+            <div className="p-5 bg-[#0E2931] text-white flex items-center justify-between">
+              <div>
+                <p className="text-[10px] uppercase font-extrabold tracking-wider text-[#D6A23A]">Reis aanpassen</p>
+                <h3 className="text-lg font-black">Reisgegevens bewerken</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowTripEditModal(false)}
+                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4 text-white" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3.5 max-h-[75vh] overflow-y-auto">
+              <div>
+                <label className="text-[10px] font-bold text-gray-500 uppercase">Bestemming</label>
+                <input
+                  value={tripEditForm.bestemming}
+                  onChange={(e) => setTripEditForm((p) => ({ ...p, bestemming: e.target.value }))}
+                  placeholder="bijv. Noorwegen"
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735] outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-gray-500 uppercase">Vertrekpunt</label>
+                <input
+                  value={tripEditForm.vertrekLocatie}
+                  onChange={(e) => setTripEditForm((p) => ({ ...p, vertrekLocatie: e.target.value }))}
+                  placeholder="bijv. Utrecht"
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-[#0B2735] outline-none"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[10px] font-bold text-gray-500 uppercase">Startdatum</label>
+                  <input
+                    type="date"
+                    value={tripEditForm.startDatum}
+                    onChange={(e) => setTripEditForm((p) => ({ ...p, startDatum: e.target.value }))}
+                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-[#0B2735] outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold text-gray-500 uppercase">Einddatum</label>
+                  <input
+                    type="date"
+                    value={tripEditForm.eindDatum}
+                    onChange={(e) => setTripEditForm((p) => ({ ...p, eindDatum: e.target.value }))}
+                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-[#0B2735] outline-none"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-gray-500 uppercase">Voertuig (label)</label>
+                <input
+                  value={tripEditForm.voertuigLabel}
+                  onChange={(e) => setTripEditForm((p) => ({ ...p, voertuigLabel: e.target.value }))}
+                  placeholder="bijv. Volkswagen Crafter"
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-[#0B2735] outline-none"
+                />
+                <p className="text-[10px] text-gray-400 mt-1">Dit is een vrije tekstweergave van je voertuig.</p>
+              </div>
+            </div>
+
+            <div className="p-4 bg-gray-50 border-t border-gray-200 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowTripEditModal(false)}
+                className="bg-white hover:bg-gray-100 text-[#0B2735] text-xs font-bold px-4 py-2 rounded-xl border border-gray-300 cursor-pointer"
+              >
+                Annuleren
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveTripDetails}
+                className="bg-[#0B7A7B] hover:bg-teal-700 text-white text-xs font-bold px-4 py-2 rounded-xl cursor-pointer"
+              >
+                Opslaan
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
       {/* MODAL: CAMPINGS OVERZICHT & SELECTIE                          */}
       {/* ============================================================== */}
       {showCampingsModal && (
@@ -2212,10 +2528,84 @@ export default function ReisDashboard({
               </button>
             </div>
 
-            <div className="p-5 space-y-3 max-h-[75vh] overflow-y-auto">
+            <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
               <p className="text-xs text-gray-500">
-                Geselecteerde ACSI-gevalideerde campings en camperplaatsen langs jouw Noorse route.
+                Kies een dag en wijs daar een camping aan toe, of voeg je eigen camping toe.
               </p>
+
+              {/* Dag-selector */}
+              <div>
+                <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">Koppel camping aan dag</label>
+                <select
+                  value={activeDayIdx}
+                  onChange={(e) => setActiveDayIdx(Number(e.target.value))}
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735] outline-none"
+                >
+                  {dagLijst.map((d, i) => (
+                    <option key={i} value={i}>
+                      {d.dagNr || `Dag ${i + 1}`}: {d.titel || `${d.startpunt || ''} → ${d.eindpunt || ''}`} {d.acsiCamping?.naam ? `• ${d.acsiCamping.naam}` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Huidig gekozen camping voor de geselecteerde dag */}
+              {dagLijst[activeDayIdx]?.acsiCamping?.naam && (
+                <div className="border border-emerald-300 bg-emerald-50 rounded-2xl p-3 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-extrabold uppercase text-emerald-800">Gekozen voor {dagLijst[activeDayIdx]?.dagNr}</p>
+                    <p className="text-xs font-bold text-emerald-950 truncate">{dagLijst[activeDayIdx]?.acsiCamping?.naam}</p>
+                    {dagLijst[activeDayIdx]?.acsiCamping?.kenmerk && (
+                      <p className="text-[10px] text-emerald-700">{dagLijst[activeDayIdx]?.acsiCamping?.kenmerk}</p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateDag(activeDayIdx, { acsiCamping: null });
+                      setToast('Camping losgekoppeld van deze dag');
+                    }}
+                    className="text-rose-600 hover:text-rose-700 text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> Verwijder
+                  </button>
+                </div>
+              )}
+
+              {/* Eigen camping toevoegen */}
+              <div className="bg-[#F8FAFB] border border-gray-200 rounded-2xl p-3.5 space-y-2">
+                <p className="text-xs font-extrabold text-[#0B2735]">Zelf een camping toevoegen aan {dagLijst[activeDayIdx]?.dagNr}</p>
+                <input
+                  id="custom-camping-naam"
+                  placeholder="Naam van de camping"
+                  className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-[#0B2735] outline-none"
+                />
+                <input
+                  id="custom-camping-kenmerk"
+                  placeholder="Kenmerk / voorzieningen (optioneel)"
+                  className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-[#0B2735] outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const naam = (document.getElementById('custom-camping-naam') as HTMLInputElement)?.value?.trim();
+                    const kenmerk = (document.getElementById('custom-camping-kenmerk') as HTMLInputElement)?.value?.trim();
+                    if (!naam) {
+                      setToast('Vul een campignaam in');
+                      return;
+                    }
+                    updateDag(activeDayIdx, { acsiCamping: { naam, kenmerk: kenmerk || 'Eigen camping', plaats: '' } });
+                    (document.getElementById('custom-camping-naam') as HTMLInputElement).value = '';
+                    (document.getElementById('custom-camping-kenmerk') as HTMLInputElement).value = '';
+                    setToast(`"${naam}" toegevoegd aan ${dagLijst[activeDayIdx]?.dagNr}`);
+                  }}
+                  className="bg-[#0B7A7B] hover:bg-teal-700 text-white text-xs font-bold px-4 py-2 rounded-xl flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Camping toevoegen
+                </button>
+              </div>
+
+              <p className="text-[10px] font-extrabold text-gray-400 uppercase tracking-wider pt-1">Standaard ACSI-campings</p>
 
               <div className="space-y-2">
                 {REGIO_ACSI_CAMPINGS.map((c, i) => (
@@ -2233,12 +2623,12 @@ export default function ReisDashboard({
                     <button
                       type="button"
                       onClick={() => {
-                        updateDag(activeDayIdx, { acsiCamping: c });
+                        updateDag(activeDayIdx, { acsiCamping: { naam: c.naam, kenmerk: c.kenmerk, plaats: c.plaats, affiliateUrl: 'https://www.acsi.eu' } });
                         setToast(`Camping gekoppeld aan ${dagLijst[activeDayIdx]?.dagNr}`);
                       }}
                       className="bg-[#0B7A7B] hover:bg-teal-700 text-white text-xs font-bold px-3 py-1.5 rounded-xl cursor-pointer shrink-0"
                     >
-                      Kies voor {dagLijst[activeDayIdx]?.dagNr || 'vandaag'}
+                      Kies voor {dagLijst[activeDayIdx]?.dagNr || 'dag'}
                     </button>
                   </div>
                 ))}

@@ -128,22 +128,6 @@ export default function ReisplannerPage() {
     specifiekeInteresses: undefined,
   };
 
-  // Reset alles naar een volledig nieuw reisplan wanneer ?nieuw=true uit de homepage komt
-  useEffect(() => {
-    if (nieuwReisplan) {
-      setProfiel(DEFAULT_PROFIEL);
-      setBerichten([]);
-      setStap('gezelschap');
-      setRexTypt(false);
-      // Verwijder lokaal opgeslagen plan zodat er geen oude data overlapt
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('roadxplorer_rex_reisplan');
-        // Verwijder ?nieuw=true uit de URL zodat een refresh niet telkens reset
-        window.history.replaceState({}, document.title, window.location.pathname);
-      }
-    }
-  }, [nieuwReisplan]);
-
   const [profiel, setProfiel] = useState<ReisProfiel>(DEFAULT_PROFIEL);
 
   useEffect(() => {
@@ -156,56 +140,16 @@ export default function ReisplannerPage() {
           setIngelogdeUser(user);
           let naam = user.user_metadata?.full_name || user.email?.split('@')[0] || 'Reiziger';
           if (naam.toLowerCase() === 'rx') naam = 'Reiziger';
-          setProfiel((prev) => ({ ...prev, username: naam }));
 
-          // Bij een volledig nieuw reisplan (?nieuw=true) laad we GEEN bestaand plan uit Supabase
-          // en gaan we altijd direct naar de chatwizard (stap 'gezelschap')
-          if (nieuwReisplan) {
-            setStap('gezelschap');
-          } else {
-            const { data: bestaandPlan } = await supabase
-              .from('reisplannen')
-              .select('plan_data')
-              .eq('user_id', user.id)
-              .single();
+          // /reisplanner is ALTIJD een verse start van de ReX-chatwizard.
+          // Het eerder opgeslagen reisplan (reisdashboard) wordt NIET hier geladen,
+          // maar uitsluitend getoond via Mijn Account -> Reiziger -> Mijn Reis.
+          setProfiel({ ...DEFAULT_PROFIEL, username: naam });
+          setStap('gezelschap');
 
-            const urlParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
-            const wilChat = urlParams?.get('chat') === 'true' || urlParams?.get('tab') === 'chat';
-            const wilDashboard = urlParams?.get('tab') === 'dashboard';
-
-            if (bestaandPlan?.plan_data) {
-              setProfiel(bestaandPlan.plan_data);
-              if (wilChat) {
-                setStap('gezelschap');
-              } else if (wilDashboard || (bestaandPlan.plan_data.dagPlanningsLijst && bestaandPlan.plan_data.dagPlanningsLijst.length > 0)) {
-                setStap('overzicht_afronding');
-              } else {
-                setStap('gezelschap');
-              }
-            } else {
-              // Geen bestaand plan in Supabase, check localStorage
-              if (typeof window !== 'undefined') {
-                const local = localStorage.getItem('roadxplorer_rex_reisplan');
-                if (local) {
-                  try {
-                    const p = JSON.parse(local);
-                    if (p?.dagPlanningsLijst?.length > 0) {
-                      setProfiel(p);
-                      if (!wilChat) setStap('overzicht_afronding');
-                      else setStap('gezelschap');
-                    } else {
-                      setStap('gezelschap');
-                    }
-                  } catch {
-                    setStap('gezelschap');
-                  }
-                } else {
-                  setStap('gezelschap');
-                }
-              } else {
-                setStap('gezelschap');
-              }
-            }
+          // Ruim een eventuele lokale draft op zodat een verse start echt leeg is
+          if (nieuwReisplan && typeof window !== 'undefined') {
+            localStorage.removeItem('roadxplorer_rex_reisplan');
           }
         } else {
           setIngelogdeUser(null);
@@ -264,7 +208,11 @@ export default function ReisplannerPage() {
       localStorage.setItem('roadxplorer_rex_reisplan', JSON.stringify(profiel));
     }
 
-    if (ingelogdeUser?.id && profiel.bestemming) {
+    // BELANGRIJK: overschrijf het opgeslagen reisplan in Supabase NIET zolang de
+    // wizard nog bezig is. Er wordt pas weggeschreven zodra er een volledige
+    // dagplanning is (dagPlanningsLijst gevuld). Zo blijft het eerdere
+    // reisdashboard onder "Mijn Reis" intact tijdens een verse chat-sessie.
+    if (ingelogdeUser?.id && profiel.bestemming && Array.isArray(profiel.dagPlanningsLijst) && profiel.dagPlanningsLijst.length > 0) {
       const slaOpInSupabase = async () => {
         try {
           const { error } = await supabase.from('reisplannen').upsert(
@@ -607,7 +555,10 @@ export default function ReisplannerPage() {
                 type="button"
                 onClick={() => {
                   if (confirm('Wil je een nieuw reisplan starten met ReX? Je huidige stappen worden vernieuwd.')) {
+                    setProfiel({ ...DEFAULT_PROFIEL, username: profiel.username });
                     setBerichten([]);
+                    setRexTypt(false);
+                    setActieveDagDetail(null);
                     setStap('gezelschap');
                   }
                 }}

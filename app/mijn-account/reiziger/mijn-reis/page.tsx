@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import ReisDashboard from '@/app/reisplanner/components/reisdashboard';
 import { supabase } from '@/lib/supabase';
-import { Compass, MapPin, Calendar, Car, Plus, Sparkles, ArrowRight, Clock } from 'lucide-react';
+import { Compass, MapPin, Plus, ArrowRight, Clock } from 'lucide-react';
 
 // Fallback profiel als er nog geen reis is
 const DEFAULT_PROFIEL: any = {
@@ -26,6 +26,8 @@ export default function MijnReisPage() {
   const [selectedTrip, setSelectedTrip] = useState<any>(null);
   const [laden, setLaden] = useState(true);
   const [fout, setFout] = useState<string | null>(null);
+  // Verhoogt de key van het dashboard zodat het opnieuw mount na generatie.
+  const [dashboardKey, setDashboardKey] = useState(0);
 
   useEffect(() => {
     async function loadTrips() {
@@ -82,6 +84,63 @@ export default function MijnReisPage() {
       window.location.href = '/reisplanner?nieuw=true';
     }
   };
+
+  // Het dashboard werkt intern met het "plan_data"-object als profiel.
+  // Deze wrapper schrijft wijzigingen terug in selectedTrip.plan_data.
+  const updatePlanData = useCallback((updater: any) => {
+    setSelectedTrip((prevTrip: any) => {
+      if (!prevTrip) return prevTrip;
+      const currentPlan = prevTrip.plan_data || {};
+      const nextPlan = typeof updater === 'function' ? updater(currentPlan) : { ...currentPlan, ...updater };
+      if (nextPlan === currentPlan) return prevTrip;
+      return { ...prevTrip, plan_data: nextPlan, updated_at: new Date().toISOString() };
+    });
+  }, []);
+
+  // Volledige dagplanning (her)genereren via ReX en direct opslaan in Supabase.
+  const genereerVolledigeDagPlanning = useCallback(async () => {
+    if (!selectedTrip) return;
+    const currentPlan = selectedTrip.plan_data || {};
+    try {
+      const response = await fetch('/api/rex', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ actie: 'genereer_plan', profiel: currentPlan }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        alert(`Fout bij genereren: ${data.fout || 'Onbekende fout'}`);
+        return;
+      }
+      if (!data.dagPlanningsLijst || data.dagPlanningsLijst.length === 0) {
+        alert('ReX gaf een lege planning terug. Probeer opnieuw.');
+        return;
+      }
+      const nieuwPlan = {
+        ...currentPlan,
+        rexAdvies: data.persoonlijkeFeedback || currentPlan.rexAdvies || '',
+        dagPlanningsLijst: data.dagPlanningsLijst,
+        interessanteBezienswaardighedenKaart: data.interessanteBezienswaardighedenKaart || currentPlan.interessanteBezienswaardighedenKaart || [],
+      };
+      const updatedTrip = { ...selectedTrip, plan_data: nieuwPlan, updated_at: new Date().toISOString() };
+      setSelectedTrip(updatedTrip);
+      setDashboardKey((k) => k + 1);
+      // Direct wegschrijven naar Supabase zodat de planning bewaard blijft.
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user?.id) {
+        await supabase
+          .from('reisplannen')
+          .update({
+            bestemming: nieuwPlan.bestemming || 'Mijn reis',
+            plan_data: nieuwPlan,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', selectedTrip.id);
+      }
+    } catch (e: any) {
+      alert(`Netwerkfout bij genereren: ${e.message}`);
+    }
+  }, [selectedTrip]);
 
   const planData = selectedTrip?.plan_data || null;
 
@@ -212,11 +271,13 @@ export default function MijnReisPage() {
       </div>
 
       <ReisDashboard
+        key={`${selectedTrip.id}-${dashboardKey}`}
         profiel={planData}
-        setProfiel={setSelectedTrip}
+        setProfiel={updatePlanData}
         displayVertrek={planData.vertrekLocatie}
         displayBestemming={planData.bestemming}
         getGekozenVoertuigLabel={() => planData.gekozenHuurVoertuig?.title || planData.autoMerkModel || 'Camper'}
+        genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
       />
     </div>
   );
