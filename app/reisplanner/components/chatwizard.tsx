@@ -432,20 +432,31 @@ export default function ChatWizard({
     setProfiel((p: any) => ({ ...p, voertuigType: optie, gekozenHuurVoertuig: undefined, huurVoertuigTerPlekke: isFlyDriveHuur ? label : p.huurVoertuigTerPlekke }));
     
     let rexReactie = '';
-    if (optie === 'huur_camper') {
-      rexReactie = `Goed gekozen! Huurcampers komen volledig uitgerust — geen zorgen over aanhangers of koppelstukken. Ik bereken nu real-time welk model het beste past bij jullie ${profiel.aantalPersonen + (profiel.aantalKinderen || 0)} personen en route:`;
+    const aantal = profiel.aantalPersonen + (profiel.aantalKinderen || 0);
+    const bestemming = profiel.bestemming || displayBestemming || 'de bestemming';
+
+    if (isFlyDriveHuur) {
+      if (optie === 'huur_camper') {
+        rexReactie = `Goed gekozen! Jullie huuren een camper ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis. Ik stel nu een route op die past bij ${aantal} personen en een gehuurde camper:`;
+      } else if (optie === 'huur_caravan') {
+        rexReactie = `Goed gekozen! Jullie huuren een caravan ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis. Ik stel nu een route op die past bij ${aantal} personen en een gehuurde caravan:`;
+      } else if (optie === 'huur_auto') {
+        rexReactie = `Goed gekozen! Jullie huuren een auto ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis. Ik stel nu een route op die past bij ${aantal} personen en een gehuurde auto:`;
+      } else {
+        rexReactie = `Goed gekozen! Jullie huuren een voertuig ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis. Ik stel nu een route op die past bij ${aantal} personen:`;
+      }
+    } else if (optie === 'huur_camper') {
+      rexReactie = `Goed gekozen! Ik koppel een huurcamper aan jullie profiel — volledig uitgerust, geen zorgen over aanhangers of koppelstukken. Ik bereken welk model het beste past bij ${aantal} personen en jullie route:`;
     } else if (optie === 'huur_caravan') {
-      rexReactie = `Slim! Een caravan huren geeft je de vrijheid om de auto los te laten op de camping. Ik zoek modellen die geschikt zijn voor jullie groep:`;
+      rexReactie = `Goed gekozen! Een huurcaravan geeft jullie de vrijheid om de auto los te laten op de camping. Ik zoek modellen die geschikt zijn voor jullie groep van ${aantal} personen:`;
     } else if (optie === 'eigen_camper') {
-      rexReactie = `Jullie eigen camper — dan weet jij precies wat je hebt! Vul de afmetingen in zodat ik routes kan plannen die passen voor jouw camper (bruggen, bergpassen, parkeerplekken):`;
+      rexReactie = `Jullie eigen camper — dan weet jullie precies wat je hebt. Vul de afmetingen in zodat ik routes kan plannen die passen voor jullie camper (bruggen, bergpassen, parkeerplekken):`;
     } else if (optie === 'eigen_caravan') {
       rexReactie = `Eigen caravan, dat geeft veel vrijheid! Vul de specificaties in zodat ik rekening houd met de juiste routes en campings:`;
     } else if (optie === 'huur_auto') {
-      const bestemming = profiel.bestemming || displayBestemming || 'de bestemming';
       rexReactie = `Auto huren ter plekke! Jullie vliegen naar ${bestemming} en huuren daar een auto. Ik bereken de route op basis van een auto:`;
     } else {
-      const bestemming = profiel.bestemming || displayBestemming || 'de bestemming';
-      rexReactie = `Fly & Drive gekozen! Jullie vliegen naar ${bestemming} en huuren daar een voertuig ter plekke. Geen lange heenreis — de rondreis start op locatie. Ik match jullie met een lokale huurvoertuig:`;
+      rexReactie = `Fly & Drive gekozen! Jullie vliegen naar ${bestemming} en huuren daar een voertuig ter plekke. Geen lange heenreis — de rondreis start op locatie. Ik stel nu een route op die past bij ${aantal} personen:`;
     }
     
     if (isFlyDriveHuur) {
