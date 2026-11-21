@@ -1182,8 +1182,28 @@ export default function ChatWizard({
             {/* 6. INTELLIGENTE VOERTUIG MATCH LIJST */}
             {stap === 'voertuig_details' && (
               <div className="space-y-4">
-                {(profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan' || profiel.voertuigType === 'huur_auto' || profiel.voertuigType === 'fly_drive') ? (
+                {reisStijl === 'fly_drive' ? (
+                  <div className="bg-[#F4F6F7] p-4 rounded-2xl border border-gray-200 text-center">
+                    <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center mx-auto mb-3 border border-[#0B7A7B]">
+                      <Van className="w-5 h-5 text-[#0B7A7B]" />
+                    </div>
+                    <h3 className="font-extrabold text-base text-[#0B2735] mb-2">Voertuig ter plekke huren</h3>
+                    <p className="text-[11px] text-gray-500 mb-3 leading-relaxed">
+                      Je huurt dit voertuig lokaal bij de bestemming. De verhuur gaat volledig buiten onze website om — wij stippelen alleen de route uit.
+                    </p>
+                    <div className="bg-white p-3 rounded-xl border border-gray-200 inline-block mb-3">
+                      <span className={`text-[9px] font-extrabold text-[#0B7A7B] uppercase ${profiel.voertuigType === 'huur_camper' ? 'text-[#D6A23A]' : ''}`}>
+                        {profiel.voertuigType === 'huur_camper' ? 'Camper' : profiel.voertuigType === 'huur_caravan' ? 'Caravan' : 'Auto'}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-gray-400 italic">
+                      Kies route-stijlen om verder te gaan
+                    </p>
+                  </div>
+                ) : (
                   <>
+                    {(profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan' || profiel.voertuigType === 'huur_auto' || profiel.voertuigType === 'fly_drive') ? (
+                      <>
                     <div className="flex items-center justify-between">
                       <div>
                         <h3 className="font-extrabold text-base text-[#0B2735]">Beschikbare voertuigen &amp; AI Match-Score</h3>
@@ -1296,6 +1316,8 @@ export default function ChatWizard({
                       />
                     </div>
                   </div>
+                )}
+                  </>
                 )}
 
                 <button 
