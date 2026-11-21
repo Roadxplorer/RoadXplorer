@@ -81,7 +81,7 @@ export default function MijnReisPage() {
     setSelectedTrip(null);
     // Navigeer naar chatwizard met frisse start
     if (typeof window !== 'undefined') {
-      window.location.href = '/reisplanner?nieuw=true';
+      window.location.href = '/reisplanner';
     }
   };
 
@@ -167,7 +167,7 @@ export default function MijnReisPage() {
           <p className="text-gray-600 mb-8">
             Je hebt nog geen reizen opgeslagen. Start een nieuwe reis met ReX.
           </p>
-          <Link href="/reisplanner?nieuw=true">
+          <Link href="/reisplanner">
             <button className="w-full bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black py-4 px-8 rounded-2xl shadow-lg font-extrabold text-sm transition flex items-center justify-center gap-2">
               <Plus className="w-4 h-4" /> Start een nieuwe reis
             </button>
@@ -186,7 +186,7 @@ export default function MijnReisPage() {
             <h1 className="text-3xl font-extrabold text-[#0B2735] mb-1">Mijn reisdossier</h1>
             <p className="text-gray-600">Selecteer een opgeslagen reis om verder te plannen</p>
           </div>
-          <Link href="/reisplanner?nieuw=true">
+          <Link href="/reisplanner">
             <button className="bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black py-3 px-6 rounded-2xl shadow-md font-bold flex items-center gap-2 transition">
               <Plus className="w-4 h-4" /> Nieuwe reis starten
             </button>
@@ -238,7 +238,7 @@ export default function MijnReisPage() {
         <div className="mt-10 text-center">
           <hr className="border-gray-100 mb-6" />
           <p className="text-[11px] text-gray-500 mb-4">Of start helemaal opnieuw:</p>
-          <Link href="/reisplanner?nieuw=true">
+          <Link href="/reisplanner">
             <button className="w-full bg-[#0B2735] hover:bg-[#0B4455] text-white font-bold py-3 px-6 rounded-2xl shadow-sm font-bold flex items-center justify-center gap-2 transition">
               <Compass className="w-4 h-4" /> Start een nieuwe reis
             </button>
@@ -262,7 +262,7 @@ export default function MijnReisPage() {
           <p className="text-[11px] text-gray-500">{planData.vertrekLocatie} → {planData.bestemming}</p>
         </div>
         <div className="flex items-center gap-3">
-          <Link href="/reisplanner?nieuw=true">
+          <Link href="/reisplanner">
             <button className="bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black py-3 px-6 rounded-2xl shadow-md font-bold flex items-center gap-2 transition">
               <Plus className="w-4 h-4" /> Nieuwe reis
             </button>

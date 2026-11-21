@@ -89,9 +89,6 @@ export default function ReisplannerPage() {
 
   const [actieveDagDetail, setActieveDagDetail] = useState<any | null>(null);
 
-  // Lees ?nieuw=true uit de URL (bijv. vanaf homepage knop "Maak mijn reisplan")
-  const nieuwReisplan = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('nieuw') === 'true' : false;
-
   const DEFAULT_PROFIEL: ReisProfiel = {
     username: 'Reiziger',
     gezelschap: '',
@@ -147,10 +144,8 @@ export default function ReisplannerPage() {
           setProfiel({ ...DEFAULT_PROFIEL, username: naam });
           setStap('gezelschap');
 
-          // Ruim een eventuele lokale draft op zodat een verse start echt leeg is
-          if (nieuwReisplan && typeof window !== 'undefined') {
-            localStorage.removeItem('roadxplorer_rex_reisplan');
-          }
+          // /reisplanner is ALTIJD een verse start van de ReX-chatwizard.
+          localStorage.removeItem('roadxplorer_rex_reisplan');
         } else {
           setIngelogdeUser(null);
           setStap('intro');

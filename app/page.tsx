@@ -72,7 +72,7 @@ export default function Home() {
             {/* HIER GEWIJZIGD: Knoppen verwijzen nu direct naar /reisplanner */}
             <div className="flex flex-col sm:flex-row gap-4 pt-2 justify-center lg:justify-start">
               <Link 
-                href="/reisplanner?nieuw=true"
+                href="/reisplanner"
                 className="bg-gold text-navy font-bold px-6 py-3.5 rounded-full hover:bg-yellow-500 transition shadow-lg flex items-center justify-center space-x-2 text-sm sm:text-base w-full sm:w-auto"
               >
                 <span>Plan jouw reis met ReX</span>
@@ -135,7 +135,7 @@ export default function Home() {
 
               {/* HIER GEWIJZIGD: Ook deze knop leidt nu direct naar de nieuwe reisplanner pagina */}
               <Link 
-                href="/reisplanner?nieuw=true"
+                href="/reisplanner"
                 className="w-full bg-navy hover:bg-navy/90 text-white text-xs font-bold py-2.5 rounded-xl transition shadow-md block text-center"
               >
                 Maak mijn reisplan &rarr;
