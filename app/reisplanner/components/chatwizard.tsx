@@ -230,13 +230,13 @@ export default function ChatWizard({
     const nachten = profiel.totaalNachten || 0;
     let rexReactie = '';
     if (nachten >= 21) {
-      rexReactie = `${nachten} nachten — dat is genoeg voor een lange reis. Waar wil je naartoe? Je kunt meerdere landen combineren voor een complete route.`;
+      rexReactie = `${nachten} nachten — dat is genoeg voor een lange reis. Eerst kies je hoe je reist: zelf rijden vanaf huis of vliegen en ter plaatse reizen?`;
     } else if (nachten >= 14) {
-      rexReactie = `${nachten} nachten — de perfecte lengte voor een diepgaande reis. Je kunt comfortabel 2-3 regio's ontdekken. Welke landen of regio's spreken jullie aan?`;
+      rexReactie = `${nachten} nachten — de perfecte lengte voor een diepgaande reis. Je kunt comfortabel 2-3 regio's ontdekken. Eerst kies je hoe je reist: zelf rijden vanaf huis of vliegen en ter plaatse reizen?`;
     } else if (nachten >= 7) {
-      rexReactie = `${nachten} nachten — compact maar volwaardig. Ik plan een focus-route met de allerbeste highlights in één regio. Waar gaan jullie naartoe?`;
+      rexReactie = `${nachten} nachten — compact maar volwaardig. Ik plan een focus-route met de allerbeste highlights in één regio. Eerst kies je hoe je reist: zelf rijden vanaf huis of vliegen en ter plaatse reizen?`;
     } else {
-      rexReactie = `${nachten} nachten — een heerlijk kort uitje! Ik houd de etappes kort en de highlights dichtbij. Welke bestemming?`;
+      rexReactie = `${nachten} nachten — een heerlijk kort uitje! Ik houd de etappes kort en de highlights dichtbij. Eerst kies je hoe je reist: zelf rijden vanaf huis of vliegen en ter plaatse reizen?`;
     }
     reageerLokaal(
       `Van ${profiel.startDatum} t/m ${profiel.eindDatum} (${nachten} nachten)`, 
