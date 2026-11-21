@@ -905,7 +905,7 @@ export default function ChatWizard({
                                         : 'bg-[#F4F6F7] text-gray-700 hover:bg-gray-100 border-gray-200'
                                     }`}
                                   >
-                                    <span className="text-xl">{land.vlag}</span>
+                                    <span className="text-2xl">{land.vlag}</span>
                                     <span className="truncate">{land.naam}</span>
                                     {isGekozen && <Check className="w-3.5 h-3.5 ml-auto text-white" />}
                                   </button>
@@ -985,33 +985,35 @@ export default function ChatWizard({
                 </div>
                 
                 {/* Sliders voor rijtijden */}
-                <div className="space-y-3 bg-[#F4F6F7] p-4 rounded-2xl border border-gray-200">
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-gray-700 block">🚗 Max rij-uren per dag <strong>naar de bestemming toe</strong> (heenreis)</label>
-                    <input 
-                      type="range" 
-                      min={4} 
-                      max={9} 
-                      value={profiel.maxRijUrenHeenreis || 6} 
-                      onChange={(e) => setProfiel((p: any) => ({ ...p, maxRijUrenHeenreis: Number(e.target.value) }))} 
-                      className="w-full accent-[#0B7A7B]" 
-                    />
-                    <p className="text-xs font-extrabold text-[#0B7A7B]">Max {profiel.maxRijUrenHeenreis || 6} uur per dag rijden tijdens de doorreis</p>
-                  </div>
+                {reisStijl !== 'fly_drive' && (
+                  <div className="space-y-3 bg-[#F4F6F7] p-4 rounded-2xl border border-gray-200">
+                    <div className="space-y-1">
+                      <label className="text-xs font-bold text-gray-700 block">🚗 Max rij-uren per dag <strong>naar de bestemming toe</strong> (heenreis)</label>
+                      <input 
+                        type="range" 
+                        min={4} 
+                        max={9} 
+                        value={profiel.maxRijUrenHeenreis || 6} 
+                        onChange={(e) => setProfiel((p: any) => ({ ...p, maxRijUrenHeenreis: Number(e.target.value) }))} 
+                        className="w-full accent-[#0B7A7B]" 
+                      />
+                      <p className="text-xs font-extrabold text-[#0B7A7B]">Max {profiel.maxRijUrenHeenreis || 6} uur per dag rijden tijdens de doorreis</p>
+                    </div>
 
-                  <div className="space-y-1 pt-2 border-t border-gray-200">
-                    <label className="text-xs font-bold text-gray-700 block">⛺ Max rij-uren per dag <strong>eenmaal op bestemming</strong></label>
-                    <input 
-                      type="range" 
-                      min={1} 
-                      max={5} 
-                      value={profiel.maxRijUrenOpBestemming || 2} 
-                      onChange={(e) => setProfiel((p: any) => ({ ...p, maxRijUrenOpBestemming: Number(e.target.value) }))} 
-                      className="w-full accent-[#0B7A7B]" 
-                    />
-                    <p className="text-xs font-extrabold text-[#0B7A7B]">Max {profiel.maxRijUrenOpBestemming || 2} uur per dag op locatie</p>
+                    <div className="space-y-1 pt-2 border-t border-gray-200">
+                      <label className="text-xs font-bold text-gray-700 block">⛺ Max rij-uren per dag <strong>eenmaal op bestemming</strong></label>
+                      <input 
+                        type="range" 
+                        min={1} 
+                        max={5} 
+                        value={profiel.maxRijUrenOpBestemming || 2} 
+                        onChange={(e) => setProfiel((p: any) => ({ ...p, maxRijUrenOpBestemming: Number(e.target.value) }))} 
+                        className="w-full accent-[#0B7A7B]" 
+                      />
+                      <p className="text-xs font-extrabold text-[#0B7A7B]">Max {profiel.maxRijUrenOpBestemming || 2} uur per dag op locatie</p>
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {/* Budget */}
                 <div className="space-y-1.5">
@@ -1448,7 +1450,7 @@ export default function ChatWizard({
                 <div>
                   <span className="text-[9px] font-bold text-gray-400 uppercase block">Reistempo &amp; Budget</span>
                   <span className="font-extrabold text-[#0B2735] text-xs">
-                    Heen: max {profiel.maxRijUrenHeenreis || 6}u • {profiel.budgetNiveau || 'Comfort'}
+                    {reisStijl === 'fly_drive' ? `Vliegtuig • ${profiel.budgetNiveau || 'Comfort'}` : `Heen: max ${profiel.maxRijUrenHeenreis || 6}u • ${profiel.budgetNiveau || 'Comfort'}`}
                   </span>
                 </div>
               </div>
