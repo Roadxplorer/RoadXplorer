@@ -852,17 +852,17 @@ export default function ChatWizard({
                 <div className="space-y-3">
                   {/* Vertrekpunt (altijd zichtbaar en verplicht) */}
                   <div>
-                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">
-                      Vertreklocatie <span className="text-rose-500 font-bold">*</span>
-                    </label>
-                    <input 
-                      type="text" 
-                      value={profiel.vertrekLocatie} 
-                      onChange={(e) => setProfiel((p: any) => ({ ...p, vertrekLocatie: e.target.value }))} 
-                      placeholder={reisStijl === 'fly_drive' ? 'Bijv. Schiphol, Brussel-Zaventem...' : 'Bijv. Utrecht of Zwolle'} 
-                      className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none" 
-                      required
-                    />
+                  <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">
+                    Aankomst <span className="text-rose-500 font-bold">*</span>
+                  </label>
+                  <input 
+                    type="text" 
+                    value={profiel.vertrekLocatie} 
+                    onChange={(e) => setProfiel((p: any) => ({ ...p, vertrekLocatie: e.target.value }))} 
+                    placeholder={reisStijl === 'fly_drive' ? 'Bijv. Schiphol, Brussel-Zaventem...' : 'Bijv. Utrecht of Zwolle'} 
+                    className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none" 
+                    required
+                  />
                   </div>
 
                   {/* Bestemming selector */}
@@ -1422,7 +1422,7 @@ export default function ChatWizard({
                 <div>
                   <span className="text-[9px] font-bold text-gray-400 uppercase block">Bestemming &amp; Landen</span>
                   <span className="font-extrabold text-[#0B2735] text-xs">
-                    {displayVertrek || 'Start'} &rarr; {displayBestemming || 'Bestemming'}
+                    {displayVertrek || 'Aankomst'} &rarr; {displayBestemming || 'Bestemming'}
                   </span>
                 </div>
               </div>
