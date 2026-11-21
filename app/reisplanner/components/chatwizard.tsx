@@ -383,7 +383,7 @@ export default function ChatWizard({
     }
 
     const vertrekLabel = reisStijl === 'fly_drive' 
-      ? `${profiel.vertrekLocatie} → ${profiel.locatiesZelfde ? 'zelfde' : profiel.aankomstLocatie}` 
+      ? `${profiel.aankomstLocatie} → ${profiel.locatiesZelfde ? 'zelfde' : profiel.vertrekLocatie}` 
       : profiel.vertrekLocatie || 'Nederland';
 
     reageerLokaal(
@@ -906,13 +906,13 @@ export default function ChatWizard({
                   {/* Vertrekpunt (altijd zichtbaar en verplicht) */}
                   <div>
                   <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">
-                    {reisStijl === 'fly_drive' ? 'Vertrek locatie' : 'Aankomst'} <span className="text-rose-500 font-bold">*</span>
+                    {reisStijl === 'fly_drive' ? 'Eind van de route' : 'Aankomst'} <span className="text-rose-500 font-bold">*</span>
                   </label>
                   <input 
                     type="text" 
                     value={profiel.vertrekLocatie} 
                     onChange={(e) => setProfiel((p: any) => ({ ...p, vertrekLocatie: e.target.value }))} 
-                    placeholder={reisStijl === 'fly_drive' ? 'Bijv. Schiphol, Brussel-Zaventem...' : 'Bijv. Utrecht of Zwolle'} 
+                    placeholder={reisStijl === 'fly_drive' ? 'Bijv. Schiphol, Brussel-Zaventem, Düsseldorf (eindpunt rondreis)' : 'Bijv. Utrecht of Zwolle'} 
                     className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none" 
                     required
                   />
@@ -923,13 +923,13 @@ export default function ChatWizard({
                           {/* Aankomst locatie */}
                           <div>
                             <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">
-                              Aankomst locatie <span className="text-rose-500 font-bold">*</span>
+                              Start van de route <span className="text-rose-500 font-bold">*</span>
                             </label>
                             <input 
                               type="text" 
                               value={profiel.aankomstLocatie} 
                               onChange={(e) => setProfiel((p: any) => ({ ...p, aankomstLocatie: e.target.value }))} 
-                              placeholder="Bijv. Vancouver, Calgary, Kaapstad..."
+                              placeholder="Bijv. Vancouver, Calgary, Kaapstad (startpunt rondreis)"
                               className={`w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none ${profiel.locatiesZelfde ? 'bg-[#F0FDF4] border-[#10B981]/30' : ''}`} 
                               required
                               disabled={profiel.locatiesZelfde}
