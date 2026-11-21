@@ -411,7 +411,8 @@ export default function ChatWizard({
   };
 
   const handleKiesVoertuig = (optie: string, label: string) => {
-    setProfiel((p: any) => ({ ...p, voertuigType: optie, gekozenHuurVoertuig: undefined }));
+    const isFlyDriveHuur = reisStijl === 'fly_drive' && (optie === 'huur_camper' || optie === 'huur_caravan' || optie === 'huur_auto');
+    setProfiel((p: any) => ({ ...p, voertuigType: optie, gekozenHuurVoertuig: undefined, huurVoertuigTerPlekke: isFlyDriveHuur ? label : p.huurVoertuigTerPlekke }));
     
     let rexReactie = '';
     if (optie === 'huur_camper') {
@@ -426,12 +427,15 @@ export default function ChatWizard({
       const bestemming = profiel.bestemming || displayBestemming || 'de bestemming';
       rexReactie = `Auto huren ter plekke! Jullie vliegen naar ${bestemming} en huuren daar een auto. Ik bereken de route op basis van een auto:`;
     } else {
-      // Fly & Drive: vlieg naar bestemming, huur camper ter plekke
       const bestemming = profiel.bestemming || displayBestemming || 'de bestemming';
       rexReactie = `Fly & Drive gekozen! Jullie vliegen naar ${bestemming} en huuren daar een voertuig ter plekke. Geen lange heenreis — de rondreis start op locatie. Ik match jullie met een lokale huurvoertuig:`;
     }
     
-    reageerLokaal(label, rexReactie, 'voertuig_details');
+    if (isFlyDriveHuur) {
+      reageerLokaal(label, rexReactie, 'route_voorstellen');
+    } else {
+      reageerLokaal(label, rexReactie, 'voertuig_details');
+    }
   };
 
   const handleBevestigVoertuigDetails = () => {
@@ -1185,47 +1189,8 @@ export default function ChatWizard({
             {/* 6. INTELLIGENTE VOERTUIG MATCH LIJST */}
             {stap === 'voertuig_details' && (
               <div className="space-y-4">
-                {reisStijl === 'fly_drive' ? (
-                  <div className="bg-[#F4F6F7] p-4 rounded-2xl border border-gray-200 text-center">
-                    <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center mx-auto mb-3 border border-[#0B7A7B]">
-                      <Van className="w-5 h-5 text-[#0B7A7B]" />
-                    </div>
-                    <h3 className="font-extrabold text-base text-[#0B2735] mb-2">Voertuig ter plekke huren</h3>
-                    <p className="text-[11px] text-gray-500 mb-3 leading-relaxed">
-                      Je huurt dit voertuig lokaal bij de bestemming. De verhuur gaat volledig buiten onze website om — wij stippelen alleen de route uit.
-                    </p>
-                    <div className="bg-white p-3 rounded-xl border border-gray-200 inline-block mb-3">
-                      <span className={`text-[9px] font-extrabold text-[#0B7A7B] uppercase ${profiel.voertuigType === 'huur_camper' ? 'text-[#D6A23A]' : ''}`}>
-                        {profiel.voertuigType === 'huur_camper' ? 'Camper' : profiel.voertuigType === 'huur_caravan' ? 'Caravan' : 'Auto'}
-                      </span>
-                    </div>
-                    <div className="bg-white p-3.5 rounded-xl border border-gray-200 mb-3 w-full max-w-xs mx-auto">
-                      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Welk voertuig huur je ter plekke?</label>
-                      <div className="grid grid-cols-3 gap-2">
-                        {[
-                          { id: 'huur_camper', label: 'Camper', icon: '🚐' },
-                          { id: 'huur_caravan', label: 'Caravan', icon: '🏕️' },
-                          { id: 'huur_auto', label: 'Auto', icon: '🚗' },
-                        ].map((v) => (
-                          <button 
-                            key={v.id} 
-                            type="button" 
-                            onClick={() => setProfiel((p: any) => ({ ...p, huurVoertuigTerPlekke: v.label }))} 
-                            className={`p-2.5 rounded-xl text-xs font-extrabold transition border cursor-pointer ${profiel.huurVoertuigTerPlekke === v.label ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-sm' : 'bg-[#F4F6F7] text-[#0B2735] border-gray-200 hover:border-[#0B7A7B]'}`}
-                          >
-                            <span className="text-xs">{v.icon}</span> {v.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <p className="text-[10px] text-gray-400 italic">
-                      Kies route-stijlen om verder te gaan
-                    </p>
-                  </div>
-                ) : (
+                {(profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan' || profiel.voertuigType === 'huur_auto') ? (
                   <>
-                    {(profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan' || profiel.voertuigType === 'huur_auto' || profiel.voertuigType === 'fly_drive') ? (
-                      <>
                     <div className="flex items-center justify-between">
                       <div>
                         <h3 className="font-extrabold text-base text-[#0B2735]">Beschikbare voertuigen &amp; AI Match-Score</h3>
@@ -1338,8 +1303,6 @@ export default function ChatWizard({
                       />
                     </div>
                   </div>
-                )}
-                  </>
                 )}
 
                 <button 
