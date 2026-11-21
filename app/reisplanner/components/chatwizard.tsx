@@ -415,6 +415,9 @@ export default function ChatWizard({
       rexReactie = `Jullie eigen camper — dan weet jij precies wat je hebt! Vul de afmetingen in zodat ik routes kan plannen die passen voor jouw camper (bruggen, bergpassen, parkeerplekken):`;
     } else if (optie === 'eigen_caravan') {
       rexReactie = `Eigen caravan, dat geeft veel vrijheid! Vul de specificaties in zodat ik rekening houd met de juiste routes en campings:`;
+    } else if (optie === 'huur_auto') {
+      const bestemming = profiel.bestemming || displayBestemming || 'de bestemming';
+      rexReactie = `Auto huren ter plekke! Jullie vliegen naar ${bestemming} en huuren daar een auto. Ik bereken de route op basis van een auto:`;
     } else {
       // Fly & Drive: vlieg naar bestemming, huur camper ter plekke
       const bestemming = profiel.bestemming || displayBestemming || 'de bestemming';
@@ -1138,8 +1141,9 @@ export default function ChatWizard({
                     { id: 'eigen_camper', titel: 'Eigen camper', sub: 'Reizen met je eigen vertrouwde camper' },
                     { id: 'eigen_caravan', titel: 'Eigen caravan', sub: 'Op pad met je eigen caravan achter de auto' },
                     { id: 'fly_drive', titel: 'Vlieg &amp; Huur ter plekke', sub: 'Vlieg naar bestemming en huur een camper ter plekke' },
+                    { id: 'huur_auto', titel: 'Auto huren', sub: 'Huur een auto ter plekke' },
                   ].filter((v) => {
-                    if (reisStijl === 'fly_drive') return v.id === 'fly_drive';
+                    if (reisStijl === 'fly_drive') return v.id === 'huur_camper' || v.id === 'huur_caravan' || v.id === 'huur_auto';
                     return true;
                   }).map((v) => {
                     const isGekozen = profiel.voertuigType === v.id;
@@ -1163,7 +1167,7 @@ export default function ChatWizard({
             {/* 6. INTELLIGENTE VOERTUIG MATCH LIJST */}
             {stap === 'voertuig_details' && (
               <div className="space-y-4">
-                {(profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan' || profiel.voertuigType === 'fly_drive') ? (
+                {(profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan' || profiel.voertuigType === 'huur_auto' || profiel.voertuigType === 'fly_drive') ? (
                   <>
                     <div className="flex items-center justify-between">
                       <div>
