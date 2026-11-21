@@ -235,7 +235,7 @@ GEKOZEN ROUTESTIJL & SFEER:
 - Campingvoorkeur: ${campingVoorkeur}
 - Tolwegenvoorkeur: ${tolwegenVoorkeur}
 ${isSteden ? '- De reiziger heeft voorkeur voor steden/cultuur: kies overnachtingen en camperparkings die goed bereikbaar zijn voor stadsbezoeken, met P+R of openbaar vervoer naar het centrum.' : ''}
-${isNatuur ? '- De reiziger houdt van natuur en off-grid: kies campings aan meren, rivieren, bergen en panoramische natuurparken.' : ''}
+${isNatuur ? '- De reiziger houdt van natuur en off-grid: kies campings aan meren, rivieren, bergen en panoramische natuurparken. **Belangrijk: plan per dag minimaal één actieve wandeling/natuurwandeling met een realistische wandeltijd (bijv. 1.5-3 uur), niet alleen korte stops.**' : ''}
 
 REISGEZELSCHAP & VOERTUIG:
 - Reizigers: ${profiel.gezelschap || 'Gezin / Stel'} (${totaalReizigers} personen ${profiel.aantalKinderen ? `inclusief ${profiel.aantalKinderen} kinderen` : ''})
@@ -249,11 +249,12 @@ STRIKTE EISEN VOOR RIJKE OUTPUT:
 1. Exact ${aantalDagen} opeenvolgende dagen in "dagPlanningsLijst". Dag 1 start in ${isFlyDrive ? aankomst : vertrek}. Eindpunt is ${isFlyDrive ? vertrek : landen}.
 2. Reële afstanden in kilometers en reële camper-reistijden in uren (campers rijden gemiddeld 75-90 km/u op hoofdwegen).
 3. Echte campings ${isFlyDrive ? 'en camperparken ter plekke' : '(liefst ACSI of bekende campings)'} met bestaande namen.
-4. Echte wandelroutes met naam, reële afstand (km) en wandeltijd.
+4. Echte wandelroutes met naam, reële afstand (km) en wandeltijd in uren/minuten.
 5. Verwerk de specifieke wensen/must-sees van de reiziger expliciet in de juiste dag(en) en in de highlights.
-6. PER DAG: voeg in "extraHighlights" minimaal 2 tot 4 concrete, ECHTE bezienswaardigheden/stops/viewpoints toe die bij die dag/etappe horen (naam + korte beschrijving + categorie). Kies afwisselend: natuur, uitzichtpunten, dorpen/steden, cultuur, watervallen, meren, etc.
-7. In "interessanteBezienswaardighedenKaart": genereer minimaal 20 (liefst 20-30) ECHTE highlights/sights langs de hele route met ECHTE GPS lat en lng coördinaten, verspreid over alle dagen/regio's. Vul "aanbevolenDag" in (dagnummer).
-8. Maak beschrijvingen concreet en nuttig (waarom bijzonder, wat te doen/zien), niet vaag.
+6. PER DAG: voeg in "extraHighlights" minimaal 2 tot 4 concrete, ECHTE bezienswaardigheden/stops/viewpoints toe die bij die dag/etappe horen (naam + korte beschrijving + categorie). Voeg per highlight een realistische "bezoektijd" (bijv. "30 min", "1 uur", "1.5 uur") toe die aangeeft hoeveel tijd een camperreiziger daar realistisch spendeert.
+7. De "wandeling" per dag moet een naam, afstand (km), duur in uren/minuten en intensiteit bevatten, plus een geschatte wandeltijd.
+8. In "interessanteBezienswaardighedenKaart": genereer minimaal 20 (liefst 20-30) ECHTE highlights/sights langs de hele route met ECHTE GPS lat en lng coördinaten, verspreid over alle dagen/regio's. Vul "aanbevolenDag" in (dagnummer).
+9. Maak beschrijvingen concreet en nuttig (waarom bijzonder, wat te doen/zien), niet vaag.
 
 Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
 {
@@ -269,13 +270,14 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       "ochtendActiviteit": "Concreet ochtendprogramma met vertrek en tussenstops.",
       "middagActiviteit": "Middagprogramma met aankomst en bezichtigingen.",
       "extraHighlights": [
-        { "naam": "Echte bezienswaardigheid/stop", "categorie": "Natuur|Uitzicht|Cultuur|Wandeling|Waterval|Dorp", "beschrijving": "Waarom deze stop de moeite waard is." }
+        { "naam": "Echte bezienswaardigheid/stop", "categorie": "Natuur|Uitzicht|Cultuur|Wandeling|Waterval|Dorp", "beschrijving": "Waarom deze stop de moeite waard is.", "bezoektijd": "1 uur" }
       ],
       "wandeling": {
         "naam": "Echte wandelroute of trail",
         "duur": "2 uur",
         "afstandKm": 5.2,
-        "intensiteit": "Eenvoudig • Goed begaanbare paden"
+        "intensiteit": "Eenvoudig • Goed begaanbare paden",
+        "wandeltijd": "2 uur"
       },
       "rijUren": 3.5,
       "rijAfstandKm": 260,
@@ -295,7 +297,8 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       "lng": 6.5678,
       "beschrijving": "Beknopte, aantrekkelijke beschrijving van deze bezienswaardigheid.",
       "foto": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=400&q=80",
-      "aanbevolenDag": 1
+      "aanbevolenDag": 1,
+      "bezoektijd": "1 uur"
     }
   ]
 }`;
