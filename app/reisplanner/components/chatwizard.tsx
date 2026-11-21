@@ -107,12 +107,12 @@ const WORLD_DESTINATIONS = [
 ];
 
 const REGIO_LABELS: Record<string, string> = {
-  Europa: 'Europa (rijvakantie)',
-  'Noord-Amerika': 'Noord-Amerika (Fly & Drive)',
-  'Zuid-Amerika': 'Zuid-Amerika (Fly & Drive)',
-  Oceanië: 'Oceanië (Fly & Drive)',
-  Afrika: 'Afrika (Fly & Drive)',
-  Azië: 'Azië (Fly & Drive)',
+  Europa: 'Europa',
+  'Noord-Amerika': 'Noord-Amerika',
+  'Zuid-Amerika': 'Zuid-Amerika',
+  Oceanië: 'Oceanië',
+  Afrika: 'Afrika',
+  Azië: 'Azië',
 };
 
 const SFEER_OPTIES = [
@@ -302,6 +302,9 @@ export default function ChatWizard({
   };
 
   const handleBevestigBestemming = () => {
+    if (!profiel.vertrekLocatie || profiel.vertrekLocatie.trim().length === 0) {
+      return;
+    }
     const gekozenBestemming = profiel.multiCountryLijst?.length > 0 ? profiel.multiCountryLijst.join(', ') : (profiel.bestemming || 'Noorwegen');
     const isMulti = (profiel.multiCountryLijst?.length > 1) || gekozenBestemming.includes(',');
 
@@ -841,16 +844,16 @@ export default function ChatWizard({
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
-                    <Globe className="w-5 h-5 text-[#0B7A7B]" /> {reisStijl === 'fly_drive' ? 'Fly &amp; Drive Bestemming' : 'Bestemming &amp; Rondreis'}
+                    <Globe className="w-5 h-5 text-[#0B7A7B]" /> Bestemming
                   </h3>
                   <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 4 van 9</span>
                 </div>
 
                 <div className="space-y-3">
-                  {/* Vertrekpunt (altijd zichtbaar, label past aan reisstijl) */}
+                  {/* Vertrekpunt (altijd zichtbaar en verplicht) */}
                   <div>
                     <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">
-                      {reisStijl === 'fly_drive' ? 'Vertrekvliegveld (optioneel)' : 'Vertrekpunt'}
+                      Vertreklocatie <span className="text-rose-500 font-bold">*</span>
                     </label>
                     <input 
                       type="text" 
@@ -858,6 +861,7 @@ export default function ChatWizard({
                       onChange={(e) => setProfiel((p: any) => ({ ...p, vertrekLocatie: e.target.value }))} 
                       placeholder={reisStijl === 'fly_drive' ? 'Bijv. Schiphol, Brussel-Zaventem...' : 'Bijv. Utrecht of Zwolle'} 
                       className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none" 
+                      required
                     />
                   </div>
 
