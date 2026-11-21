@@ -1046,14 +1046,16 @@ export default function ChatWizard({
                 <div className="space-y-3 bg-[#F8FAFB] p-4 rounded-2xl border border-gray-200">
                   <p className="text-xs font-extrabold text-[#0B2735]">Deze voorkeuren maken jullie route persoonlijker</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Camper-ervaring</label>
-                      <select value={profiel.camperErvaring || 'Ervaren'} onChange={(e) => setProfiel((p: any) => ({ ...p, camperErvaring: e.target.value }))} className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]">
-                        <option>Beginner</option>
-                        <option>Enige ervaring</option>
-                        <option>Ervaren</option>
-                      </select>
-                    </div>
+                    {reisStijl !== 'fly_drive' && (
+                      <div>
+                        <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Camper-ervaring</label>
+                        <select value={profiel.camperErvaring || 'Ervaren'} onChange={(e) => setProfiel((p: any) => ({ ...p, camperErvaring: e.target.value }))} className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]">
+                          <option>Beginner</option>
+                          <option>Enige ervaring</option>
+                          <option>Ervaren</option>
+                        </select>
+                      </div>
+                    )}
                     <div>
                       <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Reisritme</label>
                       <select value={profiel.reisritme || 'Evenwichtig tempo'} onChange={(e) => setProfiel((p: any) => ({ ...p, reisritme: e.target.value }))} className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]">
@@ -1062,23 +1064,27 @@ export default function ChatWizard({
                         <option>Actief (Ik plan meer highlights per dag in en beperk langere rustdagen.)</option>
                       </select>
                     </div>
-                    <div>
-                      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Campingvoorkeur</label>
-                      <select value={profiel.campingVoorkeur || 'Kwaliteitscampings met goede faciliteiten'} onChange={(e) => setProfiel((p: any) => ({ ...p, campingVoorkeur: e.target.value }))} className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]">
-                        <option>Kleine Natuurcampings</option>
-                        <option>Familiecampings</option>
-                        <option>Luxe campings</option>
-                        <option>Camperplaatsen</option>
-                        <option>Mix van campings & Camperplaatsen</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Tolwegen/vignetten</label>
-                      <select value={profiel.tolwegenVoorkeur || 'Snelste route'} onChange={(e) => setProfiel((p: any) => ({ ...p, tolwegenVoorkeur: e.target.value }))} className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]">
-                        <option>Snelste route (tol/vignet mag)</option>
-                        <option>Liever tolwegen vermijden waar mogelijk</option>
-                      </select>
-                    </div>
+                    {reisStijl !== 'fly_drive' && (
+                      <div>
+                        <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Campingvoorkeur</label>
+                        <select value={profiel.campingVoorkeur || 'Kwaliteitscampings met goede faciliteiten'} onChange={(e) => setProfiel((p: any) => ({ ...p, campingVoorkeur: e.target.value }))} className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]">
+                          <option>Kleine Natuurcampings</option>
+                          <option>Familiecampings</option>
+                          <option>Luxe campings</option>
+                          <option>Camperplaatsen</option>
+                          <option>Mix van campings & Camperplaatsen</option>
+                        </select>
+                      </div>
+                    )}
+                    {reisStijl !== 'fly_drive' && (
+                      <div>
+                        <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Tolwegen/vignetten</label>
+                        <select value={profiel.tolwegenVoorkeur || 'Snelste route'} onChange={(e) => setProfiel((p: any) => ({ ...p, tolwegenVoorkeur: e.target.value }))} className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]">
+                          <option>Snelste route (tol/vignet mag)</option>
+                          <option>Liever tolwegen vermijden waar mogelijk</option>
+                        </select>
+                      </div>
+                    )}
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1.5">Interesses / bezienswaardigheden (kies meerdere)</label>
