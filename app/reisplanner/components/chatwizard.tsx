@@ -47,7 +47,7 @@ interface ChatWizardProps {
 }
 
 const WORLD_DESTINATIONS = [
-  // Europa — rijvakantie met eigen of gehuurde camper
+  // Europa — rijvakantie met eigen of gehuurde voertuig
   { code: 'NO', naam: 'Noorwegen', vlag: '🇳🇴', regio: 'Europa', flyDrive: false },
   { code: 'FR', naam: 'Frankrijk', vlag: '🇫🇷', regio: 'Europa', flyDrive: false },
   { code: 'IT', naam: 'Italië', vlag: '🇮🇹', regio: 'Europa', flyDrive: false },
@@ -63,10 +63,23 @@ const WORLD_DESTINATIONS = [
   { code: 'FI', naam: 'Finland', vlag: '🇫🇮', regio: 'Europa', flyDrive: false },
   { code: 'IS', naam: 'IJsland', vlag: '🇮🇸', regio: 'Europa', flyDrive: true },
   { code: 'IE', naam: 'Ierland', vlag: '🇮🇪', regio: 'Europa', flyDrive: true },
+  { code: 'PL', naam: 'Polen', vlag: '🇵🇱', regio: 'Europa', flyDrive: false },
+  { code: 'CZ', naam: 'Tsjechië', vlag: '🇨🇿', regio: 'Europa', flyDrive: false },
+  { code: 'HU', naam: 'Hongarije', vlag: '🇭🇺', regio: 'Europa', flyDrive: false },
+  { code: 'GR', naam: 'Griekenland', vlag: '🇬🇷', regio: 'Europa', flyDrive: false },
+  { code: 'TR', naam: 'Turkije', vlag: '🇹🇷', regio: 'Europa', flyDrive: false },
 
-  // Noord-Amerika — Fly & Drive: vlieg, huur camper ter plekke
+  // Noord-Amerika — Fly & Drive: vlieg, huur voertuig ter plekke
   { code: 'CA', naam: 'Canada', vlag: '🇨🇦', regio: 'Noord-Amerika', flyDrive: true },
   { code: 'US', naam: 'Verenigde Staten', vlag: '🇺🇸', regio: 'Noord-Amerika', flyDrive: true },
+
+  // Zuid-Amerika — Fly & Drive
+  { code: 'BR', naam: 'Brazilië', vlag: '🇧🇷', regio: 'Zuid-Amerika', flyDrive: true },
+  { code: 'AR', naam: 'Argentinië', vlag: '🇦🇷', regio: 'Zuid-Amerika', flyDrive: true },
+  { code: 'CL', naam: 'Chili', vlag: '🇨🇱', regio: 'Zuid-Amerika', flyDrive: true },
+  { code: 'PE', naam: 'Peru', vlag: '🇵🇪', regio: 'Zuid-Amerika', flyDrive: true },
+  { code: 'CO', naam: 'Colombia', vlag: '🇨🇴', regio: 'Zuid-Amerika', flyDrive: true },
+  { code: 'EC', naam: 'Ecuador', vlag: '🇪🇨', regio: 'Zuid-Amerika', flyDrive: true },
 
   // Oceanië — Fly & Drive
   { code: 'AU', naam: 'Australië', vlag: '🇦🇺', regio: 'Oceanië', flyDrive: true },
@@ -75,13 +88,31 @@ const WORLD_DESTINATIONS = [
   // Afrika — Fly & Drive
   { code: 'ZA', naam: 'Zuid-Afrika', vlag: '🇿🇦', regio: 'Afrika', flyDrive: true },
   { code: 'NA', naam: 'Namibië', vlag: '🇳🇦', regio: 'Afrika', flyDrive: true },
+  { code: 'MA', naam: 'Marokko', vlag: '🇲🇦', regio: 'Afrika', flyDrive: true },
+  { code: 'EG', naam: 'Egypte', vlag: '🇪🇬', regio: 'Afrika', flyDrive: true },
+  { code: 'KE', naam: 'Kenia', vlag: '🇰🇪', regio: 'Afrika', flyDrive: true },
+  { code: 'TZ', naam: 'Tanzania', vlag: '🇹🇿', regio: 'Afrika', flyDrive: true },
+  { code: 'BW', naam: 'Botswana', vlag: '🇧🇼', regio: 'Afrika', flyDrive: true },
+  { code: 'MW', naam: 'Malawi', vlag: '🇲🇼', regio: 'Afrika', flyDrive: true },
+
+  // Azië — Fly & Drive
+  { code: 'TH', naam: 'Thailand', vlag: '🇹🇭', regio: 'Azië', flyDrive: true },
+  { code: 'JP', naam: 'Japan', vlag: '🇯🇵', regio: 'Azië', flyDrive: true },
+  { code: 'IN', naam: 'India', vlag: '🇮🇳', regio: 'Azië', flyDrive: true },
+  { code: 'VN', naam: 'Vietnam', vlag: '🇻🇳', regio: 'Azië', flyDrive: true },
+  { code: 'ID', naam: 'Indonesië', vlag: '🇮🇩', regio: 'Azië', flyDrive: true },
+  { code: 'MY', naam: 'Maleisië', vlag: '🇲🇾', regio: 'Azië', flyDrive: true },
+  { code: 'LK', naam: 'Sri Lanka', vlag: '🇱🇰', regio: 'Azië', flyDrive: true },
+  { code: 'NP', naam: 'Nepal', vlag: '🇳🇵', regio: 'Azië', flyDrive: true },
 ];
 
 const REGIO_LABELS: Record<string, string> = {
   Europa: 'Europa (rijvakantie)',
   'Noord-Amerika': 'Noord-Amerika (Fly & Drive)',
+  'Zuid-Amerika': 'Zuid-Amerika (Fly & Drive)',
   Oceanië: 'Oceanië (Fly & Drive)',
   Afrika: 'Afrika (Fly & Drive)',
+  Azië: 'Azië (Fly & Drive)',
 };
 
 const SFEER_OPTIES = [
@@ -283,10 +314,6 @@ export default function ChatWizard({
         bestemming: prev.bestemming && prev.bestemming.trim().length > 0 ? prev.bestemming : gekozen,
         reisStijl,
       };
-      // Bij Fly & Drive vlieg je naar de bestemming: geen heenreis met de camper nodig.
-      if (reisStijl === 'fly_drive') {
-        updates.vertrekLocatie = '';
-      }
       return updates;
     });
 
@@ -306,6 +333,31 @@ export default function ChatWizard({
       'Namibië': 'Woestijn, dune en sterrenhemel. Een avontuurlijk Fly & Drive met een gehuurde 4x4 voertuig.',
       'IJsland': 'Vulkaan, gletsjer en waterval. De Ring Road is een reisklassieker; je vliegt naar Reykjavik en huurt ter plekke.',
       'Ierland': 'De Wild Atlantic Way en groene heuvels. Ideaal voor een korte Fly & Drive reis.',
+      'Polen': 'Polen biedt bergen, meren en historische steden. Perfect voor een voertuigreis door Oost-Europa.',
+      'Tsjechië': 'Prag, Boheemse wouden en mooie campings. Een gemakkelijke bestemming voor een voertuigreis.',
+      'Hongarije': 'De Balaton, Thermale baden en Boedapest. Ideaal voor een ontspannen voertuigreis.',
+      'Griekenland': 'Eilanden, azuurblauwe zee en oude ruïnes. Een zonbestemming voor voertuig en ferry.',
+      'Turkije': 'Van Istanboel naar Cappadocië — een avontuurlijk voertuigland met diverse landschappen.',
+      'Brazilië': 'Amazoneregenwoud, stranden en de Pantanal. Vlieg naar São Paulo of Rio en huur ter plekke.',
+      'Argentinië': 'Van Buenos Aires naar Patagonië — eindeloze afstanden voor een epische Fly & Drive.',
+      'Chili': 'De Atacama-woestijn, wijngaarden en Patagonië. Vlieg naar Santiago en huur ter plekke.',
+      'Peru': 'Machu Picchu, de Nazca-lijnen en Amazone. Een cultuur- en natuurbestemming voor avonturiers.',
+      'Colombia': 'Koffieplantages, Cartagena en de Andes. Een opkomende Fly & Drive bestemming in Zuid-Amerika.',
+      'Ecuador': 'Galápagos-eilanden, de Amazone en Quito. Compact maar heel divers.',
+      'Marokko': 'Woestijn, bergen en souks. Een klassieke Fly & Drive bestemming in Noord-Afrika.',
+      'Egypte': 'Piramiden, de Nijl en de Rode Zee. Combineer cultuur met strandvakantie.',
+      'Kenia': 'Safari, de Masai Mara en de kust van Mombasa. Het ultieme Afrika-avontuur.',
+      'Tanzania': 'Serengeti, Kilimanjaro en Zanzibar. Een top safari-bestemming voor 4x4 voertuigen.',
+      'Botswana': 'Okavango-delta en Chobe National Park. Wilde natuur in Southern Africa.',
+      'Malawi': 'Malawimeer en vriendelijke mensen. Een verborgen juweel in Zuid-Afrika.',
+      'Thailand': 'Tempels, stranden en jungle. Vlieg naar Bangkok of Phuket en huur ter plekke.',
+      'Japan': 'Tempels, kersenbloesem en berglandschaften. Een perfecte mix van traditie en moderniteit.',
+      'India': 'De Taj Mahal, Rajasthan en de Himalaya. Kleurrijk en intens.',
+      'Vietnam': 'Ha Long Bay, Hoi An en de Mekong-delta. Een parel in Zuidoost-Azië.',
+      'Indonesië': 'Bali, Java en duizenden eilanden. Vlieg naar Jakarta of Denpasar.',
+      'Maleisië': 'De Maleisische archipel, Borneo en straffe steden. Vlieg naar Kuala Lumpur.',
+      'Sri Lanka': 'Theeplantages, olifanten en stranden. Compact en makkelijk te verkennen.',
+      'Nepal': 'De Himalaya, Everest en oude tempels. Voor de echte avontuurlijke reiziger.',
     };
     
     const landen = profiel.multiCountryLijst || [];
@@ -795,19 +847,19 @@ export default function ChatWizard({
                 </div>
 
                 <div className="space-y-3">
-                  {/* Vertrekpunt (alleen relevant bij rijvakantie) */}
-                  {reisStijl === 'rijvakantie' && (
-                    <div>
-                      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Vertrekpunt</label>
-                      <input 
-                        type="text" 
-                        value={profiel.vertrekLocatie} 
-                        onChange={(e) => setProfiel((p: any) => ({ ...p, vertrekLocatie: e.target.value }))} 
-                        placeholder="Bijv. Utrecht of Zwolle" 
-                        className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none" 
-                      />
-                    </div>
-                  )}
+                  {/* Vertrekpunt (altijd zichtbaar, label past aan reisstijl) */}
+                  <div>
+                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">
+                      {reisStijl === 'fly_drive' ? 'Vertrekvliegveld (optioneel)' : 'Vertrekpunt'}
+                    </label>
+                    <input 
+                      type="text" 
+                      value={profiel.vertrekLocatie} 
+                      onChange={(e) => setProfiel((p: any) => ({ ...p, vertrekLocatie: e.target.value }))} 
+                      placeholder={reisStijl === 'fly_drive' ? 'Bijv. Schiphol, Brussel-Zaventem...' : 'Bijv. Utrecht of Zwolle'} 
+                      className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none" 
+                    />
+                  </div>
 
                   {/* Bestemming selector */}
                   <div>
@@ -822,20 +874,16 @@ export default function ChatWizard({
                     <div className="space-y-2">
                       {[...new Set(WORLD_DESTINATIONS.map((d) => d.regio))].map((regio) => {
                         const landen = WORLD_DESTINATIONS.filter((d) => d.regio === regio);
-                        const flyDriveRegio = landen.some((d) => d.flyDrive);
                         return (
                           <div key={regio} className="space-y-1.5">
                             <div className="flex items-center gap-2">
                               <span className="text-[10px] font-bold text-[#0B7A7B] tracking-wider uppercase">{REGIO_LABELS[regio]}</span>
-                              {flyDriveRegio && (
-                                <span className="text-[10px] bg-amber-50 text-[#D6A23A] font-bold px-2 py-0.5 rounded border border-amber-100">Fly &amp; Drive</span>
-                              )}
                             </div>
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                              {landen.map((land) => {
-                                const isGekozen = (profiel.multiCountryLijst || []).includes(land.naam);
-                                const isFlyDrive = land.flyDrive;
-                                return (
+                                  {landen.map((land) => {
+                                    const isGekozen = (profiel.multiCountryLijst || []).includes(land.naam);
+                                    const isFlyDrive = land.flyDrive;
+                                    return (
                                   <button
                                     key={land.code}
                                     type="button"
@@ -853,11 +901,8 @@ export default function ChatWizard({
                                         : 'bg-[#F4F6F7] text-gray-700 hover:bg-gray-100 border-gray-200'
                                     }`}
                                   >
-                                    <span className="text-base">{land.vlag}</span>
+                                    <span className="text-xl">{land.vlag}</span>
                                     <span className="truncate">{land.naam}</span>
-                                    {isFlyDrive && (
-                                      <span className="text-[10px] bg-[#D6A23A]/10 text-[#D6A23A] font-bold px-1.5 py-0.5 rounded shrink-0 ml-1">✈️</span>
-                                    )}
                                     {isGekozen && <Check className="w-3.5 h-3.5 ml-auto text-white" />}
                                   </button>
                                 );
