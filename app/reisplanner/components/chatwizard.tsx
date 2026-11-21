@@ -137,7 +137,7 @@ export default function ChatWizard({
   useEffect(() => {
     if (stap === 'gezelschap' && berichten.length === 0 && !rexTypt) {
       const naam = reisVoorNaam ? `, ${reisVoorNaam}` : '';
-      startTypeAnimatie(`Hoi${naam}! 👋 Ik ben ReX — de AI die jouw perfecte camperroadtrip samenstelt. Ik analyseer jouw wensen, combineer duizenden campings en routes, en maak een plan dat écht bij jullie past. Laten we beginnen: met wie ga je op avontuur?`);
+      startTypeAnimatie(`Hoi${naam}! 👋 Ik ben ReX — de AI die jouw perfecte roadtrip samenstelt. Ik analyseer jouw wensen, combineer duizenden campings en routes, en maak een plan dat écht bij jullie past. Laten we beginnen: met wie ga je op avontuur?`);
     }
   }, [stap]);
 
@@ -201,7 +201,7 @@ export default function ChatWizard({
     if (nachten >= 21) {
       rexReactie = `${nachten} nachten — wat een roadtrip! Dat is genoeg voor een echte rondreis door meerdere landen. Waar wil je naartoe? Je kunt meerdere landen combineren voor een complete route.`;
     } else if (nachten >= 14) {
-      rexReactie = `${nachten} nachten — de perfecte lengte voor een diepgaande camperreis. Je kunt comfortabel 2-3 regio's ontdekken. Welke landen of regio's spreken jullie aan?`;
+      rexReactie = `${nachten} nachten — de perfecte lengte voor een diepgaande reis. Je kunt comfortabel 2-3 regio's ontdekken. Welke landen of regio's spreken jullie aan?`;
     } else if (nachten >= 7) {
       rexReactie = `${nachten} nachten — compact maar volwaardig. Ik plan een focus-route met de allerbeste highlights in één regio. Waar gaan jullie naartoe?`;
     } else {
@@ -226,8 +226,8 @@ export default function ChatWizard({
     const isFly = reisStijl === 'fly_drive';
     const reisStijlLabel = isFly ? '✈️ Fly & Drive — vliegen en huur ter plekke' : '🚐 Rijvakantie — zelf rijden vanaf huis';
     const rexReactie = isFly
-      ? 'Fly & Drive gekozen! Jullie vliegen naar de bestemming en huuren daar een camper ter plekke. Geen lange heenreis met de camper — de rondreis start op locatie.'
-      : `Rijvakantie gekozen! Jullie rijden zelf vanaf ${profiel.vertrekLocatie || 'huis'} naar de bestemming met de camper.`;
+      ? 'Fly & Drive gekozen! Jullie vliegen naar de bestemming en huuren daar een voertuig ter plekke. Geen lange heenreis met het voertuig — de rondreis start op locatie.'
+      : `Rijvakantie gekozen! Jullie rijden zelf vanaf ${profiel.vertrekLocatie || 'huis'} naar de bestemming met het voertuig.`;
 
     reageerLokaal(reisStijlLabel, rexReactie, 'bestemming_sfeer');
   };
@@ -292,20 +292,20 @@ export default function ChatWizard({
 
     // Destination-specific personal insights
     const destinationInsights: Record<string, string> = {
-      'Noorwegen': 'Noorwegen is een camperparadijs — fjorden, watervallen en de middernachtzon. Ik ken honderden off-the-beaten-path campings langs de fjorden.',
+      'Noorwegen': 'Noorwegen is een reisparadijs — fjorden, watervallen en de middernachtzon. Ik ken honderden off-the-beaten-path campings langs de fjorden.',
       'Italië': 'Italië heeft alles: dolce vita, Dolomieten, kust én cultuur. Ik plan slimme routes die de touristentrap omzeilen.',
       'Frankrijk': 'Frankrijk is zo groot en divers — ik focus op de regio die het best bij jullie sfeer past.',
-      'Spanje': 'Spanje heeft de langste camper-seizoen van Europa. Ik zoek de rustiger plekken buiten de massamassa.',
+      'Spanje': 'Spanje heeft de langste reis-seizoen van Europa. Ik zoek de rustiger plekken buiten de massamassa.',
       'Kroatië': 'Kroatië heeft de mooiste kustlijn van de Adriatische Zee. Ik plan de route langs de beste baaitjes en eilanden.',
       'Zwitserland': 'Zwitserland is spectaculair maar vereist planning — hoogtebeperkingen, smalle pasroutes. Ik hou dit voor jou bij.',
-      'Canada': 'Canada is het ultieme Fly & Drive land — eindeloze bossen, meren en de Rockies. Je vliegt naar Vancouver of Calgary en huurt ter plekke een camper.',
-      'Verenigde Staten': 'Van de Pacific Coast Highway tot de nationale parken van de VS. Vlieg naar Las Vegas, Los Angeles of Seattle en huur een camper ter plekke.',
-      'Australië': 'De Great Ocean Road, de Outback en de Whitsundays. Fly & Drive is hier de standaard: vlieg, huur een camper en ontdek op je eigen tempo.',
-      'Nieuw-Zeeland': 'Van Auckland tot Queenstown — Nieuw-Zeeland is gebouwd voor camperreizen. Vlieg en huur ter plekke.',
-      'Zuid-Afrika': 'De Garden Route en de wildreservaten. Vlieg naar Kaapstad of Johannesburg en huur een 4x4 camper ter plekke.',
-      'Namibië': 'Woestijn, dune en sterrenhemel. Een avontuurlijk Fly & Drive met een gehuurde 4x4 camper.',
-      'IJsland': 'Vulkaan, gletsjer en waterval. De Ring Road is een camperklassieker; je vliegt naar Reykjavik en huurt ter plekke.',
-      'Ierland': 'De Wild Atlantic Way en groene heuvels. Ideaal voor een korte Fly & Drive camperreis.',
+      'Canada': 'Canada is het ultieme Fly & Drive land — eindeloze bossen, meren en de Rockies. Je vliegt naar Vancouver of Calgary en huurt ter plekke een voertuig.',
+      'Verenigde Staten': 'Van de Pacific Coast Highway tot de nationale parken van de VS. Vlieg naar Las Vegas, Los Angeles of Seattle en huur een voertuig ter plekke.',
+      'Australië': 'De Great Ocean Road, de Outback en de Whitsundays. Fly & Drive is hier de standaard: vlieg, huur een voertuig en ontdek op je eigen tempo.',
+      'Nieuw-Zeeland': 'Van Auckland tot Queenstown — Nieuw-Zeeland is gebouwd voor reisreizen. Vlieg en huur ter plekke.',
+      'Zuid-Afrika': 'De Garden Route en de wildreservaten. Vlieg naar Kaapstad of Johannesburg en huur een 4x4 voertuig ter plekke.',
+      'Namibië': 'Woestijn, dune en sterrenhemel. Een avontuurlijk Fly & Drive met een gehuurde 4x4 voertuig.',
+      'IJsland': 'Vulkaan, gletsjer en waterval. De Ring Road is een reisklassieker; je vliegt naar Reykjavik en huurt ter plekke.',
+      'Ierland': 'De Wild Atlantic Way en groene heuvels. Ideaal voor een korte Fly & Drive reis.',
     };
     
     const landen = profiel.multiCountryLijst || [];
@@ -314,7 +314,7 @@ export default function ChatWizard({
     if (isMulti) {
       rexTekst = `Wat een ambitieuze rondreis door ${gekozenBestemming}! Ik stippel een aaneengesloten corridor uit met logische grensovergangen en de mooiste doorgaande routes. Wat is jullie reistempo en sfeervoorkeur?`;
     } else {
-      const insight = destinationInsights[gekozenBestemming] || `${gekozenBestemming} staat op mijn lijst als top camperbestemming. Ik ken er de mooiste routes en verborgen campingplekken.`;
+      const insight = destinationInsights[gekozenBestemming] || `${gekozenBestemming} staat op mijn lijst als top bestemming. Ik ken er de mooiste routes en verborgen campingplekken.`;
       rexTekst = `${insight} Wat is jullie gewenste reistempo en dagbudget?`;
     }
 
@@ -363,7 +363,7 @@ export default function ChatWizard({
     } else {
       // Fly & Drive: vlieg naar bestemming, huur camper ter plekke
       const bestemming = profiel.bestemming || displayBestemming || 'de bestemming';
-      rexReactie = `Fly & Drive gekozen! Jullie vliegen naar ${bestemming} en huuren daar een camper ter plekke. Geen lange heenreis — de rondreis start op locatie. Ik match jullie met een lokale huurcamper:`;
+      rexReactie = `Fly & Drive gekozen! Jullie vliegen naar ${bestemming} en huuren daar een voertuig ter plekke. Geen lange heenreis — de rondreis start op locatie. Ik match jullie met een lokale huurvoertuig:`;
     }
     
     reageerLokaal(label, rexReactie, 'voertuig_details');
@@ -465,7 +465,7 @@ export default function ChatWizard({
       if (!profiel.startDatum || !profiel.eindDatum) return 'Zodra ik de data weet, bereken ik hoeveel etappes en highlights er passen.';
       const nachten = profiel.totaalNachten || 0;
       if (nachten >= 14) return `${nachten} nachten — perfect voor een echte rondreis. Ik kan meerdere regio’s of zelfs meerdere landen combineren in één logische route.`;
-      if (nachten >= 7) return `${nachten} nachten — de ideale lengte voor een volwaardige camperreis.`;
+      if (nachten >= 7) return `${nachten} nachten — de ideale lengte voor een volwaardige reis.`;
       return `${nachten} nachten — compact maar waardevol. Ik plan de beste highlights dichtbij.`;
     }
     if (stap === 'bestemming_sfeer') {
@@ -473,7 +473,7 @@ export default function ChatWizard({
       if (landen.length === 0) return 'Kies je bestemming — ik geef je een route met de mooiste plekken die erbij passen.';
       if (landen.length >= 3) return `${landen.length} landen — ambitieus! Ik plan logische grensovergangen en de beste doorgaande routes.`;
       if (landen.length === 2) return `${landen.join(' → ')} — mooie combinatie. Ik optimaliseer de overgang tussen de landen.`;
-      return `${landen[0]} is een top camperbestemming. Ik ken er honderden ACSI-campings en verborgen routes.`;
+      return `${landen[0]} is een top bestemming. Ik ken er honderden ACSI-campings en verborgen routes.`;
     }
     if (stap === 'tempo_budget') {
       const sfeer = profiel.sfeer || [];
@@ -482,7 +482,7 @@ export default function ChatWizard({
       return `${sfeer.join(' + ')} met ${budget}-budget — ik zoek nu campings die hier perfect bij passen.`;
     }
     if (stap === 'voertuig_keuze') {
-      return 'Het voertuig bepaalt mee welke routes en campings geschikt zijn — brede campers kunnen niet overal.';
+      return 'Het voertuig bepaalt mee welke routes en campings geschikt zijn — brede voertuigen kunnen niet overal.';
     }
     if (stap === 'voertuig_details') {
       const voertuig = profiel.gekozenHuurVoertuig;
@@ -495,7 +495,7 @@ export default function ChatWizard({
     if (stap === 'genereren_klaar') {
       const bestemming = displayBestemming || profiel.bestemming || '';
       const isEuropa = (profiel.multiCountryLijst || []).some((l: string) => WORLD_DESTINATIONS.some((d) => d.naam === l && d.regio === 'Europa'));
-      const campingText = isEuropa ? 'de beste ACSI-campings' : 'de beste campings en camperparken';
+      const campingText = isEuropa ? 'de beste ACSI-campings' : 'de beste campings en vakantieparken';
       return `Ik analyseer ${bestemming}, bereken alle etappes op basis van jullie tempo en zoek ${campingText} per stop.`;
     }
     return 'ReX is klaar om jouw perfecte route samen te stellen.';
@@ -505,7 +505,7 @@ export default function ChatWizard({
   const STAP_CONTEXT: Record<string, { label: string; vraag: string }> = {
     gezelschap: { label: 'voertuigcapaciteit, campingtype, etappelengte', vraag: 'Met wie ga je op avontuur?' },
     datums: { label: 'Aantal etappes, haalbaarheid, seizoensadvies', vraag: 'Wanneer wil je vertrekken?' },
-    reisstijl: { label: 'Heenreis, voertuigtype en camper-opties', vraag: 'Hoe reizen jullie naar de bestemming?' },
+    reisstijl: { label: 'Heenreis, voertuigtype en voertuig-opties', vraag: 'Hoe reizen jullie naar de bestemming?' },
     bestemming_sfeer: { label: 'routes, grensovergangen, regionale highlights', vraag: 'Welke bestemming trekt jullie?' },
     tempo_budget: { label: 'campings, dagafstanden, highlights per sfeer', vraag: 'Wat is jullie reistijl & budget?' },
     voertuig_keuze: { label: 'ReX matcht: campings op afmeting, routes op breedte & hoogte', vraag: 'Met welk voertuig gaan jullie?' },
@@ -723,7 +723,7 @@ export default function ChatWizard({
                 </div>
 
                 <p className="text-sm text-[#0B2735] leading-relaxed">
-                  Voordat we de bestemming bepalen: rijden jullie <strong>zelf vanaf huis</strong> met de camper naar de bestemming, of <strong>vliegen jullie</strong> en huur je ter plekke een camper?
+                  Voordat we de bestemming bepalen: rijden jullie <strong>zelf vanaf huis</strong> met het voertuig naar de bestemming, of <strong>vliegen jullie</strong> en huur je ter plekke een voertuig?
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -740,7 +740,7 @@ export default function ChatWizard({
                       <span className="text-2xl">🚐</span>
                       <div>
                         <p className="font-extrabold text-sm">Zelf rijden vanaf huis</p>
-                        <p className="text-[11px] text-gray-500">Jullie rijden met de camper vanaf vertrekpunt naar de bestemming.</p>
+                        <p className="text-[11px] text-gray-500">Jullie rijden met het voertuig vanaf vertrekpunt naar de bestemming.</p>
                       </div>
                     </div>
                     {reisStijl === 'rijvakantie' && <Check className="w-4 h-4 text-[#D6A23A] ml-auto" />}
@@ -759,7 +759,7 @@ export default function ChatWizard({
                       <span className="text-2xl">✈️</span>
                       <div>
                         <p className="font-extrabold text-sm">Vliegen en ter plaatse reizen</p>
-                        <p className="text-[11px] text-gray-500">Jullie vliegen naar de bestemming en huuren daar een camper ter plekke.</p>
+                        <p className="text-[11px] text-gray-500">Jullie vliegen naar de bestemming en huuren daar een voertuig ter plekke.</p>
                       </div>
                     </div>
                     {reisStijl === 'fly_drive' && <Check className="w-4 h-4 text-[#D6A23A] ml-auto" />}
@@ -769,7 +769,7 @@ export default function ChatWizard({
                 {reisStijl === 'fly_drive' && (
                   <div className="bg-amber-50 rounded-2xl p-4 border border-amber-100">
                     <p className="text-xs font-bold text-amber-900">
-                      ✓ Geen camper-huur van onze eigen listing — jullie huuren een camper ter plekke bij de bestemming.
+                      ✓ Geen huur van onze eigen listing — jullie huuren een voertuig ter plekke bij de bestemming.
                     </p>
                   </div>
                 )}
@@ -881,7 +881,7 @@ export default function ChatWizard({
                     />
                     {reisStijl === 'fly_drive' && (
                       <p className="text-[10px] text-[#0B7A7B] font-bold mt-1">
-                        Je vliegt naar de bestemming en huurt er een camper ter plekke. Geen lange heenreis met de camper.
+                        Je vliegt naar de bestemming en huurt er een voertuig ter plekke. Geen lange heenreis met het voertuig.
                       </p>
                     )}
                   </div>
@@ -1266,7 +1266,7 @@ export default function ChatWizard({
             {stap === 'genereren_klaar' && (
               <div className="space-y-4">
                 <h3 className="font-extrabold text-base text-[#0B2735] flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-[#0B7A7B]" /> Klaar om jullie unieke camperplanning te genereren
+                  <Sparkles className="w-5 h-5 text-[#0B7A7B]" /> Klaar om jullie unieke reisplanning te genereren
                 </h3>
                 <div className="bg-[#EEF5F7] p-3.5 rounded-2xl border border-[#D5E6EB] text-xs text-[#0B2735] space-y-1">
                   <p>✓ <strong>Bestemming:</strong> {displayBestemming || profiel.bestemming}</p>
