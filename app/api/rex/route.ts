@@ -178,6 +178,7 @@ export async function POST(request: Request) {
       const routeStijl = profiel?.gekozenRouteOptie || 'De Natuur & Scenic Route';
       
       const vertrek = profiel?.vertrekLocatie || 'Nederland (Utrecht)';
+      const aankomst = profiel?.aankomstLocatie || profiel?.bestemming || 'Noorwegen';
       const bestemming = profiel?.bestemming || 'Noorwegen';
       const landen = Array.isArray(profiel?.multiCountryLijst) && profiel.multiCountryLijst.length > 0
         ? profiel.multiCountryLijst.join(', ')
@@ -185,7 +186,7 @@ export async function POST(request: Request) {
       const isMultiCountry = (profiel?.multiCountryLijst?.length > 1) || landen.includes(',') || landen.includes('&');
       const isFlyDrive = profiel?.reisStijl === 'fly_drive' || profiel?.voertuigType === 'fly_drive';
       const introRegio = isFlyDrive
-        ? `in en rondom ${landen} (Fly & Drive: vlieg naar ${landen}, huur een camper ter plekke)`
+        ? `van ${aankomst} naar ${vertrek} via ${landen} (Fly & Drive: vlieg naar ${aankomst}, huur camper ter plekke, retour vanaf ${vertrek})`
         : `van ${vertrek} naar ${landen}`;
 
       const sfeer = Array.isArray(profiel?.sfeer) ? profiel.sfeer.join(', ') : (profiel?.sfeer || 'Natuur & Vrijheid');
@@ -245,7 +246,7 @@ REISGEZELSCHAP & VOERTUIG:
 - Budgetniveau: ${profiel.budgetNiveau || 'Comfort'}
 
 STRIKTE EISEN VOOR RIJKE OUTPUT:
-1. Exact ${aantalDagen} opeenvolgende dagen in "dagPlanningsLijst". Dag 1 start in ${isFlyDrive ? landen : vertrek}.
+1. Exact ${aantalDagen} opeenvolgende dagen in "dagPlanningsLijst". Dag 1 start in ${isFlyDrive ? aankomst : vertrek}. Eindpunt is ${isFlyDrive ? vertrek : landen}.
 2. Reële afstanden in kilometers en reële camper-reistijden in uren (campers rijden gemiddeld 75-90 km/u op hoofdwegen).
 3. Echte campings ${isFlyDrive ? 'en camperparken ter plekke' : '(liefst ACSI of bekende campings)'} met bestaande namen.
 4. Echte wandelroutes met naam, reële afstand (km) en wandeltijd.
