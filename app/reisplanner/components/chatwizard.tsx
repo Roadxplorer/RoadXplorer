@@ -381,9 +381,16 @@ export default function ChatWizard({
   };
 
   const handleBevestigTempoBudget = () => {
+    const sfeerArr = Array.isArray(profiel.sfeer) && profiel.sfeer.length ? profiel.sfeer : [];
+    if (sfeerArr.length === 0) {
+      return;
+    }
+    if (!profiel.reisritme) {
+      return;
+    }
     const rijHeen = profiel.maxRijUrenHeenreis || 6;
     const rijLokaal = profiel.maxRijUrenOpBestemming || 2.5;
-    const sfeer = Array.isArray(profiel.sfeer) && profiel.sfeer.length ? profiel.sfeer : [];
+    const sfeer = sfeerArr;
     const interesses = Array.isArray(profiel.specifiekeInteresses) && profiel.specifiekeInteresses.length ? profiel.specifiekeInteresses : [];
     const budget = profiel.budgetNiveau || 'Comfort';
     
@@ -728,25 +735,33 @@ export default function ChatWizard({
             {/* 2. DATUMS */}
             {stap === 'datums' && (
               <div className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="bg-[#F4F6F7] p-3.5 rounded-2xl border border-gray-200">
-                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">📅 Vertrekdatum</label>
-                    <input 
-                      type="date" 
-                      value={profiel.startDatum} 
-                      onChange={(e) => setProfiel((p: any) => ({ ...p, startDatum: e.target.value }))} 
-                      className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]" 
-                    />
+                <div className="bg-[#F4F6F7] p-4 rounded-2xl border border-gray-200">
+                  <div className="flex items-center justify-between mb-3">
+                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-0 shrink-0">📅 Reisdatum</label>
+                    <span className="text-[10px] font-bold text-[#0B7A7B] bg-white px-2 py-0.5 rounded">A → B</span>
                   </div>
-                  <div className="bg-[#F4F6F7] p-3.5 rounded-2xl border border-gray-200">
-                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">🏁 Einddatum</label>
-                    <input 
-                      type="date" 
-                      value={profiel.eindDatum} 
-                      min={profiel.startDatum} 
-                      onChange={(e) => setProfiel((p: any) => ({ ...p, eindDatum: e.target.value }))} 
-                      className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]" 
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="bg-white p-2.5 rounded-xl border border-gray-200">
+                      <label className="block text-[9px] font-bold text-gray-500 uppercase mb-1">Start</label>
+                      <input 
+                        type="date" 
+                        value={profiel.startDatum} 
+                        onChange={(e) => setProfiel((p: any) => ({ ...p, startDatum: e.target.value }))} 
+                        className="w-full bg-transparent border-none text-xs font-bold text-[#0B2735] outline-none" 
+                        required
+                      />
+                    </div>
+                    <div className="bg-white p-2.5 rounded-xl border border-gray-200">
+                      <label className="block text-[9px] font-bold text-gray-500 uppercase mb-0 shrink-0">Eind</label>
+                      <input 
+                        type="date" 
+                        value={profiel.eindDatum} 
+                        min={profiel.startDatum} 
+                        onChange={(e) => setProfiel((p: any) => ({ ...p, eindDatum: e.target.value }))} 
+                        className="w-full bg-transparent border-none text-xs font-bold text-[#0B2735] outline-none" 
+                        required
+                      />
+                    </div>
                   </div>
                 </div>
 
