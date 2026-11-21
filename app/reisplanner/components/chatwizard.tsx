@@ -736,9 +736,9 @@ export default function ChatWizard({
             {stap === 'datums' && (
               <div className="space-y-4">
                 <div className="bg-[#F4F6F7] p-4 rounded-2xl border border-gray-200">
-                  <div className="flex items-center justify-between mb-3">
-                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-0 shrink-0">📅 Reisdatum</label>
-                    <span className="text-[10px] font-bold text-[#0B7A7B] bg-white px-2 py-0.5 rounded">A → B</span>
+                  <div className="flex items-center gap-2 mb-3">
+                    <Calendar className="w-4 h-4 text-[#0B7A7B]" />
+                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-0 shrink-0">Reisdatum</label>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="bg-white p-2.5 rounded-xl border border-gray-200">
