@@ -401,7 +401,11 @@ export default function ChatWizard({
     let rexReactie = `Helder! Ik heb jullie profiel goed begrepen: ${sfeerSamenvatting}, ${budget}-budget, max ${rijLokaal}u rijden per dag op locatie`;
     if (interesseSamenvatting) rexReactie += `, met nadruk op ${interesseSamenvatting}`;
     if (profiel.specifiekeWensen?.trim()) rexReactie += `. En ik heb jullie must-sees genoteerd — die komen zeker terug in de planning`;
-    rexReactie += `. Nu koppel ik het beste voertuig aan jullie profiel — inclusief een realtime AI match-score!`;
+    if (reisStijl === 'fly_drive') {
+      rexReactie += `. Kies nu het type voertuig dat jullie ter plekke willen huren:`;
+    } else {
+      rexReactie += `. Nu koppel ik het beste voertuig aan jullie profiel — inclusief een realtime AI match-score!`;
+    }
     
     reageerLokaal(
       `Heenreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag • Budget: ${budget}${sfeer.length ? ` • ${sfeerSamenvatting}` : ''}`,
@@ -1158,12 +1162,12 @@ export default function ChatWizard({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {[
-                    { id: 'huur_camper', titel: 'Camper huren', sub: 'Luxe huurcampers met volledige uitrusting' },
-                    { id: 'huur_caravan', titel: 'Caravan huren', sub: 'Comfortabele huurcaravans voor onderweg' },
+                    { id: 'huur_camper', titel: 'Camper', sub: 'Luxe huurcampers met volledige uitrusting' },
+                    { id: 'huur_caravan', titel: 'Caravan', sub: 'Comfortabele huurcaravans voor onderweg' },
                     { id: 'eigen_camper', titel: 'Eigen camper', sub: 'Reizen met je eigen vertrouwde camper' },
                     { id: 'eigen_caravan', titel: 'Eigen caravan', sub: 'Op pad met je eigen caravan achter de auto' },
                     { id: 'fly_drive', titel: 'Vlieg &amp; Huur ter plekke', sub: 'Vlieg naar bestemming en huur een camper ter plekke' },
-                    { id: 'huur_auto', titel: 'Auto huren', sub: 'Huur een auto ter plekke' },
+                    { id: 'huur_auto', titel: 'Auto', sub: 'Huur een auto ter plekke' },
                   ].filter((v) => {
                     if (reisStijl === 'fly_drive') return v.id === 'huur_camper' || v.id === 'huur_caravan' || v.id === 'huur_auto';
                     return true;
