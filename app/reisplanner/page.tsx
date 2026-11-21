@@ -43,6 +43,8 @@ interface ReisProfiel {
   totaalNachten: number;
   bestemming: string;
   vertrekLocatie: string;
+  aankomstLocatie: string;
+  locatiesZelfde: boolean;
   specifiekeWensen: string;
   sfeer: string[];
   maxRijUrenHeenreis: number;
@@ -100,6 +102,8 @@ export default function ReisplannerPage() {
     totaalNachten: 0,
     bestemming: '',
     vertrekLocatie: '',
+    aankomstLocatie: '',
+    locatiesZelfde: false,
     specifiekeWensen: '',
     sfeer: [],
     maxRijUrenHeenreis: 6,

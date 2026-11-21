@@ -302,8 +302,17 @@ export default function ChatWizard({
   };
 
   const handleBevestigBestemming = () => {
-    if (!profiel.vertrekLocatie || profiel.vertrekLocatie.trim().length === 0) {
-      return;
+    if (reisStijl === 'fly_drive') {
+      if (!profiel.vertrekLocatie || profiel.vertrekLocatie.trim().length === 0) {
+        return;
+      }
+      if (!profiel.locatiesZelfde && (!profiel.aankomstLocatie || profiel.aankomstLocatie.trim().length === 0)) {
+        return;
+      }
+    } else {
+      if (!profiel.vertrekLocatie || profiel.vertrekLocatie.trim().length === 0) {
+        return;
+      }
     }
     const gekozenBestemming = profiel.multiCountryLijst?.length > 0 ? profiel.multiCountryLijst.join(', ') : (profiel.bestemming || 'Noorwegen');
     const isMulti = (profiel.multiCountryLijst?.length > 1) || gekozenBestemming.includes(',');
@@ -373,8 +382,12 @@ export default function ChatWizard({
       rexTekst = `${insight} Wat is jullie gewenste reistempo en dagbudget?`;
     }
 
+    const vertrekLabel = reisStijl === 'fly_drive' 
+      ? `${profiel.vertrekLocatie} → ${profiel.locatiesZelfde ? 'zelfde' : profiel.aankomstLocatie}` 
+      : profiel.vertrekLocatie || 'Nederland';
+
     reageerLokaal(
-      `Naar ${gekozenBestemming} vanuit ${profiel.vertrekLocatie || 'Nederland'}`, 
+      `Naar ${gekozenBestemming} vanuit ${vertrekLabel}`, 
       rexTekst, 
       'tempo_budget'
     );
@@ -882,7 +895,7 @@ export default function ChatWizard({
                   {/* Vertrekpunt (altijd zichtbaar en verplicht) */}
                   <div>
                   <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">
-                    Aankomst <span className="text-rose-500 font-bold">*</span>
+                    {reisStijl === 'fly_drive' ? 'Vertrek locatie' : 'Aankomst'} <span className="text-rose-500 font-bold">*</span>
                   </label>
                   <input 
                     type="text" 
@@ -894,7 +907,45 @@ export default function ChatWizard({
                   />
                   </div>
 
-                  {/* Bestemming selector */}
+                      {reisStijl === 'fly_drive' && (
+                        <>
+                          {/* Aankomst locatie */}
+                          <div>
+                            <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">
+                              Aankomst locatie <span className="text-rose-500 font-bold">*</span>
+                            </label>
+                            <input 
+                              type="text" 
+                              value={profiel.aankomstLocatie} 
+                              onChange={(e) => setProfiel((p: any) => ({ ...p, aankomstLocatie: e.target.value }))} 
+                              placeholder="Bijv. Vancouver, Calgary, Kaapstad..."
+                              className={`w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none ${profiel.locatiesZelfde ? 'bg-[#F0FDF4] border-[#10B981]/30' : ''}`} 
+                              required
+                              disabled={profiel.locatiesZelfde}
+                            />
+                          </div>
+
+                          {/* Sync checkbox */}
+                          <label className="flex items-center space-x-2 bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 cursor-pointer">
+                            <input 
+                              type="checkbox" 
+                              checked={profiel.locatiesZelfde} 
+                              onChange={(e) => {
+                                const checked = e.target.checked;
+                                setProfiel((p: any) => ({
+                                  ...p, 
+                                  locatiesZelfde: checked,
+                                  aankomstLocatie: checked ? p.vertrekLocatie : p.aankomstLocatie,
+                                }));
+                              }} 
+                              className="w-4 h-4 accent-[#0B7A7B]" 
+                            />
+                            <span className="text-xs font-bold text-[#0B2735]">Vertrek- en aankomstlocatie zijn hetzelfde</span>
+                          </label>
+                        </>
+                      )}
+
+                      {/* Bestemming selector */}
                   <div>
                     <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1.5 flex items-center justify-between">
                       <span>Selecteer bestemming(en)</span>
