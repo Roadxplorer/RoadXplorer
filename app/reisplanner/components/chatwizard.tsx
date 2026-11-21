@@ -46,20 +46,43 @@ interface ChatWizardProps {
   displayBestemming: string;
 }
 
-const POPULAIRE_LANDEN = [
-  { code: 'NO', naam: 'Noorwegen', vlag: '🇳🇴' },
-  { code: 'FR', naam: 'Frankrijk', vlag: '🇫🇷' },
-  { code: 'IT', naam: 'Italië', vlag: '🇮🇹' },
-  { code: 'ES', naam: 'Spanje', vlag: '🇪🇸' },
-  { code: 'AT', naam: 'Oostenrijk', vlag: '🇦🇹' },
-  { code: 'DE', naam: 'Duitsland', vlag: '🇩🇪' },
-  { code: 'CH', naam: 'Zwitserland', vlag: '🇨🇭' },
-  { code: 'HR', naam: 'Kroatië', vlag: '🇭🇷' },
-  { code: 'SE', naam: 'Zweden', vlag: '🇸🇪' },
-  { code: 'DK', naam: 'Denemarken', vlag: '🇩🇰' },
-  { code: 'PT', naam: 'Portugal', vlag: '🇵🇹' },
-  { code: 'BE', naam: 'België', vlag: '🇧🇪' },
+const WORLD_DESTINATIONS = [
+  // Europa — rijvakantie met eigen of gehuurde camper
+  { code: 'NO', naam: 'Noorwegen', vlag: '🇳🇴', regio: 'Europa', flyDrive: false },
+  { code: 'FR', naam: 'Frankrijk', vlag: '🇫🇷', regio: 'Europa', flyDrive: false },
+  { code: 'IT', naam: 'Italië', vlag: '🇮🇹', regio: 'Europa', flyDrive: false },
+  { code: 'ES', naam: 'Spanje', vlag: '🇪🇸', regio: 'Europa', flyDrive: false },
+  { code: 'AT', naam: 'Oostenrijk', vlag: '🇦🇹', regio: 'Europa', flyDrive: false },
+  { code: 'DE', naam: 'Duitsland', vlag: '🇩🇪', regio: 'Europa', flyDrive: false },
+  { code: 'CH', naam: 'Zwitserland', vlag: '🇨🇭', regio: 'Europa', flyDrive: false },
+  { code: 'HR', naam: 'Kroatië', vlag: '🇭🇷', regio: 'Europa', flyDrive: false },
+  { code: 'SE', naam: 'Zweden', vlag: '🇸🇪', regio: 'Europa', flyDrive: false },
+  { code: 'DK', naam: 'Denemarken', vlag: '🇩🇰', regio: 'Europa', flyDrive: false },
+  { code: 'PT', naam: 'Portugal', vlag: '🇵🇹', regio: 'Europa', flyDrive: false },
+  { code: 'BE', naam: 'België', vlag: '🇧🇪', regio: 'Europa', flyDrive: false },
+  { code: 'FI', naam: 'Finland', vlag: '🇫🇮', regio: 'Europa', flyDrive: false },
+  { code: 'IS', naam: 'IJsland', vlag: '🇮🇸', regio: 'Europa', flyDrive: true },
+  { code: 'IE', naam: 'Ierland', vlag: '🇮🇪', regio: 'Europa', flyDrive: true },
+
+  // Noord-Amerika — Fly & Drive: vlieg, huur camper ter plekke
+  { code: 'CA', naam: 'Canada', vlag: '🇨🇦', regio: 'Noord-Amerika', flyDrive: true },
+  { code: 'US', naam: 'Verenigde Staten', vlag: '🇺🇸', regio: 'Noord-Amerika', flyDrive: true },
+
+  // Oceanië — Fly & Drive
+  { code: 'AU', naam: 'Australië', vlag: '🇦🇺', regio: 'Oceanië', flyDrive: true },
+  { code: 'NZ', naam: 'Nieuw-Zeeland', vlag: '🇳🇿', regio: 'Oceanië', flyDrive: true },
+
+  // Afrika — Fly & Drive
+  { code: 'ZA', naam: 'Zuid-Afrika', vlag: '🇿🇦', regio: 'Afrika', flyDrive: true },
+  { code: 'NA', naam: 'Namibië', vlag: '🇳🇦', regio: 'Afrika', flyDrive: true },
 ];
+
+const REGIO_LABELS: Record<string, string> = {
+  Europa: 'Europa (rijvakantie)',
+  'Noord-Amerika': 'Noord-Amerika (Fly & Drive)',
+  Oceanië: 'Oceanië (Fly & Drive)',
+  Afrika: 'Afrika (Fly & Drive)',
+};
 
 const SFEER_OPTIES = [
   { id: 'Natuur & Rust', label: 'Natuur & Rust', icoon: TreePine, desc: 'Bergen, bossen, meren en vrije natuur' },
@@ -101,6 +124,7 @@ export default function ChatWizard({
   const chatEindeRef = useRef<HTMLDivElement>(null);
   const [gebezigdeTekst, setGebezigdeTekst] = useState('');
   const [isPlanningGenereren, setIsPlanningGenereren] = useState(false);
+  const [reisStijl, setReisStijl] = useState<'rijvakantie' | 'fly_drive'>('rijvakantie');
 
   const gebruikersNaam = profiel.username && profiel.username.trim() !== '' && profiel.username !== 'Reiziger' ? profiel.username : '';
 
@@ -234,11 +258,20 @@ export default function ChatWizard({
 
     // Leg de gekozen bestemming vast in profiel.bestemming zodat dashboard, header,
     // autosave en de API dezelfde bestemming zien (fixes "niet overgenomen"-regressie).
-    setProfiel((prev: any) => ({
-      ...prev,
-      bestemming: prev.bestemming && prev.bestemming.trim().length > 0 ? prev.bestemming : gekozenBestemming,
-    }));
-    
+    setProfiel((prev: any) => {
+      const gekozen = prev.multiCountryLijst?.length > 0 ? prev.multiCountryLijst.join(', ') : (prev.bestemming || 'Noorwegen');
+      const updates: any = {
+        ...prev,
+        bestemming: prev.bestemming && prev.bestemming.trim().length > 0 ? prev.bestemming : gekozen,
+        reisStijl,
+      };
+      // Bij Fly & Drive vlieg je naar de bestemming: geen heenreis met de camper nodig.
+      if (reisStijl === 'fly_drive') {
+        updates.vertrekLocatie = '';
+      }
+      return updates;
+    });
+
     // Destination-specific personal insights
     const destinationInsights: Record<string, string> = {
       'Noorwegen': 'Noorwegen is een camperparadijs — fjorden, watervallen en de middernachtzon. Ik ken honderden off-the-beaten-path campings langs de fjorden.',
@@ -247,6 +280,14 @@ export default function ChatWizard({
       'Spanje': 'Spanje heeft de langste camper-seizoen van Europa. Ik zoek de rustiger plekken buiten de massamassa.',
       'Kroatië': 'Kroatië heeft de mooiste kustlijn van de Adriatische Zee. Ik plan de route langs de beste baaitjes en eilanden.',
       'Zwitserland': 'Zwitserland is spectaculair maar vereist planning — hoogtebeperkingen, smalle pasroutes. Ik hou dit voor jou bij.',
+      'Canada': 'Canada is het ultieme Fly & Drive land — eindeloze bossen, meren en de Rockies. Je vliegt naar Vancouver of Calgary en huurt ter plekke een camper.',
+      'Verenigde Staten': 'Van de Pacific Coast Highway tot de nationale parken van de VS. Vlieg naar Las Vegas, Los Angeles of Seattle en huur een camper ter plekke.',
+      'Australië': 'De Great Ocean Road, de Outback en de Whitsundays. Fly & Drive is hier de standaard: vlieg, huur een camper en ontdek op je eigen tempo.',
+      'Nieuw-Zeeland': 'Van Auckland tot Queenstown — Nieuw-Zeeland is gebouwd voor camperreizen. Vlieg en huur ter plekke.',
+      'Zuid-Afrika': 'De Garden Route en de wildreservaten. Vlieg naar Kaapstad of Johannesburg en huur een 4x4 camper ter plekke.',
+      'Namibië': 'Woestijn, dune en sterrenhemel. Een avontuurlijk Fly & Drive met een gehuurde 4x4 camper.',
+      'IJsland': 'Vulkaan, gletsjer en waterval. De Ring Road is een camperklassieker; je vliegt naar Reykjavik en huurt ter plekke.',
+      'Ierland': 'De Wild Atlantic Way en groene heuvels. Ideaal voor een korte Fly & Drive camperreis.',
     };
     
     const landen = profiel.multiCountryLijst || [];
@@ -299,8 +340,12 @@ export default function ChatWizard({
       rexReactie = `Slim! Een caravan huren geeft je de vrijheid om de auto los te laten op de camping. Ik zoek modellen die geschikt zijn voor jullie groep:`;
     } else if (optie === 'eigen_camper') {
       rexReactie = `Jullie eigen camper — dan weet jij precies wat je hebt! Vul de afmetingen in zodat ik routes kan plannen die passen voor jouw camper (bruggen, bergpassen, parkeerplekken):`;
-    } else {
+    } else if (optie === 'eigen_caravan') {
       rexReactie = `Eigen caravan, dat geeft veel vrijheid! Vul de specificaties in zodat ik rekening houd met de juiste routes en campings:`;
+    } else {
+      // Fly & Drive: vlieg naar bestemming, huur camper ter plekke
+      const bestemming = profiel.bestemming || displayBestemming || 'de bestemming';
+      rexReactie = `Fly & Drive gekozen! Jullie vliegen naar ${bestemming} en huuren daar een camper ter plekke. Geen lange heenreis — de rondreis start op locatie. Ik match jullie met een lokale huurcamper:`;
     }
     
     reageerLokaal(label, rexReactie, 'voertuig_details');
@@ -430,7 +475,9 @@ export default function ChatWizard({
     }
     if (stap === 'genereren_klaar') {
       const bestemming = displayBestemming || profiel.bestemming || '';
-      return `Ik analyseer ${bestemming}, bereken alle etappes op basis van jullie tempo, en zoek de beste ACSI-campings per stop.`;
+      const isEuropa = (profiel.multiCountryLijst || []).some((l: string) => WORLD_DESTINATIONS.some((d) => d.naam === l && d.regio === 'Europa'));
+      const campingText = isEuropa ? 'de beste ACSI-campings' : 'de beste campings en camperparken';
+      return `Ik analyseer ${bestemming}, bereken alle etappes op basis van jullie tempo en zoek ${campingText} per stop.`;
     }
     return 'ReX is klaar om jouw perfecte route samen te stellen.';
   };
@@ -650,65 +697,133 @@ export default function ChatWizard({
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
-                    <Globe className="w-5 h-5 text-[#0B7A7B]" /> 3. Bestemming &amp; Rondreis door meerdere landen
+                    <Globe className="w-5 h-5 text-[#0B7A7B]" /> {reisStijl === 'fly_drive' ? 'Fly &amp; Drive Bestemming' : 'Bestemming &amp; Rondreis'}
                   </h3>
                   <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 3 van 6</span>
                 </div>
 
                 <div className="space-y-3">
-                  <div>
-                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Vertrekpunt</label>
-                    <input 
-                      type="text" 
-                      value={profiel.vertrekLocatie} 
-                      onChange={(e) => setProfiel((p: any) => ({ ...p, vertrekLocatie: e.target.value }))} 
-                      placeholder="Bijv. Utrecht of Zwolle" 
-                      className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none" 
-                    />
+                  {/* Reisstijl toggle */}
+                  <div className="flex items-center gap-2 p-2 rounded-xl border border-gray-200 bg-[#F4F6F7]">
+                    <label className="text-[10px] font-bold text-gray-500 uppercase mb-0 shrink-0">Reisstijl</label>
+                    <div className="flex gap-1 flex-1">
+                      <button
+                        type="button"
+                        onClick={() => setReisStijl('rijvakantie')}
+                        className={`flex-1 py-2 rounded-xl text-xs font-bold transition ${
+                          reisStijl === 'rijvakantie'
+                            ? 'bg-[#0B7A7B] text-white shadow-sm'
+                            : 'bg-white text-[#0B2735] hover:bg-gray-100 border-gray-200'
+                        }`}
+                      >
+                        🚐 Rijvakantie
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setReisStijl('fly_drive')}
+                        className={`flex-1 py-2 rounded-xl text-xs font-bold transition ${
+                          reisStijl === 'fly_drive'
+                            ? 'bg-[#0B7A7B] text-white shadow-sm'
+                            : 'bg-white text-[#0B2735] hover:bg-gray-100 border-gray-200'
+                        }`}
+                      >
+                        ✈️ Fly &amp; Drive
+                      </button>
+                    </div>
+                    <span className={`text-[10px] ${reisStijl === 'fly_drive' ? 'text-[#D6A23A]' : 'text-gray-400'} font-bold shrink-0 ${reisStijl === 'fly_drive' ? 'ml-2' : ''}`}>
+                      {reisStijl === 'fly_drive' ? 'Vlieg + huur ter plekke' : 'Rijvakantie'}
+                    </span>
                   </div>
 
-                  {/* Multi-country buttons selector */}
+                  {/* Vertrekpunt (alleen relevant bij rijvakantie) */}
+                  {reisStijl === 'rijvakantie' && (
+                    <div>
+                      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Vertrekpunt</label>
+                      <input 
+                        type="text" 
+                        value={profiel.vertrekLocatie} 
+                        onChange={(e) => setProfiel((p: any) => ({ ...p, vertrekLocatie: e.target.value }))} 
+                        placeholder="Bijv. Utrecht of Zwolle" 
+                        className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none" 
+                      />
+                    </div>
+                  )}
+
+                  {/* Bestemming selector */}
                   <div>
                     <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1.5 flex items-center justify-between">
-                      <span>Selecteer één of meerdere landen voor jouw rondreis:</span>
+                      <span>Selecteer bestemming(en)</span>
                       {profiel.multiCountryLijst?.length > 1 && (
-                        <span className="text-[#0B7A7B] font-extrabold">🌟 {profiel.multiCountryLijst.length} landen gekozen (Multi-Country)</span>
+                        <span className="text-[#0B7A7B] font-extrabold">🌟 {profiel.multiCountryLijst.length} gekozen</span>
                       )}
                     </label>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      {POPULAIRE_LANDEN.map((land) => {
-                        const isGekozen = (profiel.multiCountryLijst || []).includes(land.naam);
+                    {/* Continent-groepeerd */}
+                    <div className="space-y-2">
+                      {[...new Set(WORLD_DESTINATIONS.map((d) => d.regio))].map((regio) => {
+                        const landen = WORLD_DESTINATIONS.filter((d) => d.regio === regio);
+                        const flyDriveRegio = landen.some((d) => d.flyDrive);
                         return (
-                          <button
-                            key={land.code}
-                            type="button"
-                            onClick={() => toggleLand(land.naam)}
-                            className={`p-2 rounded-xl border text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
-                              isGekozen 
-                                ? 'bg-[#0B7A7B] text-white border-[#0B7A7B] shadow-xs' 
-                                : 'bg-[#F4F6F7] text-gray-700 hover:bg-gray-100 border-gray-200'
-                            }`}
-                          >
-                            <span className="text-base">{land.vlag}</span>
-                            <span className="truncate">{land.naam}</span>
-                            {isGekozen && <Check className="w-3.5 h-3.5 ml-auto text-white" />}
-                          </button>
+                          <div key={regio} className="space-y-1.5">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] font-bold text-[#0B7A7B] tracking-wider uppercase">{REGIO_LABELS[regio]}</span>
+                              {flyDriveRegio && (
+                                <span className="text-[10px] bg-amber-50 text-[#D6A23A] font-bold px-2 py-0.5 rounded border border-amber-100">Fly &amp; Drive</span>
+                              )}
+                            </div>
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                              {landen.map((land) => {
+                                const isGekozen = (profiel.multiCountryLijst || []).includes(land.naam);
+                                const isFlyDrive = land.flyDrive;
+                                return (
+                                  <button
+                                    key={land.code}
+                                    type="button"
+                                    onClick={() => {
+                                      // Fly & Drive destinations zijn single-bestemming: reset multi-country lijst
+                                      if (isFlyDrive) {
+                                        setProfiel((p: any) => ({ ...p, multiCountryLijst: [land.naam] }));
+                                      } else {
+                                        toggleLand(land.naam);
+                                      }
+                                    }}
+                                    className={`p-2 rounded-xl border text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
+                                      isGekozen
+                                        ? 'bg-[#0B7A7B] text-white border-[#0B7A7B] shadow-xs'
+                                        : 'bg-[#F4F6F7] text-gray-700 hover:bg-gray-100 border-gray-200'
+                                    }`}
+                                  >
+                                    <span className="text-base">{land.vlag}</span>
+                                    <span className="truncate">{land.naam}</span>
+                                    {isFlyDrive && (
+                                      <span className="text-[10px] bg-[#D6A23A]/10 text-[#D6A23A] font-bold px-1.5 py-0.5 rounded shrink-0 ml-1">✈️</span>
+                                    )}
+                                    {isGekozen && <Check className="w-3.5 h-3.5 ml-auto text-white" />}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
                         );
                       })}
                     </div>
                   </div>
 
-                  {/* Vrij invoerveld voor specifieke regio of steden */}
+                  {/* Vrij invoerveld */}
                   <div>
-                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Specifieke regio, steden of bestemming (optioneel)</label>
+                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Specifieke regio, stad of bestemming (optioneel)</label>
                     <input 
                       type="text" 
                       value={profiel.bestemming} 
                       onChange={(e) => setProfiel((p: any) => ({ ...p, bestemming: e.target.value }))} 
-                      placeholder="Bijv. Loire-vallei, Dolomieten, Geirangerfjord..." 
+                      placeholder={reisStijl === 'fly_drive' ? 'Bijv. Vancouver, Calgary, Kaapstad...' : 'Bijv. Loire-vallei, Dolomieten, Geirangerfjord...'} 
                       className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none" 
                     />
+                    {reisStijl === 'fly_drive' && (
+                      <p className="text-[10px] text-[#0B7A7B] font-bold mt-1">
+                        Je vliegt naar de bestemming en huurt er een camper ter plekke. Geen lange heenreis met de camper.
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -901,6 +1016,7 @@ export default function ChatWizard({
                     { id: 'huur_caravan', titel: 'Caravan huren', sub: 'Comfortabele huurcaravans voor onderweg' },
                     { id: 'eigen_camper', titel: 'Eigen camper', sub: 'Reizen met je eigen vertrouwde camper' },
                     { id: 'eigen_caravan', titel: 'Eigen caravan', sub: 'Op pad met je eigen caravan achter de auto' },
+                    { id: 'fly_drive', titel: 'Vlieg &amp; Huur ter plekke', sub: 'Vlieg naar bestemming en huur een camper ter plekke' },
                   ].map((v) => {
                     const isGekozen = profiel.voertuigType === v.id;
                     return (
@@ -923,7 +1039,7 @@ export default function ChatWizard({
             {/* 6. INTELLIGENTE VOERTUIG MATCH LIJST */}
             {stap === 'voertuig_details' && (
               <div className="space-y-4">
-                {(profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan') ? (
+                {(profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan' || profiel.voertuigType === 'fly_drive') ? (
                   <>
                     <div className="flex items-center justify-between">
                       <div>

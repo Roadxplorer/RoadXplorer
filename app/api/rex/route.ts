@@ -183,6 +183,10 @@ export async function POST(request: Request) {
         ? profiel.multiCountryLijst.join(', ')
         : bestemming;
       const isMultiCountry = (profiel?.multiCountryLijst?.length > 1) || landen.includes(',') || landen.includes('&');
+      const isFlyDrive = profiel?.reisStijl === 'fly_drive' || profiel?.voertuigType === 'fly_drive';
+      const introRegio = isFlyDrive
+        ? `in en rondom ${landen} (Fly & Drive: vlieg naar ${landen}, huur een camper ter plekke)`
+        : `van ${vertrek} naar ${landen}`;
 
       const sfeer = Array.isArray(profiel?.sfeer) ? profiel.sfeer.join(', ') : (profiel?.sfeer || 'Natuur & Vrijheid');
       const isSteden = sfeer.toLowerCase().includes('stad') || sfeer.toLowerCase().includes('cultuur');
@@ -212,7 +216,7 @@ export async function POST(request: Request) {
       const specifiekeWensen = (profiel?.specifiekeWensen || '').toString().trim() || 'Geen extra specifieke wensen opgegeven';
 
       const prompt = `Je bent ReX, de exclusieve AI-roadtrip-expert en gecertificeerd route-architect van RoadXplorer.
-Genereer een ultra-realistische, zeer gedetailleerde en complete dag-tot-dag camper reisplanning van exact ${aantalDagen} dagen van ${vertrek} naar ${landen} voor ${profiel.username || 'de reiziger'}.
+Genereer een ultra-realistische, zeer gedetailleerde en complete dag-tot-dag camper reisplanning van exact ${aantalDagen} dagen ${introRegio} voor ${profiel.username || 'de reiziger'}.
 
 BELANGRIJK: NIETS VERZINNEN. ALLE PLAATSNAMEN, WEGEN, BEZIENSWAARDIGHEDEN, WANDELROUTES EN CAMPINGS MOETEN ECHT BESTAAN IN DE WERKELIJKHEID MET REËLE AFSTANDEN EN (ZO GOED MOGELIJK) REËLE COÖRDINATEN.
 
@@ -236,14 +240,14 @@ REISGEZELSCHAP & VOERTUIG:
 - Reizigers: ${profiel.gezelschap || 'Gezin / Stel'} (${totaalReizigers} personen ${profiel.aantalKinderen ? `inclusief ${profiel.aantalKinderen} kinderen` : ''})
 - Huisdieren: ${profiel.huisdierenMee ? 'Ja (alle geselecteerde campings MOETEN honden/huisdieren toelaten)' : 'Nee'}
 - Vervoermiddel: ${voertuigBeschrijving}
-- Max rij-uren per dag tijdens doorreis/heenreis: maximaal ${maxRijHeen} uur.
+- Max rij-uren per dag tijdens doorreis/heenreis: ${isFlyDrive ? 'Geen — vliegtuig & Drive, start direct op bestemming' : `maximaal ${maxRijHeen} uur`}.
 - Max rij-uren per dag op bestemming: maximaal ${maxRijLokaal} uur.
 - Budgetniveau: ${profiel.budgetNiveau || 'Comfort'}
 
 STRIKTE EISEN VOOR RIJKE OUTPUT:
-1. Exact ${aantalDagen} opeenvolgende dagen in "dagPlanningsLijst". Dag 1 start in ${vertrek}.
+1. Exact ${aantalDagen} opeenvolgende dagen in "dagPlanningsLijst". Dag 1 start in ${isFlyDrive ? landen : vertrek}.
 2. Reële afstanden in kilometers en reële camper-reistijden in uren (campers rijden gemiddeld 75-90 km/u op hoofdwegen).
-3. Echte campings (liefst ACSI of bekende campings) met bestaande namen.
+3. Echte campings ${isFlyDrive ? 'en camperparken ter plekke' : '(liefst ACSI of bekende campings)'} met bestaande namen.
 4. Echte wandelroutes met naam, reële afstand (km) en wandeltijd.
 5. Verwerk de specifieke wensen/must-sees van de reiziger expliciet in de juiste dag(en) en in de highlights.
 6. PER DAG: voeg in "extraHighlights" minimaal 2 tot 4 concrete, ECHTE bezienswaardigheden/stops/viewpoints toe die bij die dag/etappe horen (naam + korte beschrijving + categorie). Kies afwisselend: natuur, uitzichtpunten, dorpen/steden, cultuur, watervallen, meren, etc.
