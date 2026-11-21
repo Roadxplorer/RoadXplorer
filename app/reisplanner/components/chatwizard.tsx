@@ -124,7 +124,7 @@ export default function ChatWizard({
   const chatEindeRef = useRef<HTMLDivElement>(null);
   const [gebezigdeTekst, setGebezigdeTekst] = useState('');
   const [isPlanningGenereren, setIsPlanningGenereren] = useState(false);
-  const [reisStijl, setReisStijl] = useState<'rijvakantie' | 'fly_drive'>('rijvakantie');
+  const [reisStijl, setReisStijl] = useState<'rijvakantie' | 'fly_drive'>(profiel.reisStijl || 'rijvakantie');
 
   const gebruikersNaam = profiel.username && profiel.username.trim() !== '' && profiel.username !== 'Reiziger' ? profiel.username : '';
 
@@ -210,8 +210,26 @@ export default function ChatWizard({
     reageerLokaal(
       `Van ${profiel.startDatum} t/m ${profiel.eindDatum} (${nachten} nachten)`, 
       rexReactie,
-      'bestemming_sfeer'
+      'reisstijl'
     );
+  };
+
+  const handleBevestigReisstijl = () => {
+    setProfiel((prev: any) => {
+      const updates: any = { ...prev, reisStijl };
+      if (reisStijl === 'fly_drive') {
+        updates.vertrekLocatie = '';
+      }
+      return updates;
+    });
+
+    const isFly = reisStijl === 'fly_drive';
+    const reisStijlLabel = isFly ? '✈️ Fly & Drive — vliegen en huur ter plekke' : '🚐 Rijvakantie — zelf rijden vanaf huis';
+    const rexReactie = isFly
+      ? 'Fly & Drive gekozen! Jullie vliegen naar de bestemming en huuren daar een camper ter plekke. Geen lange heenreis met de camper — de rondreis start op locatie.'
+      : `Rijvakantie gekozen! Jullie rijden zelf vanaf ${profiel.vertrekLocatie || 'huis'} naar de bestemming met de camper.`;
+
+    reageerLokaal(reisStijlLabel, rexReactie, 'bestemming_sfeer');
   };
 
   const toggleLand = (landNaam: string) => {
@@ -425,12 +443,13 @@ export default function ChatWizard({
   const STAPPEN_LIJST = [
     { id: 'gezelschap', nr: 1, label: 'Gezelschap' },
     { id: 'datums', nr: 2, label: 'Datums' },
-    { id: 'bestemming_sfeer', nr: 3, label: 'Bestemming' },
-    { id: 'tempo_budget', nr: 4, label: 'Stijl & Budget' },
-    { id: 'voertuig_keuze', nr: 5, label: 'Vervoer' },
-    { id: 'voertuig_details', nr: 6, label: 'AI Match' },
-    { id: 'route_voorstellen', nr: 7, label: 'Route-stijl' },
-    { id: 'genereren_klaar', nr: 8, label: 'Klaar om te starten' },
+    { id: 'reisstijl', nr: 3, label: 'Reisstijl' },
+    { id: 'bestemming_sfeer', nr: 4, label: 'Bestemming' },
+    { id: 'tempo_budget', nr: 5, label: 'Stijl & Budget' },
+    { id: 'voertuig_keuze', nr: 6, label: 'Vervoer' },
+    { id: 'voertuig_details', nr: 7, label: 'AI Match' },
+    { id: 'route_voorstellen', nr: 8, label: 'Route-stijl' },
+    { id: 'genereren_klaar', nr: 9, label: 'Klaar om te starten' },
   ];
 
   // AI insight that updates live as selections change
@@ -486,6 +505,7 @@ export default function ChatWizard({
   const STAP_CONTEXT: Record<string, { label: string; vraag: string }> = {
     gezelschap: { label: 'voertuigcapaciteit, campingtype, etappelengte', vraag: 'Met wie ga je op avontuur?' },
     datums: { label: 'Aantal etappes, haalbaarheid, seizoensadvies', vraag: 'Wanneer wil je vertrekken?' },
+    reisstijl: { label: 'Heenreis, voertuigtype en camper-opties', vraag: 'Hoe reizen jullie naar de bestemming?' },
     bestemming_sfeer: { label: 'routes, grensovergangen, regionale highlights', vraag: 'Welke bestemming trekt jullie?' },
     tempo_budget: { label: 'campings, dagafstanden, highlights per sfeer', vraag: 'Wat is jullie reistijl & budget?' },
     voertuig_keuze: { label: 'ReX matcht: campings op afmeting, routes op breedte & hoogte', vraag: 'Met welk voertuig gaan jullie?' },
@@ -692,49 +712,89 @@ export default function ChatWizard({
               </div>
             )}
 
-            {/* 3. BESTEMMING & MEERDERE LANDEN (MULTI-COUNTRY) */}
+            {/* 3. REISSTIJL (Zelf rijden of vliegen) */}
+            {stap === 'reisstijl' && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
+                    <MapPin className="w-5 h-5 text-[#0B7A7B]" /> Reisstijl kiezen
+                  </h3>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 3 van 9</span>
+                </div>
+
+                <p className="text-sm text-[#0B2735] leading-relaxed">
+                  Voordat we de bestemming bepalen: rijden jullie <strong>zelf vanaf huis</strong> met de camper naar de bestemming, of <strong>vliegen jullie</strong> en huur je ter plekke een camper?
+                </p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <button
+                    type="button"
+                    onClick={() => setReisStijl('rijvakantie')}
+                    className={`p-5 rounded-2xl border text-left transition cursor-pointer ${
+                      reisStijl === 'rijvakantie'
+                        ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-md'
+                        : 'bg-[#F4F6F7] text-[#0B2735] hover:border-[#0B7A7B] hover:bg-white'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="text-2xl">🚐</span>
+                      <div>
+                        <p className="font-extrabold text-sm">Zelf rijden vanaf huis</p>
+                        <p className="text-[11px] text-gray-500">Jullie rijden met de camper vanaf vertrekpunt naar de bestemming.</p>
+                      </div>
+                    </div>
+                    {reisStijl === 'rijvakantie' && <Check className="w-4 h-4 text-[#D6A23A] ml-auto" />}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setReisStijl('fly_drive')}
+                    className={`p-5 rounded-2xl border text-left transition cursor-pointer ${
+                      reisStijl === 'fly_drive'
+                        ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-md'
+                        : 'bg-[#F4F6F7] text-[#0B2735] hover:border-[#0B7A7B] hover:bg-white'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="text-2xl">✈️</span>
+                      <div>
+                        <p className="font-extrabold text-sm">Vliegen en ter plaatse reizen</p>
+                        <p className="text-[11px] text-gray-500">Jullie vliegen naar de bestemming en huuren daar een camper ter plekke.</p>
+                      </div>
+                    </div>
+                    {reisStijl === 'fly_drive' && <Check className="w-4 h-4 text-[#D6A23A] ml-auto" />}
+                  </button>
+                </div>
+
+                {reisStijl === 'fly_drive' && (
+                  <div className="bg-amber-50 rounded-2xl p-4 border border-amber-100">
+                    <p className="text-xs font-bold text-amber-900">
+                      ✓ Geen camper-huur van onze eigen listing — jullie huuren een camper ter plekke bij de bestemming.
+                    </p>
+                  </div>
+                )}
+
+                <button 
+                  onClick={handleBevestigReisstijl}
+                  disabled={!reisStijl}
+                  className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer"
+                >
+                  Bevestig reisstijl &rarr;
+                </button>
+              </div>
+            )}
+
+            {/* 4. BESTEMMING & MEERDERE LANDEN (MULTI-COUNTRY) */}
             {stap === 'bestemming_sfeer' && (
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
                     <Globe className="w-5 h-5 text-[#0B7A7B]" /> {reisStijl === 'fly_drive' ? 'Fly &amp; Drive Bestemming' : 'Bestemming &amp; Rondreis'}
                   </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 3 van 6</span>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 4 van 9</span>
                 </div>
 
                 <div className="space-y-3">
-                  {/* Reisstijl toggle */}
-                  <div className="flex items-center gap-2 p-2 rounded-xl border border-gray-200 bg-[#F4F6F7]">
-                    <label className="text-[10px] font-bold text-gray-500 uppercase mb-0 shrink-0">Reisstijl</label>
-                    <div className="flex gap-1 flex-1">
-                      <button
-                        type="button"
-                        onClick={() => setReisStijl('rijvakantie')}
-                        className={`flex-1 py-2 rounded-xl text-xs font-bold transition ${
-                          reisStijl === 'rijvakantie'
-                            ? 'bg-[#0B7A7B] text-white shadow-sm'
-                            : 'bg-white text-[#0B2735] hover:bg-gray-100 border-gray-200'
-                        }`}
-                      >
-                        🚐 Rijvakantie
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setReisStijl('fly_drive')}
-                        className={`flex-1 py-2 rounded-xl text-xs font-bold transition ${
-                          reisStijl === 'fly_drive'
-                            ? 'bg-[#0B7A7B] text-white shadow-sm'
-                            : 'bg-white text-[#0B2735] hover:bg-gray-100 border-gray-200'
-                        }`}
-                      >
-                        ✈️ Fly &amp; Drive
-                      </button>
-                    </div>
-                    <span className={`text-[10px] ${reisStijl === 'fly_drive' ? 'text-[#D6A23A]' : 'text-gray-400'} font-bold shrink-0 ${reisStijl === 'fly_drive' ? 'ml-2' : ''}`}>
-                      {reisStijl === 'fly_drive' ? 'Vlieg + huur ter plekke' : 'Rijvakantie'}
-                    </span>
-                  </div>
-
                   {/* Vertrekpunt (alleen relevant bij rijvakantie) */}
                   {reisStijl === 'rijvakantie' && (
                     <div>
@@ -841,9 +901,9 @@ export default function ChatWizard({
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
-                    <Gauge className="w-5 h-5 text-[#0B7A7B]" /> 4. Sfeervoorkeur &amp; Reistempo
+                    <Gauge className="w-5 h-5 text-[#0B7A7B]" /> 5. Sfeervoorkeur &amp; Reistempo
                   </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 4 van 6</span>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 5 van 9</span>
                 </div>
 
                 {/* Sfeer cards (Natuur vs Steden vs Kust vs Avontuur) */}
@@ -1005,9 +1065,9 @@ export default function ChatWizard({
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B7A7B]">
-                    <Van className="w-5 h-5 text-[#0B7A7B]" /> 5. Kies jullie vervoermiddel
+                    <Van className="w-5 h-5 text-[#0B7A7B]" /> 6. Kies jullie vervoermiddel
                   </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 5 van 6</span>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 6 van 9</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1017,7 +1077,10 @@ export default function ChatWizard({
                     { id: 'eigen_camper', titel: 'Eigen camper', sub: 'Reizen met je eigen vertrouwde camper' },
                     { id: 'eigen_caravan', titel: 'Eigen caravan', sub: 'Op pad met je eigen caravan achter de auto' },
                     { id: 'fly_drive', titel: 'Vlieg &amp; Huur ter plekke', sub: 'Vlieg naar bestemming en huur een camper ter plekke' },
-                  ].map((v) => {
+                  ].filter((v) => {
+                    if (reisStijl === 'fly_drive') return v.id === 'fly_drive';
+                    return true;
+                  }).map((v) => {
                     const isGekozen = profiel.voertuigType === v.id;
                     return (
                       <button 
@@ -1169,9 +1232,9 @@ export default function ChatWizard({
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
-                    <Route className="w-5 h-5 text-[#0B7A7B]" /> 6. Kies jullie favoriete Route-Stijl
+                    <Route className="w-5 h-5 text-[#0B7A7B]" /> 8. Kies jullie favoriete Route-Stijl
                   </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 6 van 6</span>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 8 van 9</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
