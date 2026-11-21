@@ -1201,13 +1201,22 @@ export default function ChatWizard({
                     </div>
                     <div className="bg-white p-3.5 rounded-xl border border-gray-200 mb-3 w-full max-w-xs mx-auto">
                       <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Welk voertuig huur je ter plekke?</label>
-                      <input 
-                        type="text" 
-                        value={profiel.huurVoertuigTerPlekke || ''} 
-                        onChange={(e) => setProfiel((p: any) => ({ ...p, huurVoertuigTerPlekke: e.target.value }))} 
-                        placeholder="Bijv. Renault Trafic camper, Volkswagen California..."
-                        className="w-full bg-[#F4F6F7] border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735] outline-none" 
-                      />
+                      <div className="grid grid-cols-3 gap-2">
+                        {[
+                          { id: 'huur_camper', label: 'Camper', icon: '🚐' },
+                          { id: 'huur_caravan', label: 'Caravan', icon: '🏕️' },
+                          { id: 'huur_auto', label: 'Auto', icon: '🚗' },
+                        ].map((v) => (
+                          <button 
+                            key={v.id} 
+                            type="button" 
+                            onClick={() => setProfiel((p: any) => ({ ...p, huurVoertuigTerPlekke: v.label }))} 
+                            className={`p-2.5 rounded-xl text-xs font-extrabold transition border cursor-pointer ${profiel.huurVoertuigTerPlekke === v.label ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-sm' : 'bg-[#F4F6F7] text-[#0B2735] border-gray-200 hover:border-[#0B7A7B]'}`}
+                          >
+                            <span className="text-xs">{v.icon}</span> {v.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                     <p className="text-[10px] text-gray-400 italic">
                       Kies route-stijlen om verder te gaan
