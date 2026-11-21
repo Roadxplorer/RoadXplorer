@@ -230,7 +230,7 @@ export default function ChatWizard({
     const nachten = profiel.totaalNachten || 0;
     let rexReactie = '';
     if (nachten >= 21) {
-      rexReactie = `${nachten} nachten — wat een roadtrip! Dat is genoeg voor een echte rondreis door meerdere landen. Waar wil je naartoe? Je kunt meerdere landen combineren voor een complete route.`;
+      rexReactie = `${nachten} nachten — dat is genoeg voor een lange reis. Waar wil je naartoe? Je kunt meerdere landen combineren voor een complete route.`;
     } else if (nachten >= 14) {
       rexReactie = `${nachten} nachten — de perfecte lengte voor een diepgaande reis. Je kunt comfortabel 2-3 regio's ontdekken. Welke landen of regio's spreken jullie aan?`;
     } else if (nachten >= 7) {
@@ -905,7 +905,11 @@ export default function ChatWizard({
                                         : 'bg-[#F4F6F7] text-gray-700 hover:bg-gray-100 border-gray-200'
                                     }`}
                                   >
-                                    <span className="text-2xl">{land.vlag}</span>
+                                    <img
+                                    src={`https://flagcdn.com/w40/${land.code.toLowerCase()}.png`}
+                                    alt={land.naam}
+                                    className="w-8 h-8 rounded-sm object-cover shrink-0 border border-gray-200"
+                                  />
                                     <span className="truncate">{land.naam}</span>
                                     {isGekozen && <Check className="w-3.5 h-3.5 ml-auto text-white" />}
                                   </button>
