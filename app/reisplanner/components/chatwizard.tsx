@@ -437,17 +437,20 @@ export default function ChatWizard({
   const handleBevestigVoertuigDetails = () => {
     const naam = gebruikersNaam ? ` ${gebruikersNaam}` : '';
     const voertuig = profiel.gekozenHuurVoertuig;
+    const huurTerPlekke = profiel.huurVoertuigTerPlekke;
     const bestemming = profiel.bestemming || displayBestemming || 'je bestemming';
     
     let rexReactie = '';
     if (voertuig) {
       rexReactie = `Uitstekende keuze${naam}! De ${voertuig.title} heeft een ${voertuig.matchPct}% match met jullie reisprofiel. Nu heb ik alle informatie om 4 unieke route-stijlen voor ${bestemming} samen te stellen. Kies de stijl die het beste bij jullie past:`;
+    } else if (huurTerPlekke) {
+      rexReactie = `Goed gekozen${naam}! Jullie huuren een ${huurTerPlekke} ter plekke bij ${bestemming}. Ik heb deze informatie opgeslagen en stel nu 4 unieke route-stijlen voor jullie samen. Kies de stijl die het beste bij jullie past:`;
     } else {
       rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen. Op basis hiervan filter ik routes die passen voor jullie afmetingen. Welke route-stijl spreekt jullie aan?`;
     }
     
     reageerLokaal(
-      voertuig ? `${voertuig.title} geselecteerd (${voertuig.matchPct}% match)` : 'Eigen voertuig ingesteld', 
+      voertuig ? `${voertuig.title} geselecteerd (${voertuig.matchPct}% match)` : huurTerPlekke ? `Huurtherplekke: ${huurTerPlekke}` : 'Eigen voertuig ingesteld', 
       rexReactie, 
       'route_voorstellen'
     );
@@ -1195,6 +1198,16 @@ export default function ChatWizard({
                       <span className={`text-[9px] font-extrabold text-[#0B7A7B] uppercase ${profiel.voertuigType === 'huur_camper' ? 'text-[#D6A23A]' : ''}`}>
                         {profiel.voertuigType === 'huur_camper' ? 'Camper' : profiel.voertuigType === 'huur_caravan' ? 'Caravan' : 'Auto'}
                       </span>
+                    </div>
+                    <div className="bg-white p-3.5 rounded-xl border border-gray-200 mb-3 w-full max-w-xs mx-auto">
+                      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Welk voertuig huur je ter plekke?</label>
+                      <input 
+                        type="text" 
+                        value={profiel.huurVoertuigTerPlekke || ''} 
+                        onChange={(e) => setProfiel((p: any) => ({ ...p, huurVoertuigTerPlekke: e.target.value }))} 
+                        placeholder="Bijv. Renault Trafic camper, Volkswagen California..."
+                        className="w-full bg-[#F4F6F7] border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735] outline-none" 
+                      />
                     </div>
                     <p className="text-[10px] text-gray-400 italic">
                       Kies route-stijlen om verder te gaan
