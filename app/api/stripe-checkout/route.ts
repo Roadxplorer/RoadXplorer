@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
 
     const origin = request.headers.get('origin') || 'http://localhost:3000';
 
-    const session = await stripe.checkout.sessions.create({
+    const session = await (stripe.checkout.sessions.create as any)({
       mode: 'payment',
       line_items: [
         {
@@ -71,6 +71,9 @@ export async function POST(request: NextRequest) {
         user_id: user.id,
         product: 'roadxplorer_premium',
       },
+      // iDEAL (Nederland) + Wero (Europa) + creditcard via automatische betalingsmethoden
+      // Schakel iDEAL/Wero in via Stripe Dashboard → Developers → Payment methods
+      automatic_payment_methods: { enabled: true },
       success_url: `${origin}/mijn-account/reiziger/mijn-reis?premium=success`,
       cancel_url: `${origin}/mijn-account/reiziger/mijn-reis?premium=cancel`,
     });
