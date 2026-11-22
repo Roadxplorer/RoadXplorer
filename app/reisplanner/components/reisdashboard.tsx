@@ -836,6 +836,15 @@ export default function ReisDashboard({
 
   return (
     <div className="w-full space-y-4" id="pdf-export-area">
+      {/* Force hex colors for html2canvas (Tailwind v4 oklab() unsupported) */}
+      <style>{`
+        #pdf-export-area {
+          --color-navy: #0B2735 !important;
+          --color-teal: #0B7A7B !important;
+          --color-gold: #D6A23A !important;
+          --color-sand: #F4F6F7 !important;
+        }
+      `}</style>
       <style jsx global>{`
         @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&display=swap');
         .font-script { font-family: 'Caveat', cursive; }
