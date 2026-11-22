@@ -1116,7 +1116,10 @@ export default function ReisDashboard({
                     />
 
                     <div
-                      onClick={() => setActiveDayIdx(idx)}
+                      onClick={() => {
+                        setActiveDayIdx(idx);
+                        setActieveDagDetail?.(dag);
+                      }}
                       className={`p-2.5 rounded-2xl border transition-all cursor-pointer flex items-center gap-2.5 ${
                         isSelected
                           ? 'bg-[#EBF5F6] border-[#A2D0D8] shadow-xs'
