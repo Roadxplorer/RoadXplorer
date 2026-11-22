@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import ReisDashboard from '@/app/reisplanner/components/reisdashboard';
 import { supabase } from '@/lib/supabase';
-import { Compass, MapPin, Plus, ArrowRight, Clock, ChevronDown } from 'lucide-react';
+import { Compass, MapPin, Plus, ArrowRight, Clock, ChevronDown, Trash2 } from 'lucide-react';
 
 // Fallback profiel als er nog geen reis is
 const DEFAULT_PROFIEL: any = {
@@ -27,6 +27,7 @@ export default function MijnReisPage() {
   const [laden, setLaden] = useState(true);
   const [fout, setFout] = useState<string | null>(null);
   const [isPremium, setIsPremium] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState<{ id: string; bestemming: string } | null>(null);
   // Verhoogt de key van het dashboard zodat het opnieuw mount na generatie.
   const [dashboardKey, setDashboardKey] = useState(0);
 
@@ -101,6 +102,30 @@ export default function MijnReisPage() {
     if (trip) setSelectedTrip(trip);
   };
 
+  const handleDeleteTrip = (trip: any) => {
+    setDeleteConfirm({ id: trip.id, bestemming: trip.plan_data?.bestemming || 'Onbekend bestemming' });
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteConfirm) return;
+    try {
+      await supabase.from('reisplannen').delete().eq('id', deleteConfirm.id);
+      setTrips(trips.filter((t) => t.id !== deleteConfirm.id));
+      if (selectedTrip?.id === deleteConfirm.id) {
+        setSelectedTrip(null);
+      }
+    } catch (e: any) {
+      alert('Fout bij verwijderen: ' + e.message);
+    } finally {
+      setDeleteConfirm(null);
+    }
+  };
+
+  const formatDatum = (d: string | null | undefined) => {
+    if (!d) return '';
+    return new Date(d).toLocaleDateString('nl-NL', { year: 'numeric', month: 'short', day: 'numeric' });
+  };
+
   const startNieuweReis = () => {
     // Leeg profiel → fresh start in chatwizard
     setSelectedTrip(null);
@@ -168,6 +193,40 @@ export default function MijnReisPage() {
   }, [selectedTrip]);
 
   const planData = selectedTrip?.plan_data || null;
+
+  // Bevestigings-popup voor verwijderen (wordt getoond over beide schermen)
+  if (deleteConfirm) {
+    return (
+      <div className="fixed inset-0 z-[10000] bg-black/60 backdrop-blur-sm flex items-center justify-center">
+        <div className="bg-white rounded-3xl p-8 shadow-2xl border border-[#0B7A7B]/30 max-w-md w-full mx-4">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="w-10 h-10 rounded-full bg-[#FDF2E8] text-[#9C4A04] flex items-center justify-center">
+              <Trash2 className="w-5 h-5" />
+            </div>
+            <h3 className="font-extrabold text-[#0B2735] text-lg">Reis verwijderen?</h3>
+          </div>
+          <p className="text-gray-600 mb-6">
+            Weet je zeker dat je <strong>"{deleteConfirm.bestemming}"</strong> wilt verwijderen?<br />
+            Deze actie kan niet ongedaan gemaakt worden.
+          </p>
+          <div className="flex items-center gap-3 pt-6">
+            <button
+              onClick={() => setDeleteConfirm(null)}
+              className="flex-1 bg-gray-100 hover:bg-gray-200 text-[#0B2735] font-bold py-3 px-6 rounded-2xl transition"
+            >
+              Annuleren
+            </button>
+            <button
+              onClick={handleConfirmDelete}
+              className="flex-1 bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-bold py-3 px-6 rounded-2xl shadow-md transition"
+            >
+              Ja, verwijder
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (laden) {
     return (
@@ -332,14 +391,25 @@ export default function MijnReisPage() {
                 onChange={handleTripChange}
                 className="bg-transparent text-[#0B2735] font-black text-sm outline-none cursor-pointer appearance-none pr-10"
               >
-                {trips.map((trip: any) => (
-                  <option key={trip.id} value={trip.id}>
-                    {trip.plan_data?.bestemming || 'Onbekend bestemming'}
-                  </option>
-                ))}
+                {trips.map((trip: any) => {
+                  const pd = trip.plan_data || {};
+                  return (
+                    <option key={trip.id} value={trip.id}>
+                      {pd.bestemming || 'Onbekend bestemming'} • {formatDatum(pd.startDatum)} – {formatDatum(pd.eindDatum)}
+                    </option>
+                  );
+                })}
               </select>
               <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#0B7A7B] font-black pointer-events-none" />
             </div>
+          )}
+          {selectedTrip && (
+            <button
+              onClick={() => handleDeleteTrip(selectedTrip)}
+              className="bg-[#FDF2E8] border border-[#D6A23A] text-[#9C4A04] font-black py-2.5 px-5 rounded-2xl shadow-md flex items-center gap-2 hover:bg-[#FDEFD5] transition"
+            >
+              <Trash2 className="w-4 h-4" /> Verwijder reis
+            </button>
           )}
           {trips.length >= 3 ? (
             isPremium ? (
@@ -378,3 +448,4 @@ export default function MijnReisPage() {
     </div>
   );
 }
+
