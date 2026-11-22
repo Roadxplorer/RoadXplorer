@@ -1,7 +1,6 @@
 import { NextResponse, NextRequest } from 'next/server';
 import Stripe from 'stripe';
-import { createServerClient, type CookieOptions } from '@supabase/ssr';
-import { cookies } from 'next/headers';
+import { createClient } from '@supabase/supabase-js';
 
 export const maxDuration = 60;
 
@@ -19,27 +18,27 @@ export async function POST(request: NextRequest) {
   try {
     const stripe = getStripe();
 
-    // Supabase server client die de sessie-cookie van de inkomende request leest
-    const cookieStore = await cookies();
-    const supabaseServer = createServerClient(
+    // Haal access token uit Authorization header (gezet door de frontend)
+    const authHeader = request.headers.get('authorization')!;
+    if (!authHeader?.startsWith('Bearer ')) {
+      return NextResponse.json({ success: false, fout: 'Niet ingelogd.' }, { status: 401 });
+    }
+    const accessToken = authHeader.slice(7);
+
+    // Supabase service-role client om de access token te verifiëren
+    const supabaseService = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!,
       {
-        cookies: {
-          get(name: string) {
-            return cookieStore.get(name)?.value;
-          },
-          remove(name: string, options: CookieOptions) {
-            cookieStore.set(name, '', { ...options, maxAge: 0 });
-          },
-          set(name: string, value: string, options: CookieOptions) {
-            cookieStore.set(name, value, options);
-          },
+        auth: {
+          autoRefreshToken: false,
+          persistSession: false,
         },
       }
     );
 
-    const { data: { user }, error: authError } = await supabaseServer.auth.getUser();
+    // Stel de access token in zodat getUser de juiste gebruiker ophaalt
+    const { data: { user }, error: authError } = await supabaseService.auth.getUser(accessToken);
     if (authError || !user) {
       return NextResponse.json({ success: false, fout: 'Niet ingelogd.' }, { status: 401 });
     }

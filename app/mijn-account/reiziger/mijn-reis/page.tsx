@@ -33,9 +33,18 @@ export default function MijnReisPage() {
 
   const handleUpgradePremium = async () => {
     try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const accessToken = session?.access_token;
+      if (!accessToken) {
+        alert('Niet ingelogd. Log eerst in.');
+        return;
+      }
       const res = await fetch('/api/stripe-checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${accessToken}`,
+        },
       });
       const data = await res.json();
       if (data.url) {
