@@ -26,14 +26,33 @@ export default function MijnReisPage() {
   const [selectedTrip, setSelectedTrip] = useState<any>(null);
   const [laden, setLaden] = useState(true);
   const [fout, setFout] = useState<string | null>(null);
+  const [isPremium, setIsPremium] = useState(false);
   // Verhoogt de key van het dashboard zodat het opnieuw mount na generatie.
   const [dashboardKey, setDashboardKey] = useState(0);
+
+  const handleUpgradePremium = async () => {
+    try {
+      const res = await fetch('/api/stripe-checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      const data = await res.json();
+      if (data.url) {
+        window.location.href = data.url;
+      } else {
+        alert(data.fout || 'Kon Premium-checkout niet starten.');
+      }
+    } catch (e: any) {
+      alert('Fout bij starten Premium-betaling: ' + e.message);
+    }
+  };
 
   useEffect(() => {
     async function loadTrips() {
       try {
         setLaden(true);
         const { data: { session } } = await supabase.auth.getSession();
+        setIsPremium(Boolean(session?.user?.user_metadata?.is_premium === true));
 
         if (!session?.user?.id) {
           setLaden(false);
@@ -192,6 +211,16 @@ export default function MijnReisPage() {
               <p className="text-[#0B2735] text-sm mb-4">
                 Je hebt het maximum van 3 opgeslagen reizen bereikt. Upgrade naar Premium om onbeperkt reizen te bewaren.
               </p>
+              {isPremium ? (
+                <p className="text-[#0B2735] text-sm mb-2">Je account is Premium. Je kunt weer nieuwe reizen opslaan.</p>
+              ) : (
+                <button
+                  onClick={handleUpgradePremium}
+                  className="bg-[#0B2735] hover:bg-[#0B4455] text-white font-bold py-3 px-8 rounded-2xl shadow-md transition inline-block"
+                >
+                  ⭐ Upgrade naar Premium – eenmalig €10,00
+                </button>
+              )}
             </div>
           ) : (
             <Link href="/reisplanner">
@@ -249,7 +278,17 @@ export default function MijnReisPage() {
           <p className="text-[11px] text-gray-500 mb-4">Of start helemaal opnieuw:</p>
           {trips.length >= 3 ? (
             <div className="bg-[#FDF2E8] border border-[#D6A23A] rounded-3xl p-4 text-center">
-              <p className="text-[#9C4A04] font-bold text-sm">Upgrade naar Premium voor meer dan 3 opgeslagen reizen.</p>
+              <p className="text-[#9C4A04] font-bold text-sm mb-2">Upgrade naar Premium voor meer dan 3 opgeslagen reizen.</p>
+              {isPremium ? (
+                <p className="text-[#0B2735] text-sm">Je account is Premium.</p>
+              ) : (
+                <button
+                  onClick={handleUpgradePremium}
+                  className="mt-2 bg-[#0B2735] hover:bg-[#0B4455] text-white font-bold py-2 px-6 rounded-xl text-sm transition inline-block"
+                >
+                  ⭐ Upgrade naar Premium – eenmalig €10,00
+                </button>
+              )}
             </div>
           ) : (
             <Link href="/reisplanner">
@@ -278,12 +317,20 @@ export default function MijnReisPage() {
         </div>
         <div className="flex items-center gap-3">
           {trips.length >= 3 ? (
-            <button
-              className="bg-[#FDF2E8] border border-[#D6A23A] text-[#9C4A04] font-black py-3 px-6 rounded-2xl shadow-md font-bold flex items-center gap-2 transition"
-              disabled
-            >
-              <Plus className="w-4 h-4" /> Nieuwe reis (Premium)
-            </button>
+            isPremium ? (
+              <button
+                className="bg-[#10B981] hover:bg-[#059669] text-white font-black py-3 px-6 rounded-2xl shadow-md font-bold flex items-center gap-2 transition"
+              >
+                <Plus className="w-4 h-4" /> Nieuwe reis (Premium actief)
+              </button>
+            ) : (
+              <button
+                onClick={handleUpgradePremium}
+                className="bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black py-3 px-6 rounded-2xl shadow-md font-bold flex items-center gap-2 transition"
+              >
+                <Plus className="w-4 h-4" /> Upgrade Premium €10
+              </button>
+            )
           ) : (
             <Link href="/reisplanner">
               <button className="bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black py-3 px-6 rounded-2xl shadow-md font-bold flex items-center gap-2 transition">

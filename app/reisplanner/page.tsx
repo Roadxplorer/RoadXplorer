@@ -91,6 +91,24 @@ export default function ReisplannerPage() {
 
   const [actieveDagDetail, setActieveDagDetail] = useState<any | null>(null);
   const [premiumLimitReached, setPremiumLimitReached] = useState(false);
+  const isPremium = Boolean(ingelogdeUser?.user_metadata?.is_premium === true);
+
+  const handleUpgradePremium = async () => {
+    try {
+      const res = await fetch('/api/stripe-checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      const data = await res.json();
+      if (data.url) {
+        window.location.href = data.url;
+      } else {
+        alert(data.fout || 'Kon Premium-checkout niet starten.');
+      }
+    } catch (e: any) {
+      alert('Fout bij starten Premium-betaling: ' + e.message);
+    }
+  };
 
   const DEFAULT_PROFIEL: ReisProfiel = {
     username: 'Reiziger',
@@ -228,7 +246,7 @@ export default function ReisplannerPage() {
             if (!missingTable) console.warn('Supabase trip-count mislukt:', countError.message);
           }
 
-          if ((count || 0) >= 3) {
+          if (!isPremium && (count || 0) >= 3) {
             setPremiumLimitReached(true);
             return;
           }
@@ -763,6 +781,12 @@ export default function ReisplannerPage() {
               <p className="text-[#0B2735] text-sm mb-4">
                 Je hebt het maximum van 3 opgeslagen reizen bereikt. Upgrade naar Premium om onbeperkt reizen te bewaren.
               </p>
+              <button
+                onClick={handleUpgradePremium}
+                className="bg-[#0B2735] hover:bg-[#0B4455] text-white font-bold py-2 px-6 rounded-xl text-sm transition mb-2 block mx-auto"
+              >
+                ⭐ Upgrade naar Premium – eenmalig €10,00
+              </button>
               <button
                 onClick={() => setPremiumLimitReached(false)}
                 className="bg-[#0B2735] hover:bg-[#0B4455] text-white font-bold py-2 px-6 rounded-xl text-sm transition"

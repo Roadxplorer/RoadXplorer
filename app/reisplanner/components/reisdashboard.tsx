@@ -642,7 +642,9 @@ export default function ReisDashboard({
         .select('id', { count: 'exact', head: true })
         .eq('user_id', user.id);
 
-      if ((count || 0) >= 3) {
+      const isPremium = Boolean(user.user_metadata?.is_premium === true);
+
+      if (!isPremium && (count || 0) >= 3) {
         setToast('Maximum van 3 reizen bereikt. Upgrade naar Premium om meer reizen te bewaren.');
         setSavingRoute(false);
         return;
