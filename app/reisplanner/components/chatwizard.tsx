@@ -449,7 +449,7 @@ export default function ChatWizard({
         rexReactie = `Goed gekozen! Jullie huuren een voertuig ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis. Ik stel nu een route op die past bij ${aantal} personen:`;
       }
     } else if (optie === 'huur_camper') {
-      rexReactie = `Goed gekozen! Ik koppel een huurcamper aan jullie profiel — volledig uitgerust, geen zorgen over aanhangers of koppelstukken. De AI-matchscore wordt volledig afgestemd op jullie reisdoel (${profiel.sfeer?.join(', ') || 'natuur & vrijheid'}, ${aantal} personen) en route naar ${bestemming}. Ik bereken welk model het beste past, met toelichting waarom dit voertuig bij jullie past:`;
+      rexReactie = `Goed gekozen! Ik koppel een huurcamper aan jullie profiel — volledig uitgerust en direct rijgereed, geen extra aanhanger of koppeling nodig. De AI-matchscore weegt jullie reisdoel (${profiel.sfeer?.join(', ') || 'natuur & vrijheid'}, ${aantal} personen) en route naar ${bestemming} mee. Een premium merk zoals Hymer kan hoger scoren op bouwwijze en comfort, maar let op: een langere camper (bijv. 2 meter meer) biedt meer leefruimte, vraagt wel om andere rij-eigenschappen op smalle bergpassen en campings. Ik bereken welk model het beste past, met toelichting waarom:`;
     } else if (optie === 'huur_caravan') {
       rexReactie = `Goed gekozen! Een huurcaravan geeft jullie de vrijheid om de auto los te laten op de camping. Ik zoek modellen die geschikt zijn voor jullie groep van ${aantal} personen:`;
     } else if (optie === 'eigen_camper') {
