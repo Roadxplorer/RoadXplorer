@@ -75,12 +75,7 @@ export default function MijnReisPage() {
 
         if (data && data.length > 0) {
           setTrips(data);
-          // Selecteer de meest recente trip als er nog geen actieve is
-          if (!selectedTrip) {
-            setSelectedTrip(data[0]);
-          }
         }
-
         setLaden(false);
       } catch (err) {
         console.error('Fout bij ophalen trips:', err);
@@ -407,11 +402,12 @@ export default function MijnReisPage() {
     <div className="max-w-[1600px] mx-auto px-3 sm:px-6 mt-4 pb-12">
         <div className="flex items-center justify-between mb-8">
         <div>
-          <Link href="/mijn-account/reiziger/mijn-reis">
-            <button className="flex items-center gap-2 text-[11px] font-bold text-[#0B7A7B] hover:underline mb-2">
-              <span className="w-3 h-3">←</span> Terug naar reisdossier
-            </button>
-          </Link>
+          <button
+            onClick={() => setSelectedTrip(null)}
+            className="flex items-center gap-2 text-[11px] font-bold text-[#0B7A7B] hover:underline mb-2"
+          >
+            <span className="w-3 h-3">←</span> Terug naar reisdossier
+          </button>
           <h1 className="text-3xl font-extrabold text-[#0B2735] mb-1">{planData.bestemming || 'Mijn Reis'}</h1>
           <p className="text-[11px] text-gray-500">{planData.vertrekLocatie} → {planData.bestemming}</p>
         </div>
