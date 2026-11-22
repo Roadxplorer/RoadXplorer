@@ -1464,7 +1464,7 @@ export default function ChatWizard({
 
             {showMatchWarning && pendingVoertuig && (
               <div className="fixed inset-0 z-50 flex items-center justify-center">
-                <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setShowMatchWarning(false)} />
+                      <div className="fixed inset-0 bg-black/40" onClick={() => setShowMatchWarning(false)} />
                 <div className="bg-white rounded-2xl border border-[#0B7A7B] p-6 max-w-md w-full mx-4 shadow-xl">
                   <div className="flex items-start gap-3 mb-4">
                     <div className="bg-rose-50 text-rose-600 rounded-full p-2">
