@@ -906,13 +906,13 @@ export default function ChatWizard({
                   {/* Vertrekpunt (altijd zichtbaar en verplicht) */}
                   <div>
                   <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">
-                    {reisStijl === 'fly_drive' ? 'Eind van de route' : 'Aankomst'} <span className="text-rose-500 font-bold">*</span>
+                    {reisStijl === 'fly_drive' ? 'Eind van de route' : 'Vertrek vanaf'} <span className="text-rose-500 font-bold">*</span>
                   </label>
                   <input 
                     type="text" 
                     value={profiel.vertrekLocatie} 
                     onChange={(e) => setProfiel((p: any) => ({ ...p, vertrekLocatie: e.target.value }))} 
-                    placeholder={reisStijl === 'fly_drive' ? 'Bijv. Schiphol, Brussel-Zaventem, Düsseldorf (eindpunt rondreis)' : 'Bijv. Utrecht of Zwolle'} 
+                    placeholder={reisStijl === 'fly_drive' ? 'Bijv. Schiphol, Brussel-Zaventem, Düsseldorf (eindpunt rondreis)' : 'Bijv. Utrecht (waar vertrekken jullie?)'} 
                     className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none" 
                     required
                   />
