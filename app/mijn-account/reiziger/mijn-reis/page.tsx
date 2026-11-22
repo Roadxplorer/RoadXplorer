@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import ReisDashboard from '@/app/reisplanner/components/reisdashboard';
 import { supabase } from '@/lib/supabase';
-import { Compass, MapPin, Plus, ArrowRight, Clock } from 'lucide-react';
+import { Compass, MapPin, Plus, ArrowRight, Clock, ChevronDown } from 'lucide-react';
 
 // Fallback profiel als er nog geen reis is
 const DEFAULT_PROFIEL: any = {
@@ -93,6 +93,12 @@ export default function MijnReisPage() {
 
   const selectTrip = (trip: any) => {
     setSelectedTrip(trip);
+  };
+
+  const handleTripChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const tripId = e.target.value;
+    const trip = trips.find((t) => t.id === tripId);
+    if (trip) setSelectedTrip(trip);
   };
 
   const startNieuweReis = () => {
@@ -305,7 +311,7 @@ export default function MijnReisPage() {
   // Dashboard-weergave voor de geselecteerde trip
   return (
     <div className="max-w-[1600px] mx-auto px-3 sm:px-6 mt-4 pb-12">
-      <div className="flex items-center justify-between mb-8">
+        <div className="flex items-center justify-between mb-8">
         <div>
           <Link href="/mijn-account/reiziger/mijn-reis">
             <button className="flex items-center gap-2 text-[11px] font-bold text-[#0B7A7B] hover:underline mb-2">
@@ -316,6 +322,23 @@ export default function MijnReisPage() {
           <p className="text-[11px] text-gray-500">{planData.vertrekLocatie} → {planData.bestemming}</p>
         </div>
         <div className="flex items-center gap-3">
+          {trips.length > 1 && (
+            <div className="flex items-center gap-2 bg-white border border-[#0B7A7B]/20 rounded-xl px-3 py-2 shadow-sm">
+              <span className="text-[10px] font-bold text-gray-500 uppercase">Reis:</span>
+              <select
+                value={selectedTrip?.id || ''}
+                onChange={handleTripChange}
+                className="bg-transparent text-[#0B2735] font-bold text-sm outline-none cursor-pointer"
+              >
+                {trips.map((trip: any) => (
+                  <option key={trip.id} value={trip.id}>
+                    {trip.plan_data?.bestemming || 'Onbekend bestemming'}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-4 h-4 text-gray-400" />
+            </div>
+          )}
           {trips.length >= 3 ? (
             isPremium ? (
               <button
