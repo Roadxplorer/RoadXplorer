@@ -624,7 +624,31 @@ export default function ChatWizard({
 
   return (
     <div className="max-w-[1500px] mx-auto px-4 sm:px-6 mt-6 grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
-      
+
+      {/* REX BEREKENING OVERLAY — volledige scherm animatie terwijl ReX de route uitwerkt */}
+      {isPlanningGenereren && (
+        <div className="fixed inset-0 z-[10000] bg-[#0B2735]/95 backdrop-blur-sm flex flex-col items-center justify-center text-center">
+          <div className="relative w-24 h-24 flex items-center justify-center">
+            <div className="absolute inset-0 border-8 border-[#0B7A7B]/30 rounded-full animate-ping-slow" />
+            <div className="absolute inset-0 border-4 border-[#D6A23A] rounded-full animate-ping-slow" style={{ animationDelay: '0.5s' }} />
+            <div className="relative w-full h-full flex items-center justify-center">
+              <Sparkles className="w-10 h-10 text-[#0B7A7B] animate-pulse-slow" />
+              <Compass className="w-8 h-8 text-[#D6A23A] animate-bounce-slow" />
+            </div>
+          </div>
+          <div className="mt-8 space-y-3">
+            <h3 className="text-2xl font-extrabold text-white mb-2">ReX werkt aan jullie perfecte route…</h3>
+            <p className="text-[#D6A23A]/90 text-lg font-bold">Berekent etappes, wandelroutes, ACSI-campings en regionale highlights</p>
+            <p className="text-teal-200 text-sm mt-4 max-w-md mx-auto leading-relaxed">
+              Dit kan een paar minuten duren. ReX probeert automatisch opnieuw bij een tijdelijke storing — er is geen actie nodig van jullie kant.
+            </p>
+          </div>
+          <div className="mt-10 w-64 h-2 bg-white/10 rounded-full overflow-hidden">
+            <div className="h-full bg-gradient-to-r from-[#0B7A7B] to-[#D6A23A] w-1/3 animate-[progress_2s_ease-in-out_infinite]" />
+          </div>
+        </div>
+      )}
+
       {/* LINKER KOLOM: CHAT EN INTERACTIEVE WIZARD (7 COLS) */}
       <div className="lg:col-span-7 space-y-5 print:hidden">
         
@@ -1682,6 +1706,36 @@ export default function ChatWizard({
           </div>
         </div>
       </div>
+
+      <style jsx global>{`
+        @keyframes ping-slow {
+          75%, 100% {
+            transform: scale(2.5);
+            opacity: 0;
+          }
+        }
+        @keyframes pulse-slow {
+          0%, 100% { opacity: 1; transform: scale(1); }
+          50% { opacity: 0.6; transform: scale(1.15); }
+        }
+        @keyframes bounce-slow {
+          0%, 100% { transform: translateY(0); }
+          50% { transform: translateY(-8px); }
+        }
+        @keyframes progress {
+          0% { transform: translateX(-100%); }
+          100% { transform: translateX(100%); }
+        }
+        .animate-ping-slow {
+          animation: ping-slow 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+        }
+        .animate-pulse-slow {
+          animation: pulse-slow 3s ease-in-out infinite;
+        }
+        .animate-bounce-slow {
+          animation: bounce-slow 2.5s ease-in-out infinite;
+        }
+      `}</style>
 
     </div>
   );
