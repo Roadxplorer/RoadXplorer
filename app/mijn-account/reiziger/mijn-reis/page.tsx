@@ -266,7 +266,7 @@ export default function MijnReisPage() {
             <p className="text-[#0B2735]/60 text-lg font-bold">Selecteer een opgeslagen reis om verder te plannen</p>
           </div>
           {trips.length >= 3 ? (
-              <div className="bg-gradient-to-br from-[#10B981]/10 to-[#0B7A7B]/10 border-2 border-[#D6A23A]/30 rounded-3xl p-5 shadow-md transition-all duration-300 hover:border-[#D6A23A]/50 hover:shadow-lg max-w-xs mx-auto text-center">
+              <div className="bg-gradient-to-br from-[#10B981]/10 to-[#0B7A7B]/10 border-2 border-[#D6A23A]/30 rounded-2xl p-4 shadow-md transition-all duration-300 hover:border-[#D6A23A]/50 hover:shadow-lg max-w-xs mx-auto text-center">
               <div className="text-[#D6A23A] font-black text-lg mb-2">⭐ Premium-account vereist</div>
               <p className="text-[#0B2735]/80 text-sm mb-4 font-bold">
                 Je hebt het maximum van 3 opgeslagen reizen bereikt. Upgrade naar Premium om onbeperkt reizen te bewaren.
@@ -305,81 +305,80 @@ export default function MijnReisPage() {
               <div
                 key={trip.id}
                 onClick={() => selectTrip(trip)}
-                className={`cursor-pointer relative overflow-hidden bg-gradient-to-br from-[#0B2735] to-[#054849] rounded-3xl p-7 border border-[#0B7A7B]/30 shadow-xl shadow-[#0B2735]/40 transition-all duration-500 hover:shadow-2xl hover:shadow-[#D6A23A]/20 hover:border-[#D6A23A]/60 hover:-translate-y-2 ${selectedTrip?.id === trip.id ? 'ring-2 ring-[#D6A23A] ring-offset-2' : ''}`}
+                className={`cursor-pointer relative overflow-hidden bg-gradient-to-br from-[#0B2735] to-[#054849] rounded-2xl p-5 border border-[#0B7A7B]/30 shadow-lg shadow-[#0B2735]/30 transition-all duration-300 hover:shadow-xl hover:shadow-[#D6A23A]/20 hover:border-[#D6A23A]/50 hover:-translate-y-1 ${selectedTrip?.id === trip.id ? 'ring-2 ring-[#D6A23A] ring-offset-1' : ''}`}
               >
-                {/* Gradient accent glow */}
-                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-[#D6A23A] via-[#0B7A7B] to-[#D6A23A]" />
+                <div className="absolute top-0 left-0 w-full h-0.5 bg-gradient-to-r from-[#D6A23A] via-[#0B7A7B] to-[#D6A23A]" />
                 
-                <div className="relative z-10 flex items-start justify-between mb-6">
-                  <div className="flex items-center gap-3">
-                    <div className="w-14 h-14 rounded-3xl bg-gradient-to-tr from-[#D6A23A] to-[#0B7A7B] flex items-center justify-center shadow-lg shadow-[#D6A23A]/30">
-                      <MapPin className="w-7 h-7 text-[#0B2735]" />
+                <div className="relative z-10 flex items-start justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#D6A23A] to-[#0B7A7B] flex items-center justify-center shadow-md shadow-[#D6A23A]/30">
+                      <MapPin className="w-5 h-5 text-[#0B2735]" />
                     </div>
                     <div>
-                      <h2 className="text-3xl font-extrabold text-white leading-tight tracking-tight">Mijn reis naar {bestemming}</h2>
-                      <p className="text-[#D6A23A] font-black text-sm uppercase tracking-wider">{vertrekLocatie} → {bestemming}</p>
+                      <h2 className="text-xl font-extrabold text-white leading-tight tracking-tight">Mijn reis naar {bestemming}</h2>
+                      <p className="text-[#D6A23A] font-bold text-xs uppercase tracking-wider">{vertrekLocatie} → {bestemming}</p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-3 text-right">
+                  <div className="flex items-center gap-2 text-right">
                     <div className="flex flex-col items-end">
-                      <div className="text-[10px] font-bold text-[#0B7A7B]/40 uppercase">Bijgewerkt</div>
-                      <div className="text-xl font-black text-white">{updated}</div>
+                      <div className="text-[9px] font-bold text-[#0B7A7B]/40 uppercase">Bijgewerkt</div>
+                      <div className="text-base font-black text-white">{updated}</div>
                     </div>
-                    <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center backdrop-blur-sm border border-white/10">
-                      <Clock className="w-5 h-5 text-white" />
+                    <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center backdrop-blur-sm border border-white/10">
+                      <Clock className="w-4 h-4 text-white" />
                     </div>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-5 mb-7">
-                  <div className="bg-white/5 rounded-2xl p-5 backdrop-blur-md border border-white/10 hover:border-[#D6A23A]/30 transition-all">
-                    <div className="flex items-center gap-2 mb-2">
-                      <div className="w-5 h-5 rounded-full bg-[#D6A23A]/20 flex items-center justify-center">
-                        <span className="text-[10px] text-[#D6A23A] font-bold">📅</span>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+                  <div className="bg-white/5 rounded-xl p-3 backdrop-blur-md border border-white/10 hover:border-[#D6A23A]/30 transition-all">
+                    <div className="flex items-center gap-1.5 mb-1.5">
+                      <div className="w-4 h-4 rounded-full bg-[#D6A23A]/20 flex items-center justify-center">
+                        <span className="text-[9px] text-[#D6A23A] font-bold">📅</span>
                       </div>
-                      <div className="text-[10px] font-bold text-[#D6A23A]/60 uppercase">Dagen</div>
+                      <div className="text-[9px] font-bold text-[#D6A23A]/60 uppercase">Dagen</div>
                     </div>
-                    <div className="text-3xl font-black text-white">{dagen.length}</div>
+                    <div className="text-2xl font-black text-white">{dagen.length}</div>
                   </div>
-                  <div className="bg-white/5 rounded-2xl p-5 backdrop-blur-md border border-white/10 hover:border-[#D6A23A]/30 transition-all">
-                    <div className="flex items-center gap-2 mb-2">
-                      <div className="w-5 h-5 rounded-full bg-[#D6A23A]/20 flex items-center justify-center">
-                        <span className="text-[10px] text-[#D6A23A] font-bold">🌙</span>
+                  <div className="bg-white/5 rounded-xl p-3 backdrop-blur-md border border-white/10 hover:border-[#D6A23A]/30 transition-all">
+                    <div className="flex items-center gap-1.5 mb-1.5">
+                      <div className="w-4 h-4 rounded-full bg-[#D6A23A]/20 flex items-center justify-center">
+                        <span className="text-[9px] text-[#D6A23A] font-bold">🌙</span>
                       </div>
-                      <div className="text-[10px] font-bold text-[#D6A23A]/60 uppercase">Nachten</div>
+                      <div className="text-[9px] font-bold text-[#D6A23A]/60 uppercase">Nachten</div>
                     </div>
-                    <div className="text-3xl font-black text-white">{totaalNachten}</div>
+                    <div className="text-2xl font-black text-white">{totaalNachten}</div>
                   </div>
-                  <div className="bg-white/5 rounded-2xl p-5 backdrop-blur-md border border-white/10 hover:border-[#D6A23A]/30 transition-all">
-                    <div className="flex items-center gap-2 mb-2">
-                      <div className="w-5 h-5 rounded-full bg-[#D6A23A]/20 flex items-center justify-center">
-                        <span className="text-[10px] text-[#D6A23A] font-bold">🛫</span>
+                  <div className="bg-white/5 rounded-xl p-3 backdrop-blur-md border border-white/10 hover:border-[#D6A23A]/30 transition-all">
+                    <div className="flex items-center gap-1.5 mb-1.5">
+                      <div className="w-4 h-4 rounded-full bg-[#D6A23A]/20 flex items-center justify-center">
+                        <span className="text-[9px] text-[#D6A23A] font-bold">🛫</span>
                       </div>
-                      <div className="text-[10px] font-bold text-[#D6A23A]/60 uppercase">Vertrek</div>
+                      <div className="text-[9px] font-bold text-[#D6A23A]/60 uppercase">Vertrek</div>
                     </div>
-                    <div className="text-lg font-bold text-white">{startDatum || '—'}</div>
+                    <div className="text-base font-bold text-white">{startDatum || '—'}</div>
                   </div>
-                  <div className="bg-white/5 rounded-2xl p-5 backdrop-blur-md border border-white/10 hover:border-[#D6A23A]/30 transition-all">
-                    <div className="flex items-center gap-2 mb-2">
-                      <div className="w-5 h-5 rounded-full bg-[#D6A23A]/20 flex items-center justify-center">
-                        <span className="text-[10px] text-[#D6A23A] font-bold">🏁</span>
+                  <div className="bg-white/5 rounded-xl p-3 backdrop-blur-md border border-white/10 hover:border-[#D6A23A]/30 transition-all">
+                    <div className="flex items-center gap-1.5 mb-1.5">
+                      <div className="w-4 h-4 rounded-full bg-[#D6A23A]/20 flex items-center justify-center">
+                        <span className="text-[9px] text-[#D6A23A] font-bold">🏁</span>
                       </div>
-                      <div className="text-[10px] font-bold text-[#D6A23A]/60 uppercase">Terug</div>
+                      <div className="text-[9px] font-bold text-[#D6A23A]/60 uppercase">Terug</div>
                     </div>
-                    <div className="text-lg font-bold text-white">{eindDatum || '—'}</div>
+                    <div className="text-base font-bold text-white">{eindDatum || '—'}</div>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-8 border-t border-white/10">
+                <div className="flex items-center justify-between pt-5 border-t border-white/10">
                   <button
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
                       selectTrip(trip);
                     }}
-                    className="flex-1 bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black py-3.5 px-8 rounded-2xl shadow-lg shadow-[#D6A23A]/40 transition-all hover:shadow-[#D6A23A]/60 hover:scale-[1.02] font-black text-sm flex items-center justify-center gap-2"
+                    className="flex-1 bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black py-2.5 px-6 rounded-xl shadow-md shadow-[#D6A23A]/30 transition-all hover:shadow-[#D6A23A]/50 font-black text-xs flex items-center justify-center gap-1.5"
                   >
-                    Open reis <ArrowRight className="w-4 h-4" />
+                    Open reis <ArrowRight className="w-3 h-3" />
                   </button>
                   <button
                     onClick={(e) => {
@@ -387,9 +386,9 @@ export default function MijnReisPage() {
                       e.stopPropagation();
                       handleDeleteTrip(trip);
                     }}
-                    className="w-14 h-14 rounded-2xl bg-white/5 border border-white/10 text-white flex items-center justify-center hover:bg-white/10 hover:text-[#D6A23A] transition-all backdrop-blur-sm"
+                    className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 text-white flex items-center justify-center hover:bg-white/10 hover:text-[#D6A23A] transition-all backdrop-blur-sm"
                   >
-                    <Trash2 className="w-5 h-5" />
+                    <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               </div>
