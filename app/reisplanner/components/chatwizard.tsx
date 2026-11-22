@@ -533,17 +533,19 @@ export default function ChatWizard({
   const totaalReizigers = (Number(profiel.aantalPersonen) || 2) + (Number(profiel.aantalKinderen) || 0);
 
   // Compleetheid van het reisprofiel (0-100%)
-  const compleetheid = Math.round(
-    [
-      profiel.gezelschap ? 1 : 0,
-      profiel.startDatum && profiel.eindDatum ? 1 : 0,
-      (profiel.multiCountryLijst?.length || 0) > 0 || profiel.bestemming ? 1 : 0,
-      profiel.voertuigType ? 1 : 0,
-      profiel.maxRijUrenHeenreis && profiel.budgetNiveau ? 1 : 0,
-      profiel.gekozenRouteOptie ? 1 : 0,
-      profiel.specifiekeWensen?.trim() ? 1 : 0,
-    ].reduce((a, b) => a + b, 0) / 7 * 100
-  );
+  const compleetheid = (stap === 'genereren_klaar' || stap === 'overzicht_afronding' || (Array.isArray(profiel.dagPlanningsLijst) && profiel.dagPlanningsLijst.length > 0))
+    ? 100
+    : Math.round(
+      [
+        profiel.gezelschap ? 1 : 0,
+        profiel.startDatum && profiel.eindDatum ? 1 : 0,
+        (profiel.multiCountryLijst?.length || 0) > 0 || profiel.bestemming ? 1 : 0,
+        profiel.voertuigType ? 1 : 0,
+        profiel.maxRijUrenHeenreis && profiel.budgetNiveau ? 1 : 0,
+        profiel.gekozenRouteOptie ? 1 : 0,
+        profiel.specifiekeWensen?.trim() ? 1 : 0,
+      ].reduce((a, b) => a + b, 0) / 7 * 100
+    );
 
   // Stepper stappen indicator
   const STAPPEN_LIJST = [
