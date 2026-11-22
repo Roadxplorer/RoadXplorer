@@ -837,7 +837,7 @@ export default function ChatWizard({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <button
                     type="button"
-                    onClick={() => setReisStijl('rijvakantie')}
+                    onClick={() => { setReisStijl('rijvakantie'); setProfiel((p: any) => ({ ...p, voertuigType: '' })) }}
                     className={`p-5 rounded-2xl border text-left transition cursor-pointer ${
                       reisStijl === 'rijvakantie'
                         ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-md'
@@ -856,7 +856,7 @@ export default function ChatWizard({
 
                   <button
                     type="button"
-                    onClick={() => setReisStijl('fly_drive')}
+                    onClick={() => { setReisStijl('fly_drive'); setProfiel((p: any) => ({ ...p, voertuigType: '' })) }}
                     className={`p-5 rounded-2xl border text-left transition cursor-pointer ${
                       reisStijl === 'fly_drive'
                         ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-md'
@@ -1236,7 +1236,7 @@ export default function ChatWizard({
                     { id: 'huur_auto', titel: 'Auto', sub: 'Huur een auto ter plekke' },
                   ].filter((v) => {
                     if (reisStijl === 'fly_drive') return v.id === 'huur_camper' || v.id === 'huur_caravan' || v.id === 'huur_auto';
-                    return true;
+                    return v.id !== 'fly_drive';
                   }).map((v) => {
                     const isGekozen = profiel.voertuigType === v.id;
                     return (
