@@ -452,7 +452,7 @@ export default function ChatWizard({
         rexReactie = `Goed gekozen! Jullie huuren een voertuig ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis. Ik stel nu een route op die past bij ${aantal} personen:`;
       }
     } else if (optie === 'huur_camper') {
-      rexReactie = `Goed gekozen! Ik koppel een huurcamper aan jullie profiel — volledig uitgerust en direct rijgereed, geen extra aanhanger of koppeling nodig. De AI-matchscore weegt jullie reisdoel (${profiel.sfeer?.join(', ') || 'natuur & vrijheid'}, ${aantal} personen) en route naar ${bestemming} slim mee. Premium modellen scoren hoger op bouwwijze, isolatie en comfort, terwijl compacte modellen voordelen bieden op smalle bergpassen en in drukke campings. Ik bereken welk model het beste past, met toelichting waarom:`;
+      rexReactie = `Goed gekozen! Ik koppel een huurcamper aan jullie profiel — volledig uitgerust en direct rijgereed, geen extra aanhanger of koppeling nodig. De AI-matchscore baseert zich op jullie reisinput: ${profiel.sfeer?.join(', ') || 'natuur & vrijheid'}, ${aantal} personen, route naar ${bestemming}. Grote voertuigen zijn minder geschikt voor stedentrips; bij natuur en off-grid weegt een zonnepaneel zwaar mee. Ik bereken welk model optimaal past bij jullie reisdoel:`;
     } else if (optie === 'huur_caravan') {
       rexReactie = `Goed gekozen! Een huurcaravan geeft jullie de vrijheid om de auto los te laten op de camping. Ik zoek modellen die geschikt zijn voor jullie groep van ${aantal} personen:`;
     } else if (optie === 'eigen_camper') {
