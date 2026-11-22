@@ -338,7 +338,7 @@ export default function MijnReisPage() {
                   </option>
                 ))}
               </select>
-              <ChevronDown className="w-4 h-4 text-[#0B7A7B] font-black" />
+              <ChevronDown className="w-4 h-4 text-[#0B7A7B] font-black pointer-events-none" />
             </div>
           )}
           {trips.length >= 3 ? (
