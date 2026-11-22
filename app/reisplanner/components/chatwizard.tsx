@@ -1238,16 +1238,17 @@ export default function ChatWizard({
                     if (reisStijl === 'fly_drive') return v.id === 'huur_camper' || v.id === 'huur_caravan' || v.id === 'huur_auto';
                     return v.id !== 'fly_drive';
                   }).map((v) => {
+                    const titel = v.id === 'huur_auto' && reisStijl !== 'fly_drive' ? 'reizen met je eigen auto' : v.titel;
                     const isGekozen = profiel.voertuigType === v.id;
                     return (
                       <button 
                         key={v.id} 
                         type="button" 
-                        onClick={() => handleKiesVoertuig(v.id, v.titel)} 
+                        onClick={() => handleKiesVoertuig(v.id, titel)} 
                         className={`p-4 rounded-2xl border text-left transition cursor-pointer ${isGekozen ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-md' : 'bg-[#F4F6F7] text-[#0B2735] hover:border-[#0B7A7B]'}`}
                       >
                         <span className={`text-[9px] font-extrabold uppercase tracking-wider ${isGekozen ? 'text-[#D6A23A]' : 'text-[#0B7A7B]'}`}>Selectie</span>
-                        <p className="font-extrabold text-sm mt-0.5">{v.titel}</p>
+                        <p className="font-extrabold text-sm mt-0.5">{titel}</p>
                         <p className={`text-[11px] mt-1 ${isGekozen ? 'text-gray-300' : 'text-gray-500'}`}>{v.sub}</p>
                       </button>
                     );
