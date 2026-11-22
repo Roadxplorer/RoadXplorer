@@ -323,12 +323,14 @@ export default function MijnReisPage() {
         </div>
         <div className="flex items-center gap-3">
           {trips.length > 1 && (
-            <div className="flex items-center gap-2 bg-white border border-[#0B7A7B]/20 rounded-xl px-3 py-2 shadow-sm">
-              <span className="text-[10px] font-bold text-gray-500 uppercase">Reis:</span>
+            <div className="flex items-center gap-2 bg-white border-2 border-[#0B7A7B]/30 rounded-2xl shadow-md px-4 py-2.5 transition-all hover:border-[#0B7A7B] hover:shadow-lg">
+              <span className="text-[10px] font-black text-[#0B7A7B] uppercase tracking-wider flex items-center gap-1">
+                <MapPin className="w-3 h-3" /> Reis
+              </span>
               <select
                 value={selectedTrip?.id || ''}
                 onChange={handleTripChange}
-                className="bg-transparent text-[#0B2735] font-bold text-sm outline-none cursor-pointer"
+                className="bg-transparent text-[#0B2735] font-black text-sm outline-none cursor-pointer appearance-none"
               >
                 {trips.map((trip: any) => (
                   <option key={trip.id} value={trip.id}>
@@ -336,7 +338,7 @@ export default function MijnReisPage() {
                   </option>
                 ))}
               </select>
-              <ChevronDown className="w-4 h-4 text-gray-400" />
+              <ChevronDown className="w-4 h-4 text-[#0B7A7B] font-black" />
             </div>
           )}
           {trips.length >= 3 ? (
