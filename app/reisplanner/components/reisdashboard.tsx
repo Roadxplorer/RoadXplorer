@@ -738,19 +738,55 @@ export default function ReisDashboard({
   // voorbeelddata; ReX blijft op de achtergrond genereren tot er echte output is.
   if (dagLijst.length === 0) {
     return (
-      <div className="w-full max-w-2xl mx-auto mt-10 px-4" id="pdf-export-area">
-        <div className="bg-white rounded-3xl border border-gray-200/90 shadow-sm p-8 sm:p-10 flex flex-col items-center text-center space-y-5">
-          <div className="relative">
-            <div className="w-20 h-20 rounded-3xl bg-[#E6F3F5] border border-teal-200/80 flex items-center justify-center overflow-hidden">
-              <img
-                src="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=160&q=80"
-                alt="ReX"
-                className="w-full h-full object-cover mix-blend-multiply opacity-80"
+      <div className="relative w-full">
+        <div className="w-full max-w-2xl mx-auto mt-10 px-4" id="pdf-export-area">
+        <div className="bg-white rounded-3xl border border-gray-200/90 shadow-sm p-8 sm:p-12 flex flex-col items-center text-center space-y-6">
+          {/* ANIMATIE: camper op kronkelende weg */}
+          <div className="relative w-full sm:w-64 h-64 sm:h-72 flex items-center justify-center overflow-hidden mx-auto">
+            <svg
+              className="w-full h-full"
+              viewBox="0 0 200 160"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              {/* Weg */}
+              <path
+                d="M 20 150 Q 100 140 180 130 Q 120 100 60 90 Q 20 60 40 30"
+                stroke="#E5E7EB"
+                strokeWidth="14"
+                strokeLinecap="round"
+                strokeLinejoin="round"
               />
+              {/* Wegstrepen */}
+              <path
+                d="M 20 150 Q 100 140 180 130 Q 120 100 60 90 Q 20 60 40 30"
+                stroke="rgba(255,255,255,0.6)"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeDasharray="8 12"
+                style={{ animation: 'dash 2s linear infinite' }}
+              />
+              {/* Camper */}
+              <g style={{ animation: 'bounce-slow 2.5s ease-in-out infinite' }} transform="translate(40, 30)">
+                <path
+                  d="M 10 14 L 24 14 L 26 20 L 24 26 L 10 26 Z"
+                  fill="#0B7A7B"
+                  stroke="#0B2735"
+                  strokeWidth="1.5"
+                />
+                <circle cx="14" cy="26" r="3" fill="#0B2735" />
+                <circle cx="22" cy="26" r="3" fill="#0B2735" />
+                <rect x="6" y="12" width="6" height="4" fill="rgba(255,255,255,0.8)" rx="1" />
+              </g>
+              {/* Zon */}
+              <circle cx="170" cy="30" r="14" fill="#F59E0B" style={{ animation: 'pulse-slow 3s ease-in-out infinite' }} />
+              <circle cx="170" cy="30" r="4" fill="#D6A23A" />
+            </svg>
+            {/* Camper-icoon overlay */}
+            <div className="absolute w-16 h-16 bg-white rounded-full shadow-lg flex items-center justify-center border-4 border-[#0B7A7B] z-10" style={{ animation: 'ping-slow 2s cubic-bezier(0, 0, 0.2, 1) infinite' }}>
+              <Car className="w-8 h-8 text-[#0B7A7B]" />
             </div>
-            <span className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#0B7A7B] text-white flex items-center justify-center shadow-md">
-              <Loader2 className="w-4 h-4 animate-spin" />
-            </span>
           </div>
 
           <div className="space-y-2">
@@ -763,16 +799,17 @@ export default function ReisDashboard({
             </p>
           </div>
 
-          <div className="flex items-center gap-2 text-[11px] font-bold text-[#0B7A7B] bg-[#EBF5F6] border border-teal-200 px-4 py-2 rounded-full">
-            <span className="flex gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#0B7A7B] animate-bounce" style={{ animationDelay: '0ms' }} />
-              <span className="w-1.5 h-1.5 rounded-full bg-[#0B7A7B] animate-bounce" style={{ animationDelay: '150ms' }} />
-              <span className="w-1.5 h-1.5 rounded-full bg-[#0B7A7B] animate-bounce" style={{ animationDelay: '300ms' }} />
-            </span>
+          <div className="flex items-center gap-3 text-[11px] font-bold text-[#0B7A7B] bg-[#EBF5F6] border border-teal-200 px-4 py-2.5 rounded-full">
+            <div className="flex gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-[#0B7A7B] animate-pulse" style={{ animationDelay: '0ms' }} />
+              <span className="w-2 h-2 rounded-full bg-[#0B7A7B] animate-pulse" style={{ animationDelay: '150ms' }} />
+              <span className="w-2 h-2 rounded-full bg-[#0B7A7B] animate-pulse" style={{ animationDelay: '300ms' }} />
+            </div>
             <span>{planPoging > 0 ? `Opnieuw proberen… (poging ${planPoging})` : 'Verbinden met ReX…'}</span>
           </div>
         </div>
       </div>
+    </div>
     );
   }
 
@@ -781,6 +818,23 @@ export default function ReisDashboard({
       <style jsx global>{`
         @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&display=swap');
         .font-script { font-family: 'Caveat', cursive; }
+        @keyframes dash {
+          to { stroke-dashoffset: -20; }
+        }
+        @keyframes bounce-slow {
+          0%, 100% { transform: translateY(0); }
+          50% { transform: translateY(-8px); }
+        }
+        @keyframes pulse-slow {
+          0%, 100% { opacity: 1; transform: scale(1); }
+          50% { opacity: 0.6; transform: scale(1.15); }
+        }
+        @keyframes ping-slow {
+          75%, 100% {
+            transform: scale(2.5);
+            opacity: 0;
+          }
+        }
       `}</style>
 
       {/* TOAST MELDING */}
