@@ -694,6 +694,31 @@ export default function ReisDashboard({
             allowTaint: true,
             windowWidth: el.scrollWidth,
             windowHeight: el.scrollHeight,
+            logging: false,
+            onclone: (clonedDoc: Document) => {
+              const walker = document.createTreeWalker(clonedDoc.body, NodeFilter.SHOW_ELEMENT);
+              let node: Node | null;
+              const colorMap: Record<string, string> = {
+                '#0b2735': '#0B2735',
+                '#0b7a7b': '#0B7A7B',
+                '#d6a23a': '#D6A23A',
+                '#f4f6f7': '#F4F6F7',
+              };
+              while ((node = walker.nextNode())) {
+                const el = node as HTMLElement;
+                if (el.style) {
+                  if (el.style.color && el.style.color.includes('oklab')) {
+                    el.style.color = colorMap['#0b2735'];
+                  }
+                  if (el.style.backgroundColor && el.style.backgroundColor.includes('oklab')) {
+                    el.style.backgroundColor = colorMap['#0b2735'];
+                  }
+                  if (el.style.borderColor && el.style.borderColor.includes('oklab')) {
+                    el.style.borderColor = colorMap['#0b2735'];
+                  }
+                }
+              }
+            },
           },
           jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
           pagebreak: { mode: ['css', 'legacy'] },
@@ -836,6 +861,28 @@ export default function ReisDashboard({
 
   return (
     <div className="w-full space-y-4" id="pdf-export-area">
+      {/* Force hex colors for html2canvas (Tailwind v4 oklab() unsupported) */}
+      <style>{`
+        #pdf-export-area { color: #0B2735 !important; }
+        #pdf-export-area [class*="#0b2735"], #pdf-export-area .bg-navy, #pdf-export-area .text-navy, #pdf-export-area .border-navy {
+          color: #0B2735 !important;
+          background-color: #0B2735 !important;
+          border-color: #0B2735 !important;
+        }
+        #pdf-export-area [class*="#0b7a7b"], #pdf-export-area .bg-teal, #pdf-export-area .text-teal, #pdf-export-area .border-teal {
+          color: #0B7A7B !important;
+          background-color: #0B7A7B !important;
+          border-color: #0B7A7B !important;
+        }
+        #pdf-export-area [class*="#d6a23a"], #pdf-export-area .bg-gold, #pdf-export-area .text-gold, #pdf-export-area .border-gold {
+          color: #D6A23A !important;
+          background-color: #D6A23A !important;
+          border-color: #D6A23A !important;
+        }
+        #pdf-export-area [class*="#f4f6f7"], #pdf-export-area .bg-sand {
+          background-color: #F4F6F7 !important;
+        }
+      `}</style>
       {/* Force hex colors for html2canvas (Tailwind v4 oklab() unsupported) */}
       <style>{`
         #pdf-export-area {
