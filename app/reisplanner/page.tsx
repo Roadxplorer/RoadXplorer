@@ -300,6 +300,8 @@ export default function ReisplannerPage() {
     const sfeerLijst = Array.isArray(profiel.sfeer) ? profiel.sfeer : [];
     const isSteden = sfeerLijst.some((s: string) => s.toLowerCase().includes('stad') || s.toLowerCase().includes('cultuur'));
     const isNatuur = sfeerLijst.some((s: string) => s.toLowerCase().includes('natuur') || s.toLowerCase().includes('off-grid') || s.toLowerCase().includes('avontuur') || s.toLowerCase().includes('hike'));
+    const isMultiCountry = Array.isArray(profiel.multiCountryLijst) && profiel.multiCountryLijst.length > 1;
+    const bestemming = (profiel.bestemming || '').toLowerCase();
 
     return dbVoertuigen
       .filter((v) => v.type === gewenstType)
@@ -341,7 +343,21 @@ export default function ReisplannerPage() {
           }
         }
 
-        // 4. Budget match
+        // 4. Route-type vs voertuiglengte
+        if (isMultiCountry) {
+          if (lengte >= 6.5) {
+            score += 6;
+            redenen.push(`✓ Ruime camper (${lengte}m): prettig voor langere multi-country rondreis`);
+          }
+        } else if (bestemming.includes('stad') || bestemming.includes('amsterdam') || bestemming.includes('parijs') || bestemming.includes('berlijn')) {
+          if (lengte <= 6.0) {
+            score += 6;
+            redenen.push(`✓ Compacte lengte (${lengte}m): ideaal voor stedentrip`);
+          } else if (lengte >= 7.0) {
+            score -= 15;
+            redenen.push(`⚠️ Grote camper (${lengte}m): minder handig in drukke steden`);
+          }
+        }
         const prijs = Number(v.prijs) || 100;
         if (profiel.budgetNiveau === 'Budget') {
           if (prijs <= 95) {
@@ -368,7 +384,7 @@ export default function ReisplannerPage() {
         };
       })
       .sort((a, b) => b.matchPct - a.matchPct);
-  }, [dbVoertuigen, profiel.voertuigType, profiel.aantalPersonen, profiel.aantalKinderen, profiel.sfeer, profiel.budgetNiveau]);
+  }, [dbVoertuigen, profiel.voertuigType, profiel.aantalPersonen, profiel.aantalKinderen, profiel.sfeer, profiel.budgetNiveau, profiel.multiCountryLijst, profiel.bestemming]);
 
   const genereerVolledigeDagPlanning = async (): Promise<void> => {
     // Blijf plannen genereren tot er echte AI-output is. We vallen nooit terug op
