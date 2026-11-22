@@ -686,7 +686,15 @@ export default function ReisDashboard({
           margin: [10, 10, 10, 10],
           filename: `Reisplan-${bestemming.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'reis'}.pdf`,
           image: { type: 'jpeg', quality: 0.95 },
-          html2canvas: { scale: 2, useCORS: true, scrollY: 0, backgroundColor: '#F4F6F7' },
+          html2canvas: {
+            scale: 2,
+            useCORS: true,
+            scrollY: 0,
+            backgroundColor: '#ffffff',
+            allowTaint: true,
+            foreignObjectRendering: true,
+            logging: false,
+          },
           jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
           pagebreak: { mode: ['css', 'legacy'] },
         })
