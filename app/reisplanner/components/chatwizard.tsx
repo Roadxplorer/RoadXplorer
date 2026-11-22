@@ -116,20 +116,6 @@ const REGIO_LABELS: Record<string, string> = {
   Azië: 'Azië',
 };
 
-const generateDatumOpties = () => {
-  const opties = [];
-  const vandaag = new Date();
-  vandaag.setHours(0, 0, 0, 0);
-  const eind = new Date(vandaag);
-  eind.setFullYear(vandaag.getFullYear() + 1);
-  for (let d = new Date(vandaag); d <= eind; d.setDate(d.getDate() + 1)) {
-    const iso = d.toISOString().split('T')[0];
-    const label = d.toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-    opties.push({ value: iso, label });
-  }
-  return opties;
-};
-
 const SFEER_OPTIES = [
   { id: 'Natuur & Rust', label: 'Natuur & Rust', icoon: TreePine, desc: 'Bergen, bossen, meren en vrije natuur' },
   { id: 'Steden & Cultuur', label: 'Steden & Cultuur', icoon: Building2, desc: 'Historische stadjes, pleinen en musea' },
@@ -798,40 +784,24 @@ export default function ChatWizard({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="bg-white p-2.5 rounded-xl border border-gray-200">
                     <label className="block text-[9px] font-bold text-gray-500 uppercase mb-1">Start</label>
-                    <select 
+                    <input 
+                      type="date" 
                       value={profiel.startDatum} 
                       onChange={(e) => setProfiel((p: any) => ({ ...p, startDatum: e.target.value }))} 
-                      className="w-full bg-[#0B2735] text-white text-xs font-bold outline-none border-none"
+                      className={`w-full bg-transparent border-none text-xs font-bold text-[#0B2735] outline-none ${profiel.startDatum ? 'bg-[#F0FDF4] border-[#10B981]/30' : ''}`} 
                       required
-                    >
-                      <option value="" disabled>Startdatum</option>
-                      {generateDatumOpties().map((d) => (
-                        <option key={d.value} value={d.value} className={profiel.startDatum === d.value ? 'bg-[#D6A23A] text-[#0B2735]' : 'bg-[#0B2735] text-white'}>
-                          {d.label}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   </div>
                   <div className="bg-white p-2.5 rounded-xl border border-gray-200">
                     <label className="block text-[9px] font-bold text-gray-500 uppercase mb-0 shrink-0">Eind</label>
-                    <select 
+                    <input 
+                      type="date" 
                       value={profiel.eindDatum} 
+                      min={profiel.startDatum || ''} 
                       onChange={(e) => setProfiel((p: any) => ({ ...p, eindDatum: e.target.value }))} 
-                      className="w-full bg-[#0B2735] text-white text-xs font-bold outline-none border-none"
+                      className={`w-full bg-transparent border-none text-xs font-bold text-[#0B2735] outline-none ${profiel.eindDatum ? 'bg-[#F0FDF4] border-[#10B981]/30' : ''}`} 
                       required
-                    >
-                      <option value="" disabled>Einddatum</option>
-                      {generateDatumOpties().map((d) => (
-                        <option 
-                          key={d.value} 
-                          value={d.value} 
-                          disabled={profiel.startDatum && d.value < profiel.startDatum}
-                          className={profiel.eindDatum === d.value ? 'bg-[#D6A23A] text-[#0B2735]' : (profiel.startDatum && d.value < profiel.startDatum) ? 'text-gray-400' : 'bg-[#0B2735] text-white'}
-                        >
-                          {d.label}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   </div>
                   </div>
                 </div>
