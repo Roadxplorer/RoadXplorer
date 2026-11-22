@@ -223,7 +223,7 @@ export default function InteractieveKaart({
   const lastFitKeyRef = useRef<string>('');
   const addRef = useRef<(h: HighlightItem, dayIdx: number) => void>(() => {});
 
-  const [kaartStijl, setKaartStijl] = useState<'kaart' | 'satellite' | '3d'>('kaart');
+  const [kaartStijl, setKaartStijl] = useState<'kaart' | 'satellite' | '3d'>('satellite');
   const [leafletLoaded, setLeafletLoaded] = useState(false);
   const [mapReady, setMapReady] = useState(false);
   const [coordsMap, setCoordsMap] = useState<Record<string, LatLng | null>>({});
