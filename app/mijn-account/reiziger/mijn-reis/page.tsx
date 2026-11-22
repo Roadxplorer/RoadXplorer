@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import ReisDashboard from '@/app/reisplanner/components/reisdashboard';
 import { supabase } from '@/lib/supabase';
-import { Compass, MapPin, Plus, ArrowRight, Clock, ChevronDown, Trash2 } from 'lucide-react';
+import { Compass, MapPin, Plus, ArrowRight, Clock, Trash2 } from 'lucide-react';
 
 // Fallback profiel als er nog geen reis is
 const DEFAULT_PROFIEL: any = {
@@ -94,12 +94,6 @@ export default function MijnReisPage() {
 
   const selectTrip = (trip: any) => {
     setSelectedTrip(trip);
-  };
-
-  const handleTripChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const tripId = e.target.value;
-    const trip = trips.find((t) => t.id === tripId);
-    if (trip) setSelectedTrip(trip);
   };
 
   const handleDeleteTrip = (trip: any) => {
@@ -261,14 +255,14 @@ export default function MijnReisPage() {
     );
   }
 
-  // Trip-selectie scherm (wanneer er meerdere trips zijn maar nog geen is geselecteerd voor dashboard-weergave)
+  // Trip-selectie scherm (wanneer er trips zijn maar nog geen is geselecteerd voor dashboard-weergave)
   if (!planData && trips.length > 0) {
     return (
       <div className="max-w-4xl mx-auto px-6 py-12">
-        <div className="flex items-center justify-between mb-8">
+        <div className="flex items-center justify-between mb-10">
           <div>
-            <h1 className="text-3xl font-extrabold text-[#0B2735] mb-1">Mijn reisdossier</h1>
-            <p className="text-gray-600">Selecteer een opgeslagen reis om verder te plannen</p>
+            <h1 className="text-4xl font-extrabold text-[#0B2735] mb-2">Mijn reisdossier</h1>
+            <p className="text-gray-600 text-lg">Kies een reis om verder te plannen</p>
           </div>
           {trips.length >= 3 ? (
             <div className="bg-[#FDF2E8] border border-[#D6A23A] rounded-3xl p-6 text-center">
@@ -289,58 +283,99 @@ export default function MijnReisPage() {
             </div>
           ) : (
             <Link href="/reisplanner">
-              <button className="bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black py-3 px-6 rounded-2xl shadow-md font-bold flex items-center gap-2 transition">
-                <Plus className="w-4 h-4" /> Nieuwe reis starten
+              <button className="bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black py-3 px-8 rounded-2xl shadow-md font-bold flex items-center gap-3 transition">
+                <Plus className="w-5 h-5" /> Nieuwe reis starten
               </button>
             </Link>
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="space-y-6">
           {trips.map((trip: any) => {
             const pd = trip.plan_data || {};
             const dagen = pd.dagPlanningsLijst || [];
             const bestemming = pd.bestemming || 'Onbekend';
-            const updated = trip.updated_at ? new Date(trip.updated_at).toLocaleDateString('nl-NL') : '';
+            const vertrekLocatie = pd.vertrekLocatie || '—';
+            const startDatum = formatDatum(pd.startDatum);
+            const eindDatum = formatDatum(pd.eindDatum);
+            const totaalNachten = pd.totaalNachten || 0;
+            const updated = trip.updated_at ? new Date(trip.updated_at).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
             return (
-              <Link
+              <div
                 key={trip.id}
-                href="#"
-                onClick={(e) => {
-                  e.preventDefault();
-                  selectTrip(trip);
-                }}
-                className={`group cursor-pointer border rounded-3xl p-5 hover:border-[#0B7A7B]/50 hover:shadow-lg transition-all duration-300 flex flex-col h-full ${selectedTrip?.id === trip.id ? 'border-[#0B7A7B] bg-[#0B7A7B]/5 ring-2 ring-[#0B7A7B]/20' : 'border-gray-200 hover:border-gray-300 bg-white'}`}
+                onClick={() => selectTrip(trip)}
+                className={`cursor-pointer bg-white rounded-3xl p-7 shadow-sm border transition-all duration-300 hover:shadow-xl hover:border-[#0B7A7B] hover:-translate-y-1 ${selectedTrip?.id === trip.id ? 'border-[#0B7A7B] bg-[#0B7A7B]/5 ring-2 ring-[#0B7A7B]/20' : 'border-gray-100 hover:border-[#0B7A7B]/20'}`}
               >
-                <div className="flex items-center justify-between mb-3">
-                  <div className="w-10 h-10 rounded-xl bg-[#F4F6F7] flex items-center justify-center">
-                    <MapPin className="w-5 h-5 text-[#0B7A7B]" />
+                <div className="flex items-start justify-between mb-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-2xl bg-[#F4F6F7] flex items-center justify-center">
+                      <MapPin className="w-6 h-6 text-[#0B7A7B]" />
+                    </div>
+                    <div>
+                      <h2 className="text-2xl font-extrabold text-[#0B2735] leading-tight">Mijn reis naar {bestemming}</h2>
+                      <p className="text-sm text-[#0B7A7B] font-bold">{vertrekLocatie} → {bestemming}</p>
+                    </div>
                   </div>
-                  <span className="text-[10px] font-bold text-[#0B7A7B]">{updated}</span>
+                  <div className="flex items-center gap-2 text-right">
+                    <div className="w-8 h-8 rounded-full bg-[#0B2735]/10 flex items-center justify-center">
+                      <Clock className="w-4 h-4 text-[#0B2735]" />
+                    </div>
+                    <div>
+                      <div className="text-xs font-bold text-gray-500 uppercase">Bijgewerkt</div>
+                      <div className="text-sm font-bold text-[#0B2735]">{updated}</div>
+                    </div>
+                  </div>
                 </div>
-                <h3 className="font-extrabold text-[#0B2735] mb-1 text-lg">{bestemming}</h3>
-                <p className="text-[11px] text-gray-500 mb-3 flex items-center gap-1">
-                  <Clock className="w-3 h-3" /> {dagen.length} dagen
-                </p>
-                <div className="mt-auto pt-4 border-t border-gray-100">
+
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                  <div className="bg-[#F4F6F7] rounded-xl p-4">
+                    <div className="text-[10px] font-bold text-gray-400 uppercase mb-1">Dagen</div>
+                    <div className="text-2xl font-extrabold text-[#0B2735]">{dagen.length}</div>
+                  </div>
+                  <div className="bg-[#F4F6F7] rounded-xl p-4">
+                    <div className="text-[10px] font-bold text-gray-400 uppercase mb-1">Nachten</div>
+                    <div className="text-2xl font-extrabold text-[#0B2735]">{totaalNachten}</div>
+                  </div>
+                  <div className="bg-[#F4F6F7] rounded-xl p-4">
+                    <div className="text-[10px] font-bold text-gray-400 uppercase mb-1">Vertrek</div>
+                    <div className="text-sm font-bold text-[#0B2735]">{startDatum || '—'}</div>
+                  </div>
+                  <div className="bg-[#F4F6F7] rounded-xl p-4">
+                    <div className="text-[10px] font-bold text-gray-400 uppercase mb-1">Terug</div>
+                    <div className="text-sm font-bold text-[#0B2735]">{eindDatum || '—'}</div>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between pt-6 border-t border-gray-100">
                   <button
                     onClick={(e) => {
                       e.preventDefault();
+                      e.stopPropagation();
                       selectTrip(trip);
                     }}
-                    className="w-full bg-white hover:bg-[#0B2735]/5 text-[#0B7A7B] font-bold py-2.5 rounded-xl text-sm border border-[#0B7A7B]/20 transition"
+                    className="flex-1 bg-[#0B2735] hover:bg-[#0B4455] text-white font-black py-3 px-6 rounded-2xl shadow-md flex items-center justify-center gap-2 transition font-bold text-sm"
                   >
-                    Selecteer reis <ArrowRight className="w-3 h-3 ml-1" />
+                    Open reis <ArrowRight className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      handleDeleteTrip(trip);
+                    }}
+                    className="w-12 h-12 rounded-xl bg-[#FDF2E8] text-[#9C4A04] flex items-center justify-center hover:bg-[#FDEFD5] transition"
+                  >
+                    <Trash2 className="w-5 h-5" />
                   </button>
                 </div>
-              </Link>
+              </div>
             );
           })}
         </div>
 
-        <div className="mt-10 text-center">
-          <hr className="border-gray-100 mb-6" />
-          <p className="text-[11px] text-gray-500 mb-4">Of start helemaal opnieuw:</p>
+        <div className="mt-12 text-center">
+          <hr className="border-gray-100 mb-8" />
+          <p className="text-[11px] text-gray-500 mb-6">Of start helemaal opnieuw:</p>
           {trips.length >= 3 ? (
             <div className="bg-[#FDF2E8] border border-[#D6A23A] rounded-3xl p-4 text-center">
               <p className="text-[#9C4A04] font-bold text-sm mb-2">Upgrade naar Premium voor meer dan 3 opgeslagen reizen.</p>
@@ -381,28 +416,6 @@ export default function MijnReisPage() {
           <p className="text-[11px] text-gray-500">{planData.vertrekLocatie} → {planData.bestemming}</p>
         </div>
         <div className="flex items-center gap-3">
-          {trips.length > 1 && (
-            <div className="relative flex items-center gap-2 bg-white border-2 border-[#0B7A7B]/30 rounded-2xl shadow-md px-4 py-2.5 transition-all hover:border-[#0B7A7B] hover:shadow-lg min-w-[200px]">
-              <span className="text-[10px] font-black text-[#0B7A7B] uppercase tracking-wider flex items-center gap-1">
-                <MapPin className="w-3 h-3" /> Reis
-              </span>
-              <select
-                value={selectedTrip?.id || ''}
-                onChange={handleTripChange}
-                className="bg-transparent text-[#0B2735] font-black text-sm outline-none cursor-pointer appearance-none pr-10"
-              >
-                {trips.map((trip: any) => {
-                  const pd = trip.plan_data || {};
-                  return (
-                    <option key={trip.id} value={trip.id}>
-                      {pd.bestemming || 'Onbekend bestemming'} • {formatDatum(pd.startDatum)} – {formatDatum(pd.eindDatum)}
-                    </option>
-                  );
-                })}
-              </select>
-              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#0B7A7B] font-black pointer-events-none" />
-            </div>
-          )}
           {selectedTrip && (
             <button
               onClick={() => handleDeleteTrip(selectedTrip)}
