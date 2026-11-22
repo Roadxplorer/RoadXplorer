@@ -169,7 +169,7 @@ export default function ReisDashboard({
   const [showBoekingenModal, setShowBoekingenModal] = useState(false);
   const [showVerhaalModal, setShowVerhaalModal] = useState(false);
   const [showTripEditModal, setShowTripEditModal] = useState(false);
-  const [tripEditForm, setTripEditForm] = useState({ bestemming: '', vertrekLocatie: '', startDatum: '', eindDatum: '', voertuigLabel: '' });
+  const [tripEditForm, setTripEditForm] = useState({ bestemming: '', vertrekLocatie: '', startDatum: '', eindDatum: '', voertuigLabel: '', maxRijUrenHeenreis: '', maxRijUrenOpBestemming: '' });
   const [showHighlightEditModal, setShowHighlightEditModal] = useState(false);
   const [highlightEditIndex, setHighlightEditIndex] = useState<number | null>(null);
   const [highlightEditForm, setHighlightEditForm] = useState({ naam: '', categorie: '', beschrijving: '', regio: '' });
@@ -574,6 +574,8 @@ export default function ReisDashboard({
       startDatum: profiel?.startDatum || '',
       eindDatum: profiel?.eindDatum || '',
       voertuigLabel: voertuigNaam || '',
+      maxRijUrenHeenreis: String(profiel?.maxRijUrenHeenreis || ''),
+      maxRijUrenOpBestemming: String(profiel?.maxRijUrenOpBestemming || ''),
     });
     setShowTripEditModal(true);
   };
@@ -588,6 +590,8 @@ export default function ReisDashboard({
         if (tripEditForm.eindDatum) next.eindDatum = tripEditForm.eindDatum;
         if (tripEditForm.voertuigLabel.trim()) next.voertuigLabelOverride = tripEditForm.voertuigLabel.trim();
         else delete next.voertuigLabelOverride;
+        if (tripEditForm.maxRijUrenHeenreis.trim()) next.maxRijUrenHeenreis = Number(tripEditForm.maxRijUrenHeenreis);
+        if (tripEditForm.maxRijUrenOpBestemming.trim()) next.maxRijUrenOpBestemming = Number(tripEditForm.maxRijUrenOpBestemming);
         // Numerieke totaalDagen opnieuw berekenen als beide datums bekend zijn
         if (next.startDatum && next.eindDatum) {
           const s = new Date(next.startDatum).getTime();
@@ -602,6 +606,10 @@ export default function ReisDashboard({
     setShowTripEditModal(false);
     setRouteSaved(false);
     setToast(' Reisgegevens bijgewerkt');
+    // Laat AI een nieuwe route genereren op basis van de aangepaste gegevens
+    if (genereerVolledigeDagPlanning) {
+      genereerVolledigeDagPlanning();
+    }
   };
 
   // Opslaan in Supabase & LocalStorage
@@ -2440,6 +2448,28 @@ export default function ReisDashboard({
                   className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-[#0B2735] outline-none"
                 />
                 <p className="text-[10px] text-gray-400 mt-1">Dit is een vrije tekstweergave van je voertuig.</p>
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-gray-500 uppercase">Max rij-uren per dag op bestemming</label>
+                <input
+                  type="number"
+                  value={tripEditForm.maxRijUrenOpBestemming || ''}
+                  onChange={(e) => setTripEditForm((p) => ({ ...p, maxRijUrenOpBestemming: e.target.value }))}
+                  placeholder="bijv. 2.5"
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-[#0B2735] outline-none"
+                />
+                <p className="text-[10px] text-gray-400 mt-1">Hoeveel uur je per dag mag rijden op de bestemming.</p>
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-gray-500 uppercase">Max rij-uren heenreis (doorreis)</label>
+                <input
+                  type="number"
+                  value={tripEditForm.maxRijUrenHeenreis || ''}
+                  onChange={(e) => setTripEditForm((p) => ({ ...p, maxRijUrenHeenreis: e.target.value }))}
+                  placeholder="bijv. 6"
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-[#0B2735] outline-none"
+                />
+                <p className="text-[10px] text-gray-400 mt-1">Hoeveel uur je per dag mag rijden tijdens de heenreis.</p>
               </div>
             </div>
 
