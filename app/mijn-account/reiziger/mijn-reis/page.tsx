@@ -266,19 +266,19 @@ export default function MijnReisPage() {
             <p className="text-[#0B2735]/60 text-lg font-bold">Selecteer een opgeslagen reis om verder te plannen</p>
           </div>
           {trips.length >= 3 ? (
-              <div className="bg-gradient-to-br from-[#10B981]/10 to-[#0B7A7B]/10 border-2 border-[#D6A23A]/30 rounded-2xl p-4 shadow-md transition-all duration-300 hover:border-[#D6A23A]/50 hover:shadow-lg max-w-xs mx-auto text-center">
-              <div className="text-[#D6A23A] font-black text-lg mb-2">⭐ Premium-account vereist</div>
-              <p className="text-[#0B2735]/80 text-sm mb-4 font-bold">
-                Je hebt het maximum van 3 opgeslagen reizen bereikt. Upgrade naar Premium om onbeperkt reizen te bewaren.
+              <div className="bg-gradient-to-br from-[#10B981]/10 to-[#0B7A7B]/10 border border-[#D6A23A]/30 rounded-xl p-3 shadow-sm max-w-sm mx-auto text-center">
+              <div className="text-[#D6A23A] font-black text-xs mb-1">⭐ Premium-account vereist</div>
+              <p className="text-[#0B2735]/80 text-xs mb-2 font-bold leading-tight">
+                Maximaal 3 reizen bereikt. Upgrade naar Premium voor onbeperkt opslaan.
               </p>
               {isPremium ? (
-                <p className="text-[#0B2735]/80 text-sm mb-2 font-bold">Je account is Premium. Je kunt weer nieuwe reizen opslaan.</p>
+                <p className="text-[#0B2735]/80 text-xs mb-1 font-bold">Je account is Premium.</p>
               ) : (
                 <button
                   onClick={handleUpgradePremium}
-                  className="bg-[#0B2735] hover:bg-[#0B4455] text-white font-black py-3 px-8 rounded-2xl shadow-lg shadow-[#0B2735]/30 transition-all hover:shadow-[#D6A23A]/40 inline-block"
+                  className="bg-[#0B2735] hover:bg-[#0B4455] text-white font-black py-1.5 px-4 rounded-xl shadow-sm shadow-[#0B2735]/30 transition-all hover:shadow-[#D6A23A]/40 inline-block text-xs"
                 >
-                  ⭐ Upgrade naar Premium – eenmalig €10,00
+                  ⭐ Upgrade €10
                 </button>
               )}
             </div>
