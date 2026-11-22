@@ -985,7 +985,11 @@ export default function ChatWizard({
                                     onClick={() => {
                                       // Fly & Drive destinations zijn single-bestemming: reset multi-country lijst
                                       if (isFlyDrive) {
-                                        setProfiel((p: any) => ({ ...p, multiCountryLijst: [land.naam] }));
+                                        if ((profiel.multiCountryLijst || []).includes(land.naam)) {
+                                          setProfiel((p: any) => ({ ...p, multiCountryLijst: [] }));
+                                        } else {
+                                          setProfiel((p: any) => ({ ...p, multiCountryLijst: [land.naam] }));
+                                        }
                                       } else {
                                         toggleLand(land.naam);
                                       }
