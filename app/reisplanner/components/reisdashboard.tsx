@@ -696,25 +696,47 @@ export default function ReisDashboard({
             windowHeight: el.scrollHeight,
             logging: false,
             onclone: (clonedDoc: Document) => {
-              const walker = document.createTreeWalker(clonedDoc.body, NodeFilter.SHOW_ELEMENT);
+              // Force hex colors in a global <style> block inside the cloned doc
+              // (Tailwind v4 generates oklab() which html2canvas cannot parse)
+              const styleEl = clonedDoc.createElement('style');
+              styleEl.textContent = `
+                :root {
+                  --color-navy: #0B2735 !important;
+                  --color-teal: #0B7A7B !important;
+                  --color-gold: #D6A23A !important;
+                  --color-sand: #F4F6F7 !important;
+                }
+                [class*="#0b2735"], .bg-navy, .text-navy, .border-navy {
+                  color: #0B2735 !important;
+                  background-color: #0B2735 !important;
+                  border-color: #0B2735 !important;
+                }
+                [class*="#0b7a7b"], .bg-teal, .text-teal, .border-teal {
+                  color: #0B7A7B !important;
+                  background-color: #0B7A7B !important;
+                  border-color: #0B7A7B !important;
+                }
+                [class*="#d6a23a"], .bg-gold, .text-gold, .border-gold {
+                  color: #D6A23A !important;
+                  background-color: #D6A23A !important;
+                  border-color: #D6A23A !important;
+                }
+                [class*="#f4f6f7"], .bg-sand {
+                  background-color: #F4F6F7 !important;
+                }
+              `;
+              clonedDoc.head?.appendChild(styleEl);
+
+              // Replace any remaining inline oklab() colors
+              const walker = clonedDoc.createTreeWalker(clonedDoc.body, NodeFilter.SHOW_ELEMENT);
               let node: Node | null;
-              const colorMap: Record<string, string> = {
-                '#0b2735': '#0B2735',
-                '#0b7a7b': '#0B7A7B',
-                '#d6a23a': '#D6A23A',
-                '#f4f6f7': '#F4F6F7',
-              };
               while ((node = walker.nextNode())) {
                 const el = node as HTMLElement;
-                if (el.style) {
-                  if (el.style.color && el.style.color.includes('oklab')) {
-                    el.style.color = colorMap['#0b2735'];
-                  }
-                  if (el.style.backgroundColor && el.style.backgroundColor.includes('oklab')) {
-                    el.style.backgroundColor = colorMap['#0b2735'];
-                  }
-                  if (el.style.borderColor && el.style.borderColor.includes('oklab')) {
-                    el.style.borderColor = colorMap['#0b2735'];
+                if (!el.style) continue;
+                for (const prop of ['color', 'backgroundColor', 'borderColor', 'outlineColor'] as const) {
+                  const val = el.style[prop];
+                  if (val && val.includes('oklab(')) {
+                    el.style.setProperty(prop, '#0B2735', 'important');
                   }
                 }
               }
