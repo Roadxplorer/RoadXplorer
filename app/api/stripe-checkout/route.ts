@@ -1,6 +1,7 @@
 import { NextResponse, NextRequest } from 'next/server';
 import Stripe from 'stripe';
-import { supabase } from '@/lib/supabase';
+import { createServerClient, type CookieOptions } from '@supabase/ssr';
+import { cookies } from 'next/headers';
 
 export const maxDuration = 60;
 
@@ -18,7 +19,27 @@ export async function POST(request: NextRequest) {
   try {
     const stripe = getStripe();
 
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    // Supabase server client die de sessie-cookie van de inkomende request leest
+    const cookieStore = await cookies();
+    const supabaseServer = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookies: {
+          get(name: string) {
+            return cookieStore.get(name)?.value;
+          },
+          remove(name: string, options: CookieOptions) {
+            cookieStore.set(name, '', { ...options, maxAge: 0 });
+          },
+          set(name: string, value: string, options: CookieOptions) {
+            cookieStore.set(name, value, options);
+          },
+        },
+      }
+    );
+
+    const { data: { user }, error: authError } = await supabaseServer.auth.getUser();
     if (authError || !user) {
       return NextResponse.json({ success: false, fout: 'Niet ingelogd.' }, { status: 401 });
     }
