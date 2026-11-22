@@ -1094,7 +1094,7 @@ export default function ChatWizard({
                       <input 
                         type="range" 
                         min={4} 
-                        max={9} 
+                        max={16} 
                         value={profiel.maxRijUrenHeenreis || 6} 
                         onChange={(e) => setProfiel((p: any) => ({ ...p, maxRijUrenHeenreis: Number(e.target.value) }))} 
                         className="w-full accent-[#0B7A7B]" 
