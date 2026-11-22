@@ -90,6 +90,7 @@ export default function ReisplannerPage() {
   const [voertuigenLaden, setVoertuigenLaden] = useState(true);
 
   const [actieveDagDetail, setActieveDagDetail] = useState<any | null>(null);
+  const [premiumLimitReached, setPremiumLimitReached] = useState(false);
 
   const DEFAULT_PROFIEL: ReisProfiel = {
     username: 'Reiziger',
@@ -215,14 +216,30 @@ export default function ReisplannerPage() {
     if (ingelogdeUser?.id && profiel.bestemming && Array.isArray(profiel.dagPlanningsLijst) && profiel.dagPlanningsLijst.length > 0) {
       const slaOpInSupabase = async () => {
         try {
-          const { error } = await supabase.from('reisplannen').upsert(
+          // Controleer hoeveel reizen de user al heeft opgeslagen (max 3 voor Free-account)
+          const { count, error: countError } = await supabase
+            .from('reisplannen')
+            .select('id', { count: 'exact', head: true })
+            .eq('user_id', ingelogdeUser.id);
+
+          if (countError) {
+            const msg = countError.message || '';
+            const missingTable = msg.includes('Could not find the table') || (msg.includes('relation') && msg.includes('does not exist')) || countError.code === '42P01';
+            if (!missingTable) console.warn('Supabase trip-count mislukt:', countError.message);
+          }
+
+          if ((count || 0) >= 3) {
+            setPremiumLimitReached(true);
+            return;
+          }
+
+          const { error } = await supabase.from('reisplannen').insert(
             {
               user_id: ingelogdeUser.id,
               bestemming: profiel.bestemming,
               plan_data: profiel,
               updated_at: new Date().toISOString(),
-            },
-            { onConflict: 'user_id' }
+            }
           );
           if (error) {
             const msg = error.message || '';
@@ -738,8 +755,25 @@ export default function ReisplannerPage() {
         </div>
       ) : isDashboardView ? (
         /* REISDASHBOARD WEERGAVE */
-        <div className="max-w-[1600px] mx-auto px-3 sm:px-6 mt-6 pb-12">
-          <ReisDashboard
+        <>
+          {premiumLimitReached && (
+          <div className="max-w-[1600px] mx-auto px-3 sm:px-6 mt-6 mb-6">
+            <div className="bg-[#FDF2E8] border border-[#D6A23A] rounded-3xl p-6 text-center">
+              <div className="text-[#9C4A04] font-black text-lg mb-2">⭐ Premium-account vereist</div>
+              <p className="text-[#0B2735] text-sm mb-4">
+                Je hebt het maximum van 3 opgeslagen reizen bereikt. Upgrade naar Premium om onbeperkt reizen te bewaren.
+              </p>
+              <button
+                onClick={() => setPremiumLimitReached(false)}
+                className="bg-[#0B2735] hover:bg-[#0B4455] text-white font-bold py-2 px-6 rounded-xl text-sm transition"
+              >
+                Sluit
+              </button>
+            </div>
+          </div>
+          )}
+          <div className="max-w-[1600px] mx-auto px-3 sm:px-6 mt-6 pb-12">
+            <ReisDashboard
             profiel={profiel}
             setProfiel={setProfiel}
             setStap={setStap}
@@ -754,6 +788,7 @@ export default function ReisplannerPage() {
             onOpenAuth={() => setShowIntroPopup(true)}
           />
         </div>
+        </>
       ) : (
         /* CHATWIZARD WEERGAVE */
         <div className="max-w-6xl mx-auto px-2 sm:px-4 mt-4 pb-12">

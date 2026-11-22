@@ -636,14 +636,25 @@ export default function ReisDashboard({
         return;
       }
 
-      const { error } = await supabase.from('reisplannen').upsert(
+      // Controleer hoeveel reizen de user al heeft opgeslagen (max 3 voor Free-account)
+      const { count, error: countError } = await supabase
+        .from('reisplannen')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', user.id);
+
+      if ((count || 0) >= 3) {
+        setToast('Maximum van 3 reizen bereikt. Upgrade naar Premium om meer reizen te bewaren.');
+        setSavingRoute(false);
+        return;
+      }
+
+      const { error } = await supabase.from('reisplannen').insert(
         {
           user_id: user.id,
           bestemming: bestemming || 'Mijn reis',
           plan_data: planData,
           updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'user_id' }
+        }
       );
 
       if (error) {
