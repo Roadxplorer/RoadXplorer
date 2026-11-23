@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import ReisDashboard from '@/app/reisplanner/components/reisdashboard';
+import DagDetailModal from '@/app/reisplanner/components/dagdetailmodal';
 import { supabase } from '@/lib/supabase';
 import { Compass, MapPin, Plus, ArrowRight, Clock, Trash2 } from 'lucide-react';
 
@@ -28,6 +29,7 @@ export default function MijnReisPage() {
   const [fout, setFout] = useState<string | null>(null);
   const [isPremium, setIsPremium] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<{ id: string; bestemming: string } | null>(null);
+  const [actieveDagDetail, setActieveDagDetail] = useState<any | null>(null);
   // Verhoogt de key van het dashboard zodat het opnieuw mount na generatie.
   const [dashboardKey, setDashboardKey] = useState(0);
 
@@ -479,6 +481,18 @@ export default function MijnReisPage() {
         displayBestemming={planData.bestemming}
         getGekozenVoertuigLabel={() => planData.gekozenHuurVoertuig?.title || planData.autoMerkModel || 'Camper'}
         genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
+        setActieveDagDetail={setActieveDagDetail}
+      />
+
+      <DagDetailModal
+        actieveDagDetail={actieveDagDetail}
+        setActieveDagDetail={setActieveDagDetail}
+        onUpdateDag={(updatedDag: any) => {
+          const updatedLijst = planData.dagPlanningsLijst.map((d: any, i: number) =>
+            i === actieveDagDetail?.dagIndex ? updatedDag : d
+          );
+          updatePlanData({ ...planData, dagPlanningsLijst: updatedLijst });
+        }}
       />
     </div>
   );
