@@ -830,7 +830,7 @@ export default function ChatWizard({
                       classNames={{
                         root: 'rdp',
                         month: 'space-y-1.5',
-                        months: 'flex flex-col gap-1.5',
+                        months: 'flex flex-row gap-3',
                         month_caption: 'flex items-center justify-between py-0.5',
                         caption_label: 'font-bold text-xs text-[#0B2735]',
                         nav: 'flex items-center gap-0.5',
