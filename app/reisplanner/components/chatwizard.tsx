@@ -201,7 +201,12 @@ export default function ChatWizard({
 
   useEffect(() => {
     chatEindeRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [berichten, gebezigdeTekst, stap]);
+  }, [berichten, gebezigdeTekst, stap, rexTypt]);
+
+  // Initial scroll to bottom on mount
+  useEffect(() => {
+    chatEindeRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, []);
 
   useEffect(() => {
     if (stap === 'gezelschap' && berichten.length === 0 && !rexTypt) {
