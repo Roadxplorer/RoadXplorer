@@ -836,6 +836,8 @@ export default function ChatWizard({
                         nav: 'flex items-center gap-0.5',
                         button_previous: 'p-1 rounded-lg hover:bg-gray-100 text-[#0B7A7B] transition',
                         button_next: 'p-1 rounded-lg hover:bg-gray-100 text-[#0B7A7B] transition',
+                        weeks: 'flex flex-col gap-1',
+                        week: 'flex gap-[1px]',
                         weekdays: 'flex gap-[1px]',
                         weekday: 'w-[1.8rem] text-center text-[9px] font-bold text-gray-500 uppercase',
                         day: 'w-[1.8rem] h-[1.8rem] flex items-center justify-center text-[10px] font-medium text-[#0B2735] rounded-lg hover:bg-[#0B7A7B]/10 transition',
