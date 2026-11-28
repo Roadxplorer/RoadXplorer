@@ -694,10 +694,10 @@ export default function ChatWizard({
       )}
 
       {/* LINKER KOLOM: CHAT EN INTERACTIEVE WIZARD (7 COLS) */}
-      <div className="lg:col-span-7 flex flex-col space-y-5 print:hidden min-h-0 h-[calc(100vh-var(--safe-top)-var(--safe-bottom)-120px)] lg:h-auto">
+      <div className="lg:col-span-7 flex flex-col space-y-5 print:hidden min-h-0 h-[calc(100vh-var(--safe-top)-var(--safe-bottom)-80px)] lg:h-auto">
         
         {/* CHAT BERICHTEN VENSTER */}
-        <div className="relative bg-white/80 backdrop-blur-xl rounded-3xl border border-white/60 shadow-[0_8px_40px_-12px_rgba(11,122,123,0.25)] p-5 sm:p-6 space-y-4 flex-1 min-h-0 h-full lg:max-h-[440px] overflow-y-auto">
+        <div className="relative bg-white/80 backdrop-blur-xl rounded-3xl border border-white/60 shadow-[0_8px_40px_-12px_rgba(11,122,123,0.25)] p-4 sm:p-5 space-y-3 flex-1 min-h-0 h-full lg:max-h-[380px] overflow-y-auto">
           <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-white/40 via-transparent to-transparent pointer-events-none" />
           {berichten.map((msg: any) => (
             <div key={msg.id} className={`flex items-start gap-3 ${msg.afzender === 'gebruiker' ? 'flex-row-reverse' : ''}`}>
