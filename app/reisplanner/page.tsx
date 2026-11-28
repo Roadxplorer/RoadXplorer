@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, Suspense } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { Sparkles, Lock, MessageSquare, Map, Plus, ArrowRight, CheckCircle2, Loader2, User } from 'lucide-react';
@@ -329,97 +329,49 @@ export default function ReisplannerPage() {
     setStap('gezelschap');
   };
 
-  const intelligenteVoertuigen = useMemo(() => {
+  const [intelligenteVoertuigen, setIntelligenteVoertuigen] = useState<any[]>([]);
+  const [matchScoresLaden, setMatchScoresLaden] = useState(false);
+
+  // Haal AI match scores op wanneer relevante profiel-velden veranderen
+  useEffect(() => {
     const gewenstType = profiel.voertuigType === 'huur_caravan' ? 'caravan' : 'camper';
-    const totaalReizigers = (Number(profiel.aantalPersonen) || 2) + (Number(profiel.aantalKinderen) || 0);
-    const sfeerLijst = Array.isArray(profiel.sfeer) ? profiel.sfeer : [];
-    const isSteden = sfeerLijst.some((s: string) => s.toLowerCase().includes('stad') || s.toLowerCase().includes('cultuur'));
-    const isNatuur = sfeerLijst.some((s: string) => s.toLowerCase().includes('natuur') || s.toLowerCase().includes('off-grid') || s.toLowerCase().includes('avontuur') || s.toLowerCase().includes('hike'));
-    const isMultiCountry = Array.isArray(profiel.multiCountryLijst) && profiel.multiCountryLijst.length > 1;
-    const bestemming = (profiel.bestemming || '').toLowerCase();
+    const beschikbareVoertuigen = dbVoertuigen.filter((v) => v.type === gewenstType);
+    
+    if (beschikbareVoertuigen.length === 0 || !profiel.voertuigType) {
+      setIntelligenteVoertuigen([]);
+      return;
+    }
 
-    return dbVoertuigen
-      .filter((v) => v.type === gewenstType)
-      .map((v) => {
-        let score = 82;
-        const redenen: string[] = [];
+    const fetchMatchScores = async () => {
+      setMatchScoresLaden(true);
+      try {
+        const response = await fetch('/api/rex', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            actie: 'bereken_matchscores',
+            voertuigen: beschikbareVoertuigen,
+            profiel,
+          }),
+        });
 
-        // 1. Gezelschap & slaapplaatsen
-        if (v.personen < totaalReizigers) {
-          score -= 35;
-          redenen.push(`⚠️ Slechts ${v.personen} slaapplaatsen (${totaalReizigers} reizigers)`);
-        } else if (v.personen === totaalReizigers || v.personen === totaalReizigers + 1) {
-          score += 8;
-          redenen.push(`✓ Optimale capaciteit voor ${totaalReizigers} personen`);
+        const data = await response.json();
+        if (data.success && Array.isArray(data.intelligenteVoertuigen)) {
+          setIntelligenteVoertuigen(data.intelligenteVoertuigen);
         } else {
-          score += 4;
+          console.warn('Match scores API error:', data.fout);
+          setIntelligenteVoertuigen([]);
         }
+      } catch (e) {
+        console.error('Fout bij ophalen match scores:', e);
+        setIntelligenteVoertuigen([]);
+      } finally {
+        setMatchScoresLaden(false);
+      }
+    };
 
-        // 2. Steden vs Voertuiglengte
-        const lengte = Number(v.lengte) || 6.0;
-        if (isSteden) {
-          if (lengte <= 6.0) {
-            score += 12;
-            redenen.push(`✓ Compacte lengte (${lengte}m): uiterst wendbaar in historische steden en milieuzones`);
-          } else if (lengte >= 6.8) {
-            score -= 22;
-            redenen.push(`⚠️ Grote camper (${lengte}m): lastiger parkeren en manoeuvreren in stadscentra`);
-          }
-        }
-
-        // 3. Natuur & Off-grid vs Zonnepanelen
-        if (isNatuur) {
-          if (v.offgrid || v.zonnepaneel) {
-            score += 12;
-            redenen.push(`✓ Voorzien van zonnepaneel & off-grid stroom: ideaal voor vrije natuurcampings`);
-          } else {
-            score -= 10;
-            redenen.push(`○ Geen zonnepaneel: afhankelijk van 230V stroomaansluiting op campings`);
-          }
-        }
-
-        // 4. Route-type vs voertuiglengte
-        if (isMultiCountry) {
-          if (lengte >= 6.5) {
-            score += 6;
-            redenen.push(`✓ Ruime camper (${lengte}m): prettig voor langere multi-country rondreis`);
-          }
-        } else if (bestemming.includes('stad') || bestemming.includes('amsterdam') || bestemming.includes('parijs') || bestemming.includes('berlijn')) {
-          if (lengte <= 6.0) {
-            score += 6;
-            redenen.push(`✓ Compacte lengte (${lengte}m): ideaal voor stedentrip`);
-          } else if (lengte >= 7.0) {
-            score -= 15;
-            redenen.push(`⚠️ Grote camper (${lengte}m): minder handig in drukke steden`);
-          }
-        }
-        const prijs = Number(v.prijs) || 100;
-        if (profiel.budgetNiveau === 'Budget') {
-          if (prijs <= 95) {
-            score += 6;
-            redenen.push(`✓ Voordelig dagtarief (€${prijs}/dag)`);
-          } else if (prijs > 140) {
-            score -= 10;
-          }
-        } else if (profiel.budgetNiveau === 'Luxe') {
-          if (prijs >= 130) {
-            score += 6;
-            redenen.push(`✓ Hoogwaardige luxe uitvoering`);
-          }
-        }
-
-        // Begrenzen tussen 35% en 99%
-        const finalScore = Math.max(35, Math.min(99, score));
-
-        return {
-          ...v,
-          matchPct: finalScore,
-          aiReden: redenen[0] || (v.personen >= totaalReizigers ? 'Goede allround match voor jullie reis.' : 'Minder zit/slaapplaatsen dan reizigers.'),
-          alleRedenen: redenen,
-        };
-      })
-      .sort((a, b) => b.matchPct - a.matchPct);
-  }, [dbVoertuigen, profiel.voertuigType, profiel.aantalPersonen, profiel.aantalKinderen, profiel.sfeer, profiel.budgetNiveau, profiel.multiCountryLijst, profiel.bestemming]);
+    fetchMatchScores();
+  }, [dbVoertuigen, profiel.voertuigType, profiel.aantalPersonen, profiel.aantalKinderen, profiel.sfeer, profiel.budgetNiveau, profiel.multiCountryLijst, profiel.bestemming, profiel.gekozenRouteOptie, profiel.gekozenHuurVoertuig, profiel.lengteMeter, profiel.hoogteMeter]);
 
   const genereerVolledigeDagPlanning = async (): Promise<void> => {
     // Blijf plannen genereren tot er echte AI-output is. We vallen nooit terug op
@@ -827,7 +779,7 @@ export default function ReisplannerPage() {
             setReturnToStap={setReturnToStap}
             profiel={profiel}
             setProfiel={setProfiel}
-            voertuigenLaden={voertuigenLaden}
+            voertuigenLaden={matchScoresLaden}
             intelligenteVoertuigen={intelligenteVoertuigen}
             genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
             displayVertrek={displayVertrek}

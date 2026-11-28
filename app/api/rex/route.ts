@@ -524,6 +524,225 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       });
     }
 
+    if (actie === 'bereken_matchscores') {
+      const { voertuigen, profiel: matchProfiel } = body;
+      
+      if (!Array.isArray(voertuigen) || voertuigen.length === 0) {
+        return NextResponse.json({ success: false, fout: 'Geen voertuigen opgegeven' }, { status: 400 });
+      }
+
+      const totaalReizigers = (Number(matchProfiel?.aantalPersonen) || 2) + (Number(matchProfiel?.aantalKinderen) || 0);
+      const sfeer = Array.isArray(matchProfiel?.sfeer) ? matchProfiel.sfeer.join(', ') : 'Natuur & Vrijheid';
+      const isSteden = sfeer.toLowerCase().includes('stad') || sfeer.toLowerCase().includes('cultuur');
+      const isNatuur = sfeer.toLowerCase().includes('natuur') || sfeer.toLowerCase().includes('off-grid') || sfeer.toLowerCase().includes('hike') || sfeer.toLowerCase().includes('avontuur');
+      const isMultiCountry = Array.isArray(matchProfiel?.multiCountryLijst) && matchProfiel.multiCountryLijst.length > 1;
+      const budgetNiveau = matchProfiel?.budgetNiveau || 'Comfort';
+      const bestemming = (matchProfiel?.bestemming || '').toLowerCase();
+      const routeStijl = matchProfiel?.gekozenRouteOptie || 'De Natuur & Scenic Route';
+      const huurTitel = matchProfiel?.gekozenHuurVoertuig?.title || '';
+      const voertuigLengte = matchProfiel?.gekozenHuurVoertuig?.lengte || matchProfiel?.lengteMeter || 6.0;
+      const voertuigHoogte = matchProfiel?.hoogteMeter || 2.8;
+      const isCaravan = matchProfiel?.voertuigType?.includes('caravan');
+
+      const voertuigData = voertuigen.map((v: any) => ({
+        id: v.id,
+        title: v.title,
+        type: v.type,
+        prijs: v.prijs,
+        personen: v.personen,
+        lengte: v.lengte,
+        hoogte: v.hoogte,
+        offgrid: v.offgrid || v.zonnepaneel,
+        luxe: v.luxe,
+      }));
+
+      const prompt = `Je bent ReX, de exclusieve AI-roadtrip-expert van RoadXplorer.
+Bereken voor elk voertuig een match percentage (0-100) op basis van het reisprofiel van de reiziger.
+
+REISPROFIEL:
+- Totaal reizigers: ${totaalReizigers} personen
+- Sfeer: ${sfeer}
+- Bestemming: ${matchProfiel?.bestemming || 'Onbekend'}
+- Multi-country: ${isMultiCountry ? 'Ja (' + (matchProfiel?.multiCountryLijst?.join(', ') || '') + ')' : 'Nee'}
+- Reisstijl: ${routeStijl}
+- Budget: ${budgetNiveau}
+- Voertuigtype gevraagd: ${matchProfiel?.voertuigType || 'camper'}
+- Lengte eigen/gekozen voertuig: ${voertuigLengte}m
+- Hoogte: ${voertuigHoogte}m
+- Is caravan: ${isCaravan ? 'Ja' : 'Nee'}
+
+VOERTUIGEN OM TE EVALUEREN:
+${JSON.stringify(voertuigData, null, 2)}
+
+BEREKENINGSREGELS VOOR MATCH SCORE (0-100):
+1. **Capaciteit (slaapplaatsen)**: Voertuig moet comfortabel passen bij ${totaalReizigers} personen
+   - Te weinig slaapplaatsen: -30 punten
+   - Exacte match of +1: +8 punten
+   - Ruim voldoende: +4 punten
+
+2. **Stedentrip vs lengte** (${isSteden ? 'VAN TOEPASSING' : 'niet van toepassing'}):
+   - ≤ 6.0m in steden: +10 punten (wendbaar)
+   - ≥ 6.8m in steden: -20 punten (lastig parkeren/manoeuvreren)
+
+3. **Natuur & Off-grid** (${isNatuur ? 'VAN TOEPASSING' : 'niet van toepassing'}):
+   - Zonnepaneel/offgrid: +12 punten
+   - Geen zonnepaneel: -8 punten (afhankelijk van 230V)
+
+4. **Multi-country / Lange rondreis** (${isMultiCountry ? 'VAN TOEPASSING' : 'niet van toepassing'}):
+   - ≥ 6.5m: +6 punten (ruimte prettig voor lange reis)
+   - ≤ 6.0m: +4 punten (wendbaar bij grensovergangen)
+
+5. **Budget match**:
+   - Budget & prijs ≤ €95/dag: +6 punten
+   - Budget & prijs > €140/dag: -10 punten
+   - Luxe & prijs ≥ €130/dag: +6 punten
+
+6. **Route-stijl match**:
+   - Scenic/Natuur route + compacte voertuigen (≤6.5m): +5 punten
+   - Comfort/Direct route + grotere voertuigen (≥6.5m): +5 punten
+   - Kindvriendelijk + voldoende slaapplaatsen + veiligheid: +5 punten
+
+7. **Hoogtebeperkingen** (bergpassen, tunnels):
+   - > 3.0m: -10 punten bij natuur/bergroutes
+   - ≤ 2.8m: +3 punten
+
+SCORE GRENZEN: Minimaal 35, Maximaal 99.
+
+ANTWOORD UITSLUITEND MET PURE JSON (geen markdown):
+{
+  "matchScores": [
+    {
+      "id": "voertuig-id",
+      "matchPct": 85,
+      "aiReden": "Korte kernredenen waarom deze score (max 1 zin)",
+      "alleRedenen": ["Reden 1", "Reden 2", "Reden 3"]
+    }
+  ]
+}`;
+
+      try {
+        const data = await vraagGeminiMetFallback(apiKey, {
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.2,
+            responseMimeType: 'application/json',
+            maxOutputTokens: 8192,
+          },
+        });
+
+        const textResult = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+        const jsonMatch = textResult.match(/\{[\s\S]*\}/);
+        if (!jsonMatch) {
+          throw new Error('Geen geldig JSON-formaat ontvangen van Gemini.');
+        }
+
+        const parsed = parseJSONSafe(jsonMatch[0]);
+        
+        // Merge AI scores back to full vehicle objects
+        const aiScores = parsed.matchScores || [];
+        const voertuigenMetScores = voertuigen.map((v: any) => {
+          const aiScore = aiScores.find((s: any) => s.id === v.id);
+          if (aiScore) {
+            return {
+              ...v,
+              matchPct: Math.max(35, Math.min(99, aiScore.matchPct)),
+              aiReden: aiScore.aiReden || 'Goede allround match voor jullie reis.',
+              alleRedenen: aiScore.alleRedenen || [],
+            };
+          }
+          return { ...v, matchPct: 75, aiReden: 'Standardscore (AI niet beschikbaar)', alleRedenen: [] };
+        }).sort((a, b) => b.matchPct - a.matchPct);
+
+        return NextResponse.json({
+          success: true,
+          intelligenteVoertuigen: voertuigenMetScores,
+        });
+      } catch (e: any) {
+        console.error('AI matchscore berekening mislukt:', e);
+        // Fallback naar client-side logica
+        const totaalReizigersFb = (Number(matchProfiel?.aantalPersonen) || 2) + (Number(matchProfiel?.aantalKinderen) || 0);
+        const sfeerLijstFb = Array.isArray(matchProfiel?.sfeer) ? matchProfiel.sfeer : [];
+        const isStedenFb = sfeerLijstFb.some((s: string) => s.toLowerCase().includes('stad') || s.toLowerCase().includes('cultuur'));
+        const isNatuurFb = sfeerLijstFb.some((s: string) => s.toLowerCase().includes('natuur') || s.toLowerCase().includes('off-grid') || s.toLowerCase().includes('avontuur') || s.toLowerCase().includes('hike'));
+        const isMultiCountryFb = Array.isArray(matchProfiel?.multiCountryLijst) && matchProfiel.multiCountryLijst.length > 1;
+        const budgetNiveauFb = matchProfiel?.budgetNiveau || 'Comfort';
+        const bestemmingFb = (matchProfiel?.bestemming || '').toLowerCase();
+
+        const fallbackVoertuigen = voertuigen.map((v: any) => {
+          let score = 82;
+          const redenen: string[] = [];
+
+          if (v.personen < totaalReizigersFb) {
+            score -= 35;
+            redenen.push(`⚠️ Slechts ${v.personen} slaapplaatsen (${totaalReizigersFb} reizigers)`);
+          } else if (v.personen === totaalReizigersFb || v.personen === totaalReizigersFb + 1) {
+            score += 8;
+            redenen.push(`✓ Optimale capaciteit voor ${totaalReizigersFb} personen`);
+          } else {
+            score += 4;
+          }
+
+          const lengte = Number(v.lengte) || 6.0;
+          if (isStedenFb) {
+            if (lengte <= 6.0) {
+              score += 12;
+              redenen.push(`✓ Compacte lengte (${lengte}m): uiterst wendbaar in historische steden`);
+            } else if (lengte >= 6.8) {
+              score -= 22;
+              redenen.push(`⚠️ Grote camper (${lengte}m): lastiger parkeren in stadscentra`);
+            }
+          }
+
+          if (isNatuurFb) {
+            if (v.offgrid || v.zonnepaneel) {
+              score += 12;
+              redenen.push(`✓ Zonnepaneel & off-grid: ideaal voor vrije natuurcampings`);
+            } else {
+              score -= 10;
+              redenen.push(`○ Geen zonnepaneel: afhankelijk van 230V op campings`);
+            }
+          }
+
+          if (isMultiCountryFb) {
+            if (lengte >= 6.5) {
+              score += 6;
+              redenen.push(`✓ Ruime camper (${lengte}m): prettig voor multi-country`);
+            }
+          } else if (bestemmingFb.includes('stad') || bestemmingFb.includes('amsterdam') || bestemmingFb.includes('parijs') || bestemmingFb.includes('berlijn')) {
+            if (lengte <= 6.0) {
+              score += 6;
+              redenen.push(`✓ Compacte lengte (${lengte}m): ideaal voor stedentrip`);
+            } else if (lengte >= 7.0) {
+              score -= 15;
+              redenen.push(`⚠️ Grote camper (${lengte}m): minder handig in drukke steden`);
+            }
+          }
+          
+          const prijs = Number(v.prijs) || 100;
+          if (budgetNiveauFb === 'Budget') {
+            if (prijs <= 95) { score += 6; redenen.push(`✓ Voordelig (€${prijs}/dag)`); }
+            else if (prijs > 140) { score -= 10; }
+          } else if (budgetNiveauFb === 'Luxe') {
+            if (prijs >= 130) { score += 6; redenen.push(`✓ Hoogwaardige luxe uitvoering`); }
+          }
+
+          const finalScore = Math.max(35, Math.min(99, score));
+          return {
+            ...v,
+            matchPct: finalScore,
+            aiReden: redenen[0] || (v.personen >= totaalReizigersFb ? 'Goede allround match voor jullie reis.' : 'Minder zit/slaapplaatsen dan reizigers.'),
+            alleRedenen: redenen,
+          };
+        }).sort((a, b) => b.matchPct - a.matchPct);
+
+        return NextResponse.json({
+          success: true,
+          intelligenteVoertuigen: fallbackVoertuigen,
+          fallback: true,
+        });
+      }
+    }
+
     return NextResponse.json({ success: false, fout: 'Onbekende actie' }, { status: 400 });
   } catch (error: any) {
     console.error('API Rex Error:', error);
