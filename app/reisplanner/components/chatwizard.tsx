@@ -659,7 +659,7 @@ export default function ChatWizard({
 
   return (
     <div 
-      className="max-w-[1500px] mx-auto px-4 sm:px-6 mt-6 grid grid-cols-1 lg:grid-cols-12 gap-7 items-start"
+      className="w-full grid grid-cols-1 lg:grid-cols-12 gap-7 items-start"
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
