@@ -200,22 +200,25 @@ export default function ChatWizard({
 
   const reisVoorNaam = profiel.voorWie && profiel.voorWie.trim() !== '' ? profiel.voorWie.trim() : gebruikersNaam;
 
+  // Single scroll effect: instant during typing, smooth otherwise
   useEffect(() => {
-    chatEindeRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [berichten, gebezigdeTekst, stap, rexTypt]);
-
-  // Force scroll to bottom when typing starts/continues
-  useEffect(() => {
-    if (rexTypt && gebezigdeTekst) {
-      setTimeout(() => {
-        chatEindeRef.current?.scrollIntoView({ behavior: 'smooth' });
-      }, 0);
-    }
-  }, [rexTypt, gebezigdeTekst]);
+    const shouldScroll = berichten.length > 0 || gebezigdeTekst || rexTypt;
+    if (!shouldScroll) return;
+    
+    const isTyping = rexTypt && gebezigdeTekst;
+    requestAnimationFrame(() => {
+      chatEindeRef.current?.scrollIntoView({ 
+        behavior: isTyping ? 'auto' : 'smooth',
+        block: 'end'
+      });
+    });
+  }, [berichten, gebezigdeTekst, rexTypt, stap]);
 
   // Initial scroll to bottom on mount
   useEffect(() => {
-    chatEindeRef.current?.scrollIntoView({ behavior: 'smooth' });
+    requestAnimationFrame(() => {
+      chatEindeRef.current?.scrollIntoView({ behavior: 'auto', block: 'end' });
+    });
   }, []);
 
   useEffect(() => {
