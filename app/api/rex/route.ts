@@ -592,21 +592,30 @@ BEREKENINGSREGELS VOOR MATCH SCORE (0-100):
    - ≥ 6.5m: +6 punten (ruimte prettig voor lange reis)
    - ≤ 6.0m: +4 punten (wendbaar bij grensovergangen)
 
-5. **Budget match**:
+5. **Budget & Prijs match** (BELANGRIJK - prijs van voertuig vs budget reiziger):
    - Budget & prijs ≤ €95/dag: +6 punten
-   - Budget & prijs > €140/dag: -10 punten
+   - Budget & prijs > €140/dag: -15 punten (te duur voor budget)
+   - Comfort & prijs €95-€150/dag: +4 punten
+   - Comfort & prijs > €180/dag: -8 punten
    - Luxe & prijs ≥ €130/dag: +6 punten
+   - Luxe & prijs < €100/dag: -5 punten (te eenvoudig voor luxe verwachting)
 
 6. **Route-stijl match**:
    - Scenic/Natuur route + compacte voertuigen (≤6.5m): +5 punten
    - Comfort/Direct route + grotere voertuigen (≥6.5m): +5 punten
    - Kindvriendelijk + voldoende slaapplaatsen + veiligheid: +5 punten
 
-7. **Hoogtebeperkingen** (bergpassen, tunnels):
+7. **Hoogtebeperkingen** (bergpassen, tunnels, natuurroutes):
    - > 3.0m: -10 punten bij natuur/bergroutes
    - ≤ 2.8m: +3 punten
 
 SCORE GRENZEN: Minimaal 35, Maximaal 99.
+
+BELANGRIJK VOOR REDENERING: 
+- In "alleRedenen" geef je ALLE positieve EN negatieve factoren die de score beïnvloeden
+- Leg uit waarom de score NIET 100% is (welke specifieke punten zijn afgetrokken en waarom)
+- Wees concreet: "Prijs €165/dag is te hoog voor Budget-reiziger (-15)", "Hoogte 3.2m geeft problemen op bergpassen (-10)", "Slechts 4 slaapplaatsen voor 5 personen (-30)"
+- Positieve factoren ook noemen: "Exacte capaciteit match (+8)", "Zonnepaneel aanwezig voor off-grid (+12)"
 
 ANTWOORD UITSLUITEND MET PURE JSON (geen markdown):
 {
@@ -614,8 +623,13 @@ ANTWOORD UITSLUITEND MET PURE JSON (geen markdown):
     {
       "id": "voertuig-id",
       "matchPct": 85,
-      "aiReden": "Korte kernredenen waarom deze score (max 1 zin)",
-      "alleRedenen": ["Reden 1", "Reden 2", "Reden 3"]
+      "aiReden": "Korte samenvatting van meest beslissende factoren (max 1 zin)",
+      "alleRedenen": [
+        "✓ Exacte capaciteit voor 4 personen (+8)",
+        "✓ Zonnepaneel aanwezig voor off-grid natuurcampings (+12)",
+        "⚠ Prijs €165/dag overschrijdt Budget-limiet van €95 (-15)",
+        "⚠ Lengte 7.1m lastig in historische steden (-10)"
+      ]
     }
   ]
 }`;
@@ -672,65 +686,108 @@ ANTWOORD UITSLUITEND MET PURE JSON (geen markdown):
           let score = 82;
           const redenen: string[] = [];
 
+          // 1. Capaciteit
           if (v.personen < totaalReizigersFb) {
             score -= 35;
-            redenen.push(`⚠️ Slechts ${v.personen} slaapplaatsen (${totaalReizigersFb} reizigers)`);
+            redenen.push(`⚠️ Slechts ${v.personen} slaapplaatsen voor ${totaalReizigersFb} reizigers (-30)`);
           } else if (v.personen === totaalReizigersFb || v.personen === totaalReizigersFb + 1) {
             score += 8;
-            redenen.push(`✓ Optimale capaciteit voor ${totaalReizigersFb} personen`);
+            redenen.push(`✓ Optimale capaciteit voor ${totaalReizigersFb} personen (+8)`);
           } else {
             score += 4;
+            redenen.push(`✓ Ruim voldoende slaapplaatsen (${v.personen} voor ${totaalReizigersFb} personen) (+4)`);
           }
 
+          // 2. Lengte vs steden
           const lengte = Number(v.lengte) || 6.0;
           if (isStedenFb) {
             if (lengte <= 6.0) {
               score += 12;
-              redenen.push(`✓ Compacte lengte (${lengte}m): uiterst wendbaar in historische steden`);
+              redenen.push(`✓ Compacte lengte (${lengte}m): uiterst wendbaar in steden (+12)`);
             } else if (lengte >= 6.8) {
               score -= 22;
-              redenen.push(`⚠️ Grote camper (${lengte}m): lastiger parkeren in stadscentra`);
+              redenen.push(`⚠️ Grote camper (${lengte}m): lastig parkeren in stadscentra (-22)`);
             }
           }
 
+          // 3. Natuur & Off-grid
           if (isNatuurFb) {
             if (v.offgrid || v.zonnepaneel) {
               score += 12;
-              redenen.push(`✓ Zonnepaneel & off-grid: ideaal voor vrije natuurcampings`);
+              redenen.push(`✓ Zonnepaneel/off-grid: ideaal voor vrije natuurcampings (+12)`);
             } else {
               score -= 10;
-              redenen.push(`○ Geen zonnepaneel: afhankelijk van 230V op campings`);
+              redenen.push(`⚠️ Geen zonnepaneel: afhankelijk van 230V op campings (-10)`);
             }
           }
 
+          // 4. Multi-country
           if (isMultiCountryFb) {
             if (lengte >= 6.5) {
               score += 6;
-              redenen.push(`✓ Ruime camper (${lengte}m): prettig voor multi-country`);
+              redenen.push(`✓ Ruime camper (${lengte}m): prettig voor lange multi-country reis (+6)`);
             }
           } else if (bestemmingFb.includes('stad') || bestemmingFb.includes('amsterdam') || bestemmingFb.includes('parijs') || bestemmingFb.includes('berlijn')) {
             if (lengte <= 6.0) {
               score += 6;
-              redenen.push(`✓ Compacte lengte (${lengte}m): ideaal voor stedentrip`);
+              redenen.push(`✓ Compacte lengte (${lengte}m): ideaal voor stedentrip (+6)`);
             } else if (lengte >= 7.0) {
               score -= 15;
-              redenen.push(`⚠️ Grote camper (${lengte}m): minder handig in drukke steden`);
+              redenen.push(`⚠️ Grote camper (${lengte}m): minder handig in drukke steden (-15)`);
             }
           }
           
+          // 5. Budget & Prijs match (verbeterd)
           const prijs = Number(v.prijs) || 100;
           if (budgetNiveauFb === 'Budget') {
-            if (prijs <= 95) { score += 6; redenen.push(`✓ Voordelig (€${prijs}/dag)`); }
-            else if (prijs > 140) { score -= 10; }
+            if (prijs <= 95) { 
+              score += 6; 
+              redenen.push(`✓ Voordelig tarief €${prijs}/dag past bij Budget (+6)`); 
+            } else if (prijs > 140) { 
+              score -= 15; 
+              redenen.push(`⚠️ Prijs €${prijs}/dag te hoog voor Budget-reiziger (-15)`); 
+            } else {
+              redenen.push(`○ Prijs €${prijs}/dag: matig voor Budget`);
+            }
+          } else if (budgetNiveauFb === 'Comfort') {
+            if (prijs >= 95 && prijs <= 150) { 
+              score += 4; 
+              redenen.push(`✓ Prijs €${prijs}/dag past goed bij Comfort-budget (+4)`); 
+            } else if (prijs > 180) { 
+              score -= 8; 
+              redenen.push(`⚠️ Prijs €${prijs}/dag hoog voor Comfort (-8)`); 
+            } else {
+              redenen.push(`○ Prijs €${prijs}/dag: acceptabel voor Comfort`);
+            }
           } else if (budgetNiveauFb === 'Luxe') {
-            if (prijs >= 130) { score += 6; redenen.push(`✓ Hoogwaardige luxe uitvoering`); }
+            if (prijs >= 130) { 
+              score += 6; 
+              redenen.push(`✓ Hoogwaardige prijs €${prijs}/dag matcht Luxe-verwachting (+6)`); 
+            } else if (prijs < 100) { 
+              score -= 5; 
+              redenen.push(`⚠️ Prijs €${prijs}/dag te laag voor Luxe-verwachting (-5)`); 
+            } else {
+              redenen.push(`○ Prijs €${prijs}/dag: matig voor Luxe`);
+            }
+          }
+
+          // 6. Hoogtebeperkingen (alleen bij natuur/bergroutes)
+          const hoogte = Number(v.hoogte) || 2.8;
+          if (isNatuurFb) {
+            if (hoogte > 3.0) {
+              score -= 10;
+              redenen.push(`⚠️ Hoogte ${hoogte}m: risico op bergpassen/tunnels (-10)`);
+            } else if (hoogte <= 2.8) {
+              score += 3;
+              redenen.push(`✓ Lage hoogte (${hoogte}m): geen problemen op bergpassen (+3)`);
+            }
           }
 
           const finalScore = Math.max(35, Math.min(99, score));
           return {
             ...v,
             matchPct: finalScore,
-            aiReden: redenen[0] || (v.personen >= totaalReizigersFb ? 'Goede allround match voor jullie reis.' : 'Minder zit/slaapplaatsen dan reizigers.'),
+            aiReden: redenen.slice(0, 2).join(' • '),
             alleRedenen: redenen,
           };
         }).sort((a, b) => b.matchPct - a.matchPct);
