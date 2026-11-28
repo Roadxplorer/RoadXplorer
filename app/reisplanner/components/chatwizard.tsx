@@ -712,7 +712,7 @@ export default function ChatWizard({
       <div className="lg:col-span-6 flex flex-col space-y-5 print:hidden min-h-0 h-[calc(100vh-var(--safe-top)-var(--safe-bottom)-60px)] lg:h-auto">
         
         {/* CHAT BERICHTEN VENSTER */}
-        <div className="relative bg-white/80 backdrop-blur-xl rounded-3xl border border-white/60 shadow-[0_8px_40px_-12px_rgba(11,122,123,0.25)] p-4 sm:p-5 space-y-3 flex-1 min-h-0 h-full lg:max-h-[380px] overflow-y-auto">
+        <div className="relative bg-white/80 backdrop-blur-xl rounded-3xl border border-white/60 shadow-[0_8px_40px_-12px_rgba(11,122,123,0.25)] p-4 sm:p-5 space-y-3 flex-1 min-h-0 h-full lg:max-h-[380px] overflow-y-auto overscroll-contain">
           <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-white/40 via-transparent to-transparent pointer-events-none" />
           {berichten.map((msg: any) => (
             <div key={msg.id} className={`flex items-start gap-3 ${msg.afzender === 'gebruiker' ? 'flex-row-reverse' : ''}`}>
@@ -738,7 +738,7 @@ export default function ChatWizard({
 
         {/* INTERACTIEVE STAP FORMULIEREN */}
         {!rexTypt && stap !== 'intro' && (introVoltooid || stap !== 'gezelschap') && (
-          <div className="bg-white rounded-3xl border border-[#0B7A7B]/20 shadow-md overflow-hidden">
+          <div className="bg-white rounded-3xl border border-[#0B7A7B]/20 shadow-md overflow-hidden min-h-[200px]">
             
             {/* AI CONTEXT HEADER — wat ReX op basis van deze stap berekent */}
             {STAP_CONTEXT[stap] && (
@@ -782,7 +782,7 @@ export default function ChatWizard({
                         key={optie.id} 
                         type="button" 
                         onClick={() => setProfiel((p: any) => ({ ...p, gezelschap: optie.id }))} 
-                        className={`p-3.5 rounded-2xl border text-xs font-bold transition text-left cursor-pointer relative ${profiel.gezelschap === optie.id ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-sm' : 'bg-[#F4F6F7] text-[#0B2735] hover:border-[#0B7A7B] hover:bg-white'}`}
+                        className={`p-3.5 rounded-2xl border text-xs font-bold transition text-left cursor-pointer relative touch-action-manipulation ${profiel.gezelschap === optie.id ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-sm' : 'bg-[#F4F6F7] text-[#0B2735] hover:border-[#0B7A7B] hover:bg-white'}`}
                       >
                         <div className="flex items-center justify-center mb-1.5">
                           <Icon className={`w-5 h-5 ${profiel.gezelschap === optie.id ? 'text-[#D6A23A]' : 'text-[#0B7A7B]'}`} />
@@ -895,8 +895,8 @@ export default function ChatWizard({
                         weeks: 'flex flex-col gap-1.5',
                         week: 'flex gap-[2px]',
                         weekdays: 'flex gap-[2px]',
-                        weekday: 'w-[2.2rem] sm:w-[2rem] md:w-[2.2rem] text-center text-[10px] font-bold text-gray-500 uppercase',
-                        day: 'w-[2.2rem] sm:w-[2rem] md:w-[2.2rem] h-[2.2rem] sm:h-[2rem] md:h-[2.2rem] flex items-center justify-center text-xs font-medium text-[#0B2735] rounded-lg hover:bg-[#0B7A7B]/10 transition',
+                        weekday: 'w-[1.75rem] sm:w-[2rem] md:w-[2.2rem] text-center text-[10px] font-bold text-gray-500 uppercase',
+                        day: 'w-[1.75rem] sm:w-[2rem] md:w-[2.2rem] h-[1.75rem] sm:h-[2rem] md:h-[2.2rem] flex items-center justify-center text-xs font-medium text-[#0B2735] rounded-lg hover:bg-[#0B7A7B]/10 transition',
                         day_button: 'w-full h-full flex items-center justify-center',
                         selected: 'bg-[#0B7A7B] text-white hover:bg-[#0B4455]',
                         range_start: 'bg-[#0B7A7B] text-white rounded-l-lg',
