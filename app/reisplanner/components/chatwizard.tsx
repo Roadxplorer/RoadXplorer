@@ -692,7 +692,7 @@ export default function ChatWizard({
       <div className="lg:col-span-7 space-y-5 print:hidden">
         
         {/* CHAT BERICHTEN VENSTER */}
-        <div className="relative bg-white/80 backdrop-blur-xl rounded-3xl border border-white/60 shadow-[0_8px_40px_-12px_rgba(11,122,123,0.25)] p-5 sm:p-6 space-y-4 max-h-[440px] overflow-y-auto">
+        <div className="relative bg-white/80 backdrop-blur-xl rounded-3xl border border-white/60 shadow-[0_8px_40px_-12px_rgba(11,122,123,0.25)] p-5 sm:p-6 space-y-4 max-h-[60vh] lg:max-h-[440px] overflow-y-auto">
           <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-white/40 via-transparent to-transparent pointer-events-none" />
           {berichten.map((msg: any) => (
             <div key={msg.id} className={`flex items-start gap-3 ${msg.afzender === 'gebruiker' ? 'flex-row-reverse' : ''}`}>
