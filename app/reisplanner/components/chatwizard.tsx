@@ -1,6 +1,9 @@
 'use client';
 
 import React, { useRef, useEffect, useState } from 'react';
+import { DayPicker } from 'react-day-picker';
+import 'react-day-picker/dist/style.css';
+import { parseISO, format } from 'date-fns';
 import { 
   Home,
   User,
@@ -799,7 +802,7 @@ export default function ChatWizard({
               </div>
             )}
 
-            {/* 2. DATUMS */}
+{/* 2. DATUMS */}
             {stap === 'datums' && (
               <div className="space-y-4">
                 <div className="bg-[#F4F6F7] p-4 rounded-2xl border border-gray-200">
@@ -807,28 +810,45 @@ export default function ChatWizard({
                     <Calendar className="w-4 h-4 text-[#0B7A7B]" />
                     <label className="block text-[10px] font-bold text-gray-500 uppercase mb-0 shrink-0">Reisdatum</label>
                   </div>
-<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="bg-white p-2.5 rounded-2xl border border-gray-200">
-                    <label className="block text-[9px] font-bold text-gray-500 uppercase mb-1">Start</label>
-                    <input 
-                      type="date" 
-                      value={profiel.startDatum} 
-                      onChange={(e) => setProfiel((p: any) => ({ ...p, startDatum: e.target.value }))} 
-                      className={`w-full bg-transparent border-none text-xs font-bold text-[#0B2735] outline-none ${profiel.startDatum ? 'bg-[#F0FDF4] border-[#10B981]/30' : ''}`} 
-                      required
+                  <div className="bg-white rounded-2xl border border-gray-200 p-3 shadow-sm">
+                    <DayPicker
+                      mode="range"
+                      numberOfMonths={1}
+                      selected={{
+                        from: profiel.startDatum ? parseISO(profiel.startDatum) : undefined,
+                        to: profiel.eindDatum ? parseISO(profiel.eindDatum) : undefined,
+                      }}
+                      onSelect={(range) => {
+                        setProfiel((p: any) => ({
+                          ...p,
+                          startDatum: range?.from ? format(range.from, 'yyyy-MM-dd') : '',
+                          eindDatum: range?.to ? format(range.to, 'yyyy-MM-dd') : '',
+                        }));
+                      }}
+                      disabled={{ before: new Date() }}
+                      showOutsideDays={false}
+                      classNames={{
+                        root: 'rdp',
+                        month: 'space-y-2',
+                        months: 'flex flex-col sm:flex-row gap-2',
+                        month_caption: 'flex items-center justify-between py-1',
+                        caption_label: 'font-bold text-sm text-[#0B2735]',
+                        nav: 'flex items-center gap-1',
+                        button_previous: 'p-1.5 rounded-lg hover:bg-gray-100 text-[#0B7A7B] transition',
+                        button_next: 'p-1.5 rounded-lg hover:bg-gray-100 text-[#0B7A7B] transition',
+                        weekdays: 'flex gap-[2px]',
+                        weekday: 'w-[2.2rem] text-center text-[10px] font-bold text-gray-500 uppercase',
+                        day: 'w-[2.2rem] h-[2.2rem] flex items-center justify-center text-xs font-medium text-[#0B2735] rounded-lg hover:bg-[#0B7A7B]/10 transition',
+                        day_button: 'w-full h-full flex items-center justify-center',
+                        selected: 'bg-[#0B7A7B] text-white hover:bg-[#0B4455]',
+                        range_start: 'bg-[#0B7A7B] text-white rounded-l-lg',
+                        range_end: 'bg-[#0B7A7B] text-white rounded-r-lg',
+                        range_middle: 'bg-[#0B7A7B]/20 text-[#0B7A7B] rounded-none',
+                        today: 'ring-2 ring-[#D6A23A]',
+                        outside: 'text-gray-300',
+                        disabled: 'text-gray-300 cursor-not-allowed opacity-50 line-through',
+                      }}
                     />
-                  </div>
-                  <div className="bg-white p-2.5 rounded-2xl border border-gray-200">
-                    <label className="block text-[9px] font-bold text-gray-500 uppercase mb-0 shrink-0">Eind</label>
-                    <input 
-                      type="date" 
-                      value={profiel.eindDatum} 
-                      min={profiel.startDatum || ''} 
-                      onChange={(e) => setProfiel((p: any) => ({ ...p, eindDatum: e.target.value }))} 
-                      className={`w-full bg-transparent border-none text-xs font-bold text-[#0B2735] outline-none ${profiel.eindDatum ? 'bg-[#F0FDF4] border-[#10B981]/30' : ''}`} 
-                      required
-                    />
-                  </div>
                   </div>
                 </div>
 
