@@ -866,7 +866,7 @@ export default function ChatWizard({
                     <Calendar className="w-4 h-4 text-[#0B7A7B]" />
                     <label className="block text-[10px] font-bold text-gray-500 uppercase mb-0 shrink-0">Reisdatum</label>
                   </div>
-                  <div className="bg-white rounded-2xl border border-gray-200 p-3 shadow-sm">
+                  <div className="bg-white rounded-2xl border border-gray-200 p-3 shadow-sm overflow-x-auto">
                     <DayPicker
                       mode="range"
                       numberOfMonths={1}
@@ -895,8 +895,8 @@ export default function ChatWizard({
                         weeks: 'flex flex-col gap-1.5',
                         week: 'flex gap-[2px]',
                         weekdays: 'flex gap-[2px]',
-                        weekday: 'w-[2.2rem] text-center text-[10px] font-bold text-gray-500 uppercase',
-                        day: 'w-[2.2rem] h-[2.2rem] flex items-center justify-center text-xs font-medium text-[#0B2735] rounded-lg hover:bg-[#0B7A7B]/10 transition',
+                        weekday: 'w-[2.2rem] sm:w-[2rem] md:w-[2.2rem] text-center text-[10px] font-bold text-gray-500 uppercase',
+                        day: 'w-[2.2rem] sm:w-[2rem] md:w-[2.2rem] h-[2.2rem] sm:h-[2rem] md:h-[2.2rem] flex items-center justify-center text-xs font-medium text-[#0B2735] rounded-lg hover:bg-[#0B7A7B]/10 transition',
                         day_button: 'w-full h-full flex items-center justify-center',
                         selected: 'bg-[#0B7A7B] text-white hover:bg-[#0B4455]',
                         range_start: 'bg-[#0B7A7B] text-white rounded-l-lg',
