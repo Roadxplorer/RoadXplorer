@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import {
@@ -144,6 +144,32 @@ export default function ReisDashboard({
   });
 
   const [activeDayIdx, setActiveDayIdx] = useState<number>(2); // Standaard Dag 3 geselecteerd zoals in design
+
+  // Swipe gesture handler for day navigation
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (!touchStartRef.current) return;
+    const touchEnd = e.changedTouches[0];
+    const deltaX = touchEnd.clientX - touchStartRef.current.x;
+    const deltaY = touchEnd.clientY - touchStartRef.current.y;
+    
+    // Only trigger on horizontal swipe with sufficient distance
+    if (Math.abs(deltaX) > 50 && Math.abs(deltaX) > Math.abs(deltaY) * 2) {
+      if (deltaX < 0 && activeDayIdx < dagLijst.length - 1) {
+        // Swipe left - next day
+        setActiveDayIdx(activeDayIdx + 1);
+      } else if (deltaX > 0 && activeDayIdx > 0) {
+        // Swipe right - previous day
+        setActiveDayIdx(activeDayIdx - 1);
+      }
+    }
+    touchStartRef.current = null;
+  };
 
   // AI & Route Optimalisatie states
   const [aiLoadingHighlights, setAiLoadingHighlights] = useState(false);
@@ -1227,7 +1253,7 @@ export default function ReisDashboard({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         
         {/* LINKER KOLOM: DAGPLANNING TIMELINE */}
-        <div className="lg:col-span-3 space-y-3">
+        <div className="lg:col-span-3 space-y-3 order-1 lg:order-1">
           <div className="bg-white rounded-3xl border border-gray-200/90 shadow-xs p-4">
             <div className="flex items-center justify-between mb-3 pb-2 border-b border-gray-100">
               <div>
@@ -1254,14 +1280,18 @@ export default function ReisDashboard({
             </div>
 
             {/* Timeline lijst */}
-            <div className="relative pl-6 space-y-3 before:absolute before:left-2 before:top-3 before:bottom-3 before:w-[2px] before:bg-gray-200 max-h-[580px] overflow-y-auto pr-1">
+            <div 
+              className="relative pl-6 space-y-2 before:absolute before:left-2 before:top-3 before:bottom-3 before:w-[2px] before:bg-gray-200 max-h-[580px] overflow-y-auto pr-1 scroll-smooth-touch no-scrollbar"
+              onTouchStart={handleTouchStart}
+              onTouchEnd={handleTouchEnd}
+            >
               {dagLijst.map((dag, idx) => {
                 const isSelected = activeDayIdx === idx;
                 const extraCount = Array.isArray(dag.extraHighlights) ? dag.extraHighlights.length : 0;
                 return (
                   <div key={idx} className="relative group">
                     <div 
-                      className={`absolute -left-6 top-3.5 w-3.5 h-3.5 rounded-full border-2 transition-all ${
+                      className={`absolute -left-6 top-4 w-4 h-4 rounded-full border-2 transition-all ${
                         isSelected 
                           ? 'bg-[#0B7A7B] border-white ring-2 ring-[#0B7A7B]' 
                           : 'bg-white border-gray-300 group-hover:border-gray-500'
@@ -1273,7 +1303,7 @@ export default function ReisDashboard({
                         setActiveDayIdx(idx);
                         setActieveDagDetail?.(dag);
                       }}
-                      className={`p-2.5 rounded-2xl border transition-all cursor-pointer flex items-center gap-2.5 ${
+                      className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center gap-3 touch-target ${
                         isSelected
                           ? 'bg-[#EBF5F6] border-[#A2D0D8] shadow-xs'
                           : 'bg-white hover:bg-gray-50/80 border-gray-150'
@@ -1282,22 +1312,22 @@ export default function ReisDashboard({
                       <img
                         src={dag.foto || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=200&q=80'}
                         alt={dag.titel}
-                        className="w-12 h-12 rounded-xl object-cover shrink-0 border border-black/5"
+                        className="w-14 h-14 rounded-xl object-cover shrink-0 border border-black/5"
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-1">
-                          <p className="text-[11px] font-extrabold text-[#0B2735]">
+                          <p className="text-sm font-extrabold text-[#0B2735]">
                             {dag.dagNr || `Dag ${idx + 1}`}
                           </p>
-                          <span className="text-[10px] text-gray-400 font-medium">{dag.datum}</span>
+                          <span className="text-[11px] text-gray-400 font-medium">{dag.datum}</span>
                         </div>
-                        <p className="font-extrabold text-xs text-[#0B2735] truncate leading-snug">
+                        <p className="font-extrabold text-sm text-[#0B2735] truncate leading-snug">
                           {dag.titel || `${dag.startpunt} → ${dag.eindpunt}`}
                         </p>
-                        <div className="flex items-center gap-1.5 text-[10px] text-gray-500 font-medium truncate mt-0.5">
+                        <div className="flex items-center gap-1.5 text-[11px] text-gray-500 font-medium truncate mt-0.5">
                           <span>{dag.rijAfstandKm || 0} km • ± {dag.rijUren || 0}u</span>
                           {extraCount > 0 && (
-                            <span className="bg-amber-100 text-amber-900 font-bold px-1.5 py-0.2 rounded-full text-[9px]">
+                            <span className="bg-amber-100 text-amber-900 font-bold px-2 py-0.5 rounded-full text-[10px]">
                               ★ {extraCount}
                             </span>
                           )}
@@ -1310,11 +1340,11 @@ export default function ReisDashboard({
                           e.stopPropagation();
                           setShowDayEditModal(idx);
                         }}
-                        className="p-1 text-gray-400 hover:text-[#0B7A7B] transition cursor-pointer print:hidden"
+                        className="p-2.5 text-gray-400 hover:text-[#0B7A7B] transition cursor-pointer print:hidden touch-target"
                         title="Bewerk dag"
                         data-html2canvas-ignore="true"
                       >
-                        <Edit3 className="w-3.5 h-3.5" />
+                        <Edit3 className="w-4.5 h-4.5" />
                       </button>
                     </div>
                   </div>
@@ -1344,7 +1374,7 @@ export default function ReisDashboard({
         </div>
 
         {/* MIDDELSTE KOLOM: INTERACTIEVE KAART */}
-        <div className="lg:col-span-6 space-y-3">
+        <div className="lg:col-span-6 space-y-3 order-3 lg:order-2">
           <InteractieveKaart
             vertrek={vertrek}
             bestemming={bestemming}
@@ -1395,7 +1425,7 @@ export default function ReisDashboard({
         </div>
 
         {/* RECHTER KOLOM: REX + WEER + NOTITIES */}
-        <div className="lg:col-span-3 space-y-3">
+        <div className="lg:col-span-3 space-y-3 order-2 lg:order-3">
           
           {/* Card 1: ReX (AI Travel Assistant) */}
           <div className="bg-white rounded-3xl border border-gray-200/90 shadow-xs p-4 space-y-3">
@@ -1441,11 +1471,11 @@ export default function ReisDashboard({
             </button>
 
             {/* 4 Actieknoppen in 2x2 grid */}
-            <div className="grid grid-cols-2 gap-2 text-[11px] font-extrabold print:hidden" data-html2canvas-ignore="true">
+            <div className="grid grid-cols-2 gap-2 text-sm font-extrabold print:hidden touch-target" data-html2canvas-ignore="true">
               <button
                 type="button"
                 onClick={() => setShowRouteModal(true)}
-                className="bg-white hover:bg-[#F0F7F8] text-[#0B2735] border border-gray-200 hover:border-[#0B7A7B] p-2 rounded-xl transition flex items-center justify-center gap-1.5 shadow-2xs text-center cursor-pointer"
+                className="bg-white hover:bg-[#F0F7F8] text-[#0B2735] border border-gray-200 hover:border-[#0B7A7B] p-3 rounded-xl transition flex items-center justify-center gap-1.5 shadow-2xs text-center cursor-pointer min-h-[44px]"
               >
                 <span>🔀 Pas route aan</span>
               </button>
@@ -1453,7 +1483,7 @@ export default function ReisDashboard({
               <button
                 type="button"
                 onClick={() => setShowHighlightModal(true)}
-                className="bg-white hover:bg-[#F0F7F8] text-[#0B2735] border border-gray-200 hover:border-[#0B7A7B] p-2 rounded-xl transition flex items-center justify-center gap-1.5 shadow-2xs text-center cursor-pointer"
+                className="bg-white hover:bg-[#F0F7F8] text-[#0B2735] border border-gray-200 hover:border-[#0B7A7B] p-3 rounded-xl transition flex items-center justify-center gap-1.5 shadow-2xs text-center cursor-pointer min-h-[44px]"
               >
                 <span>💡 Alle highlights ({highlightsLijst.length})</span>
               </button>
@@ -1461,7 +1491,7 @@ export default function ReisDashboard({
               <button
                 type="button"
                 onClick={() => setShowCampingsModal(true)}
-                className="bg-white hover:bg-[#F0F7F8] text-[#0B2735] border border-gray-200 hover:border-[#0B7A7B] p-2 rounded-xl transition flex items-center justify-center gap-1.5 shadow-2xs text-center cursor-pointer"
+                className="bg-white hover:bg-[#F0F7F8] text-[#0B2735] border border-gray-200 hover:border-[#0B7A7B] p-3 rounded-xl transition flex items-center justify-center gap-1.5 shadow-2xs text-center cursor-pointer min-h-[44px]"
               >
                 <span>⛺ Zoek campings</span>
               </button>
@@ -1469,7 +1499,7 @@ export default function ReisDashboard({
               <button
                 type="button"
                 onClick={() => setShowRexAanbevelingenModal(true)}
-                className="bg-white hover:bg-[#F0F7F8] text-[#0B2735] border border-gray-200 hover:border-[#0B7A7B] p-2 rounded-xl transition flex items-center justify-center gap-1.5 shadow-2xs text-center cursor-pointer"
+                className="bg-white hover:bg-[#F0F7F8] text-[#0B2735] border border-gray-200 hover:border-[#0B7A7B] p-3 rounded-xl transition flex items-center justify-center gap-1.5 shadow-2xs text-center cursor-pointer min-h-[44px]"
               >
                 <span>✨ Aanbevelingen</span>
               </button>
@@ -1545,7 +1575,7 @@ export default function ReisDashboard({
 
       {/* 4. ONDERSTE SECTIE: SNELLE STATUS + CARDS ROW */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2">
-        <div className="md:col-span-2 bg-white p-3.5 rounded-2xl border border-gray-200/90 shadow-xs space-y-2 text-[11px]">
+        <div className="md:col-span-2 md:col-span-12 lg:col-span-2 bg-white p-3.5 rounded-2xl border border-gray-200/90 shadow-xs space-y-2 text-[11px]">
           <p className="text-[10px] font-extrabold text-gray-400 uppercase tracking-wider">Reis checklist</p>
           <div className="space-y-1.5 font-semibold text-gray-700">
             <p className="flex items-center gap-1.5 text-emerald-800">
@@ -1569,7 +1599,7 @@ export default function ReisDashboard({
           </div>
         </div>
 
-        <div className="md:col-span-10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div className="md:col-span-10 lg:col-span-10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           <div 
             onClick={() => setShowVoertuigModal(true)}
             className="bg-white rounded-2xl border border-gray-200/90 shadow-xs overflow-hidden flex flex-col justify-between p-2.5 hover:shadow-md transition cursor-pointer group"

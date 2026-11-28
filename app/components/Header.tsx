@@ -4,7 +4,7 @@ import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import { Search, Heart, User, X, Lock, Mail, LogOut, Menu } from 'lucide-react';
+import { Search, Heart, User, X, Lock, Mail, LogOut, Menu, MapPin, MessageSquare, Settings, Home } from 'lucide-react';
 
 type AuthMode = 'signin' | 'signup';
 
@@ -180,19 +180,23 @@ function HeaderContent() {
       ? 'text-navy font-bold border-b-2 border-gold pb-1'
       : 'text-gray-600 hover:text-navy transition pb-1';
 
+  const isReisplanner = pathname === '/reisplanner';
+  const isVoertuigen = pathname === '/voertuigen' || pathname.startsWith('/voertuigen/');
+  const isAccount = pathname === '/mijn-account' || pathname.startsWith('/mijn-account/');
+
   return (
     <>
       <header className="bg-white border-b border-gray-100 sticky top-0 z-50 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between">
 
           {/* Logo & Titel */}
-          <Link href="/" className="flex items-center space-x-3 shrink-0 mr-4">
+          <Link href="/" className="flex items-center space-x-3 shrink-0 mr-4 touch-target tap-highlight-none">
             <img
               src="/logo.png"
               alt="RoadXplorer"
               className="h-10 sm:h-12 md:h-16 w-auto object-contain"
             />
-            <div className="flex flex-col">
+            <div className="flex flex-col hidden sm:block">
               <span className="text-base sm:text-lg md:text-xl font-extrabold text-navy tracking-tight leading-none">
                 Road<span className="text-gold">X</span>plorer
               </span>
@@ -204,32 +208,32 @@ function HeaderContent() {
 
           {/* Desktop Navigatiemenu (Alleen zichtbaar op PC / grote schermen >= 1024px) */}
           <nav className="hidden lg:flex items-center space-x-3 xl:space-x-5 text-xs xl:text-sm font-medium whitespace-nowrap shrink-0">
-            <Link href="/" className={navClass('/')}>Home</Link>
-            <Link href="/voertuigen" className={navClass('/voertuigen')}>Voertuigen</Link>
+            <Link href="/" className={navClass('/')} title="Home">Home</Link>
+            <Link href="/voertuigen" className={navClass('/voertuigen')} title="Voertuigen">Voertuigen</Link>
             <button
               type="button"
               onClick={handleOpenReisplanner}
-              className="text-gray-600 hover:text-navy transition pb-1 text-left flex items-center gap-1 cursor-pointer font-medium"
+              className="text-gray-600 hover:text-navy transition pb-1 text-left flex items-center gap-1 cursor-pointer font-medium touch-target tap-highlight-none"
             >
               <span>Reisplanner (ReX)</span>
               <span className="text-[10px] bg-[#D6A23A]/20 text-[#0B2735] font-extrabold px-1.5 py-0.2 rounded-full">AI</span>
             </button>
-            <Link href="/#campings" className={navClass('/#campings')}>Campings</Link>
-            <Link href="/#uitrusting" className={navClass('/#uitrusting')}>Uitrusting</Link>
-            <Link href="/#inspiratie" className={navClass('/#inspiratie')}>Inspiratie</Link>
-            <Link href="/#over-ons" className={navClass('/#over-ons')}>Over ons</Link>
+            <Link href="/#campings" className={navClass('/#campings')} title="Campings">Campings</Link>
+            <Link href="/#uitrusting" className={navClass('/#uitrusting')} title="Uitrusting">Uitrusting</Link>
+            <Link href="/#inspiratie" className={navClass('/#inspiratie')} title="Inspiratie">Inspiratie</Link>
+            <Link href="/#over-ons" className={navClass('/#over-ons')} title="Over ons">Over ons</Link>
           </nav>
 
           {/* Actieknoppen rechts (Alleen zichtbaar op PC >= 1024px) */}
           <div className="hidden lg:flex items-center space-x-2 text-sm whitespace-nowrap shrink-0">
             <div className="flex items-center space-x-2 text-navy text-base pr-2 border-r border-gray-200">
-              <button title="Zoeken" className="hover:text-gold transition"><Search className="w-4 h-4" /></button>
+              <button title="Zoeken" className="hover:text-gold transition touch-target p-1.5 tap-highlight-none"><Search className="w-5 h-5" /></button>
               <button
                 title="Favorieten"
                 onClick={() => alert('Je hebt nog geen favorieten opgeslagen.')}
-                className="hover:text-gold transition"
+                className="hover:text-gold transition touch-target p-1.5 tap-highlight-none"
               >
-                <Heart className="w-4 h-4" />
+                <Heart className="w-5 h-5" />
               </button>
             </div>
 
@@ -237,32 +241,32 @@ function HeaderContent() {
               <div className="flex items-center space-x-2">
                 <Link
                   href="/mijn-account"
-                  className="flex items-center space-x-1 px-3.5 py-2 rounded-full border border-gray-300 text-navy text-xs font-semibold hover:border-navy transition bg-gray-50 shadow-sm"
+                  className="flex items-center space-x-1 px-4 py-2.5 rounded-full border border-gray-300 text-navy text-xs font-semibold hover:border-navy transition bg-gray-50 shadow-sm touch-target tap-highlight-none"
                 >
-                  <User className="w-3.5 h-3.5" />
-                  <span>Mijn account</span>
+                  <User className="w-4 h-4" />
+                  <span className="hidden sm:inline">Mijn account</span>
                 </Link>
                 <button
                   onClick={handleLogout}
-                  className="flex items-center space-x-1 px-3 py-2 rounded-full border border-gray-200 text-gray-600 hover:text-red-600 hover:border-red-200 hover:bg-red-50 text-xs font-medium transition"
+                  className="flex items-center space-x-1 px-3.5 py-2.5 rounded-full border border-gray-200 text-gray-600 hover:text-red-600 hover:border-red-200 hover:bg-red-50 text-xs font-medium transition touch-target tap-highlight-none"
                   title="Uitloggen"
                 >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>Uitloggen</span>
+                  <LogOut className="w-4 h-4" />
+                  <span className="hidden sm:inline">Uitloggen</span>
                 </button>
               </div>
             ) : (
               <div className="flex items-center space-x-2">
                 <button
                   onClick={() => openAuthModal('signin')}
-                  className="flex items-center space-x-1 px-3.5 py-2 rounded-full border border-gray-300 text-navy text-xs font-semibold hover:border-navy transition"
+                  className="flex items-center space-x-1 px-4 py-2.5 rounded-full border border-gray-300 text-navy text-xs font-semibold hover:border-navy transition touch-target tap-highlight-none"
                 >
-                  <User className="w-3.5 h-3.5" />
-                  <span>Inloggen</span>
+                  <User className="w-4 h-4" />
+                  <span className="hidden sm:inline">Inloggen</span>
                 </button>
                 <button
                   onClick={() => openAuthModal('signup')}
-                  className="flex items-center px-3.5 py-2 rounded-full bg-navy text-white text-xs font-semibold hover:bg-navy/90 transition shadow-sm"
+                  className="flex items-center px-4 py-2.5 rounded-full bg-navy text-white text-xs font-semibold hover:bg-navy/90 transition shadow-sm touch-target tap-highlight-none"
                 >
                   <span>Registreren</span>
                 </button>
@@ -272,13 +276,13 @@ function HeaderContent() {
             <button
               type="button"
               onClick={handleOpenReisplanner}
-              className="flex items-center space-x-1 px-3.5 py-2 rounded-full bg-gold text-navy text-xs font-semibold hover:bg-yellow-500 transition shadow-sm cursor-pointer"
+              className="flex items-center space-x-1 px-4 py-2.5 rounded-full bg-gold text-navy text-xs font-semibold hover:bg-yellow-500 transition shadow-sm cursor-pointer touch-target tap-highlight-none"
             >
-              <span>Start jouw reis</span>
+              <span className="hidden sm:inline">Start jouw reis</span>
               <span>&rarr;</span>
             </button>
 
-            <span className="text-xs font-bold bg-gray-100 px-2 py-1.5 rounded text-navy flex items-center space-x-1">
+            <span className="text-xs font-bold bg-gray-100 px-2.5 py-1.5 rounded text-navy flex items-center space-x-1">
               <span>🇳🇱</span>
               <span>NL</span>
             </span>
@@ -289,13 +293,13 @@ function HeaderContent() {
             <button
               type="button"
               onClick={handleOpenReisplanner}
-              className="px-3 py-1.5 rounded-full bg-gold text-navy text-xs font-bold shadow-sm cursor-pointer"
+              className="px-4 py-2 rounded-full bg-gold text-navy text-xs font-bold shadow-sm cursor-pointer touch-target tap-highlight-none"
             >
               ReX
             </button>
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-xl text-navy hover:bg-gray-100 transition focus:outline-none"
+              className="p-2.5 rounded-xl text-navy hover:bg-gray-100 transition focus:outline-none touch-target tap-highlight-none"
               aria-label="Menu openen"
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
@@ -308,34 +312,34 @@ function HeaderContent() {
         {mobileMenuOpen && (
           <div className="lg:hidden bg-white border-t border-gray-100 px-6 py-6 space-y-5 shadow-xl animate-in slide-in-from-top duration-200">
             <nav className="flex flex-col space-y-3 font-semibold text-sm text-navy">
-              <Link href="/" className="py-2 border-b border-gray-50 flex items-center justify-between">
+              <Link href="/" className="py-3 border-b border-gray-50 flex items-center justify-between touch-target tap-highlight-none">
                 <span>Home</span>
                 <span>&rarr;</span>
               </Link>
-              <Link href="/voertuigen" className="py-2 border-b border-gray-50 flex items-center justify-between">
+              <Link href="/voertuigen" className="py-3 border-b border-gray-50 flex items-center justify-between touch-target tap-highlight-none">
                 <span>Voertuigen</span>
                 <span>&rarr;</span>
               </Link>
               <button 
                 onClick={() => { handleOpenReisplanner(); setMobileMenuOpen(false); }} 
-                className="py-2 border-b border-gray-50 text-left flex items-center justify-between text-teal font-bold"
+                className="py-3 border-b border-gray-50 text-left flex items-center justify-between text-teal font-bold touch-target tap-highlight-none"
               >
                 <span>Reisplanner (ReX AI)</span>
                 <span>🤖</span>
               </button>
-              <Link href="/#campings" className="py-2 border-b border-gray-50 flex items-center justify-between">
+              <Link href="/#campings" className="py-3 border-b border-gray-50 flex items-center justify-between touch-target tap-highlight-none">
                 <span>Campings</span>
                 <span>&rarr;</span>
               </Link>
-              <Link href="/#uitrusting" className="py-2 border-b border-gray-50 flex items-center justify-between">
+              <Link href="/#uitrusting" className="py-3 border-b border-gray-50 flex items-center justify-between touch-target tap-highlight-none">
                 <span>Uitrusting</span>
                 <span>&rarr;</span>
               </Link>
-              <Link href="/#inspiratie" className="py-2 border-b border-gray-50 flex items-center justify-between">
+              <Link href="/#inspiratie" className="py-3 border-b border-gray-50 flex items-center justify-between touch-target tap-highlight-none">
                 <span>Inspiratie</span>
                 <span>&rarr;</span>
               </Link>
-              <Link href="/#over-ons" className="py-2 border-b border-gray-50 flex items-center justify-between">
+              <Link href="/#over-ons" className="py-3 border-b border-gray-50 flex items-center justify-between touch-target tap-highlight-none">
                 <span>Over ons</span>
                 <span>&rarr;</span>
               </Link>
@@ -346,14 +350,14 @@ function HeaderContent() {
                 <>
                   <Link
                     href="/mijn-account"
-                    className="flex items-center justify-center space-x-2 py-3 rounded-xl border border-gray-300 text-navy text-xs font-bold bg-gray-50 shadow-sm"
+                    className="flex items-center justify-center space-x-2 py-3.5 rounded-xl border border-gray-300 text-navy text-xs font-bold bg-gray-50 shadow-sm touch-target tap-highlight-none"
                   >
                     <User className="w-4 h-4" />
                     <span>Mijn account</span>
                   </Link>
                   <button
                     onClick={() => { handleLogout(); setMobileMenuOpen(false); }}
-                    className="flex items-center justify-center space-x-2 py-3 rounded-xl border border-red-200 text-red-600 bg-red-50 text-xs font-bold transition"
+                    className="flex items-center justify-center space-x-2 py-3.5 rounded-xl border border-red-200 text-red-600 bg-red-50 text-xs font-bold transition touch-target tap-highlight-none"
                   >
                     <LogOut className="w-4 h-4" />
                     <span>Uitloggen</span>
@@ -363,14 +367,14 @@ function HeaderContent() {
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     onClick={() => openAuthModal('signin')}
-                    className="flex items-center justify-center space-x-1 py-3 rounded-xl border border-gray-300 text-navy text-xs font-bold bg-white shadow-sm"
+                    className="flex items-center justify-center space-x-1 py-3.5 rounded-xl border border-gray-300 text-navy text-xs font-bold bg-white shadow-sm touch-target tap-highlight-none"
                   >
                     <User className="w-4 h-4" />
                     <span>Inloggen</span>
                   </button>
                   <button
                     onClick={() => openAuthModal('signup')}
-                    className="flex items-center justify-center space-x-1 py-3 rounded-xl bg-navy text-white text-xs font-bold shadow-sm"
+                    className="flex items-center justify-center space-x-1 py-3.5 rounded-xl bg-navy text-white text-xs font-bold shadow-sm touch-target tap-highlight-none"
                   >
                     <span>Registreren</span>
                   </button>
@@ -381,17 +385,78 @@ function HeaderContent() {
         )}
       </header>
 
+      {/* Bottom Navigation Bar - Mobile App Style */}
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-gray-100 safe-area-inset pb-safe shadow-xl">
+        <div className="grid grid-cols-4 gap-0">
+          <Link 
+            href="/" 
+            className={`flex flex-col items-center justify-center py-2.5 px-2 touch-target tap-highlight-none transition-colors ${
+              pathname === '/' ? 'text-gold' : 'text-gray-400'
+            }`}
+            aria-label="Home"
+          >
+            <Home className={`w-5 h-5 ${pathname === '/' ? 'fill-current' : ''}`} />
+            <span className="text-[10px] font-semibold mt-0.5">Home</span>
+          </Link>
+          
+          <Link 
+            href="/voertuigen" 
+            className={`flex flex-col items-center justify-center py-2.5 px-2 touch-target tap-highlight-none transition-colors ${
+              isVoertuigen ? 'text-gold' : 'text-gray-400'
+            }`}
+            aria-label="Voertuigen"
+          >
+            <Search className="w-5 h-5" />
+            <span className="text-[10px] font-semibold mt-0.5">Voertuigen</span>
+          </Link>
+          
+          <button 
+            onClick={handleOpenReisplanner}
+            className={`flex flex-col items-center justify-center py-2.5 px-2 touch-target tap-highlight-none transition-colors ${
+              isReisplanner ? 'text-gold' : 'text-gray-400'
+            }`}
+            aria-label="Reisplanner"
+          >
+            <MapPin className={`w-5 h-5 ${isReisplanner ? 'fill-current' : ''}`} />
+            <span className="text-[10px] font-semibold mt-0.5">Reisplanner</span>
+            <span className="text-[8px] bg-gold/20 text-navy font-extrabold px-1 py-0.2 rounded-full -mt-1">AI</span>
+          </button>
+          
+          {isLoggedIn ? (
+            <Link 
+              href="/mijn-account" 
+              className={`flex flex-col items-center justify-center py-2.5 px-2 touch-target tap-highlight-none transition-colors ${
+                isAccount ? 'text-gold' : 'text-gray-400'
+              }`}
+              aria-label="Account"
+            >
+              <User className={`w-5 h-5 ${isAccount ? 'fill-current' : ''}`} />
+              <span className="text-[10px] font-semibold mt-0.5">Account</span>
+            </Link>
+          ) : (
+            <button 
+              onClick={() => openAuthModal('signin')}
+              className="flex flex-col items-center justify-center py-2.5 px-2 touch-target tap-highlight-none transition-colors text-gray-400"
+              aria-label="Inloggen"
+            >
+              <User className="w-5 h-5" />
+              <span className="text-[10px] font-semibold mt-0.5">Inloggen</span>
+            </button>
+          )}
+        </div>
+      </nav>
+
       {/* AUTH MODAL: INLOGGEN + REGISTREREN */}
       {showAuthModal && (
         <div
-          className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 safe-area-inset"
           onClick={closeAuthModal}
         >
           <div
             className="bg-white rounded-3xl p-8 max-w-md w-full shadow-2xl relative space-y-5 text-navy animate-in fade-in zoom-in duration-200"
             onClick={(e) => e.stopPropagation()}
           >
-            <button onClick={closeAuthModal} className="absolute top-5 right-5 text-gray-400 hover:text-navy">
+            <button onClick={closeAuthModal} className="absolute top-5 right-5 text-gray-400 hover:text-navy touch-target p-1 tap-highlight-none">
               <X className="w-5 h-5" />
             </button>
 
@@ -410,14 +475,14 @@ function HeaderContent() {
               <button
                 type="button"
                 onClick={() => switchAuthMode('signin')}
-                className={`flex-1 py-2.5 rounded-xl transition ${authMode === 'signin' ? 'bg-white text-navy shadow-sm' : 'text-gray-500 hover:text-navy'}`}
+                className={`flex-1 py-3 rounded-xl transition touch-target tap-highlight-none ${authMode === 'signin' ? 'bg-white text-navy shadow-sm' : 'text-gray-500 hover:text-navy'}`}
               >
                 Inloggen
               </button>
               <button
                 type="button"
                 onClick={() => switchAuthMode('signup')}
-                className={`flex-1 py-2.5 rounded-xl transition ${authMode === 'signup' ? 'bg-white text-navy shadow-sm' : 'text-gray-500 hover:text-navy'}`}
+                className={`flex-1 py-3 rounded-xl transition touch-target tap-highlight-none ${authMode === 'signup' ? 'bg-white text-navy shadow-sm' : 'text-gray-500 hover:text-navy'}`}
               >
                 Registreren
               </button>
@@ -485,7 +550,7 @@ function HeaderContent() {
               <button
                 type="submit"
                 disabled={authLoading}
-                className="w-full bg-gold hover:bg-yellow-500 text-navy font-bold py-3 rounded-xl transition shadow text-xs mt-2 disabled:opacity-60 disabled:cursor-not-allowed"
+                className="w-full bg-gold hover:bg-yellow-500 text-navy font-bold py-3.5 rounded-xl transition shadow text-xs mt-2 disabled:opacity-60 disabled:cursor-not-allowed touch-target tap-highlight-none"
               >
                 {authLoading
                   ? 'Bezig...'

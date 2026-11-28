@@ -157,11 +157,43 @@ export default function ChatWizard({
   displayBestemming,
 }: ChatWizardProps) {
   const chatEindeRef = useRef<HTMLDivElement>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const [gebezigdeTekst, setGebezigdeTekst] = useState('');
   const [isPlanningGenereren, setIsPlanningGenereren] = useState(false);
   const [reisStijl, setReisStijl] = useState<'rijvakantie' | 'fly_drive'>(profiel.reisStijl || 'rijvakantie');
   const [showMatchWarning, setShowMatchWarning] = useState(false);
   const [pendingVoertuig, setPendingVoertuig] = useState<any>(null);
+
+  // Swipe gesture handler for step navigation
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (!touchStartRef.current) return;
+    const touchEnd = e.changedTouches[0];
+    const deltaX = touchEnd.clientX - touchStartRef.current.x;
+    const deltaY = touchEnd.clientY - touchStartRef.current.y;
+    
+    // Only trigger on horizontal swipe with sufficient distance
+    if (Math.abs(deltaX) > 50 && Math.abs(deltaX) > Math.abs(deltaY) * 2) {
+      const currentIndex = STAPPEN_LIJST.findIndex(s => s.id === stap);
+      if (currentIndex === -1) return;
+      
+      if (deltaX < 0 && currentIndex < STAPPEN_LIJST.length - 1) {
+        // Swipe left - next step
+        const nextStep = STAPPEN_LIJST[currentIndex + 1].id;
+        if (profiel.gekozenHuurVoertuig || nextStep !== 'voertuig_keuze') {
+          setStap(nextStep);
+        }
+      } else if (deltaX > 0 && currentIndex > 0) {
+        // Swipe right - previous step
+        const prevStep = STAPPEN_LIJST[currentIndex - 1].id;
+        setStap(prevStep);
+      }
+    }
+    touchStartRef.current = null;
+  };
 
   const gebruikersNaam = profiel.username && profiel.username.trim() !== '' && profiel.username !== 'Reiziger' ? profiel.username : '';
 
@@ -626,7 +658,11 @@ export default function ChatWizard({
   };
 
   return (
-    <div className="max-w-[1500px] mx-auto px-4 sm:px-6 mt-6 grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+    <div 
+      className="max-w-[1500px] mx-auto px-4 sm:px-6 mt-6 grid grid-cols-1 lg:grid-cols-12 gap-7 items-start"
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+    >
 
       {/* REX BEREKENING OVERLAY — volledige scherm animatie terwijl ReX de route uitwerkt */}
       {isPlanningGenereren && (

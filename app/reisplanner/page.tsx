@@ -488,7 +488,7 @@ export default function ReisplannerPage() {
   const heeftBestaandPlan = Array.isArray(profiel.dagPlanningsLijst) && profiel.dagPlanningsLijst.length > 0;
 
   return (
-    <div className="min-h-screen bg-[#F4F6F7] text-[#0B2735] font-sans pb-24 print:bg-white print:pb-0 relative">
+    <div className="min-h-screen bg-[#F4F6F7] text-[#0B2735] font-sans pb-safe print:bg-white print:pb-0 relative">
       
       <DagDetailModal
         actieveDagDetail={actieveDagDetail}
@@ -514,8 +514,8 @@ export default function ReisplannerPage() {
         startGesprek={startGesprek}
       />
 
-      {/* TOPNAV HEADER BANNER */}
-      <div className="bg-[#0B2735] text-white py-4 sm:py-5 px-4 sm:px-8 shadow-md print:hidden sticky top-0 z-40">
+      {/* TOPNAV HEADER BANNER - Desktop only, mobile uses bottom nav */}
+      <div className="hidden lg:block bg-[#0B2735] text-white py-4 sm:py-5 px-4 sm:px-8 shadow-md sticky top-0 z-40">
         <div className="max-w-[1600px] mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center space-x-3 sm:space-x-4">
             <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-[#0B7A7B] flex items-center justify-center text-xl sm:text-2xl shadow-inner border border-white/15 shrink-0">
@@ -724,7 +724,7 @@ export default function ReisplannerPage() {
           </div>
         </div>
       ) : isDashboardView ? (
-        /* REISDASHBOARD WEERGAVE */
+        /* REISDASHBOARD WEERGAVE - Responsive: mobile stack, desktop sidebar */
         <>
           {premiumLimitReached && (
           <div className="max-w-[1600px] mx-auto px-3 sm:px-6 mt-6 mb-6">
@@ -748,7 +748,7 @@ export default function ReisplannerPage() {
             </div>
           </div>
           )}
-          <div className="max-w-[1600px] mx-auto px-3 sm:px-6 mt-6 pb-12">
+          <div className="max-w-[1600px] mx-auto px-3 sm:px-6 mt-6 pb-safe">
             <ReisDashboard
             profiel={profiel}
             setProfiel={setProfiel}
@@ -766,8 +766,8 @@ export default function ReisplannerPage() {
         </div>
         </>
       ) : (
-        /* CHATWIZARD WEERGAVE */
-        <div className="max-w-6xl mx-auto px-2 sm:px-4 mt-4 pb-12">
+        /* CHATWIZARD WEERGAVE - Mobile full screen, desktop grid with sidebar */
+        <div className="max-w-[1600px] mx-auto px-2 sm:px-4 mt-4 pb-safe lg:grid lg:grid-cols-12 lg:gap-7 lg:items-start">
           <ChatWizard
             berichten={berichten}
             setBerichten={setBerichten}
