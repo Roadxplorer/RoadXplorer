@@ -163,6 +163,7 @@ export default function ChatWizard({
   const [reisStijl, setReisStijl] = useState<'rijvakantie' | 'fly_drive'>(profiel.reisStijl || 'rijvakantie');
   const [showMatchWarning, setShowMatchWarning] = useState(false);
   const [pendingVoertuig, setPendingVoertuig] = useState<any>(null);
+  const [introVoltooid, setIntroVoltooid] = useState(false);
 
   // Swipe gesture handler for step navigation
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -210,8 +211,9 @@ export default function ChatWizard({
 
   useEffect(() => {
     if (stap === 'gezelschap' && berichten.length === 0 && !rexTypt) {
+      setIntroVoltooid(false);
       const naam = reisVoorNaam ? `, ${reisVoorNaam}` : '';
-      startTypeAnimatie(`Hoi${naam}! 👋 Ik ben ReX — de AI die jouw perfecte roadtrip samenstelt. Ik analyseer jouw wensen, combineer duizenden campings en routes, en maak een plan dat écht bij jullie past. Laten we beginnen: met wie ga je op avontuur?`);
+      startTypeAnimatie(`Hoi${naam}! 👋 Ik ben ReX — de AI die jouw perfecte roadtrip samenstelt. Ik analyseer jouw wensen, combineer duizenden campings en routes, en maak een plan dat écht bij jullie past. Laten we beginnen: met wie ga je op avontuur?`, undefined, true);
     }
   }, [stap]);
 
@@ -222,7 +224,7 @@ export default function ChatWizard({
     ]);
   };
 
-  const startTypeAnimatie = (volledigeTekst: string, volgendeStap?: string) => {
+  const startTypeAnimatie = (volledigeTekst: string, volgendeStap?: string, isIntro?: boolean) => {
     setRexTypt(true);
     setGebezigdeTekst('');
     let index = 0;
@@ -236,6 +238,7 @@ export default function ChatWizard({
         setRexTypt(false);
         setGebezigdeTekst('');
         voegBerichtToe('rex', volledigeTekst);
+        if (isIntro) setIntroVoltooid(true);
         if (volgendeStap) setStap(volgendeStap);
       }
     }, 25);
@@ -722,7 +725,7 @@ export default function ChatWizard({
         </div>
 
         {/* INTERACTIEVE STAP FORMULIEREN */}
-        {!rexTypt && stap !== 'intro' && (
+        {!rexTypt && stap !== 'intro' && (introVoltooid || stap !== 'gezelschap') && (
           <div className="bg-white rounded-3xl border border-[#0B7A7B]/20 shadow-md overflow-hidden">
             
             {/* AI CONTEXT HEADER — wat ReX op basis van deze stap berekent */}
