@@ -1254,7 +1254,7 @@ export default function ChatWizard({
                     {reisStijl !== 'fly_drive' && (
                       <div>
                         <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Camper-ervaring</label>
-                        <select value={profiel.camperErvaring || 'Ervaren'} onChange={(e) => setProfiel((p: any) => ({ ...p, camperErvaring: e.target.value }))} className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]">
+                        <select value={profiel.camperErvaring || 'Ervaren'} onChange={(e) => setProfiel((p: any) => ({ ...p, camperErvaring: e.target.value }))} className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]" style={{ fontSize: '12px' }}>
                           <option>Beginner</option>
                           <option>Enige ervaring</option>
                           <option>Ervaren</option>
@@ -1263,7 +1263,7 @@ export default function ChatWizard({
                     )}
                     <div>
                       <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Reisritme</label>
-                      <select value={profiel.reisritme || 'Evenwichtig tempo'} onChange={(e) => setProfiel((p: any) => ({ ...p, reisritme: e.target.value }))} className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]">
+                      <select value={profiel.reisritme || 'Evenwichtig tempo'} onChange={(e) => setProfiel((p: any) => ({ ...p, reisritme: e.target.value }))} className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]" style={{ fontSize: '12px' }}>
                         <option>Rustig (veel rustdagen, 2 nachten per plek)</option>
                         <option>Evenwichtig tempo</option>
                         <option>Actief (Ik plan meer highlights per dag in en beperk langere rustdagen.)</option>
@@ -1272,7 +1272,7 @@ export default function ChatWizard({
                     {reisStijl !== 'fly_drive' && (
                       <div>
                         <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Campingvoorkeur</label>
-                        <select value={profiel.campingVoorkeur || 'Kwaliteitscampings met goede faciliteiten'} onChange={(e) => setProfiel((p: any) => ({ ...p, campingVoorkeur: e.target.value }))} className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]">
+                        <select value={profiel.campingVoorkeur || 'Kwaliteitscampings met goede faciliteiten'} onChange={(e) => setProfiel((p: any) => ({ ...p, campingVoorkeur: e.target.value }))} className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]" style={{ fontSize: '12px' }}>
                           <option>Kleine Natuurcampings</option>
                           <option>Familiecampings</option>
                           <option>Luxe campings</option>
@@ -1284,7 +1284,7 @@ export default function ChatWizard({
                     {reisStijl !== 'fly_drive' && (
                       <div>
                         <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Tolwegen/vignetten</label>
-                        <select value={profiel.tolwegenVoorkeur || 'Snelste route'} onChange={(e) => setProfiel((p: any) => ({ ...p, tolwegenVoorkeur: e.target.value }))} className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]">
+                        <select value={profiel.tolwegenVoorkeur || 'Snelste route'} onChange={(e) => setProfiel((p: any) => ({ ...p, tolwegenVoorkeur: e.target.value }))} className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]" style={{ fontSize: '12px' }}>
                           <option>Snelste route (tol/vignet mag)</option>
                           <option>Liever tolwegen vermijden waar mogelijk</option>
                         </select>
