@@ -1821,16 +1821,23 @@ export default function ChatWizard({
                 <div className="w-7 h-7 rounded-xl bg-[#0B7A7B]/10 flex items-center justify-center">
                   <Gauge className="w-3.5 h-3.5 text-[#0B7A7B]" />
                 </div>
-                <div>
-                  <span className="text-[9px] font-bold text-gray-400 uppercase block">Reistempo &amp; Budget</span>
-                  <span className="font-extrabold text-[#0B2735] text-xs">
-                    {reisStijl === 'fly_drive' ? `Vliegtuig • ${profiel.budgetNiveau || 'Comfort'}` : `Heen: max ${profiel.maxRijUrenHeenreis || 6}u • ${profiel.budgetNiveau || 'Comfort'}`}
-                  </span>
+                <div className="min-w-0">
+                  <span className="text-[9px] font-bold text-gray-400 uppercase block">Reistempo & Budget</span>
+                  <div className="space-y-0.5">
+                    <span className="font-extrabold text-[#0B2735] text-xs">
+                      {reisStijl === 'fly_drive' ? `Vliegtuig • ${profiel.budgetNiveau || 'Comfort'}` : `Heen: max ${profiel.maxRijUrenHeenreis || 6}u • Lokaal: max ${profiel.maxRijUrenOpBestemming || 2}u • ${profiel.budgetNiveau || 'Comfort'}`}
+                    </span>
+                    {profiel.reisritme && (
+                      <span className="text-[10px] font-medium text-gray-500">${profiel.reisritme}</span>
+                    )}
+                    {(profiel.sfeer && profiel.sfeer.length > 0) && (
+                      <span className="text-[10px] font-medium text-gray-500">${profiel.sfeer.join(', ')}</span>
+                    )}
+                  </div>
                 </div>
               </div>
               <button onClick={() => { setReturnToStap('overzicht_afronding'); setStap('tempo_budget'); }} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0 group-hover:text-[#0B4455] transition">Wijzig</button>
             </div>
-
             {/* 6. Route-stijl */}
             {profiel.gekozenRouteOptie && (
               <div className="bg-[#0B7A7B]/10 border border-[#0B7A7B]/30 p-3.5 rounded-2xl flex items-center justify-between group">

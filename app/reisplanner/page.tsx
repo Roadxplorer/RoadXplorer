@@ -376,7 +376,7 @@ export default function ReisplannerPage() {
     };
 
     fetchMatchScores();
-  }, [dbVoertuigen, profiel.voertuigType, profiel.aantalPersonen, profiel.aantalKinderen, profiel.sfeer, profiel.budgetNiveau, profiel.multiCountryLijst, profiel.bestemming, profiel.gekozenRouteOptie, profiel.gekozenHuurVoertuig, profiel.lengteMeter, profiel.hoogteMeter, voertuigReloadTrigger]);
+  }, [dbVoertuigen, profiel.voertuigType, profiel.aantalPersonen, profiel.aantalKinderen, profiel.sfeer, profiel.budgetNiveau, profiel.multiCountryLijst, profiel.bestemming, profiel.gekozenRouteOptie, profiel.lengteMeter, profiel.hoogteMeter, voertuigReloadTrigger]);
 
   // Listen for maxAfstand change to reload vehicle listing
   useEffect(() => {
