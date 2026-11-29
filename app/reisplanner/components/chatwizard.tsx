@@ -1249,29 +1249,7 @@ export default function ChatWizard({
                       </button>
                     ))}
                   </div>
-                </div>
-
-                {/* Max afstand tot verhuurder (alleen bij zelf rijden + huur camper/caravan) */}
-                {(reisStijl === 'rijvakantie' && (profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan')) && (
-                  <div className="space-y-3 bg-[#F4F6F7] p-4 rounded-2xl border border-gray-200 mt-3">
-                    <label className="text-xs font-bold text-gray-700 block">📍 Max afstand tussen vertrek en verhuurder</label>
-                    <input 
-                      type="range" 
-                      min={0} 
-                      max={300} 
-                      step={25} 
-                      value={profiel.maxAfstandVerhuurder || 100} 
-                      onChange={(e) => setProfiel((p: any) => ({ ...p, maxAfstandVerhuurder: Number(e.target.value) }))} 
-                      className="w-full h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#0B7A7B] [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[#0B7A7B]" 
-                      style={{ fontSize: '12px' }}
-                    />
-                    <p className="text-xs font-extrabold text-[#0B7A7B] flex justify-between">
-                      <span>Max {profiel.maxAfstandVerhuurder || 100} km van vertrek tot camper ophalen</span>
-                      <span>{profiel.maxAfstandVerhuurder === 0 ? 'Elke afstand' : ''}</span>
-                    </p>
-                    <p className="text-[10px] text-gray-500">AI match score rekent hiermee: dichtbij verhuurder = hogere score, ver = lagere score</p>
-                  </div>
-                )}
+</div>
 
                 {/* Extra voorkeuren voor rijkere AI-output */}
                 <div className="space-y-3 bg-[#F8FAFB] p-4 rounded-2xl border border-gray-200">
@@ -1399,6 +1377,28 @@ export default function ChatWizard({
               <div className="space-y-4">
                 {(profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan' || profiel.voertuigType === 'huur_auto') ? (
                   <>
+                    {/* Max afstand slider - direct na kiezen voertuig type */}
+                    {(profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan') && (
+                      <div className="space-y-3 bg-[#F4F6F7] p-4 rounded-2xl border border-gray-200 mb-3">
+                        <label className="text-xs font-bold text-gray-700 block">📍 Max afstand tussen vertrek en verhuurder</label>
+                        <input 
+                          type="range" 
+                          min={0} 
+                          max={300} 
+                          step={25} 
+                          value={profiel.maxAfstandVerhuurder || 100} 
+                          onChange={(e) => setProfiel((p: any) => ({ ...p, maxAfstandVerhuurder: Number(e.target.value) }))} 
+                          className="w-full h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#0B7A7B] [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[#0B7A7B]" 
+                          style={{ fontSize: '12px' }}
+                        />
+                        <p className="text-xs font-extrabold text-[#0B7A7B] flex justify-between">
+                          <span>Max {profiel.maxAfstandVerhuurder || 100} km van vertrek tot camper ophalen</span>
+                          <span>{profiel.maxAfstandVerhuurder === 0 ? 'Elke afstand' : ''}</span>
+                        </p>
+                        <p className="text-[10px] text-gray-500">Voertuigen buiten deze afstand worden niet getoond. AI match score rekent hiermee.</p>
+                      </div>
+                    )}
+
                     <div className="flex items-center justify-between">
                       <div>
                         <h3 className="font-extrabold text-base text-[#0B2735]">Beschikbare voertuigen &amp; AI Match-Score</h3>

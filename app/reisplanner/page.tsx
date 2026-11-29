@@ -43,6 +43,8 @@ interface ReisProfiel {
   totaalNachten: number;
   bestemming: string;
   vertrekLocatie: string;
+  vertrekLat?: number;
+  vertrekLng?: number;
   aankomstLocatie: string;
   locatiesZelfde: boolean;
   specifiekeWensen: string;
@@ -121,6 +123,8 @@ export default function ReisplannerPage() {
     totaalNachten: 0,
     bestemming: '',
     vertrekLocatie: '',
+    vertrekLat: undefined,
+    vertrekLng: undefined,
     aankomstLocatie: '',
     locatiesZelfde: false,
     specifiekeWensen: '',

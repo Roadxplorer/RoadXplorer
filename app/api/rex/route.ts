@@ -2,6 +2,18 @@ import { NextResponse } from 'next/server';
 
 export const maxDuration = 300;
 
+// Haversine formula voor afstand tussen twee coordinaten (in km)
+function calculateDistance(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371; // Straal van de aarde in km
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLng = (lng2 - lng1) * Math.PI / 180;
+  const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+            Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+}
+
 async function vraagGeminiMetFallback(apiKey: string, payload: any) {
   // Meest actuele en betrouwbare Gemini modellen met automatische fallback
   const modellen = [
@@ -544,9 +556,21 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       const voertuigHoogte = matchProfiel?.hoogteMeter || 2.8;
       const isCaravan = matchProfiel?.voertuigType?.includes('caravan');
       const maxAfstandVerhuurder = matchProfiel?.maxAfstandVerhuurder || 100;
+      const vertrekLat = matchProfiel?.vertrekLat || matchProfiel?.vertrekLocatieLat;
+      const vertrekLng = matchProfiel?.vertrekLng || matchProfiel?.vertrekLocatieLng;
       const vertrekLocatie = matchProfiel?.vertrekLocatie || '';
 
-      const voertuigData = voertuigen.map((v: any) => ({
+      // Filter voertuigen by max distance if set (and coordinates available)
+      let gefilterdeVoertuigen = voertuigen;
+      if (maxAfstandVerhuurder > 0 && vertrekLat && vertrekLng) {
+        gefilterdeVoertuigen = voertuigen.filter((v: any) => {
+          if (!v.lat || !v.lng) return true; // Keep if no coords
+          const distance = calculateDistance(vertrekLat, vertrekLng, v.lat, v.lng);
+          return distance <= maxAfstandVerhuurder;
+        });
+      }
+
+      const voertuigData = gefilterdeVoertuigen.map((v: any) => ({
         id: v.id,
         title: v.title,
         type: v.type,
@@ -699,9 +723,9 @@ ANTWOORD UITSLUITEND MET PURE JSON (geen markdown):
 
         const parsed = parseJSONSafe(jsonMatch[0]);
         
-        // Merge AI scores back to full vehicle objects
+        // Merge AI scores back to full vehicle objects (only filtered ones)
         const aiScores = parsed.matchScores || [];
-        const voertuigenMetScores = voertuigen.map((v: any) => {
+        const voertuigenMetScores = gefilterdeVoertuigen.map((v: any) => {
           const aiScore = aiScores.find((s: any) => s.id === v.id);
           if (aiScore) {
             return {
@@ -717,6 +741,11 @@ ANTWOORD UITSLUITEND MET PURE JSON (geen markdown):
         return NextResponse.json({
           success: true,
           intelligenteVoertuigen: voertuigenMetScores,
+          gefilterdOpAfstand: maxAfstandVerhuurder > 0 && vertrekLat && vertrekLng ? {
+            origineelAantal: voertuigen.length,
+            gefilterdAantal: gefilterdeVoertuigen.length,
+            maxAfstandKm: maxAfstandVerhuurder,
+          } : null,
         });
       } catch (e: any) {
         console.error('AI matchscore berekening mislukt:', e);
