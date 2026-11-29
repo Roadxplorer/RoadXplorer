@@ -164,6 +164,15 @@ export default function ChatWizard({
   const [showMatchWarning, setShowMatchWarning] = useState(false);
   const [pendingVoertuig, setPendingVoertuig] = useState<any>(null);
   const [introVoltooid, setIntroVoltooid] = useState(false);
+  const [toasts, setToasts] = useState<Array<{id: number; message: string; type: 'error' | 'info' | 'success'}>>([]);
+
+  const showToast = (message: string, type: 'error' | 'info' | 'success' = 'error') => {
+    const id = Date.now();
+    setToasts(prev => [...prev, { id, message, type }]);
+    setTimeout(() => {
+      setToasts(prev => prev.filter(t => t.id !== id));
+    }, 4000);
+  };
 
   // Swipe gesture handler for step navigation
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -263,11 +272,11 @@ export default function ChatWizard({
 
   const handleBevestigGezelschap = () => {
     if (!profiel.gezelschap) {
-      alert('Kies eerst met wie je op avontuur gaat.');
+      showToast('Kies eerst met wie je op avontuur gaat.');
       return;
     }
     if ((profiel.gezelschap !== 'Solo' && profiel.gezelschap !== 'Stel') && (!profiel.aantalPersonen || profiel.aantalPersonen < 1)) {
-      alert('Voer het aantal volwassenen in.');
+      showToast('Voer het aantal volwassenen in.');
       return;
     }
     const totaalPers = (profiel.aantalPersonen || 2) + (profiel.aantalKinderen || 0);
@@ -294,15 +303,15 @@ export default function ChatWizard({
 
   const handleBevestigDatums = () => {
     if (!profiel.startDatum || !profiel.eindDatum) {
-      alert('Selecteer eerst een begin- en einddatum voor je reis.');
+      showToast('Selecteer eerst een begin- en einddatum voor je reis.');
       return;
     }
     if (profiel.eindDatum < profiel.startDatum) {
-      alert('Einddatum moet na begindatum liggen.');
+      showToast('Einddatum moet na begindatum liggen.');
       return;
     }
     if ((profiel.totaalNachten || 0) === 0) {
-      alert('Kies een reisperiode van minimaal 1 nacht.');
+      showToast('Kies een reisperiode van minimaal 1 nacht.');
       return;
     }
     const nachten = profiel.totaalNachten || 0;
@@ -1868,6 +1877,24 @@ export default function ChatWizard({
           animation: bounce-slow 2.5s ease-in-out infinite;
         }
       `}</style>
+
+      {/* Toast notifications */}
+      <div className="fixed bottom-6 left-4 right-4 md:left-auto md:right-6 md:bottom-6 md:w-80 z-50 flex flex-col gap-2 pointer-events-none">
+        {toasts.map((toast) => (
+          <div
+            key={toast.id}
+            className={`pointer-events-auto animate-slide-up px-4 py-3 rounded-2xl shadow-lg text-sm font-medium flex items-center gap-3 ${
+              toast.type === 'error' ? 'bg-red-50 text-red-800 border border-red-200' :
+              toast.type === 'success' ? 'bg-green-50 text-green-800 border border-green-200' :
+              'bg-blue-50 text-blue-800 border border-blue-200'
+            }`}
+            role="alert"
+          >
+            <span className="flex-1">{toast.message}</span>
+            <button onClick={() => setToasts(prev => prev.filter(t => t.id !== toast.id))} className="text-current opacity-60 hover:opacity-100 text-lg leading-none">&times;</button>
+          </div>
+        ))}
+      </div>
 
     </div>
   );
