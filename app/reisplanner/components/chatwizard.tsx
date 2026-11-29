@@ -163,6 +163,7 @@ export default function ChatWizard({
   const [reisStijl, setReisStijl] = useState<'rijvakantie' | 'fly_drive'>(profiel.reisStijl || 'rijvakantie');
   const [showMatchWarning, setShowMatchWarning] = useState(false);
   const [pendingVoertuig, setPendingVoertuig] = useState<any>(null);
+  const [matchDetailVoertuig, setMatchDetailVoertuig] = useState<any>(null);
   const [introVoltooid, setIntroVoltooid] = useState(false);
   const [toasts, setToasts] = useState<Array<{id: number; message: string; type: 'error' | 'info' | 'success'}>>([]);
 
@@ -1431,6 +1432,8 @@ export default function ChatWizard({
                           step={25} 
                           value={profiel.maxAfstandVerhuurder || 100} 
                           onChange={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
                             const newValue = Number(e.target.value);
                             setProfiel((p: any) => ({ ...p, maxAfstandVerhuurder: newValue }));
                             // Trigger herladen van voertuigen listing
@@ -1438,6 +1441,9 @@ export default function ChatWizard({
                               window.dispatchEvent(new CustomEvent('herlaadVoertuigen', { detail: { maxAfstand: newValue } }));
                             }
                           }} 
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                          }}
                           className="w-full h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#0B7A7B] [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[#0B7A7B]" 
                           style={{ fontSize: '12px' }}
                         />
@@ -1519,14 +1525,14 @@ export default function ChatWizard({
                               </div>
 
                               <div className="flex items-center gap-2 shrink-0">
-                                <a
-                                  href={`/voertuigen/${v.id}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="px-3 py-2.5 rounded-xl text-[11px] font-bold text-[#0B7A7B] border border-[#0B7A7B]/40 hover:bg-[#0B7A7B]/10 transition cursor-pointer"
+                                <button
+                                  type="button"
+                                  onClick={() => setMatchDetailVoertuig(v)}
+                                  className="px-3 py-2.5 rounded-xl text-[10px] font-bold text-[#0B7A7B] border border-[#0B7A7B]/40 hover:bg-[#0B7A7B]/10 transition cursor-pointer flex items-center gap-1"
+                                  title="Bekijk match score details"
                                 >
-                                  Details
-                                </a>
+                                  <Info className="w-3.5 h-3.5" /> Details
+                                </button>
                                 <button 
                                   type="button" 
                                   onClick={() => {
@@ -1647,6 +1653,67 @@ export default function ChatWizard({
                     <span>Genereer complete AI-reisplanning &rarr;</span>
                   )}
                 </button>
+              </div>
+            )}
+
+            {/* Match score detail popup */}
+            {matchDetailVoertuig && (
+              <div className="fixed inset-0 z-[60] flex items-center justify-center pointer-events-none p-4">
+                <div className="bg-white rounded-2xl border border-[#0B7A7B] p-6 max-w-md w-full max-h-[80vh] overflow-y-auto shadow-xl pointer-events-auto animate-slide-up">
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="flex items-center gap-3">
+                      <div className="bg-[#0B7A7B]/10 text-[#0B7A7B] rounded-full p-2">
+                        <Info className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h3 className="font-extrabold text-[#0B2735] text-base">Match Score Details</h3>
+                        <p className="text-[11px] text-gray-600 mt-0.5">{matchDetailVoertuig.title}</p>
+                      </div>
+                    </div>
+                    <button 
+                      type="button" 
+                      onClick={() => setMatchDetailVoertuig(null)} 
+                      className="text-gray-400 hover:text-gray-600 text-xl leading-none p-1"
+                    >
+                      &times;
+                    </button>
+                  </div>
+                  
+                  <div className="space-y-3 mb-4">
+                    <div className="bg-[#0B7A7B]/5 border border-[#0B7A7B]/20 rounded-xl p-3">
+                      <p className="text-[10px] font-bold text-[#0B7A7B] uppercase mb-1">AI Match Score</p>
+                      <p className="text-3xl font-extrabold text-[#0B7A7B]">{matchDetailVoertuig.matchPct || 0}%</p>
+                      <p className="text-[11px] text-gray-500 mt-1">{matchDetailVoertuig.aiReden || 'Geen toelichting beschikbaar'}</p>
+                    </div>
+                    
+                    {(matchDetailVoertuig.alleRedenen && matchDetailVoertuig.alleRedenen.length > 0) && (
+                      <div className="space-y-2">
+                        <p className="text-[10px] font-bold text-gray-500 uppercase">Waarom deze score?</p>
+                        {matchDetailVoertuig.alleRedenen.map((redenering: string, idx: number) => (
+                          <div key={idx} className="bg-[#F8FAFB] rounded-xl p-3 border border-gray-200/60">
+                            <p className="text-[10px] text-[#0B2735] leading-relaxed">{redenering}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    
+                    {(!matchDetailVoertuig.alleRedenen || matchDetailVoertuig.alleRedenen.length === 0) && (
+                      <div className="bg-[#F4F6F7] rounded-xl p-3 border border-gray-200">
+                        <p className="text-[10px] text-gray-500 text-center">Geen gedetailleerde redeneringen beschikbaar voor dit voertuig.</p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-end pt-4 border-t border-gray-100">
+                    <button 
+                      type="button" 
+                      onClick={() => setMatchDetailVoertuig(null)} 
+                      className="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#0B7A7B] hover:bg-[#0B4455] transition shadow"
+                    >
+                      Sluiten
+                    </button>
+                  </div>
+                </div>
               </div>
             )}
 
