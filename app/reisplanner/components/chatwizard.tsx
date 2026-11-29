@@ -1326,7 +1326,7 @@ export default function ChatWizard({
                   <div className="space-y-3">
                     <div>
                       <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Reisritme</label>
-                      <select value={profiel.reisritme || 'Evenwichtig tempo'} onChange={(e) => setProfiel((p: any) => ({ ...p, reisritme: e.target.value }))} className="chatwizard-select w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]" style={{ fontSize: '12px' }}>
+                      <select value={profiel.reisritme} onChange={(e) => setProfiel((p: any) => ({ ...p, reisritme: e.target.value }))} className="chatwizard-select w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]" style={{ fontSize: '12px' }}>
                         <option>Rustig (veel rustdagen, 2 nachten per plek)</option>
                         <option>Evenwichtig tempo</option>
                         <option>Actief (Ik plan meer highlights per dag in en beperk langere rustdagen.)</option>
