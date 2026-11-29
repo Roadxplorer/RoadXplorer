@@ -1466,10 +1466,7 @@ export default function ChatWizard({
                           step={25} 
                           value={profiel.maxAfstandVerhuurder || 100} 
                           onChange={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
                             const newValue = Number(e.target.value);
-                            console.log('[chatwizard] Slider onChange:', newValue);
                             setProfiel((p: any) => ({ ...p, maxAfstandVerhuurder: newValue }));
                             // Trigger herladen van voertuigen listing
                             if (typeof window !== 'undefined') {
@@ -1478,11 +1475,7 @@ export default function ChatWizard({
                           }} 
                           onInput={(e: React.FormEvent<HTMLInputElement>) => {
                             const newValue = Number(e.currentTarget.value);
-                            console.log('[chatwizard] Slider onInput:', newValue);
                             setProfiel((p: any) => ({ ...p, maxAfstandVerhuurder: newValue }));
-                          }}
-                          onMouseDown={(e) => {
-                            e.preventDefault();
                           }}
                           className="w-full h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#0B7A7B] [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[#0B7A7B]" 
                           style={{ fontSize: '12px' }}
@@ -1508,7 +1501,7 @@ export default function ChatWizard({
                     {voertuigenLaden ? (
                       <div className="p-6 text-center text-xs text-gray-500 bg-[#F4F6F7] rounded-2xl">Voertuigen ophalen en matches berekenen...</div>
                     ) : intelligenteVoertuigen.length === 0 ? (
-                      <div className="p-5 bg-amber-50 rounded-2xl text-xs text-amber-900">Geen actieve huurvoertuigen gevonden in de database. Je kunt direct doorgaan.</div>
+                      <div className="p-5 bg-amber-50 rounded-2xl text-xs text-amber-900">Geen actieve huurvoertuigen gevonden in de database.</div>
                     ) : (
                       <div className="space-y-3">
                         {intelligenteVoertuigen.map((v) => {

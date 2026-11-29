@@ -350,7 +350,6 @@ export default function ReisplannerPage() {
     }
 
     const fetchMatchScores = async () => {
-      console.log('[page] fetchMatchScores called, maxAfstandVerhuurder:', profiel.maxAfstandVerhuurder, 'voertuigReloadTrigger:', voertuigReloadTrigger);
       setMatchScoresLaden(true);
       try {
         const response = await fetch('/api/rex', {
@@ -383,14 +382,13 @@ export default function ReisplannerPage() {
 
   // Listen for maxAfstand change to reload vehicle listing
   useEffect(() => {
-    const handleHerlaad = (e: CustomEvent) => {
-      console.log('[page] herlaadVoertuigen event received:', e.detail);
+    const handleHerlaad = () => {
       setVoertuigReloadTrigger(prev => prev + 1);
     };
     
     if (typeof window !== 'undefined') {
-      window.addEventListener('herlaadVoertuigen', handleHerlaad as EventListener);
-      return () => window.removeEventListener('herlaadVoertuigen', handleHerlaad as EventListener);
+      window.addEventListener('herlaadVoertuigen', handleHerlaad);
+      return () => window.removeEventListener('herlaadVoertuigen', handleHerlaad);
     }
   }, []);
 
