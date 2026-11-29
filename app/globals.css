@@ -190,10 +190,20 @@ select option {
   font-size: 0.875rem !important; /* text-sm */
 }
 
+/* ChatWizard specific: extra small dropdowns */
+.chatwizard-select,
+.chatwizard-select option {
+  font-size: 0.75rem !important; /* text-xs */
+}
+
 /* Mobile: smaller selects */
 @media (max-width: 1023px) {
   select, select option {
     font-size: 0.75rem !important; /* text-xs */
+  }
+  .chatwizard-select,
+  .chatwizard-select option {
+    font-size: 0.7rem !important;
   }
 }
 

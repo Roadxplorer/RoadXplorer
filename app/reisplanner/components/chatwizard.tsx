@@ -1251,32 +1251,41 @@ export default function ChatWizard({
                   </div>
 </div>
 
-                {/* Extra voorkeuren voor rijkere AI-output */}
+{/* Extra voorkeuren voor rijkere AI-output */}
                 <div className="space-y-3 bg-[#F8FAFB] p-4 rounded-2xl border border-gray-200">
                   <p className="text-xs font-extrabold text-[#0B2735]">Deze voorkeuren maken jullie route persoonlijker</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {reisStijl !== 'fly_drive' && (
-                      <div>
-                        <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Camper-ervaring</label>
-                        <select value={profiel.camperErvaring || 'Ervaren'} onChange={(e) => setProfiel((p: any) => ({ ...p, camperErvaring: e.target.value }))} className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]" style={{ fontSize: '12px' }}>
-                          <option>Beginner</option>
-                          <option>Enige ervaring</option>
-                          <option>Ervaren</option>
-                        </select>
-                      </div>
-                    )}
                     <div>
                       <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Reisritme</label>
-                      <select value={profiel.reisritme || 'Evenwichtig tempo'} onChange={(e) => setProfiel((p: any) => ({ ...p, reisritme: e.target.value }))} className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]" style={{ fontSize: '12px' }}>
+                      <select value={profiel.reisritme || 'Evenwichtig tempo'} onChange={(e) => setProfiel((p: any) => ({ ...p, reisritme: e.target.value }))} className="chatwizard-select w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]" style={{ fontSize: '12px' }}>
                         <option>Rustig (veel rustdagen, 2 nachten per plek)</option>
                         <option>Evenwichtig tempo</option>
                         <option>Actief (Ik plan meer highlights per dag in en beperk langere rustdagen.)</option>
                       </select>
                     </div>
+                    {/* Camping overnachtingen ja/nee */}
                     {reisStijl !== 'fly_drive' && (
                       <div>
+                        <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Camping overnachtingen</label>
+                        <div className="flex gap-3">
+                          {['Ja', 'Nee'].map((opt) => (
+                            <button
+                              key={opt}
+                              type="button"
+                              onClick={() => setProfiel((p: any) => ({ ...p, campingOvernachtingen: opt === 'Ja' }))}
+                              className={`flex-1 py-2.5 rounded-xl border text-xs font-bold transition cursor-pointer ${profiel.campingOvernachtingen === (opt === 'Ja') ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-xs' : 'bg-white text-[#0B2735] border-gray-200 hover:border-[#0B7A7B]'}`}
+                            >
+                              {opt}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {/* Campingvoorkeur - alleen tonen als camping overnachtingen = Ja */}
+                    {reisStijl !== 'fly_drive' && profiel.campingOvernachtingen && (
+                      <div>
                         <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Campingvoorkeur</label>
-                        <select value={profiel.campingVoorkeur || 'Kwaliteitscampings met goede faciliteiten'} onChange={(e) => setProfiel((p: any) => ({ ...p, campingVoorkeur: e.target.value }))} className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]" style={{ fontSize: '12px' }}>
+                        <select value={profiel.campingVoorkeur || 'Kwaliteitscampings met goede faciliteiten'} onChange={(e) => setProfiel((p: any) => ({ ...p, campingVoorkeur: e.target.value }))} className="chatwizard-select w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]" style={{ fontSize: '12px' }}>
                           <option>Kleine Natuurcampings</option>
                           <option>Familiecampings</option>
                           <option>Luxe campings</option>
@@ -1288,7 +1297,7 @@ export default function ChatWizard({
                     {reisStijl !== 'fly_drive' && (
                       <div>
                         <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Tolwegen/vignetten</label>
-                        <select value={profiel.tolwegenVoorkeur || 'Snelste route'} onChange={(e) => setProfiel((p: any) => ({ ...p, tolwegenVoorkeur: e.target.value }))} className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]" style={{ fontSize: '12px' }}>
+                        <select value={profiel.tolwegenVoorkeur || 'Snelste route'} onChange={(e) => setProfiel((p: any) => ({ ...p, tolwegenVoorkeur: e.target.value }))} className="chatwizard-select w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]" style={{ fontSize: '12px' }}>
                           <option>Snelste route (tol/vignet mag)</option>
                           <option>Liever tolwegen vermijden waar mogelijk</option>
                         </select>
