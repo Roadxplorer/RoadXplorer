@@ -801,13 +801,13 @@ export default function ChatWizard({
                 {profiel.gezelschap === 'Persoonlijk' && (
                   <div className="bg-[#F4F6F7] p-3.5 rounded-2xl border border-gray-200">
                     <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Voor wie is deze reis?</label>
-                    <input 
-                      type="text" 
-                      value={profiel.voorWie || ''} 
-                      onChange={(e) => setProfiel((p: any) => ({ ...p, voorWie: e.target.value }))} 
-                      placeholder="Bijv. Mijn partner, ouders, collega..." 
-                      className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735] outline-none" 
-                    />
+<input 
+                        type="text" 
+                        value={profiel.voorWie || ''} 
+                        onChange={(e) => setProfiel((p: any) => ({ ...p, voorWie: e.target.value }))} 
+                        placeholder="Bijv. Mijn partner, ouders, collega..." 
+                        className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735] outline-none placeholder:text-xs placeholder:text-gray-400" 
+                      />
                   </div>
                 )}
 
@@ -1018,12 +1018,12 @@ export default function ChatWizard({
                   <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">
                     {reisStijl === 'fly_drive' ? 'Eind van de route' : 'Vertrek vanaf'} <span className="text-rose-500 font-bold">*</span>
                   </label>
-                  <input 
+<input 
                     type="text" 
                     value={profiel.vertrekLocatie} 
                     onChange={(e) => setProfiel((p: any) => ({ ...p, vertrekLocatie: e.target.value }))} 
-                    placeholder={reisStijl === 'fly_drive' ? 'Bijv. Schiphol, Brussel-Zaventem, Düsseldorf (eindpunt rondreis)' : 'Bijv. Utrecht (waar vertrekken jullie?)'} 
-                    className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none" 
+                    placeholder={reisStijl === 'fly_drive' ? 'Bijv. Schiphol, Brussel-Zaventem, D\u00fcsseldorf (eindpunt rondreis)' : 'Bijv. Utrecht (waar vertrekken jullie?)'} 
+                    className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none placeholder:text-xs placeholder:text-gray-400" 
                     required
                   />
                   </div>
@@ -1040,7 +1040,7 @@ export default function ChatWizard({
                               value={profiel.aankomstLocatie} 
                               onChange={(e) => setProfiel((p: any) => ({ ...p, aankomstLocatie: e.target.value }))} 
                               placeholder="Bijv. Vancouver, Calgary, Kaapstad (startpunt rondreis)"
-                              className={`w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none ${profiel.locatiesZelfde ? 'bg-[#F0FDF4] border-[#10B981]/30' : ''}`} 
+                              className={`w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none placeholder:text-xs placeholder:text-gray-400 ${profiel.locatiesZelfde ? 'bg-[#F0FDF4] border-[#10B981]/30' : ''}`} 
                               required
                               disabled={profiel.locatiesZelfde}
                             />
@@ -1135,7 +1135,7 @@ export default function ChatWizard({
                       value={profiel.bestemming} 
                       onChange={(e) => setProfiel((p: any) => ({ ...p, bestemming: e.target.value }))} 
                       placeholder={reisStijl === 'fly_drive' ? 'Bijv. Vancouver, Calgary, Kaapstad...' : 'Bijv. Loire-vallei, Dolomieten, Geirangerfjord...'} 
-                      className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none" 
+                      className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none placeholder:text-xs placeholder:text-gray-400" 
                     />
                     {reisStijl === 'fly_drive' && (
                       <p className="text-[10px] text-[#0B7A7B] font-bold mt-1">
@@ -1311,7 +1311,7 @@ export default function ChatWizard({
                       value={profiel.specifiekeWensen || ''}
                       onChange={(e) => setProfiel((p: any) => ({ ...p, specifiekeWensen: e.target.value }))}
                       placeholder="Bijv. Geirangerfjord, Trollstigen, bergen/hiken met kinderen, favoriete steden, foodspots, zwemmen..."
-                      className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-[#0B2735] outline-none resize-y"
+                      className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-[#0B2735] outline-none resize-y placeholder:text-xs placeholder:text-gray-400"
                     />
                     <p className="text-[10px] text-gray-500 mt-1">Hoe concreter je wensen, hoe meer passende highlights en bezienswaardigheden per dag ReX kan inplannen.</p>
                   </div>

@@ -370,7 +370,7 @@ export default function LoginPage() {
 
             {/* VIEW 1: NORMALE INLOG */}
             {authView === 'login' && (
-              <form onSubmit={handleLogin} className="space-y-4">
+<form onSubmit={handleLogin} className="space-y-4">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-1">E-mailadres</label>
                   <input 
@@ -379,7 +379,7 @@ export default function LoginPage() {
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="naam@voorbeeld.nl" 
                     required
-                    className="w-full p-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-slate-900 text-slate-900" 
+                    className="w-full p-3 rounded-xl border border-gray-200 text-sm placeholder:text-sm placeholder:text-gray-400 focus:outline-none focus:border-slate-900 text-slate-900" 
                   />
                 </div>
                 <div>
@@ -397,23 +397,23 @@ export default function LoginPage() {
                     type="password" 
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••" 
+                    placeholder="\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022" 
                     required
-                    className="w-full p-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-slate-900 text-slate-900" 
+                    className="w-full p-3 rounded-xl border border-gray-200 text-sm placeholder:text-sm placeholder:text-gray-400 focus:outline-none focus:border-slate-900 text-slate-900" 
                   />
                 </div>
 
                 <button 
                   type="submit"
                   disabled={loading}
-                  className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3.5 rounded-xl transition shadow-md disabled:opacity-50"
+                  className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3.5 rounded-xl transition shadow-md disabled:opacity-50 text-sm"
                 >
-                  {loading ? 'Bezig met inloggen...' : 'Inloggen →'}
+                  {loading ? 'Bezig met inloggen...' : 'Inloggen \u2192'}
                 </button>
               </form>
             )}
 
-            {/* VIEW 2: WACHTWOORD VERGETEN (EMAIL OPVRAGEN) */}
+{/* VIEW 2: WACHTWOORD VERGETEN (EMAIL OPVRAGEN) */}
             {authView === 'forgot' && (
               <form onSubmit={handlePasswordReset} className="space-y-4">
                 <div>
@@ -424,16 +424,16 @@ export default function LoginPage() {
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="naam@voorbeeld.nl" 
                     required
-                    className="w-full p-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-slate-900 text-slate-900" 
+                    className="w-full p-3 rounded-xl border border-gray-200 text-sm placeholder:text-sm placeholder:text-gray-400 focus:outline-none focus:border-slate-900 text-slate-900" 
                   />
                 </div>
 
                 <button 
                   type="submit"
                   disabled={loading}
-                  className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3.5 rounded-xl transition shadow-md disabled:opacity-50"
+                  className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3.5 rounded-xl transition shadow-md disabled:opacity-50 text-sm"
                 >
-                  {loading ? 'Bezig met verzenden...' : 'Stuur herstel-link →'}
+                  {loading ? 'Bezig met verzenden...' : 'Stuur herstel-link \u2192'}
                 </button>
 
                 <div className="text-center pt-2">
@@ -448,7 +448,7 @@ export default function LoginPage() {
               </form>
             )}
 
-            {/* VIEW 3: DAADWERKELIJK NIEUW WACHTWOORD INSTELLEN */}
+{/* VIEW 3: DAADWERKELIJK NIEUW WACHTWOORD INSTELLEN */}
             {authView === 'update' && (
               <form onSubmit={handleUpdatePassword} className="space-y-4">
                 <div>
@@ -460,16 +460,16 @@ export default function LoginPage() {
                     placeholder="Minimaal 6 tekens" 
                     required
                     minLength={6}
-                    className="w-full p-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-slate-900 text-slate-900" 
+                    className="w-full p-3 rounded-xl border border-gray-200 text-sm placeholder:text-sm placeholder:text-gray-400 focus:outline-none focus:border-slate-900 text-slate-900" 
                   />
                 </div>
 
                 <button 
                   type="submit"
                   disabled={loading}
-                  className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3.5 rounded-xl transition shadow-md disabled:opacity-50"
+                  className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3.5 rounded-xl transition shadow-md disabled:opacity-50 text-sm"
                 >
-                  {loading ? 'Bezig met opslaan...' : 'Sla nieuw wachtwoord op →'}
+                  {loading ? 'Bezig met opslaan...' : 'Sla nieuw wachtwoord op \u2192'}
                 </button>
               </form>
             )}
