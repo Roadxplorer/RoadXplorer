@@ -4,17 +4,17 @@ import React, { useRef, useEffect, useState } from 'react';
 import { DayPicker } from 'react-day-picker';
 import 'react-day-picker/dist/style.css';
 import { parseISO, format } from 'date-fns';
-import { 
+import {
   Home,
   User,
-  Users, 
-  Calendar, 
-  Compass, 
-  Gauge, 
-  Van, 
-  Sparkles, 
-  Loader2, 
-  Route, 
+  Users,
+  Calendar,
+  Compass,
+  Gauge,
+  Van,
+  Sparkles,
+  Loader2,
+  Route,
   AlertCircle,
   Globe,
   MapPin,
@@ -30,6 +30,18 @@ import {
   Star,
   Lightbulb,
   AlertTriangle,
+  Car,
+  Sun,
+  PawPrint,
+  Truck,
+  Plane,
+  Fuel,
+  Settings,
+  CheckCircle,
+  ExternalLink,
+  Map,
+  Heart,
+  Shield,
 } from 'lucide-react';
 
 interface ChatWizardProps {
@@ -307,11 +319,11 @@ export default function ChatWizard({
     } else if (gezelschap === 'Persoonlijk' && profiel.voorWie) {
       rexReactie = `Wat een mooi gebaar — een roadtrip voor ${profiel.voorWie}! Ik maak er iets speciaals van. Wanneer moet de reis plaatsvinden?`;
     } else {
-      rexReactie = `Mooi! ${totaalPers} personen aan boord${profiel.huisdierenMee ? ' — inclusief huisdier(en) 🐾, ik zoek alleen huisdiervriendelijke overnachtingslocaties en activiteiten' : ''}. Welke data hebben jullie in gedachten?`;
+      rexReactie = `Mooi! ${totaalPers} personen aan boord${profiel.huisdierenMee ? ' — inclusief huisdier(en) <PawPrint className="w-4 h-4 inline" />, ik zoek alleen huisdiervriendelijke overnachtingslocaties en activiteiten' : ''}. Welke data hebben jullie in gedachten?`;
     }
     
     reageerLokaal(
-      `${gezelschap}: ${profiel.aantalPersonen || 2} volw.${profiel.aantalKinderen ? `, ${profiel.aantalKinderen} kind.` : ''}${profiel.huisdierenMee ? ' 🐾' : ''}`,
+      `${gezelschap}: ${profiel.aantalPersonen || 2} volw.${profiel.aantalKinderen ? `, ${profiel.aantalKinderen} kind.` : ''}${profiel.huisdierenMee ? ' <PawPrint className="w-3 h-3 inline" />' : ''}`,
       rexReactie,
       'datums'
     );
@@ -358,7 +370,7 @@ export default function ChatWizard({
     });
 
     const isFly = reisStijl === 'fly_drive';
-    const reisStijlLabel = isFly ? '✈️ Fly & Drive — vliegen en huur ter plekke' : '🚐 Rijvakantie — zelf rijden vanaf huis';
+    const reisStijlLabel = isFly ? '<Plane className="w-4 h-4 inline" /> Fly & Drive — vliegen en huur ter plekke' : '<Truck className="w-4 h-4 inline" /> Rijvakantie — zelf rijden vanaf huis';
     const rexReactie = isFly
       ? 'Fly & Drive gekozen! Jullie vliegen naar de bestemming en huuren daar een voertuig ter plekke. Geen lange heenreis met het voertuig — de rondreis start op locatie.'
       : `Rijvakantie gekozen! Jullie rijden zelf vanaf ${profiel.vertrekLocatie || 'huis'} naar de bestemming met het voertuig.`;
@@ -537,7 +549,7 @@ export default function ChatWizard({
     }
     
     reageerLokaal(
-      `Heenreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag • Budget: ${budget}${sfeer.length ? ` • ${sfeerSamenvatting}` : ''}`,
+      `Heenreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag | Budget: ${budget}${sfeer.length ? ` | ${sfeerSamenvatting}` : ''}`,
       rexReactie,
       'voertuig_keuze'
     );
@@ -906,7 +918,7 @@ export default function ChatWizard({
                     />
                   </div>
                   <span className={`text-xs font-bold ${profiel.huisdierenMee ? 'text-[#0B7A7B]' : 'text-[#0B2735]'}`}>
-                    🐾 Huisdieren gaan gezellig mee
+                    <PawPrint className="w-4 h-4 inline mr-1" /> Huisdieren gaan gezellig mee
                   </span>
                 </label>
 
@@ -1016,7 +1028,7 @@ export default function ChatWizard({
                     }`}
                   >
                     <div className="flex items-center gap-3">
-                      <span className="text-2xl">🚐</span>
+                      <Truck className="text-2xl text-[#0B7A7B]" />
                       <div>
                         <p className="font-extrabold text-sm">Zelf rijden vanaf huis</p>
                         <p className="text-[11px] text-gray-500">Jullie rijden met het voertuig vanaf vertrekpunt naar de bestemming.</p>
@@ -1258,7 +1270,7 @@ export default function ChatWizard({
                 {reisStijl !== 'fly_drive' && (
                   <div className="space-y-3 bg-[#F4F6F7] p-4 rounded-2xl border border-gray-200">
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-gray-700 block">🚗 Max rij-uren per dag <strong>naar de bestemming toe</strong> (heenreis)</label>
+                      <label className="flex items-center gap-2 text-xs font-bold text-gray-700 block"><Car className="w-4 h-4" /> Max rij-uren per dag <strong>naar de bestemming toe</strong> (heenreis)</label>
                       <input 
                         type="range" 
                         min={4} 
@@ -1271,7 +1283,7 @@ export default function ChatWizard({
                     </div>
 
                     <div className="space-y-1 pt-2 border-t border-gray-200">
-                      <label className="text-xs font-bold text-gray-700 block">⛺ Max rij-uren per dag <strong>eenmaal op bestemming</strong></label>
+                      <label className="flex items-center gap-2 text-xs font-bold text-gray-700 block"><Home className="w-4 h-4" /> Max rij-uren per dag <strong>eenmaal op bestemming</strong></label>
                       <input 
                         type="range" 
                         min={1} 
@@ -1446,7 +1458,7 @@ export default function ChatWizard({
                     {/* Max afstand slider - direct na kiezen voertuig type */}
                     {(profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan') && (
                       <div className="space-y-3 bg-[#F4F6F7] p-4 rounded-2xl border border-gray-200 mb-3">
-                        <label className="text-xs font-bold text-gray-700 block">📍 Max afstand tussen vertrek locatie en camperverhuur locatie</label>
+                        <label className="flex items-center gap-2 text-xs font-bold text-gray-700 block"><MapPin className="w-4 h-4" /> Max afstand tussen vertrek locatie en camperverhuur locatie</label>
                         <input 
                           type="range" 
                           min={0} 
@@ -1483,7 +1495,7 @@ export default function ChatWizard({
                         <p className="text-[11px] text-gray-500">Berekend op basis van jullie gezelschap, reisstijl en route-eisen.</p>
                       </div>
                       <span className="text-[11px] bg-teal-50 text-[#0B7A7B] font-bold px-3 py-1 rounded-full border border-teal-200 shrink-0">
-                        👥 Gezelschap: {totaalReizigers} pers.
+                        <Users className="w-4 h-4 inline mr-1" /> Gezelschap: {totaalReizigers} pers.
                       </span>
                     </div>
 
@@ -1527,7 +1539,7 @@ export default function ChatWizard({
                                   </div>
 
                                   <p className="text-[11px] text-gray-500 mt-0.5">
-                                    €{v.prijs}/dag • {v.personen} slaapplekken • Lengte: {v.lengte}m {v.offgrid ? '• ☀️ Zonnepaneel' : ''}
+                                    €{v.prijs}/dag | {v.personen} slaapplekken | Lengte: {v.lengte}m {v.offgrid ? '| <Sun className="w-3 h-3 inline" /> Zonnepaneel' : ''}
                                   </p>
                                   {v.locatie && (
                                     <p className="text-[10px] text-gray-400 mt-0.5 flex items-center gap-1">
@@ -1847,9 +1859,9 @@ export default function ChatWizard({
                 </div>
                 <div>
                   <span className="text-[9px] font-bold text-gray-400 uppercase block">Gezelschap</span>
-                  <span className="font-extrabold text-[#0B2735] text-xs">
-                    {profiel.gezelschap || 'Stel'} ({profiel.aantalPersonen || 2} volw. {profiel.aantalKinderen ? `+ ${profiel.aantalKinderen} kind.` : ''}) {profiel.huisdierenMee ? '🐾' : ''}
-                    {profiel.gezelschap === 'Persoonlijk' && profiel.voorWie ? ` • Voor: ${profiel.voorWie}` : ''}
+                  <span className="font-extrabold text-[#0B2735] text-xs font-sans">
+                    {profiel.gezelschap || 'Stel'} ({profiel.aantalPersonen || 2} volw. {profiel.aantalKinderen ? `+ ${profiel.aantalKinderen} kind.` : ''}) {profiel.huisdierenMee ? <PawPrint className="w-3 h-3 inline" /> : ''}
+                    {profiel.gezelschap === 'Persoonlijk' && profiel.voorWie ? ` | Voor: ${profiel.voorWie}` : ''}
                   </span>
                 </div>
               </div>
@@ -1904,7 +1916,7 @@ export default function ChatWizard({
               <button onClick={() => { setReturnToStap('overzicht_afronding'); setStap('voertuig_keuze'); }} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0 group-hover:text-[#0B4455] transition">Wijzig</button>
             </div>
 
-            {/* 5. Reistempo & Budget */}
+{/* 5. Reistempo & Budget */}
             <div className="bg-[#F8FAFB] p-3.5 rounded-2xl flex items-center justify-between border border-gray-200/60 group">
               <div className="flex items-center gap-3">
                 <div className="w-7 h-7 rounded-xl bg-[#0B7A7B]/10 flex items-center justify-center">
@@ -1913,14 +1925,14 @@ export default function ChatWizard({
                 <div className="min-w-0">
                   <span className="text-[9px] font-bold text-gray-400 uppercase block">Reistempo & Budget</span>
                   <div className="space-y-0.5">
-                    <span className="font-extrabold text-[#0B2735] text-xs">
-                      {reisStijl === 'fly_drive' ? `Vliegtuig • ${profiel.budgetNiveau || 'Comfort'}` : `Heen: max ${profiel.maxRijUrenHeenreis || 6}u • Lokaal: max ${profiel.maxRijUrenOpBestemming || 2}u • ${profiel.budgetNiveau || 'Comfort'}`}
-                    </span>
+                    <div className="font-extrabold text-[#0B2735] text-xs font-sans">
+                      {reisStijl === 'fly_drive' ? `Vliegtuig | ${profiel.budgetNiveau || 'Comfort'}` : `Heen: max ${profiel.maxRijUrenHeenreis || 6}u | Lokaal: max ${profiel.maxRijUrenOpBestemming || 2}u | ${profiel.budgetNiveau || 'Comfort'}`}
+                    </div>
                     {profiel.reisritme && (
-                      <span className="text-[10px] font-medium text-gray-500">${profiel.reisritme}</span>
+                      <div className="text-[10px] font-medium text-gray-500 font-sans">{profiel.reisritme}</div>
                     )}
                     {(profiel.sfeer && profiel.sfeer.length > 0) && (
-                      <span className="text-[10px] font-medium text-gray-500">${profiel.sfeer.join(', ')}</span>
+                      <div className="text-[10px] font-medium text-gray-500 font-sans">{profiel.sfeer.join(', ')}</div>
                     )}
                   </div>
                 </div>

@@ -71,6 +71,7 @@ interface ReisProfiel {
   campingVoorkeur?: string;
   tolwegenVoorkeur?: string;
   specifiekeInteresses?: string[];
+  maxAfstandVerhuurder?: number;
 }
 
 export default function ReisplannerPage() {
@@ -151,6 +152,7 @@ export default function ReisplannerPage() {
     campingVoorkeur: undefined,
     tolwegenVoorkeur: undefined,
     specifiekeInteresses: undefined,
+    maxAfstandVerhuurder: 0,
   };
 
   const [profiel, setProfiel] = useState<ReisProfiel>(DEFAULT_PROFIEL);
@@ -376,7 +378,7 @@ export default function ReisplannerPage() {
     };
 
     fetchMatchScores();
-  }, [dbVoertuigen, profiel.voertuigType, profiel.aantalPersonen, profiel.aantalKinderen, profiel.sfeer, profiel.budgetNiveau, profiel.multiCountryLijst, profiel.bestemming, profiel.gekozenRouteOptie, profiel.lengteMeter, profiel.hoogteMeter, voertuigReloadTrigger]);
+  }, [dbVoertuigen, profiel.voertuigType, profiel.aantalPersonen, profiel.aantalKinderen, profiel.sfeer, profiel.budgetNiveau, profiel.multiCountryLijst, profiel.bestemming, profiel.gekozenRouteOptie, profiel.lengteMeter, profiel.hoogteMeter, profiel.maxAfstandVerhuurder, voertuigReloadTrigger]);
 
   // Listen for maxAfstand change to reload vehicle listing
   useEffect(() => {
