@@ -51,7 +51,7 @@ interface ReisProfiel {
   sfeer: string[];
   maxRijUrenHeenreis: number;
   maxRijUrenOpBestemming: number;
-  budgetNiveau: 'Budget' | 'Comfort' | 'Luxe';
+  budgetNiveau: 'Budget' | 'Comfort' | 'Luxe' | '';
   voertuigType: VoertuigKeuzeType | '';
   gekozenHuurVoertuig?: any;
   autoMerkModel: string;
@@ -131,7 +131,7 @@ export default function ReisplannerPage() {
     sfeer: [],
     maxRijUrenHeenreis: 6,
     maxRijUrenOpBestemming: 2,
-    budgetNiveau: 'Comfort',
+    budgetNiveau: '',
     voertuigType: '',
     autoMerkModel: '',
     maxTrekgewichtKg: 1500,

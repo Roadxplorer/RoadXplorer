@@ -483,9 +483,15 @@ export default function ChatWizard({
   const handleBevestigTempoBudget = () => {
     const sfeerArr = Array.isArray(profiel.sfeer) && profiel.sfeer.length ? profiel.sfeer : [];
     if (sfeerArr.length === 0) {
+      showToast('Kies eerst de sfeer van jullie reis.');
       return;
     }
     if (!profiel.reisritme) {
+      showToast('Kies het reistempo.');
+      return;
+    }
+    if (!profiel.budgetNiveau) {
+      showToast('Kies het dagbudget voor campings & uitgaven.');
       return;
     }
     const rijHeen = profiel.maxRijUrenHeenreis || 6;
