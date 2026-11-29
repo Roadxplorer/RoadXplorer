@@ -840,13 +840,17 @@ export default function ChatWizard({
                 )}
 
                 <label className="flex items-center space-x-3 bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 cursor-pointer">
-                  <input 
-                    type="checkbox" 
-                    checked={profiel.huisdierenMee} 
-                    onChange={(e) => setProfiel((p: any) => ({ ...p, huisdierenMee: e.target.checked }))} 
-                    className="w-4 h-4 accent-[#0B7A7B]" 
-                  />
-                  <span className="text-xs font-bold text-[#0B2735]">🐾 Huisdieren gaan gezellig mee</span>
+                  <div className="relative flex items-center justify-center">
+                    <input 
+                      type="checkbox" 
+                      checked={profiel.huisdierenMee} 
+                      onChange={(e) => setProfiel((p: any) => ({ ...p, huisdierenMee: e.target.checked }))} 
+                      className="w-5 h-5 appearance-none rounded-lg border-2 border-gray-300 bg-white checked:bg-[#0B7A7B] checked:border-[#0B7A7B] checked:after:content-['✓'] checked:after:absolute checked:after:text-white checked:after:text-xs checked:after:font-bold checked:after:top-[-1px] checked:after:left-[4px] cursor-pointer transition-all"
+                    />
+                  </div>
+                  <span className={`text-xs font-bold ${profiel.huisdierenMee ? 'text-[#0B7A7B]' : 'text-[#0B2735]'}`}>
+                    🐾 Huisdieren gaan gezellig mee
+                  </span>
                 </label>
 
                 <button 
@@ -1246,6 +1250,28 @@ export default function ChatWizard({
                     ))}
                   </div>
                 </div>
+
+                {/* Max afstand tot verhuurder (alleen bij zelf rijden + huur camper/caravan) */}
+                {(reisStijl === 'rijvakantie' && (profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan')) && (
+                  <div className="space-y-3 bg-[#F4F6F7] p-4 rounded-2xl border border-gray-200 mt-3">
+                    <label className="text-xs font-bold text-gray-700 block">📍 Max afstand tussen vertrek en verhuurder</label>
+                    <input 
+                      type="range" 
+                      min={0} 
+                      max={300} 
+                      step={25} 
+                      value={profiel.maxAfstandVerhuurder || 100} 
+                      onChange={(e) => setProfiel((p: any) => ({ ...p, maxAfstandVerhuurder: Number(e.target.value) }))} 
+                      className="w-full h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#0B7A7B] [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[#0B7A7B]" 
+                      style={{ fontSize: '12px' }}
+                    />
+                    <p className="text-xs font-extrabold text-[#0B7A7B] flex justify-between">
+                      <span>Max {profiel.maxAfstandVerhuurder || 100} km van vertrek tot camper ophalen</span>
+                      <span>{profiel.maxAfstandVerhuurder === 0 ? 'Elke afstand' : ''}</span>
+                    </p>
+                    <p className="text-[10px] text-gray-500">AI match score rekent hiermee: dichtbij verhuurder = hogere score, ver = lagere score</p>
+                  </div>
+                )}
 
                 {/* Extra voorkeuren voor rijkere AI-output */}
                 <div className="space-y-3 bg-[#F8FAFB] p-4 rounded-2xl border border-gray-200">

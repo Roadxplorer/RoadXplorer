@@ -543,6 +543,8 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       const voertuigLengte = matchProfiel?.gekozenHuurVoertuig?.lengte || matchProfiel?.lengteMeter || 6.0;
       const voertuigHoogte = matchProfiel?.hoogteMeter || 2.8;
       const isCaravan = matchProfiel?.voertuigType?.includes('caravan');
+      const maxAfstandVerhuurder = matchProfiel?.maxAfstandVerhuurder || 100;
+      const vertrekLocatie = matchProfiel?.vertrekLocatie || '';
 
       const voertuigData = voertuigen.map((v: any) => ({
         id: v.id,
@@ -570,6 +572,8 @@ REISPROFIEL:
 - Lengte eigen/gekozen voertuig: ${voertuigLengte}m
 - Hoogte: ${voertuigHoogte}m
 - Is caravan: ${isCaravan ? 'Ja' : 'Nee'}
+- Max afstand verhuurder: ${maxAfstandVerhuurder} km ${maxAfstandVerhuurder === 0 ? '(geen limiet)' : ''}
+- Vertrek locatie: ${vertrekLocatie || 'Onbekend'}
 
 VOERTUIGEN OM TE EVALUEREN:
 ${JSON.stringify(voertuigData, null, 2)}
@@ -617,10 +621,20 @@ BEREKENINGSREGELS VOOR MATCH SCORE (0-100):
    - Kindvriendelijk + voldoende slaapplaatsen + veiligheid: +5 punten
 
 7. **Hoogtebeperkingen** (bergpassen, tunnels, natuurroutes):
-   - > 3.0m: -10 punten bij natuur/bergroutes
-   - ≤ 2.8m: +3 punten
+    - > 3.0m: -10 punten bij natuur/bergroutes
+    - ≤ 2.8m: +3 punten
 
-SCORE GRENZEN: Minimaal 35, Maximaal 99.
+  8. **Max afstand tot verhuurder** (alleen relevant bij zelf rijden + huur voertuig):
+    - Gebruiker instelt max km (${maxAfstandVerhuurder} km): voertuigen binnen deze radius scoren hoger
+    - 0 km = geen beperking (alle afstanden toegestaan)
+    - ≤ 50 km: +15 punten (ideaal: dichtbij ophalen, minder rijstress)
+    - 51-100 km: +8 punten (goed bereikbaar)
+    - 101-200 km: 0 punten (acceptabel, meer rijtijd)
+    - 201-300 km: -10 punten (ver, extra overnachtingskosten/rijstress)
+    - > 300 km: -20 punten (zeer ver, slecht match voor zelf rijden)
+    - Als afstand onbekend: 0 punten (neutraal)
+
+  SCORE GRENZEN: Minimaal 35, Maximaal 99.
 
 BELANGRIJK VOOR REDENERING (alleRedenen moet DETAILLIERKT zijn):
 - Voor ELKE voertuig geef je 5-8 concrete redenen (positief EN negatief) met punten
@@ -632,6 +646,7 @@ BELANGRIJK VOOR REDENERING (alleRedenen moet DETAILLIERKT zijn):
 - Off-grid: "Zonnepaneel = vrijheid voor wilde campings, zonder = gebonden aan 230V (+12 vs -8)"
 - Hoogte: "2.9m passeert alle tunnels, 3.2m niet = +3 vs -10"
 - Luxe/Comfort level: "Premium uitvoering matcht Comfort-budget, basis model niet"
+- Afstand verhuurder: "35km van vertrek = ideaal dichtbij (+15), 250km = ver (-10)"
 - Als alles perfect matcht: waarom nog geen 100%? (bijv. "lige afwijking in lengte", "geen premium keuken")
 
 VOORBEELD GOEDE REDENERING:
@@ -641,6 +656,7 @@ VOORBEELD GOEDE REDENERING:
   "✓ Lengte: 6.0m past perfect in stedelijke parkeerplaatsen en campings (+10)",
   "✓ Off-grid: Zonnepaneel aanwezig = vrijheid voor natuurcampings zonder 230V (+12)",
   "✓ Hoogte: 2.8m = geen problemen op bergpassen of tunnels (+3)",
+  "✓ Afstand: 40km van vertrek Utrecht = ideaal dichtbij verhuurder (+15)",
   "⚠ Type: Standaard uitvoering, geen premium keuken/lnbouw = -2 vs luxe verwachting",
   "⚠ Geweld: 3200kg najaar belasting = iets zwaarder dan ideaal voor alpine passes (-1)"
 ]
