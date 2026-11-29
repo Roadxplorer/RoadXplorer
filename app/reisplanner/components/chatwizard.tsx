@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useRef, useEffect, useState } from 'react';
 import { DayPicker } from 'react-day-picker';
@@ -1420,8 +1420,8 @@ export default function ChatWizard({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {[
-                    { id: 'huur_camper', titel: 'Camper', sub: 'Luxe huurcampers met volledige uitrusting' },
-                    { id: 'huur_caravan', titel: 'Caravan', sub: 'Comfortabele huurcaravans voor onderweg' },
+                    { id: 'huur_camper', titel: 'Camper huren via RoadXplorer', sub: 'Luxe huurcampers met volledige uitrusting' },
+                    { id: 'huur_caravan', titel: 'Caravan huren via RoadXplorer', sub: 'Comfortabele huurcaravans voor onderweg' },
                     { id: 'eigen_camper', titel: 'Eigen camper', sub: 'Reizen met je eigen vertrouwde camper' },
                     { id: 'eigen_caravan', titel: 'Eigen caravan', sub: 'Op pad met je eigen caravan achter de auto' },
                     { id: 'fly_drive', titel: 'Vlieg &amp; Huur ter plekke', sub: 'Vlieg naar bestemming en huur een camper ter plekke' },
@@ -1469,12 +1469,18 @@ export default function ChatWizard({
                             e.preventDefault();
                             e.stopPropagation();
                             const newValue = Number(e.target.value);
+                            console.log('[chatwizard] Slider onChange:', newValue);
                             setProfiel((p: any) => ({ ...p, maxAfstandVerhuurder: newValue }));
                             // Trigger herladen van voertuigen listing
                             if (typeof window !== 'undefined') {
                               window.dispatchEvent(new CustomEvent('herlaadVoertuigen', { detail: { maxAfstand: newValue } }));
                             }
                           }} 
+                          onInput={(e: React.FormEvent<HTMLInputElement>) => {
+                            const newValue = Number(e.currentTarget.value);
+                            console.log('[chatwizard] Slider onInput:', newValue);
+                            setProfiel((p: any) => ({ ...p, maxAfstandVerhuurder: newValue }));
+                          }}
                           onMouseDown={(e) => {
                             e.preventDefault();
                           }}
@@ -1491,7 +1497,7 @@ export default function ChatWizard({
 
                     <div className="flex items-center justify-between">
                       <div>
-                        <h3 className="font-extrabold text-base text-[#0B2735]">Beschikbare voertuigen &amp; AI Match-Score</h3>
+                        <h3 className="font-extrabold text-base text-[#0B2735]">Beschikbare voertuigen & voertuig Match-Score van ReX</h3>
                         <p className="text-[11px] text-gray-500">Berekend op basis van jullie gezelschap, reisstijl en route-eisen.</p>
                       </div>
                       <span className="text-[11px] bg-teal-50 text-[#0B7A7B] font-bold px-3 py-1 rounded-full border border-teal-200 shrink-0">
@@ -2025,3 +2031,5 @@ export default function ChatWizard({
     </div>
   );
 }
+
+
