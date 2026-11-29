@@ -262,6 +262,14 @@ export default function ChatWizard({
   };
 
   const handleBevestigGezelschap = () => {
+    if (!profiel.gezelschap) {
+      alert('Kies eerst met wie je op avontuur gaat.');
+      return;
+    }
+    if ((profiel.gezelschap !== 'Solo' && profiel.gezelschap !== 'Stel') && (!profiel.aantalPersonen || profiel.aantalPersonen < 1)) {
+      alert('Voer het aantal volwassenen in.');
+      return;
+    }
     const totaalPers = (profiel.aantalPersonen || 2) + (profiel.aantalKinderen || 0);
     const gezelschap = profiel.gezelschap || 'Stel';
     
@@ -285,7 +293,16 @@ export default function ChatWizard({
   };
 
   const handleBevestigDatums = () => {
-    if (profiel.startDatum && profiel.eindDatum && profiel.eindDatum < profiel.startDatum) {
+    if (!profiel.startDatum || !profiel.eindDatum) {
+      alert('Selecteer eerst een begin- en einddatum voor je reis.');
+      return;
+    }
+    if (profiel.eindDatum < profiel.startDatum) {
+      alert('Einddatum moet na begindatum liggen.');
+      return;
+    }
+    if ((profiel.totaalNachten || 0) === 0) {
+      alert('Kies een reisperiode van minimaal 1 nacht.');
       return;
     }
     const nachten = profiel.totaalNachten || 0;
@@ -823,6 +840,7 @@ export default function ChatWizard({
                         value={profiel.aantalPersonen || 2} 
                         onChange={(e) => setProfiel((p: any) => ({ ...p, aantalPersonen: Number(e.target.value) || 1 }))} 
                         className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735] outline-none" 
+                        style={{ fontSize: '12px' }}
                       />
                     </div>
                     <div className="bg-[#F4F6F7] p-3.5 rounded-2xl border border-gray-200">
@@ -834,6 +852,7 @@ export default function ChatWizard({
                         value={profiel.aantalKinderen || 0} 
                         onChange={(e) => setProfiel((p: any) => ({ ...p, aantalKinderen: Number(e.target.value) || 0 }))} 
                         className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735] outline-none" 
+                        style={{ fontSize: '12px' }}
                       />
                     </div>
                   </div>
