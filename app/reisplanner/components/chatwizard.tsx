@@ -533,7 +533,7 @@ export default function ChatWizard({
     if (reisStijl === 'fly_drive') {
       rexReactie += `. Kies nu het type voertuig dat jullie ter plekke willen huren:`;
     } else {
-      rexReactie += `. Nu koppel ik het beste voertuig aan jullie profiel — inclusief een realtime AI match-score!`;
+      rexReactie += `. Met welk voertuig wil je graag reizen?`;
     }
     
     reageerLokaal(
