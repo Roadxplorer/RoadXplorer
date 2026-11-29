@@ -90,6 +90,7 @@ export default function ReisplannerPage() {
   const [rexTypt, setRexTypt] = useState(false);
   const [dbVoertuigen, setDbVoertuigen] = useState<any[]>([]);
   const [voertuigenLaden, setVoertuigenLaden] = useState(true);
+  const [voertuigReloadTrigger, setVoertuigReloadTrigger] = useState(0);
 
   const [actieveDagDetail, setActieveDagDetail] = useState<any | null>(null);
   const [premiumLimitReached, setPremiumLimitReached] = useState(false);
@@ -375,7 +376,19 @@ export default function ReisplannerPage() {
     };
 
     fetchMatchScores();
-  }, [dbVoertuigen, profiel.voertuigType, profiel.aantalPersonen, profiel.aantalKinderen, profiel.sfeer, profiel.budgetNiveau, profiel.multiCountryLijst, profiel.bestemming, profiel.gekozenRouteOptie, profiel.gekozenHuurVoertuig, profiel.lengteMeter, profiel.hoogteMeter]);
+  }, [dbVoertuigen, profiel.voertuigType, profiel.aantalPersonen, profiel.aantalKinderen, profiel.sfeer, profiel.budgetNiveau, profiel.multiCountryLijst, profiel.bestemming, profiel.gekozenRouteOptie, profiel.gekozenHuurVoertuig, profiel.lengteMeter, profiel.hoogteMeter, voertuigReloadTrigger]);
+
+  // Listen for maxAfstand change to reload vehicle listing
+  useEffect(() => {
+    const handleHerlaad = () => {
+      setVoertuigReloadTrigger(prev => prev + 1);
+    };
+    
+    if (typeof window !== 'undefined') {
+      window.addEventListener('herlaadVoertuigen', handleHerlaad);
+      return () => window.removeEventListener('herlaadVoertuigen', handleHerlaad);
+    }
+  }, []);
 
   const genereerVolledigeDagPlanning = async (): Promise<void> => {
     // Blijf plannen genereren tot er echte AI-output is. We vallen nooit terug op

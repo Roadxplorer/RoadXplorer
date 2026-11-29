@@ -1288,7 +1288,7 @@ export default function ChatWizard({
 {/* Extra voorkeuren voor rijkere AI-output */}
                 <div className="space-y-3 bg-[#F8FAFB] p-4 rounded-2xl border border-gray-200">
                   <p className="text-xs font-extrabold text-[#0B2735]">Deze voorkeuren maken jullie route persoonlijker</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-3">
                     <div>
                       <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Reisritme</label>
                       <select value={profiel.reisritme || 'Evenwichtig tempo'} onChange={(e) => setProfiel((p: any) => ({ ...p, reisritme: e.target.value }))} className="chatwizard-select w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]" style={{ fontSize: '12px' }}>
@@ -1301,7 +1301,7 @@ export default function ChatWizard({
                     {reisStijl !== 'fly_drive' && (
                       <div>
                         <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Camping overnachtingen</label>
-                        <div className="flex gap-3">
+                        <div className="flex gap-3 mb-2">
                           {['Ja', 'Nee'].map((opt) => (
                             <button
                               key={opt}
@@ -1313,19 +1313,19 @@ export default function ChatWizard({
                             </button>
                           ))}
                         </div>
-                      </div>
-                    )}
-                    {/* Campingvoorkeur - alleen tonen als camping overnachtingen = Ja */}
-                    {reisStijl !== 'fly_drive' && profiel.campingOvernachtingen && (
-                      <div>
-                        <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Campingvoorkeur</label>
-                        <select value={profiel.campingVoorkeur || 'Kwaliteitscampings met goede faciliteiten'} onChange={(e) => setProfiel((p: any) => ({ ...p, campingVoorkeur: e.target.value }))} className="chatwizard-select w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]" style={{ fontSize: '12px' }}>
-                          <option>Kleine Natuurcampings</option>
-                          <option>Familiecampings</option>
-                          <option>Luxe campings</option>
-                          <option>Camperplaatsen</option>
-                          <option>Mix van campings & Camperplaatsen</option>
-                        </select>
+                        {/* Campingvoorkeur - alleen tonen als camping overnachtingen = Ja */}
+                        {profiel.campingOvernachtingen && (
+                          <div>
+                            <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Campingvoorkeur</label>
+                            <select value={profiel.campingVoorkeur || 'Kwaliteitscampings met goede faciliteiten'} onChange={(e) => setProfiel((p: any) => ({ ...p, campingVoorkeur: e.target.value }))} className="chatwizard-select w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]" style={{ fontSize: '12px' }}>
+                              <option>Kleine Natuurcampings</option>
+                              <option>Familiecampings</option>
+                              <option>Luxe campings</option>
+                              <option>Camperplaatsen</option>
+                              <option>Mix van campings & Camperplaatsen</option>
+                            </select>
+                          </div>
+                        )}
                       </div>
                     )}
                     {reisStijl !== 'fly_drive' && (
@@ -1423,19 +1423,26 @@ export default function ChatWizard({
                     {/* Max afstand slider - direct na kiezen voertuig type */}
                     {(profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan') && (
                       <div className="space-y-3 bg-[#F4F6F7] p-4 rounded-2xl border border-gray-200 mb-3">
-                        <label className="text-xs font-bold text-gray-700 block">📍 Max afstand tussen vertrek en verhuurder</label>
+                        <label className="text-xs font-bold text-gray-700 block">📍 Max afstand tussen vertrek locatie en camperverhuur locatie</label>
                         <input 
                           type="range" 
                           min={0} 
                           max={300} 
                           step={25} 
                           value={profiel.maxAfstandVerhuurder || 100} 
-                          onChange={(e) => setProfiel((p: any) => ({ ...p, maxAfstandVerhuurder: Number(e.target.value) }))} 
+                          onChange={(e) => {
+                            const newValue = Number(e.target.value);
+                            setProfiel((p: any) => ({ ...p, maxAfstandVerhuurder: newValue }));
+                            // Trigger herladen van voertuigen listing
+                            if (typeof window !== 'undefined') {
+                              window.dispatchEvent(new CustomEvent('herlaadVoertuigen', { detail: { maxAfstand: newValue } }));
+                            }
+                          }} 
                           className="w-full h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#0B7A7B] [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[#0B7A7B]" 
                           style={{ fontSize: '12px' }}
                         />
                         <p className="text-xs font-extrabold text-[#0B7A7B] flex justify-between">
-                          <span>Max {profiel.maxAfstandVerhuurder || 100} km van vertrek tot camper ophalen</span>
+                          <span>Max {profiel.maxAfstandVerhuurder || 100} km van vertrek locatie tot camper ophalen</span>
                           <span>{profiel.maxAfstandVerhuurder === 0 ? 'Elke afstand' : ''}</span>
                         </p>
                         <p className="text-[10px] text-gray-500">Voertuigen buiten deze afstand worden niet getoond. AI match score rekent hiermee.</p>
@@ -1494,6 +1501,11 @@ export default function ChatWizard({
                                   <p className="text-[11px] text-gray-500 mt-0.5">
                                     €{v.prijs}/dag • {v.personen} slaapplekken • Lengte: {v.lengte}m {v.offgrid ? '• ☀️ Zonnepaneel' : ''}
                                   </p>
+                                  {v.locatie && (
+                                    <p className="text-[10px] text-gray-400 mt-0.5 flex items-center gap-1">
+                                      <MapPin className="w-3 h-3 shrink-0" /> {v.locatie}
+                                    </p>
+                                  )}
 
                                   {/* AI Match toelichting */}
                                   {v.aiReden && (
