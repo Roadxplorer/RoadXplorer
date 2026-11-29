@@ -564,7 +564,7 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       let gefilterdeVoertuigen = voertuigen;
       if (maxAfstandVerhuurder > 0 && vertrekLat && vertrekLng) {
         gefilterdeVoertuigen = voertuigen.filter((v: any) => {
-          if (!v.lat || !v.lng) return true; // Keep if no coords
+          if (!v.lat || !v.lng) return false; // Exclude if no coords when distance filtering is active
           const distance = calculateDistance(vertrekLat, vertrekLng, v.lat, v.lng);
           return distance <= maxAfstandVerhuurder;
         });

@@ -175,6 +175,21 @@ export default function ChatWizard({
     }, 4000);
   };
 
+  // Geocode locatie naar lat/lng via OpenStreetMap Nominatim (gratis, geen API key nodig)
+  const geocodeLocatie = async (locatie: string): Promise<{ lat: number; lng: number } | null> => {
+    if (!locatie || locatie.trim().length === 0) return null;
+    try {
+      const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(locatie)}&limit=1&countrycodes=nl,be,de,fr,at,ch,it,es,pt,dk,no,se,fi,pl,cz,at,hr,si,sk,hu,ro,bg,gr,ee,lv,lt,ie,gb`);
+      const data = await response.json();
+      if (data && data.length > 0) {
+        return { lat: Number(data[0].lat), lng: Number(data[0].lon) };
+      }
+    } catch (e) {
+      console.warn('Geocoding failed:', e);
+    }
+    return null;
+  };
+
   // Swipe gesture handler for step navigation
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
@@ -389,7 +404,7 @@ export default function ChatWizard({
     });
   };
 
-  const handleBevestigBestemming = () => {
+  const handleBevestigBestemming = async () => {
     if (reisStijl === 'fly_drive') {
       if (!profiel.vertrekLocatie || profiel.vertrekLocatie.trim().length === 0) {
         return;
@@ -402,6 +417,13 @@ export default function ChatWizard({
         return;
       }
     }
+    
+    // Geocode vertrekLocatie naar lat/lng voor afstand filtering
+    const vertrekCoords = await geocodeLocatie(profiel.vertrekLocatie);
+    if (vertrekCoords) {
+      setProfiel((prev: any) => ({ ...prev, vertrekLat: vertrekCoords.lat, vertrekLng: vertrekCoords.lng }));
+    }
+    
     const gekozenBestemming = profiel.multiCountryLijst?.length > 0 ? profiel.multiCountryLijst.join(', ') : (profiel.bestemming || 'Noorwegen');
     const isMulti = (profiel.multiCountryLijst?.length > 1) || gekozenBestemming.includes(',');
 
