@@ -5,7 +5,6 @@ import { DayPicker } from 'react-day-picker';
 import 'react-day-picker/dist/style.css';
 import { parseISO, format } from 'date-fns';
 import { nl } from 'date-fns/locale';
-import ReisProfielReveal from './reisprofiel-reveal';
 import {
   Home,
   User,
@@ -286,7 +285,6 @@ export default function ChatWizard({
   const [activeTab, setActiveTab] = useState('populair');
   const [showAllCountries, setShowAllCountries] = useState(false);
   const [countryImages, setCountryImages] = useState<Record<string, string>>({});
-  const [showReveal, setShowReveal] = useState(false);
 
   const filteredDestinations = React.useMemo(() => {
     let lijst = WORLD_DESTINATIONS;
@@ -821,7 +819,6 @@ export default function ChatWizard({
   };
 
   const handleStartGeneratie = async () => {
-    setShowReveal(true);
     setIsPlanningGenereren(true);
     try {
       await genereerVolledigeDagPlanning();
@@ -2075,7 +2072,7 @@ export default function ChatWizard({
                 </div>
                 <div>
                   <span className="text-[9px] font-bold text-gray-400 uppercase block">Gezelschap</span>
-                  <span className="font-extrabold text-[#0B2735] text-xs font-sans">
+                  <span key={`${profiel.gezelschap}-${profiel.aantalPersonen}-${profiel.aantalKinderen}`} className="font-extrabold text-[#0B2735] text-xs font-sans animate-fade-in">
                     {profiel.gezelschap || 'Stel'} ({profiel.aantalPersonen || 2} volw. {profiel.aantalKinderen ? `+ ${profiel.aantalKinderen} kind.` : ''}) {profiel.huisdierenMee ? <PawPrint className="w-3 h-3 inline" /> : ''}
                     {profiel.gezelschap === 'Persoonlijk' && profiel.voorWie ? ` | Voor: ${profiel.voorWie}` : ''}
                   </span>
@@ -2092,7 +2089,7 @@ export default function ChatWizard({
                 </div>
                 <div>
                   <span className="text-[9px] font-bold text-gray-400 uppercase block">Reisperiode</span>
-                  <span className="font-extrabold text-[#0B2735] text-xs font-sans">
+                  <span key={profiel.startDatum || 'leeg'} className="font-extrabold text-[#0B2735] text-xs font-sans animate-fade-in">
                     {profiel.totaalNachten > 0 ? `${profiel.startDatum} t/m ${profiel.eindDatum} (${profiel.totaalNachten} nachten)` : 'Nog niet geselecteerd'}
                   </span>
                 </div>
@@ -2108,7 +2105,7 @@ export default function ChatWizard({
                 </div>
                 <div>
                   <span className="text-[9px] font-bold text-gray-400 uppercase block">Bestemming &amp; Landen</span>
-                  <span className="font-extrabold text-[#0B2735] text-xs font-sans">
+                  <span key={`${displayVertrek}-${displayBestemming}`} className="font-extrabold text-[#0B2735] text-xs font-sans animate-fade-in">
                     {displayVertrek || 'Aankomst'} &rarr; {displayBestemming || 'Bestemming'}
                   </span>
                 </div>
@@ -2124,7 +2121,7 @@ export default function ChatWizard({
                 </div>
                 <div>
                   <span className="text-[9px] font-bold text-gray-400 uppercase block">Vervoermiddel</span>
-                  <span className="font-extrabold text-[#0B2735] text-xs font-sans">
+                  <span key={profiel.gekozenHuurVoertuig?.title || profiel.voertuigType || 'leeg'} className="font-extrabold text-[#0B2735] text-xs font-sans animate-fade-in">
                     {profiel.gekozenHuurVoertuig?.title || profiel.voertuigType || 'Nog te kiezen'}
                   </span>
                 </div>
@@ -2145,11 +2142,11 @@ export default function ChatWizard({
                       <div className="font-extrabold text-[#0B2735] text-xs font-sans">Nog te kiezen</div>
                     ) : (
                       <>
-                        <div className="font-extrabold text-[#0B2735] text-xs font-sans">
+                        <div key={`${profiel.maxRijUrenHeenreis}-${profiel.maxRijUrenOpBestemming}-${profiel.budgetNiveau}`} className="font-extrabold text-[#0B2735] text-xs font-sans animate-fade-in">
                           {reisStijl === 'fly_drive' ? `Vliegtuig | ${profiel.budgetNiveau}` : `Heen: max ${profiel.maxRijUrenHeenreis}u | Lokaal: max ${profiel.maxRijUrenOpBestemming}u | ${profiel.budgetNiveau}`}
                         </div>
                         {profiel.reisritme && (
-                          <div className="text-[10px] font-medium text-gray-500 font-sans">{profiel.reisritme}</div>
+                          <div key={profiel.reisritme} className="text-[10px] font-medium text-gray-500 font-sans animate-fade-in">{profiel.reisritme}</div>
                         )}
                         {(profiel.sfeer && profiel.sfeer.length > 0) && (
                           <div className="text-[10px] font-medium text-gray-500 font-sans">{profiel.sfeer.join(', ')}</div>
@@ -2243,10 +2240,6 @@ export default function ChatWizard({
           </div>
         ))}
       </div>
-
-      {showReveal && (
-        <ReisProfielReveal profiel={profiel} onComplete={() => setShowReveal(false)} />
-      )}
 
     </div>
   );
