@@ -2072,7 +2072,7 @@ export default function ChatWizard({
                 </div>
                 <div>
                   <span className="text-[9px] font-bold text-gray-400 uppercase block">Gezelschap</span>
-                  <span key={`${profiel.gezelschap}-${profiel.aantalPersonen}-${profiel.aantalKinderen}`} className="font-extrabold text-[#0B2735] text-xs font-sans animate-fade-in">
+                  <span key={`${profiel.gezelschap}-${profiel.aantalPersonen}-${profiel.aantalKinderen}`} className="font-extrabold text-[#0B2735] text-xs font-sans animate-dossier-in">
                     {profiel.gezelschap || 'Stel'} ({profiel.aantalPersonen || 2} volw. {profiel.aantalKinderen ? `+ ${profiel.aantalKinderen} kind.` : ''}) {profiel.huisdierenMee ? <PawPrint className="w-3 h-3 inline" /> : ''}
                     {profiel.gezelschap === 'Persoonlijk' && profiel.voorWie ? ` | Voor: ${profiel.voorWie}` : ''}
                   </span>
@@ -2089,7 +2089,7 @@ export default function ChatWizard({
                 </div>
                 <div>
                   <span className="text-[9px] font-bold text-gray-400 uppercase block">Reisperiode</span>
-                  <span key={profiel.startDatum || 'leeg'} className="font-extrabold text-[#0B2735] text-xs font-sans animate-fade-in">
+                  <span key={profiel.startDatum || 'leeg'} className="font-extrabold text-[#0B2735] text-xs font-sans animate-dossier-in">
                     {profiel.totaalNachten > 0 ? `${profiel.startDatum} t/m ${profiel.eindDatum} (${profiel.totaalNachten} nachten)` : 'Nog niet geselecteerd'}
                   </span>
                 </div>
@@ -2105,7 +2105,7 @@ export default function ChatWizard({
                 </div>
                 <div>
                   <span className="text-[9px] font-bold text-gray-400 uppercase block">Bestemming &amp; Landen</span>
-                  <span key={`${displayVertrek}-${displayBestemming}`} className="font-extrabold text-[#0B2735] text-xs font-sans animate-fade-in">
+                  <span key={`${displayVertrek}-${displayBestemming}`} className="font-extrabold text-[#0B2735] text-xs font-sans animate-dossier-in">
                     {displayVertrek || 'Aankomst'} &rarr; {displayBestemming || 'Bestemming'}
                   </span>
                 </div>
@@ -2121,7 +2121,7 @@ export default function ChatWizard({
                 </div>
                 <div>
                   <span className="text-[9px] font-bold text-gray-400 uppercase block">Vervoermiddel</span>
-                  <span key={profiel.gekozenHuurVoertuig?.title || profiel.voertuigType || 'leeg'} className="font-extrabold text-[#0B2735] text-xs font-sans animate-fade-in">
+                  <span key={profiel.gekozenHuurVoertuig?.title || profiel.voertuigType || 'leeg'} className="font-extrabold text-[#0B2735] text-xs font-sans animate-dossier-in">
                     {profiel.gekozenHuurVoertuig?.title || profiel.voertuigType || 'Nog te kiezen'}
                   </span>
                 </div>
@@ -2142,11 +2142,11 @@ export default function ChatWizard({
                       <div className="font-extrabold text-[#0B2735] text-xs font-sans">Nog te kiezen</div>
                     ) : (
                       <>
-                        <div key={`${profiel.maxRijUrenHeenreis}-${profiel.maxRijUrenOpBestemming}-${profiel.budgetNiveau}`} className="font-extrabold text-[#0B2735] text-xs font-sans animate-fade-in">
+                        <div key={`${profiel.maxRijUrenHeenreis}-${profiel.maxRijUrenOpBestemming}-${profiel.budgetNiveau}`} className="font-extrabold text-[#0B2735] text-xs font-sans animate-dossier-in">
                           {reisStijl === 'fly_drive' ? `Vliegtuig | ${profiel.budgetNiveau}` : `Heen: max ${profiel.maxRijUrenHeenreis}u | Lokaal: max ${profiel.maxRijUrenOpBestemming}u | ${profiel.budgetNiveau}`}
                         </div>
                         {profiel.reisritme && (
-                          <div key={profiel.reisritme} className="text-[10px] font-medium text-gray-500 font-sans animate-fade-in">{profiel.reisritme}</div>
+                          <div key={profiel.reisritme} className="text-[10px] font-medium text-gray-500 font-sans animate-dossier-in">{profiel.reisritme}</div>
                         )}
                         {(profiel.sfeer && profiel.sfeer.length > 0) && (
                           <div className="text-[10px] font-medium text-gray-500 font-sans">{profiel.sfeer.join(', ')}</div>

@@ -114,6 +114,26 @@ body {
   animation: animate-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+@utility animate-dossier-in {
+  animation: dossierIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes dossierIn {
+  0% {
+    opacity: 0;
+    transform: translateX(-14px) scale(0.96);
+    background-color: rgba(11, 122, 123, 0.18);
+  }
+  40% {
+    background-color: rgba(11, 122, 123, 0.18);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+    background-color: transparent;
+  }
+}
+
 @utility animate-unfold {
   animation: unfold 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   transform-origin: top center;
