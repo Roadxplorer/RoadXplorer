@@ -996,7 +996,7 @@ export default function ChatWizard({
               </div>
             )}
             
-            <div className="p-6 space-y-5">
+            <div key={stap} className="p-6 space-y-5 animate-fade-in">
             
             {/* Terug naar overzicht knop (wordt getoond bij wijzigen vanuit dossier) */}
             {returnToStap === 'overzicht_afronding' && (

@@ -110,6 +110,10 @@ body {
   }
 }
 
+@utility animate-fade-in {
+  animation: animate-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 @utility slide-up {
   animation: slide-up 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
