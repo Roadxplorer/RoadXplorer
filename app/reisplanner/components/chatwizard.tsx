@@ -18,6 +18,7 @@ import {
   AlertCircle,
   Globe,
   MapPin,
+  Search,
   Check,
   CheckCircle2,
   TreePine,
@@ -131,6 +132,57 @@ const REGIO_LABELS: Record<string, string> = {
   Azië: 'Azië',
 };
 
+const POPULAIRE_LANDEN = ['Noorwegen', 'Frankrijk', 'Italië', 'Spanje', 'Oostenrijk', 'Duitsland', 'Zwitserland', 'Kroatië', 'Zweden', 'Denemarken', 'Portugal', 'Canada', 'Verenigde Staten', 'Australië', 'Nieuw-Zeeland', 'Zuid-Afrika', 'Thailand', 'Japan', 'IJsland', 'Ierland'];
+
+const IMAGE_MAP: Record<string, string> = {
+  NO: 'https://images.unsplash.com/photo-1531427186611-ecfd6d936c82?w=600&h=400&fit=crop',
+  FR: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=600&h=400&fit=crop',
+  IT: 'https://images.unsplash.com/photo-1515542622107-74b9b65c8c39?w=600&h=400&fit=crop',
+  ES: 'https://images.unsplash.com/photo-1523418907901-2d663f712c96?w=600&h=400&fit=crop',
+  AT: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600&h=400&fit=crop',
+  DE: 'https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=600&h=400&fit=crop',
+  CH: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?w=600&h=400&fit=crop',
+  HR: 'https://images.unsplash.com/photo-1552393521-f3903337dd42?w=600&h=400&fit=crop',
+  SE: 'https://images.unsplash.com/photo-1534428848131-57c69b7d2206?w=600&h=400&fit=crop',
+  DK: 'https://images.unsplash.com/photo-1513701999924-2b8b6d37643c?w=600&h=400&fit=crop',
+  PT: 'https://images.unsplash.com/photo-1543035719-d92e1f766615?w=600&h=400&fit=crop',
+  BE: 'https://images.unsplash.com/photo-1539713439623-70984bd73bca?w=600&h=400&fit=crop',
+  FI: 'https://images.unsplash.com/photo-1533191450844-5ed513e6e6c2?w=600&h=400&fit=crop',
+  IS: 'https://images.unsplash.com/photo-1479487185073-5f838c445c6f?w=600&h=400&fit=crop',
+  IE: 'https://images.unsplash.com/photo-1518020391886-e4869689e5d0?w=600&h=400&fit=crop',
+  PL: 'https://images.unsplash.com/photo-1521493425768-4c0b1a539031?w=600&h=400&fit=crop',
+  CZ: 'https://images.unsplash.com/photo-1488462027229-fb3383bb7a32?w=600&h=400&fit=crop',
+  HU: 'https://images.unsplash.com/photo-1516396463613-fe96e0cec6e0?w=600&h=400&fit=crop',
+  GR: 'https://images.unsplash.com/photo-1602889191374-a0d1d12675e4?w=600&h=400&fit=crop',
+  TR: 'https://images.unsplash.com/photo-1525749932447-4ad2ba90e4e1?w=600&h=400&fit=crop',
+  CA: 'https://images.unsplash.com/photo-1492144534655-ae19c3e35a71?w=600&h=400&fit=crop',
+  US: 'https://images.unsplash.com/photo-1533119832853-4a4cd82b5e6c?w=600&h=400&fit=crop',
+  BR: 'https://images.unsplash.com/photo-1493716982881-3e11e6c047c2?w=600&h=400&fit=crop',
+  AR: 'https://images.unsplash.com/photo-1450320365253-3c28d34e1e22?w=600&h=400&fit=crop',
+  CL: 'https://images.unsplash.com/photo-1513122402763-4a3548c92213?w=600&h=400&fit=crop',
+  PE: 'https://images.unsplash.com/photo-1493225184311-cac697cfb092?w=600&h=400&fit=crop',
+  CO: 'https://images.unsplash.com/photo-1524052139570-d89dcc1d33d9?w=600&h=400&fit=crop',
+  EC: 'https://images.unsplash.com/photo-1517314098168-2a1ad2924741?w=600&h=400&fit=crop',
+  AU: 'https://images.unsplash.com/photo-1535368431158-93ac11e1cd82?w=600&h=400&fit=crop',
+  NZ: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?w=600&h=400&fit=crop',
+  ZA: 'https://images.unsplash.com/photo-1497429694929-2ed825539947?w=600&h=400&fit=crop',
+  NA: 'https://images.unsplash.com/photo-1533995859520-8c6e3693bc20?w=600&h=400&fit=crop',
+  MA: 'https://images.unsplash.com/photo-1516483638261-f4dbaf036963?w=600&h=400&fit=crop',
+  EG: 'https://images.unsplash.com/photo-1591445244962-022b5b2d303b?w=600&h=400&fit=crop',
+  KE: 'https://images.unsplash.com/photo-1518393072034-1e9cb9ee0fec?w=600&h=400&fit=crop',
+  TZ: 'https://images.unsplash.com/photo-1532261368109-61136b726aad?w=600&h=400&fit=crop',
+  BW: 'https://images.unsplash.com/photo-1541089882329-9d9970a3a8e3?w=600&h=400&fit=crop',
+  MW: 'https://images.unsplash.com/photo-1537340693711-6a1ab0609fc3?w=600&h=400&fit=crop',
+  TH: 'https://images.unsplash.com/photo-1553928261-e6877f0695c2?w=600&h=400&fit=crop',
+  JP: 'https://images.unsplash.com/photo-1493976040374-85c877967a1e?w=600&h=400&fit=crop',
+  IN: 'https://images.unsplash.com/photo-1602217606947-58db4b7be43c?w=600&h=400&fit=crop',
+  VN: 'https://images.unsplash.com/photo-1502919470030-19a4e9e3b714?w=600&h=400&fit=crop',
+  ID: 'https://images.unsplash.com/photo-1526838921266-f0809e8933d1?w=600&h=400&fit=crop',
+  MY: 'https://images.unsplash.com/photo-1524703091687-7196e1938097?w=600&h=400&fit=crop',
+  LK: 'https://images.unsplash.com/photo-1526439142244-a8d4d0f70476?w=600&h=400&fit=crop',
+  NP: 'https://images.unsplash.com/photo-1507525849254-478d1c8f4e67?w=600&h=400&fit=crop',
+};
+
 const SFEER_OPTIES = [
   { id: 'Natuur & Rust', label: 'Natuur & Rust', icoon: TreePine, desc: 'Bergen, bossen, meren en vrije natuur' },
   { id: 'Steden & Cultuur', label: 'Steden & Cultuur', icoon: Building2, desc: 'Historische stadjes, pleinen en musea' },
@@ -178,6 +230,25 @@ export default function ChatWizard({
   const [matchDetailVoertuig, setMatchDetailVoertuig] = useState<any>(null);
   const [introVoltooid, setIntroVoltooid] = useState(false);
   const [toasts, setToasts] = useState<Array<{id: number; message: string; type: 'error' | 'info' | 'success'}>>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeTab, setActiveTab] = useState('populair');
+  const [showAllCountries, setShowAllCountries] = useState(false);
+
+  const filteredDestinations = React.useMemo(() => {
+    let lijst = WORLD_DESTINATIONS;
+    if (activeTab === 'populair') {
+      lijst = WORLD_DESTINATIONS.filter((d) => POPULAIRE_LANDEN.includes(d.naam));
+    } else if (activeTab === 'europa') {
+      lijst = WORLD_DESTINATIONS.filter((d) => d.regio === 'Europa');
+    } else if (activeTab === 'amerika') {
+      lijst = WORLD_DESTINATIONS.filter((d) => d.regio === 'Noord-Amerika' || d.regio === 'Zuid-Amerika' || d.regio === 'Oceanië');
+    }
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      lijst = lijst.filter((d) => d.naam.toLowerCase().includes(q) || d.regio.toLowerCase().includes(q));
+    }
+    return lijst;
+  }, [activeTab, searchQuery]);
 
   const showToast = (message: string, type: 'error' | 'info' | 'success' = 'error') => {
     const id = Date.now();
@@ -1077,7 +1148,7 @@ export default function ChatWizard({
 
             {/* 4. BESTEMMING & MEERDERE LANDEN (MULTI-COUNTRY) */}
             {stap === 'bestemming_sfeer' && (
-              <div className="space-y-4">
+              <div className="space-y-6">
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
                     <Globe className="w-5 h-5 text-[#0B7A7B]" /> Bestemming
@@ -1085,141 +1156,165 @@ export default function ChatWizard({
                   <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 4 van 9</span>
                 </div>
 
-                <div className="space-y-3">
-                  {/* Vertrekpunt (altijd zichtbaar en verplicht) */}
-                  <div>
-                  <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">
-                    {reisStijl === 'fly_drive' ? 'Eind van de route' : 'Vertrek vanaf'} <span className="text-rose-500 font-bold">*</span>
-                  </label>
-<input 
-                    type="text" 
-                    value={profiel.vertrekLocatie} 
-                    onChange={(e) => setProfiel((p: any) => ({ ...p, vertrekLocatie: e.target.value }))} 
-                    placeholder={reisStijl === 'fly_drive' ? 'Bijv. Schiphol, Brussel-Zaventem, D\u00fcsseldorf (eindpunt rondreis)' : 'Bijv. Utrecht (waar vertrekken jullie?)'} 
-                    className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none placeholder:text-xs placeholder:text-gray-400" 
+                {/* Vertrek vanaf input */}
+                <div className="relative group">
+                  <MapPin className="absolute left-3.5 top-3.5 w-4 h-4 text-[#0B7A7B]" />
+                  <input
+                    type="text"
+                    value={profiel.vertrekLocatie}
+                    onChange={(e) => setProfiel((p: any) => ({ ...p, vertrekLocatie: e.target.value }))}
+                    placeholder="Waar vertrek je vandaan?"
+                    className="w-full pl-10 bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-sm font-bold outline-none placeholder:text-gray-400"
                     required
                   />
+                </div>
+
+                {/* Fly & drive arrival location */}
+                {reisStijl === 'fly_drive' && (
+                  <div className="relative group">
+                    <Plane className="absolute left-3.5 top-3.5 w-4 h-4 text-[#0B7A7B]" />
+                    <input
+                      type="text"
+                      value={profiel.aankomstLocatie}
+                      onChange={(e) => setProfiel((p: any) => ({ ...p, aankomstLocatie: e.target.value }))}
+                      placeholder="Bijv. Vancouver, Calgary, Kaapstad (startpunt rondreis)"
+                      className={`w-full pl-10 bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-sm font-bold outline-none placeholder:text-gray-400 ${profiel.locatiesZelfde ? 'bg-[#F0FDF4] border-[#10B981]/30' : ''}`}
+                      required
+                      disabled={profiel.locatiesZelfde}
+                    />
                   </div>
+                )}
 
-                      {reisStijl === 'fly_drive' && (
-                        <>
-                          {/* Aankomst locatie */}
-                          <div>
-                            <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">
-                              Start van de route <span className="text-rose-500 font-bold">*</span>
-                            </label>
-                            <input 
-                              type="text" 
-                              value={profiel.aankomstLocatie} 
-                              onChange={(e) => setProfiel((p: any) => ({ ...p, aankomstLocatie: e.target.value }))} 
-                              placeholder="Bijv. Vancouver, Calgary, Kaapstad (startpunt rondreis)"
-                              className={`w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none placeholder:text-xs placeholder:text-gray-400 ${profiel.locatiesZelfde ? 'bg-[#F0FDF4] border-[#10B981]/30' : ''}`} 
-                              required
-                              disabled={profiel.locatiesZelfde}
-                            />
-                          </div>
+                {/* Sync checkbox */}
+                {reisStijl === 'fly_drive' && (
+                  <label className="flex items-center space-x-2 bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={profiel.locatiesZelfde}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setProfiel((p: any) => ({
+                          ...p,
+                          locatiesZelfde: checked,
+                          aankomstLocatie: checked ? p.vertrekLocatie : p.aankomstLocatie,
+                        }));
+                      }}
+                      className="w-4 h-4 accent-[#0B7A7B]"
+                    />
+                    <span className="text-sm font-bold text-[#0B2735]">Vertrek- en aankomstlocatie zijn hetzelfde</span>
+                  </label>
+                )}
 
-                          {/* Sync checkbox */}
-                          <label className="flex items-center space-x-2 bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 cursor-pointer">
-                            <input 
-                              type="checkbox" 
-                              checked={profiel.locatiesZelfde} 
-                              onChange={(e) => {
-                                const checked = e.target.checked;
-                                setProfiel((p: any) => ({
-                                  ...p, 
-                                  locatiesZelfde: checked,
-                                  aankomstLocatie: checked ? p.vertrekLocatie : p.aankomstLocatie,
-                                }));
-                              }} 
-                              className="w-4 h-4 accent-[#0B7A7B]" 
-                            />
-                            <span className="text-xs font-bold text-[#0B2735]">Vertrek- en aankomstlocatie zijn hetzelfde</span>
-                          </label>
-                        </>
-                      )}
-
-                      {/* Bestemming selector */}
-                  <div>
-                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1.5 flex items-center justify-between">
-                      <span>Selecteer bestemming(en)</span>
-                      {profiel.multiCountryLijst?.length > 1 && (
-                        <span className="text-[#0B7A7B] font-extrabold">🌟 {profiel.multiCountryLijst.length} gekozen</span>
-                      )}
-                    </label>
-
-                    {/* Continent-groepeerd */}
-                    <div className="space-y-2">
-                      {[...new Set(WORLD_DESTINATIONS.map((d) => d.regio))].map((regio) => {
-                        const landen = WORLD_DESTINATIONS.filter((d) => d.regio === regio);
-                        return (
-                          <div key={regio} className="space-y-1.5">
-                            <div className="flex items-center gap-2">
-                              <span className="text-[10px] font-bold text-[#0B7A7B] tracking-wider uppercase">{REGIO_LABELS[regio]}</span>
-                            </div>
-                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                                  {landen.map((land) => {
-                                    const isGekozen = (profiel.multiCountryLijst || []).includes(land.naam);
-                                    const isFlyDrive = land.flyDrive;
-                                    return (
-                                  <button
-                                    key={land.code}
-                                    type="button"
-                                    onClick={() => {
-                                      // Fly & Drive destinations zijn single-bestemming: reset multi-country lijst
-                                      if (isFlyDrive) {
-                                        if ((profiel.multiCountryLijst || []).includes(land.naam)) {
-                                          setProfiel((p: any) => ({ ...p, multiCountryLijst: [] }));
-                                        } else {
-                                          setProfiel((p: any) => ({ ...p, multiCountryLijst: [land.naam] }));
-                                        }
-                                      } else {
-                                        toggleLand(land.naam);
-                                      }
-                                    }}
-                                    className={`p-2 rounded-xl border text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
-                                      isGekozen
-                                        ? 'bg-[#0B7A7B] text-white border-[#0B7A7B] shadow-xs'
-                                        : 'bg-[#F4F6F7] text-gray-700 hover:bg-gray-100 border-gray-200'
-                                    }`}
-                                  >
-                                    <img
-                                    src={`https://flagcdn.com/w40/${land.code.toLowerCase()}.png`}
-                                    alt={land.naam}
-                                    className="w-8 h-8 rounded-sm object-cover shrink-0 border border-gray-200"
-                                  />
-                                    <span className="truncate">{land.naam}</span>
-                                    {isGekozen && <Check className="w-3.5 h-3.5 ml-auto text-white" />}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        );
-                      })}
+                {/* Filter & Search */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1">
+                      <Search className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Zoek land of regio..."
+                        className="w-full pl-10 pr-4 bg-[#F4F6F7] border border-gray-200 rounded-xl py-2.5 text-xs font-bold outline-none placeholder:text-gray-400"
+                      />
+                    </div>
+                    <div className="flex gap-1.5">
+                      {[
+                        { id: 'populair', label: 'Populaire Keuzes' },
+                        { id: 'europa', label: 'Europa' },
+                        { id: 'amerika', label: 'Amerika & Oceanië' },
+                      ].map((tab) => (
+                        <button
+                          key={tab.id}
+                          onClick={() => setActiveTab(tab.id)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                            activeTab === tab.id
+                              ? 'bg-[#0B7A7B] text-white'
+                              : 'bg-[#F4F6F7] text-[#0B2735] border border-gray-200 hover:border-[#0B7A7B]'
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
                     </div>
                   </div>
 
-                  {/* Vrij invoerveld */}
-                  <div>
-                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Specifieke regio, stad of bestemming (optioneel)</label>
-                    <input 
-                      type="text" 
-                      value={profiel.bestemming} 
-                      onChange={(e) => setProfiel((p: any) => ({ ...p, bestemming: e.target.value }))} 
-                      placeholder={reisStijl === 'fly_drive' ? 'Bijv. Vancouver, Calgary, Kaapstad...' : 'Bijv. Loire-vallei, Dolomieten, Geirangerfjord...'} 
-                      className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none placeholder:text-xs placeholder:text-gray-400" 
-                    />
-                    {reisStijl === 'fly_drive' && (
-                      <p className="text-[10px] text-[#0B7A7B] font-bold mt-1">
-                        Je vliegt naar de bestemming en huurt er een voertuig ter plekke. Geen lange heenreis met het voertuig.
-                      </p>
-                    )}
+                  {/* Destination Cards */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                    {filteredDestinations.map((land) => {
+                      const isGekozen = (profiel.multiCountryLijst || []).includes(land.naam);
+                      const isFlyDrive = land.flyDrive;
+                      return (
+                        <button
+                          key={land.code}
+                          type="button"
+                          onClick={() => {
+                            if (isFlyDrive) {
+                              if ((profiel.multiCountryLijst || []).includes(land.naam)) {
+                                setProfiel((p: any) => ({ ...p, multiCountryLijst: [] }));
+                              } else {
+                                setProfiel((p: any) => ({ ...p, multiCountryLijst: [land.naam] }));
+                              }
+                            } else {
+                              toggleLand(land.naam);
+                            }
+                          }}
+                          className={`relative group rounded-2xl overflow-hidden border transition-all duration-200 ${
+                            isGekozen
+                              ? 'border-[#0B7A7B] shadow-[0_0_0_2px_rgba(11,122,123,0.3)]'
+                              : 'border-gray-100 hover:border-[#0B7A7B]/50 hover:shadow-md'
+                          }`}
+                        >
+                          <img
+                            src={IMAGE_MAP[land.code] || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600&h=400&fit=crop'}
+                            alt={land.naam}
+                            className="w-full h-44 object-cover"
+                          />
+                          <div className="absolute inset-0 bg-black/45 group-hover:bg-black/35 transition-all duration-200"></div>
+                          <div className="absolute bottom-0 left-0 right-0 p-3">
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-bold text-white">{land.vlag}</span>
+                              <span className="text-sm font-bold text-white truncate">{land.naam}</span>
+                            </div>
+                          </div>
+                          {isGekozen && (
+                            <div className="absolute top-2 right-2 bg-[#10B981]/90 backdrop-blur-sm">
+                              <Check className="w-5 h-5 text-white" />
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
+
+                  {/* Footer button */}
+                  <button
+                    onClick={() => setShowAllCountries(true)}
+                    className="w-full py-3 rounded-2xl border border-gray-200 bg-gray-50 text-[#0B2735] font-extrabold text-xs hover:bg-gray-100 transition"
+                  >
+                    Toon alle 30+ landen
+                  </button>
                 </div>
 
-                <button 
-                  onClick={handleBevestigBestemming} 
+                {/* Vrij invoerveld */}
+                <div>
+                  <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Specifieke regio, stad of bestemming (optioneel)</label>
+                  <input
+                    type="text"
+                    value={profiel.bestemming}
+                    onChange={(e) => setProfiel((p: any) => ({ ...p, bestemming: e.target.value }))}
+                    placeholder={reisStijl === 'fly_drive' ? 'Bijv. Vancouver, Calgary, Kaapstad...' : 'Bijv. Loire-vallei, Dolomieten, Geirangerfjord...'}
+                    className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none placeholder:text-gray-400"
+                  />
+                  {reisStijl === 'fly_drive' && (
+                    <p className="text-[10px] text-[#0B7A7B] font-bold mt-1">
+                      Je vliegt naar de bestemming en huurt er een voertuig ter plekke. Geen lange heenreis met het voertuig.
+                    </p>
+                  )}
+                </div>
+
+                <button
+                  onClick={handleBevestigBestemming}
                   className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer"
                 >
                   Bevestig bestemming &rarr;
