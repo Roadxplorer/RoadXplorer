@@ -15,8 +15,8 @@ export default function LiveReisOverzicht({ profiel, displayVertrek, displayBest
   const personen = (Number(profiel.aantalPersonen) || 0) + (Number(profiel.aantalKinderen) || 0);
   const vertrek = displayVertrek || profiel.vertrekLocatie || 'Vertrek';
   const bestemming = displayBestemming || profiel.bestemming || 'Bestemming';
-  const heeftBestemming = Boolean(displayBestemming || profiel.bestemming);
-  const heeftRoute = Boolean(displayVertrek && displayBestemming);
+  const heeftBestemming = Boolean((profiel.bestemming && profiel.bestemming.trim() !== '') || (Array.isArray(profiel.multiCountryLijst) && profiel.multiCountryLijst.length > 0));
+  const heeftRoute = Boolean(profiel.vertrekLocatie && heeftBestemming);
 
   const dagen = profiel.totaalNachten || (profiel.startDatum && profiel.eindDatum
     ? Math.max(1, Math.round((new Date(profiel.eindDatum).getTime() - new Date(profiel.startDatum).getTime()) / 86400000))
