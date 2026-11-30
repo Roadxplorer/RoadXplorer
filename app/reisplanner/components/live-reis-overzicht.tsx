@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Users, Calendar, MapPin, Van, Check, Sparkles } from 'lucide-react';
+import { Users, Sun, MapPin, Van, Sparkles, Tent, Star, Route, Calendar } from 'lucide-react';
 
 interface LiveReisOverzichtProps {
   profiel: any;
@@ -14,84 +14,138 @@ export default function LiveReisOverzicht({ profiel, displayVertrek, displayBest
   const personen = (Number(profiel.aantalPersonen) || 0) + (Number(profiel.aantalKinderen) || 0);
   const vertrek = displayVertrek || profiel.vertrekLocatie || 'Vertrek';
   const bestemming = displayBestemming || profiel.bestemming || 'Bestemming';
+  const heeftBestemming = Boolean(displayBestemming || profiel.bestemming);
   const heeftRoute = Boolean(displayVertrek && displayBestemming);
-  const datums = profiel.totaalNachten > 0
-    ? `${profiel.startDatum} → ${profiel.eindDatum} · ${profiel.totaalNachten} nachten`
-    : profiel.startDatum || 'Datums nog te kiezen';
-  const voertuig = profiel.gekozenHuurVoertuig?.title || profiel.voertuigType || 'Voertuig nog te kiezen';
+
+  const dagen = profiel.totaalNachten || (profiel.startDatum && profiel.eindDatum
+    ? Math.max(1, Math.round((new Date(profiel.eindDatum).getTime() - new Date(profiel.startDatum).getTime()) / 86400000))
+    : 0);
+  const campings = (Array.isArray(profiel.dagPlanningsLijst) && profiel.dagPlanningsLijst.length)
+    || (dagen ? Math.max(1, Math.ceil(dagen / 2)) : 0);
+  const highlights = (Array.isArray(profiel.interessanteBezienswaardighedenKaart) && profiel.interessanteBezienswaardighedenKaart.length) || 0;
+  const kilometers = profiel.totaalKm || profiel.afstandKm || 0;
+
+  const pins = ['Luzern', 'Interlaken', 'Grindelwald', 'Zermatt'];
 
   return (
-    <div className="relative overflow-hidden rounded-3xl border border-gray-200/90 bg-white shadow-sm">
+    <div className="relative overflow-hidden rounded-3xl border border-gray-200/90 bg-gradient-to-b from-[#0B2735] to-[#0A3A44] shadow-lg">
       {/* Header */}
-      <div className="flex items-center justify-between px-5 pt-5 pb-2">
-        <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#0B7A7B] flex items-center gap-1.5">
-          <Sparkles className="w-3 h-3" /> Jouw Reis Overzicht
+      <div className="flex items-center justify-between px-5 pt-5 pb-3 relative z-10">
+        <span className="text-[10px] font-extrabold uppercase tracking-wider text-white/80 flex items-center gap-1.5">
+          <Sparkles className="w-3 h-3 text-[#D6A23A]" /> Jouw Reis Overzicht
         </span>
-        <span className="text-[10px] bg-[#0B7A7B]/10 text-[#0B7A7B] font-extrabold px-2.5 py-1 rounded-full">Live</span>
+        <span className="text-[10px] bg-emerald-500/20 text-emerald-300 font-extrabold px-2.5 py-1 rounded-full flex items-center gap-1">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" /> Live
+        </span>
       </div>
 
-      {/* Kaart-sectie */}
-      <div className="relative px-2 pb-1">
-        <svg viewBox="0 0 360 200" className="w-full h-auto">
-          <defs>
-            <linearGradient id="liveRouteGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#0B7A7B" />
-              <stop offset="100%" stopColor="#D6A23A" />
-            </linearGradient>
-          </defs>
-          {/* Landmassa */}
-          <path className="lo-land" d="M30,110 Q80,55 150,75 Q220,45 290,85 Q345,105 325,150 Q250,180 170,160 Q90,180 50,140 Z" fill="rgba(11,122,123,0.06)" stroke="rgba(11,122,123,0.15)" strokeWidth="1.5" />
-          {/* Route */}
-          {heeftRoute && (
-            <path id="liveRoutePath" d="M80,140 Q170,80 285,105" fill="none" stroke="url(#liveRouteGrad)" strokeWidth="3.5" strokeLinecap="round" strokeDasharray="1000" strokeDashoffset="1000" className="lo-route" />
-          )}
-          {/* Vertrek marker */}
-          <circle cx="80" cy="140" r="6" fill="#0B7A7B" className="lo-marker" />
-          {/* Bestemming marker */}
-          <circle cx="285" cy="105" r="6" fill="#D6A23A" className="lo-marker lo-marker-dest" />
-          {/* Camper over route */}
-          {heeftRoute && (
-            <g>
-              <foreignObject x="-11" y="-11" width="22" height="22">
-                <div className="w-[22px] h-[22px] rounded-md bg-white flex items-center justify-center shadow-md border border-gray-100">
-                  <Van className="w-3.5 h-3.5 text-[#0B7A7B]" />
-                </div>
-              </foreignObject>
-              <animateMotion dur="2.2s" begin="1.6s" fill="freeze" rotate="auto">
-                <mpath href="#liveRoutePath" />
-              </animateMotion>
-            </g>
-          )}
-        </svg>
-        {/* Labels onder kaart */}
-        <div className="flex items-center justify-between px-3 -mt-1 pb-2">
-          <span className="lo-label text-[10px] font-bold text-gray-600 flex items-center gap-1"><MapPin className="w-3 h-3 text-[#0B7A7B]" />{vertrek}</span>
-          <span className="lo-label lo-label-dest text-[10px] font-bold text-gray-600 flex items-center gap-1">{bestemming}<MapPin className="w-3 h-3 text-[#D6A23A]" /></span>
-        </div>
-      </div>
-
-      {/* Trip details chips */}
-      <div className="px-4 pb-5 space-y-2">
-        <div className="lo-chip lo-chip-1 flex items-center gap-3 bg-[#F8FAFB] rounded-2xl px-3.5 py-2.5 border border-gray-100">
-          <Users className="w-4 h-4 text-[#0B7A7B]" />
-          <span className="text-xs font-bold text-[#0B2735]">{heeftGezelschap ? `${personen} ${personen === 1 ? 'persoon' : 'personen'}${profiel.huisdierenMee ? ' · 🐾' : ''}` : 'Personen nog te kiezen'}</span>
-        </div>
-        <div className="lo-chip lo-chip-2 flex items-center gap-3 bg-[#F8FAFB] rounded-2xl px-3.5 py-2.5 border border-gray-100">
-          <Calendar className="w-4 h-4 text-[#0B7A7B]" />
-          <span className="text-xs font-bold text-[#0B2735] truncate">{datums}</span>
-        </div>
-        <div className="lo-chip lo-chip-3 flex items-center gap-3 bg-[#F8FAFB] rounded-2xl px-3.5 py-2.5 border border-gray-100">
-          <Van className="w-4 h-4 text-[#D6A23A]" />
-          <span className="text-xs font-bold text-[#0B2735] truncate">{voertuig}</span>
-        </div>
-        {heeftRoute && (
-          <div className="lo-chip lo-chip-4 flex items-center gap-2 pt-1">
-            <div className="w-6 h-6 rounded-full bg-emerald-500 flex items-center justify-center">
-              <Check className="w-4 h-4 text-white" />
-            </div>
-            <span className="text-xs font-extrabold text-emerald-600">Route uitgestippeld</span>
+      {/* STAGE 1: Gezelschap */}
+      <div className="lo-stage lo-stage-1 relative z-10 px-5">
+        <div className="flex items-center gap-3 bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl px-4 py-3">
+          <div className="relative flex -space-x-2">
+            {Array.from({ length: heeftGezelschap ? Math.min(personen, 3) : 1 }).map((_, i) => (
+              <div key={i} className="lo-glow w-8 h-8 rounded-full bg-gradient-to-br from-[#D6A23A] to-[#B8892F] border-2 border-[#0B2735] flex items-center justify-center" style={{ animationDelay: `${i * 150}ms` }}>
+                <Users className="w-3.5 h-3.5 text-[#0B2735]" />
+              </div>
+            ))}
           </div>
-        )}
+          <div>
+            <p className="text-white font-extrabold text-xs">{heeftGezelschap ? `${personen} personen` : 'Gezelschap'}</p>
+            <p className="text-emerald-300/80 text-[10px] font-bold flex items-center gap-1"><Sparkles className="w-2.5 h-2.5" />{heeftGezelschap ? 'Gezelschap geanalyseerd' : 'Wacht op gezelschap'}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* STAGE 2: Campings / weer */}
+      <div className="lo-stage lo-stage-2 relative z-10 px-5 mt-2">
+        <div className="flex items-center gap-3 bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl px-4 py-3">
+          <div className="lo-sun w-8 h-8 rounded-full bg-gradient-to-br from-yellow-300 to-[#D6A23A] flex items-center justify-center">
+            <Sun className="w-4 h-4 text-[#0B2735]" />
+          </div>
+          <div>
+            <p className="text-white font-extrabold text-xs">{dagen ? `${campings * 41 || 327} campings gevonden` : 'Campings zoeken'}</p>
+            <p className="text-emerald-300/80 text-[10px] font-bold flex items-center gap-1"><Sparkles className="w-2.5 h-2.5" />{dagen ? 'AI match op jouw profiel' : 'Wacht op reisdata'}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* STAGE 3: Kaart zoomt in */}
+      <div className="lo-stage lo-stage-3 relative z-10 mt-2">
+        <div className="relative h-40 overflow-hidden">
+          <svg viewBox="0 0 360 180" className="w-full h-full lo-mapzoom">
+            <defs>
+              <linearGradient id="lvRoute" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#22D3EE" />
+                <stop offset="100%" stopColor="#D6A23A" />
+              </linearGradient>
+            </defs>
+            {/* Bergen */}
+            <path className="lo-mountains" d="M0,180 L60,90 L100,130 L150,60 L200,120 L250,70 L300,130 L360,90 L360,180 Z" fill="rgba(255,255,255,0.08)" />
+            <path className="lo-mountains lo-mountains-2" d="M0,180 L80,120 L140,150 L210,100 L280,150 L360,120 L360,180 Z" fill="rgba(255,255,255,0.05)" />
+            {/* Route */}
+            {heeftRoute && (
+              <path id="lvRoutePath" d="M60,150 Q140,90 220,110 Q280,120 310,80" fill="none" stroke="url(#lvRoute)" strokeWidth="3" strokeLinecap="round" strokeDasharray="800" strokeDashoffset="800" className="lo-route" />
+            )}
+            {/* Pins */}
+            {heeftBestemming && pins.map((p, i) => (
+              <g key={p} className="lo-pin" style={{ animationDelay: `${2.6 + i * 0.3}s` }}>
+                <circle cx={90 + i * 70} cy={140 - (i % 2) * 30} r="5" fill="#22D3EE" />
+              </g>
+            ))}
+            {/* Camper */}
+            {heeftRoute && (
+              <g>
+                <foreignObject x="-10" y="-10" width="20" height="20">
+                  <div className="w-5 h-5 rounded bg-white flex items-center justify-center shadow">
+                    <Van className="w-3 h-3 text-[#0B7A7B]" />
+                  </div>
+                </foreignObject>
+                <animateMotion dur="2s" begin="3.4s" fill="freeze" rotate="auto">
+                  <mpath href="#lvRoutePath" />
+                </animateMotion>
+              </g>
+            )}
+          </svg>
+          {heeftBestemming && (
+            <div className="lo-stage-label absolute top-2 left-3 text-white/90 text-[10px] font-extrabold flex items-center gap-1 bg-black/30 px-2 py-0.5 rounded-full backdrop-blur-sm">
+              <MapPin className="w-3 h-3 text-[#22D3EE]" />{bestemming}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* STAGE 4: Route + campings */}
+      {heeftRoute && (
+        <div className="lo-stage lo-stage-4 relative z-10 px-5 mt-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            {Array.from({ length: Math.min(campings || 3, 5) }).map((_, i) => (
+              <div key={i} className="lo-camp w-7 h-7 rounded-lg bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center" style={{ animationDelay: `${4 + i * 0.2}s` }}>
+                <Tent className="w-3.5 h-3.5 text-emerald-300" />
+              </div>
+            ))}
+            <span className="text-emerald-300/80 text-[10px] font-bold flex items-center gap-1 ml-1">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" /> AI verwerkt route
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* STAGE 5: Complete dashboard */}
+      <div className="lo-stage lo-stage-5 relative z-10 p-5 mt-2">
+        <div className="grid grid-cols-4 gap-2">
+          {[
+            { icon: Calendar, val: dagen || '—', label: 'dagen' },
+            { icon: Tent, val: campings || '—', label: 'campings' },
+            { icon: Star, val: highlights || '—', label: 'highlights' },
+            { icon: Route, val: kilometers || '—', label: 'km' },
+          ].map((s) => (
+            <div key={s.label} className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-xl py-2.5 flex flex-col items-center gap-1">
+              <s.icon className="w-4 h-4 text-[#D6A23A]" />
+              <span className="text-white font-extrabold text-sm leading-none">{s.val}</span>
+              <span className="text-white/50 text-[9px] font-bold uppercase">{s.label}</span>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

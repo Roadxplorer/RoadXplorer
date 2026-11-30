@@ -152,6 +152,32 @@ body {
 @keyframes loPop { 0% { opacity: 0; transform: scale(0); } 100% { opacity: 1; transform: scale(1); } }
 @keyframes loChip { 0% { opacity: 0; transform: translateY(12px); } 100% { opacity: 1; transform: translateY(0); } }
 
+/* 5-stage Live Reis canvas */
+.lo-stage { opacity: 0; transform: translateY(16px); animation: loStage 0.6s cubic-bezier(0.16,1,0.3,1) forwards; }
+.lo-stage-1 { animation-delay: 0.2s; }
+.lo-stage-2 { animation-delay: 1.2s; }
+.lo-stage-3 { animation-delay: 2s; }
+.lo-stage-4 { animation-delay: 3.8s; }
+.lo-stage-5 { animation-delay: 5s; }
+@keyframes loStage { 0% { opacity: 0; transform: translateY(16px); } 100% { opacity: 1; transform: translateY(0); } }
+
+.lo-glow { opacity: 0; animation: loPop 0.5s cubic-bezier(0.34,1.56,0.64,1) forwards, loGlowPulse 2s ease-in-out infinite 0.8s; transform-box: fill-box; transform-origin: center; }
+@keyframes loGlowPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(214,162,58,0.5); } 50% { box-shadow: 0 0 12px 4px rgba(214,162,58,0.4); } }
+
+.lo-sun { opacity: 0; animation: loPop 0.5s cubic-bezier(0.34,1.56,0.64,1) 1.3s forwards, loSunSpin 8s linear infinite 1.8s; transform-box: fill-box; transform-origin: center; }
+@keyframes loSunSpin { to { transform: rotate(360deg); } }
+
+.lo-mapzoom { opacity: 0; animation: loMapZoom 1s cubic-bezier(0.16,1,0.3,1) 2s forwards; transform-box: fill-box; transform-origin: center; }
+@keyframes loMapZoom { 0% { opacity: 0; transform: scale(1.4); } 100% { opacity: 1; transform: scale(1); } }
+
+.lo-mountains { opacity: 0; animation: loFade 0.8s ease-out 2.6s forwards; }
+.lo-mountains-2 { animation-delay: 2.9s; }
+
+.lo-route { animation: loRoute 2s ease-in-out 3.4s forwards; }
+.lo-pin { opacity: 0; animation: loPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards; transform-box: fill-box; transform-origin: center; }
+.lo-stage-label { opacity: 0; animation: loFade 0.5s ease-out 2.4s forwards; }
+.lo-camp { opacity: 0; animation: loPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards; transform-box: fill-box; transform-origin: center; }
+
 @utility animate-unfold {
   animation: unfold 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   transform-origin: top center;
