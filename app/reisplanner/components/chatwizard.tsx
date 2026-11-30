@@ -2038,14 +2038,20 @@ export default function ChatWizard({
                 <div className="min-w-0">
                   <span className="text-[9px] font-bold text-gray-400 uppercase block">Reistempo & Budget</span>
                   <div className="space-y-0.5">
-                    <div className="font-extrabold text-[#0B2735] text-xs font-sans">
-                      {reisStijl === 'fly_drive' ? `Vliegtuig | ${profiel.budgetNiveau || 'Nog te kiezen'}` : `Heen: max ${profiel.maxRijUrenHeenreis || 'Nog te kiezen'}u | Lokaal: max ${profiel.maxRijUrenOpBestemming || 'Nog te kiezen'}u | ${profiel.budgetNiveau || 'Nog te kiezen'}`}
-                    </div>
-                    {profiel.reisritme && (
-                      <div className="text-[10px] font-medium text-gray-500 font-sans">{profiel.reisritme}</div>
-                    )}
-                    {(profiel.sfeer && profiel.sfeer.length > 0) && (
-                      <div className="text-[10px] font-medium text-gray-500 font-sans">{profiel.sfeer.join(', ')}</div>
+                    {!profiel.reisritme && !profiel.budgetNiveau && !profiel.maxRijUrenHeenreis && !profiel.maxRijUrenOpBestemming ? (
+                      <div className="text-[10px] font-medium text-gray-500 font-sans italic">Nog te kiezen</div>
+                    ) : (
+                      <>
+                        <div className="font-extrabold text-[#0B2735] text-xs font-sans">
+                          {reisStijl === 'fly_drive' ? `Vliegtuig | ${profiel.budgetNiveau}` : `Heen: max ${profiel.maxRijUrenHeenreis}u | Lokaal: max ${profiel.maxRijUrenOpBestemming}u | ${profiel.budgetNiveau}`}
+                        </div>
+                        {profiel.reisritme && (
+                          <div className="text-[10px] font-medium text-gray-500 font-sans">{profiel.reisritme}</div>
+                        )}
+                        {(profiel.sfeer && profiel.sfeer.length > 0) && (
+                          <div className="text-[10px] font-medium text-gray-500 font-sans">{profiel.sfeer.join(', ')}</div>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>
