@@ -21,8 +21,9 @@ export default function LiveReisOverzicht({ profiel, displayVertrek, displayBest
   const dagen = profiel.totaalNachten || (profiel.startDatum && profiel.eindDatum
     ? Math.max(1, Math.round((new Date(profiel.eindDatum).getTime() - new Date(profiel.startDatum).getTime()) / 86400000))
     : 0);
-  const campings = (Array.isArray(profiel.dagPlanningsLijst) && profiel.dagPlanningsLijst.length)
-    || (dagen ? Math.max(1, Math.ceil(dagen / 2)) : 0);
+  const campings = heeftBestemming
+    ? ((Array.isArray(profiel.dagPlanningsLijst) && profiel.dagPlanningsLijst.length) || (dagen ? Math.max(1, Math.ceil(dagen / 2)) : 0))
+    : 0;
   const highlights = (Array.isArray(profiel.interessanteBezienswaardighedenKaart) && profiel.interessanteBezienswaardighedenKaart.length) || 0;
   const kilometers = profiel.totaalKm || profiel.afstandKm || 0;
 
