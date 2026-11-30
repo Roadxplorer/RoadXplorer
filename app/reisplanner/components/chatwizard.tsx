@@ -236,19 +236,21 @@ export default function ChatWizard({
 
   const filteredDestinations = React.useMemo(() => {
     let lijst = WORLD_DESTINATIONS;
-    if (activeTab === 'populair') {
-      lijst = WORLD_DESTINATIONS.filter((d) => POPULAIRE_LANDEN.includes(d.naam));
-    } else if (activeTab === 'europa') {
-      lijst = WORLD_DESTINATIONS.filter((d) => d.regio === 'Europa');
-    } else if (activeTab === 'amerika') {
-      lijst = WORLD_DESTINATIONS.filter((d) => d.regio === 'Noord-Amerika' || d.regio === 'Zuid-Amerika' || d.regio === 'Oceanië');
+    if (!showAllCountries) {
+      if (activeTab === 'populair') {
+        lijst = WORLD_DESTINATIONS.filter((d) => POPULAIRE_LANDEN.includes(d.naam));
+      } else if (activeTab === 'europa') {
+        lijst = WORLD_DESTINATIONS.filter((d) => d.regio === 'Europa');
+      } else if (activeTab === 'amerika') {
+        lijst = WORLD_DESTINATIONS.filter((d) => d.regio === 'Noord-Amerika' || d.regio === 'Zuid-Amerika' || d.regio === 'Oceanië');
+      }
     }
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       lijst = lijst.filter((d) => d.naam.toLowerCase().includes(q) || d.regio.toLowerCase().includes(q));
     }
     return lijst;
-  }, [activeTab, searchQuery]);
+  }, [activeTab, searchQuery, showAllCountries]);
 
   const showToast = (message: string, type: 'error' | 'info' | 'success' = 'error') => {
     const id = Date.now();
@@ -1269,11 +1271,16 @@ export default function ChatWizard({
                             src={IMAGE_MAP[land.code] || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600&h=400&fit=crop'}
                             alt={land.naam}
                             className="w-full h-44 object-cover"
+                            onError={(e) => { (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600&h=400&fit=crop'; }}
                           />
                           <div className="absolute inset-0 bg-black/45 group-hover:bg-black/35 transition-all duration-200"></div>
                           <div className="absolute bottom-0 left-0 right-0 p-3">
                             <div className="flex items-center gap-2">
-                              <span className="text-sm font-bold text-white">{land.vlag}</span>
+                              <img
+                                src={`https://flagcdn.com/w40/${land.code.toLowerCase()}.png`}
+                                alt={land.naam}
+                                className="w-5 h-5 object-cover rounded-sm border border-white/30 shrink-0"
+                              />
                               <span className="text-sm font-bold text-white truncate">{land.naam}</span>
                             </div>
                           </div>
@@ -1289,10 +1296,10 @@ export default function ChatWizard({
 
                   {/* Footer button */}
                   <button
-                    onClick={() => setShowAllCountries(true)}
+                    onClick={() => { setShowAllCountries(true); setActiveTab('populair'); setSearchQuery(''); }}
                     className="w-full py-3 rounded-2xl border border-gray-200 bg-gray-50 text-[#0B2735] font-extrabold text-xs hover:bg-gray-100 transition"
                   >
-                    Toon alle 30+ landen
+                    Toon alle {WORLD_DESTINATIONS.length} landen
                   </button>
                 </div>
 
