@@ -148,7 +148,7 @@ export default function ReisplannerPage() {
     multiCountryLijst: [],
     gekozenRouteOptie: undefined,
     camperErvaring: undefined,
-    reisritme: 'Evenwelijk tempo',
+    reisritme: '',
     campingVoorkeur: undefined,
     tolwegenVoorkeur: undefined,
     specifiekeInteresses: undefined,

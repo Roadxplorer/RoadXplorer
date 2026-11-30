@@ -579,10 +579,10 @@ export default function ChatWizard({
     let rexTekst = '';
     
     if (isMulti) {
-      rexTekst = `Wat een ambitieuze rondreis door ${gekozenBestemming}! Ik stippel een aaneengesloten corridor uit met logische grensovergangen en de mooiste doorgaande routes. Wat is jullie reistempo en sfeervoorkeur?`;
+      rexTekst = `Wat een ambitieuze rondreis door ${gekozenBestemming}! Ik stippel een aaneengesloten corridor uit met logische grensovergangen en de mooiste doorgaande routes. Met welk voertuig wil je graag reizen?`;
     } else {
       const insight = destinationInsights[gekozenBestemming] || `${gekozenBestemming} staat op mijn lijst als top bestemming. Ik ken er de mooiste routes en verborgen campingplekken.`;
-      rexTekst = `${insight} Wat is jullie gewenste reistempo en dagbudget?`;
+      rexTekst = `${insight} Met welk voertuig wil je graag reizen?`;
     }
 
     const vertrekLabel = reisStijl === 'fly_drive' 
@@ -592,7 +592,7 @@ export default function ChatWizard({
     reageerLokaal(
       `Naar ${gekozenBestemming} vanuit ${vertrekLabel}`, 
       rexTekst, 
-      'tempo_budget'
+      'voertuig_keuze'
     );
   };
 
@@ -624,15 +624,15 @@ export default function ChatWizard({
     if (interesseSamenvatting) rexReactie += `, met nadruk op ${interesseSamenvatting}`;
     if (profiel.specifiekeWensen?.trim()) rexReactie += `. En ik heb jullie must-sees genoteerd — die komen zeker terug in de planning`;
     if (reisStijl === 'fly_drive') {
-      rexReactie += `. Kies nu het type voertuig dat jullie ter plekke willen huren:`;
+      rexReactie += `. Kies nu je bestemming:`;
     } else {
-      rexReactie += `. Met welk voertuig wil je graag reizen?`;
+      rexReactie += `. Kies nu je bestemming:`;
     }
     
     reageerLokaal(
       `Heenreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag | Budget: ${budget}${sfeer.length ? ` | ${sfeerSamenvatting}` : ''}`,
       rexReactie,
-      'voertuig_keuze'
+      'bestemming_sfeer'
     );
   };
 
@@ -1156,14 +1156,14 @@ export default function ChatWizard({
               </div>
             )}
 
-            {/* 4. BESTEMMING & MEERDERE LANDEN (MULTI-COUNTRY) */}
+            {/* 5. BESTEMMING & MEERDERE LANDEN (MULTI-COUNTRY) */}
             {stap === 'bestemming_sfeer' && (
               <div className="space-y-6">
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
                     <Globe className="w-5 h-5 text-[#0B7A7B]" /> Bestemming
                   </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 4 van 9</span>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 5 van 9</span>
                 </div>
 
                 {/* Vertrek vanaf input */}
@@ -1345,9 +1345,9 @@ export default function ChatWizard({
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
-                    <Gauge className="w-5 h-5 text-[#0B7A7B]" /> 5. Sfeervoorkeur &amp; Reistempo
+                    <Gauge className="w-5 h-5 text-[#0B7A7B]" /> 4. Sfeervoorkeur &amp; Reistempo
                   </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 5 van 9</span>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 4 van 9</span>
                 </div>
 
                 {/* Sfeer cards (Natuur vs Steden vs Kust vs Avontuur) */}
@@ -1440,6 +1440,7 @@ export default function ChatWizard({
                     <div>
                       <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Reisritme</label>
                       <select value={profiel.reisritme} onChange={(e) => setProfiel((p: any) => ({ ...p, reisritme: e.target.value }))} className="chatwizard-select w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]" style={{ fontSize: '12px' }}>
+                        <option value="">Selecteer reisritme...</option>
                         <option>Rustig (veel rustdagen, 2 nachten per plek)</option>
                         <option>Evenwichtig tempo</option>
                         <option>Actief (Ik plan meer highlights per dag in en beperk langere rustdagen.)</option>
