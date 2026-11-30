@@ -2048,6 +2048,7 @@ export default function ChatWizard({
             displayVertrek={displayVertrek}
             displayBestemming={displayBestemming}
             backgroundImage={countryImages[WORLD_DESTINATIONS.find((d) => d.naam === displayBestemming)?.code || ''] || ''}
+            landCode={WORLD_DESTINATIONS.find((d) => d.naam === displayBestemming)?.code || ''}
           />
         </div>
         {false && (
