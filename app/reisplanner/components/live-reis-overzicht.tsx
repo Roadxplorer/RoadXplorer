@@ -10,7 +10,8 @@ interface LiveReisOverzichtProps {
 }
 
 export default function LiveReisOverzicht({ profiel, displayVertrek, displayBestemming }: LiveReisOverzichtProps) {
-  const personen = (Number(profiel.aantalPersonen) || 2) + (Number(profiel.aantalKinderen) || 0);
+  const heeftGezelschap = Boolean(profiel.gezelschap && profiel.gezelschap.trim() !== '');
+  const personen = (Number(profiel.aantalPersonen) || 0) + (Number(profiel.aantalKinderen) || 0);
   const vertrek = displayVertrek || profiel.vertrekLocatie || 'Vertrek';
   const bestemming = displayBestemming || profiel.bestemming || 'Bestemming';
   const heeftRoute = Boolean(displayVertrek && displayBestemming);
@@ -73,7 +74,7 @@ export default function LiveReisOverzicht({ profiel, displayVertrek, displayBest
       <div className="px-4 pb-5 space-y-2">
         <div className="lo-chip lo-chip-1 flex items-center gap-3 bg-[#F8FAFB] rounded-2xl px-3.5 py-2.5 border border-gray-100">
           <Users className="w-4 h-4 text-[#0B7A7B]" />
-          <span className="text-xs font-bold text-[#0B2735]">{personen} {personen === 1 ? 'persoon' : 'personen'}{profiel.huisdierenMee ? ' · 🐾' : ''}</span>
+          <span className="text-xs font-bold text-[#0B2735]">{heeftGezelschap ? `${personen} ${personen === 1 ? 'persoon' : 'personen'}${profiel.huisdierenMee ? ' · 🐾' : ''}` : 'Personen nog te kiezen'}</span>
         </div>
         <div className="lo-chip lo-chip-2 flex items-center gap-3 bg-[#F8FAFB] rounded-2xl px-3.5 py-2.5 border border-gray-100">
           <Calendar className="w-4 h-4 text-[#0B7A7B]" />
