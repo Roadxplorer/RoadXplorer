@@ -1989,7 +1989,7 @@ export default function ChatWizard({
                 </div>
                 <div>
                   <span className="text-[9px] font-bold text-gray-400 uppercase block">Reisperiode</span>
-                  <span className="font-extrabold text-[#0B2735] text-xs">
+                  <span className="font-extrabold text-[#0B2735] text-xs font-sans">
                     {profiel.totaalNachten > 0 ? `${profiel.startDatum} t/m ${profiel.eindDatum} (${profiel.totaalNachten} nachten)` : 'Nog niet geselecteerd'}
                   </span>
                 </div>
@@ -2005,7 +2005,7 @@ export default function ChatWizard({
                 </div>
                 <div>
                   <span className="text-[9px] font-bold text-gray-400 uppercase block">Bestemming &amp; Landen</span>
-                  <span className="font-extrabold text-[#0B2735] text-xs">
+                  <span className="font-extrabold text-[#0B2735] text-xs font-sans">
                     {displayVertrek || 'Aankomst'} &rarr; {displayBestemming || 'Bestemming'}
                   </span>
                 </div>
@@ -2021,7 +2021,7 @@ export default function ChatWizard({
                 </div>
                 <div>
                   <span className="text-[9px] font-bold text-gray-400 uppercase block">Vervoermiddel</span>
-                  <span className="font-extrabold text-[#0B2735] text-xs">
+                  <span className="font-extrabold text-[#0B2735] text-xs font-sans">
                     {profiel.gekozenHuurVoertuig?.title || profiel.voertuigType || 'Nog te kiezen'}
                   </span>
                 </div>
@@ -2067,7 +2067,7 @@ export default function ChatWizard({
                   </div>
                   <div>
                     <span className="text-[9px] font-extrabold text-[#0B7A7B] uppercase block">Route-stijl</span>
-                    <span className="font-extrabold text-[#0B2735] text-xs">{profiel.gekozenRouteOptie}</span>
+                    <span className="font-extrabold text-[#0B2735] text-xs font-sans">{profiel.gekozenRouteOptie}</span>
                   </div>
                 </div>
                 <button onClick={() => { setReturnToStap('overzicht_afronding'); setStap('route_voorstellen'); }} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0 group-hover:text-[#0B4455] transition">Wijzig</button>
