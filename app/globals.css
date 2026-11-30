@@ -179,7 +179,10 @@ body {
 .lo-camp { opacity: 0; animation: loPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards; transform-box: fill-box; transform-origin: center; }
 
 .lo-bgfade { animation: loBgFade 1s ease-out forwards; }
-@keyframes loBgFade { 0% { opacity: 0; } 100% { opacity: 0.25; } }
+@keyframes loBgFade { 0% { opacity: 0; } 100% { opacity: 0.5; } }
+
+.lo-dest-title { animation: loDestTitle 0.7s cubic-bezier(0.16,1,0.3,1) forwards; }
+@keyframes loDestTitle { 0% { opacity: 0; transform: translateY(10px) scale(0.95); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
 
 @utility animate-unfold {
   animation: unfold 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;

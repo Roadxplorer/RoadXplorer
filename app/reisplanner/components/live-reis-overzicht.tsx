@@ -33,9 +33,18 @@ export default function LiveReisOverzicht({ profiel, displayVertrek, displayBest
     <div className="relative overflow-hidden rounded-3xl border border-gray-200/90 bg-gradient-to-b from-[#0B2735] to-[#0A3A44] shadow-lg">
       {/* Land-achtergrond */}
       {backgroundImage && (
-        <img src={backgroundImage} alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover opacity-25 lo-bgfade" />
+        <img src={backgroundImage} alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover opacity-50 lo-bgfade" />
       )}
-      {backgroundImage && <div className="absolute inset-0 bg-gradient-to-b from-[#0B2735]/70 via-[#0B2735]/80 to-[#0A3A44]/90" />}
+      {backgroundImage && <div className="absolute inset-0 bg-gradient-to-b from-[#0B2735]/50 via-[#0B2735]/60 to-[#0A3A44]/80" />}
+      {/* Grote bestemming */}
+      {heeftBestemming && (
+        <div className="relative z-10 px-5 pt-1 pb-3">
+          <h2 className="text-white font-black text-2xl leading-tight drop-shadow-lg lo-dest-title">{displayBestemming || bestemming}</h2>
+          <p className="text-white/70 text-[10px] font-bold flex items-center gap-1 mt-0.5">
+            <MapPin className="w-3 h-3 text-[#22D3EE]" />{vertrek} &rarr; {displayBestemming || bestemming}
+          </p>
+        </div>
+      )}
       {/* Header */}
       <div className="flex items-center justify-between px-5 pt-5 pb-3 relative z-10">
         <span className="text-[10px] font-extrabold uppercase tracking-wider text-white/80 flex items-center gap-1.5">
