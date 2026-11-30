@@ -305,7 +305,7 @@ export default function ChatWizard({
     }
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
-      lijst = lijst.filter((d) => d.naam.toLowerCase().includes(q) || d.regio.toLowerCase().includes(q));
+      lijst = lijst.filter((d) => d.naam.toLowerCase().includes(q));
     }
     return lijst;
   }, [activeTab, searchQuery, showAllCountries]);
@@ -1322,7 +1322,7 @@ export default function ChatWizard({
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="Zoek land of regio..."
-                        className="w-full pl-10 pr-4 bg-[#F4F6F7] border border-gray-200 rounded-xl py-2 text-xs font-bold outline-none placeholder:text-[10px] placeholder:text-gray-400"
+                        className="w-full pl-10 pr-4 bg-[#F4F6F7] border border-gray-200 rounded-xl py-2 text-[11px] font-bold outline-none placeholder:text-[10px] placeholder:text-gray-400"
                       />
                     </div>
                     <div className="flex gap-1.5 w-full min-w-[0]">
