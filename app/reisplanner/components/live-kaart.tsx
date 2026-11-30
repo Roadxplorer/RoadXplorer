@@ -10,19 +10,20 @@ interface LiveKaartProps {
   routeCoords: [number, number][];
   stops: { i: number; coords: [number, number]; naam: string }[];
   center: [number, number];
+  zoom?: number;
 }
 
 function MapControls() {
   const map = useMap();
   return (
     <div className="absolute right-2 top-2 z-[500] flex flex-col gap-1">
-      <button onClick={() => map.zoomIn()} className="w-7 h-7 rounded-lg bg-white shadow text-[#0B2735] flex items-center justify-center"><Plus className="w-4 h-4" /></button>
-      <button onClick={() => map.zoomOut()} className="w-7 h-7 rounded-lg bg-white shadow text-[#0B2735] flex items-center justify-center"><Minus className="w-4 h-4" /></button>
+      <button onClick={() => map.zoomIn()} className="w-7 h-7 rounded-lg bg-white shadow text-[#0B2735] flex items-center justify-center active:scale-90 transition"><Plus className="w-4 h-4" /></button>
+      <button onClick={() => map.zoomOut()} className="w-7 h-7 rounded-lg bg-white shadow text-[#0B2735] flex items-center justify-center active:scale-90 transition"><Minus className="w-4 h-4" /></button>
     </div>
   );
 }
 
-export default function LiveKaart({ routeCoords, stops, center }: LiveKaartProps) {
+export default function LiveKaart({ routeCoords, stops, center, zoom = 7 }: LiveKaartProps) {
   const [mapType, setMapType] = useState<'map' | 'sat' | '3d'>('map');
   const tileUrl = mapType === 'sat'
     ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
@@ -31,22 +32,30 @@ export default function LiveKaart({ routeCoords, stops, center }: LiveKaartProps
     : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 
   return (
-    <div className="rounded-2xl overflow-hidden border border-white/10 relative" style={{ height: 260 }}>
-      <MapContainer center={center} zoom={7} scrollWheelZoom={false} style={{ height: '100%', width: '100%' }}>
-        <TileLayer url={tileUrl} attribution='&copy; OpenStreetMap' />
-        <Polyline positions={routeCoords} pathOptions={{ color: '#22D3EE', weight: 4 }} />
+    <div className="rounded-2xl overflow-hidden border border-white/10 relative lo-mapreveal" style={{ height: 280 }}>
+      <MapContainer center={center} zoom={zoom} scrollWheelZoom={false} style={{ height: '100%', width: '100%' }}>
+        <TileLayer key={mapType} url={tileUrl} attribution='&copy; OpenStreetMap' />
+        {routeCoords.length >= 2 && <Polyline positions={routeCoords} pathOptions={{ color: '#22D3EE', weight: 4 }} className="lo-polyline" />}
         {stops.map((s) => (
-          <Marker key={s.i} position={s.coords} icon={L.divIcon({ className: '', html: `<div style="background:#0B7A7B;color:#fff;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;border:2px solid #22D3EE;">${s.i + 1}</div>`, iconSize: [22, 22] })}>
+          <Marker key={s.i} position={s.coords} icon={L.divIcon({ className: '', html: `<div style="background:#0B7A7B;color:#fff;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;border:2px solid #22D3EE;box-shadow:0 0 0 0 rgba(34,211,238,0.6);animation:loPinPulse 1.8s ease-out infinite;">${s.i + 1}</div>`, iconSize: [22, 22] })}>
             <Popup><span className="text-xs font-bold text-[#0B2735]">{s.naam}</span></Popup>
           </Marker>
         ))}
         <MapControls />
       </MapContainer>
+      {/* Kaarttypes-schakelaar */}
       <div className="absolute left-2 top-2 z-[500] flex gap-1 bg-white/90 backdrop-blur-sm rounded-lg p-0.5 shadow">
         {([['map', 'Kaart'], ['sat', 'Satelliet'], ['3d', '3D']] as const).map(([id, lbl]) => (
           <button key={id} onClick={() => setMapType(id)} className={`px-2 py-1 rounded-md text-[9px] font-extrabold transition ${mapType === id ? 'bg-[#0B7A7B] text-white' : 'text-[#0B2735]'}`}>{lbl}</button>
         ))}
       </div>
+      <style jsx global>{`
+        @keyframes loPinPulse {
+          0% { box-shadow: 0 0 0 0 rgba(34,211,238,0.6); }
+          70% { box-shadow: 0 0 0 10px rgba(34,211,238,0); }
+          100% { box-shadow: 0 0 0 0 rgba(34,211,238,0); }
+        }
+      `}</style>
     </div>
   );
 }

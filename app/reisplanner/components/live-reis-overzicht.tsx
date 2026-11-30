@@ -27,6 +27,19 @@ const pickCoords = (o: any): [number, number] | null => {
   return lat !== null && lng !== null ? [lat, lng] : null;
 };
 
+const COUNTRY_CENTER: Record<string, [number, number]> = {
+  NO: [65.0, 11.0], FR: [46.6, 2.4], IT: [42.8, 12.5], ES: [40.0, -3.7], AT: [47.6, 14.1],
+  DE: [51.1, 10.4], CH: [46.8, 8.2], HR: [45.1, 15.5], SE: [62.0, 15.0], DK: [56.0, 10.0],
+  PT: [39.5, -8.0], BE: [50.6, 4.6], FI: [64.0, 26.0], IS: [65.0, -19.0], IE: [53.2, -8.0],
+  PL: [52.0, 19.4], CZ: [49.8, 15.5], HU: [47.2, 19.5], GR: [39.0, 22.0], TR: [39.0, 35.0],
+  CA: [56.0, -106.0], US: [39.0, -98.0], BR: [-14.0, -52.0], AR: [-34.0, -64.0], CL: [-33.0, -71.0],
+  PE: [-10.0, -76.0], CO: [4.0, -73.0], EC: [-1.5, -78.0], AU: [-25.0, 134.0], NZ: [-41.0, 174.0],
+  ZA: [-29.0, 25.0], NA: [-22.0, 17.0], MA: [32.0, -6.0], EG: [26.0, 30.0], KE: [0.0, 38.0],
+  TZ: [-6.0, 35.0], BW: [-22.0, 24.0], MW: [-13.0, 34.0], TH: [15.0, 101.0], JP: [36.0, 138.0],
+  IN: [22.0, 79.0], VN: [16.0, 108.0], ID: [-2.0, 118.0], MY: [4.0, 102.0], LK: [7.8, 80.7],
+  NP: [28.0, 84.0],
+};
+
 export default function LiveReisOverzicht({ profiel, displayVertrek, displayBestemming, backgroundImage, landCode }: LiveReisOverzichtProps) {
   const heeftGezelschap = Boolean(profiel.gezelschap && profiel.gezelschap.trim() !== '');
   const vertrek = displayVertrek || profiel.vertrekLocatie || 'Vertrek';
@@ -49,7 +62,7 @@ export default function LiveReisOverzicht({ profiel, displayVertrek, displayBest
   const highlights = (Array.isArray(profiel.interessanteBezienswaardighedenKaart) && profiel.interessanteBezienswaardighedenKaart.length) || 0;
   const kilometers = profiel.totaalKm || profiel.afstandKm || (heeftRoute ? routeCoords.length * 80 : 0);
 
-  const center = (routeCoords[0] || [46.8182, 8.2275]) as [number, number];
+  const center = (routeCoords[0] || (landCode && COUNTRY_CENTER[landCode]) || [46.8182, 8.2275]) as [number, number];
   const isklaar = heeftRoute || (heeftBestemming && heeftPeriode && heeftGezelschap);
 
   const checklist = [
@@ -75,7 +88,7 @@ export default function LiveReisOverzicht({ profiel, displayVertrek, displayBest
       {/* HERO */}
       <div className="relative h-44 w-full overflow-hidden">
         {backgroundImage ? (
-          <img src={backgroundImage} alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover lo-bgfade" />
+          <img src={backgroundImage} alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover opacity-50 lo-bgfade lo-herozoom" />
         ) : (
           <div className="absolute inset-0 bg-gradient-to-br from-[#0B7A7B] to-[#0B2735]" />
         )}
@@ -114,10 +127,10 @@ export default function LiveReisOverzicht({ profiel, displayVertrek, displayBest
         </div>
       </div>
 
-      {/* KAART */}
-      {heeftRoute && (
+      {/* KAART - toont zodra bestemming gekozen (satelliet-optie beschikbaar) */}
+      {heeftBestemming && (
         <div className="relative z-10 px-4 pt-3">
-          <LiveKaart routeCoords={routeCoords} stops={stops.filter((s: { coords: [number, number] | null }) => s.coords) as any} center={center} />
+          <LiveKaart routeCoords={routeCoords} stops={stops.filter((s: { coords: [number, number] | null }) => s.coords) as any} center={center} zoom={heeftRoute ? 7 : 5} />
         </div>
       )}
 
@@ -129,7 +142,7 @@ export default function LiveReisOverzicht({ profiel, displayVertrek, displayBest
           { icon: Route, val: kilometers || '—', label: 'km' },
           { icon: Star, val: highlights || '—', label: 'highlights' },
         ].map((s) => (
-          <div key={s.label} className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-xl py-2.5 flex flex-col items-center gap-1">
+          <div key={s.label} className="lo-stat bg-white/5 backdrop-blur-sm border border-white/10 rounded-xl py-2.5 flex flex-col items-center gap-1">
             <s.icon className="w-4 h-4 text-[#D6A23A]" />
             <span className="text-white font-extrabold text-sm leading-none">{s.val}</span>
             <span className="text-white/50 text-[9px] font-bold uppercase">{s.label}</span>
