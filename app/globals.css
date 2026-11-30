@@ -114,6 +114,28 @@ body {
   animation: animate-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+@utility animate-unfold {
+  animation: unfold 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transform-origin: top center;
+}
+
+@keyframes unfold {
+  0% {
+    opacity: 0;
+    transform: perspective(800px) rotateX(-12deg) translateY(16px) scale(0.96);
+    clip-path: inset(0 0 100% 0 round 16px);
+  }
+  60% {
+    opacity: 1;
+    clip-path: inset(0 0 0 0 round 16px);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(800px) rotateX(0) translateY(0) scale(1);
+    clip-path: inset(0 0 0 0 round 16px);
+  }
+}
+
 @utility slide-up {
   animation: slide-up 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }

@@ -285,7 +285,6 @@ export default function ChatWizard({
   const [activeTab, setActiveTab] = useState('populair');
   const [showAllCountries, setShowAllCountries] = useState(false);
   const [countryImages, setCountryImages] = useState<Record<string, string>>({});
-  const [isTransitioning, setIsTransitioning] = useState(false);
 
   const filteredDestinations = React.useMemo(() => {
     let lijst = WORLD_DESTINATIONS;
@@ -464,12 +463,7 @@ export default function ChatWizard({
         voegBerichtToe('rex', volledigeTekst);
         if (isIntro) setIntroVoltooid(true);
         if (volgendeStap) {
-          // Toon overlay die oude vraag afdekt, wissel dan van stap, laat overlay uitfaden
-          setIsTransitioning(true);
-          setTimeout(() => {
-            setStap(volgendeStap);
-            setTimeout(() => setIsTransitioning(false), 250);
-          }, 500);
+          setTimeout(() => setStap(volgendeStap), 500);
         }
       }
     }, 25);
@@ -1005,15 +999,7 @@ export default function ChatWizard({
               </div>
             )}
             
-            <div key={stap} className="relative p-6 space-y-5">
-            {isTransitioning && (
-              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 rounded-2xl bg-white/90 backdrop-blur-md">
-                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#0B7A7B] to-[#054849] flex items-center justify-center shadow-lg">
-                  <Sparkles className="w-5 h-5 text-[#D6A23A] animate-pulse" />
-                </div>
-                <p className="text-xs font-bold text-[#0B7A7B]">ReX stelt je volgende vraag op...</p>
-              </div>
-            )}
+            <div key={stap} className="p-6 space-y-5 animate-unfold">
             
             {/* Terug naar overzicht knop (wordt getoond bij wijzigen vanuit dossier) */}
             {returnToStap === 'overzicht_afronding' && (
