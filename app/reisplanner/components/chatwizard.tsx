@@ -4,6 +4,7 @@ import React, { useRef, useEffect, useState } from 'react';
 import { DayPicker } from 'react-day-picker';
 import 'react-day-picker/dist/style.css';
 import { parseISO, format } from 'date-fns';
+import { nl } from 'date-fns/locale';
 import {
   Home,
   User,
@@ -1107,6 +1108,11 @@ export default function ChatWizard({
                     <DayPicker
                       mode="range"
                       numberOfMonths={1}
+                      locale={nl}
+                      weekStartsOn={1}
+                      formatters={{
+                        formatWeekdayName: (date) => ['Zo', 'Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za'][date.getDay()],
+                      }}
                       selected={{
                         from: profiel.startDatum ? parseISO(profiel.startDatum) : undefined,
                         to: profiel.eindDatum ? parseISO(profiel.eindDatum) : undefined,
