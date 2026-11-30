@@ -1422,7 +1422,7 @@ export default function ChatWizard({
                     value={profiel.bestemming}
                     onChange={(e) => setProfiel((p: any) => ({ ...p, bestemming: e.target.value }))}
                     placeholder={reisStijl === 'fly_drive' ? 'Bijv. Vancouver, Calgary, Kaapstad...' : 'Bijv. Loire-vallei, Dolomieten, Geirangerfjord...'}
-                    className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none placeholder:text-gray-400"
+                    className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none placeholder:text-[10px] placeholder:text-gray-400"
                   />
                   {reisStijl === 'fly_drive' && (
                     <p className="text-[10px] text-[#0B7A7B] font-bold mt-1">
