@@ -3,7 +3,7 @@
 import React, { useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import {
-  Users, Sparkles, Tent, Star, Route, Calendar, Check, MapPin, Van,
+  Users, Sparkles, Tent, Star, Route, Calendar, Check, MapPin,
 } from 'lucide-react';
 
 const LiveKaart = dynamic(() => import('./live-kaart'), { ssr: false });
@@ -164,15 +164,49 @@ export default function LiveReisOverzicht({ profiel, displayVertrek, displayBest
         </div>
       </div>
 
-      {/* CAMPER die onderaan over de weg rijdt */}
-      <div className="relative z-10 h-14 overflow-hidden bg-gradient-to-b from-[#0A3A44] to-[#082A33]">
+      {/* CAMPER die onderaan door het landschap rijdt */}
+      <div className="relative z-10 h-24 overflow-hidden bg-gradient-to-b from-[#0A3A44] to-[#082A33]">
+        {/* Lucht / wolken */}
+        <div className="absolute top-2 left-0 right-0 h-10">
+          <div className="lo-cloud lo-cloud-1 absolute top-1 w-10 h-4 bg-white/20 rounded-full blur-[1px]" />
+          <div className="lo-cloud lo-cloud-2 absolute top-3 w-14 h-5 bg-white/15 rounded-full blur-[1px]" />
+          <div className="lo-sun absolute top-1 right-4 w-6 h-6 rounded-full bg-gradient-to-br from-yellow-300 to-[#D6A23A] shadow-[0_0_16px_4px_rgba(214,162,58,0.5)]" />
+        </div>
+        {/* Bergen parallax */}
+        <svg className="absolute bottom-8 left-0 w-[200%] h-12 lo-mountains-move" viewBox="0 0 800 60" preserveAspectRatio="none">
+          <path d="M0,60 L80,20 L140,45 L220,10 L300,50 L380,15 L460,45 L540,20 L620,50 L700,15 L800,45 L800,60 Z" fill="rgba(255,255,255,0.08)" />
+        </svg>
+        {/* Bomen parallax */}
+        <div className="absolute bottom-8 left-0 w-[200%] h-8 lo-trees-move flex items-end gap-6 px-4">
+          {Array.from({ length: 16 }).map((_, i) => (
+            <div key={i} className="w-3 h-6 bg-emerald-600/40 rounded-t-full shrink-0" style={{ height: `${16 + (i % 3) * 6}px` }} />
+          ))}
+        </div>
         {/* Weg */}
-        <div className="absolute bottom-0 left-0 right-0 h-8 bg-[#1f2937]">
+        <div className="absolute bottom-0 left-0 right-0 h-9 bg-[#1f2937]">
           <div className="absolute top-1/2 left-0 right-0 h-0.5 -translate-y-1/2 lo-roadline" style={{ backgroundImage: 'repeating-linear-gradient(90deg, #D6A23A 0 16px, transparent 16px 32px)' }} />
         </div>
-        {/* Camper */}
+        {/* Camper met draaiende wielen */}
         <div className="absolute bottom-3 lo-camper">
-          <Van className="w-8 h-8 text-[#D6A23A] drop-shadow-lg" />
+          <div className="relative lo-camper-bounce">
+            {/* Camper body */}
+            <div className="relative w-16 h-9 bg-gradient-to-b from-[#D6A23A] to-[#B8892F] rounded-md shadow-lg">
+              {/* Dak */}
+              <div className="absolute -top-1 left-1 right-1 h-2 bg-[#0B7A7B] rounded-t-md" />
+              {/* Raam */}
+              <div className="absolute top-1.5 left-2 w-5 h-3 bg-[#0B2735]/70 rounded-sm" />
+              <div className="absolute top-1.5 right-2 w-4 h-3 bg-[#0B2735]/70 rounded-sm" />
+              {/* Wielen */}
+              <div className="lo-wheel absolute -bottom-2 left-2 w-4 h-4 rounded-full bg-[#111827] border-2 border-gray-400 flex items-center justify-center">
+                <div className="w-2 h-0.5 bg-gray-400" />
+              </div>
+              <div className="lo-wheel absolute -bottom-2 right-2 w-4 h-4 rounded-full bg-[#111827] border-2 border-gray-400 flex items-center justify-center">
+                <div className="w-2 h-0.5 bg-gray-400" />
+              </div>
+            </div>
+            {/* Uitlaatrook */}
+            <div className="lo-smoke absolute -left-2 bottom-1 w-2 h-2 rounded-full bg-white/30" />
+          </div>
         </div>
       </div>
     </div>
