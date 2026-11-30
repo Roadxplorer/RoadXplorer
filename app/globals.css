@@ -134,6 +134,24 @@ body {
   }
 }
 
+/* Live Reis Overzicht - doorlopende animatie */
+.lo-land { opacity: 0; animation: loFade 0.6s ease-out 0.1s forwards; }
+.lo-route { animation: loRoute 2s ease-in-out 0.6s forwards; }
+.lo-marker { opacity: 0; animation: loPop 0.4s cubic-bezier(0.34,1.56,0.64,1) 0.3s forwards; transform-box: fill-box; transform-origin: center; }
+.lo-marker-dest { animation-delay: 2.4s; }
+.lo-label { opacity: 0; animation: loFade 0.5s ease-out 0.5s forwards; }
+.lo-label-dest { animation-delay: 2.5s; }
+.lo-chip { opacity: 0; transform: translateY(12px); animation: loChip 0.55s cubic-bezier(0.16,1,0.3,1) forwards; }
+.lo-chip-1 { animation-delay: 3s; }
+.lo-chip-2 { animation-delay: 3.3s; }
+.lo-chip-3 { animation-delay: 3.6s; }
+.lo-chip-4 { animation-delay: 4s; }
+
+@keyframes loFade { to { opacity: 1; } }
+@keyframes loRoute { to { stroke-dashoffset: 0; } }
+@keyframes loPop { 0% { opacity: 0; transform: scale(0); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes loChip { 0% { opacity: 0; transform: translateY(12px); } 100% { opacity: 1; transform: translateY(0); } }
+
 @utility animate-unfold {
   animation: unfold 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   transform-origin: top center;

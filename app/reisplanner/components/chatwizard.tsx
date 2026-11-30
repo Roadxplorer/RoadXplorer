@@ -5,6 +5,7 @@ import { DayPicker } from 'react-day-picker';
 import 'react-day-picker/dist/style.css';
 import { parseISO, format } from 'date-fns';
 import { nl } from 'date-fns/locale';
+import LiveReisOverzicht from './live-reis-overzicht';
 import {
   Home,
   User,
@@ -2040,7 +2041,11 @@ export default function ChatWizard({
       {/* RECHTER KOLOM: LIVE DOSSIER KAART (6 COLS) */}
       <div className="lg:col-span-6 space-y-4 sticky top-20">
         
-        {/* Dossier header met voortgang */}
+        {/* Live Reis Overzicht - doorlopende animatie die de complete reis uitstippelt */}
+        <div key={`${profiel.gezelschap}-${profiel.aantalPersonen}-${profiel.aantalKinderen}-${profiel.startDatum}-${profiel.eindDatum}-${displayVertrek}-${displayBestemming}-${profiel.voertuigType}-${profiel.gekozenHuurVoertuig?.title}-${profiel.budgetNiveau}-${profiel.reisritme}`}>
+          <LiveReisOverzicht profiel={profiel} displayVertrek={displayVertrek} displayBestemming={displayBestemming} />
+        </div>
+        {false && (
         <div className="bg-white rounded-3xl border border-gray-200/90 shadow-sm p-6">
           <div className="flex items-center justify-between mb-4">
             <div>
@@ -2191,6 +2196,7 @@ export default function ChatWizard({
             )}
           </div>
         </div>
+        )}
       </div>
 
       <style jsx global>{`
