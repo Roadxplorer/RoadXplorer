@@ -150,6 +150,21 @@ export default function LiveReisOverzicht({ profiel, displayVertrek, displayBest
         ))}
       </div>
 
+      {/* REISTEMPO & BUDGET */}
+      {(profiel.reisritme || profiel.budgetNiveau || profiel.maxRijUrenHeenreis || profiel.maxRijUrenOpBestemming) ? (
+        <div className="relative z-10 px-4 pb-2">
+          <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-3 space-y-1.5">
+            <p className="text-white/90 text-[10px] font-extrabold uppercase tracking-wider flex items-center gap-1.5"><Sparkles className="w-3 h-3 text-[#D6A23A]" />Reistempo &amp; Budget</p>
+            <div className="flex flex-wrap gap-1.5">
+              {profiel.budgetNiveau && <span className="text-[10px] font-bold text-white bg-[#0B7A7B]/30 border border-[#0B7A7B]/40 rounded-full px-2.5 py-0.5">{profiel.budgetNiveau}</span>}
+              {profiel.reisritme && <span className="text-[10px] font-bold text-white bg-emerald-500/20 border border-emerald-400/30 rounded-full px-2.5 py-0.5">{profiel.reisritme}</span>}
+              {profiel.maxRijUrenHeenreis ? <span className="text-[10px] font-bold text-white/80 bg-white/5 border border-white/10 rounded-full px-2.5 py-0.5">Heen max {profiel.maxRijUrenHeenreis}u</span> : null}
+              {profiel.maxRijUrenOpBestemming ? <span className="text-[10px] font-bold text-white/80 bg-white/5 border border-white/10 rounded-full px-2.5 py-0.5">Lokaal max {profiel.maxRijUrenOpBestemming}u</span> : null}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {/* ONDERBALK: tijdlijn */}
       <div className="relative z-10 px-4 pb-4">
         <div className="flex items-center justify-between gap-1">
