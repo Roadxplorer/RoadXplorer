@@ -367,7 +367,9 @@ export default function ChatWizard({
         setGebezigdeTekst('');
         voegBerichtToe('rex', volledigeTekst);
         if (isIntro) setIntroVoltooid(true);
-        if (volgendeStap) setStap(volgendeStap);
+        if (volgendeStap) {
+          setTimeout(() => setStap(volgendeStap), 800);
+        }
       }
     }, 25);
   };
