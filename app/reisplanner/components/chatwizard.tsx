@@ -953,7 +953,7 @@ export default function ChatWizard({
       )}
 
       {/* LINKER KOLOM: CHAT EN INTERACTIEVE WIZARD (6 COLS) */}
-      <div className="lg:col-span-6 flex flex-col space-y-5 print:hidden min-h-0 h-[calc(100vh-var(--safe-top)-var(--safe-bottom)-60px)] lg:h-auto">
+      <div className="lg:col-span-5 flex flex-col space-y-5 print:hidden min-h-0 h-[calc(100vh-var(--safe-top)-var(--safe-bottom)-60px)] lg:h-auto">
         
         {/* CHAT BERICHTEN VENSTER */}
         <div ref={chatContainerRef} className="relative bg-white/80 backdrop-blur-xl rounded-3xl border border-white/60 shadow-[0_8px_40px_-12px_rgba(11,122,123,0.25)] p-4 sm:p-5 space-y-3 flex-1 min-h-0 h-full lg:max-h-[380px] overflow-y-auto overscroll-contain">
@@ -2039,7 +2039,7 @@ export default function ChatWizard({
       </div>
 
       {/* RECHTER KOLOM: LIVE DOSSIER KAART (6 COLS) */}
-      <div className="lg:col-span-6 space-y-4 sticky top-20">
+      <div className="lg:col-span-7 space-y-4 sticky top-20">
         
         {/* Live Reis Overzicht - doorlopende animatie die de complete reis uitstippelt */}
         <div>
