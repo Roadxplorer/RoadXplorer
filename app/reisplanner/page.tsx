@@ -546,13 +546,11 @@ export default function ReisplannerPage() {
                   ReX AI Reisplanner {profiel.bestemming ? `— ${displayVertrek} naar ${displayBestemming}` : ''}
                 </h1>
                 <span className="bg-[#D6A23A] text-[#0B2735] text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                  <Sparkles className="w-3 h-3" /> 100% AI-Driven
+                  <Sparkles className="w-3 h-3" /> AI-Driven
                 </span>
               </div>
               <p className="text-xs text-teal-100/90 mt-0.5">
-                {ingelogdeUser 
-                  ? `Ingelogd als ${profiel.username || 'Reiziger'} • Alles wordt automatisch opgeslagen.` 
-                  : 'Start jouw ultieme roadtrip met onze intelligente AI-assistent.'}
+                {'Start jouw ultieme roadtrip met onze intelligente AI-assistent.'}
               </p>
             </div>
           </div>
