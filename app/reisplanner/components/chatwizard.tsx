@@ -137,7 +137,7 @@ const POPULAIRE_LANDEN = ['Noorwegen', 'Frankrijk', 'Italië', 'Spanje', 'Oosten
 
 const LANDMARK_MAP: Record<string, string> = {
   NO: 'Geirangerfjord',
-  FR: 'Eiffel Tower',
+  FR: 'Paris',
   IT: 'Dolomites',
   ES: 'Sagrada Família',
   AT: 'Hallstatt',
