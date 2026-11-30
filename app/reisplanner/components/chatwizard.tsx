@@ -243,6 +243,8 @@ export default function ChatWizard({
         lijst = WORLD_DESTINATIONS.filter((d) => d.regio === 'Europa');
       } else if (activeTab === 'amerika') {
         lijst = WORLD_DESTINATIONS.filter((d) => d.regio === 'Noord-Amerika' || d.regio === 'Zuid-Amerika' || d.regio === 'Oceanië');
+      } else if (activeTab === 'afrika') {
+        lijst = WORLD_DESTINATIONS.filter((d) => d.regio === 'Afrika');
       }
     }
     if (searchQuery.trim()) {
@@ -1225,10 +1227,11 @@ export default function ChatWizard({
                         { id: 'populair', label: 'Populaire Keuzes' },
                         { id: 'europa', label: 'Europa' },
                         { id: 'amerika', label: 'Amerika & Oceanië' },
+                        { id: 'afrika', label: 'Afrika' },
                       ].map((tab) => (
                         <button
                           key={tab.id}
-                          onClick={() => setActiveTab(tab.id)}
+                          onClick={() => { setActiveTab(tab.id); setShowAllCountries(false); }}
                           className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
                             activeTab === tab.id
                               ? 'bg-[#0B7A7B] text-white'
