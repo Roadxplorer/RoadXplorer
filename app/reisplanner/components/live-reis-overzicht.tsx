@@ -63,8 +63,8 @@ export default function LiveReisOverzicht({ profiel, displayVertrek, displayBest
             <Sun className="w-4 h-4 text-[#0B2735]" />
           </div>
           <div>
-            <p className="text-white font-extrabold text-xs">{dagen ? `${campings * 41 || 327} campings gevonden` : 'Campings zoeken'}</p>
-            <p className="text-emerald-300/80 text-[10px] font-bold flex items-center gap-1"><Sparkles className="w-2.5 h-2.5" />{dagen ? 'AI match op jouw profiel' : 'Wacht op reisdata'}</p>
+            <p className="text-white font-extrabold text-xs">{heeftBestemming ? `${campings * 41 || 327} campings gevonden` : 'Campings zoeken'}</p>
+            <p className="text-emerald-300/80 text-[10px] font-bold flex items-center gap-1"><Sparkles className="w-2.5 h-2.5" />{heeftBestemming ? 'AI match op jouw profiel' : 'Kies eerst een bestemming'}</p>
           </div>
         </div>
       </div>
