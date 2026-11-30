@@ -233,6 +233,7 @@ export default function ChatWizard({
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('populair');
   const [showAllCountries, setShowAllCountries] = useState(false);
+  const [countryImages, setCountryImages] = useState<Record<string, string>>({});
 
   const filteredDestinations = React.useMemo(() => {
     let lijst = WORLD_DESTINATIONS;
@@ -257,6 +258,38 @@ export default function ChatWizard({
     }
     return lijst;
   }, [activeTab, searchQuery, showAllCountries]);
+
+  // Fetch landafbeeldingen van Wikipedia REST API (Wikimedia Commons)
+  useEffect(() => {
+    let cancelled = false;
+    const fetchImages = async () => {
+      const missing = filteredDestinations.filter((d) => !countryImages[d.code]);
+      if (missing.length === 0) return;
+      const results = await Promise.all(
+        missing.map(async (land) => {
+          try {
+            const res = await fetch(
+              `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(land.naam)}`
+            );
+            if (!res.ok) return null;
+            const data = await res.json();
+            const src = data.thumbnail?.source || data.originalimage?.source;
+            return src ? { code: land.code, src } : null;
+          } catch {
+            return null;
+          }
+        })
+      );
+      if (cancelled) return;
+      const newImages: Record<string, string> = {};
+      results.forEach((r) => { if (r) newImages[r.code] = r.src; });
+      if (Object.keys(newImages).length > 0) {
+        setCountryImages((prev) => ({ ...prev, ...newImages }));
+      }
+    };
+    fetchImages();
+    return () => { cancelled = true; };
+  }, [filteredDestinations]);
 
   const showToast = (message: string, type: 'error' | 'info' | 'success' = 'error') => {
     const id = Date.now();
@@ -1279,7 +1312,7 @@ export default function ChatWizard({
                           }`}
                         >
                           <img
-                            src={IMAGE_MAP[land.code] || 'https://picsum.photos/seed/world/600/400'}
+                            src={countryImages[land.code] || IMAGE_MAP[land.code] || 'https://picsum.photos/seed/world/600/400'}
                             alt={land.naam}
                             className="w-full h-44 object-cover"
                             onError={(e) => { (e.target as HTMLImageElement).src = 'https://picsum.photos/seed/world/600/400'; }}
