@@ -2042,8 +2042,13 @@ export default function ChatWizard({
       <div className="lg:col-span-6 space-y-4 sticky top-20">
         
         {/* Live Reis Overzicht - doorlopende animatie die de complete reis uitstippelt */}
-        <div key={`${profiel.gezelschap}-${profiel.aantalPersonen}-${profiel.aantalKinderen}-${profiel.startDatum}-${profiel.eindDatum}-${displayVertrek}-${displayBestemming}-${profiel.voertuigType}-${profiel.gekozenHuurVoertuig?.title}-${profiel.budgetNiveau}-${profiel.reisritme}`}>
-          <LiveReisOverzicht profiel={profiel} displayVertrek={displayVertrek} displayBestemming={displayBestemming} />
+        <div>
+          <LiveReisOverzicht
+            profiel={profiel}
+            displayVertrek={displayVertrek}
+            displayBestemming={displayBestemming}
+            backgroundImage={countryImages[WORLD_DESTINATIONS.find((d) => d.naam === displayBestemming)?.code || ''] || ''}
+          />
         </div>
         {false && (
         <div className="bg-white rounded-3xl border border-gray-200/90 shadow-sm p-6">

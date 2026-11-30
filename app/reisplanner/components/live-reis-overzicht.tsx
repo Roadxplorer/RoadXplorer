@@ -7,9 +7,10 @@ interface LiveReisOverzichtProps {
   profiel: any;
   displayVertrek?: string;
   displayBestemming?: string;
+  backgroundImage?: string;
 }
 
-export default function LiveReisOverzicht({ profiel, displayVertrek, displayBestemming }: LiveReisOverzichtProps) {
+export default function LiveReisOverzicht({ profiel, displayVertrek, displayBestemming, backgroundImage }: LiveReisOverzichtProps) {
   const heeftGezelschap = Boolean(profiel.gezelschap && profiel.gezelschap.trim() !== '');
   const personen = (Number(profiel.aantalPersonen) || 0) + (Number(profiel.aantalKinderen) || 0);
   const vertrek = displayVertrek || profiel.vertrekLocatie || 'Vertrek';
@@ -29,6 +30,11 @@ export default function LiveReisOverzicht({ profiel, displayVertrek, displayBest
 
   return (
     <div className="relative overflow-hidden rounded-3xl border border-gray-200/90 bg-gradient-to-b from-[#0B2735] to-[#0A3A44] shadow-lg">
+      {/* Land-achtergrond */}
+      {backgroundImage && (
+        <img src={backgroundImage} alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover opacity-25 lo-bgfade" />
+      )}
+      {backgroundImage && <div className="absolute inset-0 bg-gradient-to-b from-[#0B2735]/70 via-[#0B2735]/80 to-[#0A3A44]/90" />}
       {/* Header */}
       <div className="flex items-center justify-between px-5 pt-5 pb-3 relative z-10">
         <span className="text-[10px] font-extrabold uppercase tracking-wider text-white/80 flex items-center gap-1.5">
