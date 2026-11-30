@@ -5,6 +5,7 @@ import { DayPicker } from 'react-day-picker';
 import 'react-day-picker/dist/style.css';
 import { parseISO, format } from 'date-fns';
 import { nl } from 'date-fns/locale';
+import ReisProfielReveal from './reisprofiel-reveal';
 import {
   Home,
   User,
@@ -285,6 +286,7 @@ export default function ChatWizard({
   const [activeTab, setActiveTab] = useState('populair');
   const [showAllCountries, setShowAllCountries] = useState(false);
   const [countryImages, setCountryImages] = useState<Record<string, string>>({});
+  const [showReveal, setShowReveal] = useState(false);
 
   const filteredDestinations = React.useMemo(() => {
     let lijst = WORLD_DESTINATIONS;
@@ -819,6 +821,7 @@ export default function ChatWizard({
   };
 
   const handleStartGeneratie = async () => {
+    setShowReveal(true);
     setIsPlanningGenereren(true);
     try {
       await genereerVolledigeDagPlanning();
@@ -2240,6 +2243,10 @@ export default function ChatWizard({
           </div>
         ))}
       </div>
+
+      {showReveal && (
+        <ReisProfielReveal profiel={profiel} onComplete={() => setShowReveal(false)} />
+      )}
 
     </div>
   );
