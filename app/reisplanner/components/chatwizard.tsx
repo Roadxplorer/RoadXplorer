@@ -241,8 +241,12 @@ export default function ChatWizard({
         lijst = WORLD_DESTINATIONS.filter((d) => POPULAIRE_LANDEN.includes(d.naam));
       } else if (activeTab === 'europa') {
         lijst = WORLD_DESTINATIONS.filter((d) => d.regio === 'Europa');
-      } else if (activeTab === 'amerika') {
-        lijst = WORLD_DESTINATIONS.filter((d) => d.regio === 'Noord-Amerika' || d.regio === 'Zuid-Amerika' || d.regio === 'Oceanië');
+      } else if (activeTab === 'noord_amerika') {
+        lijst = WORLD_DESTINATIONS.filter((d) => d.regio === 'Noord-Amerika');
+      } else if (activeTab === 'zuid_amerika') {
+        lijst = WORLD_DESTINATIONS.filter((d) => d.regio === 'Zuid-Amerika');
+      } else if (activeTab === 'oceanie') {
+        lijst = WORLD_DESTINATIONS.filter((d) => d.regio === 'Oceanië');
       } else if (activeTab === 'afrika') {
         lijst = WORLD_DESTINATIONS.filter((d) => d.regio === 'Afrika');
       }
@@ -1226,7 +1230,9 @@ export default function ChatWizard({
                       {[
                         { id: 'populair', label: 'Populaire Keuzes' },
                         { id: 'europa', label: 'Europa' },
-                        { id: 'amerika', label: 'Amerika & Oceanië' },
+                        { id: 'noord_amerika', label: 'Noord-Amerika' },
+                        { id: 'zuid_amerika', label: 'Zuid-Amerika' },
+                        { id: 'oceanie', label: 'Oceanië' },
                         { id: 'afrika', label: 'Afrika' },
                       ].map((tab) => (
                         <button
