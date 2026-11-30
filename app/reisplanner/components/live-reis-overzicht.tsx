@@ -3,7 +3,7 @@
 import React, { useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import {
-  Users, Sparkles, Tent, Star, Route, Calendar, Check, MapPin,
+  Users, Sparkles, Tent, Star, Route, Calendar, Check, MapPin, Van,
 } from 'lucide-react';
 
 const LiveKaart = dynamic(() => import('./live-kaart'), { ssr: false });
@@ -161,6 +161,18 @@ export default function LiveReisOverzicht({ profiel, displayVertrek, displayBest
               <span className={`text-[8px] font-bold text-center leading-tight ${t.klaar ? 'text-emerald-300' : 'text-white/30'}`}>{t.label}</span>
             </div>
           ))}
+        </div>
+      </div>
+
+      {/* CAMPER die onderaan over de weg rijdt */}
+      <div className="relative z-10 h-14 overflow-hidden bg-gradient-to-b from-[#0A3A44] to-[#082A33]">
+        {/* Weg */}
+        <div className="absolute bottom-0 left-0 right-0 h-8 bg-[#1f2937]">
+          <div className="absolute top-1/2 left-0 right-0 h-0.5 -translate-y-1/2 lo-roadline" style={{ backgroundImage: 'repeating-linear-gradient(90deg, #D6A23A 0 16px, transparent 16px 32px)' }} />
+        </div>
+        {/* Camper */}
+        <div className="absolute bottom-3 lo-camper">
+          <Van className="w-8 h-8 text-[#D6A23A] drop-shadow-lg" />
         </div>
       </div>
     </div>

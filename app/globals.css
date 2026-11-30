@@ -194,6 +194,14 @@ body {
 .lo-stat:nth-child(4) { animation-delay: 0.4s; }
 @keyframes loStatPop { 0% { opacity: 0; transform: translateY(10px) scale(0.9); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
 
+.lo-camper { animation: loCamperDrive 7s linear infinite; }
+@keyframes loCamperDrive {
+  0% { left: -12%; }
+  100% { left: 100%; }
+}
+.lo-roadline { animation: loRoadMove 0.6s linear infinite; }
+@keyframes loRoadMove { to { background-position-x: 32px; } }
+
 .lo-dest-title { animation: loDestTitle 0.7s cubic-bezier(0.16,1,0.3,1) forwards; }
 @keyframes loDestTitle { 0% { opacity: 0; transform: translateY(10px) scale(0.95); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
 
