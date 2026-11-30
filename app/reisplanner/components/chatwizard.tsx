@@ -2030,6 +2030,7 @@ export default function ChatWizard({
             </div>
 
 {/* 5. Reistempo & Budget */}
+{(profiel.reisritme || profiel.budgetNiveau || profiel.maxRijUrenHeenreis || profiel.maxRijUrenOpBestemming) && (
             <div className="bg-[#F8FAFB] p-3.5 rounded-2xl flex items-center justify-between border border-gray-200/60 group">
               <div className="flex items-center gap-3">
                 <div className="w-7 h-7 rounded-xl bg-[#0B7A7B]/10 flex items-center justify-center">
@@ -2039,7 +2040,7 @@ export default function ChatWizard({
                   <span className="text-[9px] font-bold text-gray-400 uppercase block">Reistempo & Budget</span>
                   <div className="space-y-0.5">
                     <div className="font-extrabold text-[#0B2735] text-xs font-sans">
-                      {reisStijl === 'fly_drive' ? `Vliegtuig | ${profiel.budgetNiveau || 'Comfort'}` : `Heen: max ${profiel.maxRijUrenHeenreis || 6}u | Lokaal: max ${profiel.maxRijUrenOpBestemming || 2}u | ${profiel.budgetNiveau || 'Comfort'}`}
+                      {reisStijl === 'fly_drive' ? `Vliegtuig | ${profiel.budgetNiveau || 'Geen budget gekozen'}` : `Heen: max ${profiel.maxRijUrenHeenreis || '?' }u | Lokaal: max ${profiel.maxRijUrenOpBestemming || '?' }u | ${profiel.budgetNiveau || 'Geen budget gekozen'}`}
                     </div>
                     {profiel.reisritme && (
                       <div className="text-[10px] font-medium text-gray-500 font-sans">{profiel.reisritme}</div>
@@ -2052,6 +2053,7 @@ export default function ChatWizard({
               </div>
               <button onClick={() => { setReturnToStap('overzicht_afronding'); setStap('tempo_budget'); }} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0 group-hover:text-[#0B4455] transition">Wijzig</button>
             </div>
+)}
             {/* 6. Route-stijl */}
             {profiel.gekozenRouteOptie && (
               <div className="bg-[#0B7A7B]/10 border border-[#0B7A7B]/30 p-3.5 rounded-2xl flex items-center justify-between group">
