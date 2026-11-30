@@ -552,7 +552,7 @@ export default function ChatWizard({
       ? 'Fly & Drive gekozen! Jullie vliegen naar de bestemming en huuren daar een voertuig ter plekke. Geen lange heenreis met het voertuig — de rondreis start op locatie.'
       : `Rijvakantie gekozen! Jullie rijden zelf vanaf ${profiel.vertrekLocatie || 'huis'} naar de bestemming met het voertuig.`;
 
-    reageerLokaal(reisStijlLabel, rexReactie, 'bestemming_sfeer');
+    reageerLokaal(reisStijlLabel, rexReactie, 'tempo_budget');
   };
 
   const toggleLand = (landNaam: string) => {
@@ -851,8 +851,8 @@ export default function ChatWizard({
     { id: 'gezelschap', nr: 1, label: 'Gezelschap' },
     { id: 'datums', nr: 2, label: 'Datums' },
     { id: 'reisstijl', nr: 3, label: 'Reisstijl' },
-    { id: 'bestemming_sfeer', nr: 4, label: 'Bestemming' },
-    { id: 'tempo_budget', nr: 5, label: 'Stijl & Budget' },
+    { id: 'tempo_budget', nr: 4, label: 'Stijl & Budget' },
+    { id: 'bestemming_sfeer', nr: 5, label: 'Bestemming' },
     { id: 'voertuig_keuze', nr: 6, label: 'Vervoer' },
     { id: 'voertuig_details', nr: 7, label: 'AI Match' },
     { id: 'route_voorstellen', nr: 8, label: 'Route-stijl' },
