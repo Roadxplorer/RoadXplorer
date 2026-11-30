@@ -285,6 +285,7 @@ export default function ChatWizard({
   const [activeTab, setActiveTab] = useState('populair');
   const [showAllCountries, setShowAllCountries] = useState(false);
   const [countryImages, setCountryImages] = useState<Record<string, string>>({});
+  const [isTransitioning, setIsTransitioning] = useState(false);
 
   const filteredDestinations = React.useMemo(() => {
     let lijst = WORLD_DESTINATIONS;
@@ -432,7 +433,10 @@ export default function ChatWizard({
   useEffect(() => {
     if (stap === 'gezelschap' && berichten.length === 0 && !rexTypt) {
       setIntroVoltooid(false);
-      const naam = reisVoorNaam ? `, ${reisVoorNaam}` : '';
+      const introNaam = profiel.voorWie && profiel.voorWie.trim() !== ''
+        ? profiel.voorWie
+        : (profiel.username && profiel.username.trim() !== '' ? profiel.username : '');
+      const naam = introNaam ? `, ${introNaam}` : '';
       startTypeAnimatie(`Hoi${naam}! 👋 Ik ben ReX — de AI die jouw perfecte roadtrip samenstelt. Ik analyseer jouw wensen, combineer duizenden campings en routes, en maak een plan dat écht bij jullie past. Laten we beginnen: met wie ga je op avontuur?`, undefined, true);
     }
   }, [stap]);
@@ -460,7 +464,12 @@ export default function ChatWizard({
         voegBerichtToe('rex', volledigeTekst);
         if (isIntro) setIntroVoltooid(true);
         if (volgendeStap) {
-          setTimeout(() => setStap(volgendeStap), 800);
+          // Toon overlay die oude vraag afdekt, wissel dan van stap, laat overlay uitfaden
+          setIsTransitioning(true);
+          setTimeout(() => {
+            setStap(volgendeStap);
+            setTimeout(() => setIsTransitioning(false), 250);
+          }, 500);
         }
       }
     }, 25);
