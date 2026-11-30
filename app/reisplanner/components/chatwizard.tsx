@@ -2072,7 +2072,7 @@ export default function ChatWizard({
                   <span className="text-[9px] font-bold text-gray-400 uppercase block">Reistempo & Budget</span>
                   <div className="space-y-0.5">
                     {!profiel.reisritme && !profiel.budgetNiveau && !profiel.maxRijUrenHeenreis && !profiel.maxRijUrenOpBestemming ? (
-                      <div className="text-[10px] font-medium text-gray-500 font-sans italic">Nog te kiezen</div>
+                      <div className="font-extrabold text-[#0B2735] text-xs font-sans">Nog te kiezen</div>
                     ) : (
                       <>
                         <div className="font-extrabold text-[#0B2735] text-xs font-sans">
