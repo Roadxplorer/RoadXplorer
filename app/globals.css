@@ -121,7 +121,7 @@ body {
 
 @keyframes unfold {
   0% {
-    opacity: 0;
+    opacity: 1;
     transform: perspective(800px) rotateX(-8deg) translateY(10px) scale(0.98);
   }
   100% {
