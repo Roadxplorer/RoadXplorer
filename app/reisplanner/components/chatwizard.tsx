@@ -543,7 +543,7 @@ export default function ChatWizard({
     });
 
     const isFly = reisStijl === 'fly_drive';
-    const reisStijlLabel = isFly ? '<Plane className="w-4 h-4 inline" /> Fly & Drive — vliegen en huur ter plekke' : '<Truck className="w-4 h-4 inline" /> Rijvakantie — zelf rijden vanaf huis';
+    const reisStijlLabel = isFly ? '✈️ Fly & Drive — vliegen en huur ter plekke' : '🚐 Rijvakantie — zelf rijden vanaf huis';
     const rexReactie = isFly
       ? 'Fly & Drive gekozen! Jullie vliegen naar de bestemming en huuren daar een voertuig ter plekke. Geen lange heenreis met het voertuig — de rondreis start op locatie.'
       : `Rijvakantie gekozen! Jullie rijden zelf vanaf ${profiel.vertrekLocatie || 'huis'} naar de bestemming met het voertuig.`;
