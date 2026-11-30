@@ -134,20 +134,13 @@ export default function LiveReisOverzicht({ profiel, displayVertrek, displayBest
         </div>
       )}
 
-      {/* STATISTIEK-KAARTEN */}
-      <div className="relative z-10 p-4 grid grid-cols-4 gap-2">
-        {[
-          { icon: Calendar, val: dagen || '—', label: 'dagen' },
-          { icon: Tent, val: campings || '—', label: 'campings' },
-          { icon: Route, val: kilometers || '—', label: 'km' },
-          { icon: Star, val: highlights || '—', label: 'highlights' },
-        ].map((s) => (
-          <div key={s.label} className="lo-stat bg-white/5 backdrop-blur-sm border border-white/10 rounded-xl py-2.5 flex flex-col items-center gap-1">
-            <s.icon className="w-4 h-4 text-[#D6A23A]" />
-            <span className="text-white font-extrabold text-sm leading-none">{s.val}</span>
-            <span className="text-white/50 text-[9px] font-bold uppercase">{s.label}</span>
-          </div>
-        ))}
+      {/* STATISTIEK: dagen */}
+      <div className="relative z-10 p-4">
+        <div className="lo-stat bg-white/5 backdrop-blur-sm border border-white/10 rounded-xl py-3 flex items-center justify-center gap-2">
+          <Calendar className="w-4 h-4 text-[#D6A23A]" />
+          <span className="text-white font-extrabold text-base leading-none">{dagen || '—'}</span>
+          <span className="text-white/50 text-[10px] font-bold uppercase">dagen</span>
+        </div>
       </div>
 
       {/* REISTEMPO & BUDGET */}
