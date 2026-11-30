@@ -135,52 +135,52 @@ const REGIO_LABELS: Record<string, string> = {
 const POPULAIRE_LANDEN = ['Noorwegen', 'Frankrijk', 'Italië', 'Spanje', 'Oostenrijk', 'Duitsland', 'Zwitserland', 'Kroatië', 'Zweden', 'Denemarken', 'Portugal', 'Canada', 'Verenigde Staten', 'Australië', 'Nieuw-Zeeland', 'Zuid-Afrika', 'Thailand', 'Japan', 'IJsland', 'Ierland'];
 
 const IMAGE_MAP: Record<string, string> = {
-  NO: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600&h=400&fit=crop',
-  FR: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=600&h=400&fit=crop',
-  IT: 'https://images.unsplash.com/photo-1515542622107-74b9b65c8c39?w=600&h=400&fit=crop',
-  ES: 'https://images.unsplash.com/photo-1523418907901-2d663f712c96?w=600&h=400&fit=crop',
-  AT: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600&h=400&fit=crop',
-  DE: 'https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=600&h=400&fit=crop',
-  CH: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?w=600&h=400&fit=crop',
-  HR: 'https://images.unsplash.com/photo-1552393521-f3903337dd42?w=600&h=400&fit=crop',
-  SE: 'https://images.unsplash.com/photo-1534428848131-57c69b7d2206?w=600&h=400&fit=crop',
-  DK: 'https://images.unsplash.com/photo-1513701999924-2b8b6d37643c?w=600&h=400&fit=crop',
-  PT: 'https://images.unsplash.com/photo-1543035719-d92e1f766615?w=600&h=400&fit=crop',
-  BE: 'https://images.unsplash.com/photo-1539713439623-70984bd73bca?w=600&h=400&fit=crop',
-  FI: 'https://images.unsplash.com/photo-1533191450844-5ed513e6e6c2?w=600&h=400&fit=crop',
-  IS: 'https://images.unsplash.com/photo-1479487185073-5f838c445c6f?w=600&h=400&fit=crop',
-  IE: 'https://images.unsplash.com/photo-1518020391886-e4869689e5d0?w=600&h=400&fit=crop',
-  PL: 'https://images.unsplash.com/photo-1521493425768-4c0b1a539031?w=600&h=400&fit=crop',
-  CZ: 'https://images.unsplash.com/photo-1488462027229-fb3383bb7a32?w=600&h=400&fit=crop',
-  HU: 'https://images.unsplash.com/photo-1516396463613-fe96e0cec6e0?w=600&h=400&fit=crop',
-  GR: 'https://images.unsplash.com/photo-1602889191374-a0d1d12675e4?w=600&h=400&fit=crop',
-  TR: 'https://images.unsplash.com/photo-1525749932447-4ad2ba90e4e1?w=600&h=400&fit=crop',
-  CA: 'https://images.unsplash.com/photo-1492144534655-ae19c3e35a71?w=600&h=400&fit=crop',
-  US: 'https://images.unsplash.com/photo-1533119832853-4a4cd82b5e6c?w=600&h=400&fit=crop',
-  BR: 'https://images.unsplash.com/photo-1493716982881-3e11e6c047c2?w=600&h=400&fit=crop',
-  AR: 'https://images.unsplash.com/photo-1450320365253-3c28d34e1e22?w=600&h=400&fit=crop',
-  CL: 'https://images.unsplash.com/photo-1513122402763-4a3548c92213?w=600&h=400&fit=crop',
-  PE: 'https://images.unsplash.com/photo-1493225184311-cac697cfb092?w=600&h=400&fit=crop',
-  CO: 'https://images.unsplash.com/photo-1524052139570-d89dcc1d33d9?w=600&h=400&fit=crop',
-  EC: 'https://images.unsplash.com/photo-1517314098168-2a1ad2924741?w=600&h=400&fit=crop',
-  AU: 'https://images.unsplash.com/photo-1535368431158-93ac11e1cd82?w=600&h=400&fit=crop',
-  NZ: 'https://images.unsplash.com/photo-1545537705-83c792ebf746?w=600&h=400&fit=crop',
-  ZA: 'https://images.unsplash.com/photo-1497429694929-2ed825539947?w=600&h=400&fit=crop',
-  NA: 'https://images.unsplash.com/photo-1533995859520-8c6e3693bc20?w=600&h=400&fit=crop',
-  MA: 'https://images.unsplash.com/photo-1516483638261-f4dbaf036963?w=600&h=400&fit=crop',
-  EG: 'https://images.unsplash.com/photo-1591445244962-022b5b2d303b?w=600&h=400&fit=crop',
-  KE: 'https://images.unsplash.com/photo-1518393072034-1e9cb9ee0fec?w=600&h=400&fit=crop',
-  TZ: 'https://images.unsplash.com/photo-1532261368109-61136b726aad?w=600&h=400&fit=crop',
-  BW: 'https://images.unsplash.com/photo-1541089882329-9d9970a3a8e3?w=600&h=400&fit=crop',
-  MW: 'https://images.unsplash.com/photo-1537340693711-6a1ab0609fc3?w=600&h=400&fit=crop',
-  TH: 'https://images.unsplash.com/photo-1553928261-e6877f0695c2?w=600&h=400&fit=crop',
-  JP: 'https://images.unsplash.com/photo-1493976040374-85c877967a1e?w=600&h=400&fit=crop',
-  IN: 'https://images.unsplash.com/photo-1602217606947-58db4b7be43c?w=600&h=400&fit=crop',
-  VN: 'https://images.unsplash.com/photo-1502919470030-19a4e9e3b714?w=600&h=400&fit=crop',
-  ID: 'https://images.unsplash.com/photo-1526838921266-f0809e8933d1?w=600&h=400&fit=crop',
-  MY: 'https://images.unsplash.com/photo-1524703091687-7196e1938097?w=600&h=400&fit=crop',
-  LK: 'https://images.unsplash.com/photo-1526439142244-a8d4d0f70476?w=600&h=400&fit=crop',
-  NP: 'https://images.unsplash.com/photo-1507525849254-478d1c8f4e67?w=600&h=400&fit=crop',
+  NO: 'https://picsum.photos/seed/NO/600/400',
+  FR: 'https://picsum.photos/seed/FR/600/400',
+  IT: 'https://picsum.photos/seed/IT/600/400',
+  ES: 'https://picsum.photos/seed/ES/600/400',
+  AT: 'https://picsum.photos/seed/AT/600/400',
+  DE: 'https://picsum.photos/seed/DE/600/400',
+  CH: 'https://picsum.photos/seed/CH/600/400',
+  HR: 'https://picsum.photos/seed/HR/600/400',
+  SE: 'https://picsum.photos/seed/SE/600/400',
+  DK: 'https://picsum.photos/seed/DK/600/400',
+  PT: 'https://picsum.photos/seed/PT/600/400',
+  BE: 'https://picsum.photos/seed/BE/600/400',
+  FI: 'https://picsum.photos/seed/FI/600/400',
+  IS: 'https://picsum.photos/seed/IS/600/400',
+  IE: 'https://picsum.photos/seed/IE/600/400',
+  PL: 'https://picsum.photos/seed/PL/600/400',
+  CZ: 'https://picsum.photos/seed/CZ/600/400',
+  HU: 'https://picsum.photos/seed/HU/600/400',
+  GR: 'https://picsum.photos/seed/GR/600/400',
+  TR: 'https://picsum.photos/seed/TR/600/400',
+  CA: 'https://picsum.photos/seed/CA/600/400',
+  US: 'https://picsum.photos/seed/US/600/400',
+  BR: 'https://picsum.photos/seed/BR/600/400',
+  AR: 'https://picsum.photos/seed/AR/600/400',
+  CL: 'https://picsum.photos/seed/CL/600/400',
+  PE: 'https://picsum.photos/seed/PE/600/400',
+  CO: 'https://picsum.photos/seed/CO/600/400',
+  EC: 'https://picsum.photos/seed/EC/600/400',
+  AU: 'https://picsum.photos/seed/AU/600/400',
+  NZ: 'https://picsum.photos/seed/NZ/600/400',
+  ZA: 'https://picsum.photos/seed/ZA/600/400',
+  NA: 'https://picsum.photos/seed/NA/600/400',
+  MA: 'https://picsum.photos/seed/MA/600/400',
+  EG: 'https://picsum.photos/seed/EG/600/400',
+  KE: 'https://picsum.photos/seed/KE/600/400',
+  TZ: 'https://picsum.photos/seed/TZ/600/400',
+  BW: 'https://picsum.photos/seed/BW/600/400',
+  MW: 'https://picsum.photos/seed/MW/600/400',
+  TH: 'https://picsum.photos/seed/TH/600/400',
+  JP: 'https://picsum.photos/seed/JP/600/400',
+  IN: 'https://picsum.photos/seed/IN/600/400',
+  VN: 'https://picsum.photos/seed/VN/600/400',
+  ID: 'https://picsum.photos/seed/ID/600/400',
+  MY: 'https://picsum.photos/seed/MY/600/400',
+  LK: 'https://picsum.photos/seed/LK/600/400',
+  NP: 'https://picsum.photos/seed/NP/600/400',
 };
 
 const SFEER_OPTIES = [
@@ -1172,7 +1172,7 @@ export default function ChatWizard({
                     value={profiel.vertrekLocatie}
                     onChange={(e) => setProfiel((p: any) => ({ ...p, vertrekLocatie: e.target.value }))}
                     placeholder="Waar vertrek je vandaan?"
-                    className="w-full pl-10 bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-sm font-bold outline-none placeholder:text-gray-400"
+                    className="w-full pl-10 bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-xs font-bold outline-none placeholder:text-xs placeholder:text-gray-400"
                     required
                   />
                 </div>
@@ -1186,7 +1186,7 @@ export default function ChatWizard({
                       value={profiel.aankomstLocatie}
                       onChange={(e) => setProfiel((p: any) => ({ ...p, aankomstLocatie: e.target.value }))}
                       placeholder="Bijv. Vancouver, Calgary, Kaapstad (startpunt rondreis)"
-                      className={`w-full pl-10 bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-sm font-bold outline-none placeholder:text-gray-400 ${profiel.locatiesZelfde ? 'bg-[#F0FDF4] border-[#10B981]/30' : ''}`}
+                      className={`w-full pl-10 bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-xs font-bold outline-none placeholder:text-xs placeholder:text-gray-400 ${profiel.locatiesZelfde ? 'bg-[#F0FDF4] border-[#10B981]/30' : ''}`}
                       required
                       disabled={profiel.locatiesZelfde}
                     />
@@ -1216,14 +1216,14 @@ export default function ChatWizard({
                 {/* Filter & Search */}
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
-                    <div className="relative flex-1 min-w-[150px]">
+                    <div className="relative flex-1 min-w-[120px]">
                       <Search className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
                       <input
                         type="text"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="Zoek land of regio..."
-                        className="w-full pl-10 pr-4 bg-[#F4F6F7] border border-gray-200 rounded-xl py-2.5 text-xs font-bold outline-none placeholder:text-gray-400"
+                        className="w-full pl-10 pr-4 bg-[#F4F6F7] border border-gray-200 rounded-xl py-2 text-xs font-bold outline-none placeholder:text-[10px] placeholder:text-gray-400"
                       />
                     </div>
                     <div className="flex gap-1.5 w-full min-w-[0]">
