@@ -2041,8 +2041,7 @@ export default function ChatWizard({
       <div className="lg:col-span-6 space-y-4 sticky top-20">
         
         {/* Dossier header met voortgang */}
-        <div className="relative overflow-hidden bg-white rounded-3xl border border-gray-200/90 shadow-sm p-6">
-          <img src="/rex-logo.jpg" alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-contain opacity-[0.12] pointer-events-none select-none p-6" />
+        <div className="bg-white rounded-3xl border border-gray-200/90 shadow-sm p-6">
           <div className="flex items-center justify-between mb-4">
             <div>
               <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#0B7A7B] flex items-center gap-1.5">
