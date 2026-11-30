@@ -538,7 +538,7 @@ export default function ReisplannerPage() {
         <div className="max-w-[1400px] mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center space-x-3 sm:space-x-4">
             <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-white flex items-center justify-center shadow-inner border border-white/15 shrink-0 overflow-hidden">
-              <img src="/rex-logo.jpg" alt="ReX" className="w-full h-full object-contain" />
+              <img src="/chat-avatar.jpg" alt="ReX" className="w-full h-full object-contain" />
             </div>
             <div>
               <div className="flex items-center flex-wrap gap-2">
@@ -626,7 +626,7 @@ export default function ReisplannerPage() {
         <div className="max-w-xl mx-auto px-4 py-10 sm:py-16 animate-in fade-in zoom-in-95 duration-200">
           <div className="bg-white rounded-3xl p-6 sm:p-10 shadow-xl border border-gray-100 text-center space-y-6">
             <div className="w-20 h-20 rounded-3xl bg-white flex items-center justify-center mx-auto shadow-lg ring-4 ring-[#D6A23A]/30 overflow-hidden">
-              <img src="/rex-logo.jpg" alt="ReX" className="w-full h-full object-contain" />
+              <img src="/chat-avatar.jpg" alt="ReX" className="w-full h-full object-contain" />
             </div>
 
             <div className="space-y-2">

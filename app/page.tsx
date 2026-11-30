@@ -109,8 +109,8 @@ export default function Home() {
             {/* ReX Kaart */}
             <div className="bg-white/95 backdrop-blur-md text-navy p-4 md:p-5 rounded-3xl border border-gray-100 shadow-2xl space-y-3 relative z-10 max-w-sm mx-auto lg:mx-0 lg:-ml-6">
               <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 rounded-full bg-teal flex items-center justify-center font-bold text-white text-base shadow-md">
-                  🤖
+                <div className="w-16 h-16 rounded-2xl bg-white flex items-center justify-center shadow-md overflow-hidden shrink-0">
+                  <img src="/rex-logo.jpg" alt="ReX" className="w-full h-full object-contain" />
                 </div>
                 <div>
                   <h4 className="font-bold text-sm md:text-base text-navy">RoadXplorer ReX</h4>
