@@ -164,7 +164,7 @@ const IMAGE_MAP: Record<string, string> = {
   CO: 'https://images.unsplash.com/photo-1524052139570-d89dcc1d33d9?w=600&h=400&fit=crop',
   EC: 'https://images.unsplash.com/photo-1517314098168-2a1ad2924741?w=600&h=400&fit=crop',
   AU: 'https://images.unsplash.com/photo-1535368431158-93ac11e1cd82?w=600&h=400&fit=crop',
-  NZ: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?w=600&h=400&fit=crop',
+  NZ: 'https://images.unsplash.com/photo-1545537705-83c792ebf746?w=600&h=400&fit=crop',
   ZA: 'https://images.unsplash.com/photo-1497429694929-2ed825539947?w=600&h=400&fit=crop',
   NA: 'https://images.unsplash.com/photo-1533995859520-8c6e3693bc20?w=600&h=400&fit=crop',
   MA: 'https://images.unsplash.com/photo-1516483638261-f4dbaf036963?w=600&h=400&fit=crop',
@@ -392,11 +392,11 @@ export default function ChatWizard({
     } else if (gezelschap === 'Persoonlijk' && profiel.voorWie) {
       rexReactie = `Wat een mooi gebaar — een roadtrip voor ${profiel.voorWie}! Ik maak er iets speciaals van. Wanneer moet de reis plaatsvinden?`;
     } else {
-      rexReactie = `Mooi! ${totaalPers} personen aan boord${profiel.huisdierenMee ? ' — inclusief huisdier(en) <PawPrint className="w-4 h-4 inline" />, ik zoek alleen huisdiervriendelijke overnachtingslocaties en activiteiten' : ''}. Welke data hebben jullie in gedachten?`;
+      rexReactie = `Mooi! ${totaalPers} personen aan boord${profiel.huisdierenMee ? ' — inclusief huisdier(en) 🐾, ik zoek alleen huisdiervriendelijke overnachtingslocaties en activiteiten' : ''}. Welke data hebben jullie in gedachten?`;
     }
     
     reageerLokaal(
-      `${gezelschap}: ${profiel.aantalPersonen || 2} volw.${profiel.aantalKinderen ? `, ${profiel.aantalKinderen} kind.` : ''}${profiel.huisdierenMee ? ' <PawPrint className="w-3 h-3 inline" />' : ''}`,
+      `${gezelschap}: ${profiel.aantalPersonen || 2} volw.${profiel.aantalKinderen ? `, ${profiel.aantalKinderen} kind.` : ''}${profiel.huisdierenMee ? ' 🐾' : ''}`,
       rexReactie,
       'datums'
     );
