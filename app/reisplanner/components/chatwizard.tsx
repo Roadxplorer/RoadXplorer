@@ -463,7 +463,7 @@ export default function ChatWizard({
         voegBerichtToe('rex', volledigeTekst);
         if (isIntro) setIntroVoltooid(true);
         if (volgendeStap) {
-          setTimeout(() => setStap(volgendeStap), 500);
+          setStap(volgendeStap);
         }
       }
     }, 25);
