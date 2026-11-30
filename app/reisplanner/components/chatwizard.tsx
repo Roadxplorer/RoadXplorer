@@ -1216,7 +1216,7 @@ export default function ChatWizard({
                 {/* Filter & Search */}
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
-                    <div className="relative flex-1">
+                    <div className="relative flex-1 min-w-[150px]">
                       <Search className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
                       <input
                         type="text"
@@ -1226,7 +1226,7 @@ export default function ChatWizard({
                         className="w-full pl-10 pr-4 bg-[#F4F6F7] border border-gray-200 rounded-xl py-2.5 text-xs font-bold outline-none placeholder:text-gray-400"
                       />
                     </div>
-                    <div className="flex gap-1.5">
+                    <div className="flex gap-1.5 w-full min-w-[0]">
                       {[
                         { id: 'populair', label: 'Populaire Keuzes' },
                         { id: 'europa', label: 'Europa' },
@@ -1238,7 +1238,7 @@ export default function ChatWizard({
                         <button
                           key={tab.id}
                           onClick={() => { setActiveTab(tab.id); setShowAllCountries(false); }}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                          className={`flex-1 min-w-[80px] text-center px-2 py-1.5 rounded-lg text-xs font-bold transition ${
                             activeTab === tab.id
                               ? 'bg-[#0B7A7B] text-white'
                               : 'bg-[#F4F6F7] text-[#0B2735] border border-gray-200 hover:border-[#0B7A7B]'
