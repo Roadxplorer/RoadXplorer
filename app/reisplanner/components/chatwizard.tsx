@@ -1005,7 +1005,15 @@ export default function ChatWizard({
               </div>
             )}
             
-            <div key={stap} className="p-6 space-y-5 animate-fade-in">
+            <div key={stap} className="relative p-6 space-y-5">
+            {isTransitioning && (
+              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 rounded-2xl bg-white/90 backdrop-blur-md">
+                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#0B7A7B] to-[#054849] flex items-center justify-center shadow-lg">
+                  <Sparkles className="w-5 h-5 text-[#D6A23A] animate-pulse" />
+                </div>
+                <p className="text-xs font-bold text-[#0B7A7B]">ReX stelt je volgende vraag op...</p>
+              </div>
+            )}
             
             {/* Terug naar overzicht knop (wordt getoond bij wijzigen vanuit dossier) */}
             {returnToStap === 'overzicht_afronding' && (
