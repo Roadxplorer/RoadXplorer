@@ -271,6 +271,7 @@ export default function ChatWizard({
   displayBestemming,
 }: ChatWizardProps) {
   const chatEindeRef = useRef<HTMLDivElement>(null);
+  const chatContainerRef = useRef<HTMLDivElement>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const [gebezigdeTekst, setGebezigdeTekst] = useState('');
   const [isPlanningGenereren, setIsPlanningGenereren] = useState(false);
@@ -400,24 +401,31 @@ export default function ChatWizard({
 
   const reisVoorNaam = profiel.voorWie && profiel.voorWie.trim() !== '' ? profiel.voorWie.trim() : gebruikersNaam;
 
-  // Single scroll effect: instant during typing, smooth otherwise
+  // Single scroll effect: scroll the chat container directly (no page jump)
   useEffect(() => {
     const shouldScroll = berichten.length > 0 || gebezigdeTekst || rexTypt;
     if (!shouldScroll) return;
-    
+
+    const container = chatContainerRef.current;
+    if (!container) return;
+
     const isTyping = rexTypt && gebezigdeTekst;
     requestAnimationFrame(() => {
-      chatEindeRef.current?.scrollIntoView({ 
-        behavior: isTyping ? 'auto' : 'smooth',
-        block: 'end'
-      });
+      if (isTyping) {
+        // Instant incremental scroll during typing (smooth because updates are small)
+        container.scrollTop = container.scrollHeight;
+      } else {
+        // Smooth scroll to bottom for new messages
+        container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+      }
     });
   }, [berichten, gebezigdeTekst, rexTypt, stap]);
 
   // Initial scroll to bottom on mount
   useEffect(() => {
     requestAnimationFrame(() => {
-      chatEindeRef.current?.scrollIntoView({ behavior: 'auto', block: 'end' });
+      const container = chatContainerRef.current;
+      if (container) container.scrollTop = container.scrollHeight;
     });
   }, []);
 
@@ -944,7 +952,7 @@ export default function ChatWizard({
       <div className="lg:col-span-6 flex flex-col space-y-5 print:hidden min-h-0 h-[calc(100vh-var(--safe-top)-var(--safe-bottom)-60px)] lg:h-auto">
         
         {/* CHAT BERICHTEN VENSTER */}
-        <div className="relative bg-white/80 backdrop-blur-xl rounded-3xl border border-white/60 shadow-[0_8px_40px_-12px_rgba(11,122,123,0.25)] p-4 sm:p-5 space-y-3 flex-1 min-h-0 h-full lg:max-h-[380px] overflow-y-auto overscroll-contain">
+        <div ref={chatContainerRef} className="relative bg-white/80 backdrop-blur-xl rounded-3xl border border-white/60 shadow-[0_8px_40px_-12px_rgba(11,122,123,0.25)] p-4 sm:p-5 space-y-3 flex-1 min-h-0 h-full lg:max-h-[380px] overflow-y-auto overscroll-contain">
           <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-white/40 via-transparent to-transparent pointer-events-none" />
           {berichten.map((msg: any) => (
             <div key={msg.id} className={`flex items-start gap-3 ${msg.afzender === 'gebruiker' ? 'flex-row-reverse' : ''}`}>
