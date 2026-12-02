@@ -1541,18 +1541,8 @@ export default function ChatWizard({
 
                 {/* Filter & Search */}
                 <div className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <div className="relative flex-1 min-w-[120px]">
-                      <Search className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
-                      <input
-                        type="text"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Zoek land of regio..."
-                        className="w-full pl-10 pr-4 bg-[#F4F6F7] border border-gray-200 rounded-xl py-2 text-[11px] font-bold outline-none placeholder:text-[10px] placeholder:text-gray-400"
-                      />
-                    </div>
-                    <div className="flex gap-1.5 w-full min-w-[0]">
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap gap-1.5 w-full min-w-[0]">
                       {[
                         { id: 'populair', label: 'Populaire Keuzes' },
                         { id: 'europa', label: 'Europa' },
@@ -1573,6 +1563,17 @@ export default function ChatWizard({
                           {tab.label}
                         </button>
                       ))}
+                    </div>
+                    <div className="relative w-full">
+                      <Search className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Zoek land of regio..."
+                        className="w-full pl-10 pr-4 bg-[#F4F6F7] border border-gray-200 rounded-xl py-2 font-semibold outline-none placeholder:text-[10px] placeholder:text-gray-400"
+                        style={{ fontSize: '14px' }}
+                      />
                     </div>
                   </div>
 
