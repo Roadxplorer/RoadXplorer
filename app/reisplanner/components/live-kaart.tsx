@@ -48,6 +48,27 @@ function FitRoute({ routeCoords, bottomPadding }: { routeCoords: [number, number
   return null;
 }
 
+function getRouteWindingOffset(
+  start: [number, number],
+  end: [number, number],
+  t: number,
+  halfWaves: number,
+  maxAmplitude: number,
+  amplitudeRatio: number
+): [number, number] {
+  const longitudeScale = Math.max(Math.cos(((start[0] + end[0]) / 2) * Math.PI / 180), 0.2);
+  const dx = (end[1] - start[1]) * longitudeScale;
+  const dy = end[0] - start[0];
+  const distance = Math.hypot(dx, dy);
+  if (distance < 0.02) return [0, 0];
+
+  const amplitude = Math.min(maxAmplitude, distance * amplitudeRatio);
+  const normalX = -dy / distance;
+  const normalY = dx / distance;
+  const offset = Math.sin(halfWaves * Math.PI * t) * Math.sin(Math.PI * t) * amplitude;
+  return [normalY * offset, normalX * offset / longitudeScale];
+}
+
 function createRouteGeometry(points: [number, number][]): [number, number][] {
   if (points.length < 2) return points;
 
@@ -62,18 +83,14 @@ function createRouteGeometry(points: [number, number][]): [number, number][] {
       const longitudeScale = Math.max(Math.cos(((start[0] + end[0]) / 2) * Math.PI / 180), 0.2);
       const dx = (end[1] - start[1]) * longitudeScale;
       const dy = end[0] - start[0];
-      const distance = Math.hypot(dx, dy);
-      if (distance < 0.02) return points;
+      if (Math.hypot(dx, dy) < 0.02) return points;
 
-      const amplitude = Math.min(0.45, distance * 0.11);
-      const normalX = -dy / distance;
-      const normalY = dx / distance;
-      for (let step = 1; step <= 48; step += 1) {
-        const t = step / 48;
-        const offset = Math.sin(3 * Math.PI * t) * Math.sin(Math.PI * t) * amplitude;
+      for (let step = 1; step <= 72; step += 1) {
+        const t = step / 72;
+        const [latitudeOffset, longitudeOffset] = getRouteWindingOffset(start, end, t, 6, 0.45, 0.11);
         geometry.push([
-          start[0] + dy * t + normalY * offset,
-          start[1] + (dx * t + normalX * offset) / longitudeScale,
+          start[0] + dy * t + latitudeOffset,
+          start[1] + dx * t / longitudeScale + longitudeOffset,
         ]);
       }
       continue;
@@ -90,16 +107,17 @@ function createRouteGeometry(points: [number, number][]): [number, number][] {
       end[1] - (next[1] - start[1]) / 6,
     ];
 
-    for (let step = 1; step <= 8; step += 1) {
-      const t = step / 8;
+    for (let step = 1; step <= 24; step += 1) {
+      const t = step / 24;
       const inverseT = 1 - t;
       const startWeight = inverseT ** 3;
       const controlOneWeight = 3 * inverseT ** 2 * t;
       const controlTwoWeight = 3 * inverseT * t ** 2;
       const endWeight = t ** 3;
+      const [latitudeOffset, longitudeOffset] = getRouteWindingOffset(start, end, t, 4, 0.1, 0.18);
       geometry.push([
-        startWeight * start[0] + controlOneWeight * controlOne[0] + controlTwoWeight * controlTwo[0] + endWeight * end[0],
-        startWeight * start[1] + controlOneWeight * controlOne[1] + controlTwoWeight * controlTwo[1] + endWeight * end[1],
+        startWeight * start[0] + controlOneWeight * controlOne[0] + controlTwoWeight * controlTwo[0] + endWeight * end[0] + latitudeOffset,
+        startWeight * start[1] + controlOneWeight * controlOne[1] + controlTwoWeight * controlTwo[1] + endWeight * end[1] + longitudeOffset,
       ]);
     }
   }

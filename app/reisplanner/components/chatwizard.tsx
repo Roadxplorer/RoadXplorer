@@ -1472,7 +1472,8 @@ export default function ChatWizard({
                     value={profiel.vertrekLocatie}
                     onChange={(e) => setProfiel((p: any) => ({ ...p, vertrekLocatie: e.target.value }))}
                     placeholder="Waar vertrek je vandaan?"
-                    className="w-full pl-10 bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-xs font-bold outline-none placeholder:text-xs placeholder:text-gray-400"
+                    className="w-full pl-10 bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 font-semibold outline-none placeholder:text-[11px] placeholder:text-gray-400"
+                    style={{ fontSize: '14px' }}
                     required
                   />
                 </div>
@@ -1621,7 +1622,8 @@ export default function ChatWizard({
                     value={profiel.bestemming}
                     onChange={(e) => setProfiel((p: any) => ({ ...p, bestemming: e.target.value }))}
                     placeholder={reisStijl === 'fly_drive' ? 'Bijv. Vancouver, Calgary, Kaapstad...' : 'Bijv. Loire-vallei, Dolomieten, Geirangerfjord...'}
-                    className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold outline-none placeholder:text-[10px] placeholder:text-gray-400"
+                    className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 font-semibold outline-none placeholder:text-[10px] placeholder:text-gray-400"
+                    style={{ fontSize: '14px' }}
                   />
                   {reisStijl === 'fly_drive' && (
                     <p className="text-[10px] text-[#0B7A7B] font-bold mt-1">
@@ -1748,7 +1750,7 @@ export default function ChatWizard({
                     {/* Camping overnachtingen ja/nee */}
                     {reisStijl !== 'fly_drive' && (
                       <div>
-                        <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Camping overnachtingen</label>
+                        <label className="block text-xs leading-snug font-bold text-gray-600 mb-2">Camping overnachtingen meenemen in de planning?</label>
                         <div className="flex gap-3 mb-2">
                           {['Ja', 'Nee'].map((opt) => (
                             <button
