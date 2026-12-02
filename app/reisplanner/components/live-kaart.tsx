@@ -17,7 +17,7 @@ interface LiveKaartProps {
   bottomPadding?: number;
 }
 
-// Zoom-knoppen links & rechts + schaal rechtsonder
+// Zoom-knoppen rechtsboven + schaal rechtsonder
 function MapUI() {
   const map = useMap();
   useEffect(() => {
@@ -25,14 +25,10 @@ function MapUI() {
     return () => { scale.remove(); };
   }, [map]);
   return (
-    <>
-      <div className="absolute left-2 top-14 z-[500] flex flex-col gap-1">
-        <button onClick={() => map.zoomIn()} className="w-8 h-8 rounded-lg bg-white shadow text-[#0B2735] flex items-center justify-center active:scale-90 transition"><Plus className="w-4 h-4" /></button>
-      </div>
-      <div className="absolute right-2 top-14 z-[500] flex flex-col gap-1">
-        <button onClick={() => map.zoomOut()} className="w-8 h-8 rounded-lg bg-white shadow text-[#0B2735] flex items-center justify-center active:scale-90 transition"><Minus className="w-4 h-4" /></button>
-      </div>
-    </>
+    <div className="absolute right-2 top-20 z-[500] flex flex-col gap-1">
+      <button onClick={() => map.zoomIn()} className="w-8 h-8 rounded-lg bg-white shadow text-[#0B2735] flex items-center justify-center active:scale-90 transition"><Plus className="w-4 h-4" /></button>
+      <button onClick={() => map.zoomOut()} className="w-8 h-8 rounded-lg bg-white shadow text-[#0B2735] flex items-center justify-center active:scale-90 transition"><Minus className="w-4 h-4" /></button>
+    </div>
   );
 }
 
@@ -220,8 +216,8 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
         <MapUI />
       </MapContainer>
 
-      {/* Kaartlaag-switch linksboven */}
-      <div className="absolute left-2 top-2 z-[500] flex gap-1 bg-white/90 backdrop-blur-sm rounded-lg p-0.5 shadow">
+      {/* Kaartlaag-switch onder de kaartkop */}
+      <div className="absolute left-2 top-20 z-[500] flex gap-1 bg-white/90 backdrop-blur-sm rounded-lg p-0.5 shadow">
         {([['map', 'Kaart'], ['sat', 'Satelliet'], ['3d', '3D']] as const).map(([id, lbl]) => (
           <button key={id} onClick={() => setMapType(id)} className={`px-2.5 py-1 rounded-md text-[9px] font-extrabold transition ${mapType === id ? 'bg-[#0B7A7B] text-white' : 'text-[#0B2735]'}`}>{lbl}</button>
         ))}
