@@ -90,6 +90,7 @@ export default function ReXLiveJourney({ data, reisverslag = [] }: ReXLiveJourne
   const heeftBestemming = Boolean(journey?.trip.destination);
   const totalNights = journey?.trip.totalNights ?? null;
   const travelers = journey?.trip.travelers ?? null;
+  const mapBottomPadding = nextStop?.image ? 240 : 128;
   const stats = [
     {
       id: 'nights',
@@ -131,6 +132,7 @@ export default function ReXLiveJourney({ data, reisverslag = [] }: ReXLiveJourne
           origin={originMarker}
           zoom={heeftRoute ? 6 : journey?.trip.destination ? 5 : 4}
           dagen={journey?.trip.totalNights || 0}
+          bottomPadding={mapBottomPadding}
         />
       </div>
 
@@ -206,10 +208,17 @@ export default function ReXLiveJourney({ data, reisverslag = [] }: ReXLiveJourne
           ))}
         </div>
         {nextStop?.image && (
-          <div className="relative h-20 rounded-xl overflow-hidden border border-white/15">
-            <img src={nextStop.image} alt={nextStop.name} className="w-full h-full object-cover" />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#092B38]/90 to-transparent" />
-            <span className="absolute bottom-1.5 left-2 text-white font-extrabold text-xs drop-shadow">{nextStop.name}</span>
+          <div className="group relative h-28 overflow-hidden rounded-2xl border border-white/20 shadow-lg md:h-32">
+            <img
+              src={nextStop.image}
+              alt={`Uitzicht bij ${nextStop.name}`}
+              className="h-full w-full object-cover object-center brightness-[1.06] contrast-[1.04] saturate-[1.12] transition-transform duration-700 group-hover:scale-[1.03]"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#092B38]/65 via-[#092B38]/5 to-transparent" />
+            <div className="absolute bottom-2.5 left-3 right-3">
+              <span className="mb-0.5 block text-[8px] font-extrabold uppercase tracking-[0.18em] text-white/75">Volgende highlight</span>
+              <span className="block truncate text-base font-black leading-tight text-white drop-shadow-lg md:text-lg">{nextStop.name}</span>
+            </div>
           </div>
         )}
         <div className="flex items-center justify-between mt-2">

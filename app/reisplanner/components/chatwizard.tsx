@@ -395,6 +395,9 @@ export default function ChatWizard({
       ? profiel.interessanteBezienswaardighedenKaart
       : [];
     const destination = bestemmingLabel || profiel.bestemming || profiel.multiCountryLijst?.join(', ') || '';
+    const imageCountry = WORLD_DESTINATIONS.find((country) => country.naam === destination)
+      || WORLD_DESTINATIONS.find((country) => country.naam === profiel.multiCountryLijst?.[0]);
+    const destinationImage = imageCountry ? countryImages[imageCountry.code] || undefined : undefined;
     const travelers = profiel.gezelschap === 'Solo'
       ? 1
       : profiel.gezelschap === 'Stel'
@@ -438,7 +441,7 @@ export default function ChatWizard({
         coordinates,
         type: index === lijst.length - 1 ? 'destination' : 'stop',
         nights: 1,
-        image: day.foto || highlight?.foto || undefined,
+        image: day.foto || highlight?.foto || destinationImage,
       });
     });
 
@@ -451,7 +454,7 @@ export default function ChatWizard({
           name: highlight.naam || `Stop ${index + 1}`,
           coordinates,
           type: 'stop',
-          image: highlight.foto || undefined,
+          image: highlight.foto || destinationImage,
         });
       });
     }
@@ -463,7 +466,7 @@ export default function ChatWizard({
         coordinates: bestemmingCoords,
         type: 'destination',
         nights: profiel.totaalNachten || undefined,
-        image: countryImages[WORLD_DESTINATIONS.find((d) => d.naam === destination)?.code || ''] || undefined,
+        image: destinationImage,
       });
     }
 

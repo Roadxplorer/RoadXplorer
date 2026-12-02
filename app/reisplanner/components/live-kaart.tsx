@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Polyline, Tooltip, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -14,6 +14,7 @@ interface LiveKaartProps {
   zoom?: number;
   highlights?: { i: number; coords: [number, number]; naam: string }[];
   dagen?: number;
+  bottomPadding?: number;
 }
 
 // Zoom-knoppen links & rechts + schaal rechtsonder
@@ -35,52 +36,138 @@ function MapUI() {
   );
 }
 
-function FitRoute({ routeCoords }: { routeCoords: [number, number][] }) {
+function FitRoute({ routeCoords, bottomPadding }: { routeCoords: [number, number][]; bottomPadding: number }) {
   const map = useMap();
   useEffect(() => {
     if (routeCoords.length > 1) {
-      map.fitBounds(routeCoords, { padding: [64, 64], maxZoom: 8 });
+      map.fitBounds(routeCoords, {
+        paddingTopLeft: [56, 64],
+        paddingBottomRight: [56, bottomPadding],
+        maxZoom: 8,
+      });
     } else if (routeCoords.length === 1) {
       map.setView(routeCoords[0], 7);
     }
-  }, [map, routeCoords]);
+  }, [map, routeCoords, bottomPadding]);
   return null;
 }
 
-// Camper die langs de route beweegt
+function createRouteGeometry(points: [number, number][]): [number, number][] {
+  if (points.length < 2) return points;
+
+  const geometry: [number, number][] = [points[0]];
+
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const start = points[index];
+    const end = points[index + 1];
+
+    if (points.length === 2) {
+      // Keep endpoint-only previews visual; generated stop coordinates remain the route anchors.
+      const longitudeScale = Math.max(Math.cos(((start[0] + end[0]) / 2) * Math.PI / 180), 0.2);
+      const dx = (end[1] - start[1]) * longitudeScale;
+      const dy = end[0] - start[0];
+      const distance = Math.hypot(dx, dy);
+      if (distance < 0.02) return points;
+
+      const amplitude = Math.min(0.45, distance * 0.11);
+      const normalX = -dy / distance;
+      const normalY = dx / distance;
+      for (let step = 1; step <= 48; step += 1) {
+        const t = step / 48;
+        const offset = Math.sin(3 * Math.PI * t) * Math.sin(Math.PI * t) * amplitude;
+        geometry.push([
+          start[0] + dy * t + normalY * offset,
+          start[1] + (dx * t + normalX * offset) / longitudeScale,
+        ]);
+      }
+      continue;
+    }
+
+    const previous = points[Math.max(0, index - 1)];
+    const next = points[Math.min(points.length - 1, index + 2)];
+    const controlOne: [number, number] = [
+      start[0] + (end[0] - previous[0]) / 6,
+      start[1] + (end[1] - previous[1]) / 6,
+    ];
+    const controlTwo: [number, number] = [
+      end[0] - (next[0] - start[0]) / 6,
+      end[1] - (next[1] - start[1]) / 6,
+    ];
+
+    for (let step = 1; step <= 8; step += 1) {
+      const t = step / 8;
+      const inverseT = 1 - t;
+      const startWeight = inverseT ** 3;
+      const controlOneWeight = 3 * inverseT ** 2 * t;
+      const controlTwoWeight = 3 * inverseT * t ** 2;
+      const endWeight = t ** 3;
+      geometry.push([
+        startWeight * start[0] + controlOneWeight * controlOne[0] + controlTwoWeight * controlTwo[0] + endWeight * end[0],
+        startWeight * start[1] + controlOneWeight * controlOne[1] + controlTwoWeight * controlTwo[1] + endWeight * end[1],
+      ]);
+    }
+  }
+
+  return geometry;
+}
+
 function MovingCamper({ routeCoords }: { routeCoords: [number, number][] }) {
   const map = useMap();
   const markerRef = useRef<L.Marker | null>(null);
   useEffect(() => {
     if (routeCoords.length < 2) return;
     const icon = L.divIcon({
-      className: '',
-      html: `<div style="background:#fff;border:2px solid #0B7A7B;border-radius:8px;width:26px;height:26px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.3);font-size:14px;">🚐</div>`,
-      iconSize: [26, 26],
-      iconAnchor: [13, 13],
+      className: 'rex-camper-marker-icon',
+      html: `<div class="rex-route-camper" style="width:48px;height:34px;display:grid;place-items:center;transform-origin:center;transition:transform 140ms ease-out;filter:drop-shadow(0 3px 4px rgba(0,0,0,.45));">
+        <svg viewBox="0 0 56 34" width="48" height="34" fill="none" aria-hidden="true">
+          <path d="M5 24.5V12a3.5 3.5 0 0 1 3.5-3.5H34c3.1 0 5 1.2 6.7 3.6l4.8 6.7h3.2a2.8 2.8 0 0 1 2.8 2.8v3.8H5Z" fill="#F8FAFC" stroke="#092B38" stroke-width="2"/>
+          <path d="M11 11h19v7H11z" fill="#9AE6EB"/>
+          <path d="M33 11h1c2.1 0 3.4.8 4.6 2.5l3.2 4.5H33V11Z" fill="#65C7D0"/>
+          <path d="M8 22h41" stroke="#55D8CE" stroke-width="2"/>
+          <circle cx="16" cy="26" r="4.3" fill="#092B38" stroke="#F8FAFC" stroke-width="1.5"/>
+          <circle cx="16" cy="26" r="1.4" fill="#A8BBC0"/>
+          <circle cx="41" cy="26" r="4.3" fill="#092B38" stroke="#F8FAFC" stroke-width="1.5"/>
+          <circle cx="41" cy="26" r="1.4" fill="#A8BBC0"/>
+        </svg>
+      </div>`,
+      iconSize: [48, 34],
+      iconAnchor: [24, 17],
     });
     markerRef.current = L.marker(routeCoords[0], { icon }).addTo(map);
-    let seg = 0;
-    let t = 0;
-    const speed = 0.004;
+    const camperElement = markerRef.current.getElement()?.querySelector<HTMLElement>('.rex-route-camper');
+    let progress = 0;
+    const maxProgress = routeCoords.length - 1;
+    const progressStep = maxProgress * 0.0016;
     const timer = setInterval(() => {
       if (!markerRef.current) return;
-      if (seg >= routeCoords.length - 1) { seg = 0; t = 0; }
-      const a = routeCoords[seg];
-      const b = routeCoords[seg + 1];
-      t += speed;
-      if (t >= 1) { t = 0; seg += 1; return; }
+      progress += progressStep;
+      if (progress >= maxProgress) progress = 0;
+      const segment = Math.floor(progress);
+      const t = progress - segment;
+      const a = routeCoords[segment];
+      const b = routeCoords[segment + 1];
       const lat = a[0] + (b[0] - a[0]) * t;
       const lng = a[1] + (b[1] - a[1]) * t;
       markerRef.current.setLatLng([lat, lng]);
+      if (camperElement) {
+        const averageLatitude = ((a[0] + b[0]) / 2) * Math.PI / 180;
+        const east = (b[1] - a[1]) * Math.cos(averageLatitude);
+        const north = -(b[0] - a[0]);
+        camperElement.style.transform = `rotate(${Math.atan2(north, east) * 180 / Math.PI}deg)`;
+      }
     }, 40);
-    return () => { clearInterval(timer); markerRef.current?.remove(); };
+    return () => {
+      clearInterval(timer);
+      markerRef.current?.remove();
+      markerRef.current = null;
+    };
   }, [routeCoords, map]);
   return null;
 }
 
-export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7, highlights = [], dagen = 0 }: LiveKaartProps) {
+export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7, highlights = [], dagen = 0, bottomPadding = 128 }: LiveKaartProps) {
   const [mapType, setMapType] = useState<'map' | 'sat' | '3d'>('sat');
+  const routeGeometry = useMemo(() => createRouteGeometry(routeCoords), [routeCoords]);
   const tileUrl = mapType === 'sat'
     ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
     : mapType === '3d'
@@ -91,11 +178,12 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
     <div className="absolute inset-0 overflow-hidden lo-mapreveal">
       <MapContainer center={center} zoom={zoom} scrollWheelZoom={false} style={{ height: '100%', width: '100%' }}>
         <TileLayer key={mapType} url={tileUrl} attribution='&copy; OpenStreetMap' />
-        <FitRoute routeCoords={routeCoords} />
+        <FitRoute routeCoords={routeGeometry} bottomPadding={bottomPadding} />
         {routeCoords.length >= 2 && (
           <>
-            <Polyline positions={routeCoords} pathOptions={{ color: '#062A36', opacity: 0.9, weight: 10, lineCap: 'round', lineJoin: 'round' }} />
-            <Polyline positions={routeCoords} pathOptions={{ color: '#55D8CE', weight: 5, lineCap: 'round', lineJoin: 'round' }} className="lo-polyline" />
+            <Polyline positions={routeGeometry} pathOptions={{ color: '#55D8CE', opacity: 0.24, weight: 18, lineCap: 'round', lineJoin: 'round' }} />
+            <Polyline positions={routeGeometry} pathOptions={{ color: '#062A36', opacity: 0.92, weight: 9, lineCap: 'round', lineJoin: 'round' }} />
+            <Polyline positions={routeGeometry} pathOptions={{ color: '#74FFF0', weight: 4, lineCap: 'round', lineJoin: 'round' }} className="lo-polyline" />
           </>
         )}
         {origin && (
@@ -128,7 +216,7 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
             <Popup><span className="text-xs font-bold text-[#0B2735]">★ {h.naam}</span></Popup>
           </Marker>
         ))}
-        {routeCoords.length >= 2 && <MovingCamper routeCoords={routeCoords} />}
+        {routeGeometry.length >= 2 && <MovingCamper routeCoords={routeGeometry} />}
         <MapUI />
       </MapContainer>
 
