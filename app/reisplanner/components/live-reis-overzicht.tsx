@@ -119,6 +119,21 @@ export default function LiveReisOverzicht({ profiel, displayVertrek, displayBest
           <div className="absolute inset-0 bg-gradient-to-br from-[#0B7A7B] to-[#0B2735]" />
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-[#0B2735] via-[#0B2735]/40 to-transparent" />
+        {/* Zwevende deeltjes */}
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div
+            key={i}
+            className="lo-particle"
+            style={{
+              left: `${8 + i * 12}%`,
+              bottom: '10%',
+              width: `${3 + (i % 3)}px`,
+              height: `${3 + (i % 3)}px`,
+              animationDuration: `${4 + (i % 4)}s`,
+              animationDelay: `${i * 0.4}s`,
+            }}
+          />
+        ))}
         <div className="absolute bottom-0 left-0 right-0 p-4">
           <div className="flex items-center gap-2 mb-1">
             {flagUrl && <img src={flagUrl} alt="" className="w-6 h-4 object-cover rounded-sm shadow" />}
@@ -153,9 +168,9 @@ export default function LiveReisOverzicht({ profiel, displayVertrek, displayBest
         </div>
       </div>
 
-      {/* KAART - toont zodra bestemming gekozen (satelliet-optie beschikbaar) */}
+      {/* KAART - 3D tilt continue beweging */}
       {heeftBestemming && (
-        <div className="relative z-10 px-4 pt-3">
+        <div className="relative z-10 px-4 pt-3 lo-3dtilt">
           <LiveKaart
             routeCoords={routeCoords}
             stops={stops.filter((s: { coords: [number, number] | null }) => s.coords) as any}
