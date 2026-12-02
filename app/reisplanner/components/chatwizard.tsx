@@ -1782,7 +1782,15 @@ export default function ChatWizard({
                             <button
                               key={opt}
                               type="button"
-                              onClick={() => setProfiel((p: any) => ({ ...p, campingOvernachtingen: opt === 'Ja' }))}
+                              onClick={() => setProfiel((p: any) => {
+                                const updatedProfile = { ...p, campingOvernachtingen: opt === 'Ja' };
+                                if (opt === 'Nee' && Array.isArray(p.specifiekeInteresses)) {
+                                  updatedProfile.specifiekeInteresses = p.specifiekeInteresses.filter(
+                                    (interesse: string) => interesse !== 'Rustdagen op camping'
+                                  );
+                                }
+                                return updatedProfile;
+                              })}
                               className={`flex-1 py-2.5 rounded-xl border text-xs font-bold transition cursor-pointer ${profiel.campingOvernachtingen === (opt === 'Ja') ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-xs' : 'bg-white text-[#0B2735] border-gray-200 hover:border-[#0B7A7B]'}`}
                             >
                               {opt}
@@ -1817,7 +1825,7 @@ export default function ChatWizard({
                   <div>
                     <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1.5">Interesses / bezienswaardigheden (kies meerdere)</label>
                     <div className="flex flex-wrap gap-1.5">
-                      {INTERESSE_OPTIES.map((item) => {
+                      {INTERESSE_OPTIES.filter((item) => item !== 'Rustdagen op camping' || Boolean(profiel.campingOvernachtingen)).map((item) => {
                         const actief = Array.isArray(profiel.specifiekeInteresses) && profiel.specifiekeInteresses.includes(item);
                         return (
                           <button key={item} type="button" onClick={() => toggleInteresse(item)} className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer ${actief ? 'bg-[#0B7A7B] text-white border-[#0B7A7B]' : 'bg-white text-gray-700 border-gray-200 hover:border-[#0B7A7B]'}`}>
