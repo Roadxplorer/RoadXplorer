@@ -386,7 +386,7 @@ export default function ChatWizard({
   }, [startpuntQuery, reisStijl]);
 
   // Bouw de kaart uitsluitend uit locatiegegevens van de reiziger en de AI-planning.
-  const journeyData = React.useMemo<JourneyData | null>(() => {
+  const journeyData = React.useMemo<JourneyData>(() => {
     const isFlyDrive = reisStijl === 'fly_drive';
     const startCoords = reisStartCoords;
     const stops: JourneyStop[] = [];
@@ -395,6 +395,23 @@ export default function ChatWizard({
       ? profiel.interessanteBezienswaardighedenKaart
       : [];
     const destination = bestemmingLabel || profiel.bestemming || profiel.multiCountryLijst?.join(', ') || '';
+    const travelers = profiel.gezelschap === 'Solo'
+      ? 1
+      : profiel.gezelschap === 'Stel'
+        ? 2
+        : profiel.gezelschap
+          ? (Number(profiel.aantalPersonen) || 2) + (Number(profiel.aantalKinderen) || 0)
+          : null;
+    const hasTravelDates = Boolean(profiel.startDatum || profiel.eindDatum);
+    const nightsFromDates = profiel.startDatum && profiel.eindDatum
+      ? Math.round(
+          (Date.parse(`${profiel.eindDatum}T00:00:00Z`) - Date.parse(`${profiel.startDatum}T00:00:00Z`))
+          / (1000 * 60 * 60 * 24)
+        )
+      : null;
+    const totalNights = hasTravelDates
+      ? (nightsFromDates && nightsFromDates > 0 ? nightsFromDates : null)
+      : (Number(profiel.totaalNachten) > 0 ? Number(profiel.totaalNachten) : null);
     const readCoordinates = (item?: RouteCoordinateSource | null): [number, number] | null => {
       const coords = item?.coords;
       const latValue = item?.lat ?? item?.latitude ?? (Array.isArray(coords) ? coords[1] : coords?.lat);
@@ -453,8 +470,6 @@ export default function ChatWizard({
     const originName = isFlyDrive
       ? profiel.aankomstLocatie || destination
       : profiel.vertrekLocatie || (displayVertrek === 'Nog te kiezen' ? '' : displayVertrek) || '';
-    if (!startCoords && !originName && !destination && stops.length === 0) return null;
-
     return {
       trip: {
         origin: {
@@ -462,8 +477,8 @@ export default function ChatWizard({
           coordinates: startCoords || undefined,
         },
         destination,
-        travelers: (Number(profiel.aantalPersonen) || 2) + (Number(profiel.aantalKinderen) || 0),
-        totalNights: profiel.totaalNachten || 0,
+        travelers,
+        totalNights,
       },
       stops,
       nextStop: stops[0]?.name,

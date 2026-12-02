@@ -19,8 +19,8 @@ export interface JourneyData {
   trip: {
     origin: { name: string; coordinates?: [number, number] };
     destination: string;
-    travelers: number;
-    totalNights: number;
+    travelers: number | null;
+    totalNights: number | null;
   };
   stops: JourneyStop[];
   nextStop?: string;
@@ -88,6 +88,38 @@ export default function ReXLiveJourney({ data, reisverslag = [] }: ReXLiveJourne
   const heeftRoute = routeCoords.length >= 2;
   const heeftStartpunt = Boolean(journey?.trip.origin.name);
   const heeftBestemming = Boolean(journey?.trip.destination);
+  const totalNights = journey?.trip.totalNights ?? null;
+  const travelers = journey?.trip.travelers ?? null;
+  const stats = [
+    {
+      id: 'nights',
+      icon: Moon,
+      value: totalNights ?? '—',
+      label: totalNights === 1 ? 'nacht' : 'nachten',
+      detail: totalNights === null ? 'Kies je reisdata' : 'totale reisduur',
+    },
+    {
+      id: 'stops',
+      icon: Navigation,
+      value: stopsCount,
+      label: 'stops',
+      detail: stopsCount > 0 ? 'op jullie route' : 'route in opbouw',
+    },
+    {
+      id: 'travelers',
+      icon: Users,
+      value: travelers ?? '—',
+      label: travelers === 1 ? 'reiziger' : 'reizigers',
+      detail: travelers === null ? 'Kies je gezelschap' : 'samen op avontuur',
+    },
+    {
+      id: 'next-stop',
+      icon: MapPin,
+      value: nextStopName || '—',
+      label: 'volgende stop',
+      detail: nextStopName ? 'routebestemming' : 'wordt samengesteld',
+    },
+  ];
 
   return (
     <div className="relative overflow-hidden rounded-3xl border border-white/10 shadow-lg bg-[#092B38]" style={{ height: '100%', minHeight: 520 }}>
@@ -157,22 +189,21 @@ export default function ReXLiveJourney({ data, reisverslag = [] }: ReXLiveJourne
       {/* Info-paneel onderaan */}
       <div className="absolute bottom-0 left-0 right-0 z-10 p-3 bg-gradient-to-t from-[#092B38] via-[#092B38]/85 to-transparent pointer-events-none">
         <div className="grid grid-cols-4 gap-2 mb-2">
-          {[
-            { icon: Moon, val: journey?.trip.totalNights ?? '—', label: 'nachten' },
-            { icon: Navigation, val: stopsCount, label: 'stops' },
-            { icon: Users, val: journey?.trip.travelers ?? '—', label: 'reizigers' },
-          ].map((s) => (
-            <div key={s.label} className="bg-white/10 backdrop-blur-md border border-white/15 rounded-xl py-2 flex flex-col items-center gap-0.5">
-              <s.icon className="w-3.5 h-3.5 text-[#55D8CE]" />
-              <span className="text-white font-extrabold text-sm leading-none">{s.val}</span>
-              <span className="text-white/50 text-[8px] font-bold uppercase">{s.label}</span>
+          {stats.map((stat) => (
+            <div key={stat.id} className="relative min-w-0 overflow-hidden rounded-2xl border border-white/15 bg-gradient-to-b from-white/15 to-white/5 px-2 py-2.5 text-center shadow-lg backdrop-blur-xl">
+              <div className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-white/40 to-transparent" />
+              <div className="flex items-center justify-center gap-1 text-[#55D8CE]">
+                <stat.icon className={`h-3.5 w-3.5 shrink-0 ${stat.id === 'next-stop' ? 'text-[#D6A637]' : ''}`} />
+                <span className="truncate text-[8px] font-extrabold uppercase tracking-[0.12em] text-white/65">{stat.label}</span>
+              </div>
+              <div aria-live="polite" aria-atomic="true" className="mt-1 min-w-0 text-white">
+                <span key={`${stat.id}-${stat.value}`} className={`rex-metric-value block truncate font-black leading-tight ${stat.id === 'next-stop' ? 'text-[11px]' : 'text-xl'}`}>
+                  {stat.value}
+                </span>
+              </div>
+              <p className="mt-0.5 truncate text-[8px] font-semibold text-white/45">{stat.detail}</p>
             </div>
           ))}
-          <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-xl py-2 flex flex-col items-center justify-center gap-0.5 px-1">
-            <MapPin className="w-3.5 h-3.5 text-[#D6A637]" />
-            <span className="text-white font-extrabold text-[10px] leading-tight text-center truncate w-full">{nextStopName || '—'}</span>
-            <span className="text-white/50 text-[8px] font-bold uppercase">volgende stop</span>
-          </div>
         </div>
         {nextStop?.image && (
           <div className="relative h-20 rounded-xl overflow-hidden border border-white/15">
@@ -186,6 +217,16 @@ export default function ReXLiveJourney({ data, reisverslag = [] }: ReXLiveJourne
           <span className="text-white/40 text-[9px] font-bold italic">Your journey, alive.</span>
         </div>
       </div>
+      <style jsx>{`
+        .rex-metric-value {
+          animation: rexMetricIn 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        @keyframes rexMetricIn {
+          from { opacity: 0.35; transform: translateY(5px) scale(0.96); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+      `}</style>
     </div>
   );
 }
