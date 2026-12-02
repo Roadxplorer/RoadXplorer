@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState, useEffect, useRef } from 'react';
+import React, { useMemo, useEffect, useRef } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Polyline, Tooltip, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -162,18 +162,13 @@ function MovingCamper({ routeCoords }: { routeCoords: [number, number][] }) {
 }
 
 export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7, highlights = [], dagen = 0, bottomPadding = 128 }: LiveKaartProps) {
-  const [mapType, setMapType] = useState<'map' | 'sat' | '3d'>('sat');
   const routeGeometry = useMemo(() => createRouteGeometry(routeCoords), [routeCoords]);
-  const tileUrl = mapType === 'sat'
-    ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
-    : mapType === '3d'
-    ? 'https://tile.opentopomap.org/{z}/{x}/{y}.png'
-    : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+  const tileUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 
   return (
     <div className="absolute inset-0 overflow-hidden lo-mapreveal">
       <MapContainer center={center} zoom={zoom} scrollWheelZoom={false} zoomControl={false} style={{ height: '100%', width: '100%' }}>
-        <TileLayer key={mapType} url={tileUrl} attribution='&copy; OpenStreetMap' />
+        <TileLayer url={tileUrl} attribution='Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community' />
         <FitRoute routeCoords={routeGeometry} bottomPadding={bottomPadding} />
         {routeCoords.length >= 2 && (
           <>
@@ -215,13 +210,6 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
         {routeGeometry.length >= 2 && <MovingCamper routeCoords={routeGeometry} />}
         <MapUI />
       </MapContainer>
-
-      {/* Kaartlaag-switch onder de kaartkop */}
-      <div className="absolute left-2 top-20 z-[500] flex gap-1 bg-white/90 backdrop-blur-sm rounded-lg p-0.5 shadow">
-        {([['map', 'Kaart'], ['sat', 'Satelliet'], ['3d', '3D']] as const).map(([id, lbl]) => (
-          <button key={id} onClick={() => setMapType(id)} className={`px-2.5 py-1 rounded-md text-[9px] font-extrabold transition ${mapType === id ? 'bg-[#0B7A7B] text-white' : 'text-[#0B2735]'}`}>{lbl}</button>
-        ))}
-      </div>
 
       {/* Live badges rechtsonder boven schaal */}
       <div className="absolute right-2 bottom-8 z-[500] flex flex-col gap-1 items-end">
