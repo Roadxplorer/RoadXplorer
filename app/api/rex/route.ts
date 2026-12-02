@@ -568,13 +568,30 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       const vertrekLng = matchProfiel?.vertrekLng || matchProfiel?.vertrekLocatieLng;
       const vertrekLocatie = matchProfiel?.vertrekLocatie || '';
 
+      const voertuigenMetVoldoendeCapaciteit = voertuigen.filter((v) =>
+        Number(v.personen) >= totaalReizigers &&
+        Number(v.slaapplaatsen) >= totaalReizigers
+      );
+
       // Filter voertuigen by max distance if set (and coordinates available)
-      let gefilterdeVoertuigen = voertuigen;
+      let gefilterdeVoertuigen = voertuigenMetVoldoendeCapaciteit;
       if (maxAfstandVerhuurder > 0 && vertrekLat && vertrekLng) {
-        gefilterdeVoertuigen = voertuigen.filter((v: any) => {
+        gefilterdeVoertuigen = voertuigenMetVoldoendeCapaciteit.filter((v) => {
           if (!v.lat || !v.lng) return false; // Exclude if no coords when distance filtering is active
           const distance = calculateDistance(vertrekLat, vertrekLng, v.lat, v.lng);
           return distance <= maxAfstandVerhuurder;
+        });
+      }
+
+      if (gefilterdeVoertuigen.length === 0) {
+        return NextResponse.json({
+          success: true,
+          intelligenteVoertuigen: [],
+          gefilterdOpAfstand: maxAfstandVerhuurder > 0 && vertrekLat && vertrekLng ? {
+            origineelAantal: voertuigen.length,
+            gefilterdAantal: 0,
+            maxAfstandKm: maxAfstandVerhuurder,
+          } : null,
         });
       }
 
@@ -583,7 +600,8 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
         title: v.title,
         type: v.type,
         prijs: v.prijs,
-        personen: v.personen,
+        zitplaatsen: Number(v.personen) || 0,
+        slaapplaatsen: Number(v.slaapplaatsen) || 0,
         lengte: v.lengte,
         hoogte: v.hoogte,
         offgrid: v.offgrid || v.zonnepaneel,
@@ -611,8 +629,7 @@ VOERTUIGEN OM TE EVALUEREN:
 ${JSON.stringify(voertuigData, null, 2)}
 
 BEREKENINGSREGELS VOOR MATCH SCORE (0-100):
-1. **Capaciteit (slaapplaatsen)**: Voertuig moet comfortabel passen bij ${totaalReizigers} personen
-   - Te weinig slaapplaatsen: -30 punten
+1. **Capaciteit (zitplaatsen en slaapplaatsen)**: Beide moeten geschikt zijn voor ${totaalReizigers} personen; voertuigen met minder zit- of slaapplaatsen zijn al uitgesloten.
    - Exacte match of +1: +8 punten
    - Ruim voldoende: +4 punten
 
@@ -766,20 +783,22 @@ ANTWOORD UITSLUITEND MET PURE JSON (geen markdown):
         const budgetNiveauFb = matchProfiel?.budgetNiveau || 'Comfort';
         const bestemmingFb = (matchProfiel?.bestemming || '').toLowerCase();
 
-        const fallbackVoertuigen = voertuigen.map((v: any) => {
+        const fallbackVoertuigen = gefilterdeVoertuigen.map((v: any) => {
           let score = 82;
           const redenen: string[] = [];
 
           // 1. Capaciteit
-          if (v.personen < totaalReizigersFb) {
+          const zitplaatsen = Number(v.personen) || 0;
+          const slaapplaatsen = Number(v.slaapplaatsen) || 0;
+          if (zitplaatsen < totaalReizigersFb || slaapplaatsen < totaalReizigersFb) {
             score -= 35;
-            redenen.push(`⚠️ Slechts ${v.personen} slaapplaatsen voor ${totaalReizigersFb} reizigers (-30)`);
-          } else if (v.personen === totaalReizigersFb || v.personen === totaalReizigersFb + 1) {
+            redenen.push(`⚠️ ${zitplaatsen} zitplaatsen en ${slaapplaatsen} slaapplaatsen voor ${totaalReizigersFb} reizigers (-30)`);
+          } else if (zitplaatsen <= totaalReizigersFb + 1 && slaapplaatsen <= totaalReizigersFb + 1) {
             score += 8;
             redenen.push(`✓ Optimale capaciteit voor ${totaalReizigersFb} personen (+8)`);
           } else {
             score += 4;
-            redenen.push(`✓ Ruim voldoende slaapplaatsen (${v.personen} voor ${totaalReizigersFb} personen) (+4)`);
+            redenen.push(`✓ Ruim voldoende capaciteit (${zitplaatsen} zitplaatsen, ${slaapplaatsen} slaapplaatsen voor ${totaalReizigersFb} personen) (+4)`);
           }
 
           // 2. Lengte vs steden

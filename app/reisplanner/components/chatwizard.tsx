@@ -6,6 +6,7 @@ import 'react-day-picker/dist/style.css';
 import { parseISO, format } from 'date-fns';
 import { nl } from 'date-fns/locale';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import LiveReisOverzicht from './live-reis-overzicht';
 import type { JourneyData, JourneyStop } from './rex-live-journey';
 
@@ -329,6 +330,7 @@ export default function ChatWizard({
   const [showMatchWarning, setShowMatchWarning] = useState(false);
   const [pendingVoertuig, setPendingVoertuig] = useState<any>(null);
   const [matchDetailVoertuig, setMatchDetailVoertuig] = useState<any>(null);
+  const [voertuigPaginering, setVoertuigPaginering] = useState({ sleutel: '', limiet: 5 });
   const [introVoltooid, setIntroVoltooid] = useState(false);
   const [toasts, setToasts] = useState<Array<{id: number; message: string; type: 'error' | 'info' | 'success'}>>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -1027,6 +1029,25 @@ export default function ChatWizard({
   };
 
   const totaalReizigers = (Number(profiel.aantalPersonen) || 2) + (Number(profiel.aantalKinderen) || 0);
+  const geschikteVoertuigen = intelligenteVoertuigen.filter((v) =>
+    Number(v.personen) >= totaalReizigers &&
+    Number(v.slaapplaatsen) >= totaalReizigers
+  );
+  const voertuigLijstSleutel = JSON.stringify([
+    profiel.voertuigType,
+    totaalReizigers,
+    profiel.sfeer,
+    profiel.budgetNiveau,
+    profiel.multiCountryLijst,
+    profiel.bestemming,
+    profiel.gekozenRouteOptie,
+    profiel.lengteMeter,
+    profiel.hoogteMeter,
+    profiel.maxAfstandVerhuurder,
+  ]);
+  const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleutel
+    ? voertuigPaginering.limiet
+    : 5;
 
   // Compleetheid van het reisprofiel (0-100%)
   const compleetheid = (stap === 'genereren_klaar' || stap === 'overzicht_afronding' || (Array.isArray(profiel.dagPlanningsLijst) && profiel.dagPlanningsLijst.length > 0))
@@ -1915,13 +1936,12 @@ export default function ChatWizard({
 
                     {voertuigenLaden ? (
                       <div className="p-6 text-center text-xs text-gray-500 bg-[#F4F6F7] rounded-2xl">Voertuigen ophalen en matches berekenen...</div>
-                    ) : intelligenteVoertuigen.length === 0 ? (
-                      <div className="p-5 bg-amber-50 rounded-2xl text-xs text-amber-900">Geen actieve huurvoertuigen gevonden in de database.</div>
+                    ) : geschikteVoertuigen.length === 0 ? (
+                      <div className="p-5 bg-amber-50 rounded-2xl text-xs text-amber-900">Geen voertuigen voldoen aan het aantal zitplaatsen en slaapplaatsen voor jullie reisgezelschap.</div>
                     ) : (
                       <div className="space-y-3">
-                        {intelligenteVoertuigen.map((v) => {
+                        {geschikteVoertuigen.slice(0, aantalVoertuigenGetoond).map((v) => {
                           const isGekozen = profiel.gekozenHuurVoertuig?.id === v.id;
-                          const isTeKlein = v.personen < totaalReizigers;
                           const matchPct = v.matchPct || 80;
 
                           const matchKleur = matchPct >= 90 
@@ -1933,27 +1953,31 @@ export default function ChatWizard({
                           return (
                             <div 
                               key={v.id} 
-                              className={`p-3.5 rounded-2xl border transition flex items-center justify-between gap-3 ${
+                              className={`p-3.5 rounded-2xl border transition flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${
                                 isGekozen ? 'border-[#0B7A7B] bg-[#0B7A7B]/10 shadow-sm' : 'border-gray-200 bg-[#F4F6F7]'
                               }`}
                             >
-                              <div className="flex items-center gap-3 min-w-0">
+                              <Link
+                                href={`/voertuigen/${v.id}`}
+                                aria-label={`Bekijk voertuigdetails van ${v.title}`}
+                                className="flex items-center gap-3 min-w-0 flex-1 group/voertuig"
+                              >
                                 <img
                                   src={v.foto || '/homepage background.webp'}
-                                  alt={v.title}
+                                  alt=""
                                   className="w-16 h-16 rounded-xl object-cover shrink-0 border border-gray-200 shadow-2xs"
                                   onError={(e) => { (e.target as any).src = '/homepage background.webp'; }}
                                 />
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-2">
-                                    <p className="font-extrabold text-xs sm:text-sm text-[#0B2735] truncate">{v.title}</p>
+                                    <p className="font-extrabold text-xs sm:text-sm text-[#0B2735] group-hover/voertuig:text-[#0B7A7B] truncate">{v.title}</p>
                                     <span className={`text-[9px] font-extrabold px-2.5 py-0.5 rounded-full border shrink-0 ${matchKleur}`}>
                                       {matchPct}% match
                                     </span>
                                   </div>
 
                                   <p className="text-[11px] text-gray-500 mt-0.5">
-                                    €{v.prijs}/dag | {v.personen} slaapplekken | Lengte: {v.lengte}m {v.offgrid ? '| <Sun className="w-3 h-3 inline" /> Zonnepaneel' : ''}
+                                    €{v.prijs}/dag | {v.personen} zitplaatsen | {v.slaapplaatsen} slaapplaatsen | Lengte: {v.lengte}m {v.offgrid ? '| Zonnepaneel' : ''}
                                   </p>
                                   {v.locatie && (
                                     <p className="text-[10px] text-gray-400 mt-0.5 flex items-center gap-1">
@@ -1963,28 +1987,26 @@ export default function ChatWizard({
 
                                   {/* AI Match toelichting */}
                                   {v.aiReden && (
-                                    <p className={`text-[10px] font-semibold mt-1 flex items-center gap-1 ${
-                                      isTeKlein ? 'text-rose-600 font-extrabold' : 'text-[#0B7A7B]'
-                                    }`}>
+                                    <p className="text-[10px] font-semibold mt-1 flex items-center gap-1 text-[#0B7A7B]">
                                       <Info className="w-3 h-3 shrink-0" /> {v.aiReden}
                                     </p>
                                   )}
                                 </div>
-                              </div>
+                              </Link>
 
-                              <div className="flex items-center gap-2 shrink-0">
+                              <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
                                 <button
                                   type="button"
                                   onClick={() => setMatchDetailVoertuig(v)}
-                                  className="px-3 py-2.5 rounded-xl text-[10px] font-bold text-[#0B7A7B] border border-[#0B7A7B]/40 hover:bg-[#0B7A7B]/10 transition cursor-pointer flex items-center gap-1"
+                                  className="flex-1 sm:flex-none justify-center px-2 sm:px-3 py-2.5 rounded-xl text-[9px] sm:text-[10px] font-bold text-[#0B7A7B] border border-[#0B7A7B]/40 hover:bg-[#0B7A7B]/10 transition cursor-pointer flex items-center gap-1 whitespace-nowrap"
                                   title="Bekijk match score details"
                                 >
-                                  <Info className="w-3.5 h-3.5" /> Details
+                                  <Info className="w-3.5 h-3.5" /> Voertuig match details
                                 </button>
                                 <button 
                                   type="button" 
                                   onClick={() => {
-                                    const bestMatch = Math.max(...intelligenteVoertuigen.map((x: any) => x.matchPct || 0));
+                                    const bestMatch = Math.max(...geschikteVoertuigen.map((x: any) => x.matchPct || 0));
                                     if ((v.matchPct || 80) < bestMatch) {
                                       setPendingVoertuig(v);
                                       setShowMatchWarning(true);
@@ -2002,6 +2024,18 @@ export default function ChatWizard({
                             </div>
                           );
                         })}
+                        {geschikteVoertuigen.length > aantalVoertuigenGetoond && (
+                          <button
+                            type="button"
+                            onClick={() => setVoertuigPaginering({
+                              sleutel: voertuigLijstSleutel,
+                              limiet: aantalVoertuigenGetoond + 5,
+                            })}
+                            className="w-full py-3 rounded-xl border border-[#0B7A7B]/40 text-xs font-bold text-[#0B7A7B] hover:bg-[#0B7A7B]/10 transition"
+                          >
+                            Laad meer voertuigen ({geschikteVoertuigen.length - aantalVoertuigenGetoond} resterend)
+                          </button>
+                        )}
                       </div>
                     )}
                   </>
@@ -2188,8 +2222,8 @@ export default function ChatWizard({
                     </div>
                     
                     {(() => {
-                      const bestMatch = Math.max(...intelligenteVoertuigen.map((x: any) => x.matchPct || 0));
-                      const bestVoertuig = intelligenteVoertuigen.find((x: any) => (x.matchPct || 0) === bestMatch);
+                      const bestMatch = Math.max(...geschikteVoertuigen.map((x: any) => x.matchPct || 0));
+                      const bestVoertuig = geschikteVoertuigen.find((x: any) => (x.matchPct || 0) === bestMatch);
                       if (bestVoertuig && bestVoertuig.id !== pendingVoertuig.id) {
                         return (
                           <div className="bg-emerald-50 rounded-xl p-3 border border-emerald-200">
