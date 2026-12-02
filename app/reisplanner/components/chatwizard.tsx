@@ -5,7 +5,10 @@ import { DayPicker } from 'react-day-picker';
 import 'react-day-picker/dist/style.css';
 import { parseISO, format } from 'date-fns';
 import { nl } from 'date-fns/locale';
+import dynamic from 'next/dynamic';
 import LiveReisOverzicht from './live-reis-overzicht';
+
+const ReXLiveJourney = dynamic(() => import('./rex-live-journey'), { ssr: false });
 import {
   Home,
   User,
@@ -286,6 +289,48 @@ export default function ChatWizard({
   const [activeTab, setActiveTab] = useState('populair');
   const [showAllCountries, setShowAllCountries] = useState(false);
   const [countryImages, setCountryImages] = useState<Record<string, string>>({});
+  const [bestemmingCoords, setBestemmingCoords] = useState<[number, number] | null>(null);
+
+  // Geocode bestemming voor de live journey-kaart
+  useEffect(() => {
+    let cancelled = false;
+    const q = (displayBestemming || profiel.bestemming || '').trim();
+    if (!q) { setBestemmingCoords(null); return; }
+    setBestemmingCoords(null);
+    fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`)
+      .then((r) => r.json())
+      .then((data) => { if (!cancelled && data?.[0]) setBestemmingCoords([parseFloat(data[0].lon), parseFloat(data[0].lat)]); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [displayBestemming, profiel.bestemming]);
+
+  // Bouw JourneyData voor ReXLiveJourney
+  const journeyData = React.useMemo(() => {
+    const originCoords: [number, number] = (profiel.vertrekLng != null && profiel.vertrekLat != null)
+      ? [Number(profiel.vertrekLng), Number(profiel.vertrekLat)]
+      : [5.94, 51.33];
+    const stops: any[] = [];
+    const lijst = Array.isArray(profiel.dagPlanningsLijst) ? profiel.dagPlanningsLijst : [];
+    lijst.forEach((d: any, i: number) => {
+      const lat = Number(d.lat ?? d.latitude ?? d.coords?.lat);
+      const lng = Number(d.lng ?? d.lon ?? d.longitude ?? d.coords?.lng);
+      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+        stops.push({ id: `stop-${i}`, name: d.titel || d.naam || `Dag ${i + 1}`, coordinates: [lng, lat], type: i === lijst.length - 1 ? 'destination' : 'stop', nights: 1 });
+      }
+    });
+    if (stops.length === 0 && bestemmingCoords) {
+      stops.push({ id: 'stop-1', name: displayBestemming || profiel.bestemming || 'Bestemming', coordinates: bestemmingCoords, type: 'destination', nights: profiel.totaalNachten || undefined, image: countryImages[WORLD_DESTINATIONS.find((d) => d.naam === displayBestemming)?.code || ''] || undefined });
+    }
+    return {
+      trip: {
+        origin: { name: profiel.vertrekLocatie || 'Baarlo', coordinates: originCoords },
+        travelers: (Number(profiel.aantalPersonen) || 2) + (Number(profiel.aantalKinderen) || 0),
+        totalNights: profiel.totaalNachten || 0,
+      },
+      stops,
+      nextStop: stops[stops.length - 1]?.name,
+    };
+  }, [profiel, bestemmingCoords, displayBestemming, countryImages]);
 
   const filteredDestinations = React.useMemo(() => {
     let lijst = WORLD_DESTINATIONS;
@@ -2041,7 +2086,11 @@ export default function ChatWizard({
       {/* RECHTER KOLOM: LIVE DOSSIER KAART (6 COLS) */}
       <div className="lg:col-span-7 space-y-4 sticky top-20">
         
-        {/* Live Reis Overzicht - doorlopende animatie die de complete reis uitstippelt */}
+        {/* ReX Live Journey - cinematic 3D roadtrip visualisatie */}
+        <div className="h-[600px]">
+          <ReXLiveJourney data={journeyData} />
+        </div>
+        {false && (
         <div>
           <LiveReisOverzicht
             profiel={profiel}
@@ -2051,6 +2100,7 @@ export default function ChatWizard({
             landCode={WORLD_DESTINATIONS.find((d) => d.naam === displayBestemming)?.code || ''}
           />
         </div>
+        )}
         {false && (
         <div className="bg-white rounded-3xl border border-gray-200/90 shadow-sm p-6">
           <div className="flex items-center justify-between mb-4">
