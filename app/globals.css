@@ -246,6 +246,9 @@ body {
 .lo-globe { animation: loGlobeSpin 6s linear infinite; }
 @keyframes loGlobeSpin { to { transform: rotate(360deg); } }
 
+.rex-logitem { animation: rexLogIn 0.5s cubic-bezier(0.16,1,0.3,1) forwards; }
+@keyframes rexLogIn { 0% { opacity: 0; transform: translateX(-8px); } 100% { opacity: 1; transform: translateX(0); } }
+
 .lo-dest-title { animation: loDestTitle 0.7s cubic-bezier(0.16,1,0.3,1) forwards; }
 @keyframes loDestTitle { 0% { opacity: 0; transform: translateY(10px) scale(0.95); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
 

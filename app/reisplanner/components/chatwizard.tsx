@@ -289,6 +289,7 @@ export default function ChatWizard({
   const [activeTab, setActiveTab] = useState('populair');
   const [showAllCountries, setShowAllCountries] = useState(false);
   const [countryImages, setCountryImages] = useState<Record<string, string>>({});
+  const [reisverslag, setReisverslag] = useState<string[]>([]);
   const [bestemmingCoords, setBestemmingCoords] = useState<[number, number] | null>(null);
 
   // Geocode bestemming voor de live journey-kaart
@@ -517,6 +518,7 @@ export default function ChatWizard({
 
   const reageerLokaal = (gebruikersTekst: string, rexAntwoord: string, volgendeStap?: string) => {
     voegBerichtToe('gebruiker', gebruikersTekst);
+    setReisverslag((prev) => [...prev, gebruikersTekst].slice(-6));
     startTypeAnimatie(rexAntwoord, volgendeStap);
   };
 
@@ -2088,7 +2090,7 @@ export default function ChatWizard({
         
         {/* ReX Live Journey - cinematic 3D roadtrip visualisatie */}
         <div className="h-[600px]">
-          <ReXLiveJourney data={journeyData} />
+          <ReXLiveJourney data={journeyData} reisverslag={reisverslag} />
         </div>
         {false && (
         <div>
