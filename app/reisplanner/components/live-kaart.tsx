@@ -34,6 +34,18 @@ function MapUI() {
   );
 }
 
+function FitRoute({ routeCoords }: { routeCoords: [number, number][] }) {
+  const map = useMap();
+  useEffect(() => {
+    if (routeCoords.length > 1) {
+      map.fitBounds(routeCoords, { padding: [64, 64], maxZoom: 8 });
+    } else if (routeCoords.length === 1) {
+      map.setView(routeCoords[0], 7);
+    }
+  }, [map, routeCoords]);
+  return null;
+}
+
 // Camper die langs de route beweegt
 function MovingCamper({ routeCoords }: { routeCoords: [number, number][] }) {
   const map = useMap();
@@ -67,7 +79,7 @@ function MovingCamper({ routeCoords }: { routeCoords: [number, number][] }) {
 }
 
 export default function LiveKaart({ routeCoords, stops, center, zoom = 7, highlights = [], dagen = 0 }: LiveKaartProps) {
-  const [mapType, setMapType] = useState<'map' | 'sat' | '3d'>('map');
+  const [mapType, setMapType] = useState<'map' | 'sat' | '3d'>('sat');
   const tileUrl = mapType === 'sat'
     ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
     : mapType === '3d'
@@ -75,10 +87,16 @@ export default function LiveKaart({ routeCoords, stops, center, zoom = 7, highli
     : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 
   return (
-    <div className="rounded-2xl overflow-hidden border border-white/10 relative lo-mapreveal" style={{ height: 340 }}>
+    <div className="absolute inset-0 overflow-hidden relative lo-mapreveal">
       <MapContainer center={center} zoom={zoom} scrollWheelZoom={false} style={{ height: '100%', width: '100%' }}>
         <TileLayer key={mapType} url={tileUrl} attribution='&copy; OpenStreetMap' />
-        {routeCoords.length >= 2 && <Polyline positions={routeCoords} pathOptions={{ color: '#22D3EE', weight: 5 }} className="lo-polyline" />}
+        <FitRoute routeCoords={routeCoords} />
+        {routeCoords.length >= 2 && (
+          <>
+            <Polyline positions={routeCoords} pathOptions={{ color: '#062A36', opacity: 0.9, weight: 10, lineCap: 'round', lineJoin: 'round' }} />
+            <Polyline positions={routeCoords} pathOptions={{ color: '#55D8CE', weight: 5, lineCap: 'round', lineJoin: 'round' }} className="lo-polyline" />
+          </>
+        )}
         {stops.map((s) => (
           <Marker key={s.i} position={s.coords} icon={L.divIcon({ className: '', html: `<div style="background:#0B7A7B;color:#fff;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;border:2px solid #22D3EE;animation:loPinPulse 1.8s ease-out infinite;">${s.i + 1}</div>`, iconSize: [22, 22] })}>
             <Popup><span className="text-xs font-bold text-[#0B2735]">{s.naam}</span></Popup>

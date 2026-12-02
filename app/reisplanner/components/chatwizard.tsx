@@ -7,6 +7,7 @@ import { parseISO, format } from 'date-fns';
 import { nl } from 'date-fns/locale';
 import dynamic from 'next/dynamic';
 import LiveReisOverzicht from './live-reis-overzicht';
+import type { JourneyData, JourneyStop } from './rex-live-journey';
 
 const ReXLiveJourney = dynamic(() => import('./rex-live-journey'), { ssr: false });
 import {
@@ -66,6 +67,30 @@ interface ChatWizardProps {
   genereerVolledigeDagPlanning: () => Promise<void>;
   displayVertrek: string;
   displayBestemming: string;
+}
+
+type CoordinateValue = number | string;
+
+interface RouteCoordinateSource {
+  lat?: CoordinateValue;
+  lng?: CoordinateValue;
+  lon?: CoordinateValue;
+  latitude?: CoordinateValue;
+  longitude?: CoordinateValue;
+  coords?: { lat?: CoordinateValue; lng?: CoordinateValue } | [CoordinateValue, CoordinateValue];
+}
+
+interface PlannedDay extends RouteCoordinateSource {
+  eindpunt?: string;
+  titel?: string;
+  foto?: string;
+}
+
+interface PlannedHighlight extends RouteCoordinateSource {
+  id?: string;
+  naam?: string;
+  foto?: string;
+  aanbevolenDag?: number | string;
 }
 
 const WORLD_DESTINATIONS = [
@@ -290,48 +315,119 @@ export default function ChatWizard({
   const [showAllCountries, setShowAllCountries] = useState(false);
   const [countryImages, setCountryImages] = useState<Record<string, string>>({});
   const [reisverslag, setReisverslag] = useState<string[]>([]);
-  const [bestemmingCoords, setBestemmingCoords] = useState<[number, number] | null>(null);
+  const [geocodeBestemming, setGeocodeBestemming] = useState<{ query: string; coords: [number, number] } | null>(null);
+  const [reisStartCoords, setReisStartCoords] = useState<[number, number] | null>(null);
+  const bestemmingLabel = displayBestemming === 'Nog te kiezen' ? '' : displayBestemming;
+  const bestemmingQuery = (bestemmingLabel || profiel.bestemming || '').trim();
+  const bestemmingCoords = geocodeBestemming && geocodeBestemming.query === bestemmingQuery
+    ? geocodeBestemming.coords
+    : null;
 
   // Geocode bestemming voor de live journey-kaart
   useEffect(() => {
     let cancelled = false;
-    const q = (displayBestemming || profiel.bestemming || '').trim();
-    if (!q) { setBestemmingCoords(null); return; }
-    setBestemmingCoords(null);
-    fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`)
+    if (!bestemmingQuery) return;
+    fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(bestemmingQuery)}&limit=1`)
       .then((r) => r.json())
-      .then((data) => { if (!cancelled && data?.[0]) setBestemmingCoords([parseFloat(data[0].lon), parseFloat(data[0].lat)]); })
+      .then((data) => {
+        if (!cancelled && data?.[0]) {
+          setGeocodeBestemming({
+            query: bestemmingQuery,
+            coords: [parseFloat(data[0].lon), parseFloat(data[0].lat)],
+          });
+        }
+      })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [displayBestemming, profiel.bestemming]);
+  }, [bestemmingQuery]);
 
-  // Bouw JourneyData voor ReXLiveJourney
-  const journeyData = React.useMemo(() => {
-    const originCoords: [number, number] = (profiel.vertrekLng != null && profiel.vertrekLat != null)
-      ? [Number(profiel.vertrekLng), Number(profiel.vertrekLat)]
-      : [5.94, 51.33];
-    const stops: any[] = [];
-    const lijst = Array.isArray(profiel.dagPlanningsLijst) ? profiel.dagPlanningsLijst : [];
-    lijst.forEach((d: any, i: number) => {
-      const lat = Number(d.lat ?? d.latitude ?? d.coords?.lat);
-      const lng = Number(d.lng ?? d.lon ?? d.longitude ?? d.coords?.lng);
-      if (Number.isFinite(lat) && Number.isFinite(lng)) {
-        stops.push({ id: `stop-${i}`, name: d.titel || d.naam || `Dag ${i + 1}`, coordinates: [lng, lat], type: i === lijst.length - 1 ? 'destination' : 'stop', nights: 1 });
-      }
+  // Bouw de kaart uitsluitend uit locatiegegevens van de reiziger en de AI-planning.
+  const journeyData = React.useMemo<JourneyData | null>(() => {
+    const isFlyDrive = profiel.reisStijl === 'fly_drive';
+    const vertrekLat = Number(profiel.vertrekLat);
+    const vertrekLng = Number(profiel.vertrekLng);
+    const startCoords = isFlyDrive
+      ? reisStartCoords
+      : Number.isFinite(vertrekLat) && Number.isFinite(vertrekLng)
+        ? [vertrekLng, vertrekLat] as [number, number]
+        : reisStartCoords;
+    const stops: JourneyStop[] = [];
+    const lijst: PlannedDay[] = Array.isArray(profiel.dagPlanningsLijst) ? profiel.dagPlanningsLijst : [];
+    const highlights: PlannedHighlight[] = Array.isArray(profiel.interessanteBezienswaardighedenKaart)
+      ? profiel.interessanteBezienswaardighedenKaart
+      : [];
+    const readCoordinates = (item?: RouteCoordinateSource | null): [number, number] | null => {
+      const coords = item?.coords;
+      const latValue = item?.lat ?? item?.latitude ?? (Array.isArray(coords) ? coords[1] : coords?.lat);
+      const lngValue = item?.lng ?? item?.lon ?? item?.longitude ?? (Array.isArray(coords) ? coords[0] : coords?.lng);
+      if (latValue == null || lngValue == null) return null;
+      const lat = Number(latValue);
+      const lng = Number(lngValue);
+      return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+        ? [lng, lat]
+        : null;
+    };
+    const highlightForDay = (dayNumber: number) => highlights.find((highlight) => {
+      const recommendedDay = Number(String(highlight?.aanbevolenDag ?? '').match(/\d+/)?.[0]);
+      return recommendedDay === dayNumber && readCoordinates(highlight);
     });
-    if (stops.length === 0 && bestemmingCoords) {
-      stops.push({ id: 'stop-1', name: displayBestemming || profiel.bestemming || 'Bestemming', coordinates: bestemmingCoords, type: 'destination', nights: profiel.totaalNachten || undefined, image: countryImages[WORLD_DESTINATIONS.find((d) => d.naam === displayBestemming)?.code || ''] || undefined });
+
+    lijst.forEach((day, index) => {
+      const highlight = highlightForDay(index + 1) || highlights[index];
+      const coordinates = readCoordinates(day) || readCoordinates(highlight);
+      if (!coordinates) return;
+      stops.push({
+        id: `day-${index + 1}`,
+        name: day.eindpunt || highlight?.naam || day.titel || `Dag ${index + 1}`,
+        coordinates,
+        type: index === lijst.length - 1 ? 'destination' : 'stop',
+        nights: 1,
+        image: day.foto || highlight?.foto || undefined,
+      });
+    });
+
+    if (stops.length === 0 && lijst.length === 0) {
+      highlights.forEach((highlight, index) => {
+        const coordinates = readCoordinates(highlight);
+        if (!coordinates) return;
+        stops.push({
+          id: highlight.id || `highlight-${index}`,
+          name: highlight.naam || `Stop ${index + 1}`,
+          coordinates,
+          type: 'stop',
+          image: highlight.foto || undefined,
+        });
+      });
     }
+
+    if (stops.length === 0 && bestemmingCoords) {
+      stops.push({
+        id: 'destination',
+        name: displayBestemming || profiel.bestemming || 'Bestemming',
+        coordinates: bestemmingCoords,
+        type: 'destination',
+        nights: profiel.totaalNachten || undefined,
+      });
+    }
+
+    if (!startCoords) return null;
+    const destination = bestemmingLabel || profiel.bestemming || profiel.multiCountryLijst?.join(', ') || '';
     return {
       trip: {
-        origin: { name: profiel.vertrekLocatie || '', coordinates: originCoords },
+        origin: {
+          name: isFlyDrive
+            ? profiel.aankomstLocatie || destination
+            : profiel.vertrekLocatie || (displayVertrek === 'Nog te kiezen' ? '' : displayVertrek) || '',
+          coordinates: startCoords,
+        },
+        destination,
         travelers: (Number(profiel.aantalPersonen) || 2) + (Number(profiel.aantalKinderen) || 0),
         totalNights: profiel.totaalNachten || 0,
       },
       stops,
-      nextStop: stops[stops.length - 1]?.name,
+      nextStop: stops[0]?.name,
     };
-  }, [profiel, bestemmingCoords, displayBestemming, countryImages]);
+  }, [profiel, bestemmingCoords, reisStartCoords, displayBestemming, displayVertrek]);
 
   const filteredDestinations = React.useMemo(() => {
     let lijst = WORLD_DESTINATIONS;
@@ -399,10 +495,11 @@ export default function ChatWizard({
   };
 
   // Geocode locatie naar lat/lng via OpenStreetMap Nominatim (gratis, geen API key nodig)
-  const geocodeLocatie = async (locatie: string): Promise<{ lat: number; lng: number } | null> => {
+  const geocodeLocatie = async (locatie: string, wereldwijd = false): Promise<{ lat: number; lng: number } | null> => {
     if (!locatie || locatie.trim().length === 0) return null;
     try {
-      const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(locatie)}&limit=1&countrycodes=nl,be,de,fr,at,ch,it,es,pt,dk,no,se,fi,pl,cz,at,hr,si,sk,hu,ro,bg,gr,ee,lv,lt,ie,gb`);
+      const countryFilter = wereldwijd ? '' : '&countrycodes=nl,be,de,fr,at,ch,it,es,pt,dk,no,se,fi,pl,cz,at,hr,si,sk,hu,ro,bg,gr,ee,lv,lt,ie,gb';
+      const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(locatie)}&limit=1${countryFilter}`);
       const data = await response.json();
       if (data && data.length > 0) {
         return { lat: Number(data[0].lat), lng: Number(data[0].lon) };
@@ -659,6 +756,11 @@ export default function ChatWizard({
     if (vertrekCoords) {
       setProfiel((prev: any) => ({ ...prev, vertrekLat: vertrekCoords.lat, vertrekLng: vertrekCoords.lng }));
     }
+    const isFlyDrive = reisStijl === 'fly_drive';
+    const routeStart = isFlyDrive
+      ? await geocodeLocatie(profiel.aankomstLocatie, true)
+      : vertrekCoords;
+    setReisStartCoords(routeStart ? [routeStart.lng, routeStart.lat] : null);
     
     const gekozenBestemming = profiel.multiCountryLijst?.length > 0 ? profiel.multiCountryLijst.join(', ') : (profiel.bestemming || 'Noorwegen');
     const isMulti = (profiel.multiCountryLijst?.length > 1) || gekozenBestemming.includes(',');
