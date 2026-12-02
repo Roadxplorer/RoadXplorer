@@ -66,23 +66,43 @@ function parseJSONSafe(text: string) {
   }
 }
 
-// Foto-aanrijking: echte, relevante foto's zonder generieke placeholders.
-// 1) Wikipedia (nl → en) levert de daadwerkelijke foto van de bezienswaardigheid.
-// 2) Lukt dat niet (geen pagina/timeout), dan een deterministische Picsum-foto
-//    op basis van de naam — altijd zichtbaar, nooit eenbroken URL.
-// Resultaten worden per naam gecachet (warm) en met beperkte concurrency opgehaald.
+// Prefer authentic Wikipedia images and retain the AI-provided image as fallback.
+// Results are cached by name and fetched with limited concurrency.
 
 const FOTO_CACHE = new Map<string, string>();
 
-// Deterministische fallback-foto (Picsum) op basis van een trefwoord.
-function picsumFoto(trefwoord: string, w: number, h: number): string {
-  const seed = encodeURIComponent(
-    (trefwoord || 'travel').toString().trim().toLowerCase().slice(0, 48) || 'travel'
-  );
-  return `https://picsum.photos/seed/${seed}/${w}/${h}`;
+interface WikipediaSummary {
+  originalimage?: { source?: string; width?: number };
+  thumbnail?: { source?: string };
 }
 
-// Probeer een echte thumbnail van Wikipedia op te halen (nl, dan en).
+function optimaliseerUnsplashFoto(foto: unknown): string | undefined {
+  if (typeof foto !== 'string' || !foto.trim()) return undefined;
+  if (/picsum\.photos|photo-1506744038136-46273834b3fb/i.test(foto)) return undefined;
+  const vraagteken = foto.indexOf('?');
+  const basis = vraagteken < 0 ? foto : foto.slice(0, vraagteken);
+  if (!/^https:\/\/images\.unsplash\.com\//i.test(basis)) return foto;
+
+  const parameters = new URLSearchParams(vraagteken < 0 ? '' : foto.slice(vraagteken + 1));
+  parameters.set('auto', 'format');
+  parameters.set('fit', 'crop');
+  parameters.set('w', '1600');
+  parameters.set('q', '85');
+  return `${basis}?${parameters.toString()}`;
+}
+
+function wikipediaPreviewFoto(data: WikipediaSummary): string | undefined {
+  const origineel = data?.originalimage?.source;
+  const origineelBreedte = Number(data?.originalimage?.width);
+  const thumbnail = data?.thumbnail?.source;
+  if (typeof thumbnail === 'string' && Number.isFinite(origineelBreedte) && origineelBreedte > 1440) {
+    const preview = thumbnail.replace(/\/\d+px-([^/]+)$/, '/1440px-$1');
+    if (preview !== thumbnail) return preview;
+  }
+  return origineel || thumbnail;
+}
+
+// Prefer a 1440px Wikipedia preview when the source image is large enough.
 async function wikipediaFoto(naam: string): Promise<string | null> {
   const key = (naam || '').trim().toLowerCase();
   if (!key) return null;
@@ -113,7 +133,7 @@ async function wikipediaFoto(naam: string): Promise<string | null> {
         clearTimeout(timer);
         if (res.ok) {
           const data = await res.json();
-          const src: string | undefined = data?.thumbnail?.source || data?.originalimage?.source;
+          const src = wikipediaPreviewFoto(data);
           if (src) {
             FOTO_CACHE.set(key, src);
             return src;
@@ -142,18 +162,17 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
   return results;
 }
 
-// Voeg per highlight een echte foto toe (Wikipedia, anders Picsum).
+// Enrich highlights with real photos without introducing random placeholders.
 async function verrijkHighlightsMetFoto(highlights: any[]): Promise<any[]> {
   if (!Array.isArray(highlights)) return highlights;
   return mapLimit(highlights, 10, async (h) => {
     const naam = h?.naam || h?.titel || '';
     const wiki = await wikipediaFoto(naam);
-    return { ...h, foto: wiki || picsumFoto(naam, 640, 420) };
+    return { ...h, foto: wiki || optimaliseerUnsplashFoto(h?.foto) };
   });
 }
 
-// Voeg per dag een echte foto toe (Wikipedia op eindpunt/titel, anders Picsum).
-// extraHighlights krijgen een lichte Picsum-foto (geen extra API-calls).
+// Enrich daily stops with real photos and keep provided images at display quality.
 async function verrijkDagenMetFoto(dagLijst: any[]): Promise<any[]> {
   if (!Array.isArray(dagLijst)) return dagLijst;
   return mapLimit(dagLijst, 10, async (dag) => {
@@ -161,11 +180,11 @@ async function verrijkDagenMetFoto(dagLijst: any[]): Promise<any[]> {
     const wiki = await wikipediaFoto(naam);
     return {
       ...dag,
-      foto: wiki || picsumFoto(naam, 800, 480),
+      foto: wiki || optimaliseerUnsplashFoto(dag?.foto),
       extraHighlights: Array.isArray(dag?.extraHighlights)
         ? dag.extraHighlights.map((eh: any) => ({
             ...eh,
-            foto: picsumFoto(eh?.naam || eh?.titel || '', 240, 160),
+            foto: optimaliseerUnsplashFoto(eh?.foto),
           }))
         : dag?.extraHighlights,
     };
@@ -323,7 +342,7 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       "lat": 60.1234,
       "lng": 6.5678,
       "beschrijving": "Beknopte, aantrekkelijke beschrijving van deze bezienswaardigheid.",
-      "foto": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=400&q=80",
+      "foto": "",
       "aanbevolenDag": 1,
       "bezoektijd": "1 uur"
     }
@@ -414,7 +433,7 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       "lat": 60.1234,
       "lng": 6.5678,
       "beschrijving": "Beknopte, aantrekkelijke beschrijving van deze bezienswaardigheid.",
-      "foto": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=600&q=80",
+      "foto": "",
       "regio": "Naam van regio of vallei",
       "geschatteTijdUur": 1.5,
       "kindvriendelijk": true
@@ -493,7 +512,7 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       "middagActiviteit": "Middagplanning inclusief bezichtiging.",
       "rijAfstandKm": 180,
       "rijUren": 2.5,
-      "foto": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=600&q=80",
+      "foto": "",
       "acsiCamping": {
         "naam": "Campingnaam",
         "kenmerk": "ACSI Geverifieerd • kenmerken"

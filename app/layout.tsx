@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Montserrat } from "next/font/google";
+import { Caveat, Inter, Montserrat } from "next/font/google";
 import "./globals.css";
 import Header from "./components/Header";
 
@@ -12,6 +12,13 @@ const inter = Inter({
 const montserrat = Montserrat({
   variable: "--font-montserrat",
   subsets: ["latin"],
+  display: "swap",
+});
+
+const caveat = Caveat({
+  variable: "--font-caveat",
+  subsets: ["latin"],
+  weight: ["600", "700"],
   display: "swap",
 });
 
@@ -49,7 +56,7 @@ export default function RootLayout({
   return (
     <html
       lang="nl"
-      className={`${inter.variable} ${montserrat.variable} h-full antialiased scroll-smooth`}
+      className={`${inter.variable} ${montserrat.variable} ${caveat.variable} h-full antialiased scroll-smooth`}
     >
       <head>
         <link rel="manifest" href="/manifest.json" />

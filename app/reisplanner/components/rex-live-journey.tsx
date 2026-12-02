@@ -2,7 +2,7 @@
 
 import React, { useMemo } from 'react';
 import dynamic from 'next/dynamic';
-import { MapPin, Moon, Users, Navigation, Sparkles, Route } from 'lucide-react';
+import { Gauge, Moon, Users, Wallet, Sparkles, Route } from 'lucide-react';
 
 const LiveKaart = dynamic(() => import('./live-kaart'), { ssr: false });
 
@@ -21,6 +21,8 @@ export interface JourneyData {
     destination: string;
     travelers: number | null;
     totalNights: number | null;
+    travelPace: string | null;
+    budgetLevel: string | null;
   };
   stops: JourneyStop[];
   nextStop?: string;
@@ -28,10 +30,14 @@ export interface JourneyData {
 
 interface ReXLiveJourneyProps {
   data?: JourneyData | null;
-  reisverslag?: string[];
 }
 
 const DEFAULT_MAP_CENTER: [number, number] = [50.5, 6.5];
+const BUDGET_RANGES: Record<string, string> = {
+  Budget: '€45-€75 p.d.',
+  Comfort: '€90-€150 p.d.',
+  Luxe: '€180+ p.d.',
+};
 
 const heeftCoordinaten = (value: unknown): value is [number, number] =>
   Array.isArray(value) &&
@@ -39,7 +45,7 @@ const heeftCoordinaten = (value: unknown): value is [number, number] =>
   Number.isFinite(value[0]) &&
   Number.isFinite(value[1]);
 
-export default function ReXLiveJourney({ data, reisverslag = [] }: ReXLiveJourneyProps) {
+export default function ReXLiveJourney({ data }: ReXLiveJourneyProps) {
   const journey = data || null;
 
   // Leaflet verwacht [lat, lng]
@@ -81,15 +87,19 @@ export default function ReXLiveJourney({ data, reisverslag = [] }: ReXLiveJourne
       }
     : undefined;
 
-  const stopsCount = kaartStops.length;
   const nextStop = journey?.stops.find((s) => s.name === journey.nextStop) || journey?.stops[0];
-  const nextStopName = nextStop?.name || '';
 
   const heeftRoute = routeCoords.length >= 2;
   const heeftStartpunt = Boolean(journey?.trip.origin.name);
   const heeftBestemming = Boolean(journey?.trip.destination);
   const totalNights = journey?.trip.totalNights ?? null;
   const travelers = journey?.trip.travelers ?? null;
+  const travelPace = journey?.trip.travelPace || null;
+  const paceLabel = travelPace?.split('(')[0].trim() || null;
+  const budgetLevel = journey?.trip.budgetLevel || null;
+  const budgetRange = budgetLevel
+    ? BUDGET_RANGES[budgetLevel] || 'dagbudget gekozen'
+    : 'Kies je budget';
   const mapBottomPadding = nextStop?.image ? 240 : 128;
   const stats = [
     {
@@ -100,11 +110,11 @@ export default function ReXLiveJourney({ data, reisverslag = [] }: ReXLiveJourne
       detail: totalNights === null ? 'Kies je reisdata' : 'totale reisduur',
     },
     {
-      id: 'stops',
-      icon: Navigation,
-      value: stopsCount,
-      label: 'stops',
-      detail: stopsCount > 0 ? 'op jullie route' : 'route in opbouw',
+      id: 'pace',
+      icon: Gauge,
+      value: paceLabel || '—',
+      label: 'reistempo',
+      detail: travelPace ? 'jullie gekozen ritme' : 'Kies je reistempo',
     },
     {
       id: 'travelers',
@@ -114,11 +124,11 @@ export default function ReXLiveJourney({ data, reisverslag = [] }: ReXLiveJourne
       detail: travelers === null ? 'Kies je gezelschap' : 'samen op avontuur',
     },
     {
-      id: 'next-stop',
-      icon: MapPin,
-      value: nextStopName || '—',
-      label: 'volgende stop',
-      detail: nextStopName ? 'routebestemming' : 'wordt samengesteld',
+      id: 'budget',
+      icon: Wallet,
+      value: budgetLevel || '—',
+      label: 'budget',
+      detail: budgetRange,
     },
   ];
 
@@ -176,18 +186,6 @@ export default function ReXLiveJourney({ data, reisverslag = [] }: ReXLiveJourne
         </div>
       </div>
 
-      {/* Reisverslag - live updates per beantwoorde vraag */}
-      {reisverslag.length > 0 && (
-        <div className="absolute left-3 top-20 z-10 max-w-[60%] pointer-events-none">
-          <div className="bg-[#092B38]/80 backdrop-blur-md border border-white/10 rounded-xl p-2 space-y-1">
-            <p className="text-[8px] font-extrabold uppercase tracking-wider text-[#55D8CE] flex items-center gap-1"><Sparkles className="w-2.5 h-2.5" />Reisverslag</p>
-            {reisverslag.slice(-3).map((r, i) => (
-              <p key={i} className="text-[9px] font-bold text-white/80 leading-tight truncate rex-logitem">{r}</p>
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* Info-paneel onderaan */}
       <div className="absolute bottom-0 left-0 right-0 z-10 p-3 bg-gradient-to-t from-[#092B38] via-[#092B38]/85 to-transparent pointer-events-none">
         <div className="grid grid-cols-4 gap-2 mb-2">
@@ -195,11 +193,11 @@ export default function ReXLiveJourney({ data, reisverslag = [] }: ReXLiveJourne
             <div key={stat.id} className="relative min-w-0 overflow-hidden rounded-2xl border border-white/15 bg-gradient-to-b from-white/15 to-white/5 px-2 py-2.5 text-center shadow-lg backdrop-blur-xl">
               <div className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-white/40 to-transparent" />
               <div className="flex items-center justify-center gap-1 text-[#55D8CE]">
-                <stat.icon className={`h-3.5 w-3.5 shrink-0 ${stat.id === 'next-stop' ? 'text-[#D6A637]' : ''}`} />
+                <stat.icon className={`h-3.5 w-3.5 shrink-0 ${stat.id === 'budget' ? 'text-[#D6A637]' : ''}`} />
                 <span className="truncate text-[8px] font-extrabold uppercase tracking-[0.12em] text-white/65">{stat.label}</span>
               </div>
               <div aria-live="polite" aria-atomic="true" className="mt-1 min-w-0 text-white">
-                <span key={`${stat.id}-${stat.value}`} className={`rex-metric-value block truncate font-black leading-tight ${stat.id === 'next-stop' ? 'text-[11px]' : 'text-xl'}`}>
+                <span key={`${stat.id}-${stat.value}`} className={`rex-metric-value block truncate font-black leading-tight ${stat.id === 'pace' || stat.id === 'budget' ? 'text-sm sm:text-base' : 'text-xl'}`}>
                   {stat.value}
                 </span>
               </div>
@@ -223,7 +221,7 @@ export default function ReXLiveJourney({ data, reisverslag = [] }: ReXLiveJourne
         )}
         <div className="flex items-center justify-between mt-2">
           <span className="text-white/60 text-[9px] font-bold flex items-center gap-1"><Sparkles className="w-3 h-3 text-[#D6A637]" />Aangedreven door ReX AI</span>
-          <span className="text-white/40 text-[9px] font-bold italic">Your journey, alive.</span>
+          <span className="text-[#D6A637] text-base font-semibold leading-none" style={{ fontFamily: 'var(--font-caveat), cursive' }}>Your journey, alive.</span>
         </div>
       </div>
       <style jsx>{`

@@ -482,6 +482,8 @@ export default function ChatWizard({
         destination,
         travelers,
         totalNights,
+        travelPace: profiel.reisritme || null,
+        budgetLevel: profiel.budgetNiveau || null,
       },
       stops,
       nextStop: stops[0]?.name,
@@ -527,7 +529,12 @@ export default function ChatWizard({
             );
             if (!res.ok) return null;
             const data = await res.json();
-            const src = data.thumbnail?.source || data.originalimage?.source;
+            const originalWidth = Number(data.originalimage?.width);
+            const thumbnail = data.thumbnail?.source;
+            const preview = typeof thumbnail === 'string' && Number.isFinite(originalWidth) && originalWidth > 1440
+              ? thumbnail.replace(/\/\d+px-([^/]+)$/, '/1440px-$1')
+              : undefined;
+            const src = preview || data.originalimage?.source || thumbnail;
             return src ? { code: land.code, src } : null;
           } catch {
             return null;
@@ -2238,7 +2245,7 @@ export default function ChatWizard({
         
         {/* ReX Live Journey - cinematic 3D roadtrip visualisatie */}
         <div className="h-[600px]">
-          <ReXLiveJourney data={journeyData} reisverslag={reisverslag} />
+          <ReXLiveJourney data={journeyData} />
         </div>
         {false && (
         <div>
