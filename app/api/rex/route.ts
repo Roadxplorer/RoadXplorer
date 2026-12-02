@@ -72,7 +72,7 @@ function parseJSONSafe(text: string) {
 const FOTO_CACHE = new Map<string, string>();
 
 interface WikipediaSummary {
-  originalimage?: { source?: string; width?: number };
+  originalimage?: { source?: string };
   thumbnail?: { source?: string };
 }
 
@@ -91,18 +91,7 @@ function optimaliseerUnsplashFoto(foto: unknown): string | undefined {
   return `${basis}?${parameters.toString()}`;
 }
 
-function wikipediaPreviewFoto(data: WikipediaSummary): string | undefined {
-  const origineel = data?.originalimage?.source;
-  const origineelBreedte = Number(data?.originalimage?.width);
-  const thumbnail = data?.thumbnail?.source;
-  if (typeof thumbnail === 'string' && Number.isFinite(origineelBreedte) && origineelBreedte > 1440) {
-    const preview = thumbnail.replace(/\/\d+px-([^/]+)$/, '/1440px-$1');
-    if (preview !== thumbnail) return preview;
-  }
-  return origineel || thumbnail;
-}
-
-// Prefer a 1440px Wikipedia preview when the source image is large enough.
+// Prefer the original photo and fall back to Wikimedia's official thumbnail.
 async function wikipediaFoto(naam: string): Promise<string | null> {
   const key = (naam || '').trim().toLowerCase();
   if (!key) return null;
@@ -132,8 +121,8 @@ async function wikipediaFoto(naam: string): Promise<string | null> {
         );
         clearTimeout(timer);
         if (res.ok) {
-          const data = await res.json();
-          const src = wikipediaPreviewFoto(data);
+          const data: WikipediaSummary = await res.json();
+          const src = data.originalimage?.source || data.thumbnail?.source;
           if (src) {
             FOTO_CACHE.set(key, src);
             return src;

@@ -529,12 +529,7 @@ export default function ChatWizard({
             );
             if (!res.ok) return null;
             const data = await res.json();
-            const originalWidth = Number(data.originalimage?.width);
-            const thumbnail = data.thumbnail?.source;
-            const preview = typeof thumbnail === 'string' && Number.isFinite(originalWidth) && originalWidth > 1440
-              ? thumbnail.replace(/\/\d+px-([^/]+)$/, '/1440px-$1')
-              : undefined;
-            const src = preview || data.originalimage?.source || thumbnail;
+            const src = data.originalimage?.source || data.thumbnail?.source;
             return src ? { code: land.code, src } : null;
           } catch {
             return null;
@@ -1585,6 +1580,7 @@ export default function ChatWizard({
                             src={countryImages[land.code] || IMAGE_MAP[land.code] || 'https://picsum.photos/seed/world/600/400'}
                             alt={land.naam}
                             className="w-full h-44 object-cover"
+                            loading="lazy"
                             onError={(e) => { (e.target as HTMLImageElement).src = 'https://picsum.photos/seed/world/600/400'; }}
                           />
                           <div className="absolute inset-0 bg-black/45 group-hover:bg-black/35 transition-all duration-200"></div>
