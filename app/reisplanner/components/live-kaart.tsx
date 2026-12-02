@@ -88,7 +88,7 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
     : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 
   return (
-    <div className="absolute inset-0 overflow-hidden relative lo-mapreveal">
+    <div className="absolute inset-0 overflow-hidden lo-mapreveal">
       <MapContainer center={center} zoom={zoom} scrollWheelZoom={false} style={{ height: '100%', width: '100%' }}>
         <TileLayer key={mapType} url={tileUrl} attribution='&copy; OpenStreetMap' />
         <FitRoute routeCoords={routeCoords} />
