@@ -323,7 +323,7 @@ export default function ChatWizard({
     }
     return {
       trip: {
-        origin: { name: profiel.vertrekLocatie || 'Baarlo', coordinates: originCoords },
+        origin: { name: profiel.vertrekLocatie || '', coordinates: originCoords },
         travelers: (Number(profiel.aantalPersonen) || 2) + (Number(profiel.aantalKinderen) || 0),
         totalNights: profiel.totaalNachten || 0,
       },

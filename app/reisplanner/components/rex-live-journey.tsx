@@ -69,30 +69,41 @@ export default function ReXLiveJourney({ data }: ReXLiveJourneyProps) {
   const animRef = useRef<number | null>(null);
   const [mode, setMode] = useState<LayerMode>('map');
   const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [countNights, setCountNights] = useState(0);
 
-  const journey = data?.stops?.length ? data : DEMO_DATA;
+  // Alleen demo-data gebruiken wanneer er nog GEEN enkele echte data is
+  const hasRealData = Boolean(data && (data.trip?.origin?.name || data.stops?.length));
+  const journey = hasRealData ? (data as JourneyData) : DEMO_DATA;
 
-  // Init map (eenmalig)
+  // Init map (eenmalig) - defensief tegen WebGL/style fouten
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
-    const map = new maplibregl.Map({
-      container: containerRef.current,
-      style: LIBERTY_STYLE,
-      center: journey.trip.origin.coordinates,
-      zoom: 5,
-      pitch: 0,
-      bearing: 0,
-      attributionControl: { compact: true },
-    });
-    mapRef.current = map;
-    map.on('load', () => {
-      map.addControl(new maplibregl.ScaleControl({ maxWidth: 80, unit: 'metric' }), 'bottom-right');
-      setReady(true);
-    });
+    let map: maplibregl.Map | null = null;
+    try {
+      map = new maplibregl.Map({
+        container: containerRef.current,
+        style: LIBERTY_STYLE,
+        center: journey.trip.origin.coordinates,
+        zoom: 5,
+        pitch: 0,
+        bearing: 0,
+        attributionControl: { compact: true },
+      });
+      mapRef.current = map;
+      map.on('load', () => {
+        try {
+          map?.addControl(new maplibregl.ScaleControl({ maxWidth: 80, unit: 'metric' }), 'bottom-right');
+        } catch {}
+        setReady(true);
+      });
+      map.on('error', () => { /* voorkom page-crash */ });
+    } catch (e) {
+      setFailed(true);
+    }
     return () => {
       if (animRef.current) cancelAnimationFrame(animRef.current);
-      map.remove();
+      try { map?.remove(); } catch {}
       mapRef.current = null;
     };
   }, []);
@@ -101,38 +112,42 @@ export default function ReXLiveJourney({ data }: ReXLiveJourneyProps) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    if (mode === 'sat') {
-      map.setStyle(SATELLITE_STYLE as any);
-    } else {
-      map.setStyle(LIBERTY_STYLE);
-    }
-    const onStyle = () => {
-      if (mode === '3d') { map.setPitch(55); map.setBearing(-15); }
-      else { map.setPitch(0); map.setBearing(0); }
-      drawRoute();
-    };
-    map.once('style.load', onStyle);
+    try {
+      if (mode === 'sat') {
+        map.setStyle(SATELLITE_STYLE as any);
+      } else {
+        map.setStyle(LIBERTY_STYLE);
+      }
+      const onStyle = () => {
+        try {
+          if (mode === '3d') { map.setPitch(55); map.setBearing(-15); }
+          else { map.setPitch(0); map.setBearing(0); }
+          drawRoute();
+        } catch {}
+      };
+      map.once('style.load', onStyle);
+    } catch {}
   }, [mode, ready]);
 
   const drawRoute = useCallback(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    const coords = [journey.trip.origin.coordinates, ...journey.stops.map((s) => s.coordinates)];
+    try {
+      const coords = [journey.trip.origin.coordinates, ...journey.stops.map((s) => s.coordinates)];
 
-    // Verwijder oude route-layers
-    ['route-glow', 'route-line'].forEach((id) => { if (map.getLayer(id)) map.removeLayer(id); if (map.getSource(id)) map.removeSource(id); });
+      ['route-glow', 'route-line'].forEach((id) => { if (map.getLayer(id)) map.removeLayer(id); if (map.getSource(id)) map.removeSource(id); });
 
-    map.addSource('route', {
-      type: 'geojson',
-      data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: coords } },
-    });
-    map.addLayer({ id: 'route-glow', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': COLORS.lightTeal, 'line-width': 10, 'line-opacity': 0.25, 'line-blur': 8 } });
-    map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': COLORS.lightTeal, 'line-width': 3.5, 'line-opacity': 0.95 } });
+      map.addSource('route', {
+        type: 'geojson',
+        data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: coords } },
+      });
+      map.addLayer({ id: 'route-glow', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': COLORS.lightTeal, 'line-width': 10, 'line-opacity': 0.25, 'line-blur': 8 } });
+      map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': COLORS.lightTeal, 'line-width': 3.5, 'line-opacity': 0.95 } });
 
-    animateRoute(coords);
-    // Fly naar laatste stop
-    const last = coords[coords.length - 1];
-    map.flyTo({ center: last, zoom: 6, pitch: mode === '3d' ? 55 : 0, bearing: mode === '3d' ? -15 : 0, duration: 1600 });
+      animateRoute(coords);
+      const last = coords[coords.length - 1];
+      map.flyTo({ center: last, zoom: 6, pitch: mode === '3d' ? 55 : 0, bearing: mode === '3d' ? -15 : 0, duration: 1600 });
+    } catch {}
   }, [ready, journey, mode]);
 
   const animateRoute = useCallback((coords: [number, number][]) => {
@@ -183,21 +198,22 @@ export default function ReXLiveJourney({ data }: ReXLiveJourneyProps) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
+    try {
+      markersRef.current.forEach((m) => m.remove());
+      markersRef.current = [];
 
-    markersRef.current.forEach((m) => m.remove());
-    markersRef.current = [];
+      journey.stops.forEach((s, i) => {
+        const el = document.createElement('div');
+        el.className = 'rex-stop-marker';
+        el.innerHTML = s.type === 'camping' ? '⛺' : `<span>${i + 1}</span>`;
+        const m = new maplibregl.Marker({ element: el }).setLngLat(s.coordinates).addTo(map);
+        const popup = new maplibregl.Popup({ offset: 18 }).setText(`${s.name}${s.nights ? ` · ${s.nights} nachten` : ''}`);
+        m.setPopup(popup);
+        markersRef.current.push(m);
+      });
 
-    journey.stops.forEach((s, i) => {
-      const el = document.createElement('div');
-      el.className = 'rex-stop-marker';
-      el.innerHTML = s.type === 'camping' ? '⛺' : `<span>${i + 1}</span>`;
-      const m = new maplibregl.Marker({ element: el }).setLngLat(s.coordinates).addTo(map);
-      const popup = new maplibregl.Popup({ offset: 18 }).setText(`${s.name}${s.nights ? ` · ${s.nights} nachten` : ''}`);
-      m.setPopup(popup);
-      markersRef.current.push(m);
-    });
-
-    drawRoute();
+      drawRoute();
+    } catch {}
   }, [ready, journey, drawRoute]);
 
   // Count-up nachten
@@ -222,11 +238,21 @@ export default function ReXLiveJourney({ data }: ReXLiveJourneyProps) {
       {/* Kaart */}
       <div ref={containerRef} className="absolute inset-0" />
 
+      {failed && (
+        <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#0B4550] to-[#092B38]">
+          <div className="text-center px-6">
+            <MapPin className="w-8 h-8 text-[#55D8CE] mx-auto mb-2" />
+            <p className="text-white font-extrabold text-sm">Jullie roadtrip{nextStopName ? ` naar ${nextStopName}` : ''}</p>
+            <p className="text-white/60 text-[11px] font-bold mt-1">{journey.trip.travelers} reizigers · {journey.trip.totalNights} nachten</p>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <div className="absolute top-0 left-0 right-0 z-10 p-4 bg-gradient-to-b from-[#092B38]/90 to-transparent pointer-events-none">
         <div className="flex items-start justify-between">
           <div>
-            <h2 className="text-white font-black text-lg leading-tight drop-shadow">Jullie roadtrip door {journey.stops[0]?.type === 'destination' ? 'Frankrijk' : 'Europa'}</h2>
+            <h2 className="text-white font-black text-lg leading-tight drop-shadow">Jullie roadtrip{nextStopName ? ` door ${nextStopName}` : ' door Europa'}</h2>
             <p className="text-white/70 text-[11px] font-bold">Route in opbouw…</p>
           </div>
           <span className="flex items-center gap-1 bg-emerald-500/90 text-white text-[9px] font-extrabold px-2 py-0.5 rounded-full pointer-events-auto">
