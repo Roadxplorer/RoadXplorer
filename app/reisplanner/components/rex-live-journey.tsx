@@ -2,7 +2,7 @@
 
 import React, { useMemo } from 'react';
 import dynamic from 'next/dynamic';
-import { Gauge, Moon, Users, Wallet, Sparkles, Route } from 'lucide-react';
+import { ArrowRight, CalendarDays, Car, Edit3, Gauge, MapPin, Moon, Route, Sparkles, Tent, Users, Wallet } from 'lucide-react';
 
 const LiveKaart = dynamic(() => import('./live-kaart'), { ssr: false });
 
@@ -23,13 +23,32 @@ export interface JourneyData {
     totalNights: number | null;
     travelPace: string | null;
     budgetLevel: string | null;
+    startDate: string | null;
+    endDate: string | null;
+    vehicleLabel: string | null;
+    comfortLevel: string | null;
+    vehiclePreferences: string | null;
+    campingIncluded: boolean | null;
+    mustHaves: string[];
+    specificWishes: string | null;
+    routeStyle: string | null;
   };
   stops: JourneyStop[];
   nextStop?: string;
 }
 
+export type JourneyEditSection =
+  | 'destination'
+  | 'dates'
+  | 'travelers'
+  | 'pace'
+  | 'vehicle'
+  | 'preferences'
+  | 'routeStyle';
+
 interface ReXLiveJourneyProps {
   data?: JourneyData | null;
+  onEdit: (section: JourneyEditSection) => void;
 }
 
 const DEFAULT_MAP_CENTER: [number, number] = [50.5, 6.5];
@@ -45,7 +64,19 @@ const heeftCoordinaten = (value: unknown): value is [number, number] =>
   Number.isFinite(value[0]) &&
   Number.isFinite(value[1]);
 
-export default function ReXLiveJourney({ data }: ReXLiveJourneyProps) {
+const formatTripDate = (date: string | null): string | null => {
+  if (!date) return null;
+  const parsed = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return date;
+  return new Intl.DateTimeFormat('nl-NL', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(parsed);
+};
+
+export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
   const journey = data || null;
 
   // Leaflet verwacht [lat, lng]
@@ -100,28 +131,87 @@ export default function ReXLiveJourney({ data }: ReXLiveJourneyProps) {
   const budgetRange = budgetLevel
     ? BUDGET_RANGES[budgetLevel] || 'dagbudget gekozen'
     : 'Kies je budget';
-  const mapBottomPadding = nextStop?.image ? 240 : 128;
+  const startDate = formatTripDate(journey?.trip.startDate || null);
+  const endDate = formatTripDate(journey?.trip.endDate || null);
+  const dateRange = startDate && endDate
+    ? `${startDate} – ${endDate}`
+    : startDate
+      ? `Vertrek ${startDate}`
+      : endDate
+        ? `Tot ${endDate}`
+        : null;
+  const routeLineStops = [
+    journey?.trip.origin.name || 'Vertrekpunt',
+    ...(journey?.stops.filter((stop) => stop.type !== 'destination').slice(0, 2).map((stop) => stop.name) || []),
+    journey?.trip.destination || 'Bestemming',
+  ].filter((name, index, stops) => index === 0 || name !== stops[index - 1]);
+  const ingevuldeOnderdelen = [
+    heeftStartpunt,
+    heeftBestemming,
+    totalNights !== null,
+    travelers !== null,
+    Boolean(travelPace),
+    Boolean(budgetLevel),
+    Boolean(journey?.trip.vehicleLabel),
+  ].filter(Boolean).length;
+  const voorkeurTags = [
+    journey?.trip.vehicleLabel
+      ? { key: 'vehicle', label: journey.trip.vehicleLabel, section: 'vehicle' as const, icon: Car }
+      : null,
+    journey?.trip.comfortLevel
+      ? { key: 'comfort', label: journey.trip.comfortLevel, section: 'vehicle' as const, icon: Sparkles }
+      : null,
+    journey?.trip.campingIncluded !== null && journey?.trip.campingIncluded !== undefined
+      ? {
+          key: 'camping',
+          label: journey.trip.campingIncluded ? 'Camping in de planning' : 'Zonder campingovernachtingen',
+          section: 'preferences' as const,
+          icon: Tent,
+        }
+      : null,
+    ...(journey?.trip.mustHaves.slice(0, 2).map((wish, index) => ({
+      key: `wish-${index}`,
+      label: wish,
+      section: 'preferences' as const,
+      icon: Sparkles,
+    })) || []),
+    journey?.trip.vehiclePreferences
+      ? { key: 'vehicle-preferences', label: journey.trip.vehiclePreferences, section: 'vehicle' as const, icon: Car }
+      : null,
+    journey?.trip.specificWishes
+      ? { key: 'specific-wishes', label: journey.trip.specificWishes, section: 'preferences' as const, icon: Sparkles }
+      : null,
+    journey?.trip.routeStyle
+      ? { key: 'route-style', label: journey.trip.routeStyle, section: 'routeStyle' as const, icon: Route }
+      : null,
+  ].filter((tag): tag is NonNullable<typeof tag> => tag !== null);
+  const zichtbareVoorkeurTags = voorkeurTags.slice(0, 4);
+  const verborgenVoorkeuren = voorkeurTags.length - zichtbareVoorkeurTags.length;
+  const mapBottomPadding = nextStop?.image ? 300 : 220;
   const stats = [
     {
       id: 'nights',
       icon: Moon,
       value: totalNights ?? '—',
       label: totalNights === 1 ? 'nacht' : 'nachten',
-      detail: totalNights === null ? 'Kies je reisdata' : 'totale reisduur',
+      detail: totalNights === null ? 'Reisdata kiezen' : 'totale reisduur',
+      editSection: 'dates' as const,
     },
     {
       id: 'pace',
       icon: Gauge,
       value: paceLabel || '—',
       label: 'reistempo',
-      detail: travelPace ? 'jullie gekozen ritme' : 'Kies je reistempo',
+      detail: travelPace ? 'jullie gekozen ritme' : 'Tempo kiezen',
+      editSection: 'pace' as const,
     },
     {
       id: 'travelers',
       icon: Users,
       value: travelers ?? '—',
       label: travelers === 1 ? 'reiziger' : 'reizigers',
-      detail: travelers === null ? 'Kies je gezelschap' : 'samen op avontuur',
+      detail: travelers === null ? 'Gezelschap kiezen' : 'samen op avontuur',
+      editSection: 'travelers' as const,
     },
     {
       id: 'budget',
@@ -129,11 +219,12 @@ export default function ReXLiveJourney({ data }: ReXLiveJourneyProps) {
       value: budgetLevel || '—',
       label: 'budget',
       detail: budgetRange,
+      editSection: 'pace' as const,
     },
   ];
 
   return (
-    <div className="relative overflow-hidden rounded-3xl border border-white/10 shadow-lg bg-[#092B38]" style={{ height: '100%', minHeight: 520 }}>
+    <div className="relative overflow-hidden rounded-[2rem] border border-white/15 bg-[#092B38] shadow-2xl" style={{ height: '100%', minHeight: 520 }}>
       <div className="absolute inset-0">
         <LiveKaart
           routeCoords={routeCoords}
@@ -147,81 +238,190 @@ export default function ReXLiveJourney({ data }: ReXLiveJourneyProps) {
       </div>
 
       {!heeftRoute && (
-        <div className="absolute inset-0 z-[450] flex items-center justify-center px-6 pointer-events-none">
-          <div className="max-w-xs rounded-2xl border border-white/15 bg-[#092B38]/75 p-4 text-center shadow-lg backdrop-blur-md">
-            <div className="mx-auto mb-2 w-fit rounded-full border border-[#55D8CE]/30 bg-[#55D8CE]/10 p-3 text-[#55D8CE]"><Route className="h-6 w-6" /></div>
+        <div className="absolute inset-x-0 top-[42%] z-[450] flex -translate-y-1/2 justify-center px-6 pointer-events-none">
+          <div className="max-w-xs rounded-2xl border border-white/20 bg-[#092B38]/80 p-4 text-center shadow-xl backdrop-blur-xl">
+            <div className="mx-auto mb-2 w-fit rounded-full border border-[#D6A637]/35 bg-[#D6A637]/10 p-3 text-[#E9C16F]"><Route className="h-5 w-5" /></div>
             <p className="text-sm font-extrabold text-white">
-              {journey?.trip.destination ? `Route naar ${journey.trip.destination}` : 'Jullie route verschijnt hier'}
+              {journey?.trip.destination ? `Route naar ${journey.trip.destination}` : 'Jullie reis krijgt vorm'}
             </p>
-            <p className="mt-1 text-xs leading-relaxed text-white/70">
+            <p className="mt-1 text-xs leading-relaxed text-white/75">
               {heeftStartpunt && heeftBestemming
-                ? 'Locaties ophalen om de routepreview te tonen.'
+                ? 'We halen de route op voor jullie gekozen vertrekpunt en bestemming.'
                 : heeftStartpunt
-                  ? 'Kies een bestemming om de routepreview te zien.'
+                  ? 'Voeg een bestemming toe om de routepreview te openen.'
                   : heeftBestemming
-                    ? 'Vul een vertrekpunt in om de routepreview te zien.'
-                    : 'Je gekozen vertrekpunt en bestemming verschijnen hier. ReX vult daarna de route aan met stops uit jullie reisplan.'}
+                    ? 'Kies een vertrekpunt om de routepreview te openen.'
+                    : 'Kies jullie vertrekpunt en bestemming. De route verschijnt hier live.'}
             </p>
+            <button
+              type="button"
+              onClick={() => onEdit('destination')}
+              className="pointer-events-auto mt-3 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] font-bold text-white transition hover:bg-white/20"
+            >
+              Reisgegevens invullen <ArrowRight className="h-3 w-3" />
+            </button>
           </div>
         </div>
       )}
 
-      {/* Header */}
-      <div className="absolute top-0 left-0 right-0 z-10 p-4 bg-gradient-to-b from-[#092B38]/90 to-transparent pointer-events-none">
-        <div className="flex items-start justify-between">
-          <div>
-            <h2 className="text-white font-black text-lg leading-tight drop-shadow">
-              {journey?.trip.destination ? `Jullie roadtrip door ${journey.trip.destination}` : 'Jullie roadtrip'}
-            </h2>
-            <p className="text-white/70 text-[11px] font-bold">
-              {journey?.trip.origin.name
-                ? (heeftRoute ? `Route vanuit ${journey.trip.origin.name}` : `Vertrek vanuit ${journey.trip.origin.name}`)
-                : 'Persoonlijk samengesteld met ReX'}
-            </p>
-          </div>
-          <span className={`flex items-center gap-1 text-white text-[9px] font-extrabold px-2 py-0.5 rounded-full pointer-events-auto ${heeftRoute ? 'bg-emerald-500/90' : 'bg-white/15'}`}>
-            <span className={`w-1.5 h-1.5 rounded-full bg-white ${heeftRoute ? 'animate-pulse' : ''}`} />
-            {heeftRoute ? 'ROUTE PREVIEW' : 'IN OPBOUW'}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-[500] bg-gradient-to-b from-[#061923]/95 via-[#061923]/65 to-transparent p-4 pb-10">
+        <div className="flex items-center justify-between gap-3">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-[0.16em] text-white/85 backdrop-blur-md">
+            <Sparkles className="h-3 w-3 text-[#E9C16F]" /> RoadXplorer journey
           </span>
+          <span className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-[0.12em] text-white backdrop-blur-md ${heeftRoute ? 'border-emerald-200/30 bg-emerald-950/45' : 'border-white/15 bg-black/25'}`}>
+            <span className={`h-1.5 w-1.5 rounded-full bg-[#55D8CE] ${heeftRoute ? 'animate-pulse' : ''}`} />
+            {heeftRoute ? 'Route preview' : 'Reis in opbouw'}
+          </span>
+        </div>
+        <div className="mt-4 flex items-end justify-between gap-3">
+          <div className="min-w-0">
+            <p className="mb-1 text-[9px] font-extrabold uppercase tracking-[0.2em] text-[#E9C16F]">Jullie volgende avontuur</p>
+            <h2 className="text-xl font-black leading-tight text-white drop-shadow-lg sm:text-2xl">
+              {journey?.trip.destination ? `Roadtrip door ${journey.trip.destination}` : 'Jullie reis, helemaal op maat'}
+            </h2>
+            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-semibold text-white/80">
+              <span className="inline-flex min-w-0 items-center gap-1 truncate"><MapPin className="h-3 w-3 shrink-0 text-[#55D8CE]" />{journey?.trip.origin.name || 'Vertrekpunt kiezen'}</span>
+              <ArrowRight className="h-3 w-3 shrink-0 text-[#E9C16F]" />
+              <span className="inline-flex min-w-0 items-center gap-1 truncate"><MapPin className="h-3 w-3 shrink-0 text-[#E9C16F]" />{journey?.trip.destination || 'Bestemming kiezen'}</span>
+              {dateRange && <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/20 px-2 py-1 text-white/90"><CalendarDays className="h-3 w-3 text-[#E9C16F]" />{dateRange}</span>}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onEdit('destination')}
+            aria-label="Bestemming en vertrekpunt aanpassen"
+            className="pointer-events-auto mb-0.5 inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-2 text-[10px] font-bold text-white shadow-lg backdrop-blur-md transition hover:bg-white/20"
+          >
+            <Edit3 className="h-3 w-3" /><span className="hidden sm:inline">Aanpassen</span>
+          </button>
         </div>
       </div>
 
-      {/* Info-paneel onderaan */}
-      <div className="absolute bottom-0 left-0 right-0 z-10 p-3 bg-gradient-to-t from-[#092B38] via-[#092B38]/85 to-transparent pointer-events-none">
-        <div className="grid grid-cols-4 gap-2 mb-2">
-          {stats.map((stat) => (
-            <div key={stat.id} className="relative min-w-0 overflow-hidden rounded-2xl border border-white/15 bg-gradient-to-b from-white/15 to-white/5 px-2 py-2.5 text-center shadow-lg backdrop-blur-xl">
-              <div className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-white/40 to-transparent" />
-              <div className="flex items-center justify-center gap-1 text-[#55D8CE]">
-                <stat.icon className={`h-3.5 w-3.5 shrink-0 ${stat.id === 'budget' ? 'text-[#D6A637]' : ''}`} />
-                <span className="truncate text-[8px] font-extrabold uppercase tracking-[0.12em] text-white/65">{stat.label}</span>
-              </div>
-              <div aria-live="polite" aria-atomic="true" className="mt-1 min-w-0 text-white">
-                <span key={`${stat.id}-${stat.value}`} className={`rex-metric-value block truncate font-black leading-tight ${stat.id === 'pace' || stat.id === 'budget' ? 'text-sm sm:text-base' : 'text-xl'}`}>
-                  {stat.value}
-                </span>
-              </div>
-              <p className="mt-0.5 truncate text-[8px] font-semibold text-white/45">{stat.detail}</p>
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[500] bg-gradient-to-t from-[#061923] via-[#061923]/95 to-transparent p-3 pt-10">
+        <div className="pointer-events-auto rounded-[1.65rem] border border-white/15 bg-[#092B38]/90 p-3 shadow-2xl backdrop-blur-2xl">
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[9px] font-extrabold uppercase tracking-[0.18em] text-[#E9C16F]">Jullie reisbrief</p>
+              <p className="mt-0.5 text-[10px] font-semibold text-white/60">{ingevuldeOnderdelen} van 7 reisdetails ingevuld</p>
             </div>
-          ))}
-        </div>
-        {nextStop?.image && (
-          <div className="group relative h-28 overflow-hidden rounded-2xl border border-white/20 shadow-lg md:h-32">
-            <img
-              src={nextStop.image}
-              alt={`Uitzicht bij ${nextStop.name}`}
-              className="h-full w-full object-cover object-center brightness-[1.06] contrast-[1.04] saturate-[1.12] transition-transform duration-700 group-hover:scale-[1.03]"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#092B38]/65 via-[#092B38]/5 to-transparent" />
-            <div className="absolute bottom-2.5 left-3 right-3">
-              <span className="mb-0.5 block text-[8px] font-extrabold uppercase tracking-[0.18em] text-white/75">Volgende highlight</span>
-              <span className="block truncate text-base font-black leading-tight text-white drop-shadow-lg md:text-lg">{nextStop.name}</span>
+            <div className="flex items-center gap-2">
+              <div className="h-1 w-12 overflow-hidden rounded-full bg-white/15">
+                <div className="h-full rounded-full bg-gradient-to-r from-[#55D8CE] to-[#D6A637] transition-all duration-500" style={{ width: `${(ingevuldeOnderdelen / 7) * 100}%` }} />
+              </div>
+              <button
+                type="button"
+                onClick={() => onEdit('destination')}
+                className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[9px] font-bold text-white/75 transition hover:bg-white/10 hover:text-white"
+              >
+                Bewerken <Edit3 className="h-3 w-3" />
+              </button>
             </div>
           </div>
-        )}
-        <div className="flex items-center justify-between mt-2">
-          <span className="text-white/60 text-[9px] font-bold flex items-center gap-1"><Sparkles className="w-3 h-3 text-[#D6A637]" />Aangedreven door ReX AI</span>
-          <span className="text-[#D6A637] text-base font-semibold leading-none" style={{ fontFamily: 'var(--font-caveat), cursive' }}>Your journey, alive.</span>
+
+          <div className="grid grid-cols-4 gap-1.5">
+            {stats.map((stat) => (
+              <button
+                key={stat.id}
+                type="button"
+                onClick={() => onEdit(stat.editSection)}
+                aria-label={`${stat.detail} aanpassen`}
+                className="group relative min-w-0 overflow-hidden rounded-xl border border-white/10 bg-white/[0.07] px-1.5 py-2 text-left transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12]"
+              >
+                <div className="flex items-center gap-1 text-white/55">
+                  <stat.icon className={`h-3 w-3 shrink-0 text-[#55D8CE] ${stat.id === 'budget' ? 'text-[#E9C16F]' : ''}`} />
+                  <span className="truncate text-[8px] font-extrabold uppercase tracking-[0.1em]">{stat.label}</span>
+                </div>
+                <div aria-live="polite" aria-atomic="true" className="mt-1 min-w-0 text-white">
+                  <span key={`${stat.id}-${stat.value}`} className={`rex-metric-value block truncate font-black leading-tight ${stat.id === 'pace' || stat.id === 'budget' ? 'text-xs sm:text-sm' : 'text-lg'}`}>
+                    {stat.value}
+                  </span>
+                </div>
+                <p className="mt-0.5 truncate text-[8px] font-semibold text-white/40 group-hover:text-white/65">{stat.detail}</p>
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-2 flex items-center gap-2">
+            <span className="shrink-0 text-[8px] font-extrabold uppercase tracking-[0.13em] text-white/40">Route</span>
+            <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
+              {routeLineStops.map((stop, index) => (
+                <React.Fragment key={`${index}-${stop}`}>
+                  <button
+                    type="button"
+                    onClick={() => onEdit('destination')}
+                    title={stop}
+                    className="max-w-[34%] truncate text-[9px] font-bold text-white/85 transition hover:text-[#55D8CE]"
+                  >
+                    {stop}
+                  </button>
+                  {index < routeLineStops.length - 1 && <ArrowRight className="h-2.5 w-2.5 shrink-0 text-[#D6A637]" />}
+                </React.Fragment>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-2 flex items-start gap-2">
+            <span className="shrink-0 pt-1 text-[8px] font-extrabold uppercase tracking-[0.13em] text-white/40">Wensen</span>
+            <div className="flex min-w-0 flex-1 flex-wrap gap-1">
+              {zichtbareVoorkeurTags.length > 0 ? (
+                zichtbareVoorkeurTags.map((tag) => (
+                  <button
+                    key={tag.key}
+                    type="button"
+                    onClick={() => onEdit(tag.section)}
+                    title={tag.label}
+                    className="inline-flex max-w-[48%] items-center gap-1 rounded-full border border-white/12 bg-white/[0.07] px-2 py-1 text-[8px] font-bold text-white/80 transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12]"
+                  >
+                    <tag.icon className="h-2.5 w-2.5 shrink-0 text-[#55D8CE]" />
+                    <span className="truncate">{tag.label}</span>
+                    <Edit3 className="h-2.5 w-2.5 shrink-0 text-white/35" />
+                  </button>
+                ))
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onEdit('preferences')}
+                  className="rounded-full border border-dashed border-white/20 px-2 py-1 text-[8px] font-semibold text-white/55 transition hover:border-[#55D8CE]/50 hover:text-white"
+                >
+                  Wensen toevoegen
+                </button>
+              )}
+              {verborgenVoorkeuren > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onEdit('preferences')}
+                  className="rounded-full border border-white/10 px-2 py-1 text-[8px] font-bold text-white/55 hover:text-white"
+                >
+                  +{verborgenVoorkeuren}
+                </button>
+              )}
+            </div>
+          </div>
+
+          {nextStop?.image && (
+            <button
+              type="button"
+              onClick={() => onEdit('routeStyle')}
+              className="group relative mt-2 flex h-14 w-full items-center overflow-hidden rounded-xl border border-white/15 text-left shadow-lg"
+            >
+              <img src={nextStop.image} alt="" className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.03]" />
+              <span className="absolute inset-0 bg-gradient-to-r from-[#061923]/90 via-[#061923]/55 to-[#061923]/10" />
+              <span className="relative z-10 flex min-w-0 flex-1 items-center gap-2 px-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-[#E9C16F] backdrop-blur-sm"><MapPin className="h-3.5 w-3.5" /></span>
+                <span className="min-w-0">
+                  <span className="block text-[8px] font-extrabold uppercase tracking-[0.15em] text-white/65">Eerste highlight</span>
+                  <span className="block truncate text-[11px] font-black text-white">{nextStop.name}</span>
+                </span>
+                <ArrowRight className="ml-auto h-3.5 w-3.5 shrink-0 text-white/80 transition-transform group-hover:translate-x-0.5" />
+              </span>
+            </button>
+          )}
+
+          <div className="mt-2 flex items-center justify-between border-t border-white/10 pt-2">
+            <span className="inline-flex items-center gap-1 text-[8px] font-bold text-white/50"><Sparkles className="h-3 w-3 text-[#E9C16F]" />Samengesteld met ReX AI</span>
+            <span className="text-sm font-semibold leading-none text-[#E9C16F]" style={{ fontFamily: 'var(--font-caveat), cursive' }}>Your journey, alive.</span>
+          </div>
         </div>
       </div>
       <style jsx>{`

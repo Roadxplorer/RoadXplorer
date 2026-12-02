@@ -8,7 +8,7 @@ import { nl } from 'date-fns/locale';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import LiveReisOverzicht from './live-reis-overzicht';
-import type { JourneyData, JourneyStop } from './rex-live-journey';
+import type { JourneyData, JourneyEditSection, JourneyStop } from './rex-live-journey';
 
 const ReXLiveJourney = dynamic(() => import('./rex-live-journey'), { ssr: false });
 import {
@@ -535,6 +535,12 @@ export default function ChatWizard({
     const originName = isFlyDrive
       ? profiel.aankomstLocatie || destination
       : profiel.vertrekLocatie || (displayVertrek === 'Nog te kiezen' ? '' : displayVertrek) || '';
+    const vehicleLabels: Record<string, string> = {
+      huur_camper: 'Camper huren',
+      huur_caravan: 'Caravan huren',
+      eigen_camper: 'Eigen camper',
+      eigen_caravan: 'Eigen caravan',
+    };
     return {
       trip: {
         origin: {
@@ -546,11 +552,34 @@ export default function ChatWizard({
         totalNights,
         travelPace: profiel.reisritme || null,
         budgetLevel: profiel.budgetNiveau || null,
+        startDate: profiel.startDatum || null,
+        endDate: profiel.eindDatum || null,
+        vehicleLabel: profiel.gekozenHuurVoertuig?.title || vehicleLabels[profiel.voertuigType] || null,
+        comfortLevel: profiel.verwachtLuxeNiveau || null,
+        vehiclePreferences: profiel.voertuigEigenVoorkeuren?.trim() || null,
+        campingIncluded: typeof profiel.campingOvernachtingen === 'boolean' ? profiel.campingOvernachtingen : null,
+        mustHaves: Array.isArray(profiel.specifiekeInteresses) ? profiel.specifiekeInteresses : [],
+        specificWishes: profiel.specifiekeWensen?.trim() || null,
+        routeStyle: profiel.gekozenRouteOptie || null,
       },
       stops,
       nextStop: stops[0]?.name,
     };
   }, [profiel, bestemmingCoords, reisStartCoords, displayBestemming, displayVertrek, countryImages, reisStijl]);
+
+  const handleJourneyEdit = (section: JourneyEditSection) => {
+    const targetStep = {
+      destination: 'bestemming_sfeer',
+      dates: 'datums',
+      travelers: 'gezelschap',
+      pace: 'tempo_budget',
+      vehicle: reisStijl === 'fly_drive' ? 'route_voorstellen' : 'voertuig_details',
+      preferences: 'tempo_budget',
+      routeStyle: 'route_voorstellen',
+    }[section];
+    setReturnToStap('overzicht_afronding');
+    setStap(targetStep);
+  };
 
   const filteredDestinations = React.useMemo(() => {
     let lijst = WORLD_DESTINATIONS;
@@ -2355,7 +2384,7 @@ export default function ChatWizard({
         
         {/* ReX Live Journey - cinematic 3D roadtrip visualisatie */}
         <div className="h-[600px]">
-          <ReXLiveJourney data={journeyData} />
+          <ReXLiveJourney data={journeyData} onEdit={handleJourneyEdit} />
         </div>
         {false && (
         <div>
