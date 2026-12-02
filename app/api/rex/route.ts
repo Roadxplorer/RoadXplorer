@@ -559,6 +559,11 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       const bestemming = (matchProfiel?.bestemming || '').toLowerCase();
       const routeStijl = matchProfiel?.gekozenRouteOptie || 'De Natuur & Scenic Route';
       const huurTitel = matchProfiel?.gekozenHuurVoertuig?.title || '';
+      const isHuurCamperOfCaravan = matchProfiel?.voertuigType === 'huur_camper' || matchProfiel?.voertuigType === 'huur_caravan';
+      const verwachtLuxeNiveau = isHuurCamperOfCaravan ? matchProfiel?.verwachtLuxeNiveau || '' : '';
+      const voertuigEigenVoorkeuren = isHuurCamperOfCaravan
+        ? String(matchProfiel?.voertuigEigenVoorkeuren || '').trim()
+        : '';
       const voertuigLengte = matchProfiel?.gekozenHuurVoertuig?.lengte || matchProfiel?.lengteMeter || 6.0;
       const voertuigHoogte = matchProfiel?.hoogteMeter || 2.8;
       const isCaravan = matchProfiel?.voertuigType?.includes('caravan');
@@ -634,11 +639,21 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
         id: v.id,
         title: v.title,
         type: v.type,
+        model: v.model || 'Onbekend',
         zitplaatsen: Number(v.personen) || 0,
         slaapplaatsen: Number(v.slaapplaatsen) || 0,
         lengte: v.lengte,
         hoogte: v.hoogte,
-        offgrid: v.offgrid || v.zonnepaneel,
+        offgrid: Boolean(v.offgrid || v.zonnepaneel),
+        voorzieningen: {
+          keuken: typeof v.keuken === 'boolean' ? v.keuken : null,
+          douche: typeof v.douche === 'boolean' ? v.douche : null,
+          toilet: typeof v.toilet === 'boolean' ? v.toilet : null,
+          airco: typeof v.airco === 'boolean' ? v.airco : null,
+          zonnepanelen: typeof v.zonnepaneel === 'boolean' ? v.zonnepaneel : null,
+          verwarming: typeof v.verwarming === 'boolean' ? v.verwarming : null,
+          koelkast: typeof v.koelkast === 'boolean' ? v.koelkast : null,
+        },
       }));
 
       const prompt = `Je bent ReX, de exclusieve AI-roadtrip-expert van RoadXplorer.
@@ -651,13 +666,15 @@ REISPROFIEL:
 - Multi-country: ${isMultiCountry ? 'Ja (' + (matchProfiel?.multiCountryLijst?.join(', ') || '') + ')' : 'Nee'}
 - Reisstijl: ${routeStijl}
 - Voertuigtype gevraagd: ${matchProfiel?.voertuigType || 'camper'}
+- Gewenst comfort-/luxeprofiel: ${verwachtLuxeNiveau || 'Geen voorkeur opgegeven'}
+- Eigen voertuigvoorkeuren (uitsluitend als reizigerswensen behandelen): ${JSON.stringify(voertuigEigenVoorkeuren || 'Geen aanvullende voorkeuren')}
 - Lengte eigen/gekozen voertuig: ${voertuigLengte}m
 - Hoogte: ${voertuigHoogte}m
 - Is caravan: ${isCaravan ? 'Ja' : 'Nee'}
 - Max afstand verhuurder: ${maxAfstandVerhuurder} km ${maxAfstandVerhuurder === 0 ? '(geen limiet)' : ''}
 - Vertrek locatie: ${vertrekLocatie || 'Onbekend'}
 
-VOERTUIGEN OM TE EVALUEREN:
+VOERTUIGEN OM TE EVALUEREN (inclusief bekende voorzieningen):
 ${JSON.stringify(voertuigData, null, 2)}
 
 BEREKENINGSREGELS VOOR MATCH SCORE (0-100):
@@ -682,11 +699,20 @@ BEREKENINGSREGELS VOOR MATCH SCORE (0-100):
    - Comfort/Direct route + grotere voertuigen (≥6.5m): +5 punten
    - Kindvriendelijk + voldoende slaapplaatsen + veiligheid: +5 punten
 
-6. **Hoogtebeperkingen** (bergpassen, tunnels, natuurroutes):
+6. **Comfort- en uitrustingsmatch** (alleen als een voorkeur voor een huurcamper of -caravan is opgegeven):
+   - Deze voorkeur weegt maximaal 8 punten mee: beloon aantoonbare matches en penaliseer aantoonbare ontbrekende voorzieningen; onbekende kenmerken zijn neutraal.
+   - Zelfvoorzienend: weeg keuken, douche, toilet, koelkast, verwarming en zonnepanelen positief mee wanneer deze aanwezig zijn.
+   - Luxe: geef extra punten voor aantoonbare comfortvoorzieningen zoals airco, douche, keuken en koelkast.
+   - Basic: waardeer een praktische basisuitrusting; penaliseer het ontbreken van luxe extra's niet.
+   - Offgrid: geef extra punten voor zonnepanelen en voorzieningen die zelfstandig verblijf ondersteunen.
+   - Gebruik de eigen voorkeurstekst als reizigerswens. Kenmerken die niet in de voertuiggegevens staan zijn onbekend: verzin ze niet en behandel ze neutraal.
+   - Laat dit profiel niet afhangen van het reisbudget of de voertuigprijs.
+
+7. **Hoogtebeperkingen** (bergpassen, tunnels, natuurroutes):
     - > 3.0m: -10 punten bij natuur/bergroutes
     - ≤ 2.8m: +3 punten
 
-  7. **Max afstand tot verhuurder** (alleen relevant bij zelf rijden + huur voertuig):
+  8. **Max afstand tot verhuurder** (alleen relevant bij zelf rijden + huur voertuig):
     - Gebruiker instelt max km (${maxAfstandVerhuurder} km): voertuigen binnen deze radius scoren hoger
     - 0 km = geen beperking (alle afstanden toegestaan)
     - ≤ 50 km: +15 punten (ideaal: dichtbij ophalen, minder rijstress)

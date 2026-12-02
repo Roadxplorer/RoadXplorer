@@ -23,6 +23,7 @@ type Stap =
   | 'overzicht_afronding';
 
 type VoertuigKeuzeType = 'huur_camper' | 'huur_caravan' | 'eigen_camper' | 'eigen_caravan';
+type VerwachtLuxeNiveau = 'Zelfvoorzienend' | 'Luxe' | 'Basic' | 'Offgrid' | '';
 
 interface ChatBericht {
   id: string;
@@ -53,6 +54,8 @@ interface ReisProfiel {
   maxRijUrenOpBestemming: number;
   budgetNiveau: 'Budget' | 'Comfort' | 'Luxe' | '';
   voertuigType: VoertuigKeuzeType | '';
+  verwachtLuxeNiveau: VerwachtLuxeNiveau;
+  voertuigEigenVoorkeuren: string;
   gekozenHuurVoertuig?: any;
   autoMerkModel: string;
   maxTrekgewichtKg: number;
@@ -135,6 +138,8 @@ export default function ReisplannerPage() {
     maxRijUrenOpBestemming: 0,
     budgetNiveau: '',
     voertuigType: '',
+    verwachtLuxeNiveau: '',
+    voertuigEigenVoorkeuren: '',
     autoMerkModel: '',
     maxTrekgewichtKg: 1500,
     lengteMeter: 6.0,
@@ -192,10 +197,18 @@ export default function ReisplannerPage() {
             title: v.title || 'Onbekend Voertuig',
             type: v.type?.toLowerCase().includes('caravan') ? 'caravan' : 'camper',
             prijs: Number(String(v.prijs || '0').replace(/\D/g, '')) || 0,
+            model: v.model || 'Standaard',
             personen: Number(v.personen) || 0,
             slaapplaatsen: Number(v.slaapplaatsen) || 0,
             luxe: v.model || 'Standaard',
             offgrid: Boolean(v.zonnepaneel),
+            keuken: typeof v.keuken === 'boolean' ? v.keuken : null,
+            douche: typeof v.douche === 'boolean' ? v.douche : null,
+            toilet: typeof v.toilet === 'boolean' ? v.toilet : null,
+            airco: typeof v.airco === 'boolean' ? v.airco : null,
+            zonnepaneel: typeof v.zonnepaneel === 'boolean' ? v.zonnepaneel : null,
+            verwarming: typeof v.verwarming === 'boolean' ? v.verwarming : null,
+            koelkast: typeof v.koelkast === 'boolean' ? v.koelkast : null,
             lengte: Number(v.lengte) || 6.0,
             hoogte: Number(v.hoogte) || 0,
             maxToegestaanGewicht: Number(v.max_gewicht) || 1350,
@@ -348,6 +361,8 @@ export default function ReisplannerPage() {
     bestemming: profiel.bestemming,
     gekozenRouteOptie: profiel.gekozenRouteOptie,
     gekozenHuurVoertuig: profiel.gekozenHuurVoertuig,
+    verwachtLuxeNiveau: profiel.verwachtLuxeNiveau,
+    voertuigEigenVoorkeuren: profiel.voertuigEigenVoorkeuren,
     lengteMeter: profiel.lengteMeter,
     hoogteMeter: profiel.hoogteMeter,
     maxAfstandVerhuurder: profiel.maxAfstandVerhuurder,
@@ -363,6 +378,8 @@ export default function ReisplannerPage() {
     profiel.bestemming,
     profiel.gekozenRouteOptie,
     profiel.gekozenHuurVoertuig,
+    profiel.verwachtLuxeNiveau,
+    profiel.voertuigEigenVoorkeuren,
     profiel.lengteMeter,
     profiel.hoogteMeter,
     profiel.maxAfstandVerhuurder,

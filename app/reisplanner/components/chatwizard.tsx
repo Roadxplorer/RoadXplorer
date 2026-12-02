@@ -301,6 +301,13 @@ const INTERESSE_OPTIES = [
   'Wildlife & natuur', 'Stranden', 'Rustdagen op camping', 'Fotogenieke plekken',
 ];
 
+const HUUR_VOERTUIG_LUXE_OPTIES = [
+  { label: 'Zelfvoorzienend', beschrijving: 'Veel eigen voorzieningen aan boord' },
+  { label: 'Luxe', beschrijving: 'Extra comfort en hoogwaardige uitrusting' },
+  { label: 'Basic', beschrijving: 'Praktisch en eenvoudig ingericht' },
+  { label: 'Offgrid', beschrijving: 'Zo onafhankelijk mogelijk van aansluitingen' },
+];
+
 const GEZELSCHAP_OPTIES = [
   { id: 'Solo', label: 'Solo', desc: 'Alleen op reis', icoon: User },
   { id: 'Stel', label: 'Stel', desc: 'Twee samen', icoon: Users },
@@ -342,6 +349,55 @@ export default function ChatWizard({
   const [showAllCountries, setShowAllCountries] = useState(false);
   const [countryImages, setCountryImages] = useState<Record<string, string>>({});
   const [reisverslag, setReisverslag] = useState<string[]>([]);
+  const isHuurCamperOfCaravan = profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan';
+  const huurVoertuigVoorkeurVeld = isHuurCamperOfCaravan ? (
+    <div className="space-y-3 bg-[#F8FAFB] p-4 rounded-2xl border border-gray-200">
+      <div>
+        <label className="block text-xs font-bold text-gray-700 mb-1">
+          Welk comfortniveau verwachten jullie van de {profiel.voertuigType === 'huur_caravan' ? 'caravan' : 'camper'}?
+        </label>
+        <p className="text-[10px] text-gray-500">ReX gebruikt dit om de voertuigmatches beter op jullie wensen af te stemmen.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        {HUUR_VOERTUIG_LUXE_OPTIES.map((optie) => {
+          const actief = profiel.verwachtLuxeNiveau === optie.label;
+          return (
+            <button
+              key={optie.label}
+              type="button"
+              aria-pressed={actief}
+              onClick={() => setProfiel((p: Record<string, unknown>) => ({ ...p, verwachtLuxeNiveau: optie.label }))}
+              className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                actief ? 'bg-[#0B2735] text-white border-[#0B7A7B]' : 'bg-white text-[#0B2735] border-gray-200 hover:border-[#0B7A7B]'
+              }`}
+            >
+              <span className="block text-xs font-extrabold">{optie.label}</span>
+              <span className={`block text-[10px] mt-1 ${actief ? 'text-gray-300' : 'text-gray-500'}`}>{optie.beschrijving}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div>
+        <label htmlFor="voertuig-eigen-voorkeuren" className="block text-[10px] font-bold text-gray-600 mb-1">
+          Eigen voorkeuren (optioneel)
+        </label>
+        <textarea
+          key={profiel.voertuigEigenVoorkeuren || ''}
+          id="voertuig-eigen-voorkeuren"
+          defaultValue={profiel.voertuigEigenVoorkeuren || ''}
+          onBlur={(e) => {
+            const voorkeuren = e.currentTarget.value.trim();
+            if (voorkeuren !== (profiel.voertuigEigenVoorkeuren || '')) {
+              setProfiel((p: Record<string, unknown>) => ({ ...p, voertuigEigenVoorkeuren: voorkeuren }));
+            }
+          }}
+          rows={2}
+          placeholder="Bijv. eigen douche, zonnepanelen of een ruime koelkast..."
+          className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-[#0B2735] outline-none resize-y placeholder:text-gray-400 focus:border-[#0B7A7B]"
+        />
+      </div>
+    </div>
+  ) : null;
   const [geocodeBestemming, setGeocodeBestemming] = useState<{ query: string; coords: [number, number] } | null>(null);
   const [geocodeReisStart, setGeocodeReisStart] = useState<{ query: string; coords: [number, number] } | null>(null);
   const bestemmingLabel = displayBestemming === 'Nog te kiezen' ? '' : displayBestemming;
@@ -937,7 +993,15 @@ export default function ChatWizard({
 
   const handleKiesVoertuig = (optie: string, label: string) => {
     const isFlyDriveHuur = reisStijl === 'fly_drive' && (optie === 'huur_camper' || optie === 'huur_caravan' || optie === 'huur_auto');
-    setProfiel((p: any) => ({ ...p, voertuigType: optie, gekozenHuurVoertuig: undefined, huurVoertuigTerPlekke: isFlyDriveHuur ? label : p.huurVoertuigTerPlekke }));
+    const isHuurCamperOfCaravan = optie === 'huur_camper' || optie === 'huur_caravan';
+    setProfiel((p: any) => ({
+      ...p,
+      voertuigType: optie,
+      gekozenHuurVoertuig: undefined,
+      verwachtLuxeNiveau: isHuurCamperOfCaravan ? p.verwachtLuxeNiveau : '',
+      voertuigEigenVoorkeuren: isHuurCamperOfCaravan ? p.voertuigEigenVoorkeuren : '',
+      huurVoertuigTerPlekke: isFlyDriveHuur ? label : p.huurVoertuigTerPlekke,
+    }));
     
     let rexReactie = '';
     const aantal = profiel.aantalPersonen + (profiel.aantalKinderen || 0);
@@ -1905,6 +1969,7 @@ export default function ChatWizard({
                 {(profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan' || profiel.voertuigType === 'huur_auto') ? (
                   <>
                     {/* Max afstand slider - direct na kiezen voertuig type */}
+                    {(profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan') && huurVoertuigVoorkeurVeld}
                     {(profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan') && (
                       <div className="space-y-3 bg-[#F4F6F7] p-4 rounded-2xl border border-gray-200 mb-3">
                         <label className="flex items-center gap-2 text-xs font-bold text-gray-700 block"><MapPin className="w-4 h-4" /> Max afstand tussen vertrek locatie en camperverhuur locatie</label>
@@ -1936,7 +2001,6 @@ export default function ChatWizard({
                         <p className="text-[10px] text-gray-500">Voertuigen buiten deze afstand worden niet getoond. AI match score rekent hiermee.</p>
                       </div>
                     )}
-
                     <div className="flex items-center justify-between">
                       <div>
                         <h3 className="font-extrabold text-base text-[#0B2735]">Beschikbare voertuigen & voertuig Match-Score van ReX</h3>
@@ -2089,6 +2153,7 @@ export default function ChatWizard({
             {/* 7. ROUTE VOORSTELLEN */}
             {stap === 'route_voorstellen' && (
               <div className="space-y-4">
+                {reisStijl === 'fly_drive' && huurVoertuigVoorkeurVeld}
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
                     <Route className="w-5 h-5 text-[#0B7A7B]" /> 8. Kies jullie favoriete Route-Stijl
