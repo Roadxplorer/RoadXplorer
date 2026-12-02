@@ -93,6 +93,27 @@ interface PlannedHighlight extends RouteCoordinateSource {
   aanbevolenDag?: number | string;
 }
 
+async function geocodeLocatie(locatie: string, wereldwijd = false): Promise<{ lat: number; lng: number } | null> {
+  if (!locatie || locatie.trim().length === 0) return null;
+  const countryFilter = wereldwijd ? '' : '&countrycodes=nl,be,de,fr,at,ch,it,es,pt,dk,no,se,fi,pl,cz,hr,si,sk,hu,ro,bg,gr,ee,lv,lt,ie,gb';
+  try {
+    const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(locatie)}&limit=1${countryFilter}`);
+    if (!response.ok) {
+      console.warn(`Geocoding failed (HTTP ${response.status}).`);
+      return null;
+    }
+    const data = await response.json();
+    if (!Array.isArray(data) || !data[0]) return null;
+    const lat = Number(data[0].lat);
+    const lng = Number(data[0].lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+    return { lat, lng };
+  } catch (error) {
+    console.warn('Geocoding failed:', error instanceof Error ? error.message : 'Unknown error');
+    return null;
+  }
+}
+
 const WORLD_DESTINATIONS = [
   // Europa — rijvakantie met eigen of gehuurde voertuig
   { code: 'NO', naam: 'Noorwegen', vlag: '🇳🇴', regio: 'Europa', flyDrive: false },
@@ -316,11 +337,18 @@ export default function ChatWizard({
   const [countryImages, setCountryImages] = useState<Record<string, string>>({});
   const [reisverslag, setReisverslag] = useState<string[]>([]);
   const [geocodeBestemming, setGeocodeBestemming] = useState<{ query: string; coords: [number, number] } | null>(null);
-  const [reisStartCoords, setReisStartCoords] = useState<[number, number] | null>(null);
+  const [geocodeReisStart, setGeocodeReisStart] = useState<{ query: string; coords: [number, number] } | null>(null);
   const bestemmingLabel = displayBestemming === 'Nog te kiezen' ? '' : displayBestemming;
   const bestemmingQuery = (bestemmingLabel || profiel.bestemming || '').trim();
   const bestemmingCoords = geocodeBestemming && geocodeBestemming.query === bestemmingQuery
     ? geocodeBestemming.coords
+    : null;
+  const startpuntQuery = (reisStijl === 'fly_drive'
+    ? profiel.aankomstLocatie || (profiel.locatiesZelfde ? profiel.vertrekLocatie : '')
+    : profiel.vertrekLocatie
+  ).trim();
+  const reisStartCoords = geocodeReisStart && geocodeReisStart.query === startpuntQuery
+    ? geocodeReisStart.coords
     : null;
 
   // Geocode bestemming voor de live journey-kaart
@@ -341,16 +369,26 @@ export default function ChatWizard({
     return () => { cancelled = true; };
   }, [bestemmingQuery]);
 
+  useEffect(() => {
+    if (!startpuntQuery) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      geocodeLocatie(startpuntQuery, reisStijl === 'fly_drive').then((coords) => {
+        if (!cancelled && coords) {
+          setGeocodeReisStart({ query: startpuntQuery, coords: [coords.lng, coords.lat] });
+        }
+      });
+    }, 800);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [startpuntQuery, reisStijl]);
+
   // Bouw de kaart uitsluitend uit locatiegegevens van de reiziger en de AI-planning.
   const journeyData = React.useMemo<JourneyData | null>(() => {
-    const isFlyDrive = profiel.reisStijl === 'fly_drive';
-    const vertrekLat = Number(profiel.vertrekLat);
-    const vertrekLng = Number(profiel.vertrekLng);
-    const startCoords = isFlyDrive
-      ? reisStartCoords
-      : Number.isFinite(vertrekLat) && Number.isFinite(vertrekLng)
-        ? [vertrekLng, vertrekLat] as [number, number]
-        : reisStartCoords;
+    const isFlyDrive = reisStijl === 'fly_drive';
+    const startCoords = reisStartCoords;
     const stops: JourneyStop[] = [];
     const lijst: PlannedDay[] = Array.isArray(profiel.dagPlanningsLijst) ? profiel.dagPlanningsLijst : [];
     const highlights: PlannedHighlight[] = Array.isArray(profiel.interessanteBezienswaardighedenKaart)
@@ -430,7 +468,7 @@ export default function ChatWizard({
       stops,
       nextStop: stops[0]?.name,
     };
-  }, [profiel, bestemmingCoords, reisStartCoords, displayBestemming, displayVertrek, countryImages]);
+  }, [profiel, bestemmingCoords, reisStartCoords, displayBestemming, displayVertrek, countryImages, reisStijl]);
 
   const filteredDestinations = React.useMemo(() => {
     let lijst = WORLD_DESTINATIONS;
@@ -495,22 +533,6 @@ export default function ChatWizard({
     setTimeout(() => {
       setToasts(prev => prev.filter(t => t.id !== id));
     }, 4000);
-  };
-
-  // Geocode locatie naar lat/lng via OpenStreetMap Nominatim (gratis, geen API key nodig)
-  const geocodeLocatie = async (locatie: string, wereldwijd = false): Promise<{ lat: number; lng: number } | null> => {
-    if (!locatie || locatie.trim().length === 0) return null;
-    try {
-      const countryFilter = wereldwijd ? '' : '&countrycodes=nl,be,de,fr,at,ch,it,es,pt,dk,no,se,fi,pl,cz,at,hr,si,sk,hu,ro,bg,gr,ee,lv,lt,ie,gb';
-      const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(locatie)}&limit=1${countryFilter}`);
-      const data = await response.json();
-      if (data && data.length > 0) {
-        return { lat: Number(data[0].lat), lng: Number(data[0].lon) };
-      }
-    } catch (e) {
-      console.warn('Geocoding failed:', e);
-    }
-    return null;
   };
 
   // Swipe gesture handler for step navigation
@@ -762,9 +784,11 @@ export default function ChatWizard({
     }
     const isFlyDrive = reisStijl === 'fly_drive';
     const routeStart = isFlyDrive
-      ? await geocodeLocatie(profiel.aankomstLocatie, true)
+      ? await geocodeLocatie(startpuntQuery, true)
       : vertrekCoords;
-    setReisStartCoords(routeStart ? [routeStart.lng, routeStart.lat] : null);
+    if (routeStart) {
+      setGeocodeReisStart({ query: startpuntQuery, coords: [routeStart.lng, routeStart.lat] });
+    }
     
     const gekozenBestemming = profiel.multiCountryLijst?.length > 0 ? profiel.multiCountryLijst.join(', ') : (profiel.bestemming || 'Noorwegen');
     const isMulti = (profiel.multiCountryLijst?.length > 1) || gekozenBestemming.includes(',');

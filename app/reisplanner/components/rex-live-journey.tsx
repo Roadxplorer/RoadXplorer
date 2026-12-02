@@ -87,6 +87,7 @@ export default function ReXLiveJourney({ data, reisverslag = [] }: ReXLiveJourne
 
   const heeftRoute = routeCoords.length >= 2;
   const heeftStartpunt = Boolean(journey?.trip.origin.name);
+  const heeftBestemming = Boolean(journey?.trip.destination);
 
   return (
     <div className="relative overflow-hidden rounded-3xl border border-white/10 shadow-lg bg-[#092B38]" style={{ height: '100%', minHeight: 520 }}>
@@ -109,9 +110,13 @@ export default function ReXLiveJourney({ data, reisverslag = [] }: ReXLiveJourne
               {journey?.trip.destination ? `Route naar ${journey.trip.destination}` : 'Jullie route verschijnt hier'}
             </p>
             <p className="mt-1 text-xs leading-relaxed text-white/70">
-              {heeftStartpunt
-                ? 'Kies een bestemming om de routepreview te zien.'
-                : 'Je gekozen vertrekpunt en bestemming verschijnen hier. ReX vult daarna de route aan met stops uit jullie reisplan.'}
+              {heeftStartpunt && heeftBestemming
+                ? 'Locaties ophalen om de routepreview te tonen.'
+                : heeftStartpunt
+                  ? 'Kies een bestemming om de routepreview te zien.'
+                  : heeftBestemming
+                    ? 'Vul een vertrekpunt in om de routepreview te zien.'
+                    : 'Je gekozen vertrekpunt en bestemming verschijnen hier. ReX vult daarna de route aan met stops uit jullie reisplan.'}
             </p>
           </div>
         </div>
