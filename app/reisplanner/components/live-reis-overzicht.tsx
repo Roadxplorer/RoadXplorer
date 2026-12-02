@@ -176,6 +176,7 @@ export default function LiveReisOverzicht({ profiel, displayVertrek, displayBest
             stops={stops.filter((s: { coords: [number, number] | null }) => s.coords) as any}
             center={center}
             zoom={heeftRoute ? 7 : 5}
+            dagen={dagen}
             highlights={(profiel.interessanteBezienswaardighedenKaart || []).filter((h: any) => pickCoords(h)).map((h: any, i: number) => ({ i, coords: pickCoords(h) as [number, number], naam: h.naam || h.titel || `Highlight ${i + 1}` }))}
           />
         </div>
