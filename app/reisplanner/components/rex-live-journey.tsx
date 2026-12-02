@@ -17,7 +17,7 @@ export interface JourneyStop {
 
 export interface JourneyData {
   trip: {
-    origin: { name: string; coordinates: [number, number] };
+    origin: { name: string; coordinates?: [number, number] };
     destination: string;
     travelers: number;
     totalNights: number;
@@ -31,6 +31,8 @@ interface ReXLiveJourneyProps {
   reisverslag?: string[];
 }
 
+const DEFAULT_MAP_CENTER: [number, number] = [50.5, 6.5];
+
 const heeftCoordinaten = (value: unknown): value is [number, number] =>
   Array.isArray(value) &&
   value.length === 2 &&
@@ -38,46 +40,79 @@ const heeftCoordinaten = (value: unknown): value is [number, number] =>
   Number.isFinite(value[1]);
 
 export default function ReXLiveJourney({ data, reisverslag = [] }: ReXLiveJourneyProps) {
-  const journey = data && heeftCoordinaten(data.trip?.origin?.coordinates) ? data : null;
+  const journey = data || null;
 
   // Leaflet verwacht [lat, lng]
   const center = useMemo<[number, number] | null>(
-    () => journey ? [journey.trip.origin.coordinates[1], journey.trip.origin.coordinates[0]] : null,
+    () => {
+      if (journey && heeftCoordinaten(journey.trip.origin.coordinates)) {
+        return [journey.trip.origin.coordinates[1], journey.trip.origin.coordinates[0]];
+      }
+      const firstStop = journey?.stops.find((s) => heeftCoordinaten(s.coordinates));
+      return firstStop
+        ? [firstStop.coordinates[1], firstStop.coordinates[0]]
+        : DEFAULT_MAP_CENTER;
+    },
     [journey]
   );
   const routeCoords: [number, number][] = useMemo(
-    () => journey && center
-      ? [center, ...journey.stops.filter((s) => heeftCoordinaten(s.coordinates)).map((s) => [s.coordinates[1], s.coordinates[0]] as [number, number])]
-      : [],
+    () => [
+      ...(journey && heeftCoordinaten(journey.trip.origin.coordinates) && center ? [center] : []),
+      ...(journey?.stops.filter((s) => heeftCoordinaten(s.coordinates)).map((s) => [s.coordinates[1], s.coordinates[0]] as [number, number]) || []),
+    ],
     [journey, center]
   );
   const kaartStops = useMemo(
-    () => journey
-      ? journey.stops.filter((s) => heeftCoordinaten(s.coordinates)).map((s, i) => ({ i, coords: [s.coordinates[1], s.coordinates[0]] as [number, number], naam: s.name }))
-      : [],
+    () => {
+      const stops = journey?.stops.filter((s) => heeftCoordinaten(s.coordinates)) || [];
+      return stops.map((s, i) => ({
+        i,
+        coords: [s.coordinates[1], s.coordinates[0]] as [number, number],
+        naam: s.name,
+        isDestination: i === stops.length - 1,
+      }));
+    },
     [journey]
   );
+  const originMarker = journey && heeftCoordinaten(journey.trip.origin.coordinates)
+    ? {
+        coords: [journey.trip.origin.coordinates[1], journey.trip.origin.coordinates[0]] as [number, number],
+        naam: journey.trip.origin.name || 'Vertrek',
+      }
+    : undefined;
 
   const stopsCount = kaartStops.length;
   const nextStop = journey?.stops.find((s) => s.name === journey.nextStop) || journey?.stops[0];
   const nextStopName = nextStop?.name || '';
 
   const heeftRoute = routeCoords.length >= 2;
+  const heeftStartpunt = Boolean(journey?.trip.origin.name);
 
   return (
     <div className="relative overflow-hidden rounded-3xl border border-white/10 shadow-lg bg-[#092B38]" style={{ height: '100%', minHeight: 520 }}>
-      {/* Kaart (Leaflet - betrouwbaar, geen WebGL nodig) */}
-      {journey && center ? (
-        <div className="absolute inset-0">
-          <LiveKaart routeCoords={routeCoords} stops={kaartStops} center={center} zoom={heeftRoute ? 6 : 5} dagen={journey.trip.totalNights} />
-        </div>
-      ) : (
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_55%_45%,rgba(34,211,238,0.2),transparent_38%),linear-gradient(145deg,#164251,#092B38_58%,#061D27)]">
-          <div className="absolute inset-0 opacity-20" style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.06) 1px, transparent 1px)', backgroundSize: '36px 36px' }} />
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
-            <div className="rounded-full border border-[#55D8CE]/30 bg-[#55D8CE]/10 p-4 text-[#55D8CE]"><Route className="h-7 w-7" /></div>
-            <p className="text-sm font-extrabold text-white">Jouw route verschijnt hier</p>
-            <p className="max-w-xs text-xs leading-relaxed text-white/60">Kies je vertrekpunt en bestemming. ReX vult de kaart aan met stops uit jullie reisplan.</p>
+      <div className="absolute inset-0">
+        <LiveKaart
+          routeCoords={routeCoords}
+          stops={kaartStops}
+          center={center || DEFAULT_MAP_CENTER}
+          origin={originMarker}
+          zoom={heeftRoute ? 6 : journey?.trip.destination ? 5 : 4}
+          dagen={journey?.trip.totalNights || 0}
+        />
+      </div>
+
+      {!heeftRoute && (
+        <div className="absolute inset-0 z-[450] flex items-center justify-center px-6 pointer-events-none">
+          <div className="max-w-xs rounded-2xl border border-white/15 bg-[#092B38]/75 p-4 text-center shadow-lg backdrop-blur-md">
+            <div className="mx-auto mb-2 w-fit rounded-full border border-[#55D8CE]/30 bg-[#55D8CE]/10 p-3 text-[#55D8CE]"><Route className="h-6 w-6" /></div>
+            <p className="text-sm font-extrabold text-white">
+              {journey?.trip.destination ? `Route naar ${journey.trip.destination}` : 'Jullie route verschijnt hier'}
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-white/70">
+              {heeftStartpunt
+                ? 'Kies een bestemming om de routepreview te zien.'
+                : 'Je gekozen vertrekpunt en bestemming verschijnen hier. ReX vult daarna de route aan met stops uit jullie reisplan.'}
+            </p>
           </div>
         </div>
       )}
@@ -90,12 +125,14 @@ export default function ReXLiveJourney({ data, reisverslag = [] }: ReXLiveJourne
               {journey?.trip.destination ? `Jullie roadtrip door ${journey.trip.destination}` : 'Jullie roadtrip'}
             </h2>
             <p className="text-white/70 text-[11px] font-bold">
-              {journey?.trip.origin.name ? `Vertrek vanuit ${journey.trip.origin.name}` : 'Persoonlijk samengesteld met ReX'}
+              {journey?.trip.origin.name
+                ? (heeftRoute ? `Route vanuit ${journey.trip.origin.name}` : `Vertrek vanuit ${journey.trip.origin.name}`)
+                : 'Persoonlijk samengesteld met ReX'}
             </p>
           </div>
-          <span className={`flex items-center gap-1 text-white text-[9px] font-extrabold px-2 py-0.5 rounded-full pointer-events-auto ${journey && stopsCount > 0 ? 'bg-emerald-500/90' : 'bg-white/15'}`}>
-            <span className={`w-1.5 h-1.5 rounded-full bg-white ${journey && stopsCount > 0 ? 'animate-pulse' : ''}`} />
-            {journey && stopsCount > 0 ? 'LIVE' : 'IN OPBOUW'}
+          <span className={`flex items-center gap-1 text-white text-[9px] font-extrabold px-2 py-0.5 rounded-full pointer-events-auto ${heeftRoute ? 'bg-emerald-500/90' : 'bg-white/15'}`}>
+            <span className={`w-1.5 h-1.5 rounded-full bg-white ${heeftRoute ? 'animate-pulse' : ''}`} />
+            {heeftRoute ? 'ROUTE PREVIEW' : 'IN OPBOUW'}
           </span>
         </div>
       </div>

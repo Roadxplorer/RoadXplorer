@@ -356,6 +356,7 @@ export default function ChatWizard({
     const highlights: PlannedHighlight[] = Array.isArray(profiel.interessanteBezienswaardighedenKaart)
       ? profiel.interessanteBezienswaardighedenKaart
       : [];
+    const destination = bestemmingLabel || profiel.bestemming || profiel.multiCountryLijst?.join(', ') || '';
     const readCoordinates = (item?: RouteCoordinateSource | null): [number, number] | null => {
       const coords = item?.coords;
       const latValue = item?.lat ?? item?.latitude ?? (Array.isArray(coords) ? coords[1] : coords?.lat);
@@ -403,22 +404,24 @@ export default function ChatWizard({
     if (stops.length === 0 && bestemmingCoords) {
       stops.push({
         id: 'destination',
-        name: displayBestemming || profiel.bestemming || 'Bestemming',
+        name: destination || 'Bestemming',
         coordinates: bestemmingCoords,
         type: 'destination',
         nights: profiel.totaalNachten || undefined,
+        image: countryImages[WORLD_DESTINATIONS.find((d) => d.naam === destination)?.code || ''] || undefined,
       });
     }
 
-    if (!startCoords) return null;
-    const destination = bestemmingLabel || profiel.bestemming || profiel.multiCountryLijst?.join(', ') || '';
+    const originName = isFlyDrive
+      ? profiel.aankomstLocatie || destination
+      : profiel.vertrekLocatie || (displayVertrek === 'Nog te kiezen' ? '' : displayVertrek) || '';
+    if (!startCoords && !originName && !destination && stops.length === 0) return null;
+
     return {
       trip: {
         origin: {
-          name: isFlyDrive
-            ? profiel.aankomstLocatie || destination
-            : profiel.vertrekLocatie || (displayVertrek === 'Nog te kiezen' ? '' : displayVertrek) || '',
-          coordinates: startCoords,
+          name: originName,
+          coordinates: startCoords || undefined,
         },
         destination,
         travelers: (Number(profiel.aantalPersonen) || 2) + (Number(profiel.aantalKinderen) || 0),
@@ -427,7 +430,7 @@ export default function ChatWizard({
       stops,
       nextStop: stops[0]?.name,
     };
-  }, [profiel, bestemmingCoords, reisStartCoords, displayBestemming, displayVertrek]);
+  }, [profiel, bestemmingCoords, reisStartCoords, displayBestemming, displayVertrek, countryImages]);
 
   const filteredDestinations = React.useMemo(() => {
     let lijst = WORLD_DESTINATIONS;
@@ -752,7 +755,8 @@ export default function ChatWizard({
     }
     
     // Geocode vertrekLocatie naar lat/lng voor afstand filtering
-    const vertrekCoords = await geocodeLocatie(profiel.vertrekLocatie);
+    const vertrekCoords = await geocodeLocatie(profiel.vertrekLocatie)
+      || await geocodeLocatie(profiel.vertrekLocatie, true);
     if (vertrekCoords) {
       setProfiel((prev: any) => ({ ...prev, vertrekLat: vertrekCoords.lat, vertrekLng: vertrekCoords.lng }));
     }
