@@ -94,6 +94,10 @@ interface PlannedHighlight extends RouteCoordinateSource {
   aanbevolenDag?: number | string;
 }
 
+function zonderMatchPunten(tekst: string): string {
+  return tekst.replace(/\s*\(\s*[+-]?\d+(?:[.,]\d+)?\s*\)/g, '');
+}
+
 async function geocodeLocatie(locatie: string, wereldwijd = false): Promise<{ lat: number; lng: number } | null> {
   if (!locatie || locatie.trim().length === 0) return null;
   const countryFilter = wereldwijd ? '' : '&countrycodes=nl,be,de,fr,at,ch,it,es,pt,dk,no,se,fi,pl,cz,hr,si,sk,hu,ro,bg,gr,ee,lv,lt,ie,gb';
@@ -1958,7 +1962,7 @@ export default function ChatWizard({
                               }`}
                             >
                               <Link
-                                href={`/voertuigen/${v.id}`}
+                                href={`/voertuigen/${v.id}?terug=chatwizard`}
                                 aria-label={`Bekijk voertuigdetails van ${v.title}`}
                                 className="flex items-center gap-3 min-w-0 flex-1 group/voertuig"
                               >
@@ -2165,7 +2169,7 @@ export default function ChatWizard({
                     <div className="bg-[#0B7A7B]/5 border border-[#0B7A7B]/20 rounded-xl p-3">
                       <p className="text-[10px] font-bold text-[#0B7A7B] uppercase mb-1">AI Match Score</p>
                       <p className="text-3xl font-extrabold text-[#0B7A7B]">{matchDetailVoertuig.matchPct || 0}%</p>
-                      <p className="text-[11px] text-gray-500 mt-1">{matchDetailVoertuig.aiReden || 'Geen toelichting beschikbaar'}</p>
+                      <p className="text-[11px] text-gray-500 mt-1">{zonderMatchPunten(matchDetailVoertuig.aiReden || 'Geen toelichting beschikbaar')}</p>
                     </div>
                     
                     {(matchDetailVoertuig.alleRedenen && matchDetailVoertuig.alleRedenen.length > 0) && (
@@ -2173,7 +2177,7 @@ export default function ChatWizard({
                         <p className="text-[10px] font-bold text-gray-500 uppercase">Waarom deze score?</p>
                         {matchDetailVoertuig.alleRedenen.map((redenering: string, idx: number) => (
                           <div key={idx} className="bg-[#F8FAFB] rounded-xl p-3 border border-gray-200/60">
-                            <p className="text-[10px] text-[#0B2735] leading-relaxed">{redenering}</p>
+                            <p className="text-[10px] text-[#0B2735] leading-relaxed">{zonderMatchPunten(redenering)}</p>
                           </div>
                         ))}
                       </div>

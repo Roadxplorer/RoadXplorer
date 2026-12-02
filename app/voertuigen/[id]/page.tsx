@@ -183,10 +183,10 @@ function VoertuigDetailContent() {
       `}</style>
 
       {/* BREADCRUMBS */}
-      <div className="max-w-7xl mx-auto px-6 py-3 text-xs text-gray-500 flex items-center space-x-2">
+      <div className="w-full px-4 sm:px-6 lg:px-10 py-3 text-xs text-gray-500 flex items-center space-x-2">
         {terugNaarChatwizard && (
           <button
-            onClick={() => router.push('/reisplanner')}
+            onClick={() => router.back()}
             className="flex items-center gap-1 text-[#0B7A7B] font-bold hover:underline cursor-pointer"
           >
             <ChevronLeft className="w-3 h-3" /> Terug naar ReX ChatWizard
@@ -200,7 +200,7 @@ function VoertuigDetailContent() {
       </div>
 
       {/* HOOFDCONTENT GRID */}
-      <main className="max-w-7xl mx-auto px-6 pb-16 space-y-10">
+      <main className="w-full px-4 sm:px-6 lg:px-10 pb-16 space-y-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* LINKERKANT (8 kolommen) */}
           <div className="lg:col-span-8 space-y-6">
@@ -478,7 +478,7 @@ function VoertuigDetailContent() {
       </main>
 
       <footer className="bg-white border-t border-gray-200 py-10 mt-12">
-        <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 text-center sm:text-left">
+        <div className="w-full px-4 sm:px-6 lg:px-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 text-center sm:text-left">
           <div className="flex items-center space-x-3 bg-[#F4F6F7] p-4 rounded-2xl border border-gray-200">
             <div className="w-10 h-10 rounded-xl bg-[#0B7A7B]/10 text-[#0B7A7B] flex items-center justify-center shrink-0">
               🤖
