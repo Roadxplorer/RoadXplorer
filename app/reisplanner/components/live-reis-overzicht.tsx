@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import {
   Users, Sparkles, Tent, Star, Route, Calendar, Check, MapPin,
@@ -53,7 +53,33 @@ export default function LiveReisOverzicht({ profiel, displayVertrek, displayBest
     return lijst.map((d: any, i: number) => ({ i, coords: pickCoords(d), naam: d.titel || d.naam || `Dag ${i + 1}` }));
   }, [profiel.dagPlanningsLijst]);
 
-  const routeCoords = useMemo(() => stops.filter((s: { coords: [number, number] | null }) => s.coords).map((s: { coords: [number, number] | null }) => s.coords as [number, number]), [stops]);
+  // Geocode bestemming voor route-lijn vóór generatie
+  const [bestemmingCoords, setBestemmingCoords] = useState<[number, number] | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    const q = (displayBestemming || profiel.bestemming || '').trim();
+    if (!q || !heeftBestemming) { setBestemmingCoords(null); return; }
+    setBestemmingCoords(null);
+    fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (!cancelled && data?.[0]) setBestemmingCoords([parseFloat(data[0].lat), parseFloat(data[0].lon)]);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [displayBestemming, profiel.bestemming, heeftBestemming]);
+
+  const vertrekCoords: [number, number] | null = (profiel.vertrekLat != null && profiel.vertrekLng != null)
+    ? [Number(profiel.vertrekLat), Number(profiel.vertrekLng)]
+    : null;
+
+  // Route: dagPlanningsLijst coords, of [vertrek, bestemming] zodra beide bekend
+  const routeCoords = useMemo(() => {
+    const planned = stops.filter((s: { coords: [number, number] | null }) => s.coords).map((s: { coords: [number, number] | null }) => s.coords as [number, number]);
+    if (planned.length >= 2) return planned;
+    if (vertrekCoords && bestemmingCoords) return [vertrekCoords, bestemmingCoords];
+    return planned;
+  }, [stops, vertrekCoords, bestemmingCoords]);
   const heeftRoute = heeftBestemming && routeCoords.length >= 2;
 
   const campings = heeftBestemming
@@ -130,7 +156,13 @@ export default function LiveReisOverzicht({ profiel, displayVertrek, displayBest
       {/* KAART - toont zodra bestemming gekozen (satelliet-optie beschikbaar) */}
       {heeftBestemming && (
         <div className="relative z-10 px-4 pt-3">
-          <LiveKaart routeCoords={routeCoords} stops={stops.filter((s: { coords: [number, number] | null }) => s.coords) as any} center={center} zoom={heeftRoute ? 7 : 5} />
+          <LiveKaart
+            routeCoords={routeCoords}
+            stops={stops.filter((s: { coords: [number, number] | null }) => s.coords) as any}
+            center={center}
+            zoom={heeftRoute ? 7 : 5}
+            highlights={(profiel.interessanteBezienswaardighedenKaart || []).filter((h: any) => pickCoords(h)).map((h: any, i: number) => ({ i, coords: pickCoords(h) as [number, number], naam: h.naam || h.titel || `Highlight ${i + 1}` }))}
+          />
         </div>
       )}
 

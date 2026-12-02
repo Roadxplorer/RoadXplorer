@@ -11,6 +11,7 @@ interface LiveKaartProps {
   stops: { i: number; coords: [number, number]; naam: string }[];
   center: [number, number];
   zoom?: number;
+  highlights?: { i: number; coords: [number, number]; naam: string }[];
 }
 
 function MapControls() {
@@ -23,7 +24,7 @@ function MapControls() {
   );
 }
 
-export default function LiveKaart({ routeCoords, stops, center, zoom = 7 }: LiveKaartProps) {
+export default function LiveKaart({ routeCoords, stops, center, zoom = 7, highlights = [] }: LiveKaartProps) {
   const [mapType, setMapType] = useState<'map' | 'sat' | '3d'>('map');
   const tileUrl = mapType === 'sat'
     ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
@@ -39,6 +40,11 @@ export default function LiveKaart({ routeCoords, stops, center, zoom = 7 }: Live
         {stops.map((s) => (
           <Marker key={s.i} position={s.coords} icon={L.divIcon({ className: '', html: `<div style="background:#0B7A7B;color:#fff;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;border:2px solid #22D3EE;box-shadow:0 0 0 0 rgba(34,211,238,0.6);animation:loPinPulse 1.8s ease-out infinite;">${s.i + 1}</div>`, iconSize: [22, 22] })}>
             <Popup><span className="text-xs font-bold text-[#0B2735]">{s.naam}</span></Popup>
+          </Marker>
+        ))}
+        {highlights.map((h) => (
+          <Marker key={`h-${h.i}`} position={h.coords} icon={L.divIcon({ className: '', html: `<div style="background:#D6A23A;color:#0B2735;width:20px;height:20px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;border:2px solid #fff;box-shadow:0 0 0 0 rgba(214,162,58,0.6);animation:loPinPulse 1.8s ease-out infinite;">★</div>`, iconSize: [20, 20] })}>
+            <Popup><span className="text-xs font-bold text-[#0B2735]">★ {h.naam}</span></Popup>
           </Marker>
         ))}
         <MapControls />
