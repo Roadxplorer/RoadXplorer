@@ -172,7 +172,7 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
 
   return (
     <div className="absolute inset-0 overflow-hidden lo-mapreveal">
-      <MapContainer center={center} zoom={zoom} scrollWheelZoom={false} style={{ height: '100%', width: '100%' }}>
+      <MapContainer center={center} zoom={zoom} scrollWheelZoom={false} zoomControl={false} style={{ height: '100%', width: '100%' }}>
         <TileLayer key={mapType} url={tileUrl} attribution='&copy; OpenStreetMap' />
         <FitRoute routeCoords={routeGeometry} bottomPadding={bottomPadding} />
         {routeCoords.length >= 2 && (
