@@ -85,9 +85,9 @@ function createRouteGeometry(points: [number, number][]): [number, number][] {
       const dy = end[0] - start[0];
       if (Math.hypot(dx, dy) < 0.02) return points;
 
-      for (let step = 1; step <= 72; step += 1) {
-        const t = step / 72;
-        const [latitudeOffset, longitudeOffset] = getRouteWindingOffset(start, end, t, 6, 0.45, 0.11);
+      for (let step = 1; step <= 120; step += 1) {
+        const t = step / 120;
+        const [latitudeOffset, longitudeOffset] = getRouteWindingOffset(start, end, t, 10, 0.45, 0.11);
         geometry.push([
           start[0] + dy * t + latitudeOffset,
           start[1] + dx * t / longitudeScale + longitudeOffset,
@@ -107,14 +107,14 @@ function createRouteGeometry(points: [number, number][]): [number, number][] {
       end[1] - (next[1] - start[1]) / 6,
     ];
 
-    for (let step = 1; step <= 24; step += 1) {
-      const t = step / 24;
+    for (let step = 1; step <= 40; step += 1) {
+      const t = step / 40;
       const inverseT = 1 - t;
       const startWeight = inverseT ** 3;
       const controlOneWeight = 3 * inverseT ** 2 * t;
       const controlTwoWeight = 3 * inverseT * t ** 2;
       const endWeight = t ** 3;
-      const [latitudeOffset, longitudeOffset] = getRouteWindingOffset(start, end, t, 4, 0.1, 0.18);
+      const [latitudeOffset, longitudeOffset] = getRouteWindingOffset(start, end, t, 8, 0.1, 0.18);
       geometry.push([
         startWeight * start[0] + controlOneWeight * controlOne[0] + controlTwoWeight * controlTwo[0] + endWeight * end[0] + latitudeOffset,
         startWeight * start[1] + controlOneWeight * controlOne[1] + controlTwoWeight * controlTwo[1] + endWeight * end[1] + longitudeOffset,
@@ -190,9 +190,9 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
         <FitRoute routeCoords={routeGeometry} bottomPadding={bottomPadding} />
         {routeCoords.length >= 2 && (
           <>
-            <Polyline positions={routeGeometry} pathOptions={{ color: '#55D8CE', opacity: 0.24, weight: 18, lineCap: 'round', lineJoin: 'round' }} />
-            <Polyline positions={routeGeometry} pathOptions={{ color: '#062A36', opacity: 0.92, weight: 9, lineCap: 'round', lineJoin: 'round' }} />
-            <Polyline positions={routeGeometry} pathOptions={{ color: '#74FFF0', weight: 4, lineCap: 'round', lineJoin: 'round' }} className="lo-polyline" />
+            <Polyline positions={routeGeometry} pathOptions={{ color: '#D6A23A', opacity: 0.38, weight: 20, lineCap: 'round', lineJoin: 'round' }} />
+            <Polyline positions={routeGeometry} pathOptions={{ color: '#092B38', opacity: 0.96, weight: 10, lineCap: 'round', lineJoin: 'round' }} />
+            <Polyline positions={routeGeometry} pathOptions={{ color: '#FFE7AC', weight: 4, lineCap: 'round', lineJoin: 'round' }} className="lo-polyline" />
           </>
         )}
         {origin && (
