@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { Sparkles, Lock, MessageSquare, Map, Plus, ArrowRight, CheckCircle2, Loader2, User } from 'lucide-react';
@@ -339,13 +339,44 @@ export default function ReisplannerPage() {
 
   const [intelligenteVoertuigen, setIntelligenteVoertuigen] = useState<any[]>([]);
   const [matchScoresLaden, setMatchScoresLaden] = useState(false);
+  const matchScoreProfiel = useMemo(() => ({
+    voertuigType: profiel.voertuigType,
+    aantalPersonen: profiel.aantalPersonen,
+    aantalKinderen: profiel.aantalKinderen,
+    sfeer: profiel.sfeer,
+    multiCountryLijst: profiel.multiCountryLijst,
+    bestemming: profiel.bestemming,
+    gekozenRouteOptie: profiel.gekozenRouteOptie,
+    gekozenHuurVoertuig: profiel.gekozenHuurVoertuig,
+    lengteMeter: profiel.lengteMeter,
+    hoogteMeter: profiel.hoogteMeter,
+    maxAfstandVerhuurder: profiel.maxAfstandVerhuurder,
+    vertrekLat: profiel.vertrekLat,
+    vertrekLng: profiel.vertrekLng,
+    vertrekLocatie: profiel.vertrekLocatie,
+  }), [
+    profiel.voertuigType,
+    profiel.aantalPersonen,
+    profiel.aantalKinderen,
+    profiel.sfeer,
+    profiel.multiCountryLijst,
+    profiel.bestemming,
+    profiel.gekozenRouteOptie,
+    profiel.gekozenHuurVoertuig,
+    profiel.lengteMeter,
+    profiel.hoogteMeter,
+    profiel.maxAfstandVerhuurder,
+    profiel.vertrekLat,
+    profiel.vertrekLng,
+    profiel.vertrekLocatie,
+  ]);
 
   // Haal AI match scores op wanneer relevante profiel-velden veranderen
   useEffect(() => {
-    const gewenstType = profiel.voertuigType === 'huur_caravan' ? 'caravan' : 'camper';
+    const gewenstType = matchScoreProfiel.voertuigType === 'huur_caravan' ? 'caravan' : 'camper';
     const beschikbareVoertuigen = dbVoertuigen.filter((v) => v.type === gewenstType);
     
-    if (beschikbareVoertuigen.length === 0 || !profiel.voertuigType) {
+    if (beschikbareVoertuigen.length === 0 || !matchScoreProfiel.voertuigType) {
       setIntelligenteVoertuigen([]);
       return;
     }
@@ -359,7 +390,7 @@ export default function ReisplannerPage() {
           body: JSON.stringify({
             actie: 'bereken_matchscores',
             voertuigen: beschikbareVoertuigen,
-            profiel,
+            profiel: matchScoreProfiel,
           }),
         });
 
@@ -379,7 +410,7 @@ export default function ReisplannerPage() {
     };
 
     fetchMatchScores();
-  }, [dbVoertuigen, profiel.voertuigType, profiel.aantalPersonen, profiel.aantalKinderen, profiel.sfeer, profiel.budgetNiveau, profiel.multiCountryLijst, profiel.bestemming, profiel.gekozenRouteOptie, profiel.lengteMeter, profiel.hoogteMeter, profiel.maxAfstandVerhuurder, voertuigReloadTrigger]);
+  }, [dbVoertuigen, matchScoreProfiel, voertuigReloadTrigger]);
 
   // Listen for maxAfstand change to reload vehicle listing
   useEffect(() => {

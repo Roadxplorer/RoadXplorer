@@ -556,7 +556,6 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       const isSteden = sfeer.toLowerCase().includes('stad') || sfeer.toLowerCase().includes('cultuur');
       const isNatuur = sfeer.toLowerCase().includes('natuur') || sfeer.toLowerCase().includes('off-grid') || sfeer.toLowerCase().includes('hike') || sfeer.toLowerCase().includes('avontuur');
       const isMultiCountry = Array.isArray(matchProfiel?.multiCountryLijst) && matchProfiel.multiCountryLijst.length > 1;
-      const budgetNiveau = matchProfiel?.budgetNiveau || 'Comfort';
       const bestemming = (matchProfiel?.bestemming || '').toLowerCase();
       const routeStijl = matchProfiel?.gekozenRouteOptie || 'De Natuur & Scenic Route';
       const huurTitel = matchProfiel?.gekozenHuurVoertuig?.title || '';
@@ -595,17 +594,51 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
         });
       }
 
+      const prijsVoordeelPerVoertuig = new Map<string, { punten: number; reden: string }>();
+      for (const voertuig of gefilterdeVoertuigen) {
+        const prijs = Number(voertuig.prijs);
+        const vergelijkbarePrijzen = gefilterdeVoertuigen
+          .filter((anderVoertuig) =>
+            String(anderVoertuig.id) !== String(voertuig.id) &&
+            anderVoertuig.type === voertuig.type &&
+            Math.abs(Number(anderVoertuig.personen) - Number(voertuig.personen)) <= 1 &&
+            Math.abs(Number(anderVoertuig.slaapplaatsen) - Number(voertuig.slaapplaatsen)) <= 1 &&
+            Math.abs((Number(anderVoertuig.lengte) || 6) - (Number(voertuig.lengte) || 6)) <= 0.5
+          )
+          .map((anderVoertuig) => Number(anderVoertuig.prijs))
+          .filter((anderPrijs) => Number.isFinite(anderPrijs) && anderPrijs > 0)
+          .sort((a, b) => a - b);
+
+        if (!Number.isFinite(prijs) || prijs <= 0 || vergelijkbarePrijzen.length === 0) {
+          prijsVoordeelPerVoertuig.set(String(voertuig.id), { punten: 0, reden: '' });
+          continue;
+        }
+
+        const midden = Math.floor(vergelijkbarePrijzen.length / 2);
+        const mediaan = vergelijkbarePrijzen.length % 2 === 0
+          ? (vergelijkbarePrijzen[midden - 1] + vergelijkbarePrijzen[midden]) / 2
+          : vergelijkbarePrijzen[midden];
+        const prijsVoordeel = prijs < mediaan
+          ? Math.max(1, Math.min(8, Math.round(((mediaan - prijs) / mediaan) * 40)))
+          : 0;
+
+        prijsVoordeelPerVoertuig.set(String(voertuig.id), {
+          punten: prijsVoordeel,
+          reden: prijsVoordeel > 0
+            ? `Prijsvoordeel: €${prijs}/dag is lager dan de mediaan van vergelijkbare voertuigen: €${Math.round(mediaan)}/dag.`
+            : '',
+        });
+      }
+
       const voertuigData = gefilterdeVoertuigen.map((v: any) => ({
         id: v.id,
         title: v.title,
         type: v.type,
-        prijs: v.prijs,
         zitplaatsen: Number(v.personen) || 0,
         slaapplaatsen: Number(v.slaapplaatsen) || 0,
         lengte: v.lengte,
         hoogte: v.hoogte,
         offgrid: v.offgrid || v.zonnepaneel,
-        luxe: v.luxe,
       }));
 
       const prompt = `Je bent ReX, de exclusieve AI-roadtrip-expert van RoadXplorer.
@@ -617,7 +650,6 @@ REISPROFIEL:
 - Bestemming: ${matchProfiel?.bestemming || 'Onbekend'}
 - Multi-country: ${isMultiCountry ? 'Ja (' + (matchProfiel?.multiCountryLijst?.join(', ') || '') + ')' : 'Nee'}
 - Reisstijl: ${routeStijl}
-- Budget: ${budgetNiveau}
 - Voertuigtype gevraagd: ${matchProfiel?.voertuigType || 'camper'}
 - Lengte eigen/gekozen voertuig: ${voertuigLengte}m
 - Hoogte: ${voertuigHoogte}m
@@ -645,35 +677,16 @@ BEREKENINGSREGELS VOOR MATCH SCORE (0-100):
    - ≥ 6.5m: +6 punten (ruimte prettig voor lange reis)
    - ≤ 6.0m: +4 punten (wendbaar bij grensovergangen)
 
-5. **Budget & Prijs match** (BELANGRIJK - lager is beter voor Budget/Comfort, hoger voor Luxe):
-   - **Budget-reiziger**: 
-     * prijs ≤ €75/dag: +10 punten (uitstekende waarde)
-     * prijs €76-95/dag: +6 punten (goede waarde)
-     * prijs €96-120/dag: 0 punten (acceptabel)
-     * prijs €121-140/dag: -8 punten (duur)
-     * prijs > €140/dag: -15 punten (te duur voor budget)
-   - **Comfort-reiziger**:
-     * prijs €80-110/dag: +8 punten (sweet spot prijs/kwaliteit)
-     * prijs €111-150/dag: +4 punten (goed)
-     * prijs €151-180/dag: 0 punten (acceptabel)
-     * prijs > €180/dag: -8 punten (duur)
-     * prijs < €70/dag: -5 punten (te basis voor comfort)
-   - **Luxe-reiziger**:
-     * prijs ≥ €150/dag: +8 punten (matcht luxe verwachting)
-     * prijs €130-149/dag: +5 punten (goed)
-     * prijs €100-129/dag: 0 punten (acceptabel maar niet luxe)
-     * prijs < €100/dag: -8 punten (te eenvoudig voor luxe)
-
-6. **Route-stijl match**:
+5. **Route-stijl match**:
    - Scenic/Natuur route + compacte voertuigen (≤6.5m): +5 punten
    - Comfort/Direct route + grotere voertuigen (≥6.5m): +5 punten
    - Kindvriendelijk + voldoende slaapplaatsen + veiligheid: +5 punten
 
-7. **Hoogtebeperkingen** (bergpassen, tunnels, natuurroutes):
+6. **Hoogtebeperkingen** (bergpassen, tunnels, natuurroutes):
     - > 3.0m: -10 punten bij natuur/bergroutes
     - ≤ 2.8m: +3 punten
 
-  8. **Max afstand tot verhuurder** (alleen relevant bij zelf rijden + huur voertuig):
+  7. **Max afstand tot verhuurder** (alleen relevant bij zelf rijden + huur voertuig):
     - Gebruiker instelt max km (${maxAfstandVerhuurder} km): voertuigen binnen deze radius scoren hoger
     - 0 km = geen beperking (alle afstanden toegestaan)
     - ≤ 50 km: +15 punten (ideaal: dichtbij ophalen, minder rijstress)
@@ -687,26 +700,23 @@ BEREKENINGSREGELS VOOR MATCH SCORE (0-100):
 
 BELANGRIJK VOOR REDENERING (alleRedenen moet DETAILLIERKT zijn):
 - Voor ELKE voertuig geef je 5-8 concrete redenen (positief EN negatief) met punten
-- Vergelijk expliciet met wat de reiziger WIL (sfeer, budget, route, gezelschap)
+- Vergelijk expliciet met wat de reiziger WIL (sfeer, route, gezelschap)
+- Gebruik het gekozen reisbudget en de voertuigprijs NIET voor deze basisscore; prijsvoordeel wordt apart berekend ten opzichte van vergelijkbare voertuigen.
 - Leg uit waarom de score NIET 100% is: welke specifieke afwijkingen van ideale wensen?
-- Prijs: "Lagere prijs €85 vs €120 voor dezelfde eigenschappen = betere waarde voor Budget (+10 vs +0)"
 - Capaciteit: "6 slaapplaatsen voor gezin van 4 = ruimte maar oversized (+4, niet +8 want 1 extra is ideaal)"
 - Lengte: "6.2m past net in standaard parkeerplaatsen, 7.1m niet = +10 vs -20 voor stedentrip"
 - Off-grid: "Zonnepaneel = vrijheid voor wilde campings, zonder = gebonden aan 230V (+12 vs -8)"
 - Hoogte: "2.9m passeert alle tunnels, 3.2m niet = +3 vs -10"
-- Luxe/Comfort level: "Premium uitvoering matcht Comfort-budget, basis model niet"
 - Afstand verhuurder: "35km van vertrek = ideaal dichtbij (+15), 250km = ver (-10)"
-- Als alles perfect matcht: waarom nog geen 100%? (bijv. "lige afwijking in lengte", "geen premium keuken")
+- Als alles perfect matcht: waarom nog geen 100%? (bijv. "lichte afwijking in lengte", "geen keukenvoorziening")
 
 VOORBEELD GOEDE REDENERING:
 "alleRedenen": [
   "✓ Capaciteit: 4 slaapplaatsen voor gezin van 4 = perfect match (+8)",
-  "✓ Prijs: €85/dag is uitstekende waarde voor Budget-reiziger (lager dan €75-drempel = +10)",
   "✓ Lengte: 6.0m past perfect in stedelijke parkeerplaatsen en campings (+10)",
   "✓ Off-grid: Zonnepaneel aanwezig = vrijheid voor natuurcampings zonder 230V (+12)",
   "✓ Hoogte: 2.8m = geen problemen op bergpassen of tunnels (+3)",
   "✓ Afstand: 40km van vertrek Utrecht = ideaal dichtbij verhuurder (+15)",
-  "⚠ Type: Standaard uitvoering, geen premium keuken/lnbouw = -2 vs luxe verwachting",
   "⚠ Geweld: 3200kg najaar belasting = iets zwaarder dan ideaal voor alpine passes (-1)"
 ]
 
@@ -719,11 +729,9 @@ ANTWOORD UITSLUITEND MET PURE JSON (geen markdown):
       "aiReden": "Korte samenvatting van meest beslissende factoren (max 1 zin)",
       "alleRedenen": [
         "✓ Capaciteit: 4 slaapplaatsen voor gezin van 4 = perfect match (+8)",
-        "✓ Prijs: €85/dag is uitstekende waarde voor Budget (+10)",
         "✓ Lengte: 6.0m perfect voor steden & campings (+10)",
         "✓ Off-grid: Zonnepaneel = vrijheid natuurcampings (+12)",
         "✓ Hoogte: 2.8m geen tunnelproblemen (+3)",
-        "⚠ Basis uitvoering, geen premium inbouw (-2)",
         "⚠ 3200kg gewicht = zwaarder voor alpine routes (-1)"
       ]
     }
@@ -752,16 +760,24 @@ ANTWOORD UITSLUITEND MET PURE JSON (geen markdown):
         const aiScores = parsed.matchScores || [];
         const voertuigenMetScores = gefilterdeVoertuigen.map((v: any) => {
           const aiScore = aiScores.find((s: any) => s.id === v.id);
+          const prijsVoordeel = prijsVoordeelPerVoertuig.get(String(v.id)) || { punten: 0, reden: '' };
           if (aiScore) {
+            const aiReden = aiScore.aiReden || 'Goede allround match voor jullie reis.';
+            const alleRedenen = Array.isArray(aiScore.alleRedenen) ? aiScore.alleRedenen : [];
             return {
               ...v,
-              matchPct: Math.max(35, Math.min(99, aiScore.matchPct)),
-              aiReden: aiScore.aiReden || 'Goede allround match voor jullie reis.',
-              alleRedenen: aiScore.alleRedenen || [],
+              matchPct: Math.min(99, Math.max(35, Math.min(99, aiScore.matchPct)) + prijsVoordeel.punten),
+              aiReden: prijsVoordeel.reden ? `${aiReden} ${prijsVoordeel.reden}` : aiReden,
+              alleRedenen: [...alleRedenen, ...(prijsVoordeel.reden ? [prijsVoordeel.reden] : [])],
             };
           }
-          return { ...v, matchPct: 75, aiReden: 'Standardscore (AI niet beschikbaar)', alleRedenen: [] };
-        }).sort((a, b) => b.matchPct - a.matchPct);
+          return {
+            ...v,
+            matchPct: Math.min(99, 75 + prijsVoordeel.punten),
+            aiReden: prijsVoordeel.reden || 'Standardscore (AI niet beschikbaar)',
+            alleRedenen: prijsVoordeel.reden ? [prijsVoordeel.reden] : [],
+          };
+        }).sort((a, b) => b.matchPct - a.matchPct || Number(a.prijs) - Number(b.prijs));
 
         return NextResponse.json({
           success: true,
@@ -780,7 +796,6 @@ ANTWOORD UITSLUITEND MET PURE JSON (geen markdown):
         const isStedenFb = sfeerLijstFb.some((s: string) => s.toLowerCase().includes('stad') || s.toLowerCase().includes('cultuur'));
         const isNatuurFb = sfeerLijstFb.some((s: string) => s.toLowerCase().includes('natuur') || s.toLowerCase().includes('off-grid') || s.toLowerCase().includes('avontuur') || s.toLowerCase().includes('hike'));
         const isMultiCountryFb = Array.isArray(matchProfiel?.multiCountryLijst) && matchProfiel.multiCountryLijst.length > 1;
-        const budgetNiveauFb = matchProfiel?.budgetNiveau || 'Comfort';
         const bestemmingFb = (matchProfiel?.bestemming || '').toLowerCase();
 
         const fallbackVoertuigen = gefilterdeVoertuigen.map((v: any) => {
@@ -840,56 +855,7 @@ ANTWOORD UITSLUITEND MET PURE JSON (geen markdown):
             }
           }
           
-          // 5. Budget & Prijs match (verbeterd - lager is beter voor Budget/Comfort)
-          const prijs = Number(v.prijs) || 100;
-          if (budgetNiveauFb === 'Budget') {
-            if (prijs <= 75) { 
-              score += 10; 
-              redenen.push(`✓ Uitstekende waarde €${prijs}/dag voor Budget (≤€75 = +10)`); 
-            } else if (prijs <= 95) { 
-              score += 6; 
-              redenen.push(`✓ Goede waarde €${prijs}/dag voor Budget (€76-95 = +6)`); 
-            } else if (prijs <= 120) { 
-              redenen.push(`○ Prijs €${prijs}/dag: acceptabel voor Budget (€96-120 = 0)`); 
-            } else if (prijs <= 140) { 
-              score -= 8; 
-              redenen.push(`⚠️ Prijs €${prijs}/dag duur voor Budget (€121-140 = -8)`); 
-            } else { 
-              score -= 15; 
-              redenen.push(`⚠️ Prijs €${prijs}/dag te hoog voor Budget-reiziger (>€140 = -15)`); 
-            }
-          } else if (budgetNiveauFb === 'Comfort') {
-            if (prijs >= 80 && prijs <= 110) { 
-              score += 8; 
-              redenen.push(`✓ Sweet spot €${prijs}/dag voor Comfort (€80-110 = +8)`); 
-            } else if (prijs <= 150) { 
-              score += 4; 
-              redenen.push(`✓ Goede prijs €${prijs}/dag voor Comfort (€111-150 = +4)`); 
-            } else if (prijs <= 180) { 
-              redenen.push(`○ Prijs €${prijs}/dag: acceptabel voor Comfort (€151-180 = 0)`); 
-            } else if (prijs < 70) { 
-              score -= 5; 
-              redenen.push(`⚠️ Prijs €${prijs}/dag te basis voor Comfort (<€70 = -5)`); 
-            } else { 
-              score -= 8; 
-              redenen.push(`⚠️ Prijs €${prijs}/dag duur voor Comfort (>€180 = -8)`); 
-            }
-          } else if (budgetNiveauFb === 'Luxe') {
-            if (prijs >= 150) { 
-              score += 8; 
-              redenen.push(`✓ Matcht luxe verwachting €${prijs}/dag (≥€150 = +8)`); 
-            } else if (prijs >= 130) { 
-              score += 5; 
-              redenen.push(`✓ Goede prijs €${prijs}/dag voor Luxe (€130-149 = +5)`); 
-            } else if (prijs >= 100) { 
-              redenen.push(`○ Prijs €${prijs}/dag: acceptabel maar niet luxe (€100-129 = 0)`); 
-            } else { 
-              score -= 8; 
-              redenen.push(`⚠️ Prijs €${prijs}/dag te laag voor Luxe-verwachting (<€100 = -8)`); 
-            }
-          }
-
-          // 6. Hoogtebeperkingen (alleen bij natuur/bergroutes)
+          // 5. Hoogtebeperkingen (alleen bij natuur/bergroutes)
           const hoogte = Number(v.hoogte) || 2.8;
           if (isNatuurFb) {
             if (hoogte > 3.0) {
@@ -901,35 +867,23 @@ ANTWOORD UITSLUITEND MET PURE JSON (geen markdown):
             }
           }
 
-          // 7. Type/Uitvoering match (premium vs basis)
-          const isPremium = v.luxe && v.luxe.toLowerCase().includes('premium') || v.luxe && v.luxe.toLowerCase().includes('luxe');
-          const isBasis = v.luxe && v.luxe.toLowerCase().includes('standaard') || v.luxe && v.luxe.toLowerCase().includes('basis');
-          if (budgetNiveauFb === 'Luxe' && !isPremium) {
-            score -= 3;
-            redenen.push(`⚠️ Standaard uitvoering, geen premium inbouw voor Luxe-reiziger (-3)`);
-          } else if (budgetNiveauFb === 'Budget' && isPremium) {
-            score += 2;
-            redenen.push(`✓ Premium uitvoering voor Budget-prijs = extra waarde (+2)`);
-          } else if (budgetNiveauFb === 'Comfort' && isPremium) {
-            score += 3;
-            redenen.push(`✓ Premium inbouw matcht Comfort-verwachting (+3)`);
-          }
-
-          // 8. Gewicht voor alpine routes
+          // 6. Gewicht voor alpine routes
           const gewicht = Number(v.maxToegestaanGewicht) || 3500;
           if (isNatuurFb && gewicht > 3500) {
             score -= 2;
             redenen.push(`⚠️ Gewicht ${gewicht}kg: zwaarder voor alpine passes (-2)`);
           }
 
-          const finalScore = Math.max(35, Math.min(99, score));
+          const prijsVoordeel = prijsVoordeelPerVoertuig.get(String(v.id)) || { punten: 0, reden: '' };
+          const finalScore = Math.max(35, Math.min(99, score + prijsVoordeel.punten));
+          const alleRedenen = [...redenen, ...(prijsVoordeel.reden ? [prijsVoordeel.reden] : [])];
           return {
             ...v,
             matchPct: finalScore,
-            aiReden: redenen.slice(0, 2).join(' • '),
-            alleRedenen: redenen,
+            aiReden: [redenen.slice(0, 2).join(' • '), prijsVoordeel.reden].filter(Boolean).join(' • '),
+            alleRedenen,
           };
-        }).sort((a, b) => b.matchPct - a.matchPct);
+        }).sort((a, b) => b.matchPct - a.matchPct || Number(a.prijs) - Number(b.prijs));
 
         return NextResponse.json({
           success: true,
