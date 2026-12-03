@@ -19,6 +19,7 @@ export interface JourneyData {
   trip: {
     origin: { name: string; coordinates?: [number, number] };
     destination: string;
+    routeEndName?: string;
     travelers: number | null;
     totalNights: number | null;
     travelPace: string | null;
@@ -78,23 +79,27 @@ const formatTripDate = (date: string | null): string | null => {
 
 export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
   const journey = data || null;
-  const headerOverlayRef = useRef<HTMLDivElement>(null);
-  const bottomOverlayRef = useRef<HTMLDivElement>(null);
-  const [mapPadding, setMapPadding] = useState({ top: 180, bottom: 400 });
+  const mapFrameRef = useRef<HTMLDivElement>(null);
+  const headerContentRef = useRef<HTMLDivElement>(null);
+  const bottomCardRef = useRef<HTMLDivElement>(null);
+  const [mapPadding, setMapPadding] = useState({ top: 180, bottom: 360 });
 
   useEffect(() => {
-    const header = headerOverlayRef.current;
-    const footer = bottomOverlayRef.current;
-    if (!header || !footer) return;
+    const frame = mapFrameRef.current;
+    const header = headerContentRef.current;
+    const footer = bottomCardRef.current;
+    if (!frame || !header || !footer) return;
 
     const observer = new ResizeObserver(() => {
-      const top = Math.ceil(header.getBoundingClientRect().height + 12);
-      const bottom = Math.ceil(footer.getBoundingClientRect().height + 12);
+      const frameRect = frame.getBoundingClientRect();
+      const top = Math.ceil(header.getBoundingClientRect().bottom - frameRect.top + 12);
+      const bottom = Math.ceil(frameRect.bottom - footer.getBoundingClientRect().top + 12);
       setMapPadding((current) => (
         current.top === top && current.bottom === bottom ? current : { top, bottom }
       ));
     });
 
+    observer.observe(frame);
     observer.observe(header);
     observer.observe(footer);
     return () => observer.disconnect();
@@ -164,7 +169,7 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
   const routeLineStops = [
     journey?.trip.origin.name || 'Vertrekpunt',
     ...(journey?.stops.filter((stop) => stop.type !== 'destination').slice(0, 2).map((stop) => stop.name) || []),
-    journey?.trip.destination || 'Bestemming',
+    journey?.trip.routeEndName || journey?.trip.destination || 'Bestemming',
   ].filter((name, index, stops) => index === 0 || name !== stops[index - 1]);
   const ingevuldeOnderdelen = [
     heeftStartpunt,
@@ -244,7 +249,7 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
   ];
 
   return (
-    <div className="relative overflow-hidden rounded-3xl border border-white/15 bg-[#092B38] shadow-2xl sm:rounded-[2rem]" style={{ height: '100%', minHeight: 520 }}>
+    <div ref={mapFrameRef} className="relative overflow-hidden rounded-3xl border border-white/15 bg-[#092B38] shadow-2xl sm:rounded-[2rem]" style={{ height: '100%', minHeight: 520 }}>
       <div className="absolute inset-0">
         <LiveKaart
           routeCoords={routeCoords}
@@ -278,45 +283,47 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
         </div>
       )}
 
-      <div ref={headerOverlayRef} className="pointer-events-none absolute inset-x-0 top-0 z-[500] bg-gradient-to-b from-[#061923]/95 via-[#061923]/65 to-transparent p-4 pb-12 sm:p-5 sm:pb-14">
-        <div className="flex items-center justify-between gap-3">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.12em] text-white/85 backdrop-blur-md sm:text-[11px]">
-            <Sparkles className="h-3.5 w-3.5 text-[#E9C16F]" /> Live reisverslag
-          </span>
-          <span className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.08em] text-white backdrop-blur-md sm:text-[11px] ${heeftRoute ? 'border-emerald-200/30 bg-emerald-950/45' : 'border-white/15 bg-black/25'}`}>
-            <span className={`h-2 w-2 rounded-full bg-[#55D8CE] ${heeftRoute ? 'animate-pulse' : ''}`} />
-            {heeftRoute ? 'Route preview' : 'Reis in opbouw'}
-          </span>
-        </div>
-        <div className="mt-4 min-w-0">
-          <div className="min-w-0">
-            <p className="mb-1 text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#E9C16F] sm:text-xs">Jullie volgende avontuur</p>
-            <h2 className="text-2xl font-black leading-tight text-white drop-shadow-lg sm:text-3xl">
-              {journey?.trip.destination ? `Roadtrip door ${journey.trip.destination}` : 'Jullie reis, helemaal op maat'}
-            </h2>
-            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-2 text-xs font-semibold text-white/80 sm:text-sm">
-              <span className="inline-flex min-w-0 items-center gap-1.5 truncate"><MapPin className="h-4 w-4 shrink-0 text-[#55D8CE]" />{journey?.trip.origin.name || 'Vertrekpunt kiezen'}</span>
-              <ArrowRight className="h-4 w-4 shrink-0 text-[#E9C16F]" />
-              {heeftBestemming ? (
-                <button
-                  type="button"
-                  onClick={() => onEdit('destination')}
-                  aria-label={`Bestemming ${journey?.trip.destination} aanpassen`}
-                  className="pointer-events-auto inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg pr-1 text-left transition hover:text-[#55D8CE] hover:underline hover:underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#55D8CE]"
-                >
-                  <MapPin className="h-4 w-4 shrink-0 text-[#E9C16F]" />{journey?.trip.destination}
-                </button>
-              ) : (
-                <span className="inline-flex min-w-0 items-center gap-1.5"><MapPin className="h-4 w-4 shrink-0 text-[#E9C16F]" />Bestemming kiezen</span>
-              )}
-              {dateRange && <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/20 px-3 py-2 text-xs text-white/90 sm:text-sm"><CalendarDays className="h-4 w-4 text-[#E9C16F]" />{dateRange}</span>}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-[500] bg-gradient-to-b from-[#061923]/95 via-[#061923]/65 to-transparent p-4 pb-12 sm:p-5 sm:pb-14">
+        <div ref={headerContentRef}>
+          <div className="flex items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.12em] text-white/85 backdrop-blur-md sm:text-[11px]">
+              <Sparkles className="h-3.5 w-3.5 text-[#E9C16F]" /> Live reisverslag
+            </span>
+            <span className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.08em] text-white backdrop-blur-md sm:text-[11px] ${heeftRoute ? 'border-emerald-200/30 bg-emerald-950/45' : 'border-white/15 bg-black/25'}`}>
+              <span className={`h-2 w-2 rounded-full bg-[#55D8CE] ${heeftRoute ? 'animate-pulse' : ''}`} />
+              {heeftRoute ? 'Route preview' : 'Reis in opbouw'}
+            </span>
+          </div>
+          <div className="mt-4 min-w-0">
+            <div className="min-w-0">
+              <p className="mb-1 text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#E9C16F] sm:text-xs">Jullie volgende avontuur</p>
+              <h2 className="text-2xl font-black leading-tight text-white drop-shadow-lg sm:text-3xl">
+                {journey?.trip.destination ? `Roadtrip door ${journey.trip.destination}` : 'Jullie reis, helemaal op maat'}
+              </h2>
+              <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-2 text-xs font-semibold text-white/80 sm:text-sm">
+                <span className="inline-flex min-w-0 items-center gap-1.5 truncate"><MapPin className="h-4 w-4 shrink-0 text-[#55D8CE]" />{journey?.trip.origin.name || 'Vertrekpunt kiezen'}</span>
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#E9C16F]" />
+                {heeftBestemming ? (
+                  <button
+                    type="button"
+                    onClick={() => onEdit('destination')}
+                    aria-label={`Bestemming ${journey?.trip.destination} aanpassen`}
+                    className="pointer-events-auto inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg pr-1 text-left transition hover:text-[#55D8CE] hover:underline hover:underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#55D8CE]"
+                  >
+                    <MapPin className="h-4 w-4 shrink-0 text-[#E9C16F]" />{journey?.trip.destination}
+                  </button>
+                ) : (
+                  <span className="inline-flex min-w-0 items-center gap-1.5"><MapPin className="h-4 w-4 shrink-0 text-[#E9C16F]" />Bestemming kiezen</span>
+                )}
+                {dateRange && <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/20 px-3 py-2 text-xs text-white/90 sm:text-sm"><CalendarDays className="h-4 w-4 text-[#E9C16F]" />{dateRange}</span>}
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      <div ref={bottomOverlayRef} className="pointer-events-none absolute inset-x-0 bottom-0 z-[500] bg-gradient-to-t from-[#061923] via-[#061923]/95 to-transparent p-3 pt-10 sm:p-4 sm:pt-12">
-        <div className="pointer-events-auto rounded-3xl border border-white/15 bg-[#092B38]/95 p-3 shadow-2xl backdrop-blur-2xl sm:p-4">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[500] bg-gradient-to-t from-[#061923] via-[#061923]/95 to-transparent p-3 pt-10 sm:p-4 sm:pt-12">
+        <div ref={bottomCardRef} className="pointer-events-auto rounded-3xl border border-white/15 bg-[#092B38]/95 p-3 shadow-2xl backdrop-blur-2xl sm:p-4">
           <div className="mb-2 flex items-center justify-between gap-3">
             <div>
               <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#E9C16F] sm:text-xs">Jullie reisbrief</p>

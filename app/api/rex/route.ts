@@ -206,7 +206,7 @@ export async function POST(request: Request) {
       const isMultiCountry = (profiel?.multiCountryLijst?.length > 1) || landen.includes(',') || landen.includes('&');
       const isFlyDrive = profiel?.reisStijl === 'fly_drive' || profiel?.voertuigType === 'fly_drive';
       const introRegio = isFlyDrive
-        ? `van ${aankomst} naar ${vertrek} via ${landen} (Fly & Drive: vlieg naar ${aankomst}, huur camper ter plekke, retour vanaf ${vertrek})`
+        ? `van ${vertrek} naar ${aankomst} via ${landen} (Fly & Drive: huur een voertuig ter plekke, start de rondreis bij ${vertrek} en eindig bij ${aankomst})`
         : `van ${vertrek} naar ${landen}`;
 
       const sfeer = Array.isArray(profiel?.sfeer) ? profiel.sfeer.join(', ') : (profiel?.sfeer || 'Natuur & Vrijheid');

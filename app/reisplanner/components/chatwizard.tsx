@@ -42,7 +42,6 @@ import {
   Sun,
   PawPrint,
   Truck,
-  Plane,
   Fuel,
   Settings,
   CheckCircle,
@@ -98,11 +97,11 @@ function zonderMatchPunten(tekst: string): string {
   return tekst.replace(/\s*\(\s*[+-]?\d+(?:[.,]\d+)?\s*\)/g, '');
 }
 
-async function geocodeLocatie(locatie: string, wereldwijd = false): Promise<{ lat: number; lng: number } | null> {
+async function geocodeLocatie(locatie: string, wereldwijd = false): Promise<{ lat: number; lng: number; countryCode?: string } | null> {
   if (!locatie || locatie.trim().length === 0) return null;
   const countryFilter = wereldwijd ? '' : '&countrycodes=nl,be,de,fr,at,ch,it,es,pt,dk,no,se,fi,pl,cz,hr,si,sk,hu,ro,bg,gr,ee,lv,lt,ie,gb';
   try {
-    const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(locatie)}&limit=1${countryFilter}`);
+    const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&q=${encodeURIComponent(locatie)}&limit=1${countryFilter}`);
     if (!response.ok) {
       console.warn(`Geocoding failed (HTTP ${response.status}).`);
       return null;
@@ -112,7 +111,10 @@ async function geocodeLocatie(locatie: string, wereldwijd = false): Promise<{ la
     const lat = Number(data[0].lat);
     const lng = Number(data[0].lon);
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
-    return { lat, lng };
+    const countryCode = typeof data[0].address?.country_code === 'string'
+      ? data[0].address.country_code.toUpperCase()
+      : undefined;
+    return { lat, lng, countryCode };
   } catch (error) {
     console.warn('Geocoding failed:', error instanceof Error ? error.message : 'Unknown error');
     return null;
@@ -398,21 +400,39 @@ export default function ChatWizard({
       </div>
     </div>
   ) : null;
-  const [geocodeBestemming, setGeocodeBestemming] = useState<{ query: string; coords: [number, number] } | null>(null);
-  const [geocodeReisStart, setGeocodeReisStart] = useState<{ query: string; coords: [number, number] } | null>(null);
+  const [geocodeBestemming, setGeocodeBestemming] = useState<{
+    query: string;
+    coords: [number, number];
+    countryCode?: string;
+  } | null>(null);
+  const [geocodeReisStart, setGeocodeReisStart] = useState<{
+    query: string;
+    coords: [number, number];
+  } | null>(null);
   const bestemmingLabel = displayBestemming === 'Nog te kiezen' ? '' : displayBestemming;
-  const bestemmingQuery = (
-    reisStijl === 'fly_drive' && profiel.bestemming.trim()
-      ? profiel.bestemming
-      : bestemmingLabel || profiel.bestemming
+  function clearCountrySelection<T extends { bestemming?: string; multiCountryLijst?: string[] }>(profile: T) {
+    const countryNames = profile.bestemming
+      ? profile.bestemming.split(',').map((name) => name.trim()).filter(Boolean)
+      : [];
+    const bestemmingIsLanden = countryNames.length > 0
+      && countryNames.every((name) => WORLD_DESTINATIONS.some((country) => country.naam === name));
+    return {
+      ...profile,
+      bestemming: bestemmingIsLanden ? '' : profile.bestemming,
+      multiCountryLijst: [] as string[],
+    };
+  }
+  const eindpuntQuery = reisStijl === 'fly_drive'
+    ? (profiel.locatiesZelfde ? profiel.vertrekLocatie : profiel.aankomstLocatie).trim()
+    : '';
+  const bestemmingQuery = (reisStijl === 'fly_drive'
+    ? eindpuntQuery
+    : bestemmingLabel || profiel.bestemming
   ).trim();
   const bestemmingCoords = geocodeBestemming && geocodeBestemming.query === bestemmingQuery
     ? geocodeBestemming.coords
     : null;
-  const startpuntQuery = (reisStijl === 'fly_drive'
-    ? profiel.aankomstLocatie || (profiel.locatiesZelfde ? profiel.vertrekLocatie : '')
-    : profiel.vertrekLocatie
-  ).trim();
+  const startpuntQuery = profiel.vertrekLocatie.trim();
   const reisStartCoords = geocodeReisStart && geocodeReisStart.query === startpuntQuery
     ? geocodeReisStart.coords
     : null;
@@ -421,19 +441,22 @@ export default function ChatWizard({
   useEffect(() => {
     let cancelled = false;
     if (!bestemmingQuery) return;
-    fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(bestemmingQuery)}&limit=1`)
-      .then((r) => r.json())
-      .then((data) => {
-        if (!cancelled && data?.[0]) {
+    const timer = setTimeout(() => {
+      geocodeLocatie(bestemmingQuery, true).then((place) => {
+        if (!cancelled && place) {
           setGeocodeBestemming({
             query: bestemmingQuery,
-            coords: [parseFloat(data[0].lon), parseFloat(data[0].lat)],
+            coords: [place.lng, place.lat],
+            countryCode: place.countryCode,
           });
         }
-      })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, [bestemmingQuery]);
+      });
+    }, 800);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [bestemmingQuery, reisStijl]);
 
   useEffect(() => {
     if (!startpuntQuery) return;
@@ -441,7 +464,10 @@ export default function ChatWizard({
     const timer = setTimeout(() => {
       geocodeLocatie(startpuntQuery, reisStijl === 'fly_drive').then((coords) => {
         if (!cancelled && coords) {
-          setGeocodeReisStart({ query: startpuntQuery, coords: [coords.lng, coords.lat] });
+          setGeocodeReisStart({
+            query: startpuntQuery,
+            coords: [coords.lng, coords.lat],
+          });
         }
       });
     }, 800);
@@ -450,6 +476,19 @@ export default function ChatWizard({
       clearTimeout(timer);
     };
   }, [startpuntQuery, reisStijl]);
+
+  useEffect(() => {
+    if (reisStijl !== 'fly_drive' || !startpuntQuery || !eindpuntQuery || !geocodeBestemming) return;
+    if (geocodeBestemming.query !== eindpuntQuery || !geocodeBestemming.countryCode) return;
+    const country = WORLD_DESTINATIONS.find((item) => item.code === geocodeBestemming.countryCode);
+    if (!country) return;
+
+    setProfiel((previous: { multiCountryLijst?: string[]; [key: string]: unknown }) => (
+      previous.multiCountryLijst?.length === 1 && previous.multiCountryLijst[0] === country.naam
+        ? previous
+        : { ...previous, multiCountryLijst: [country.naam] }
+    ));
+  }, [reisStijl, startpuntQuery, eindpuntQuery, geocodeBestemming, setProfiel]);
 
   // Bouw de kaart uitsluitend uit locatiegegevens van de reiziger en de AI-planning.
   const journeyData = React.useMemo<JourneyData>(() => {
@@ -460,8 +499,10 @@ export default function ChatWizard({
     const highlights: PlannedHighlight[] = Array.isArray(profiel.interessanteBezienswaardighedenKaart)
       ? profiel.interessanteBezienswaardighedenKaart
       : [];
-    const destination = bestemmingLabel || profiel.bestemming || profiel.multiCountryLijst?.join(', ') || '';
-    const imageCountry = WORLD_DESTINATIONS.find((country) => country.naam === destination)
+    const selectedDestination = bestemmingLabel || profiel.bestemming || profiel.multiCountryLijst?.join(', ') || '';
+    const destination = selectedDestination || (isFlyDrive ? eindpuntQuery : '');
+    const routeEndName = isFlyDrive ? eindpuntQuery || destination : destination;
+    const imageCountry = WORLD_DESTINATIONS.find((country) => country.naam === selectedDestination)
       || WORLD_DESTINATIONS.find((country) => country.naam === profiel.multiCountryLijst?.[0]);
     const destinationImage = imageCountry ? countryImages[imageCountry.code] || undefined : undefined;
     const travelers = profiel.gezelschap === 'Solo'
@@ -535,7 +576,7 @@ export default function ChatWizard({
     if (bestemmingCoords && (isFlyDrive || stops.length === 0) && !bestemmingIsLaatsteStop) {
       stops.push({
         id: 'destination-endpoint',
-        name: (isFlyDrive && profiel.bestemming.trim()) || destination || 'Bestemming',
+        name: routeEndName || 'Bestemming',
         coordinates: bestemmingCoords,
         type: 'destination',
         nights: profiel.totaalNachten || undefined,
@@ -544,7 +585,7 @@ export default function ChatWizard({
     }
 
     const originName = isFlyDrive
-      ? profiel.aankomstLocatie || (profiel.locatiesZelfde ? profiel.vertrekLocatie : '') || destination
+      ? startpuntQuery || selectedDestination
       : profiel.vertrekLocatie || (displayVertrek === 'Nog te kiezen' ? '' : displayVertrek) || '';
     const vehicleLabels: Record<string, string> = {
       huur_camper: 'Camper huren',
@@ -559,6 +600,7 @@ export default function ChatWizard({
           coordinates: startCoords || undefined,
         },
         destination,
+        routeEndName,
         travelers,
         totalNights,
         travelPace: profiel.reisritme || null,
@@ -576,7 +618,7 @@ export default function ChatWizard({
       stops,
       nextStop: stops[0]?.name,
     };
-  }, [profiel, bestemmingCoords, reisStartCoords, displayBestemming, displayVertrek, countryImages, reisStijl]);
+  }, [profiel, bestemmingCoords, reisStartCoords, displayBestemming, displayVertrek, countryImages, reisStijl, bestemmingLabel, eindpuntQuery, startpuntQuery]);
 
   const handleJourneyEdit = (section: JourneyEditSection) => {
     const targetStep = {
@@ -909,10 +951,34 @@ export default function ChatWizard({
       ? await geocodeLocatie(startpuntQuery, true)
       : vertrekCoords;
     if (routeStart) {
-      setGeocodeReisStart({ query: startpuntQuery, coords: [routeStart.lng, routeStart.lat] });
+      setGeocodeReisStart({
+        query: startpuntQuery,
+        coords: [routeStart.lng, routeStart.lat],
+      });
+    }
+    const routeEnd = isFlyDrive && eindpuntQuery
+      ? await geocodeLocatie(eindpuntQuery, true)
+      : null;
+    if (routeEnd) {
+      setGeocodeBestemming({
+        query: eindpuntQuery,
+        coords: [routeEnd.lng, routeEnd.lat],
+        countryCode: routeEnd.countryCode,
+      });
     }
     
-    const gekozenBestemming = profiel.multiCountryLijst?.length > 0 ? profiel.multiCountryLijst.join(', ') : (profiel.bestemming || 'Noorwegen');
+    const landVanEindpunt = routeEnd?.countryCode
+      ? WORLD_DESTINATIONS.find((land) => land.code === routeEnd.countryCode)?.naam
+      : undefined;
+    if (landVanEindpunt) {
+      setProfiel((prev: { multiCountryLijst?: string[]; [key: string]: unknown }) => ({
+        ...prev,
+        multiCountryLijst: [landVanEindpunt],
+      }));
+    }
+    const gekozenBestemming = profiel.multiCountryLijst?.length > 0
+      ? profiel.multiCountryLijst.join(', ')
+      : landVanEindpunt || profiel.bestemming || 'Noorwegen';
     const isMulti = (profiel.multiCountryLijst?.length > 1) || gekozenBestemming.includes(',');
 
     // Leg de gekozen bestemming vast in profiel.bestemming zodat dashboard, header,
@@ -980,12 +1046,15 @@ export default function ChatWizard({
       rexTekst = `${insight} Met welk voertuig wil je graag reizen?`;
     }
 
-    const vertrekLabel = reisStijl === 'fly_drive' 
-      ? `${profiel.aankomstLocatie} → ${profiel.locatiesZelfde ? 'zelfde' : profiel.vertrekLocatie}` 
+    const vertrekLabel = reisStijl === 'fly_drive'
+      ? `${profiel.vertrekLocatie} → ${profiel.locatiesZelfde ? profiel.vertrekLocatie : profiel.aankomstLocatie}`
       : profiel.vertrekLocatie || 'Nederland';
 
+    const gesprekstitel = reisStijl === 'fly_drive'
+      ? `Rondreis ${vertrekLabel} door ${gekozenBestemming}`
+      : `Naar ${gekozenBestemming} vanuit ${vertrekLabel}`;
     reageerLokaal(
-      `Naar ${gekozenBestemming} vanuit ${vertrekLabel}`, 
+      gesprekstitel,
       rexTekst, 
       'voertuig_keuze'
     );
@@ -1595,27 +1664,44 @@ export default function ChatWizard({
 
                 {/* Vertrek vanaf input */}
                 <div className="relative group">
-                  <MapPin className="absolute left-3.5 top-3.5 w-4 h-4 text-[#0B7A7B]" />
+                  {reisStijl === 'fly_drive' && (
+                    <label htmlFor="rondreis-startpunt" className="mb-1.5 block text-xs font-bold text-[#0B2735]">
+                      Startpunt rondreis
+                    </label>
+                  )}
+                  <MapPin className={`absolute left-3.5 ${reisStijl === 'fly_drive' ? 'top-[2.25rem]' : 'top-3.5'} w-4 h-4 text-[#0B7A7B]`} />
                   <input
+                    id="rondreis-startpunt"
                     type="text"
                     value={profiel.vertrekLocatie}
-                    onChange={(e) => setProfiel((p: any) => ({ ...p, vertrekLocatie: e.target.value }))}
-                    placeholder={reisStijl === 'fly_drive' ? 'Van welke stad of luchthaven vertrekken jullie?' : 'Waar vertrek je vandaan?'}
+                    onChange={(e) => setProfiel((p: any) => ({
+                      ...(reisStijl === 'fly_drive' ? clearCountrySelection(p) : p),
+                      vertrekLocatie: e.target.value,
+                      aankomstLocatie: reisStijl === 'fly_drive' && p.locatiesZelfde ? e.target.value : p.aankomstLocatie,
+                    }))}
+                    placeholder={reisStijl === 'fly_drive' ? 'Bijv. Vancouver' : 'Waar vertrek je vandaan?'}
                     className="w-full pl-10 bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-sm font-semibold text-[#0B2735] outline-none placeholder:text-sm placeholder:text-gray-500"
                     style={{ fontSize: '14px' }}
                     required
                   />
                 </div>
 
-                {/* Fly & drive arrival location */}
+                {/* Fly & drive route endpoint */}
                 {reisStijl === 'fly_drive' && (
                   <div className="relative group">
-                    <Plane className="absolute left-3.5 top-3.5 w-4 h-4 text-[#0B7A7B]" />
+                    <label htmlFor="rondreis-eindpunt" className="mb-1.5 block text-xs font-bold text-[#0B2735]">
+                      Eindpunt rondreis
+                    </label>
+                    <MapPin className="absolute left-3.5 top-[2.25rem] w-4 h-4 text-[#0B7A7B]" />
                     <input
+                      id="rondreis-eindpunt"
                       type="text"
                       value={profiel.aankomstLocatie}
-                      onChange={(e) => setProfiel((p: any) => ({ ...p, aankomstLocatie: e.target.value }))}
-                      placeholder="Startpunt rondreis, bijv. Vancouver"
+                      onChange={(e) => setProfiel((p: any) => ({
+                        ...clearCountrySelection(p),
+                        aankomstLocatie: e.target.value,
+                      }))}
+                      placeholder="Bijv. Calgary"
                       className={`w-full pl-10 bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-sm font-bold text-[#0B2735] outline-none placeholder:text-sm placeholder:text-gray-500 ${profiel.locatiesZelfde ? 'bg-[#F0FDF4] border-[#10B981]/30' : ''}`}
                       style={{ fontSize: '14px' }}
                       required
@@ -1633,14 +1719,14 @@ export default function ChatWizard({
                       onChange={(e) => {
                         const checked = e.target.checked;
                         setProfiel((p: any) => ({
-                          ...p,
+                          ...clearCountrySelection(p),
                           locatiesZelfde: checked,
                           aankomstLocatie: checked ? p.vertrekLocatie : p.aankomstLocatie,
                         }));
                       }}
                       className="w-4 h-4 accent-[#0B7A7B]"
                     />
-                    <span className="text-sm font-bold text-[#0B2735]">Vertrek- en aankomstlocatie zijn hetzelfde</span>
+                    <span className="text-sm font-bold text-[#0B2735]">Rondreis begint en eindigt op hetzelfde punt</span>
                   </label>
                 )}
 
@@ -2395,7 +2481,7 @@ export default function ChatWizard({
       <div className="lg:col-span-7 space-y-4 lg:sticky lg:top-20">
         
         {/* ReX Live Journey - cinematic 3D roadtrip visualisatie */}
-        <div className="h-[740px] sm:h-[780px] lg:h-[720px]">
+        <div className="h-[800px] sm:h-[840px] lg:h-[800px]">
           <ReXLiveJourney data={journeyData} onEdit={handleJourneyEdit} />
         </div>
         {false && (
