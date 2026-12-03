@@ -313,8 +313,6 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
               <Sparkles className="h-3.5 w-3.5 text-[#E9C16F]" /> Live reisverslag
             </span>
             <span
-              role={isGenerating ? 'status' : undefined}
-              aria-live={isGenerating ? 'polite' : undefined}
               className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.08em] text-white backdrop-blur-md sm:text-[11px] ${isGenerating ? 'border-[#E9C16F]/40 bg-[#332910]/75' : heeftRoute ? 'border-emerald-200/30 bg-emerald-950/45' : 'border-white/15 bg-black/25'}`}
             >
               {isGenerating ? (
@@ -351,6 +349,25 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
               </div>
             </div>
           </div>
+          {isGenerating && (
+            <div
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+              className="pointer-events-none mt-4 flex max-w-xl items-center gap-3 rounded-2xl border border-[#E9C16F]/30 bg-[#092B38]/90 px-4 py-3 shadow-xl backdrop-blur-xl"
+            >
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#E9C16F]/25 bg-[#E9C16F]/10">
+                <Loader2 className="h-5 w-5 animate-spin text-[#E9C16F]" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-extrabold text-white sm:text-base">ReX maakt jullie complete reisplanning</span>
+                <span className="mt-0.5 block text-xs leading-relaxed text-white/70">Route, dagetappes, campings en highlights worden samengesteld.</span>
+                <span className="rex-planning-progress-track mt-2 block h-1.5 overflow-hidden rounded-full bg-white/10">
+                  <span className="rex-planning-progress block h-full rounded-full bg-gradient-to-r from-[#55D8CE] to-[#E9C16F]" />
+                </span>
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -488,6 +505,16 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
         @keyframes rexMetricIn {
           from { opacity: 0.35; transform: translateY(5px) scale(0.96); }
           to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .rex-planning-progress {
+          width: 35%;
+          animation: rexPlanningProgress 1.8s ease-in-out infinite;
+        }
+
+        @keyframes rexPlanningProgress {
+          from { transform: translateX(-110%); }
+          to { transform: translateX(390%); }
         }
       `}</style>
     </div>
