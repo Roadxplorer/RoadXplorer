@@ -47,6 +47,7 @@ import InteractieveKaart from './interactievekaart';
 import { DailyWeatherForecastCard } from './weatherwidget';
 import { fetchDestinationImage } from './destination-images';
 import PremiumDashboardIcon from './premium-dashboard-icon';
+import { getConcreteWandelingen } from '../wandelingen';
 
 interface ReisDashboardProps {
   profiel?: any;
@@ -1311,16 +1312,16 @@ export default function ReisDashboard({
         {/* LINKER KOLOM: DAGPLANNING TIMELINE */}
         <div className="space-y-3 order-1 lg:order-1">
           <div className="bg-white rounded-3xl border border-gray-200/90 shadow-xs p-4">
-            <div className="flex items-center justify-between mb-3 pb-2 border-b border-gray-100">
+            <div className="flex flex-col gap-2 mb-3 pb-2 border-b border-gray-100 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h3 className="font-extrabold text-sm text-[#0B2735]">Dagplanning</h3>
                 <p className="text-[10px] text-gray-400">{dagLijst.length} etappes</p>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="grid grid-cols-2 gap-1.5 sm:flex sm:items-center">
                 <button
                   type="button"
                   onClick={() => setShowRouteModal(true)}
-                  className="text-[11px] font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 px-2 py-1 rounded-lg flex items-center gap-1 cursor-pointer transition"
+                  className="text-[11px] font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 px-2 py-1.5 rounded-lg flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap"
                   title="Route bewerken of optimaliseren"
                 >
                   <PremiumDashboardIcon icon={ArrowUpDown} tone="teal" size="xs" /> Bewerk route
@@ -1328,9 +1329,9 @@ export default function ReisDashboard({
                 <button
                   type="button"
                   onClick={handleAddDag}
-                  className="text-xs font-bold text-[#0B7A7B] hover:text-teal-800 flex items-center gap-0.5 cursor-pointer"
+                  className="text-xs font-bold text-[#0B7A7B] bg-white hover:bg-gray-50 border border-gray-200 rounded-lg px-2 py-1.5 flex items-center justify-center gap-0.5 cursor-pointer whitespace-nowrap"
                 >
-                  <PremiumDashboardIcon icon={Plus} tone="teal" size="xs" /> Dag
+                  <PremiumDashboardIcon icon={Plus} tone="teal" size="xs" /> Dag toevoegen
                 </button>
               </div>
             </div>
@@ -1344,6 +1345,7 @@ export default function ReisDashboard({
               {dagLijst.map((dag, idx) => {
                 const isSelected = activeDayIdx === idx;
                 const extraCount = Array.isArray(dag.extraHighlights) ? dag.extraHighlights.length : 0;
+                const eersteWandeling = getConcreteWandelingen(dag.wandeling)[0];
                 return (
                   <div key={idx} className="relative group">
                     <div 
@@ -1359,35 +1361,46 @@ export default function ReisDashboard({
                         setActiveDayIdx(idx);
                         setActieveDagDetail?.(dag);
                       }}
-                      className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center gap-3 touch-target ${
+                      className={`p-2.5 sm:p-3 rounded-2xl border transition-all cursor-pointer flex items-center gap-2 sm:gap-2.5 touch-target ${
                         isSelected
                           ? 'bg-[#EBF5F6] border-[#A2D0D8] shadow-xs'
-                          : 'bg-white hover:bg-gray-50/80 border-gray-150'
+                          : 'bg-white hover:bg-gray-50/80 border-gray-200'
                       }`}
                     >
                       <img
                         src={dag.foto || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=200&q=80'}
                         alt={dag.titel}
-                        className="w-14 h-14 rounded-xl object-cover shrink-0 border border-black/5"
+                        className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl object-cover shrink-0 border border-black/5"
                       />
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-1">
-                          <p className="text-sm font-extrabold text-[#0B2735]">
+                        <div className="flex items-center gap-1 min-w-0 text-[10px] leading-tight">
+                          <p className="font-extrabold text-[#0B2735] whitespace-nowrap">
                             {dag.dagNr || `Dag ${idx + 1}`}
                           </p>
-                          <span className="text-[11px] text-gray-400 font-medium">{dag.datum}</span>
+                          {dag.datum && (
+                            <>
+                              <span className="text-gray-300">•</span>
+                              <span className="text-gray-500 font-medium truncate">{dag.datum}</span>
+                            </>
+                          )}
                         </div>
-                        <p className="font-extrabold text-sm text-[#0B2735] truncate leading-snug">
+                        <p className="font-extrabold text-[13px] sm:text-sm text-[#0B2735] line-clamp-2 leading-snug break-words">
                           {dag.titel || `${dag.startpunt} → ${dag.eindpunt}`}
                         </p>
-                        <div className="flex items-center gap-1.5 text-[11px] text-gray-500 font-medium truncate mt-0.5">
-                          <span>{dag.rijAfstandKm || 0} km • ± {dag.rijUren || 0}u</span>
+                        <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-gray-500 font-medium mt-1 flex-wrap">
+                          <span className="whitespace-nowrap">{dag.rijAfstandKm || 0} km • ± {dag.rijUren || 0}u</span>
                           {extraCount > 0 && (
-                            <span className="bg-amber-100 text-amber-900 font-bold px-2 py-0.5 rounded-full text-[10px]">
+                            <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-900 font-bold px-1.5 py-0.5 rounded-full text-[10px]">
                               <Star className="w-3 h-3 fill-current" /> {extraCount}
                             </span>
                           )}
                         </div>
+                        {eersteWandeling && (
+                          <p className="mt-1 flex min-w-0 items-center gap-1 text-[10px] font-semibold text-teal-800">
+                            <Footprints className="w-3 h-3 shrink-0" />
+                            <span className="truncate">{eersteWandeling.naam}</span>
+                          </p>
+                        )}
                       </div>
                       
                       <button
@@ -1396,7 +1409,7 @@ export default function ReisDashboard({
                           e.stopPropagation();
                           setShowDayEditModal(idx);
                         }}
-                        className="p-2.5 text-gray-400 hover:text-[#0B7A7B] transition cursor-pointer print:hidden touch-target"
+                        className="p-1.5 sm:p-2 text-gray-400 hover:text-[#0B7A7B] transition cursor-pointer print:hidden touch-target shrink-0"
                         title="Bewerk dag"
                         data-html2canvas-ignore="true"
                       >
@@ -2299,6 +2312,7 @@ export default function ReisDashboard({
               {dagLijst.map((dag, i) => {
                 const camping = dag.acsiCamping || dag.camping;
                 const extra = Array.isArray(dag.extraHighlights) ? dag.extraHighlights : [];
+                const wandelingen = getConcreteWandelingen(dag.wandeling);
                 return (
                   <div key={i} className="border border-gray-200 rounded-2xl overflow-hidden shadow-2xs">
                     <div className="bg-[#0F2A33] text-white p-3.5 flex items-center justify-between gap-3">
@@ -2322,6 +2336,37 @@ export default function ReisDashboard({
                           <p>{dag.middagActiviteit || '-'}</p>
                         </div>
                       </div>
+                      {wandelingen.length > 0 && (
+                        <div className="bg-amber-50/70 border border-amber-200/80 rounded-xl p-3">
+                          <p className="text-[10px] font-extrabold uppercase text-amber-900 mb-2 flex items-center gap-1.5">
+                            <Footprints className="w-3.5 h-3.5" /> Wandelroutes
+                          </p>
+                          <ul className="space-y-2">
+                            {wandelingen.map((wandeling, wi) => {
+                              const routeInfo = [
+                                wandeling.duur,
+                                typeof wandeling.afstandKm === 'number' ? `${wandeling.afstandKm} km` : null,
+                                wandeling.intensiteit,
+                              ].filter(Boolean).join(' • ');
+                              return (
+                                <li key={`${wandeling.naam}-${wi}`} className="rounded-lg bg-white/80 border border-amber-100 p-2.5">
+                                  <p className="font-bold text-xs text-[#0B2735]">{wandeling.naam}</p>
+                                  {(wandeling.startpunt || wandeling.locatie) && (
+                                    <p className="mt-0.5 flex items-center gap-1 text-[10px] text-gray-600">
+                                      <MapPin className="w-3 h-3 text-teal-700 shrink-0" />
+                                      {wandeling.startpunt || wandeling.locatie}
+                                    </p>
+                                  )}
+                                  {wandeling.beschrijving && (
+                                    <p className="mt-1 text-[10px] leading-relaxed text-gray-600">{wandeling.beschrijving}</p>
+                                  )}
+                                  {routeInfo && <p className="mt-1 text-[10px] text-gray-500">{routeInfo}</p>}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      )}
                       {camping?.naam ? (
                         <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
                           <p className="text-[10px] font-extrabold uppercase text-emerald-900 mb-0.5 flex items-center gap-1">
@@ -2338,7 +2383,7 @@ export default function ReisDashboard({
                           </p>
                           <ul className="space-y-2">
                             {extra.map((h: any, hi: number) => {
-                              const wandelDuur = dag.wandeling?.duur;
+                              const wandelDuur = wandelingen[0]?.duur;
                               const highlightTijd = h.tijdsduur || (wandelDuur ? `± ${wandelDuur}` : '± 1-2 uur');
                               return (
                                 <li key={hi} className="flex items-start gap-1.5 bg-gray-50 border border-gray-150 rounded-lg p-2">

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { getConcreteWandelingen } from '../wandelingen';
 import { 
   X, 
   Footprints, 
@@ -79,6 +80,7 @@ export default function DagDetailModal({
   const dagFoto = huidigeDag.foto || huidigeDag.afbeelding || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80';
   const km = huidigeDag.rijAfstandKm || 200;
   const uren = huidigeDag.rijUren || 3;
+  const wandelingen = getConcreteWandelingen(huidigeDag.wandeling);
 
   const handleOpslaanWijzigingen = () => {
     const bijgewerkt = {
@@ -332,39 +334,69 @@ export default function DagDetailModal({
           )}
 
           {/* Wandeling / Trail (indien aanwezig) */}
-          {huidigeDag.wandeling && (
-            <div className="bg-white border border-gray-200 p-4 rounded-2xl shadow-xs flex items-start justify-between gap-3 flex-col sm:flex-row">
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-xl bg-amber-100/70 flex items-center justify-center shrink-0 text-[#0B2735]">
-                  <Footprints className="w-5 h-5 text-amber-700" />
-                </div>
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-extrabold text-amber-800 uppercase tracking-wider">Wandeling / Trail</span>
-                    {huidigeDag.wandeling.intensiteit && (
-                      <span className="text-[10px] bg-amber-50 text-amber-900 font-bold px-2 py-0.5 rounded-full border border-amber-200">
-                        {huidigeDag.wandeling.intensiteit}
-                      </span>
-                    )}
-                  </div>
-                  <h4 className="font-extrabold text-xs sm:text-sm text-[#0B2735]">{huidigeDag.wandeling.naam}</h4>
-                  <p className="text-xs text-gray-500 flex items-center gap-2">
-                    <span>⏱️ {huidigeDag.wandeling.duur || '2 uur'}</span>
-                    <span>•</span>
-                    <span>📏 {huidigeDag.wandeling.afstandKm || 5} km</span>
-                  </p>
-                </div>
-              </div>
+          {wandelingen.length > 0 ? (
+            <section className="space-y-2.5">
+              <h4 className="text-[10px] font-extrabold text-amber-800 uppercase tracking-wider flex items-center gap-1.5">
+                <Footprints className="w-3.5 h-3.5" />
+                Wandelroutes voor deze dag
+              </h4>
+              {wandelingen.map((wandeling, index) => {
+                const locatie = wandeling.startpunt || wandeling.locatie || huidigeDag.eindpunt;
+                const afstand = wandeling.afstandKm;
+                const bestemmingRoute = [wandeling.naam, locatie].filter(Boolean).join(', ');
 
-              <button
-                type="button"
-                onClick={() => startNavigatie(huidigeDag.wandeling.naam)}
-                className="self-end sm:self-center shrink-0 px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-[#0B2735] text-xs font-bold transition flex items-center gap-1 cursor-pointer"
-              >
-                <Navigation className="w-3.5 h-3.5 text-[#0B7A7B]" />
-                <span>Bekijk route</span>
-              </button>
-            </div>
+                return (
+                  <div key={`${wandeling.naam}-${index}`} className="bg-white border border-amber-200/80 p-4 rounded-2xl shadow-xs flex items-start justify-between gap-3 flex-col sm:flex-row">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-amber-100/70 flex items-center justify-center shrink-0 text-[#0B2735]">
+                        <Footprints className="w-5 h-5 text-amber-700" />
+                      </div>
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[10px] font-extrabold text-amber-800 uppercase tracking-wider">
+                            Wandelroute {index + 1}
+                          </span>
+                          {wandeling.intensiteit && (
+                            <span className="text-[10px] bg-amber-50 text-amber-900 font-bold px-2 py-0.5 rounded-full border border-amber-200">
+                              {wandeling.intensiteit}
+                            </span>
+                          )}
+                        </div>
+                        <h5 className="font-extrabold text-sm text-[#0B2735] leading-snug">{wandeling.naam}</h5>
+                        {locatie && (
+                          <p className="text-xs text-gray-600 flex items-start gap-1.5">
+                            <MapPin className="w-3.5 h-3.5 text-[#0B7A7B] shrink-0 mt-0.5" />
+                            <span>{locatie}</span>
+                          </p>
+                        )}
+                        {wandeling.beschrijving && (
+                          <p className="text-xs text-gray-600 leading-relaxed">{wandeling.beschrijving}</p>
+                        )}
+                        {(wandeling.duur || Number.isFinite(afstand)) && (
+                          <p className="text-xs text-gray-500 flex items-center gap-2 flex-wrap">
+                            {wandeling.duur && <span>⏱ {wandeling.duur}</span>}
+                            {wandeling.duur && Number.isFinite(afstand) && <span>•</span>}
+                            {Number.isFinite(afstand) && <span>📏 {afstand} km</span>}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => startNavigatie(bestemmingRoute)}
+                      className="self-end sm:self-center shrink-0 px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-[#0B2735] text-xs font-bold transition flex items-center gap-1 cursor-pointer"
+                    >
+                      <Navigation className="w-3.5 h-3.5 text-[#0B7A7B]" />
+                      <span>Bekijk route</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </section>
+          ) : (
+            <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
+              ReX heeft voor deze dag nog geen concrete wandelroute met naam opgenomen.
+            </p>
           )}
 
           {/* AANBEVOLEN ACSI CAMPING & VERBLIJFSDUUR SELECTIE */}

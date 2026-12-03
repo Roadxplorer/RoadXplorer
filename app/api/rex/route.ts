@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getConcreteWandelingen } from '../../reisplanner/wandelingen';
 
 export const maxDuration = 300;
 
@@ -269,10 +270,10 @@ STRIKTE EISEN VOOR RIJKE OUTPUT:
 1. Exact ${aantalDagen} opeenvolgende dagen in "dagPlanningsLijst". Dag 1 start in ${isFlyDrive ? aankomst : vertrek}. Eindpunt is ${isFlyDrive ? vertrek : landen}.
 2. Reële afstanden in kilometers en reële camper-reistijden in uren (campers rijden gemiddeld 75-90 km/u op hoofdwegen).
 3. Echte campings ${isFlyDrive ? 'en camperparken ter plekke' : '(liefst ACSI of bekende campings)'} met bestaande namen.
-4. Echte wandelroutes met naam, reële afstand (km) en wandeltijd in uren/minuten.
+4. Echte, herkenbare wandelroutes met de officiële trailnaam, een concreet trailhead/startpunt (parkeerplaats of nabijgelegen dorp), reële afstand (km), wandeltijd en intensiteit. Gebruik geen generieke namen zoals "Natuurwandeling" of "Alternatieve wandeling" en verzin geen routes.
 5. Verwerk de specifieke wensen/must-sees van de reiziger expliciet in de juiste dag(en) en in de highlights.
 6. PER DAG: voeg in "extraHighlights" minimaal 2 tot 4 concrete, ECHTE bezienswaardigheden/stops/viewpoints toe die bij die dag/etappe horen (naam + korte beschrijving + categorie). Voeg per highlight een realistische "bezoektijd" (bijv. "30 min", "1 uur", "1.5 uur") toe die aangeeft hoeveel tijd een camperreiziger daar realistisch spendeert.
-7. PER DAG: voeg minimaal TWEE "wandeling" objecten toe (elke dag heeft twee wandelroutes met naam, afstand in km, duur in uren/minuten, intensiteit en wandeltijd). Variëer tussen eenvoudige en uitdagende routes.
+7. PER DAG: voeg minimaal TWEE "wandeling" objecten toe. Elke route heeft een bestaande, specifieke naam, startpunt, korte routeomschrijving, afstand in km, duur in uren/minuten, intensiteit en wandeltijd. Kies routes die daadwerkelijk bij de plaats/regio van die dag liggen. Als je geen concrete route kunt noemen, laat die wandeling weg in plaats van een naam of afstand te verzinnen. Varieer tussen eenvoudige en uitdagende routes.
 8. In "interessanteBezienswaardighedenKaart": genereer minimaal 20 (liefst 20-30) ECHTE highlights/sights langs de hele route met ECHTE GPS lat en lng coördinaten, verspreid over alle dagen/regio's. Vul "aanbevolenDag" in (dagnummer). STRICT: alle highlights MOETEN liggen in het land(en) dat de reiziger heeft gekozen (${landen}). Geen enkele highlight buiten de gekozen bestemming/landen. Verifieer dat elke GPS-coördinaat binnen de grenzen van de gekozen land(en) valt.
 9. Maak beschrijvingen concreet en nuttig (waarom bijzonder, wat te doen/zien), niet vaag.
 10. MATCH SCORE BEREKENING (per voertuig in "intelligenteVoertuigen"): Baseer de matchPct (0-100) op de reisinput:
@@ -300,14 +301,18 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       ],
       "wandeling": [
         {
-          "naam": "Echte wandelroute of trail",
+          "naam": "",
+          "startpunt": "",
+          "beschrijving": "",
           "duur": "2 uur",
           "afstandKm": 5.2,
           "intensiteit": "Eenvoudig • Goed begaanbare paden",
           "wandeltijd": "2 uur"
         },
         {
-          "naam": "Alternatieve wandelroute",
+          "naam": "",
+          "startpunt": "",
+          "beschrijving": "",
           "duur": "3 uur",
           "afstandKm": 8.5,
           "intensiteit": "Gemiddeld • Enkele stijgingen",
@@ -366,21 +371,10 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
         return !bevatNietGekozenLand;
       });
 
-      // Zorg dat elke dag minimaal 2 wandelingen heeft
-      const dagenMetWandelingen = (parsed.dagPlanningsLijst || []).map((dag: any) => {
-        const wandelingen = Array.isArray(dag.wandeling) ? dag.wandeling : (dag.wandeling ? [dag.wandeling] : []);
-        if (wandelingen.length < 2) {
-          while (wandelingen.length < 2) {
-            wandelingen.push({
-              naam: wandelingen.length > 0 ? `Alternatieve wandeling ${wandelingen.length + 1}` : 'Natuurwandeling',
-              duur: '2 uur',
-              afstandKm: 5,
-              intensiteit: 'Eenvoudig',
-              wandeltijd: '2 uur'
-            });
-          }
-        }
-        return { ...dag, wandeling: wandelingen.length > 0 ? wandelingen : null };
+      // Houd alleen concrete, benoemde routes over; vul ontbrekende routes niet met verzonnen voorbeelden aan.
+      const dagenMetWandelingen = (parsed.dagPlanningsLijst || []).map((dag: Record<string, unknown>) => {
+        const concreteWandelingen = getConcreteWandelingen(dag.wandeling);
+        return { ...dag, wandeling: concreteWandelingen.length > 0 ? concreteWandelingen : null };
       });
 
       const [dagen, highlights] = await Promise.all([
@@ -485,6 +479,7 @@ Herbereken en herstructureer de dagplanning van exact ${aantalDagen} dagen zodan
 4. Ochtendactiviteit en middagactiviteit worden bijgewerkt zodat de nieuwe bezienswaardigheden er natuurlijk en ontspannen in verwerkt zijn.
 5. In "extraHighlights" per dag staan de concrete bezienswaardigheden die op die dag worden bezocht.
 6. Geschikte ACSI of campercampings worden behouden of passend geselecteerd nabij het eindpunt van de dag.
+7. Behoud per dag de concrete, benoemde wandelroutes als de daglocatie ongewijzigd blijft. Als de route van een dag verandert, kies dan passende bestaande trails bij de nieuwe locatie en vermeld trailnaam en startpunt. Gebruik geen generieke namen of verzonnen routes.
 
 Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
 {
@@ -513,7 +508,17 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
           "beschrijving": "Korte toelichting"
         }
       ],
-      "wandeling": null
+      "wandeling": [
+        {
+          "naam": "",
+          "startpunt": "",
+          "beschrijving": "",
+          "duur": "2 uur",
+          "afstandKm": 5.2,
+          "intensiteit": "Eenvoudig",
+          "wandeltijd": "2 uur"
+        }
+      ]
     }
   ]
 }`;
@@ -534,13 +539,47 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       }
 
       const parsed = parseJSONSafe(jsonMatch[0]);
+      const origineleDagen: Record<string, unknown>[] = Array.isArray(dagPlanningsLijst)
+        ? dagPlanningsLijst
+        : [];
+      const herzieneDagen: Record<string, unknown>[] = Array.isArray(parsed.dagPlanningsLijst)
+        ? parsed.dagPlanningsLijst
+        : origineleDagen;
+      const dagenMetWandelingen = herzieneDagen.map((dag, index: number) => {
+        const concreteRoutes = getConcreteWandelingen(dag.wandeling);
+        const dagNr = typeof dag.dagNr === 'string' ? dag.dagNr : '';
+        const bestaandeDag = origineleDagen.find((oud) => typeof oud.dagNr === 'string' && oud.dagNr === dagNr)
+          || origineleDagen[index];
+        const startpunt = typeof dag.startpunt === 'string' ? dag.startpunt.trim().toLowerCase() : '';
+        const eindpunt = typeof dag.eindpunt === 'string' ? dag.eindpunt.trim().toLowerCase() : '';
+        const bestaandStartpunt = typeof bestaandeDag?.startpunt === 'string'
+          ? bestaandeDag.startpunt.trim().toLowerCase()
+          : '';
+        const bestaandEindpunt = typeof bestaandeDag?.eindpunt === 'string'
+          ? bestaandeDag.eindpunt.trim().toLowerCase()
+          : '';
+        const zelfdeLocatie = Boolean(
+          bestaandeDag
+          && startpunt
+          && eindpunt
+          && startpunt === bestaandStartpunt
+          && eindpunt === bestaandEindpunt
+        );
+        const concreteBestaandeWandelingen = getConcreteWandelingen(bestaandeDag?.wandeling);
+        return {
+          ...dag,
+          wandeling: concreteRoutes.length > 0
+            ? concreteRoutes
+            : zelfdeLocatie && concreteBestaandeWandelingen.length > 0
+              ? concreteBestaandeWandelingen
+              : null,
+        };
+      });
 
       return NextResponse.json({
         success: true,
         routeToelichting: parsed.routeToelichting || 'Route succesvol geoptimaliseerd met nieuwe bezienswaardigheden door ReX.',
-        dagPlanningsLijst: await verrijkDagenMetFoto(
-          Array.isArray(parsed.dagPlanningsLijst) ? parsed.dagPlanningsLijst : dagPlanningsLijst
-        ),
+        dagPlanningsLijst: await verrijkDagenMetFoto(dagenMetWandelingen),
       });
     }
 
