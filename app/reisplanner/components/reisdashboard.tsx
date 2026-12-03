@@ -1310,7 +1310,7 @@ export default function ReisDashboard({
       </div>
 
       {/* 3. MAIN CONTENT: ITINERARY, MAP AND TRIP ASSISTANT */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(320px,1.2fr)_minmax(0,2.25fr)_minmax(280px,1fr)] gap-4 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(380px,1.3fr)_minmax(0,2.25fr)_minmax(300px,1fr)] gap-4 items-start">
         {/* LINKER KOLOM: DAGPLANNING TIMELINE - VERGROOT EN PROMINENTER */}
         <div className="space-y-4 order-1 lg:order-1">
           <div className="bg-white rounded-3xl border border-gray-200/90 shadow-sm p-5">
@@ -1339,7 +1339,7 @@ export default function ReisDashboard({
             </div>
             {/* Timeline lijst - VERGROOT */}
             <div 
-              className="relative pl-8 space-y-3 before:absolute before:left-2 before:top-3 before:bottom-3 before:w-[3px] before:bg-gray-200 max-h-[800px] overflow-y-auto pr-2 scroll-smooth-touch no-scrollbar"
+              className="relative pl-8 space-y-3 before:absolute before:left-2 before:top-3 before:bottom-3 before:w-[3px] before:bg-gray-200 max-h-[900px] overflow-y-auto pr-2 scroll-smooth-touch no-scrollbar"
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
             >

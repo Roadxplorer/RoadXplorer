@@ -760,6 +760,28 @@ export default function InteractieveKaart({
           </div>
         </div>
 
+        {/* AI POI Toggle Controls */}
+        <div className="bg-white/95 backdrop-blur-md p-2 rounded-2xl shadow-lg border border-gray-200 text-[11px] font-bold text-[#0B2735] flex flex-col gap-1.5 w-fit min-w-[140px]">
+          <div className="flex items-center gap-1.5 px-1 py-0.5 text-[#0B7A7B] font-extrabold">
+            <PremiumDashboardIcon icon={Sparkles} tone="gold" size="2xs" />
+            <span>AI Locaties</span>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="flex items-center gap-2 px-1 py-0.5 text-teal-700 font-medium cursor-pointer">
+              <input type="checkbox" checked={showFerry} onChange={(e) => setShowFerry(e.target.checked)} className="w-4 h-4 accent-teal-600" />
+              <PremiumDashboardIcon icon={Ship} tone="teal" size="2xs" /> <span>Ferries</span>
+            </label>
+            <label className="flex items-center gap-2 px-1 py-0.5 text-red-600 font-medium cursor-pointer">
+              <input type="checkbox" checked={showTankstation} onChange={(e) => setShowTankstation(e.target.checked)} className="w-4 h-4 accent-rose-600" />
+              <PremiumDashboardIcon icon={Fuel} tone="rose" size="2xs" /> <span>Tankstations</span>
+            </label>
+            <label className="flex items-center gap-2 px-1 py-0.5 text-purple-600 font-medium cursor-pointer">
+              <input type="checkbox" checked={showSupermarkt} onChange={(e) => setShowSupermarkt(e.target.checked)} className="w-4 h-4 accent-purple-600" />
+              <PremiumDashboardIcon icon={ShoppingCart} tone="ink" size="2xs" /> <span>Supermarkten</span>
+            </label>
+          </div>
+        </div>
+
         {/* Top Right: Zoom controls and Fullscreen */}
         <div className="absolute top-3 right-3 z-[400] flex flex-col items-center gap-2 pointer-events-auto">
           <div className="bg-white/95 backdrop-blur-md rounded-xl shadow-md border border-gray-200 flex flex-col overflow-hidden text-sm font-bold text-gray-700">
