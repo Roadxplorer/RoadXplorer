@@ -1310,13 +1310,13 @@ export default function ReisDashboard({
       </div>
 
       {/* 3. MAIN CONTENT: ITINERARY, MAP AND TRIP ASSISTANT */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(280px,1.1fr)_minmax(0,2.25fr)_minmax(260px,1fr)] gap-4 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(320px,1.2fr)_minmax(0,2.25fr)_minmax(280px,1fr)] gap-4 items-start">
         {/* LINKER KOLOM: DAGPLANNING TIMELINE - VERGROOT EN PROMINENTER */}
         <div className="space-y-4 order-1 lg:order-1">
           <div className="bg-white rounded-3xl border border-gray-200/90 shadow-sm p-5">
             <div className="flex flex-col gap-3 mb-4 pb-3 border-b border-gray-100 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h3 className="font-extrabold text-lg text-[#0B2735]">Dagplanning</h3>
+                <h3 className="font-extrabold text-xl text-[#0B2735]">Dagplanning</h3>
                 <p className="text-[11px] text-gray-400">{dagLijst.length} etappes</p>
               </div>
               <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
@@ -1337,10 +1337,9 @@ export default function ReisDashboard({
                 </button>
               </div>
             </div>
-
             {/* Timeline lijst - VERGROOT */}
             <div 
-              className="relative pl-8 space-y-3 before:absolute before:left-2 before:top-3 before:bottom-3 before:w-[3px] before:bg-gray-200 max-h-[650px] overflow-y-auto pr-2 scroll-smooth-touch no-scrollbar"
+              className="relative pl-8 space-y-3 before:absolute before:left-2 before:top-3 before:bottom-3 before:w-[3px] before:bg-gray-200 max-h-[800px] overflow-y-auto pr-2 scroll-smooth-touch no-scrollbar"
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
             >

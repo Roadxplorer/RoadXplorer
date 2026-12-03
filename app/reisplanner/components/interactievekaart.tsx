@@ -888,48 +888,48 @@ export default function InteractieveKaart({
         </div>
 
         {/* Legenda - Premium Look */ }
-        <aside className="bg-white/5 border border-white/10 rounded-2xl p-3 text-xs space-y-4 max-h-[460px] overflow-y-auto font-sans">
-          <section className="p-2 rounded-xl bg-white/5 border border-white/10">
-            <p className="font-extrabold text-[10px] text-gray-400 uppercase tracking-wider mb-2">Route</p>
-            <ul className="space-y-1">
-              <li className="flex items-center gap-2 font-bold">
-                <Flag className="w-3.5 h-3.5 text-[#0B7A7B]" /> {vertrek || 'Start'}
+        <aside className="bg-white/10 border border-white/15 rounded-2xl p-4 text-xs space-y-5 max-h-[460px] overflow-y-auto font-sans">
+          <section className="p-3 rounded-xl bg-white/10 border border-white/15">
+            <p className="font-extrabold text-[10px] text-gray-400 uppercase tracking-wider mb-3">Route</p>
+            <ul className="space-y-2">
+              <li className="flex items-center gap-2 font-bold text-[11px]">
+                <Flag className="w-4 h-4 text-[#0B7A7B]" /> {vertrek || 'Start'}
               </li>
               {dagStops.map((s) => (
                 <li key={s.key}>
                   <button
                     onClick={() => focusMarker(s.key, s.pos)}
-                    className="w-full text-left flex items-center gap-2 hover:bg-white/10 rounded-lg px-1 py-1"
+                    className="w-full text-left flex items-center gap-2 hover:bg-white/10 rounded-lg px-2 py-1.5"
                   >
-                    <span className="w-4 h-4 rounded-full bg-[#0B7A7B] text-[9px] font-extrabold flex items-center justify-center">
+                    <span className="w-5 h-5 rounded-full bg-[#0B7A7B] text-[10px] font-extrabold flex items-center justify-center">
                       {(s.dayIdx ?? 0) + 1}
                     </span>
-                    <span className="truncate">{s.label}</span>
+                    <span className="truncate text-[10px]">{s.label}</span>
                   </button>
                 </li>
               ))}
-              <li className="flex items-center gap-2 font-bold">
-                <MapPin className="w-3.5 h-3.5 text-[#0B7A7B]" /> {bestemming || 'Bestemming'}
+              <li className="flex items-center gap-2 font-bold text-[11px]">
+                <MapPin className="w-4 h-4 text-[#0B7A7B]" /> {bestemming || 'Bestemming'}
               </li>
             </ul>
           </section>
 
-          <section className="p-2 rounded-xl bg-white/5 border border-white/10">
-            <p className="font-extrabold text-[10px] text-gray-400 uppercase tracking-wider mb-2 flex items-center gap-1">
-              <Tent className="w-3 h-3" /> Geselecteerde campings ({campingStops.length})
+          <section className="p-3 rounded-xl bg-white/10 border border-white/15">
+            <p className="font-extrabold text-[10px] text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1">
+              <Tent className="w-3.5 h-3.5" /> Geselecteerde campings ({campingStops.length})
             </p>
-            {campingStops.length === 0 && <p className="text-gray-400">Nog geen campings geselecteerd.</p>}
-            <ul className="space-y-1">
+            {campingStops.length === 0 && <p className="text-gray-400 text-[10px]">Nog geen campings geselecteerd.</p>}
+            <ul className="space-y-1.5">
               {campingStops.map((s) => (
                 <li key={s.key}>
                   <button
                     onClick={() => focusMarker(s.key, s.pos)}
-                    className="w-full text-left flex items-start gap-2 hover:bg-white/10 rounded-lg px-1 py-1"
+                    className="w-full text-left flex items-start gap-2 hover:bg-white/10 rounded-lg px-2 py-1.5"
                   >
-                    <PremiumDashboardIcon icon={Tent} tone="emerald" size="2xs" />
+                    <PremiumDashboardIcon icon={Tent} tone="emerald" size="xs" />
                     <span className="min-w-0">
-                      <span className="block font-bold truncate">{s.label}</span>
-                      <span className="block text-[10px] text-gray-400">{dayLabels[s.dayIdx ?? 0]}</span>
+                      <span className="block font-bold truncate text-[10px]">{s.label}</span>
+                      <span className="block text-[9px] text-gray-400">{dayLabels[s.dayIdx ?? 0]}</span>
                     </span>
                   </button>
                 </li>
@@ -937,12 +937,12 @@ export default function InteractieveKaart({
             </ul>
           </section>
 
-          <section className="p-2 rounded-xl bg-white/5 border border-white/10">
-            <p className="font-extrabold text-[10px] text-gray-400 uppercase tracking-wider mb-2 flex items-center gap-1">
-              <Star className="w-3 h-3" /> Highlights in de regio ({highlights.length})
+          <section className="p-3 rounded-xl bg-white/10 border border-white/15">
+            <p className="font-extrabold text-[10px] text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1">
+              <Star className="w-3.5 h-3.5" /> Highlights in de regio ({highlights.length})
             </p>
-            {highlights.length === 0 && <p className="text-gray-400">Geen highlights beschikbaar.</p>}
-            <ul className="space-y-1">
+            {highlights.length === 0 && <p className="text-gray-400 text-[10px]">Geen highlights beschikbaar.</p>}
+            <ul className="space-y-1.5">
               {highlightsResolved.map((h) => {
                 const dayIdx = planned[h.key];
                 const isPlanned = dayIdx !== undefined;
@@ -951,18 +951,18 @@ export default function InteractieveKaart({
                     <button
                       onClick={() => focusMarker(`hl-${h.key}`, h.pos)}
                       disabled={!h.pos}
-                      className="w-full text-left flex items-start gap-2 hover:bg-white/10 rounded-lg px-1 py-1 disabled:opacity-50"
+                      className="w-full text-left flex items-start gap-2 hover:bg-white/10 rounded-lg px-2 py-1.5 disabled:opacity-50"
                     >
                       <span
-                        className={`mt-0.5 w-4 h-4 shrink-0 rounded-full flex items-center justify-center text-[9px] ${
+                        className={`mt-0.5 w-5 h-5 shrink-0 rounded-full flex items-center justify-center text-[10px] ${
                           isPlanned ? 'bg-emerald-600' : 'bg-[#D6A23A]'
                         }`}
                       >
                         {isPlanned ? '✓' : '★'}
                       </span>
                       <span className="min-w-0">
-                        <span className="block font-bold truncate">{h.naam}</span>
-                        <span className="block text-[10px] text-gray-400">
+                        <span className="block font-bold truncate text-[10px]">{h.naam}</span>
+                        <span className="block text-[9px] text-gray-400">
                           {isPlanned
                             ? `In planning · ${dayLabels[dayIdx] ?? ''}`
                             : h.pos
