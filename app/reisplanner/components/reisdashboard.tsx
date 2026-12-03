@@ -1315,23 +1315,7 @@ export default function ReisDashboard({
         </div>
       </div>
 
-      {/* Stat Cards */}
-      <div className="grid grid-cols-4 gap-3 mb-6">
-        {[
-          { icon: Calendar, val: profiel?.totaalNachten || '—', label: 'dagen', color: '#0B7A7B' },
-          { icon: Tent, val: (profiel?.dagPlanningsLijst || []).filter((d: any) => d?.acsiCamping?.naam).length || '—', label: 'campings', color: '#10B981' },
-          { icon: Route, val: kilometers || '—', label: 'km', color: '#D6A637' },
-          { icon: Star, val: (dagLijst?.filter((d: any) => d.extraHighlights?.length).length || 0) || '—', label: 'voertuigen', color: '#EC4899' },
-        ].map((s, idx) => (
-          <div key={s.label} className="bg-white rounded-2xl border border-gray-200/10 shadow-sm p-3 flex flex-col items-center gap-1">
-            <div className="w-8 h-8 rounded-lg bg-white/20 border border-white/20 flex items-center justify-center">
-              <s.icon className={`w-3.5 h-3.5 text-[#0B2735]`} />
-            </div>
-            <span className="text-white font-extrabold text-xs">{s.val}</span>
-            <span className="text-white/50 text-[9px] font-bold uppercase">{s.label}</span>
-          </div>
-        ))}
-      </div>
+
 
       {/* 3. MAIN CONTENT: ITINERARY, MAP AND TRIP ASSISTANT */}
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(320px,1.2fr)_minmax(0,2.1fr)_minmax(240px,1fr)] gap-4 items-start">
