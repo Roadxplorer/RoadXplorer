@@ -1310,14 +1310,14 @@ export default function ReisDashboard({
       </div>
 
       {/* 3. MAIN CONTENT: ITINERARY, MAP AND TRIP ASSISTANT */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(280px,1.1fr)_minmax(0,2.25fr)_minmax(260px,1fr)] gap-4 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(260px,1.1fr)_minmax(0,2.3fr)_minmax(240px,1fr)] gap-4 items-start">
         {/* LINKER KOLOM: DAGPLANNING TIMELINE - VERGROOT EN PROMINENTER */}
         <div className="space-y-4 order-1 lg:order-1">
           <div className="bg-white rounded-3xl border border-gray-200/90 shadow-sm p-5">
             <div className="flex flex-col gap-3 mb-4 pb-3 border-b border-gray-100 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h3 className="font-extrabold text-xl text-[#0B2735]">Dagplanning</h3>
-                <p className="text-[11px] text-gray-400">{dagLijst.length} etappes</p>
+                <h3 className="font-extrabold text-xs text-[#0B2735]">Dagplanning</h3>
+                <p className="text-[9px] text-gray-400">{dagLijst.length} etappes</p>
               </div>
               <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
                 <button
@@ -1338,7 +1338,8 @@ export default function ReisDashboard({
               </div>
             </div>
             {/* Timeline lijst - VERGROOT */}
-            <div className="relative pl-8 space-y-3 before:absolute before:left-2 before:top-3 before:bottom-3 before:w-[3px] before:bg-gray-200 max-h-[800px] overflow-y-auto pr-2 scroll-smooth-touch no-scrollbar"
+            <div
+              className="relative pl-8 space-y-3 before:absolute before:left-2 before:top-3 before:bottom-3 before:w-[3px] before:bg-gray-200 max-h-[700px] overflow-y-auto pr-2 scroll-smooth-touch no-scrollbar"
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
             >
@@ -1370,7 +1371,7 @@ export default function ReisDashboard({
                       <img
                         src={dag.foto || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=200&q=80'}
                         alt={dag.titel}
-                        className="w-12 h-11 sm:w-14 sm:h-14 rounded-xl object-cover shrink-0 border border-black/5"
+                        className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl object-cover shrink-0 border border-black/5"
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1 min-w-0 text-[11px] leading-tight">
@@ -1384,7 +1385,7 @@ export default function ReisDashboard({
                             </>
                           )}
                         </div>
-                        <p className="font-extrabold text-[14px] sm:text-base text-[#0B2735] line-clamp-2 leading-snug break-words">
+                        <p className="font-extrabold text-[12px] sm:text-[12px] text-[#0B2735] line-clamp-2 leading-snug break-words">
                           {dag.titel || `${dag.startpunt} → ${dag.eindpunt}`}
                         </p>
                         <div className="flex items-center gap-2 text-[11px] sm:text-[12px] text-gray-500 font-medium mt-1.5 flex-wrap">
