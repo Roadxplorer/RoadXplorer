@@ -520,16 +520,19 @@ export default function ChatWizard({
         : profiel.gezelschap
           ? (Number(profiel.aantalPersonen) || 2) + (Number(profiel.aantalKinderen) || 0)
           : null;
-    const hasTravelDates = Boolean(profiel.startDatum || profiel.eindDatum);
+    const hasTravelDates = Boolean(profiel.startDatum || profiel.eindDatum || profiel.datumsFlexibel);
     const nightsFromDates = profiel.startDatum && profiel.eindDatum
       ? Math.round(
           (Date.parse(`${profiel.eindDatum}T00:00:00Z`) - Date.parse(`${profiel.startDatum}T00:00:00Z`))
           / (1000 * 60 * 60 * 24)
         )
       : null;
-    const totalNights = hasTravelDates
-      ? (nightsFromDates && nightsFromDates > 0 ? nightsFromDates : null)
-      : (Number(profiel.totaalNachten) > 0 ? Number(profiel.totaalNachten) : null);
+    const estimatedNights = Number(profiel.totaalNachten);
+    const totalNights = profiel.datumsFlexibel
+      ? (estimatedNights > 0 ? estimatedNights : null)
+      : hasTravelDates
+        ? (nightsFromDates && nightsFromDates > 0 ? nightsFromDates : null)
+        : (estimatedNights > 0 ? estimatedNights : null);
     const readCoordinates = (item?: RouteCoordinateSource | null): [number, number] | null => {
       const coords = item?.coords;
       const latValue = item?.lat ?? item?.latitude ?? (Array.isArray(coords) ? coords[1] : coords?.lat);
@@ -615,6 +618,7 @@ export default function ChatWizard({
         budgetLevel: profiel.budgetNiveau || null,
         startDate: profiel.startDatum || null,
         endDate: profiel.eindDatum || null,
+        datesFlexible: Boolean(profiel.datumsFlexibel),
         vehicleLabel: profiel.gekozenHuurVoertuig?.title || vehicleLabels[profiel.voertuigType] || null,
         comfortLevel: profiel.verwachtLuxeNiveau || null,
         vehiclePreferences: profiel.voertuigEigenVoorkeuren?.trim() || null,
@@ -833,13 +837,13 @@ export default function ChatWizard({
     // Contextual ReX response based on group type
     let rexReactie = '';
     if (gezelschap === 'Gezin' && profiel.aantalKinderen > 0) {
-      rexReactie = `Perfect! Een gezin met ${profiel.aantalKinderen} kind${profiel.aantalKinderen > 1 ? 'eren' : ''} — ik selecteer (bij voorkeur) kindvriendelijke campings met zwemplassen, korte etappes en genoeg avontuur voor iedereen. Wanneer willen jullie vertrekken?`;
+      rexReactie = `Perfect! Een gezin met ${profiel.aantalKinderen} kind${profiel.aantalKinderen > 1 ? 'eren' : ''} — ik selecteer (bij voorkeur) kindvriendelijke campings met zwemplassen, korte etappes en genoeg avontuur voor iedereen. Kies jullie reisdata of geef aan dat die flexibel zijn.`;
     } else if (gezelschap === 'Solo') {
-      rexReactie = `Lekker! Solo op pad — dan heb je alle vrijheid. Ik zoek de meest avontuurlijke routes en solo-vriendelijke campings voor je uit. Wanneer ga je?`;
+      rexReactie = `Lekker! Solo op pad — dan heb je alle vrijheid. Ik zoek de meest avontuurlijke routes en solo-vriendelijke campings voor je uit. Kies je reisdata of geef aan dat die flexibel zijn.`;
     } else if (gezelschap === 'Persoonlijk' && profiel.voorWie) {
-      rexReactie = `Wat een mooi gebaar — een roadtrip voor ${profiel.voorWie}! Ik maak er iets speciaals van. Wanneer moet de reis plaatsvinden?`;
+      rexReactie = `Wat een mooi gebaar — een roadtrip voor ${profiel.voorWie}! Ik maak er iets speciaals van. Kies de reisdata of geef aan dat die flexibel zijn.`;
     } else {
-      rexReactie = `Mooi! ${totaalPers} personen aan boord${profiel.huisdierenMee ? ' — inclusief huisdier(en) 🐾, ik zoek alleen huisdiervriendelijke overnachtingslocaties en activiteiten' : ''}. Welke data hebben jullie in gedachten?`;
+      rexReactie = `Mooi! ${totaalPers} personen aan boord${profiel.huisdierenMee ? ' — inclusief huisdier(en) 🐾, ik zoek alleen huisdiervriendelijke overnachtingslocaties en activiteiten' : ''}. Welke periode hebben jullie in gedachten? Precieze data nog niet bekend? Je kunt ook flexibele data kiezen.`;
     }
     
     reageerLokaal(
@@ -850,6 +854,19 @@ export default function ChatWizard({
   };
 
   const handleBevestigDatums = () => {
+    if (profiel.datumsFlexibel) {
+      const nachten = Number(profiel.totaalNachten) || 0;
+      if (nachten < 1) {
+        showToast('Vul een geschatte reisduur van minimaal 1 nacht in.');
+        return;
+      }
+      reageerLokaal(
+        `Flexibele data (circa ${nachten} nachten)`,
+        `Geen probleem, de exacte data kunnen later. Ik houd voorlopig rekening met ongeveer ${nachten} nachten en plan daarop de route.`,
+        'reisstijl'
+      );
+      return;
+    }
     if (!profiel.startDatum || !profiel.eindDatum) {
       showToast('Selecteer eerst een begin- en einddatum voor je reis.');
       return;
@@ -865,13 +882,13 @@ export default function ChatWizard({
     const nachten = profiel.totaalNachten || 0;
     let rexReactie = '';
     if (nachten >= 21) {
-      rexReactie = `${nachten} nachten — dat is genoeg voor een lange reis. Eerst kies je hoe je reist: zelf rijden vanaf huis of vliegen en ter plaatse reizen?`;
+      rexReactie = `${nachten} nachten — dat is genoeg voor een lange reis. Kies eerst hoe jullie reizen: zelf rijden of vliegen en ter plaatse reizen.`;
     } else if (nachten >= 14) {
-      rexReactie = `${nachten} nachten — de perfecte lengte voor een diepgaande reis. Je kunt comfortabel 2-3 regio's ontdekken. Eerst kies je hoe je reist: zelf rijden vanaf huis of vliegen en ter plaatse reizen?`;
+      rexReactie = `${nachten} nachten — de perfecte lengte voor een diepgaande reis. Jullie kunnen comfortabel 2-3 regio's ontdekken. Kies eerst hoe jullie reizen: zelf rijden of vliegen en ter plaatse reizen.`;
     } else if (nachten >= 7) {
-      rexReactie = `${nachten} nachten — compact maar volwaardig. Ik plan een focus-route met de allerbeste highlights in één regio. Eerst kies je hoe je reist: zelf rijden vanaf huis of vliegen en ter plaatse reizen?`;
+      rexReactie = `${nachten} nachten — compact maar volwaardig. Ik plan een focusroute met de beste highlights in één regio. Kies eerst hoe jullie reizen: zelf rijden of vliegen en ter plaatse reizen.`;
     } else {
-      rexReactie = `${nachten} nachten — een heerlijk kort uitje! Ik houd de etappes kort en de highlights dichtbij. Eerst kies je hoe je reist: zelf rijden vanaf huis of vliegen en ter plaatse reizen?`;
+      rexReactie = `${nachten} nachten — een heerlijk kort uitje! Ik houd de etappes kort en de highlights dichtbij. Kies eerst hoe jullie reizen: zelf rijden of vliegen en ter plaatse reizen.`;
     }
     reageerLokaal(
       `Van ${profiel.startDatum} t/m ${profiel.eindDatum} (${nachten} nachten)`, 
@@ -892,7 +909,7 @@ export default function ChatWizard({
     const isFly = reisStijl === 'fly_drive';
     const reisStijlLabel = isFly ? '✈️ Fly & Drive — vliegen en huur ter plekke' : '🚐 Rijvakantie — zelf rijden vanaf huis';
     const rexReactie = isFly
-      ? 'Fly & Drive gekozen! Jullie vliegen naar de bestemming en huuren daar een voertuig ter plekke. Geen lange heenreis met het voertuig — de rondreis start op locatie.'
+      ? 'Vliegen & rijden gekozen! Jullie vliegen naar de bestemming en huren daar een voertuig. De rondreis start op locatie.'
       : `Rijvakantie gekozen! Jullie rijden zelf vanaf ${profiel.vertrekLocatie || 'huis'} naar de bestemming met het voertuig.`;
 
     reageerLokaal(reisStijlLabel, rexReactie, 'tempo_budget');
@@ -1128,13 +1145,13 @@ export default function ChatWizard({
 
     if (isFlyDriveHuur) {
       if (optie === 'huur_camper') {
-        rexReactie = `Goed gekozen! Jullie huuren een camper ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis. Ik stel nu een route op die past bij ${aantal} personen en een gehuurde camper:`;
+        rexReactie = `Goed gekozen! Jullie huren een camper ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis. Ik stel nu een route op die past bij ${aantal} personen en een gehuurde camper:`;
       } else if (optie === 'huur_caravan') {
-        rexReactie = `Goed gekozen! Jullie huuren een caravan ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis. Ik stel nu een route op die past bij ${aantal} personen en een gehuurde caravan:`;
+        rexReactie = `Goed gekozen! Jullie huren een caravan ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis. Ik stel nu een route op die past bij ${aantal} personen en een gehuurde caravan:`;
       } else if (optie === 'huur_auto') {
-        rexReactie = `Goed gekozen! Jullie huuren een auto ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis. Ik stel nu een route op die past bij ${aantal} personen en een gehuurde auto:`;
+        rexReactie = `Goed gekozen! Jullie huren een auto ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis. Ik stel nu een route op die past bij ${aantal} personen en een gehuurde auto:`;
       } else {
-        rexReactie = `Goed gekozen! Jullie huuren een voertuig ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis. Ik stel nu een route op die past bij ${aantal} personen:`;
+        rexReactie = `Goed gekozen! Jullie huren een voertuig ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis. Ik stel nu een route op die past bij ${aantal} personen:`;
       }
     } else if (optie === 'huur_camper') {
       rexReactie = `Goed gekozen! Ik koppel een huurcamper aan jullie profiel — volledig uitgerust en direct rijgereed. De AI-matchscore baseert zich op jullie reisinput: ${profiel.sfeer?.join(', ') || 'natuur & vrijheid'}, ${aantal} personen, route naar ${bestemming}. Ik bereken welk model optimaal past bij jullie reisdoel:`;
@@ -1145,9 +1162,9 @@ export default function ChatWizard({
     } else if (optie === 'eigen_caravan') {
       rexReactie = `Eigen caravan, dat geeft veel vrijheid! Vul de specificaties in zodat ik rekening houd met de juiste routes en campings:`;
     } else if (optie === 'huur_auto') {
-      rexReactie = `Auto huren ter plekke! Jullie vliegen naar ${bestemming} en huuren daar een auto. Ik bereken de route op basis van een auto:`;
+      rexReactie = `Auto huren ter plekke! Jullie vliegen naar ${bestemming} en huren daar een auto. Ik bereken de route op basis van een auto:`;
     } else {
-      rexReactie = `Fly & Drive gekozen! Jullie vliegen naar ${bestemming} en huuren daar een voertuig ter plekke. Geen lange heenreis — de rondreis start op locatie. Ik stel nu een route op die past bij ${aantal} personen:`;
+      rexReactie = `Fly & Drive gekozen! Jullie vliegen naar ${bestemming} en huren daar een voertuig. Geen lange heenreis — de rondreis start op locatie. Ik stel nu een route op die past bij ${aantal} personen:`;
     }
     
     if (isFlyDriveHuur) {
@@ -1167,7 +1184,7 @@ export default function ChatWizard({
     if (voertuig) {
       rexReactie = `Uitstekende keuze${naam}! De ${voertuig.title} heeft een ${voertuig.matchPct}% match met jullie reisprofiel. Nu heb ik alle informatie om 4 unieke route-stijlen voor ${bestemming} samen te stellen. Kies de stijl die het beste bij jullie past:`;
     } else if (huurTerPlekke) {
-      rexReactie = `Goed gekozen${naam}! Jullie huuren een ${huurTerPlekke} ter plekke bij ${bestemming}. Ik heb deze informatie opgeslagen en stel nu 4 unieke route-stijlen voor jullie samen. Kies de stijl die het beste bij jullie past:`;
+      rexReactie = `Goed gekozen${naam}! Jullie huren een ${huurTerPlekke} ter plekke bij ${bestemming}. Ik heb deze informatie opgeslagen en stel nu 4 unieke route-stijlen voor jullie samen. Kies de stijl die het beste bij jullie past:`;
     } else {
       rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen. Op basis hiervan filter ik routes die passen voor jullie afmetingen. Welke route-stijl spreekt jullie aan?`;
     }
@@ -1242,7 +1259,7 @@ export default function ChatWizard({
     : Math.round(
       [
         profiel.gezelschap ? 1 : 0,
-        profiel.startDatum && profiel.eindDatum ? 1 : 0,
+        (profiel.datumsFlexibel ? Number(profiel.totaalNachten) > 0 : Boolean(profiel.startDatum && profiel.eindDatum)) ? 1 : 0,
         (profiel.multiCountryLijst?.length || 0) > 0 || profiel.bestemming ? 1 : 0,
         profiel.voertuigType ? 1 : 0,
         profiel.maxRijUrenHeenreis && profiel.budgetNiveau ? 1 : 0,
@@ -1251,12 +1268,38 @@ export default function ChatWizard({
       ].reduce((a, b) => a + b, 0) / 7 * 100
     );
 
+  const aantalReizigers = profiel.gezelschap === 'Solo'
+    ? 1
+    : profiel.gezelschap === 'Stel'
+      ? 2
+      : (Number(profiel.aantalPersonen) || 2) + (Number(profiel.aantalKinderen) || 0);
+  const reisperiodeSamenvatting = profiel.datumsFlexibel
+    ? Number(profiel.totaalNachten) > 0
+      ? `Flexibele data · circa ${profiel.totaalNachten} nachten`
+      : 'Flexibele data · reisduur nog kiezen'
+    : profiel.startDatum && profiel.eindDatum
+      ? `${profiel.startDatum} t/m ${profiel.eindDatum} · ${profiel.totaalNachten || 0} nachten`
+      : 'Nog niet gekozen';
+  const startEindpuntSamenvatting = reisStijl === 'fly_drive'
+    ? `${profiel.vertrekLocatie || 'Startpunt nog te kiezen'} → ${profiel.locatiesZelfde ? (profiel.vertrekLocatie || 'zelfde plek') : (profiel.aankomstLocatie || 'Eindpunt nog te kiezen')}`
+    : `${profiel.vertrekLocatie || (displayVertrek !== 'Nog te kiezen' ? displayVertrek : 'Vertrekpunt nog te kiezen')} → ${displayBestemming || profiel.bestemming || 'Bestemming nog te kiezen'}`;
+  const eindcontroleItems = [
+    { label: 'Gezelschap', value: profiel.gezelschap ? `${profiel.gezelschap} · ${aantalReizigers} reiziger${aantalReizigers === 1 ? '' : 's'}${profiel.huisdierenMee ? ' · huisdier mee' : ''}` : 'Nog niet gekozen', step: 'gezelschap' },
+    { label: 'Reisperiode', value: reisperiodeSamenvatting, step: 'datums' },
+    { label: 'Start- en eindpunt', value: startEindpuntSamenvatting, step: 'bestemming_sfeer' },
+    { label: 'Bestemming', value: displayBestemming || profiel.bestemming || profiel.multiCountryLijst?.join(', ') || 'Nog niet gekozen', step: 'bestemming_sfeer' },
+    { label: 'Reiswijze', value: reisStijl === 'fly_drive' ? 'Vliegen & rijden ter plaatse' : reisStijl === 'rijvakantie' ? 'Zelf rijden' : 'Nog niet gekozen', step: 'reisstijl' },
+    { label: 'Sfeer, tempo & budget', value: `${Array.isArray(profiel.sfeer) && profiel.sfeer.length ? profiel.sfeer.join(', ') : 'Sfeer nog te kiezen'} · ${profiel.reisritme || 'Tempo nog te kiezen'} · ${profiel.budgetNiveau || 'Budget nog te kiezen'}`, step: 'tempo_budget' },
+    { label: 'Voertuig', value: profiel.gekozenHuurVoertuig?.title || profiel.voertuigType || 'Nog niet gekozen', step: 'voertuig_details' },
+    { label: 'Route-stijl', value: profiel.gekozenRouteOptie || 'Nog niet gekozen', step: 'route_voorstellen' },
+  ];
+
   // Stepper stappen indicator
   const STAPPEN_LIJST = [
     { id: 'gezelschap', nr: 1, label: 'Gezelschap' },
     { id: 'datums', nr: 2, label: 'Datums' },
     { id: 'reisstijl', nr: 3, label: 'Reisstijl' },
-    { id: 'tempo_budget', nr: 4, label: 'Stijl & Budget' },
+    { id: 'tempo_budget', nr: 4, label: 'Sfeer & budget' },
     { id: 'bestemming_sfeer', nr: 5, label: 'Bestemming' },
     { id: 'voertuig_keuze', nr: 6, label: 'Vervoer' },
     { id: 'voertuig_details', nr: 7, label: 'AI Match' },
@@ -1274,6 +1317,11 @@ export default function ChatWizard({
       return `${profiel.aantalPersonen || 2} personen — ik houd rekening met capaciteit, slaapcomfort en gezelligheid.`;
     }
     if (stap === 'datums') {
+      if (profiel.datumsFlexibel) {
+        return Number(profiel.totaalNachten) > 0
+          ? `De precieze data zijn flexibel; ik houd rekening met ongeveer ${profiel.totaalNachten} nachten.`
+          : 'Kies ongeveer hoeveel nachten jullie weg willen; exacte reisdata kunnen later.';
+      }
       if (!profiel.startDatum || !profiel.eindDatum) return 'Zodra ik de data weet, bereken ik hoeveel etappes en highlights er passen.';
       const nachten = profiel.totaalNachten || 0;
       if (nachten >= 14) return `${nachten} nachten — perfect voor een echte rondreis. Ik kan meerdere regio’s of zelfs meerdere landen combineren in één logische route.`;
@@ -1408,14 +1456,14 @@ export default function ChatWizard({
             <div key={stap} className="p-6 space-y-5 animate-unfold">
             
             {/* Terug naar overzicht knop (wordt getoond bij wijzigen vanuit dossier) */}
-            {returnToStap === 'overzicht_afronding' && (
+            {(returnToStap === 'overzicht_afronding' || returnToStap === 'genereren_klaar') && (
               <div className="mb-3">
                 <button 
-                  onClick={() => setStap('overzicht_afronding')}
+                  onClick={() => setStap(returnToStap)}
                   className="flex items-center gap-1.5 text-[11px] font-bold text-[#0B7A7B] hover:text-[#0B4455] hover:underline cursor-pointer"
                 >
                   <span className="w-3 h-3">←</span>
-                  Terug naar overzicht
+                  {returnToStap === 'genereren_klaar' ? 'Terug naar eindcontrole' : 'Terug naar overzicht'}
                 </button>
               </div>
             )}
@@ -1521,7 +1569,56 @@ export default function ChatWizard({
                     <Calendar className="w-4 h-4 text-[#0B7A7B]" />
                     <label className="block text-[10px] font-bold text-gray-500 uppercase mb-0 shrink-0">Reisdatum</label>
                   </div>
-                  <div className="bg-white rounded-2xl border border-gray-200 p-3 shadow-sm overflow-x-auto">
+                  <label className="mb-3 flex items-start gap-3 rounded-xl border border-gray-200 bg-white p-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(profiel.datumsFlexibel)}
+                      onChange={(e) => {
+                        const flexibel = e.currentTarget.checked;
+                        setProfiel((p: Record<string, unknown>) => ({
+                          ...p,
+                          datumsFlexibel: flexibel,
+                          startDatum: flexibel ? '' : p.startDatum,
+                          eindDatum: flexibel ? '' : p.eindDatum,
+                          totaalNachten: flexibel ? p.totaalNachten : 0,
+                        }));
+                      }}
+                      className="mt-0.5 h-4 w-4 accent-[#0B7A7B]"
+                    />
+                    <span>
+                      <span className="block text-xs font-bold text-[#0B2735]">Mijn reisdata zijn flexibel</span>
+                      <span className="mt-0.5 block text-[11px] text-gray-500">Kies dan alleen een geschatte reisduur.</span>
+                    </span>
+                  </label>
+
+                  {profiel.datumsFlexibel ? (
+                    <div className="rounded-2xl border border-gray-200 bg-white p-4">
+                      <label htmlFor="geschatte-reisduur" className="mb-2 block text-xs font-bold text-[#0B2735]">
+                        Hoeveel nachten willen jullie ongeveer reizen?
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          id="geschatte-reisduur"
+                          type="number"
+                          min={1}
+                          max={60}
+                          step={1}
+                          value={profiel.totaalNachten || ''}
+                          onChange={(e) => {
+                            const nachten = Number(e.currentTarget.value) || 0;
+                            setProfiel((p: Record<string, unknown>) => ({
+                              ...p,
+                              totaalNachten: Math.min(60, Math.max(0, Math.floor(nachten))),
+                            }));
+                          }}
+                          className="w-24 rounded-xl border border-gray-200 px-3 py-2 text-sm font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B]"
+                        />
+                        <span className="text-xs font-medium text-gray-600">nachten (1–60)</span>
+                      </div>
+                      <p className="mt-2 text-[11px] text-gray-500">De route wordt alvast op deze geschatte duur afgestemd; exacte data kun je later toevoegen.</p>
+                    </div>
+                  ) : (
+                    <div className="bg-white rounded-2xl border border-gray-200 p-3 shadow-sm overflow-x-auto">
                     <DayPicker
                       mode="range"
                       numberOfMonths={1}
@@ -1537,8 +1634,10 @@ export default function ChatWizard({
                       onSelect={(range) => {
                         setProfiel((p: any) => ({
                           ...p,
+                          datumsFlexibel: false,
                           startDatum: range?.from ? format(range.from, 'yyyy-MM-dd') : '',
                           eindDatum: range?.to ? format(range.to, 'yyyy-MM-dd') : '',
+                          totaalNachten: range?.from && range?.to ? p.totaalNachten : 0,
                         }));
                       }}
                       disabled={{ before: new Date() }}
@@ -1568,6 +1667,7 @@ export default function ChatWizard({
                       }}
                     />
                   </div>
+                  )}
                 </div>
 
                 {/* Live calculation preview */}
@@ -1575,8 +1675,8 @@ export default function ChatWizard({
                   <div className="bg-[#EEF9F9] border border-teal-200 rounded-2xl px-4 py-3 flex items-center gap-3">
                     <Sparkles className="w-4 h-4 text-[#0B7A7B] shrink-0" />
                     <div>
-                      <p className="text-xs font-extrabold text-[#0B2735]">{profiel.totaalNachten} nachten — {profiel.totaalNachten >= 14 ? 'een volwaardige rondreis!' : profiel.totaalNachten >= 7 ? 'een mooie vakantielengte.' : 'compact en krachtig.'}</p>
-                      <p className="text-[11px] text-[#0B7A7B] font-medium">ReX plant ca. {Math.max(Math.round(profiel.totaalNachten * 0.75), 3)} etappes voor dit schema.</p>
+                      <p className="text-xs font-extrabold text-[#0B2735]">{profiel.datumsFlexibel ? 'Circa ' : ''}{profiel.totaalNachten} nachten — {profiel.totaalNachten >= 14 ? 'een volwaardige rondreis!' : profiel.totaalNachten >= 7 ? 'een mooie vakantielengte.' : 'compact en krachtig.'}</p>
+                      <p className="text-[11px] text-[#0B7A7B] font-medium">ReX plant ca. {Math.max(Math.round(profiel.totaalNachten * 0.75), 3)} etappes voor deze reisduur.</p>
                     </div>
                   </div>
                 )}
@@ -1585,7 +1685,7 @@ export default function ChatWizard({
                   onClick={handleBevestigDatums} 
                   className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer"
                 >
-                  Bevestig datums &rarr;
+                  Bevestig reisperiode &rarr;
                 </button>
               </div>
             )}
@@ -1601,7 +1701,7 @@ export default function ChatWizard({
                 </div>
 
                 <p className="text-sm text-[#0B2735] leading-relaxed">
-                  Voordat we de bestemming bepalen: rijden jullie <strong>zelf vanaf huis</strong> met het voertuig naar de bestemming, of <strong>vliegen jullie</strong> en huur je ter plekke een voertuig?
+                  Voordat we de bestemming bepalen: rijden jullie met een voertuig naar de bestemming, of vliegen jullie en reizen jullie daar verder met een huurvoertuig?
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1617,8 +1717,8 @@ export default function ChatWizard({
                     <div className="flex items-center gap-3">
                       <Truck className="text-2xl text-[#0B7A7B]" />
                       <div>
-                        <p className="font-extrabold text-sm">Zelf rijden vanaf huis</p>
-                        <p className="text-[11px] text-gray-500">Jullie rijden met het voertuig vanaf vertrekpunt naar de bestemming.</p>
+                        <p className="font-extrabold text-sm">Zelf rijden naar de bestemming</p>
+                        <p className="text-[11px] text-gray-500">Met een eigen of gehuurd voertuig op weg naar de bestemming.</p>
                       </div>
                     </div>
                     {reisStijl === 'rijvakantie' && <Check className="w-4 h-4 text-[#D6A23A] ml-auto" />}
@@ -1636,21 +1736,13 @@ export default function ChatWizard({
                     <div className="flex items-center gap-3">
                       <span className="text-2xl">✈️</span>
                       <div>
-                        <p className="font-extrabold text-sm">Vliegen en ter plaatse reizen</p>
-                        <p className="text-[11px] text-gray-500">Jullie vliegen naar de bestemming en huuren daar een voertuig ter plekke.</p>
+                        <p className="font-extrabold text-sm">Vliegen &amp; rijden ter plaatse</p>
+                        <p className="text-[11px] text-gray-500">Jullie vliegen naar de bestemming en huren daar zelf een voertuig.</p>
                       </div>
                     </div>
                     {reisStijl === 'fly_drive' && <Check className="w-4 h-4 text-[#D6A23A] ml-auto" />}
                   </button>
                 </div>
-
-                {reisStijl === 'fly_drive' && (
-                  <div className="bg-amber-50 rounded-2xl p-4 border border-amber-100">
-                    <p className="text-xs font-bold text-amber-900">
-                      ✓ Geen huur van onze eigen listing — jullie huuren een voertuig ter plekke bij de bestemming.
-                    </p>
-                  </div>
-                )}
 
                 <button 
                   onClick={handleBevestigReisstijl}
@@ -1886,7 +1978,7 @@ export default function ChatWizard({
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
-                    <Gauge className="w-5 h-5 text-[#0B7A7B]" /> 4. Sfeervoorkeur &amp; Reistempo
+                    <Gauge className="w-5 h-5 text-[#0B7A7B]" /> 4. Sfeer, tempo &amp; budget
                   </h3>
                   <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 4 van 9</span>
                 </div>
@@ -1919,10 +2011,24 @@ export default function ChatWizard({
                     })}
                   </div>
                 </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="reisritme" className="text-xs font-bold text-gray-700 block">Welk reistempo past bij jullie?</label>
+                  <select id="reisritme" value={profiel.reisritme || ''} onChange={(e) => setProfiel((p: Record<string, unknown>) => ({ ...p, reisritme: e.target.value }))} className="chatwizard-select w-full bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-xs font-bold text-[#0B2735]">
+                    <option value="">Kies een reistempo...</option>
+                    <option>Rustig (veel rustdagen, 2 nachten per plek)</option>
+                    <option>Evenwichtig tempo</option>
+                    <option>Actief (meer highlights per dag, minder rustdagen)</option>
+                  </select>
+                </div>
                 
                 {/* Sliders voor rijtijden */}
                 {reisStijl !== 'fly_drive' && (
-                  <div className="space-y-3 bg-[#F4F6F7] p-4 rounded-2xl border border-gray-200">
+                  <details className="rounded-2xl border border-gray-200 bg-[#F8FAFB]">
+                    <summary className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3 text-xs font-bold text-[#0B2735]">
+                      Rijafstanden instellen <span className="text-[10px] font-semibold text-gray-500">Optioneel · openklappen</span>
+                    </summary>
+                    <div className="space-y-3 rounded-b-2xl border-t border-gray-200 bg-[#F4F6F7] p-4">
                     <div className="space-y-1">
                       <label className="flex items-center gap-2 text-xs font-bold text-gray-700 block"><Car className="w-4 h-4" /> Max rij-uren per dag <strong>naar de bestemming toe</strong> (heenreis)</label>
                       <input 
@@ -1949,12 +2055,13 @@ export default function ChatWizard({
                       <p className="text-xs font-extrabold text-[#0B7A7B]">Max {profiel.maxRijUrenOpBestemming || 2} uur per dag op locatie</p>
                     </div>
                   </div>
+                  </details>
                 )}
 
                 {/* Budget */}
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-gray-600 block">Kies jullie dagbudget (campings &amp; uitgaven)</label>
-                  <div className="grid grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                     {[
                       { niveau: 'Budget', prijs: '€45 - €75 p.d.', desc: 'Eenvoudige campings' },
                       { niveau: 'Comfort', prijs: '€90 - €150 p.d.', desc: 'Goede campings' },
@@ -1975,18 +2082,12 @@ export default function ChatWizard({
 </div>
 
 {/* Extra voorkeuren voor rijkere AI-output */}
-                <div className="space-y-3 bg-[#F8FAFB] p-4 rounded-2xl border border-gray-200">
-                  <p className="text-xs font-extrabold text-[#0B2735]">Deze voorkeuren maken jullie route persoonlijker</p>
+                <details className="rounded-2xl border border-gray-200 bg-[#F8FAFB]">
+                  <summary className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3 text-xs font-bold text-[#0B2735]">
+                    Meer route- en campingvoorkeuren <span className="text-[10px] font-semibold text-gray-500">Optioneel · openklappen</span>
+                  </summary>
+                  <div className="space-y-3 border-t border-gray-200 p-4">
                   <div className="space-y-3">
-                    <div>
-                      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Reisritme</label>
-                      <select value={profiel.reisritme} onChange={(e) => setProfiel((p: any) => ({ ...p, reisritme: e.target.value }))} className="chatwizard-select w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]" style={{ fontSize: '12px' }}>
-                        <option value="">Selecteer reisritme...</option>
-                        <option>Rustig (veel rustdagen, 2 nachten per plek)</option>
-                        <option>Evenwichtig tempo</option>
-                        <option>Actief (Ik plan meer highlights per dag in en beperk langere rustdagen.)</option>
-                      </select>
-                    </div>
                     {/* Camping overnachtingen ja/nee */}
                     {reisStijl !== 'fly_drive' && (
                       <div>
@@ -2061,6 +2162,7 @@ export default function ChatWizard({
                     <p className="text-[10px] text-gray-500 mt-1">Hoe concreter je wensen, hoe meer passende highlights en bezienswaardigheden per dag ReX kan inplannen.</p>
                   </div>
                 </div>
+                </details>
 
                 <button
                   onClick={handleBevestigTempoBudget}
@@ -2342,12 +2444,28 @@ export default function ChatWizard({
                 <h3 className="font-extrabold text-base text-[#0B2735] flex items-center gap-2">
                   <Sparkles className="w-5 h-5 text-[#0B7A7B]" /> Klaar om jullie unieke reisplanning te genereren
                 </h3>
-                <div className="bg-[#EEF5F7] p-3.5 rounded-2xl border border-[#D5E6EB] text-xs text-[#0B2735] space-y-1">
-                  <p>✓ <strong>Bestemming:</strong> {displayBestemming || profiel.bestemming}</p>
-                  <p>✓ <strong>Route-stijl:</strong> {profiel.gekozenRouteOptie}</p>
-                  <p>✓ <strong>Voertuig:</strong> {profiel.gekozenHuurVoertuig?.title || profiel.voertuigType || 'Camper'}</p>
-                  <p className="text-[#0B7A7B] font-bold pt-1">ReX berekent realtime de etappes, wandelroutes, ACSI-campings en regionale highlights!</p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {eindcontroleItems.map((item) => (
+                    <div key={item.label} className="rounded-xl border border-[#D5E6EB] bg-[#F8FAFB] p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-[10px] font-bold uppercase text-gray-500">{item.label}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReturnToStap('genereren_klaar');
+                            setStap(item.step);
+                          }}
+                          className="shrink-0 text-[10px] font-bold text-[#0B7A7B] hover:underline"
+                          aria-label={`${item.label} wijzigen`}
+                        >
+                          Wijzig
+                        </button>
+                      </div>
+                      <p className="mt-1 text-xs font-extrabold text-[#0B2735]">{item.value}</p>
+                    </div>
+                  ))}
                 </div>
+                <p className="text-xs font-bold text-[#0B7A7B]">ReX berekent realtime de etappes, wandelroutes, ACSI-campings en regionale highlights.</p>
 
                 <button
                   onClick={handleStartGeneratie}
@@ -2568,7 +2686,11 @@ export default function ChatWizard({
                 <div>
                   <span className="text-[9px] font-bold text-gray-400 uppercase block">Reisperiode</span>
                   <span key={profiel.startDatum || 'leeg'} className="font-extrabold text-[#0B2735] text-xs font-sans animate-dossier-in">
-                    {profiel.totaalNachten > 0 ? `${profiel.startDatum} t/m ${profiel.eindDatum} (${profiel.totaalNachten} nachten)` : 'Nog niet geselecteerd'}
+                    {profiel.datumsFlexibel
+                      ? `Flexibele data${profiel.totaalNachten > 0 ? ` · circa ${profiel.totaalNachten} nachten` : ' · reisduur nog kiezen'}`
+                      : profiel.totaalNachten > 0
+                        ? `${profiel.startDatum} t/m ${profiel.eindDatum} (${profiel.totaalNachten} nachten)`
+                        : 'Nog niet geselecteerd'}
                   </span>
                 </div>
               </div>

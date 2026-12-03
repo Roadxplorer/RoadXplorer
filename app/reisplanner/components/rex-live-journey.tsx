@@ -24,6 +24,7 @@ export interface JourneyData {
     totalNights: number | null;
     travelPace: string | null;
     budgetLevel: string | null;
+    datesFlexible: boolean;
     startDate: string | null;
     endDate: string | null;
     vehicleLabel: string | null;
@@ -159,7 +160,9 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
     : 'Kies je budget';
   const startDate = formatTripDate(journey?.trip.startDate || null);
   const endDate = formatTripDate(journey?.trip.endDate || null);
-  const dateRange = startDate && endDate
+  const dateRange = journey?.trip.datesFlexible
+    ? `Flexibele data${totalNights !== null ? ` · circa ${totalNights} nachten` : ''}`
+    : startDate && endDate
     ? `${startDate} – ${endDate}`
     : startDate
       ? `Vertrek ${startDate}`

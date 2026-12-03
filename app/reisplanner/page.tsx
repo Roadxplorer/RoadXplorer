@@ -41,6 +41,7 @@ interface ReisProfiel {
   huisdierenMee: boolean;
   startDatum: string;
   eindDatum: string;
+  datumsFlexibel: boolean;
   totaalNachten: number;
   bestemming: string;
   vertrekLocatie: string;
@@ -125,6 +126,7 @@ export default function ReisplannerPage() {
     huisdierenMee: false,
     startDatum: '',
     eindDatum: '',
+    datumsFlexibel: false,
     totaalNachten: 0,
     bestemming: '',
     vertrekLocatie: '',
@@ -294,7 +296,7 @@ export default function ReisplannerPage() {
   }, [profiel, ingelogdeUser]);
 
   useEffect(() => {
-    if (profiel.startDatum && profiel.eindDatum) {
+    if (!profiel.datumsFlexibel && profiel.startDatum && profiel.eindDatum) {
       const start = new Date(profiel.startDatum);
       const eind = new Date(profiel.eindDatum);
       const diffDagen = Math.round((eind.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
@@ -304,7 +306,7 @@ export default function ReisplannerPage() {
         setProfiel((prev) => ({ ...prev, totaalNachten: 0 }));
       }
     }
-  }, [profiel.startDatum, profiel.eindDatum]);
+  }, [profiel.startDatum, profiel.eindDatum, profiel.datumsFlexibel]);
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
