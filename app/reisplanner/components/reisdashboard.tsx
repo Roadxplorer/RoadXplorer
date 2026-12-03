@@ -1221,46 +1221,6 @@ export default function ReisDashboard({
         </div>
       </div>
 
-      {/* Hero Header */}
-      <div className="bg-gradient-to-br from-[#0B2735] via-[#0A3A44] to-[#0B2735]/80 rounded-3xl border border-white/20 shadow-lg p-6 mb-6 relative overflow-hidden">
-        <div className="absolute inset-0 opacity-20">
-          <div className="absolute -top-12 -right-12 w-32 h-32 bg-[#0B7A7B]/20 rounded-full blur-[120px]" />
-          <div className="absolute -bottom-12 -left-12 w-24 h-24 bg-[#D6A637]/20 rounded-full blur-[120px]" />
-        </div>
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-start justify-between gap-4">
-          <div className="flex-1">
-            <div className="flex items-center gap-2 mb-2">
-              <div className="w-2 h-6 bg-[#D6A637] rounded-full" />
-              <span className="text-[10px] font-extrabold text-[#D6A637] tracking-wider uppercase">Jullie reis</span>
-            </div>
-            <h2 className="text-2xl font-black text-white leading-tight">
-              {profiel?.bestemming || 'Reisplanning'}
-              <span className="ml-2 text-2xl text-[#D6A637]">🚐</span>
-            </h2>
-            <p className="text-white/80 text-sm mt-1.5">
-              {profiel?.bestemming ? `${vertrek || 'Utrecht'} → ${bestemming}` : 'Voorbereiden van jullie camperreis'}
-              {profiel?.totaalNachten && ` • ${profiel.totaalNachten} nachten • ${profiel?.aantalPersonen || 2} personen`}
-            </p>
-          </div>
-          <div className="flex flex-col gap-2">
-            <button
-              type="button"
-              onClick={() => setShowRouteModal(true)}
-              className="bg-[#D6A637] hover:bg-yellow-400 text-[#0B2735] font-bold px-4 py-2.5 rounded-2xl shadow-lg flex items-center gap-2 text-xs transition"
-            >
-              <PremiumDashboardIcon icon={RefreshCw} tone="glass" size="xs" />
-              Route optimaliseren
-            </button>
-            <button
-              type="button"
-              className="bg-white/10 hover:bg-white/20 border border-white/20 text-white px-4 py-2.5 rounded-2xl font-bold text-xs transition"
-            >
-              <ExternalLink className="w-4 h-4" /> Exporteer PDF
-            </button>
-          </div>
-        </div>
-      </div>
-
       {/* Stat Cards */}
       <div className="grid grid-cols-4 gap-3 mb-6">
         {[
