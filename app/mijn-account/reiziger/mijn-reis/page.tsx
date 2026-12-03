@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import ReisDashboard from '@/app/reisplanner/components/reisdashboard';
 import DagDetailModal from '@/app/reisplanner/components/dagdetailmodal';
+import type { Reisvoorziening } from '@/app/reisplanner/reisvoorzieningen';
 import { supabase } from '@/lib/supabase';
 import { Compass, MapPin, Plus, ArrowRight, Clock, Trash2 } from 'lucide-react';
 
@@ -171,6 +172,7 @@ export default function MijnReisPage() {
         rexAdvies: data.persoonlijkeFeedback || currentPlan.rexAdvies || '',
         dagPlanningsLijst: data.dagPlanningsLijst,
         interessanteBezienswaardighedenKaart: data.interessanteBezienswaardighedenKaart || currentPlan.interessanteBezienswaardighedenKaart || [],
+        reisvoorzieningen: data.reisvoorzieningen || [],
       };
       const updatedTrip = { ...selectedTrip, plan_data: nieuwPlan, updated_at: new Date().toISOString() };
       setSelectedTrip(updatedTrip);
@@ -190,6 +192,32 @@ export default function MijnReisPage() {
     } catch (e: any) {
       alert(`Netwerkfout bij genereren: ${e.message}`);
     }
+  }, [selectedTrip]);
+
+  const updateReisvoorzieningen = useCallback(async (reisvoorzieningen: Reisvoorziening[]) => {
+    if (!selectedTrip) throw new Error('Er is geen reis geselecteerd om op te slaan.');
+
+    const updatedAt = new Date().toISOString();
+    const updatedPlan = { ...(selectedTrip.plan_data || {}), reisvoorzieningen };
+    const { error } = await supabase
+      .from('reisplannen')
+      .update({ plan_data: updatedPlan, updated_at: updatedAt })
+      .eq('id', selectedTrip.id);
+
+    if (error) {
+      throw new Error(`Reisvoorzieningen opslaan mislukt: ${error.message}`);
+    }
+
+    setSelectedTrip((prev: any) => (
+      prev?.id === selectedTrip.id
+        ? { ...prev, plan_data: updatedPlan, updated_at: updatedAt }
+        : prev
+    ));
+    setTrips((prev) => prev.map((trip) => (
+      trip.id === selectedTrip.id
+        ? { ...trip, plan_data: updatedPlan, updated_at: updatedAt }
+        : trip
+    )));
   }, [selectedTrip]);
 
   const planData = selectedTrip?.plan_data || null;
@@ -481,6 +509,7 @@ export default function MijnReisPage() {
         displayBestemming={planData.bestemming}
         getGekozenVoertuigLabel={() => planData.gekozenHuurVoertuig?.title || planData.autoMerkModel || 'Camper'}
         genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
+        onUpdateReisvoorzieningen={updateReisvoorzieningen}
         setActieveDagDetail={setActieveDagDetail}
       />
 

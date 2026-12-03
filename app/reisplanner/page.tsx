@@ -10,6 +10,7 @@ import DagDetailModal from './components/dagdetailmodal';
 import ChatWizard from './components/chatwizard';
 import ReisDashboard from './components/reisdashboard';
 import InteractieveKaart from './components/interactievekaart';
+import type { Reisvoorziening } from './reisvoorzieningen';
 
 type Stap =
   | 'intro'
@@ -66,6 +67,7 @@ interface ReisProfiel {
   milieuklasse: string;
   dagPlanningsLijst: any[];
   interessanteBezienswaardighedenKaart: any[];
+  reisvoorzieningen: Reisvoorziening[];
   rexAdvies: string;
   notities: string;
   multiCountryLijst?: string[];
@@ -150,6 +152,7 @@ export default function ReisplannerPage() {
     milieuklasse: 'Euro 6',
     dagPlanningsLijst: [],
     interessanteBezienswaardighedenKaart: [],
+    reisvoorzieningen: [],
     rexAdvies: '',
     notities: '',
     multiCountryLijst: [],
@@ -479,6 +482,7 @@ export default function ReisplannerPage() {
             rexAdvies: data.persoonlijkeFeedback || '',
             dagPlanningsLijst: data.dagPlanningsLijst,
             interessanteBezienswaardighedenKaart: data.interessanteBezienswaardighedenKaart || [],
+            reisvoorzieningen: data.reisvoorzieningen || [],
           }));
           setStap('overzicht_afronding');
           return;

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getConcreteWandelingen } from '../../reisplanner/wandelingen';
+import { parseReisvoorzieningen } from '../../reisplanner/reisvoorzieningen';
 
 export const maxDuration = 300;
 
@@ -194,6 +195,71 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { actie, profiel } = body;
 
+    if (actie === 'genereer_reisvoorzieningen') {
+      const dagPlanningsLijst = Array.isArray(body.dagPlanningsLijst) ? body.dagPlanningsLijst : [];
+      if (dagPlanningsLijst.length === 0) {
+        return NextResponse.json(
+          { success: false, fout: 'Er is een dagplanning nodig om routevoorzieningen te bepalen.' },
+          { status: 400 }
+        );
+      }
+
+      const bestemming = body.bestemming || profiel?.bestemming || 'de gekozen bestemming';
+      const vertrekLocatie = body.vertrekLocatie || profiel?.vertrekLocatie || '';
+      const landen = Array.isArray(body.landen) && body.landen.length > 0
+        ? body.landen.join(', ')
+        : Array.isArray(profiel?.multiCountryLijst) && profiel.multiCountryLijst.length > 0
+          ? profiel.multiCountryLijst.join(', ')
+          : bestemming;
+      const prompt = `Je bent ReX, routeplanner voor camperreizen. Stel praktische, bestaande reisvoorzieningen voor bij deze route.
+
+ROUTE:
+${JSON.stringify({ vertrekLocatie, bestemming, dagPlanningsLijst })}
+
+GENEREER ALLEEN DEZE TYPES:
+- "ferry": echte veerverbindingen met naam van de verbinding/terminal en vertrek- en aankomsthaven; alleen wanneer de route daadwerkelijk een overtocht gebruikt.
+- "tankstation": bestaande tankstations op of vlak bij een rijdagroute, vooral voor lange etappes.
+- "supermarkt": bestaande supermarkten bij een overnachting of dag-eindpunt, bereikbaar met de camper.
+
+Geef per voorziening een bestaande, herkenbare naam, plaats, echte GPS-coördinaten, aanbevolenDag en een korte uitleg. Beperk de lijst tot praktische stops langs de route; verzin geen bedrijven, terminals of coördinaten. Als je geen betrouwbare voorziening kunt noemen, laat die weg. De route ligt in ${landen}.
+
+Antwoord uitsluitend als JSON:
+{
+  "reisvoorzieningen": [
+    {
+      "type": "ferry|tankstation|supermarkt",
+      "naam": "",
+      "plaats": "",
+      "lat": null,
+      "lng": null,
+      "aanbevolenDag": 1,
+      "beschrijving": ""
+    }
+  ]
+}`;
+
+      const data = await vraagGeminiMetFallback(apiKey, {
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0.2,
+          responseMimeType: 'application/json',
+          maxOutputTokens: 8192,
+        },
+      });
+
+      const textResult = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      const jsonMatch = textResult.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        throw new Error('Geen geldig JSON-formaat ontvangen voor reisvoorzieningen.');
+      }
+
+      const parsed = parseJSONSafe(jsonMatch[0]);
+      return NextResponse.json({
+        success: true,
+        reisvoorzieningen: parseReisvoorzieningen(parsed.reisvoorzieningen),
+      });
+    }
+
     if (actie === 'genereer_plan') {
       const aantalDagen = Number(profiel?.totaalNachten) || 7;
       const routeStijl = profiel?.gekozenRouteOptie || 'De Natuur & Scenic Route';
@@ -282,6 +348,7 @@ STRIKTE EISEN VOOR RIJKE OUTPUT:
      - Natuur & off-grid: voertuigen met zonnepaneel/offgrid krijgen hogere score bij natuur & avontuur sfeer.
      - Comfortniveau: premium voertuigen hoger bij comfortbudget, eenvoudigere bij laag budget.
      - Voertuig moet realistisch rijbaar zijn op de geplande route (bergpassen, smalle wegen, campings).
+11. Genereer in "reisvoorzieningen" praktische, bestaande ferryverbindingen (alleen als de route een overtocht gebruikt), tankstations voor lange etappes en supermarkten nabij overnachtingen. Gebruik per stop een herkenbare naam, plaats, echte coördinaten, aanbevolenDag en korte uitleg. Beperk de stops tot de route; verzin geen bedrijven of coördinaten en laat onzekere stops weg.
 
 Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
 {
@@ -340,6 +407,17 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       "aanbevolenDag": 1,
       "bezoektijd": "1 uur"
     }
+  ],
+  "reisvoorzieningen": [
+    {
+      "type": "ferry|tankstation|supermarkt",
+      "naam": "",
+      "plaats": "",
+      "lat": null,
+      "lng": null,
+      "aanbevolenDag": 1,
+      "beschrijving": ""
+    }
   ]
 }`;
 
@@ -387,6 +465,7 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
         persoonlijkeFeedback: parsed.persoonlijkeFeedback || '',
         dagPlanningsLijst: dagen,
         interessanteBezienswaardighedenKaart: highlights,
+        reisvoorzieningen: parseReisvoorzieningen(parsed.reisvoorzieningen),
       });
     }
 
