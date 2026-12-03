@@ -342,6 +342,7 @@ STRIKTE EISEN VOOR RIJKE OUTPUT:
 7. PER DAG: voeg minimaal TWEE "wandeling" objecten toe. Elke route heeft een bestaande, specifieke naam, startpunt, korte routeomschrijving, afstand in km, duur in uren/minuten, intensiteit en wandeltijd. Kies routes die daadwerkelijk bij de plaats/regio van die dag liggen. Als je geen concrete route kunt noemen, laat die wandeling weg in plaats van een naam of afstand te verzinnen. Varieer tussen eenvoudige en uitdagende routes.
 8. In "interessanteBezienswaardighedenKaart": genereer minimaal 20 (liefst 20-30) ECHTE highlights/sights langs de hele route met ECHTE GPS lat en lng coördinaten, verspreid over alle dagen/regio's. Vul "aanbevolenDag" in (dagnummer). STRICT: alle highlights MOETEN liggen in het land(en) dat de reiziger heeft gekozen (${landen}). Geen enkele highlight buiten de gekozen bestemming/landen. Verifieer dat elke GPS-coördinaat binnen de grenzen van de gekozen land(en) valt.
 9. Maak beschrijvingen concreet en nuttig (waarom bijzonder, wat te doen/zien), niet vaag.
+10. Ochtendactiviteit en middagactiviteit moeten gebaseerd zijn op WAARHEID en bestaande locaties/plaatsen. Verzin geen fictieve activiteiten, routes of bestemmingen. Elke activiteit moet een reële, bestaande locatie zijn die in het gekozen land/regio ligt.
 10. MATCH SCORE BEREKENING (per voertuig in "intelligenteVoertuigen"): Baseer de matchPct (0-100) op de reisinput:
      - Aantal personen: voertuig moet comfortabel passen bij ${totaalReizigers} personen (te klein = lagere score).
      - Stedentrip vs natuur: grote campers (>7m) krijgen lagere score bij stad/cultuur routes; compacte voertuigen hoger.
@@ -361,8 +362,8 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       "startpunt": "Plaats A",
       "eindpunt": "Plaats B",
       "beschrijving": "Rijke beschrijving van de etappe, landschappen en wat je onderweg tegenkomt.",
-      "ochtendActiviteit": "Concreet ochtendprogramma met vertrek en tussenstops.",
-      "middagActiviteit": "Middagprogramma met aankomst en bezichtigingen.",
+      "ochtendActiviteit": "Concreet ochtendprogramma: vertreklocatie, vertrektijd, route naar eerst bestemming, geplande stops onderweg met reden, geplande aankomsttijd op eerste locatie.",
+      "middagActiviteit": "Concreet middagprogramma: activiteiten op de locatie, geplande tussenstops, geplande aankomsttijd op camping/bestemming, eventuele tussenstops onderweg terug.",
       "extraHighlights": [
         { "naam": "Echte bezienswaardigheid/stop", "categorie": "Natuur|Uitzicht|Cultuur|Wandeling|Waterval|Dorp", "beschrijving": "Waarom deze stop de moeite waard is.", "bezoektijd": "1 uur" }
       ],
