@@ -274,7 +274,7 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
             {heeftRoute ? 'Route preview' : 'Reis in opbouw'}
           </span>
         </div>
-        <div className="mt-4 flex items-end justify-between gap-3">
+        <div className="mt-4 min-w-0">
           <div className="min-w-0">
             <p className="mb-1 text-[9px] font-extrabold uppercase tracking-[0.2em] text-[#E9C16F]">Jullie volgende avontuur</p>
             <h2 className="text-xl font-black leading-tight text-white drop-shadow-lg sm:text-2xl">
@@ -283,18 +283,21 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
             <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-semibold text-white/80">
               <span className="inline-flex min-w-0 items-center gap-1 truncate"><MapPin className="h-3 w-3 shrink-0 text-[#55D8CE]" />{journey?.trip.origin.name || 'Vertrekpunt kiezen'}</span>
               <ArrowRight className="h-3 w-3 shrink-0 text-[#E9C16F]" />
-              <span className="inline-flex min-w-0 items-center gap-1 truncate"><MapPin className="h-3 w-3 shrink-0 text-[#E9C16F]" />{journey?.trip.destination || 'Bestemming kiezen'}</span>
+              {heeftBestemming ? (
+                <button
+                  type="button"
+                  onClick={() => onEdit('destination')}
+                  aria-label={`Bestemming ${journey?.trip.destination} aanpassen`}
+                  className="pointer-events-auto inline-flex min-w-0 items-center gap-1 truncate transition hover:text-[#55D8CE] hover:underline hover:underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#55D8CE]"
+                >
+                  <MapPin className="h-3 w-3 shrink-0 text-[#E9C16F]" />{journey?.trip.destination}
+                </button>
+              ) : (
+                <span className="inline-flex min-w-0 items-center gap-1 truncate"><MapPin className="h-3 w-3 shrink-0 text-[#E9C16F]" />Bestemming kiezen</span>
+              )}
               {dateRange && <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/20 px-2 py-1 text-white/90"><CalendarDays className="h-3 w-3 text-[#E9C16F]" />{dateRange}</span>}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => onEdit('destination')}
-            aria-label="Bestemming en vertrekpunt aanpassen"
-            className="pointer-events-auto mb-0.5 inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-2 text-[10px] font-bold text-white shadow-lg backdrop-blur-md transition hover:bg-white/20"
-          >
-            <Edit3 className="h-3 w-3" /><span className="hidden sm:inline">Aanpassen</span>
-          </button>
         </div>
       </div>
 
