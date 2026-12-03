@@ -433,6 +433,14 @@ export default function ChatWizard({
     ? geocodeBestemming.coords
     : null;
   const startpuntQuery = profiel.vertrekLocatie.trim();
+  const autoDetectedCountry = reisStijl === 'fly_drive'
+    && startpuntQuery
+    && eindpuntQuery
+    && geocodeBestemming
+    && geocodeBestemming.query === eindpuntQuery
+    && geocodeBestemming.countryCode
+    ? WORLD_DESTINATIONS.find((country) => country.code === geocodeBestemming.countryCode)
+    : undefined;
   const reisStartCoords = geocodeReisStart && geocodeReisStart.query === startpuntQuery
     ? geocodeReisStart.coords
     : null;
@@ -635,6 +643,8 @@ export default function ChatWizard({
   };
 
   const filteredDestinations = React.useMemo(() => {
+    if (autoDetectedCountry) return [autoDetectedCountry];
+
     let lijst = WORLD_DESTINATIONS;
     if (!showAllCountries) {
       if (activeTab === 'populair') {
@@ -656,7 +666,7 @@ export default function ChatWizard({
       lijst = lijst.filter((d) => d.naam.toLowerCase().includes(q));
     }
     return lijst;
-  }, [activeTab, searchQuery, showAllCountries]);
+  }, [activeTab, searchQuery, showAllCountries, autoDetectedCountry]);
 
   // Fetch landafbeeldingen van Wikipedia REST API (Wikimedia Commons)
   useEffect(() => {
@@ -1732,51 +1742,64 @@ export default function ChatWizard({
 
                 {/* Filter & Search */}
                 <div className="space-y-3">
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap gap-1.5 w-full min-w-[0]">
-                      {[
-                        { id: 'populair', label: 'Populaire Keuzes' },
-                        { id: 'europa', label: 'Europa' },
-                        { id: 'noord_amerika', label: 'Noord-Amerika' },
-                        { id: 'zuid_amerika', label: 'Zuid-Amerika' },
-                        { id: 'oceanie', label: 'Oceanië' },
-                        { id: 'afrika', label: 'Afrika' },
-                      ].map((tab) => (
-                        <button
-                          key={tab.id}
-                          onClick={() => { setActiveTab(tab.id); setShowAllCountries(false); }}
-                          className={`flex-1 min-w-[80px] text-center px-2 py-1.5 rounded-lg text-xs font-bold transition ${
-                            activeTab === tab.id
-                              ? 'bg-[#0B7A7B] text-white'
-                              : 'bg-[#F4F6F7] text-[#0B2735] border border-gray-200 hover:border-[#0B7A7B]'
-                          }`}
-                        >
-                          {tab.label}
-                        </button>
-                      ))}
+                  {autoDetectedCountry ? (
+                    <div className="flex items-center gap-2 rounded-xl border border-[#0B7A7B]/20 bg-[#0B7A7B]/5 p-3 text-sm text-[#0B2735]">
+                      <MapPin className="h-4 w-4 shrink-0 text-[#0B7A7B]" />
+                      <span>
+                        Land automatisch herkend op basis van start- en eindpunt: <strong>{autoDetectedCountry.naam}</strong>.
+                        Pas een rondreislocatie aan om dit te wijzigen.
+                      </span>
                     </div>
-                    <div className="relative w-full">
-                      <Search className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
-                      <input
-                        type="text"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Zoek land of regio..."
-                        className="w-full pl-10 pr-4 bg-[#F4F6F7] border border-gray-200 rounded-xl py-2 font-semibold outline-none placeholder:text-[10px] placeholder:text-gray-400"
-                        style={{ fontSize: '14px' }}
-                      />
+                  ) : (
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap gap-1.5 w-full min-w-[0]">
+                        {[
+                          { id: 'populair', label: 'Populaire Keuzes' },
+                          { id: 'europa', label: 'Europa' },
+                          { id: 'noord_amerika', label: 'Noord-Amerika' },
+                          { id: 'zuid_amerika', label: 'Zuid-Amerika' },
+                          { id: 'oceanie', label: 'Oceanië' },
+                          { id: 'afrika', label: 'Afrika' },
+                        ].map((tab) => (
+                          <button
+                            key={tab.id}
+                            onClick={() => { setActiveTab(tab.id); setShowAllCountries(false); }}
+                            className={`flex-1 min-w-[80px] text-center px-2 py-1.5 rounded-lg text-xs font-bold transition ${
+                              activeTab === tab.id
+                                ? 'bg-[#0B7A7B] text-white'
+                                : 'bg-[#F4F6F7] text-[#0B2735] border border-gray-200 hover:border-[#0B7A7B]'
+                            }`}
+                          >
+                            {tab.label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="relative w-full">
+                        <Search className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
+                        <input
+                          type="text"
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                          placeholder="Zoek land of regio..."
+                          className="w-full pl-10 pr-4 bg-[#F4F6F7] border border-gray-200 rounded-xl py-2 font-semibold outline-none placeholder:text-[10px] placeholder:text-gray-400"
+                          style={{ fontSize: '14px' }}
+                        />
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   {/* Destination Cards */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
                     {filteredDestinations.map((land) => {
-                      const isGekozen = (profiel.multiCountryLijst || []).includes(land.naam);
+                      const isAutomatischGekozen = autoDetectedCountry?.code === land.code;
+                      const isGekozen = isAutomatischGekozen || (profiel.multiCountryLijst || []).includes(land.naam);
                       const isFlyDrive = land.flyDrive;
                       return (
                         <button
                           key={land.code}
                           type="button"
+                          aria-pressed={isGekozen}
+                          disabled={isAutomatischGekozen}
                           onClick={() => {
                             if (isFlyDrive) {
                               if ((profiel.multiCountryLijst || []).includes(land.naam)) {
