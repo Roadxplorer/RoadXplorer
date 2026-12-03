@@ -167,7 +167,10 @@ async function verrijkHighlightsMetFoto(highlights: any[]): Promise<any[]> {
 async function verrijkDagenMetFoto(dagLijst: any[]): Promise<any[]> {
   if (!Array.isArray(dagLijst)) return dagLijst;
   return mapLimit(dagLijst, 10, async (dag) => {
-    const naam = dag?.eindpunt || dag?.titel || dag?.startpunt || '';
+    const highlightNaam = Array.isArray(dag?.extraHighlights) && dag.extraHighlights.length > 0
+      ? (dag.extraHighlights[0]?.titel || dag.extraHighlights[0]?.naam || dag.extraHighlights[0]?.title || '')
+      : '';
+    const naam = highlightNaam || dag?.eindpunt || dag?.titel || dag?.startpunt || '';
     const wiki = await wikipediaFoto(naam);
     return {
       ...dag,
