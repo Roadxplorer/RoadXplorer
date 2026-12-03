@@ -1299,7 +1299,7 @@ export default function ChatWizard({
     { id: 'gezelschap', nr: 1, label: 'Gezelschap' },
     { id: 'datums', nr: 2, label: 'Datums' },
     { id: 'reisstijl', nr: 3, label: 'Reisstijl' },
-    { id: 'tempo_budget', nr: 4, label: 'Sfeer & budget' },
+    { id: 'tempo_budget', nr: 4, label: 'Stijl & Budget' },
     { id: 'bestemming_sfeer', nr: 5, label: 'Bestemming' },
     { id: 'voertuig_keuze', nr: 6, label: 'Vervoer' },
     { id: 'voertuig_details', nr: 7, label: 'AI Match' },
@@ -1978,7 +1978,7 @@ export default function ChatWizard({
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
-                    <Gauge className="w-5 h-5 text-[#0B7A7B]" /> 4. Sfeer, tempo &amp; budget
+                    <Gauge className="w-5 h-5 text-[#0B7A7B]" /> 4. Sfeervoorkeur &amp; Reistempo
                   </h3>
                   <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 4 van 9</span>
                 </div>
@@ -2012,23 +2012,9 @@ export default function ChatWizard({
                   </div>
                 </div>
 
-                <div className="space-y-1.5">
-                  <label htmlFor="reisritme" className="text-xs font-bold text-gray-700 block">Welk reistempo past bij jullie?</label>
-                  <select id="reisritme" value={profiel.reisritme || ''} onChange={(e) => setProfiel((p: Record<string, unknown>) => ({ ...p, reisritme: e.target.value }))} className="chatwizard-select w-full bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-xs font-bold text-[#0B2735]">
-                    <option value="">Kies een reistempo...</option>
-                    <option>Rustig (veel rustdagen, 2 nachten per plek)</option>
-                    <option>Evenwichtig tempo</option>
-                    <option>Actief (meer highlights per dag, minder rustdagen)</option>
-                  </select>
-                </div>
-                
                 {/* Sliders voor rijtijden */}
                 {reisStijl !== 'fly_drive' && (
-                  <details className="rounded-2xl border border-gray-200 bg-[#F8FAFB]">
-                    <summary className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3 text-xs font-bold text-[#0B2735]">
-                      Rijafstanden instellen <span className="text-[10px] font-semibold text-gray-500">Optioneel · openklappen</span>
-                    </summary>
-                    <div className="space-y-3 rounded-b-2xl border-t border-gray-200 bg-[#F4F6F7] p-4">
+                  <div className="space-y-3 bg-[#F4F6F7] p-4 rounded-2xl border border-gray-200">
                     <div className="space-y-1">
                       <label className="flex items-center gap-2 text-xs font-bold text-gray-700 block"><Car className="w-4 h-4" /> Max rij-uren per dag <strong>naar de bestemming toe</strong> (heenreis)</label>
                       <input 
@@ -2055,13 +2041,12 @@ export default function ChatWizard({
                       <p className="text-xs font-extrabold text-[#0B7A7B]">Max {profiel.maxRijUrenOpBestemming || 2} uur per dag op locatie</p>
                     </div>
                   </div>
-                  </details>
                 )}
 
                 {/* Budget */}
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-gray-600 block">Kies jullie dagbudget (campings &amp; uitgaven)</label>
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  <div className="grid grid-cols-3 gap-2.5">
                     {[
                       { niveau: 'Budget', prijs: '€45 - €75 p.d.', desc: 'Eenvoudige campings' },
                       { niveau: 'Comfort', prijs: '€90 - €150 p.d.', desc: 'Goede campings' },
@@ -2082,12 +2067,18 @@ export default function ChatWizard({
 </div>
 
 {/* Extra voorkeuren voor rijkere AI-output */}
-                <details className="rounded-2xl border border-gray-200 bg-[#F8FAFB]">
-                  <summary className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3 text-xs font-bold text-[#0B2735]">
-                    Meer route- en campingvoorkeuren <span className="text-[10px] font-semibold text-gray-500">Optioneel · openklappen</span>
-                  </summary>
-                  <div className="space-y-3 border-t border-gray-200 p-4">
+                <div className="space-y-3 bg-[#F8FAFB] p-4 rounded-2xl border border-gray-200">
+                  <p className="text-xs font-extrabold text-[#0B2735]">Deze voorkeuren maken jullie route persoonlijker</p>
                   <div className="space-y-3">
+                    <div>
+                      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Reisritme</label>
+                      <select value={profiel.reisritme} onChange={(e) => setProfiel((p: any) => ({ ...p, reisritme: e.target.value }))} className="chatwizard-select w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]" style={{ fontSize: '12px' }}>
+                        <option value="">Selecteer reisritme...</option>
+                        <option>Rustig (veel rustdagen, 2 nachten per plek)</option>
+                        <option>Evenwichtig tempo</option>
+                        <option>Actief (Ik plan meer highlights per dag in en beperk langere rustdagen.)</option>
+                      </select>
+                    </div>
                     {/* Camping overnachtingen ja/nee */}
                     {reisStijl !== 'fly_drive' && (
                       <div>
@@ -2162,7 +2153,6 @@ export default function ChatWizard({
                     <p className="text-[10px] text-gray-500 mt-1">Hoe concreter je wensen, hoe meer passende highlights en bezienswaardigheden per dag ReX kan inplannen.</p>
                   </div>
                 </div>
-                </details>
 
                 <button
                   onClick={handleBevestigTempoBudget}
@@ -2195,7 +2185,9 @@ export default function ChatWizard({
                     if (reisStijl === 'fly_drive') return v.id === 'huur_camper' || v.id === 'huur_caravan' || v.id === 'huur_auto';
                     return v.id !== 'fly_drive';
                   }).map((v) => {
-                    const titel = v.id === 'huur_auto' && reisStijl !== 'fly_drive' ? 'Eigen auto' : v.titel;
+                    const titel = reisStijl === 'fly_drive'
+                      ? v.id === 'huur_camper' ? 'Camper' : v.id === 'huur_caravan' ? 'Caravan' : 'Auto'
+                      : v.id === 'huur_auto' ? 'Eigen auto' : v.titel;
                     const sub = v.id === 'huur_auto' && reisStijl !== 'fly_drive' ? 'Reizen met je eigen auto' : v.sub;
                     const isGekozen = profiel.voertuigType === v.id;
                     return (
@@ -2205,9 +2197,9 @@ export default function ChatWizard({
                         onClick={() => handleKiesVoertuig(v.id, titel)} 
                         className={`p-4 rounded-2xl border text-left transition cursor-pointer ${isGekozen ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-md' : 'bg-[#F4F6F7] text-[#0B2735] hover:border-[#0B7A7B]'}`}
                       >
-                        <span className={`text-[9px] font-extrabold uppercase tracking-wider ${isGekozen ? 'text-[#D6A23A]' : 'text-[#0B7A7B]'}`}>Selectie</span>
+                        {reisStijl !== 'fly_drive' && <span className={`text-[9px] font-extrabold uppercase tracking-wider ${isGekozen ? 'text-[#D6A23A]' : 'text-[#0B7A7B]'}`}>Selectie</span>}
                         <p className="font-extrabold text-sm mt-0.5">{titel}</p>
-                        <p className={`text-[11px] mt-1 ${isGekozen ? 'text-gray-300' : 'text-gray-500'}`}>{sub}</p>
+                        {reisStijl !== 'fly_drive' && <p className={`text-[11px] mt-1 ${isGekozen ? 'text-gray-300' : 'text-gray-500'}`}>{sub}</p>}
                       </button>
                     );
                   })}

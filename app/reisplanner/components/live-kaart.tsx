@@ -18,6 +18,21 @@ interface LiveKaartProps {
   bottomPadding?: number;
 }
 
+const MAP_MARKER_SVG = {
+  home: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 10 8.5-7 8.5 7"/><path d="M5.5 9v11h13V9"/><path d="M9.5 20v-6h5v6"/></svg>',
+  flag: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 5c5-3 9 3 14 0v9c-5 3-9-3-14 0"/></svg>',
+  star: '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="m12 2.8 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.5 6.3-.9L12 2.8Z"/></svg>',
+};
+
+function premiumMarker(color: string, content: string, size: number, foreground = '#fff') {
+  return L.divIcon({
+    className: '',
+    html: `<div style="position:relative;display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border:2px solid rgba(255,255,255,.96);border-radius:50%;background:linear-gradient(145deg,rgba(255,255,255,.22),rgba(255,255,255,0) 48%),${color};box-shadow:0 5px 14px rgba(0,0,0,.42),0 0 0 3px rgba(255,255,255,.16),inset 0 1px 2px rgba(255,255,255,.45);color:${foreground};font-size:12px;font-weight:800;">${content}<span style="position:absolute;inset:3px;border:1px solid rgba(255,255,255,.2);border-radius:50%;pointer-events:none;"></span></div>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+  });
+}
+
 // Zoom-knoppen rechtsboven + schaal rechtsonder
 function MapUI() {
   const map = useMap();
@@ -199,12 +214,7 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
         {origin && (
           <Marker
             position={origin.coords}
-            icon={L.divIcon({
-              className: '',
-              html: '<div style="background:#0B2735;color:#fff;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #55D8CE;box-shadow:0 2px 8px rgba(0,0,0,.4);font-size:15px;">⌂</div>',
-              iconSize: [30, 30],
-              iconAnchor: [15, 15],
-            })}
+            icon={premiumMarker('#0B2735', MAP_MARKER_SVG.home, 36)}
           >
             <Tooltip permanent direction="top" offset={[0, -13]} className="!rounded-full !border-white/20 !bg-[#092B38]/90 !px-2 !py-1 !text-[10px] !font-extrabold !text-white">
               {origin.naam}
@@ -212,7 +222,16 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
           </Marker>
         )}
         {stops.map((s) => (
-          <Marker key={s.i} position={s.coords} icon={L.divIcon({ className: '', html: `<div style="background:${s.isDestination ? '#D6A637' : '#0B7A7B'};color:${s.isDestination ? '#0B2735' : '#fff'};width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;border:2px solid #22D3EE;animation:loPinPulse 1.8s ease-out infinite;">${s.isDestination ? '&#9873;' : s.i + 1}</div>`, iconSize: [24, 24] })}>
+          <Marker
+            key={s.i}
+            position={s.coords}
+            icon={premiumMarker(
+              s.isDestination ? '#D6A637' : '#0B7A7B',
+              s.isDestination ? MAP_MARKER_SVG.flag : String(s.i + 1),
+              s.isDestination ? 36 : 32,
+              s.isDestination ? '#0B2735' : '#fff'
+            )}
+          >
             <Popup><span className="text-xs font-bold text-[#0B2735]">{s.naam}</span></Popup>
             {s.isDestination && (
               <Tooltip permanent direction="top" offset={[0, -10]} className="!rounded-full !border-white/20 !bg-[#092B38]/90 !px-2 !py-1 !text-[10px] !font-extrabold !text-white">
@@ -222,7 +241,11 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
           </Marker>
         ))}
         {highlights.map((h) => (
-          <Marker key={`h-${h.i}`} position={h.coords} icon={L.divIcon({ className: '', html: `<div style="background:#D6A23A;color:#0B2735;width:20px;height:20px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;border:2px solid #fff;animation:loPinPulse 1.8s ease-out infinite;">★</div>`, iconSize: [20, 20] })}>
+          <Marker
+            key={`h-${h.i}`}
+            position={h.coords}
+            icon={premiumMarker('#D6A637', MAP_MARKER_SVG.star, 28, '#0B2735')}
+          >
             <Popup><span className="text-xs font-bold text-[#0B2735]">★ {h.naam}</span></Popup>
           </Marker>
         ))}

@@ -481,12 +481,20 @@ export default function InteractieveKaart({
         popupAnchor: [0, -size / 2 + 4],
       });
 
-    /* Premium marker: glassmorphism circle with crisp SVG/emoji core */
-    const premiumMarker = (bg: string, content: string, size = 34, border = '#fff', glow = 'rgba(0,0,0,0.35)') =>
+    const markerIcons = {
+      home: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 10 8.5-7 8.5 7"/><path d="M5.5 9v11h13V9"/><path d="M9.5 20v-6h5v6"/></svg>',
+      flag: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 5c5-3 9 3 14 0v9c-5 3-9-3-14 0"/></svg>',
+      tent: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 9-16 9 16H3Z"/><path d="m9 20 3-9 3 9"/><path d="M12 4v7"/></svg>',
+      check: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>',
+      star: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="m12 2.8 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.5 6.3-.9L12 2.8Z"/></svg>',
+    };
+
+    /* Premium marker: glassmorphism circle with crisp SVG core */
+    const premiumMarker = (bg: string, content: string, size = 34, border = '#fff', glow = 'rgba(0,0,0,0.35)', foreground = '#fff') =>
       pin(
         `<div style="
           background: linear-gradient(135deg, ${bg}, ${adjustColor(bg, -20)});
-          color:#fff;width:${size}px;height:${size}px;border-radius:50%;
+          color:${foreground};width:${size}px;height:${size}px;border-radius:50%;
           display:flex;align-items:center;justify-content:center;
           font-size:${Math.round(size * 0.5)}px;
           box-shadow:0 4px 12px ${glow}, 0 0 0 3px ${border};
@@ -496,12 +504,12 @@ export default function InteractieveKaart({
         size
       );
 
-    const startMarker = () => premiumMarker('#0B2735', '🚩', 36, '#F4F6F7');
-    const destMarker = () => premiumMarker('#0B2735', '🏁', 36, '#F4F6F7');
-    const campingMarker = () => premiumMarker('#10B981', '🏕️', 34, '#F4F6F7');
+    const startMarker = () => premiumMarker('#0B2735', markerIcons.home, 36, '#F4F6F7');
+    const destMarker = () => premiumMarker('#0B2735', markerIcons.flag, 36, '#F4F6F7');
+    const campingMarker = () => premiumMarker('#10B981', markerIcons.tent, 34, '#F4F6F7');
     const dayMarker = (n: number) => premiumMarker('#0B7A7B', String(n), 30, '#F4F6F7');
-    const highlightPlannedMarker = () => premiumMarker('#059669', '✓', 30, '#F4F6F7');
-    const highlightAvailableMarker = () => premiumMarker('#D6A23A', '★', 30, '#F4F6F7');
+    const highlightPlannedMarker = () => premiumMarker('#059669', markerIcons.check, 30, '#F4F6F7');
+    const highlightAvailableMarker = () => premiumMarker('#D6A23A', markerIcons.star, 30, '#F4F6F7', 'rgba(0,0,0,0.35)', '#0B2735');
 
     // Helper: make color slightly darker for gradient
     function adjustColor(hex: string, amount: number): string {
