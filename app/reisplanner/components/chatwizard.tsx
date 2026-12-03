@@ -92,6 +92,25 @@ interface PlannedHighlight extends RouteCoordinateSource {
   aanbevolenDag?: number | string;
 }
 
+function createFlyDriveRoundTripPreview(origin: [number, number], totalNights: number | null): [number, number][] {
+  const [longitude, latitude] = origin;
+  const latitudeRadius = Math.min(1.8, Math.max(0.45, 0.25 + (totalNights ?? 7) * 0.1));
+  const longitudeRadius = latitudeRadius / Math.max(Math.cos(latitude * Math.PI / 180), 0.35);
+  const route: [number, number][] = [[longitude, latitude]];
+
+  for (let index = 0; index <= 16; index += 1) {
+    const angle = (index / 16) * Math.PI * 2;
+    const radiusVariation = 1 + 0.16 * Math.sin(angle * 3) + 0.08 * Math.cos(angle * 5);
+    route.push([
+      Math.max(-179.5, Math.min(179.5, longitude + Math.cos(angle) * longitudeRadius * radiusVariation)),
+      Math.max(-84.5, Math.min(84.5, latitude + Math.sin(angle) * latitudeRadius * radiusVariation)),
+    ]);
+  }
+
+  route.push([longitude, latitude]);
+  return route;
+}
+
 function zonderMatchPunten(tekst: string): string {
   return tekst.replace(/\s*\(\s*[+-]?\d+(?:[.,]\d+)?\s*\)/g, '');
 }
@@ -351,7 +370,7 @@ export default function ChatWizard({
   const [countryImages, setCountryImages] = useState<Record<string, string>>({});
   const [reisverslag, setReisverslag] = useState<string[]>([]);
   const isHuurCamperOfCaravan = profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan';
-  const huurVoertuigVoorkeurVeld = isHuurCamperOfCaravan ? (
+  const huurVoertuigVoorkeurVeld = isHuurCamperOfCaravan && reisStijl !== 'fly_drive' ? (
     <div className="space-y-3 bg-[#F8FAFB] p-4 rounded-2xl border border-gray-200">
       <div>
         <label className="block text-xs font-bold text-gray-700 mb-1">
@@ -594,6 +613,18 @@ export default function ChatWizard({
       });
     }
 
+    const hasOnlyEndpointStop = stops.length === 0 || (stops.length === 1 && stops[0].id === 'destination-endpoint');
+    const sameFlyDriveEndpoint = profiel.locatiesZelfde
+      || (startpuntQuery !== '' && startpuntQuery.toLowerCase() === eindpuntQuery.toLowerCase());
+    const previewRouteCoordinates = isFlyDrive
+      && sameFlyDriveEndpoint
+      && startCoords
+      && bestemmingCoords
+      && lijst.length === 0
+      && hasOnlyEndpointStop
+      ? createFlyDriveRoundTripPreview(startCoords, totalNights)
+      : undefined;
+
     const originName = isFlyDrive
       ? startpuntQuery || selectedDestination
       : profiel.vertrekLocatie || (displayVertrek === 'Nog te kiezen' ? '' : displayVertrek) || '';
@@ -627,7 +658,8 @@ export default function ChatWizard({
         routeStyle: profiel.gekozenRouteOptie || null,
       },
       stops,
-      nextStop: stops[0]?.name,
+      previewRouteCoordinates,
+      nextStop: previewRouteCoordinates ? undefined : stops[0]?.name,
     };
   }, [profiel, bestemmingCoords, reisStartCoords, displayBestemming, displayVertrek, countryImages, reisStijl, bestemmingLabel, eindpuntQuery, startpuntQuery]);
 
@@ -2350,7 +2382,6 @@ export default function ChatWizard({
             {/* 7. ROUTE VOORSTELLEN */}
             {stap === 'route_voorstellen' && (
               <div className="space-y-4">
-                {reisStijl === 'fly_drive' && huurVoertuigVoorkeurVeld}
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
                     <Route className="w-5 h-5 text-[#0B7A7B]" /> 8. Kies jullie favoriete Route-Stijl

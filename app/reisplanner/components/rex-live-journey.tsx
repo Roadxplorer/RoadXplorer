@@ -36,6 +36,7 @@ export interface JourneyData {
     routeStyle: string | null;
   };
   stops: JourneyStop[];
+  previewRouteCoordinates?: [number, number][];
   nextStop?: string;
 }
 
@@ -120,16 +121,23 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
     },
     [journey]
   );
-  const routeCoords: [number, number][] = useMemo(
-    () => [
+  const routeCoords: [number, number][] = useMemo(() => {
+    if (journey?.previewRouteCoordinates?.length) {
+      return journey.previewRouteCoordinates.map(
+        ([longitude, latitude]): [number, number] => [latitude, longitude]
+      );
+    }
+
+    return [
       ...(journey && heeftCoordinaten(journey.trip.origin.coordinates) && center ? [center] : []),
       ...(journey?.stops.filter((s) => heeftCoordinaten(s.coordinates)).map((s) => [s.coordinates[1], s.coordinates[0]] as [number, number]) || []),
-    ],
-    [journey, center]
-  );
+    ];
+  }, [journey, center]);
   const kaartStops = useMemo(
     () => {
-      const stops = journey?.stops.filter((s) => heeftCoordinaten(s.coordinates)) || [];
+      const stops = journey?.previewRouteCoordinates?.length
+        ? []
+        : journey?.stops.filter((s) => heeftCoordinaten(s.coordinates)) || [];
       return stops.map((s, i) => ({
         i,
         coords: [s.coordinates[1], s.coordinates[0]] as [number, number],
@@ -146,7 +154,9 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
       }
     : undefined;
 
-  const nextStop = journey?.stops.find((s) => s.name === journey.nextStop) || journey?.stops[0];
+  const nextStop = journey?.previewRouteCoordinates?.length
+    ? undefined
+    : journey?.stops.find((s) => s.name === journey.nextStop) || journey?.stops[0];
 
   const heeftRoute = routeCoords.length >= 2;
   const heeftStartpunt = Boolean(journey?.trip.origin.name);
@@ -170,11 +180,15 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
       : endDate
         ? `Tot ${endDate}`
         : null;
-  const routeLineStops = [
-    journey?.trip.origin.name || 'Vertrekpunt',
-    ...(journey?.stops.filter((stop) => stop.type !== 'destination').slice(0, 2).map((stop) => stop.name) || []),
-    journey?.trip.routeEndName || journey?.trip.destination || 'Bestemming',
-  ].filter((name, index, stops) => index === 0 || name !== stops[index - 1]);
+  const routeLineStops = (
+    journey?.previewRouteCoordinates?.length
+      ? [journey.trip.origin.name || 'Vertrekpunt', 'Rondreis']
+      : [
+          journey?.trip.origin.name || 'Vertrekpunt',
+          ...(journey?.stops.filter((stop) => stop.type !== 'destination').slice(0, 2).map((stop) => stop.name) || []),
+          journey?.trip.routeEndName || journey?.trip.destination || 'Bestemming',
+        ]
+  ).filter((name, index, stops) => index === 0 || name !== stops[index - 1]);
   const ingevuldeOnderdelen = [
     heeftStartpunt,
     heeftBestemming,
