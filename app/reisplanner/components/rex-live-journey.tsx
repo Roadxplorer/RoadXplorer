@@ -238,7 +238,7 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
       </div>
 
       {!heeftRoute && (
-        <div className="pointer-events-none absolute inset-x-0 top-[34%] z-[450] hidden -translate-y-1/2 justify-center px-4 sm:flex">
+        <div className="pointer-events-none absolute inset-x-0 top-[39%] z-[450] hidden -translate-y-1/2 justify-center px-4 sm:flex">
           <div className="max-w-xs rounded-2xl border border-white/20 bg-[#092B38]/85 p-3 text-center shadow-xl backdrop-blur-xl sm:p-4">
             <div className="mx-auto mb-1.5 w-fit rounded-full border border-[#D6A637]/35 bg-[#D6A637]/10 p-2 text-[#E9C16F]"><Route className="h-4 w-4" /></div>
             <p className="text-sm font-extrabold text-white">
