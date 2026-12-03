@@ -238,13 +238,13 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
       </div>
 
       {!heeftRoute && (
-        <div className="pointer-events-none absolute inset-x-0 top-[42%] z-[450] flex -translate-y-1/2 justify-center px-4 sm:px-6">
-          <div className="max-w-sm rounded-2xl border border-white/20 bg-[#092B38]/85 p-5 text-center shadow-xl backdrop-blur-xl sm:p-6">
-            <div className="mx-auto mb-2 w-fit rounded-full border border-[#D6A637]/35 bg-[#D6A637]/10 p-3 text-[#E9C16F]"><Route className="h-5 w-5" /></div>
-            <p className="text-base font-extrabold text-white">
+        <div className="pointer-events-none absolute inset-x-0 top-[34%] z-[450] hidden -translate-y-1/2 justify-center px-4 sm:flex">
+          <div className="max-w-xs rounded-2xl border border-white/20 bg-[#092B38]/85 p-3 text-center shadow-xl backdrop-blur-xl sm:p-4">
+            <div className="mx-auto mb-1.5 w-fit rounded-full border border-[#D6A637]/35 bg-[#D6A637]/10 p-2 text-[#E9C16F]"><Route className="h-4 w-4" /></div>
+            <p className="text-sm font-extrabold text-white">
               {journey?.trip.destination ? `Route naar ${journey.trip.destination}` : 'Jullie reis krijgt vorm'}
             </p>
-            <p className="mt-1 text-sm leading-relaxed text-white/75">
+            <p className="mt-1 text-xs leading-relaxed text-white/75">
               {heeftStartpunt && heeftBestemming
                 ? 'We halen de route op voor jullie gekozen vertrekpunt en bestemming.'
                 : heeftStartpunt
@@ -253,13 +253,6 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
                     ? 'Kies een vertrekpunt om de routepreview te openen.'
                     : 'Kies jullie vertrekpunt en bestemming. De route verschijnt hier live.'}
             </p>
-            <button
-              type="button"
-              onClick={() => onEdit('destination')}
-              className="pointer-events-auto mt-4 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 text-xs font-bold text-white transition hover:bg-white/20"
-            >
-              Reisgegevens invullen <ArrowRight className="h-4 w-4" />
-            </button>
           </div>
         </div>
       )}
@@ -301,23 +294,23 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
         </div>
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[500] bg-gradient-to-t from-[#061923] via-[#061923]/95 to-transparent p-3 pt-12 sm:p-4 sm:pt-14">
-        <div className="pointer-events-auto rounded-3xl border border-white/15 bg-[#092B38]/95 p-4 shadow-2xl backdrop-blur-2xl sm:p-5">
-          <div className="mb-3 flex items-center justify-between gap-3">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[500] bg-gradient-to-t from-[#061923] via-[#061923]/95 to-transparent p-3 pt-10 sm:p-4 sm:pt-12">
+        <div className="pointer-events-auto rounded-3xl border border-white/15 bg-[#092B38]/95 p-3 shadow-2xl backdrop-blur-2xl sm:p-4">
+          <div className="mb-2 flex items-center justify-between gap-3">
             <div>
-              <p className="text-sm font-extrabold uppercase tracking-[0.12em] text-[#E9C16F]">Jullie reisbrief</p>
-              <p className="mt-1 text-sm font-semibold text-white/75">{ingevuldeOnderdelen} van 7 reisdetails ingevuld</p>
+              <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#E9C16F] sm:text-xs">Jullie reisbrief</p>
+              <p className="mt-0.5 text-xs font-semibold text-white/70 sm:text-sm">{ingevuldeOnderdelen} van 7 reisdetails ingevuld</p>
             </div>
             <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-              <div className="h-1.5 w-10 overflow-hidden rounded-full bg-white/15 sm:w-16">
+              <div className="h-1 w-10 overflow-hidden rounded-full bg-white/15 sm:w-16">
                 <div className="h-full rounded-full bg-gradient-to-r from-[#55D8CE] to-[#D6A637] transition-all duration-500" style={{ width: `${(ingevuldeOnderdelen / 7) * 100}%` }} />
               </div>
               <button
                 type="button"
                 onClick={() => onEdit('destination')}
-                className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-bold text-white/85 transition hover:bg-white/10 hover:text-white"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-xs font-bold text-white/80 transition hover:bg-white/10 hover:text-white"
               >
-                Bewerken <Edit3 className="h-4 w-4" />
+                Bewerken <Edit3 className="h-3 w-3" />
               </button>
             </div>
           </div>
@@ -329,24 +322,24 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
                 type="button"
                 onClick={() => onEdit(stat.editSection)}
                 aria-label={`${stat.detail} aanpassen`}
-                className="group relative min-h-[84px] min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.07] px-3 py-3 text-left transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12]"
+                className="group relative min-h-[76px] min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.07] px-3 py-3 text-left transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12]"
               >
-                <div className="flex items-center gap-2 text-white/80">
-                  <stat.icon className={`h-[18px] w-[18px] shrink-0 text-[#55D8CE] ${stat.id === 'budget' ? 'text-[#E9C16F]' : ''}`} />
-                  <span className="truncate text-xs font-extrabold uppercase tracking-[0.08em]">{stat.label}</span>
+                <div className="flex items-center gap-1.5 text-white/70">
+                  <stat.icon className={`h-4 w-4 shrink-0 text-[#55D8CE] ${stat.id === 'budget' ? 'text-[#E9C16F]' : ''}`} />
+                  <span className="truncate text-[10px] font-extrabold uppercase tracking-[0.08em] sm:text-[11px]">{stat.label}</span>
                 </div>
                 <div aria-live="polite" aria-atomic="true" className="mt-1 min-w-0 text-white">
-                  <span key={`${stat.id}-${stat.value}`} className={`rex-metric-value block truncate font-black leading-tight ${stat.id === 'pace' || stat.id === 'budget' ? 'text-lg' : 'text-2xl'}`}>
+                  <span key={`${stat.id}-${stat.value}`} className={`rex-metric-value block truncate font-black leading-tight ${stat.id === 'pace' || stat.id === 'budget' ? 'text-sm sm:text-base' : 'text-xl'}`}>
                     {stat.value}
                   </span>
                 </div>
-                <p className="mt-1 truncate text-xs font-semibold text-white/65 group-hover:text-white/80">{stat.detail}</p>
+                <p className="mt-0.5 truncate text-[10px] font-semibold text-white/55 group-hover:text-white/75">{stat.detail}</p>
               </button>
             ))}
           </div>
 
-          <div className="mt-3 flex items-center gap-2">
-            <span className="shrink-0 text-xs font-extrabold uppercase tracking-[0.1em] text-white/65">Route</span>
+          <div className="mt-2 flex items-center gap-2">
+            <span className="shrink-0 text-[10px] font-extrabold uppercase tracking-[0.1em] text-white/55">Route</span>
             <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
               {routeLineStops.map((stop, index) => (
                 <React.Fragment key={`${index}-${stop}`}>
@@ -354,18 +347,18 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
                     type="button"
                     onClick={() => onEdit('destination')}
                     title={stop}
-                    className="min-h-11 max-w-[34%] truncate rounded-lg px-1 text-xs font-bold text-white/95 transition hover:bg-white/10 hover:text-[#55D8CE] sm:text-sm"
+                    className="min-h-10 max-w-[34%] truncate rounded-lg px-1 text-[11px] font-bold text-white/90 transition hover:bg-white/10 hover:text-[#55D8CE] sm:text-xs"
                   >
                     {stop}
                   </button>
-                  {index < routeLineStops.length - 1 && <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#D6A637]" />}
+                  {index < routeLineStops.length - 1 && <ArrowRight className="h-2.5 w-2.5 shrink-0 text-[#D6A637]" />}
                 </React.Fragment>
               ))}
             </div>
           </div>
 
           <div className="mt-2 flex items-start gap-2">
-            <span className="shrink-0 pt-2 text-xs font-extrabold uppercase tracking-[0.1em] text-white/65">Wensen</span>
+            <span className="shrink-0 pt-2 text-[10px] font-extrabold uppercase tracking-[0.1em] text-white/55">Wensen</span>
             <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
               {zichtbareVoorkeurTags.length > 0 ? (
                 zichtbareVoorkeurTags.map((tag) => (
@@ -374,18 +367,18 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
                     type="button"
                     onClick={() => onEdit(tag.section)}
                     title={tag.label}
-                    className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border border-white/12 bg-white/[0.07] px-3 py-2 text-xs font-bold text-white transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12] sm:max-w-[48%] sm:text-sm"
+                    className="inline-flex min-h-10 max-w-full items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.07] px-3 py-1.5 text-[10px] font-bold text-white/90 transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12] sm:max-w-[48%] sm:text-[11px]"
                   >
-                    <tag.icon className="h-4 w-4 shrink-0 text-[#55D8CE]" />
+                    <tag.icon className="h-3.5 w-3.5 shrink-0 text-[#55D8CE]" />
                     <span className="truncate">{tag.label}</span>
-                    <Edit3 className="h-4 w-4 shrink-0 text-white/60" />
+                    <Edit3 className="h-3.5 w-3.5 shrink-0 text-white/50" />
                   </button>
                 ))
               ) : (
                 <button
                   type="button"
                   onClick={() => onEdit('preferences')}
-                  className="min-h-11 rounded-full border border-dashed border-white/25 px-3 text-xs font-semibold text-white/80 transition hover:border-[#55D8CE]/50 hover:text-white"
+                  className="min-h-10 rounded-full border border-dashed border-white/25 px-3 text-[11px] font-semibold text-white/70 transition hover:border-[#55D8CE]/50 hover:text-white"
                 >
                   Wensen toevoegen
                 </button>
@@ -394,7 +387,7 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
                 <button
                   type="button"
                   onClick={() => onEdit('preferences')}
-                  className="min-h-11 rounded-full border border-white/10 px-3 text-xs font-bold text-white/80 hover:text-white"
+                  className="min-h-10 rounded-full border border-white/10 px-3 text-[11px] font-bold text-white/70 hover:text-white"
                 >
                   +{verborgenVoorkeuren}
                 </button>
@@ -406,23 +399,23 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
             <button
               type="button"
               onClick={() => onEdit('routeStyle')}
-              className="group relative mt-3 flex h-[72px] w-full items-center overflow-hidden rounded-2xl border border-white/15 text-left shadow-lg"
+              className="group relative mt-2 flex h-16 w-full items-center overflow-hidden rounded-2xl border border-white/15 text-left shadow-lg"
             >
               <img src={nextStop.image} alt="" className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.03]" />
               <span className="absolute inset-0 bg-gradient-to-r from-[#061923]/90 via-[#061923]/55 to-[#061923]/10" />
               <span className="relative z-10 flex min-w-0 flex-1 items-center gap-2 px-3">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-[#E9C16F] backdrop-blur-sm"><MapPin className="h-4 w-4" /></span>
                 <span className="min-w-0">
-                  <span className="block text-xs font-extrabold uppercase tracking-[0.1em] text-white/85">Volgende stop</span>
-                  <span className="block truncate text-sm font-black text-white sm:text-base">{nextStop.name}</span>
+                  <span className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-white/75">Volgende stop</span>
+                  <span className="block truncate text-xs font-black text-white sm:text-sm">{nextStop.name}</span>
                 </span>
                 <ArrowRight className="ml-auto h-4 w-4 shrink-0 text-white/80 transition-transform group-hover:translate-x-0.5" />
               </span>
             </button>
           )}
 
-          <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-3">
-            <span className="inline-flex items-center gap-2 text-xs font-bold text-white/75"><Sparkles className="h-4 w-4 text-[#E9C16F]" />Samengesteld met ReX AI</span>
+          <div className="mt-2 flex items-center justify-between border-t border-white/10 pt-2">
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-white/60"><Sparkles className="h-3.5 w-3.5 text-[#E9C16F]" />Samengesteld met ReX AI</span>
             <span className="text-sm font-semibold leading-none text-[#E9C16F]" style={{ fontFamily: 'var(--font-caveat), cursive' }}>Your journey, alive.</span>
           </div>
         </div>
