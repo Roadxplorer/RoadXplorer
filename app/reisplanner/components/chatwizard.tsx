@@ -401,7 +401,11 @@ export default function ChatWizard({
   const [geocodeBestemming, setGeocodeBestemming] = useState<{ query: string; coords: [number, number] } | null>(null);
   const [geocodeReisStart, setGeocodeReisStart] = useState<{ query: string; coords: [number, number] } | null>(null);
   const bestemmingLabel = displayBestemming === 'Nog te kiezen' ? '' : displayBestemming;
-  const bestemmingQuery = (bestemmingLabel || profiel.bestemming || '').trim();
+  const bestemmingQuery = (
+    reisStijl === 'fly_drive' && profiel.bestemming.trim()
+      ? profiel.bestemming
+      : bestemmingLabel || profiel.bestemming
+  ).trim();
   const bestemmingCoords = geocodeBestemming && geocodeBestemming.query === bestemmingQuery
     ? geocodeBestemming.coords
     : null;
@@ -521,10 +525,17 @@ export default function ChatWizard({
       });
     }
 
-    if (stops.length === 0 && bestemmingCoords) {
+    const lastStop = stops[stops.length - 1];
+    const bestemmingIsLaatsteStop = Boolean(
+      lastStop &&
+      bestemmingCoords &&
+      Math.abs(lastStop.coordinates[0] - bestemmingCoords[0]) < 0.01 &&
+      Math.abs(lastStop.coordinates[1] - bestemmingCoords[1]) < 0.01
+    );
+    if (bestemmingCoords && (isFlyDrive || stops.length === 0) && !bestemmingIsLaatsteStop) {
       stops.push({
-        id: 'destination',
-        name: destination || 'Bestemming',
+        id: 'destination-endpoint',
+        name: (isFlyDrive && profiel.bestemming.trim()) || destination || 'Bestemming',
         coordinates: bestemmingCoords,
         type: 'destination',
         nights: profiel.totaalNachten || undefined,
@@ -533,7 +544,7 @@ export default function ChatWizard({
     }
 
     const originName = isFlyDrive
-      ? profiel.aankomstLocatie || destination
+      ? profiel.aankomstLocatie || (profiel.locatiesZelfde ? profiel.vertrekLocatie : '') || destination
       : profiel.vertrekLocatie || (displayVertrek === 'Nog te kiezen' ? '' : displayVertrek) || '';
     const vehicleLabels: Record<string, string> = {
       huur_camper: 'Camper huren',
@@ -1589,8 +1600,8 @@ export default function ChatWizard({
                     type="text"
                     value={profiel.vertrekLocatie}
                     onChange={(e) => setProfiel((p: any) => ({ ...p, vertrekLocatie: e.target.value }))}
-                    placeholder="Waar vertrek je vandaan?"
-                    className="w-full pl-10 bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 font-semibold outline-none placeholder:text-[11px] placeholder:text-gray-400"
+                    placeholder={reisStijl === 'fly_drive' ? 'Van welke stad of luchthaven vertrekken jullie?' : 'Waar vertrek je vandaan?'}
+                    className="w-full pl-10 bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-sm font-semibold text-[#0B2735] outline-none placeholder:text-sm placeholder:text-gray-500"
                     style={{ fontSize: '14px' }}
                     required
                   />
@@ -1604,8 +1615,9 @@ export default function ChatWizard({
                       type="text"
                       value={profiel.aankomstLocatie}
                       onChange={(e) => setProfiel((p: any) => ({ ...p, aankomstLocatie: e.target.value }))}
-                      placeholder="Bijv. Vancouver, Calgary, Kaapstad (startpunt rondreis)"
-                      className={`w-full pl-10 bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-xs font-bold outline-none placeholder:text-xs placeholder:text-gray-400 ${profiel.locatiesZelfde ? 'bg-[#F0FDF4] border-[#10B981]/30' : ''}`}
+                      placeholder="Startpunt rondreis, bijv. Vancouver"
+                      className={`w-full pl-10 bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-sm font-bold text-[#0B2735] outline-none placeholder:text-sm placeholder:text-gray-500 ${profiel.locatiesZelfde ? 'bg-[#F0FDF4] border-[#10B981]/30' : ''}`}
+                      style={{ fontSize: '14px' }}
                       required
                       disabled={profiel.locatiesZelfde}
                     />
@@ -2383,7 +2395,7 @@ export default function ChatWizard({
       <div className="lg:col-span-7 space-y-4 lg:sticky lg:top-20">
         
         {/* ReX Live Journey - cinematic 3D roadtrip visualisatie */}
-        <div className="h-[680px] sm:h-[720px] lg:h-[640px]">
+        <div className="h-[740px] sm:h-[780px] lg:h-[720px]">
           <ReXLiveJourney data={journeyData} onEdit={handleJourneyEdit} />
         </div>
         {false && (
