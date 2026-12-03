@@ -48,6 +48,7 @@ import { DailyWeatherForecastCard } from './weatherwidget';
 import { fetchDestinationImage } from './destination-images';
 import PremiumDashboardIcon from './premium-dashboard-icon';
 import { getConcreteWandelingen } from '../wandelingen';
+import type { Reisvoorziening } from '../reisvoorzieningen';
 
 interface ReisDashboardProps {
   profiel?: any;
@@ -61,6 +62,7 @@ interface ReisDashboardProps {
   setActieveDagDetail?: (dag: any) => void;
   genereerVolledigeDagPlanning?: () => Promise<void>;
   onUpdateDag?: (bijgewerkteDag: any) => void;
+  onUpdateReisvoorzieningen?: (reisvoorzieningen: Reisvoorziening[]) => Promise<void>;
   onOpenAuth?: () => void;
 }
 
@@ -80,6 +82,7 @@ export default function ReisDashboard({
   setActieveDagDetail,
   genereerVolledigeDagPlanning,
   onUpdateDag,
+  onUpdateReisvoorzieningen,
   onOpenAuth,
 }: ReisDashboardProps) {
   const router = useRouter();
@@ -955,7 +958,7 @@ export default function ReisDashboard({
 
   return (
     <div
-      className="w-full space-y-4 lg:min-h-[calc(100dvh-8rem)] lg:space-y-6 print:min-h-0 print:space-y-4"
+      className="w-full space-y-4 font-sans lg:min-h-[calc(100dvh-8rem)] lg:space-y-6 print:min-h-0 print:space-y-4"
       id="pdf-export-area"
     >
       {/* Force hex colors for html2canvas (Tailwind v4 oklab() unsupported) */}
@@ -1307,21 +1310,20 @@ export default function ReisDashboard({
       </div>
 
       {/* 3. MAIN CONTENT: ITINERARY, MAP AND TRIP ASSISTANT */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(220px,0.9fr)_minmax(0,2.4fr)_minmax(260px,1fr)] gap-4 items-start">
-        
-        {/* LINKER KOLOM: DAGPLANNING TIMELINE */}
-        <div className="space-y-3 order-1 lg:order-1">
-          <div className="bg-white rounded-3xl border border-gray-200/90 shadow-xs p-4">
-            <div className="flex flex-col gap-2 mb-3 pb-2 border-b border-gray-100 sm:flex-row sm:items-center sm:justify-between">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(280px,1.1fr)_minmax(0,2.25fr)_minmax(260px,1fr)] gap-4 items-start">
+        {/* LINKER KOLOM: DAGPLANNING TIMELINE - VERGROOT EN PROMINENTER */}
+        <div className="space-y-4 order-1 lg:order-1">
+          <div className="bg-white rounded-3xl border border-gray-200/90 shadow-sm p-5">
+            <div className="flex flex-col gap-3 mb-4 pb-3 border-b border-gray-100 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h3 className="font-extrabold text-sm text-[#0B2735]">Dagplanning</h3>
-                <p className="text-[10px] text-gray-400">{dagLijst.length} etappes</p>
+                <h3 className="font-extrabold text-lg text-[#0B2735]">Dagplanning</h3>
+                <p className="text-[11px] text-gray-400">{dagLijst.length} etappes</p>
               </div>
-              <div className="grid grid-cols-2 gap-1.5 sm:flex sm:items-center">
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
                 <button
                   type="button"
                   onClick={() => setShowRouteModal(true)}
-                  className="text-[11px] font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 px-2 py-1.5 rounded-lg flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap"
+                  className="text-[11px] font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 px-3 py-2 rounded-lg flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap"
                   title="Route bewerken of optimaliseren"
                 >
                   <PremiumDashboardIcon icon={ArrowUpDown} tone="teal" size="xs" /> Bewerk route
@@ -1329,16 +1331,16 @@ export default function ReisDashboard({
                 <button
                   type="button"
                   onClick={handleAddDag}
-                  className="text-xs font-bold text-[#0B7A7B] bg-white hover:bg-gray-50 border border-gray-200 rounded-lg px-2 py-1.5 flex items-center justify-center gap-0.5 cursor-pointer whitespace-nowrap"
+                  className="text-xs font-bold text-[#0B7A7B] bg-white hover:bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 flex items-center justify-center gap-0.5 cursor-pointer whitespace-nowrap"
                 >
                   <PremiumDashboardIcon icon={Plus} tone="teal" size="xs" /> Dag toevoegen
                 </button>
               </div>
             </div>
 
-            {/* Timeline lijst */}
+            {/* Timeline lijst - VERGROOT */}
             <div 
-              className="relative pl-6 space-y-2 before:absolute before:left-2 before:top-3 before:bottom-3 before:w-[2px] before:bg-gray-200 max-h-[580px] overflow-y-auto pr-1 scroll-smooth-touch no-scrollbar"
+              className="relative pl-8 space-y-3 before:absolute before:left-2 before:top-3 before:bottom-3 before:w-[3px] before:bg-gray-200 max-h-[650px] overflow-y-auto pr-2 scroll-smooth-touch no-scrollbar"
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
             >
@@ -1349,31 +1351,31 @@ export default function ReisDashboard({
                 return (
                   <div key={idx} className="relative group">
                     <div 
-                      className={`absolute -left-6 top-4 w-4 h-4 rounded-full border-2 transition-all ${
+                      className={`absolute -left-8 top-4 w-5 h-5 rounded-full border-3 transition-all ${
                         isSelected 
-                          ? 'bg-[#0B7A7B] border-white ring-2 ring-[#0B7A7B]' 
+                          ? 'bg-[#0B7A7B] border-white ring-3 ring-[#0B7A7B]' 
                           : 'bg-white border-gray-300 group-hover:border-gray-500'
                       }`}
                     />
-
+  
                     <div
                       onClick={() => {
                         setActiveDayIdx(idx);
                         setActieveDagDetail?.(dag);
                       }}
-                      className={`p-2.5 sm:p-3 rounded-2xl border transition-all cursor-pointer flex items-center gap-2 sm:gap-2.5 touch-target ${
+                      className={`p-3 sm:p-4 rounded-2xl border transition-all cursor-pointer flex items-center gap-3 sm:gap-4 touch-target ${
                         isSelected
-                          ? 'bg-[#EBF5F6] border-[#A2D0D8] shadow-xs'
+                          ? 'bg-[#EBF5F6] border-[#A2D0D8] shadow-sm'
                           : 'bg-white hover:bg-gray-50/80 border-gray-200'
                       }`}
                     >
                       <img
                         src={dag.foto || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=200&q=80'}
                         alt={dag.titel}
-                        className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl object-cover shrink-0 border border-black/5"
+                        className="w-12 h-11 sm:w-14 sm:h-14 rounded-xl object-cover shrink-0 border border-black/5"
                       />
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1 min-w-0 text-[10px] leading-tight">
+                        <div className="flex items-center gap-1 min-w-0 text-[11px] leading-tight">
                           <p className="font-extrabold text-[#0B2735] whitespace-nowrap">
                             {dag.dagNr || `Dag ${idx + 1}`}
                           </p>
@@ -1384,20 +1386,20 @@ export default function ReisDashboard({
                             </>
                           )}
                         </div>
-                        <p className="font-extrabold text-[13px] sm:text-sm text-[#0B2735] line-clamp-2 leading-snug break-words">
+                        <p className="font-extrabold text-[14px] sm:text-base text-[#0B2735] line-clamp-2 leading-snug break-words">
                           {dag.titel || `${dag.startpunt} → ${dag.eindpunt}`}
                         </p>
-                        <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-gray-500 font-medium mt-1 flex-wrap">
+                        <div className="flex items-center gap-2 text-[11px] sm:text-[12px] text-gray-500 font-medium mt-1.5 flex-wrap">
                           <span className="whitespace-nowrap">{dag.rijAfstandKm || 0} km • ± {dag.rijUren || 0}u</span>
                           {extraCount > 0 && (
-                            <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-900 font-bold px-1.5 py-0.5 rounded-full text-[10px]">
-                              <Star className="w-3 h-3 fill-current" /> {extraCount}
+                            <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-900 font-bold px-2 py-0.5 rounded-full text-[11px]">
+                              <Star className="w-3.5 h-3.5 fill-current" /> {extraCount}
                             </span>
                           )}
                         </div>
                         {eersteWandeling && (
-                          <p className="mt-1 flex min-w-0 items-center gap-1 text-[10px] font-semibold text-teal-800">
-                            <Footprints className="w-3 h-3 shrink-0" />
+                          <p className="mt-2 flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-teal-800">
+                            <Footprints className="w-3.5 h-3.5 shrink-0" />
                             <span className="truncate">{eersteWandeling.naam}</span>
                           </p>
                         )}
@@ -1409,11 +1411,12 @@ export default function ReisDashboard({
                           e.stopPropagation();
                           setShowDayEditModal(idx);
                         }}
-                        className="p-1.5 sm:p-2 text-gray-400 hover:text-[#0B7A7B] transition cursor-pointer print:hidden touch-target shrink-0"
+                        className="p-2 sm:p-2.5 text-gray-400 hover:text-[#0B7A7B] transition cursor-pointer print:hidden touch-target shrink-0"
                         title="Bewerk dag"
                         data-html2canvas-ignore="true"
                       >
                         <PremiumDashboardIcon icon={Edit3} tone="teal" size="xs" />
+  
                       </button>
                     </div>
                   </div>
@@ -1421,11 +1424,11 @@ export default function ReisDashboard({
               })}
             </div>
 
-            <div className="pt-3 border-t border-gray-150 mt-4 space-y-2 print:hidden" data-html2canvas-ignore="true">
+            <div className="pt-4 border-t border-gray-150 mt-5 space-y-3 print:hidden" data-html2canvas-ignore="true">
               <button
                 type="button"
                 onClick={() => setShowRouteModal(true)}
-                className="w-full bg-[#0B7A7B] hover:bg-teal-700 text-white font-extrabold text-xs py-2 px-3 rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full bg-[#0B7A7B] hover:bg-teal-700 text-white font-extrabold text-xs py-3 px-4 rounded-2xl shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <PremiumDashboardIcon icon={RefreshCw} tone="glass" size="xs" />
                 <span>Route bewerken na toevoegen</span>
@@ -1433,7 +1436,7 @@ export default function ReisDashboard({
               <button
                 type="button"
                 onClick={() => setShowFullPlanning(true)}
-                className="w-full bg-[#0E2931] hover:bg-[#0B7A7B] text-white font-extrabold text-xs py-2 px-3 rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full bg-[#0E2931] hover:bg-[#0B7A7B] text-white font-extrabold text-xs py-3 px-4 rounded-2xl shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <span>Volledige dagplanning</span>
                 <PremiumDashboardIcon icon={ChevronRight} tone="glass" size="xs" />
@@ -1449,6 +1452,11 @@ export default function ReisDashboard({
             bestemming={bestemming}
             dagLijst={dagLijst}
             bezienswaardigheden={highlightsLijst}
+            reisvoorzieningen={profiel?.reisvoorzieningen || []}
+            onReisvoorzieningenChange={async (reisvoorzieningen) => {
+              if (onUpdateReisvoorzieningen) await onUpdateReisvoorzieningen(reisvoorzieningen);
+              setProfiel?.((prev: any) => ({ ...prev, reisvoorzieningen }));
+            }}
             onAddHighlight={addHighlightToDag}
             variant="dashboard"
             landen={profiel?.multiCountryLijst || []}

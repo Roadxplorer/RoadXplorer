@@ -5,20 +5,25 @@ import {
   Compass,
   ExternalLink,
   MapPin,
+  Layers,
   Star,
   Check,
   Tent,
   Flag,
   BedDouble,
   Fuel,
+  Loader2,
   Maximize2,
   Route,
+  RefreshCw,
   Ship,
+  Sparkles,
   ShoppingCart,
   ZoomIn,
   ZoomOut
 } from 'lucide-react';
 import PremiumDashboardIcon from './premium-dashboard-icon';
+import { parseReisvoorzieningen, type Reisvoorziening, type ReisvoorzieningType } from '../reisvoorzieningen';
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -33,6 +38,9 @@ interface InteractieveKaartProps {
   dagLijst: any[];
   /** Alle highlights in de regio */
   bezienswaardigheden: any[];
+  /** AI-gegenereerde ferry-, tankstation- en supermarktstops */
+  reisvoorzieningen?: unknown;
+  onReisvoorzieningenChange?: (reisvoorzieningen: Reisvoorziening[]) => Promise<void> | void;
   /**
    * Wordt aangeroepen als de gebruiker een highlight op de kaart aan een dag toevoegt.
    * Laat de parent (bv. de plek waar DagDetailModal z'n data vandaan haalt) de dagplanning bijwerken.
@@ -44,6 +52,7 @@ interface InteractieveKaartProps {
 }
 
 type StopKind = 'start' | 'camping' | 'dag' | 'dest';
+type Kaartlaag = 'route' | 'overnachting' | 'camping' | 'highlight' | ReisvoorzieningType;
 
 interface Stop {
   key: string;
@@ -248,6 +257,12 @@ export default function InteractieveKaart({
   const [added, setAdded] = useState<Record<string, number>>({});
   const [toast, setToast] = useState<string | null>(null);
   const [geoBusy, setGeoBusy] = useState(false);
+  
+  // AI gegenereerde POIs - standaard uitgeschakeld, gebruiker kan ze tonen
+  const [showFerry, setShowFerry] = useState(false);
+  const [showTankstation, setShowTankstation] = useState(false);
+  const [showSupermarkt, setShowSupermarkt] = useState(false);
+  const [showLegenda, setShowLegenda] = useState(true);
 
   const destFallback: LatLng = bestemming.toLowerCase().includes('noorwegen')
     ? [60.472, 8.4689]
@@ -575,8 +590,17 @@ export default function InteractieveKaart({
       markerRefs.current[s.key] = m;
     });
 
+    // Highlights (klikbaar + toevoegen aan dagplanning) - filter op AI POI types
+    const filteredHighlightsResolved = highlightsResolved.filter((h) => {
+      const cat = h.raw?.categorie?.toLowerCase() || '';
+      if (cat.includes('ferry') && !showFerry) return false;
+      if (cat.includes('tankstation') && !showTankstation) return false;
+      if (cat.includes('supermarkt') && !showSupermarkt) return false;
+      return true;
+    });
+    
     // Highlights (klikbaar + toevoegen aan dagplanning)
-    highlightsResolved.forEach((h) => {
+    filteredHighlightsResolved.forEach((h) => {
       if (!h.pos) return;
       const plannedDay = planned[h.key];
       const isPlanned = plannedDay !== undefined;
@@ -714,6 +738,28 @@ export default function InteractieveKaart({
           </div>
         </div>
 
+        {/* AI POI Toggle Controls */}
+        <div className="bg-white/95 backdrop-blur-md p-2 rounded-2xl shadow-lg border border-gray-200 text-[11px] font-bold text-[#0B2735] flex flex-col gap-1.5 w-fit min-w-[140px]">
+          <div className="flex items-center gap-1.5 px-1 py-0.5 text-[#0B7A7B] font-extrabold">
+            <PremiumDashboardIcon icon={Sparkles} tone="gold" size="2xs" />
+            <span>AI Locaties</span>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="flex items-center gap-2 px-1 py-0.5 text-teal-700 font-medium cursor-pointer">
+              <input type="checkbox" checked={showFerry} onChange={(e) => setShowFerry(e.target.checked)} className="w-4 h-4 accent-teal-600" />
+              <PremiumDashboardIcon icon={Ship} tone="teal" size="2xs" /> <span>Ferries</span>
+            </label>
+            <label className="flex items-center gap-2 px-1 py-0.5 text-red-600 font-medium cursor-pointer">
+              <input type="checkbox" checked={showTankstation} onChange={(e) => setShowTankstation(e.target.checked)} className="w-4 h-4 accent-rose-600" />
+              <PremiumDashboardIcon icon={Fuel} tone="rose" size="2xs" /> <span>Tankstations</span>
+            </label>
+            <label className="flex items-center gap-2 px-1 py-0.5 text-purple-600 font-medium cursor-pointer">
+              <input type="checkbox" checked={showSupermarkt} onChange={(e) => setShowSupermarkt(e.target.checked)} className="w-4 h-4 accent-purple-600" />
+              <PremiumDashboardIcon icon={ShoppingCart} tone="ink" size="2xs" /> <span>Supermarkten</span>
+            </label>
+          </div>
+        </div>
+
         {/* Top Right: Zoom controls and Fullscreen */}
         <div className="absolute top-3 right-3 z-[400] flex flex-col items-center gap-2 pointer-events-auto">
           <div className="bg-white/95 backdrop-blur-md rounded-xl shadow-md border border-gray-200 flex flex-col overflow-hidden text-sm font-bold text-gray-700">
@@ -841,9 +887,9 @@ export default function InteractieveKaart({
           </div>
         </div>
 
-        {/* Legenda */}
-        <aside className="bg-white/5 border border-white/10 rounded-2xl p-3 text-xs space-y-4 max-h-[460px] overflow-y-auto">
-          <section>
+        {/* Legenda - Premium Look */ }
+        <aside className="bg-white/5 border border-white/10 rounded-2xl p-3 text-xs space-y-4 max-h-[460px] overflow-y-auto font-sans">
+          <section className="p-2 rounded-xl bg-white/5 border border-white/10">
             <p className="font-extrabold text-[10px] text-gray-400 uppercase tracking-wider mb-2">Route</p>
             <ul className="space-y-1">
               <li className="flex items-center gap-2 font-bold">
@@ -868,7 +914,7 @@ export default function InteractieveKaart({
             </ul>
           </section>
 
-          <section>
+          <section className="p-2 rounded-xl bg-white/5 border border-white/10">
             <p className="font-extrabold text-[10px] text-gray-400 uppercase tracking-wider mb-2 flex items-center gap-1">
               <Tent className="w-3 h-3" /> Geselecteerde campings ({campingStops.length})
             </p>
@@ -891,7 +937,7 @@ export default function InteractieveKaart({
             </ul>
           </section>
 
-          <section>
+          <section className="p-2 rounded-xl bg-white/5 border border-white/10">
             <p className="font-extrabold text-[10px] text-gray-400 uppercase tracking-wider mb-2 flex items-center gap-1">
               <Star className="w-3 h-3" /> Highlights in de regio ({highlights.length})
             </p>

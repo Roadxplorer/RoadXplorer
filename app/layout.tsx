@@ -67,7 +67,7 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-title" content="RoadXplorer" />
         <meta name="mobile-web-app-capable" content="yes" />
       </head>
-      <body className="min-h-full flex flex-col bg-[#F4F6F7] text-[#0B2735] overflow-x-hidden pb-safe">
+      <body className="min-h-full flex flex-col bg-[#F4F6F7] text-[#0B2735] overflow-x-hidden pb-safe font-sans">
         <Header />
         <main className="flex-grow">{children}</main>
       </body>
