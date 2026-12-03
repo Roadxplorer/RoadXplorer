@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { ArrowRight, CalendarDays, Car, Edit3, Gauge, MapPin, Moon, Route, Sparkles, Tent, Users, Wallet } from 'lucide-react';
 
@@ -78,6 +78,27 @@ const formatTripDate = (date: string | null): string | null => {
 
 export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
   const journey = data || null;
+  const headerOverlayRef = useRef<HTMLDivElement>(null);
+  const bottomOverlayRef = useRef<HTMLDivElement>(null);
+  const [mapPadding, setMapPadding] = useState({ top: 180, bottom: 400 });
+
+  useEffect(() => {
+    const header = headerOverlayRef.current;
+    const footer = bottomOverlayRef.current;
+    if (!header || !footer) return;
+
+    const observer = new ResizeObserver(() => {
+      const top = Math.ceil(header.getBoundingClientRect().height + 12);
+      const bottom = Math.ceil(footer.getBoundingClientRect().height + 12);
+      setMapPadding((current) => (
+        current.top === top && current.bottom === bottom ? current : { top, bottom }
+      ));
+    });
+
+    observer.observe(header);
+    observer.observe(footer);
+    return () => observer.disconnect();
+  }, []);
 
   // Leaflet verwacht [lat, lng]
   const center = useMemo<[number, number] | null>(
@@ -187,7 +208,6 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
   ].filter((tag): tag is NonNullable<typeof tag> => tag !== null);
   const zichtbareVoorkeurTags = voorkeurTags.slice(0, 4);
   const verborgenVoorkeuren = voorkeurTags.length - zichtbareVoorkeurTags.length;
-  const mapBottomPadding = nextStop?.image ? 300 : 220;
   const stats = [
     {
       id: 'nights',
@@ -233,7 +253,8 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
           origin={originMarker}
           zoom={heeftRoute ? 6 : journey?.trip.destination ? 5 : 4}
           dagen={journey?.trip.totalNights || 0}
-          bottomPadding={mapBottomPadding}
+          topPadding={mapPadding.top}
+          bottomPadding={mapPadding.bottom}
         />
       </div>
 
@@ -257,7 +278,7 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
         </div>
       )}
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-[500] bg-gradient-to-b from-[#061923]/95 via-[#061923]/65 to-transparent p-4 pb-12 sm:p-5 sm:pb-14">
+      <div ref={headerOverlayRef} className="pointer-events-none absolute inset-x-0 top-0 z-[500] bg-gradient-to-b from-[#061923]/95 via-[#061923]/65 to-transparent p-4 pb-12 sm:p-5 sm:pb-14">
         <div className="flex items-center justify-between gap-3">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.12em] text-white/85 backdrop-blur-md sm:text-[11px]">
             <Sparkles className="h-3.5 w-3.5 text-[#E9C16F]" /> Live reisverslag
@@ -294,7 +315,7 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
         </div>
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[500] bg-gradient-to-t from-[#061923] via-[#061923]/95 to-transparent p-3 pt-10 sm:p-4 sm:pt-12">
+      <div ref={bottomOverlayRef} className="pointer-events-none absolute inset-x-0 bottom-0 z-[500] bg-gradient-to-t from-[#061923] via-[#061923]/95 to-transparent p-3 pt-10 sm:p-4 sm:pt-12">
         <div className="pointer-events-auto rounded-3xl border border-white/15 bg-[#092B38]/95 p-3 shadow-2xl backdrop-blur-2xl sm:p-4">
           <div className="mb-2 flex items-center justify-between gap-3">
             <div>

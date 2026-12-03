@@ -14,6 +14,7 @@ interface LiveKaartProps {
   zoom?: number;
   highlights?: { i: number; coords: [number, number]; naam: string }[];
   dagen?: number;
+  topPadding?: number;
   bottomPadding?: number;
 }
 
@@ -32,19 +33,19 @@ function MapUI() {
   );
 }
 
-function FitRoute({ routeCoords, bottomPadding }: { routeCoords: [number, number][]; bottomPadding: number }) {
+function FitRoute({ routeCoords, topPadding, bottomPadding }: { routeCoords: [number, number][]; topPadding: number; bottomPadding: number }) {
   const map = useMap();
   useEffect(() => {
     if (routeCoords.length > 1) {
       map.fitBounds(routeCoords, {
-        paddingTopLeft: [56, 64],
+        paddingTopLeft: [56, topPadding],
         paddingBottomRight: [56, bottomPadding],
         maxZoom: 8,
       });
     } else if (routeCoords.length === 1) {
       map.setView(routeCoords[0], 7);
     }
-  }, [map, routeCoords, bottomPadding]);
+  }, [map, routeCoords, topPadding, bottomPadding]);
   return null;
 }
 
@@ -179,7 +180,7 @@ function MovingCamper({ routeCoords }: { routeCoords: [number, number][] }) {
   return null;
 }
 
-export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7, highlights = [], dagen = 0, bottomPadding = 128 }: LiveKaartProps) {
+export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7, highlights = [], dagen = 0, topPadding = 64, bottomPadding = 128 }: LiveKaartProps) {
   const routeGeometry = useMemo(() => createRouteGeometry(routeCoords), [routeCoords]);
   const tileUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 
@@ -187,7 +188,7 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
     <div className="absolute inset-0 overflow-hidden lo-mapreveal">
       <MapContainer center={center} zoom={zoom} scrollWheelZoom={false} zoomControl={false} style={{ height: '100%', width: '100%' }}>
         <TileLayer url={tileUrl} attribution='Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community' />
-        <FitRoute routeCoords={routeGeometry} bottomPadding={bottomPadding} />
+        <FitRoute routeCoords={routeGeometry} topPadding={topPadding} bottomPadding={bottomPadding} />
         {routeCoords.length >= 2 && (
           <>
             <Polyline positions={routeGeometry} pathOptions={{ color: '#D6A23A', opacity: 0.38, weight: 20, lineCap: 'round', lineJoin: 'round' }} />
