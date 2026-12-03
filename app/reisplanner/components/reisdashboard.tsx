@@ -1374,7 +1374,7 @@ export default function ReisDashboard({
       </div>
 
       {/* 3. MAIN CONTENT: ITINERARY, MAP AND TRIP ASSISTANT */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(260px,1.1fr)_minmax(0,2.3fr)_minmax(240px,1fr)] gap-4 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(320px,1.2fr)_minmax(0,2.1fr)_minmax(240px,1fr)] gap-4 items-start">
         {/* LINKER KOLOM: DAGPLANNING TIMELINE - VERGROOT EN PROMINENTER */}
         <div className="space-y-4 order-1 lg:order-1">
           <div className="bg-white rounded-3xl border border-gray-200/90 shadow-sm p-5">
@@ -1383,21 +1383,25 @@ export default function ReisDashboard({
                 <h3 className="font-extrabold text-xs text-[#0B2735]">Dagplanning</h3>
                 <p className="text-[9px] text-gray-400">{dagLijst.length} etappes</p>
               </div>
-              <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setShowRouteModal(true)}
-                  className="text-[11px] font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 px-3 py-2 rounded-lg flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap"
+                  className="text-[10px] font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 px-3 py-1.5 rounded-lg flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap"
                   title="Route bewerken of optimaliseren"
                 >
-                  <PremiumDashboardIcon icon={ArrowUpDown} tone="teal" size="xs" /> Bewerk route
+                  <PremiumDashboardIcon icon={ArrowUpDown} tone="teal" size="xs" />
+                  <span className="hidden sm:inline">Bewerk route</span>
+                  <span className="hidden sm:hidden">Route</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleAddDag}
                   className="text-xs font-bold text-[#0B7A7B] bg-white hover:bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 flex items-center justify-center gap-0.5 cursor-pointer whitespace-nowrap"
                 >
-                  <PremiumDashboardIcon icon={Plus} tone="teal" size="xs" /> Dag toevoegen
+                  <PremiumDashboardIcon icon={Plus} tone="teal" size="xs" />
+                  <span className="hidden sm:inline">Dag toevoegen</span>
+                  <span className="hidden sm:hidden">+ Dag</span>
                 </button>
               </div>
             </div>
