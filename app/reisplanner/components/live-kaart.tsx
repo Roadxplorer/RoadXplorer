@@ -16,6 +16,7 @@ interface LiveKaartProps {
   dagen?: number;
   topPadding?: number;
   bottomPadding?: number;
+  isRoundTripPreview?: boolean;
 }
 
 const MAP_MARKER_SVG = {
@@ -85,7 +86,7 @@ function getRouteWindingOffset(
   return [normalY * offset, normalX * offset / longitudeScale];
 }
 
-function createRouteGeometry(points: [number, number][]): [number, number][] {
+function createRouteGeometry(points: [number, number][], isRoundTripPreview: boolean): [number, number][] {
   if (points.length < 2) return points;
 
   const geometry: [number, number][] = [points[0]];
@@ -130,7 +131,9 @@ function createRouteGeometry(points: [number, number][]): [number, number][] {
       const controlOneWeight = 3 * inverseT ** 2 * t;
       const controlTwoWeight = 3 * inverseT * t ** 2;
       const endWeight = t ** 3;
-      const [latitudeOffset, longitudeOffset] = getRouteWindingOffset(start, end, t, 8, 0.1, 0.18);
+      const [latitudeOffset, longitudeOffset] = isRoundTripPreview
+        ? [0, 0]
+        : getRouteWindingOffset(start, end, t, 8, 0.1, 0.18);
       geometry.push([
         startWeight * start[0] + controlOneWeight * controlOne[0] + controlTwoWeight * controlTwo[0] + endWeight * end[0] + latitudeOffset,
         startWeight * start[1] + controlOneWeight * controlOne[1] + controlTwoWeight * controlTwo[1] + endWeight * end[1] + longitudeOffset,
@@ -195,8 +198,11 @@ function MovingCamper({ routeCoords }: { routeCoords: [number, number][] }) {
   return null;
 }
 
-export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7, highlights = [], dagen = 0, topPadding = 64, bottomPadding = 128 }: LiveKaartProps) {
-  const routeGeometry = useMemo(() => createRouteGeometry(routeCoords), [routeCoords]);
+export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7, highlights = [], dagen = 0, topPadding = 64, bottomPadding = 128, isRoundTripPreview = false }: LiveKaartProps) {
+  const routeGeometry = useMemo(
+    () => createRouteGeometry(routeCoords, isRoundTripPreview),
+    [routeCoords, isRoundTripPreview]
+  );
   const tileUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 
   return (

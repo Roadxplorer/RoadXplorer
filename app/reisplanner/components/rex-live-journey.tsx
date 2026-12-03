@@ -283,6 +283,7 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
           dagen={journey?.trip.totalNights || 0}
           topPadding={mapPadding.top}
           bottomPadding={mapPadding.bottom}
+          isRoundTripPreview={Boolean(journey?.previewRouteCoordinates?.length)}
         />
       </div>
 

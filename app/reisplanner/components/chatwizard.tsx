@@ -98,9 +98,9 @@ function createFlyDriveRoundTripPreview(origin: [number, number], totalNights: n
   const longitudeRadius = latitudeRadius / Math.max(Math.cos(latitude * Math.PI / 180), 0.35);
   const route: [number, number][] = [[longitude, latitude]];
 
-  for (let index = 0; index <= 16; index += 1) {
-    const angle = (index / 16) * Math.PI * 2;
-    const radiusVariation = 1 + 0.16 * Math.sin(angle * 3) + 0.08 * Math.cos(angle * 5);
+  for (let index = 0; index <= 12; index += 1) {
+    const angle = (index / 12) * Math.PI * 2;
+    const radiusVariation = 1 + 0.05 * Math.sin(angle * 3) + 0.025 * Math.cos(angle * 5);
     route.push([
       Math.max(-179.5, Math.min(179.5, longitude + Math.cos(angle) * longitudeRadius * radiusVariation)),
       Math.max(-84.5, Math.min(84.5, latitude + Math.sin(angle) * latitudeRadius * radiusVariation)),
