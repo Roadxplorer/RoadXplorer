@@ -234,14 +234,19 @@ function WeatherCard({
     const eersteVoorspelling = forecast[0]?.date;
     const laatsteVoorspelling = forecast[forecast.length - 1]?.date;
     const datumVoorbij = Boolean(targetDate && eersteVoorspelling && targetDate < eersteVoorspelling);
+    const komendeDagen = datumVoorbij ? forecast.slice(0, 4) : [];
 
     return (
       <div className="bg-white rounded-3xl border border-gray-200/90 shadow-sm p-4 space-y-3">
         <div className="flex items-center gap-3">
           <PremiumDashboardIcon icon={Compass} tone="teal" size="sm" />
           <div className="min-w-0">
-            <p className="text-[10px] font-bold text-[#0B7A7B] uppercase tracking-wider">Weer op je etappe</p>
-            <h4 className="font-extrabold text-sm text-[#0B2735] truncate">{forecastLabel}</h4>
+            <p className="text-[10px] font-bold text-[#0B7A7B] uppercase tracking-wider">
+              {datumVoorbij ? 'Weer op je bestemming' : 'Weer op je etappe'}
+            </p>
+            <h4 className="font-extrabold text-sm text-[#0B2735] truncate">
+              {datumVoorbij ? 'Verwachting komende dagen' : forecastLabel}
+            </h4>
             <p className="text-[11px] text-gray-500 truncate">{land}</p>
           </div>
         </div>
@@ -266,13 +271,25 @@ function WeatherCard({
               <p className="text-xs font-bold text-gray-600">{dagverwachting.tempMin}° min</p>
             </div>
           </div>
+        ) : datumVoorbij ? (
+          <div className="grid grid-cols-4 gap-1 rounded-2xl border border-gray-200 bg-[#F8FAFB] p-2">
+            {komendeDagen.map((dag) => (
+              <div key={dag.date} className="min-w-0 rounded-xl bg-white px-1 py-2 text-center">
+                <p className="truncate text-[9px] font-bold text-gray-500">{formatDate(dag.date)}</p>
+                <div className="my-1 flex justify-center">{weatherCodeToIcon(dag.weathercode)}</div>
+                <p className="text-xs font-extrabold text-[#0B2735]">{dag.tempMax}°</p>
+                <p className="text-[9px] font-semibold text-gray-500">{dag.tempMin}°</p>
+                {dag.precipProb !== null && dag.precipProb > 0 && (
+                  <p className="text-[8px] font-bold text-[#0B7A7B]">{dag.precipProb}% neerslag</p>
+                )}
+              </div>
+            ))}
+          </div>
         ) : (
           <p className="rounded-2xl border border-gray-200 bg-[#F8FAFB] p-3 text-[11px] leading-relaxed text-gray-600">
             {!targetDate
               ? 'Vul een reisdatum in om de verwachting voor deze etappe te bekijken.'
-              : datumVoorbij
-                ? 'Deze reisdatum is voorbij; er is geen actuele voorspelling beschikbaar.'
-                : `Een betrouwbare verwachting is beschikbaar tot ${laatsteVoorspelling ? formatDate(laatsteVoorspelling) : '16 dagen vooruit'}. Kom dichter bij vertrek terug.`}
+              : `Een betrouwbare verwachting is beschikbaar tot ${laatsteVoorspelling ? formatDate(laatsteVoorspelling) : '16 dagen vooruit'}. Kom dichter bij vertrek terug.`}
           </p>
         )}
         <p className="text-right text-[9px] text-gray-400">Weerdata: Open-Meteo</p>
