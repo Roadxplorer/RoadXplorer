@@ -44,7 +44,8 @@ import {
   MessageCircle
 } from 'lucide-react';
 import InteractieveKaart from './interactievekaart';
-import WeatherWidget, { DailyWeatherForecastCard } from './weatherwidget';
+import { DailyWeatherForecastCard } from './weatherwidget';
+import { fetchDestinationImage } from './destination-images';
 import PremiumDashboardIcon from './premium-dashboard-icon';
 
 interface ReisDashboardProps {
@@ -91,6 +92,9 @@ export default function ReisDashboard({
   };
   const bestemming = displayBestemming || profiel?.bestemming || 'Nog te kiezen';
   const vertrek = displayVertrek || profiel?.vertrekLocatie || 'Nog te kiezen';
+  const destinationImageQuery =
+    (Array.isArray(profiel?.multiCountryLijst) && profiel.multiCountryLijst[0]) ||
+    bestemming.split(',')[0].trim();
 
   // Datumformattering (nl) — toont echte chatwizard-datums in "14 aug" / "5 sep 2026" stijl.
   const formatDatum = (iso?: string, metJaar = false): string => {
@@ -121,6 +125,7 @@ export default function ReisDashboard({
     const src = Array.isArray(profiel?.dagPlanningsLijst) ? profiel.dagPlanningsLijst : [];
     return clone(src);
   });
+  const [destinationImage, setDestinationImage] = useState<string | null>(null);
 
   // Dagen: echte planning telt zoveel etappes als er zijn; anders totaalNachten uit de wizard.
   const totaalDagen = dagLijst.length > 0
@@ -845,7 +850,24 @@ export default function ReisDashboard({
     date.setUTCDate(date.getUTCDate() + activeDayIndex);
     return date.toISOString().slice(0, 10);
   }, [activeDay?.datum, activeDayIndex, profiel?.startDatum]);
+  useEffect(() => {
+    let cancelled = false;
+    setDestinationImage(null);
+
+    if (!destinationImageQuery || destinationImageQuery === 'Nog te kiezen') return;
+
+    const loadDestinationImage = async () => {
+      const image = await fetchDestinationImage(destinationImageQuery);
+      if (!cancelled && image) setDestinationImage(image);
+    };
+
+    loadDestinationImage();
+    return () => {
+      cancelled = true;
+    };
+  }, [destinationImageQuery]);
   const heroImage =
+    destinationImage ||
     activeDay?.foto ||
     dagLijst.find((dag) => dag.foto)?.foto ||
     highlightsLijst.find((highlight) => highlight.foto)?.foto ||
@@ -1569,15 +1591,7 @@ export default function ReisDashboard({
         </div>
       </div>
 
-      {/* 4. FULLWIDTH WEATHER OVERVIEW */}
-      <div className="w-full">
-        <WeatherWidget
-          landen={profiel?.multiCountryLijst?.length ? profiel.multiCountryLijst : [bestemming]}
-          useGpsFallback={!profiel?.multiCountryLijst?.length}
-        />
-      </div>
-
-      {/* 5. QUICK LINKS */}
+      {/* 4. QUICK LINKS */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2">
           <div 
             onClick={() => setShowVoertuigModal(true)}

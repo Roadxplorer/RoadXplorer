@@ -9,6 +9,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import LiveReisOverzicht from './live-reis-overzicht';
 import type { JourneyData, JourneyEditSection, JourneyStop } from './rex-live-journey';
+import { fetchDestinationImage } from './destination-images';
 
 const ReXLiveJourney = dynamic(() => import('./rex-live-journey'), { ssr: false });
 import {
@@ -209,55 +210,6 @@ const REGIO_LABELS: Record<string, string> = {
 };
 
 const POPULAIRE_LANDEN = ['Noorwegen', 'Frankrijk', 'Italië', 'Spanje', 'Oostenrijk', 'Duitsland', 'Zwitserland', 'Kroatië', 'Zweden', 'Denemarken', 'Portugal', 'Canada', 'Verenigde Staten', 'Australië', 'Nieuw-Zeeland', 'Zuid-Afrika', 'Thailand', 'Japan', 'IJsland', 'Ierland'];
-
-const LANDMARK_MAP: Record<string, string> = {
-  NO: 'Geirangerfjord',
-  FR: 'Paris',
-  IT: 'Dolomites',
-  ES: 'Sagrada Família',
-  AT: 'Hallstatt',
-  DE: 'Neuschwanstein Castle',
-  CH: 'Matterhorn',
-  HR: 'Dubrovnik',
-  SE: 'Stockholm',
-  DK: 'Copenhagen',
-  PT: 'Lisbon',
-  BE: 'Bruges',
-  FI: 'Helsinki',
-  IS: 'Skógafoss',
-  IE: 'Cliffs of Moher',
-  PL: 'Kraków',
-  CZ: 'Prague',
-  HU: 'Budapest',
-  GR: 'Santorini',
-  TR: 'Cappadocia',
-  CA: 'Banff National Park',
-  US: 'Grand Canyon',
-  BR: 'Rio de Janeiro',
-  AR: 'Perito Moreno Glacier',
-  CL: 'Torres del Paine',
-  PE: 'Machu Picchu',
-  CO: 'Cartagena, Colombia',
-  EC: 'Galápagos Islands',
-  AU: 'Great Barrier Reef',
-  NZ: 'Milford Sound',
-  ZA: 'Cape Town',
-  NA: 'Sossusvlei',
-  MA: 'Marrakesh',
-  EG: 'Pyramids of Giza',
-  KE: 'Maasai Mara',
-  TZ: 'Serengeti',
-  BW: 'Okavango Delta',
-  MW: 'Lake Malawi',
-  TH: 'Bangkok',
-  JP: 'Mount Fuji',
-  IN: 'Taj Mahal',
-  VN: 'Ha Long Bay',
-  ID: 'Bali',
-  MY: 'Petronas Towers',
-  LK: 'Sigiriya',
-  NP: 'Mount Everest',
-};
 
 const IMAGE_MAP: Record<string, string> = {
   NO: 'https://picsum.photos/seed/NO/600/400',
@@ -713,18 +665,8 @@ export default function ChatWizard({
       if (missing.length === 0) return;
       const results = await Promise.all(
         missing.map(async (land) => {
-          try {
-            const query = LANDMARK_MAP[land.code] || land.naam;
-            const res = await fetch(
-              `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`
-            );
-            if (!res.ok) return null;
-            const data = await res.json();
-            const src = data.originalimage?.source || data.thumbnail?.source;
-            return src ? { code: land.code, src } : null;
-          } catch {
-            return null;
-          }
+          const src = await fetchDestinationImage(land.naam);
+          return src ? { code: land.code, src } : null;
         })
       );
       if (cancelled) return;
