@@ -1,7 +1,24 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Compass, ExternalLink, MapPin, Star, Check, Tent, Flag } from 'lucide-react';
+import {
+  Compass,
+  ExternalLink,
+  MapPin,
+  Star,
+  Check,
+  Tent,
+  Flag,
+  BedDouble,
+  Fuel,
+  Maximize2,
+  Route,
+  Ship,
+  ShoppingCart,
+  ZoomIn,
+  ZoomOut
+} from 'lucide-react';
+import PremiumDashboardIcon from './premium-dashboard-icon';
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -672,27 +689,27 @@ export default function InteractieveKaart({
 
           {/* Floating Layer Toggle Box */}
           <div className="bg-white/95 backdrop-blur-md p-2 rounded-2xl shadow-lg border border-gray-200 text-[11px] font-bold text-[#0B2735] flex flex-col gap-1 w-fit min-w-[125px]">
-            <div className="flex items-center gap-1.5 px-1 py-0.5 text-blue-600 font-extrabold">
-              <span className="w-2.5 h-0.5 bg-blue-600 rounded-full inline-block"></span>
+            <div className="flex items-center gap-1.5 px-1 py-0.5 text-[#0B7A7B] font-extrabold">
+              <PremiumDashboardIcon icon={Route} tone="teal" size="2xs" />
               <span>Route</span>
             </div>
             <div className="flex items-center gap-1.5 px-1 py-0.5 text-gray-700 font-medium">
-              <span>⛺</span> <span>Overnachting</span>
+              <PremiumDashboardIcon icon={BedDouble} tone="ink" size="2xs" /> <span>Overnachting</span>
             </div>
             <div className="flex items-center gap-1.5 px-1 py-0.5 text-emerald-700 font-medium">
-              <span>🌲</span> <span>Camping</span>
+              <PremiumDashboardIcon icon={Tent} tone="emerald" size="2xs" /> <span>Camping</span>
             </div>
             <div className="flex items-center gap-1.5 px-1 py-0.5 text-amber-600 font-medium">
-              <span>⭐</span> <span>Highlight</span>
+              <PremiumDashboardIcon icon={Star} tone="gold" size="2xs" /> <span>Highlight</span>
             </div>
-            <div className="flex items-center gap-1.5 px-1 py-0.5 text-sky-600 font-medium">
-              <span>⛴</span> <span>Ferry</span>
+            <div className="flex items-center gap-1.5 px-1 py-0.5 text-teal-700 font-medium">
+              <PremiumDashboardIcon icon={Ship} tone="teal" size="2xs" /> <span>Ferry</span>
             </div>
             <div className="flex items-center gap-1.5 px-1 py-0.5 text-red-600 font-medium">
-              <span>⛽</span> <span>Tankstation</span>
+              <PremiumDashboardIcon icon={Fuel} tone="rose" size="2xs" /> <span>Tankstation</span>
             </div>
             <div className="flex items-center gap-1.5 px-1 py-0.5 text-purple-600 font-medium">
-              <span>🛒</span> <span>Supermarkt</span>
+              <PremiumDashboardIcon icon={ShoppingCart} tone="ink" size="2xs" /> <span>Supermarkt</span>
             </div>
           </div>
         </div>
@@ -706,7 +723,7 @@ export default function InteractieveKaart({
               className="w-8 h-8 flex items-center justify-center hover:bg-gray-100 transition border-b border-gray-150"
               title="Inzoomen"
             >
-              +
+              <PremiumDashboardIcon icon={ZoomIn} tone="ink" size="2xs" />
             </button>
             <button 
               type="button"
@@ -714,7 +731,7 @@ export default function InteractieveKaart({
               className="w-8 h-8 flex items-center justify-center hover:bg-gray-100 transition"
               title="Uitzoomen"
             >
-              -
+              <PremiumDashboardIcon icon={ZoomOut} tone="ink" size="2xs" />
             </button>
           </div>
           <button 
@@ -729,7 +746,7 @@ export default function InteractieveKaart({
             className="w-8 h-8 bg-white/95 backdrop-blur-md rounded-xl shadow-md border border-gray-200 flex items-center justify-center text-xs text-gray-700 hover:bg-gray-100 transition"
             title="Volledig scherm"
           >
-            ⛶
+            <PremiumDashboardIcon icon={Maximize2} tone="ink" size="2xs" />
           </button>
         </div>
 
@@ -743,7 +760,7 @@ export default function InteractieveKaart({
         {/* Bottom Bar: Scale / Tag Pills on left, Open in Google Maps on right */}
         <div className="absolute bottom-3 left-3 z-[400] flex items-center gap-2 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl shadow-md border border-gray-200 text-[10px] font-bold text-gray-700 pointer-events-auto">
           <span className="text-gray-400 border-r border-gray-300 pr-2">50 km</span>
-          <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-blue-500"></span> Reis</span>
+          <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-[#0B7A7B]"></span> Reis</span>
           {landen.length > 0 ? (
             landen.map((land) => (
               <span key={land} className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-amber-500"></span> {land}</span>
@@ -753,7 +770,7 @@ export default function InteractieveKaart({
           )}
           <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-amber-400"></span> Campings</span>
           <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-teal-500"></span> Punten</span>
-          <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-blue-600"></span> Reis</span>
+          <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-[#0B7A7B]"></span> Reis</span>
           <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-rose-500"></span> Routewijzigingen</span>
         </div>
 
@@ -763,7 +780,7 @@ export default function InteractieveKaart({
             onClick={openGoogleMapsDirections}
             className="bg-[#0E2931] hover:bg-[#0B7A7B] text-white font-extrabold px-3.5 py-2 rounded-xl text-xs shadow-xl flex items-center gap-2 transition border border-white/20 cursor-pointer"
           >
-            <Compass className="w-3.5 h-3.5" />
+            <PremiumDashboardIcon icon={Compass} tone="glass" size="xs" />
             <span>Open in Google Maps</span>
           </button>
         </div>
@@ -863,7 +880,7 @@ export default function InteractieveKaart({
                     onClick={() => focusMarker(s.key, s.pos)}
                     className="w-full text-left flex items-start gap-2 hover:bg-white/10 rounded-lg px-1 py-1"
                   >
-                    <span className="text-sm leading-none">🏕️</span>
+                    <PremiumDashboardIcon icon={Tent} tone="emerald" size="2xs" />
                     <span className="min-w-0">
                       <span className="block font-bold truncate">{s.label}</span>
                       <span className="block text-[10px] text-gray-400">{dayLabels[s.dayIdx ?? 0]}</span>

@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Sun, Cloud, CloudRain, Snowflake, Wind, Thermometer, Droplet, Compass, MapPin } from 'lucide-react';
+import { Sun, Cloud, CloudRain, Snowflake, Compass, AlertCircle } from 'lucide-react';
+import PremiumDashboardIcon from './premium-dashboard-icon';
 
 interface WeatherData {
   temperature: number;
@@ -61,9 +62,9 @@ function weatherCodeToIcon(code: number) {
   if (code === 0) return <Sun className="w-5 h-5 text-yellow-400" />;
   if (code <= 3) return <Cloud className="w-5 h-5 text-gray-400" />;
   if (code <= 48) return <Cloud className="w-5 h-5 text-gray-300" />;
-  if (code <= 57) return <CloudRain className="w-5 h-5 text-blue-500" />;
-  if (code <= 77) return <Snowflake className="w-5 h-5 text-blue-300" />;
-  if (code <= 86) return <CloudRain className="w-5 h-5 text-blue-400" />;
+  if (code <= 57) return <CloudRain className="w-5 h-5 text-[#0B7A7B]" />;
+  if (code <= 77) return <Snowflake className="w-5 h-5 text-slate-400" />;
+  if (code <= 86) return <CloudRain className="w-5 h-5 text-teal-600" />;
   return <CloudRain className="w-5 h-5 text-yellow-600" />;
 }
 
@@ -179,11 +180,11 @@ function WeatherCard({ land, useGps }: WeatherCardProps) {
 
   if (loading) {
     return (
-      <div className="bg-[#0E2931] rounded-3xl p-4 border border-white/10 shadow-xl flex items-center gap-3 animate-pulse">
-        <Compass className="w-5 h-5 text-[#0B7A7B] animate-spin" />
+      <div className="bg-white rounded-3xl p-4 border border-gray-200 shadow-sm flex items-center gap-3 animate-pulse">
+        <PremiumDashboardIcon icon={Compass} tone="teal" size="sm" />
         <div className="space-y-1">
-          <p className="text-[10px] font-extrabold text-white">Weer ophalen...</p>
-          <p className="text-[10px] text-gray-400">{land}</p>
+          <p className="text-[10px] font-extrabold text-[#0B2735]">Weer ophalen...</p>
+          <p className="text-[10px] text-gray-500">{land}</p>
         </div>
       </div>
     );
@@ -191,13 +192,11 @@ function WeatherCard({ land, useGps }: WeatherCardProps) {
 
   if (error) {
     return (
-      <div className="bg-[#0E2931] rounded-3xl p-4 border border-rose-200/50 shadow-xl flex items-center gap-3">
-        <div className="w-5 h-5 rounded-full bg-rose-500/20 flex items-center justify-center text-rose-400 shrink-0">
-          <span className="text-xs">⚠️</span>
-        </div>
+      <div className="bg-white rounded-3xl p-4 border border-rose-200 shadow-sm flex items-center gap-3">
+        <PremiumDashboardIcon icon={AlertCircle} tone="rose" size="sm" />
         <div className="space-y-1">
-          <p className="text-[10px] font-extrabold text-white">Weer niet beschikbaar</p>
-          <p className="text-[10px] text-gray-400">{error}</p>
+          <p className="text-[10px] font-extrabold text-[#0B2735]">Weer niet beschikbaar</p>
+          <p className="text-[10px] text-gray-500">{error}</p>
         </div>
       </div>
     );
@@ -208,48 +207,48 @@ function WeatherCard({ land, useGps }: WeatherCardProps) {
   const vandaag = forecast[0];
 
   return (
-    <div className="bg-[#0E2931] rounded-3xl p-4 border border-white/10 shadow-xl flex flex-col gap-3">
+    <div className="bg-white rounded-3xl p-4 border border-gray-200 shadow-sm flex flex-col gap-3">
       {/* Header */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
-          <div className="w-6 h-6 rounded-full bg-[#0B7A7B] flex items-center justify-center shrink-0">
-            <Compass className="w-3 h-3 text-white" />
-          </div>
+          <PremiumDashboardIcon icon={Compass} tone="teal" size="2xs" />
           <div>
-            <p className="text-[10px] font-extrabold text-[#D6A23A] uppercase tracking-wider">
+            <p className="text-[10px] font-extrabold text-[#0B7A7B] uppercase tracking-wider">
               {locatieBron === 'gps' ? 'Jouw live weer' : `Weer ${land}`}
             </p>
-            <p className="text-[9px] text-gray-300">{weather.temperature}°C • {weatherCodeToLabel(weather.weathercode)}</p>
+            <p className="text-[9px] text-gray-500">{weather.temperature}°C • {weatherCodeToLabel(weather.weathercode)}</p>
           </div>
         </div>
         <div className="text-right">
-          <p className="text-lg font-black text-white">{weather.temperature}°</p>
-          <p className="text-[9px] text-gray-400">{weather.windspeed} km/h wind</p>
+          <p className="text-lg font-black text-[#0B2735]">{weather.temperature}°</p>
+          <p className="text-[9px] text-gray-500">{weather.windspeed} km/h wind</p>
         </div>
       </div>
 
       {/* Grote icoon + temperatuur */}
-      <div className="flex items-center justify-between gap-2 bg-[#0B2735]/40 rounded-2xl p-2.5 border border-white/10">
+      <div className="flex items-center justify-between gap-2 bg-[#F8FAFB] rounded-2xl p-2.5 border border-gray-200">
         <div className="text-center flex-1">
-          <div className="text-2xl font-black text-white">{weatherCodeToIcon(weather.weathercode)}</div>
-          <p className="text-[9px] font-bold text-gray-300 uppercase">{weatherCodeToLabel(weather.weathercode)}</p>
+          <div className="mx-auto mb-1 flex h-9 w-9 items-center justify-center rounded-xl bg-[#FBF4E4] ring-1 ring-inset ring-[#D6A23A]/20">
+            {weatherCodeToIcon(weather.weathercode)}
+          </div>
+          <p className="text-[9px] font-bold text-gray-600 uppercase">{weatherCodeToLabel(weather.weathercode)}</p>
         </div>
         <div className="flex items-center gap-1.5 text-right">
           <div className="text-center">
-            <p className="text-sm font-bold text-white">{vandaag?.tempMax}°</p>
+            <p className="text-sm font-bold text-[#0B2735]">{vandaag?.tempMax}°</p>
             <p className="text-[9px] text-gray-400">Max</p>
           </div>
-          <div className="w-px h-3 bg-white/20" />
+          <div className="w-px h-3 bg-gray-300" />
           <div className="text-center">
-            <p className="text-sm font-bold text-white">{vandaag?.tempMin}°</p>
+            <p className="text-sm font-bold text-[#0B2735]">{vandaag?.tempMin}°</p>
             <p className="text-[9px] text-gray-400">Min</p>
           </div>
           {vandaag?.precipProb && vandaag.precipProb > 0 && (
-            <div className="w-px h-3 bg-white/20" />
+            <div className="w-px h-3 bg-gray-300" />
           )}
           {vandaag?.precipProb && vandaag.precipProb > 0 && (
             <div className="text-center">
-              <p className="text-sm font-bold text-blue-300">{vandaag.precipProb}%</p>
+              <p className="text-sm font-bold text-[#0B7A7B]">{vandaag.precipProb}%</p>
               <p className="text-[9px] text-gray-400">neerslag</p>
             </div>
           )}
@@ -259,18 +258,18 @@ function WeatherCard({ land, useGps }: WeatherCardProps) {
       {/* 15-daagse voorspelling */}
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-1.5">
-          <p className="text-[9px] font-extrabold text-[#D6A23A] uppercase tracking-wider">15-daagse voorspelling</p>
+          <p className="text-[9px] font-extrabold text-[#0B7A7B] uppercase tracking-wider">15-daagse voorspelling</p>
           <span className="text-[9px] text-gray-400">{forecast.length} dagen</span>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-1">
           {forecast.map((dag, i) => (
-            <div key={i} className="flex flex-col items-center gap-0.5 px-1 py-1 rounded-xl border border-white/10 bg-[#0B2735]/30 hover:bg-[#0B2735]/50 transition cursor-pointer group">
-              <p className="text-[9px] font-bold text-gray-200">{formatDate(dag.date)}</p>
-              <div className="text-[9px]">{weatherCodeToIcon(dag.weathercode)}</div>
-              <p className="text-[9px] font-extrabold text-white">{dag.tempMax}°</p>
-              <p className="text-[8px] text-gray-400">{dag.tempMin}°</p>
+            <div key={i} className="flex flex-col items-center gap-0.5 px-1 py-1 rounded-xl border border-gray-200 bg-white hover:bg-[#F8FAFB] transition cursor-pointer group">
+              <p className="text-[9px] font-bold text-gray-600">{formatDate(dag.date)}</p>
+              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FBF4E4]">{weatherCodeToIcon(dag.weathercode)}</div>
+              <p className="text-[9px] font-extrabold text-[#0B2735]">{dag.tempMax}°</p>
+              <p className="text-[8px] text-gray-500">{dag.tempMin}°</p>
               {dag.precipProb > 0 && (
-                <p className="text-[8px] text-blue-300 font-bold">{dag.precipProb}%</p>
+                <p className="text-[8px] text-[#0B7A7B] font-bold">{dag.precipProb}%</p>
               )}
             </div>
           ))}

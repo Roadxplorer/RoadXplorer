@@ -26,6 +26,8 @@ import {
   X,
   ChevronRight,
   Sun,
+  Cloud,
+  CloudRain,
   Camera,
   Layers,
   FileText,
@@ -40,10 +42,14 @@ import {
   ArrowRight,
   ArrowUpDown,
   Navigation,
-  Loader2
+  Loader2,
+  Shuffle,
+  Lightbulb,
+  MessageCircle
 } from 'lucide-react';
 import InteractieveKaart from './interactievekaart';
 import WeatherWidget from './weatherwidget';
+import PremiumDashboardIcon from './premium-dashboard-icon';
 
 interface ReisDashboardProps {
   profiel?: any;
@@ -909,12 +915,17 @@ export default function ReisDashboard({
 
   return (
     <div
-      className="w-full space-y-4 lg:min-h-[calc(100dvh-8rem)] lg:space-y-6 lg:rounded-[2rem] lg:border lg:border-white/10 lg:bg-gradient-to-br lg:from-[#071B24] lg:via-[#0B2735] lg:to-[#0B4455] lg:p-4 lg:shadow-2xl xl:p-6 print:min-h-0 print:space-y-4 print:rounded-none print:border-0 print:bg-white print:p-0 print:shadow-none"
+      className="w-full space-y-4 lg:min-h-[calc(100dvh-8rem)] lg:space-y-6 print:min-h-0 print:space-y-4"
       id="pdf-export-area"
     >
       {/* Force hex colors for html2canvas (Tailwind v4 oklab() unsupported) */}
       <style>{`
         #pdf-export-area { color: #0B2735 !important; }
+        #pdf-export-area svg.lucide {
+          stroke-width: 1.8;
+          stroke-linecap: round;
+          stroke-linejoin: round;
+        }
         #pdf-export-area [class*="#0b2735"], #pdf-export-area .bg-navy, #pdf-export-area .text-navy, #pdf-export-area .border-navy {
           color: #0B2735 !important;
           background-color: #0B2735 !important;
@@ -968,7 +979,7 @@ export default function ReisDashboard({
       {/* TOAST MELDING */}
       {toast && (
         <div className="fixed bottom-6 right-6 z-[10000] bg-[#0E2931] text-white font-bold px-4 py-2.5 rounded-2xl shadow-2xl text-xs flex items-center gap-2 border border-teal-500/30 animate-bounce">
-          <Check className="w-4 h-4 text-teal-400" /> {toast}
+          <PremiumDashboardIcon icon={Check} tone="emerald" size="xs" /> {toast}
         </div>
       )}
 
@@ -977,7 +988,7 @@ export default function ReisDashboard({
         <div className="bg-gradient-to-r from-teal-900 via-[#0B7A7B] to-emerald-800 text-white p-3.5 rounded-2xl shadow-md flex flex-col sm:flex-row items-center justify-between gap-3 border border-teal-400/30 animate-fadeIn">
           <div className="flex items-center gap-2.5 text-xs">
             <span className="w-7 h-7 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-              <Sparkles className="w-4 h-4 text-amber-300" />
+              <PremiumDashboardIcon icon={Sparkles} tone="glass" size="xs" />
             </span>
             <div>
               <p className="font-extrabold text-sm leading-tight">
@@ -997,8 +1008,8 @@ export default function ReisDashboard({
               disabled={aiRecalculatingRoute}
               className="bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black text-xs px-3.5 py-2 rounded-xl shadow-md transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
-              {aiRecalculatingRoute ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-              <span>{aiRecalculatingRoute ? 'ReX optimaliseert...' : '⚡ Herbereken route'}</span>
+              {aiRecalculatingRoute ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <PremiumDashboardIcon icon={RefreshCw} tone="ink" size="xs" />}
+              <span>{aiRecalculatingRoute ? 'ReX optimaliseert...' : 'Herbereken route'}</span>
             </button>
             <button
               type="button"
@@ -1006,7 +1017,7 @@ export default function ReisDashboard({
               disabled={aiLoadingHighlights || aiRecalculatingRoute}
               className="bg-[#0B2735] hover:bg-[#0B4455] text-white font-black text-xs px-3.5 py-2 rounded-xl shadow-md transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
-              <Compass className="w-3.5 h-3.5" />
+              <PremiumDashboardIcon icon={Compass} tone="glass" size="xs" />
               <span>Volledige planning herberekenen</span>
             </button>
             <button
@@ -1063,7 +1074,7 @@ export default function ReisDashboard({
                 className="bg-white/20 hover:bg-white/35 text-white font-black text-xs px-3.5 py-2 rounded-xl backdrop-blur-md border border-white/30 transition flex items-center gap-1.5 shadow-sm cursor-pointer"
                 title="Reis aanpassen (bestemming, datums, voertuig)"
               >
-                <Edit3 className="w-3.5 h-3.5 text-teal-200" />
+                <PremiumDashboardIcon icon={Edit3} tone="glass" size="xs" />
                 <span>Reis bewerken</span>
               </button>
               <button
@@ -1072,7 +1083,7 @@ export default function ReisDashboard({
                 className="bg-white/20 hover:bg-white/35 text-white font-black text-xs px-3.5 py-2 rounded-xl backdrop-blur-md border border-white/30 transition flex items-center gap-1.5 shadow-sm cursor-pointer"
                 title="Open ReX AI ChatWizard"
               >
-                <Sparkles className="w-3.5 h-3.5 text-[#D6A23A]" />
+                <PremiumDashboardIcon icon={Sparkles} tone="glass" size="xs" />
                 <span>ReX ChatWizard</span>
               </button>
               <button
@@ -1080,8 +1091,9 @@ export default function ReisDashboard({
                 onClick={handleShare}
                 className="bg-black/40 hover:bg-black/60 text-white font-bold text-xs px-3.5 py-2 rounded-xl backdrop-blur-md border border-white/20 transition flex items-center gap-1.5 shadow-sm cursor-pointer"
               >
-                <Share2 className="w-3.5 h-3.5" />
-                <span>Reis delen &rarr;</span>
+                <PremiumDashboardIcon icon={Share2} tone="glass" size="xs" />
+                <span>Reis delen</span>
+                <PremiumDashboardIcon icon={ArrowRight} tone="glass" size="xs" />
               </button>
               <button
                 type="button"
@@ -1092,7 +1104,7 @@ export default function ReisDashboard({
                 }`}
                 title="Opslaan in Supabase"
               >
-                <Database className="w-3.5 h-3.5" />
+                <PremiumDashboardIcon icon={Database} tone="glass" size="xs" />
                 <span className="hidden md:inline">{savingRoute ? 'Opslaan...' : routeSaved ? 'Opgeslagen' : 'Opslaan'}</span>
               </button>
               <button
@@ -1102,7 +1114,7 @@ export default function ReisDashboard({
                 className="bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black text-xs px-3 py-2 rounded-xl shadow-md transition flex items-center gap-1.5 cursor-pointer"
                 title="Exporteer als PDF"
               >
-                <DownloadIcon className="w-3.5 h-3.5" />
+                <PremiumDashboardIcon icon={DownloadIcon} tone="ink" size="xs" />
                 <span className="hidden md:inline">{exportingPdf ? '...' : 'PDF'}</span>
               </button>
             </div>
@@ -1151,7 +1163,7 @@ export default function ReisDashboard({
               onClick={() => setShowVoertuigModal(true)}
               className="text-[11px] font-bold text-[#0B7A7B] hover:underline flex items-center gap-0.5 mt-0.5 cursor-pointer"
             >
-              Bekijk voertuig &rarr;
+              Bekijk voertuig <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
@@ -1172,7 +1184,7 @@ export default function ReisDashboard({
               onClick={() => setShowCampingsModal(true)}
               className="text-[11px] font-bold text-[#0B7A7B] hover:underline flex items-center gap-0.5 mt-0.5 cursor-pointer"
             >
-              Bekijk campings &rarr;
+              Bekijk campings <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
@@ -1193,7 +1205,7 @@ export default function ReisDashboard({
               onClick={() => setShowUitrustingModal(true)}
               className="text-[11px] font-bold text-[#0B7A7B] hover:underline flex items-center gap-0.5 mt-0.5 cursor-pointer"
             >
-              Bekijk uitrusting &rarr;
+              Bekijk uitrusting <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
@@ -1246,7 +1258,7 @@ export default function ReisDashboard({
               onClick={() => setShowChecklistModal(true)}
               className="text-[10px] font-bold text-gray-700 hover:text-[#0B7A7B] border border-gray-200 rounded-lg px-2 py-0.5 mt-1 transition cursor-pointer flex items-center gap-0.5"
             >
-              Bekijk checklist &rarr;
+              Bekijk checklist <ArrowRight className="w-3 h-3" />
             </button>
           </div>
         </div>
@@ -1270,14 +1282,14 @@ export default function ReisDashboard({
                   className="text-[11px] font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 px-2 py-1 rounded-lg flex items-center gap-1 cursor-pointer transition"
                   title="Route bewerken of optimaliseren"
                 >
-                  <ArrowUpDown className="w-3 h-3" /> Bewerk route
+                  <PremiumDashboardIcon icon={ArrowUpDown} tone="teal" size="xs" /> Bewerk route
                 </button>
                 <button
                   type="button"
                   onClick={handleAddDag}
                   className="text-xs font-bold text-[#0B7A7B] hover:text-teal-800 flex items-center gap-0.5 cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" /> Dag
+                  <PremiumDashboardIcon icon={Plus} tone="teal" size="xs" /> Dag
                 </button>
               </div>
             </div>
@@ -1331,7 +1343,7 @@ export default function ReisDashboard({
                           <span>{dag.rijAfstandKm || 0} km • ± {dag.rijUren || 0}u</span>
                           {extraCount > 0 && (
                             <span className="bg-amber-100 text-amber-900 font-bold px-2 py-0.5 rounded-full text-[10px]">
-                              ★ {extraCount}
+                              <Star className="w-3 h-3 fill-current" /> {extraCount}
                             </span>
                           )}
                         </div>
@@ -1347,7 +1359,7 @@ export default function ReisDashboard({
                         title="Bewerk dag"
                         data-html2canvas-ignore="true"
                       >
-                        <Edit3 className="w-4.5 h-4.5" />
+                        <PremiumDashboardIcon icon={Edit3} tone="teal" size="xs" />
                       </button>
                     </div>
                   </div>
@@ -1361,7 +1373,7 @@ export default function ReisDashboard({
                 onClick={() => setShowRouteModal(true)}
                 className="w-full bg-[#0B7A7B] hover:bg-teal-700 text-white font-extrabold text-xs py-2 px-3 rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <RefreshCw className="w-3.5 h-3.5" />
+                <PremiumDashboardIcon icon={RefreshCw} tone="glass" size="xs" />
                 <span>Route bewerken na toevoegen</span>
               </button>
               <button
@@ -1370,7 +1382,7 @@ export default function ReisDashboard({
                 className="w-full bg-[#0E2931] hover:bg-[#0B7A7B] text-white font-extrabold text-xs py-2 px-3 rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <span>Volledige dagplanning</span>
-                <ChevronRight className="w-4 h-4" />
+                <PremiumDashboardIcon icon={ChevronRight} tone="glass" size="xs" />
               </button>
             </div>
           </div>
@@ -1391,9 +1403,7 @@ export default function ReisDashboard({
           {/* ONDER DE KAART: SNELLE BALK VOOR BEZIENSWAARDIGHEDEN OP BESTEMMING */}
           <div className="bg-white rounded-2xl border border-gray-200/90 shadow-xs p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-xl bg-amber-100 flex items-center justify-center text-amber-700 shrink-0 font-bold">
-                ★
-              </span>
+              <PremiumDashboardIcon icon={Star} tone="gold" size="sm" />
               <div>
                 <p className="text-xs font-extrabold text-[#0B2735]">
                   {highlightsLijst.length} bezienswaardigheden
@@ -1412,7 +1422,7 @@ export default function ReisDashboard({
                 disabled={aiLoadingHighlights}
                 className="bg-[#EBF5F6] hover:bg-teal-100 text-[#0B7A7B] font-extrabold text-xs px-3 py-1.5 rounded-xl border border-teal-200 transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
               >
-                {aiLoadingHighlights ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Bot className="w-3.5 h-3.5" />}
+                {aiLoadingHighlights ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <PremiumDashboardIcon icon={Bot} tone="teal" size="xs" />}
                 <span>{aiLoadingHighlights ? 'ReX zoekt...' : 'Vraag AI meer'}</span>
               </button>
               <button
@@ -1421,7 +1431,7 @@ export default function ReisDashboard({
                 className="bg-[#0B7A7B] hover:bg-teal-700 text-white font-extrabold text-xs px-3.5 py-1.5 rounded-xl transition flex items-center gap-1 cursor-pointer"
               >
                 <span>Bekijk alle ({highlightsLijst.length})</span>
-                <ChevronRight className="w-3.5 h-3.5" />
+                <PremiumDashboardIcon icon={ChevronRight} tone="glass" size="xs" />
               </button>
             </div>
           </div>
@@ -1433,15 +1443,7 @@ export default function ReisDashboard({
           {/* Card 1: ReX (AI Travel Assistant) */}
           <div className="bg-white rounded-3xl border border-gray-200/90 shadow-xs p-4 space-y-3">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-[#E6F3F5] border border-teal-200/80 flex items-center justify-center shrink-0 shadow-xs overflow-hidden relative">
-                <img
-                  src="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=120&q=80"
-                  alt="ReX"
-                  className="w-full h-full object-cover mix-blend-multiply opacity-80"
-                  onError={(e) => { (e.target as any).style.display = 'none'; }}
-                />
-                <Bot className="w-6 h-6 text-[#0B7A7B] absolute" />
-              </div>
+              <PremiumDashboardIcon icon={Bot} tone="teal" size="md" />
               <div>
                 <div className="flex items-center gap-1.5">
                   <h4 className="font-black text-sm text-[#0B2735]">ReX</h4>
@@ -1454,7 +1456,7 @@ export default function ReisDashboard({
             </div>
 
             <div className="bg-[#F8FAFB] border border-gray-200/80 rounded-2xl p-3 text-xs text-[#0B2735] leading-relaxed relative">
-              <p className="font-bold text-[#0B2735]">Hoi {profiel.username || 'Familie'}! ✌️</p>
+              <p className="font-bold text-[#0B2735]">Hoi {profiel.username || 'Familie'}!</p>
               <p className="mt-0.5 text-gray-700">Jullie reis ziet er geweldig uit!</p>
               <p className="mt-1 text-gray-500 text-[11px]">
                 {recenteToegevoegdeHighlights.length > 0
@@ -1469,8 +1471,8 @@ export default function ReisDashboard({
               onClick={handleStartChatWizard}
               className="w-full bg-gradient-to-r from-[#0B7A7B] to-[#0B2735] hover:opacity-95 text-white font-extrabold text-xs py-2.5 px-3 rounded-xl transition flex items-center justify-center gap-2 shadow-sm cursor-pointer print:hidden"
             >
-              <Sparkles className="w-3.5 h-3.5 text-[#D6A23A]" />
-              <span>💬 Open / Start ReX ChatWizard</span>
+              <PremiumDashboardIcon icon={MessageCircle} tone="glass" size="xs" />
+              <span>Open / Start ReX ChatWizard</span>
             </button>
 
             {/* 4 Actieknoppen in 2x2 grid */}
@@ -1480,7 +1482,8 @@ export default function ReisDashboard({
                 onClick={() => setShowRouteModal(true)}
                 className="bg-white hover:bg-[#F0F7F8] text-[#0B2735] border border-gray-200 hover:border-[#0B7A7B] p-3 rounded-xl transition flex items-center justify-center gap-1.5 shadow-2xs text-center cursor-pointer min-h-[44px]"
               >
-                <span>🔀 Pas route aan</span>
+                <PremiumDashboardIcon icon={Shuffle} tone="teal" size="xs" />
+                <span>Pas route aan</span>
               </button>
 
               <button
@@ -1488,7 +1491,8 @@ export default function ReisDashboard({
                 onClick={() => setShowHighlightModal(true)}
                 className="bg-white hover:bg-[#F0F7F8] text-[#0B2735] border border-gray-200 hover:border-[#0B7A7B] p-3 rounded-xl transition flex items-center justify-center gap-1.5 shadow-2xs text-center cursor-pointer min-h-[44px]"
               >
-                <span>💡 Alle highlights ({highlightsLijst.length})</span>
+                <PremiumDashboardIcon icon={Lightbulb} tone="gold" size="xs" />
+                <span>Alle highlights ({highlightsLijst.length})</span>
               </button>
 
               <button
@@ -1496,7 +1500,8 @@ export default function ReisDashboard({
                 onClick={() => setShowCampingsModal(true)}
                 className="bg-white hover:bg-[#F0F7F8] text-[#0B2735] border border-gray-200 hover:border-[#0B7A7B] p-3 rounded-xl transition flex items-center justify-center gap-1.5 shadow-2xs text-center cursor-pointer min-h-[44px]"
               >
-                <span>⛺ Zoek campings</span>
+                <PremiumDashboardIcon icon={Tent} tone="teal" size="xs" />
+                <span>Zoek campings</span>
               </button>
 
               <button
@@ -1504,7 +1509,8 @@ export default function ReisDashboard({
                 onClick={() => setShowRexAanbevelingenModal(true)}
                 className="bg-white hover:bg-[#F0F7F8] text-[#0B2735] border border-gray-200 hover:border-[#0B7A7B] p-3 rounded-xl transition flex items-center justify-center gap-1.5 shadow-2xs text-center cursor-pointer min-h-[44px]"
               >
-                <span>✨ Aanbevelingen</span>
+                <PremiumDashboardIcon icon={Sparkles} tone="gold" size="xs" />
+                <span>Aanbevelingen</span>
               </button>
             </div>
           </div>
@@ -1519,7 +1525,7 @@ export default function ReisDashboard({
                 </h4>
                 
                 <div className="flex items-center gap-3 mt-2">
-                  <Sun className="w-8 h-8 text-amber-500 shrink-0" />
+                  <PremiumDashboardIcon icon={Sun} tone="gold" size="md" />
                   <div>
                     <div className="flex items-baseline gap-1.5">
                       <span className="text-2xl font-black text-[#0B2735]">22°C</span>
@@ -1535,7 +1541,7 @@ export default function ReisDashboard({
                   className="text-[11px] font-bold text-[#0B7A7B] hover:underline flex items-center gap-0.5 mt-2 cursor-pointer print:hidden"
                   data-html2canvas-ignore="true"
                 >
-                  Bekijk weersverwachting &rarr;
+                  Bekijk weersverwachting <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
 
@@ -1618,7 +1624,7 @@ export default function ReisDashboard({
               <p className="text-[9px] text-gray-400">{startDatum} - {eindDatum.split(' ')[0]}</p>
             </div>
             <div className="flex justify-end pt-1">
-              <span className="text-[#0B7A7B] text-xs font-bold">&rarr;</span>
+              <PremiumDashboardIcon icon={ArrowRight} tone="teal" size="xs" />
             </div>
           </div>
 
@@ -1636,7 +1642,7 @@ export default function ReisDashboard({
               <p className="text-[10px] text-gray-500 truncate">Bekijk en beheer</p>
             </div>
             <div className="flex justify-end pt-1">
-              <span className="text-[#0B7A7B] text-xs font-bold">&rarr;</span>
+              <PremiumDashboardIcon icon={ArrowRight} tone="teal" size="xs" />
             </div>
           </div>
 
@@ -1654,7 +1660,7 @@ export default function ReisDashboard({
               <p className="text-[10px] text-gray-500 truncate">{uitrustingNaam}</p>
             </div>
             <div className="flex justify-end pt-1">
-              <span className="text-[#0B7A7B] text-xs font-bold">&rarr;</span>
+              <PremiumDashboardIcon icon={ArrowRight} tone="teal" size="xs" />
             </div>
           </div>
 
@@ -1672,7 +1678,7 @@ export default function ReisDashboard({
               <p className="text-[10px] text-gray-500 truncate">Alles op een rij</p>
             </div>
             <div className="flex justify-end pt-1">
-              <span className="text-[#0B7A7B] text-xs font-bold">&rarr;</span>
+              <PremiumDashboardIcon icon={ArrowRight} tone="teal" size="xs" />
             </div>
           </div>
 
@@ -1690,7 +1696,7 @@ export default function ReisDashboard({
               <p className="text-[10px] text-gray-500 truncate">Documenteer je reis</p>
             </div>
             <div className="flex justify-end pt-1">
-              <span className="text-[#0B7A7B] text-xs font-bold">&rarr;</span>
+              <PremiumDashboardIcon icon={ArrowRight} tone="teal" size="xs" />
             </div>
           </div>
 
@@ -1715,7 +1721,7 @@ export default function ReisDashboard({
                 className="w-full bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-extrabold text-[10px] py-1.5 px-2 rounded-lg shadow-sm transition flex items-center justify-center gap-1 cursor-pointer"
               >
                 <span>Start reisverhaal</span>
-                <span>&rarr;</span>
+                <PremiumDashboardIcon icon={ArrowRight} tone="ink" size="xs" />
               </button>
             </div>
           </div>
@@ -2146,8 +2152,8 @@ export default function ReisDashboard({
                     disabled={aiRecalculatingRoute}
                     className="bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black text-xs px-4 py-2.5 rounded-xl shadow-md transition flex items-center gap-2 cursor-pointer shrink-0 disabled:opacity-50"
                   >
-                    {aiRecalculatingRoute ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-                    <span>{aiRecalculatingRoute ? 'Bezig met herberekenen...' : '⚡ Laat ReX herberekenen'}</span>
+                    {aiRecalculatingRoute ? <Loader2 className="w-4 h-4 animate-spin" /> : <PremiumDashboardIcon icon={Sparkles} tone="ink" size="xs" />}
+                    <span>{aiRecalculatingRoute ? 'Bezig met herberekenen...' : 'Laat ReX herberekenen'}</span>
                   </button>
                 </div>
 
@@ -2365,7 +2371,9 @@ export default function ReisDashboard({
                                   <div className="min-w-0 flex-1">
                                     <div className="flex items-center gap-1 mb-0.5">
                                       <span className="font-bold text-xs text-[#0B2735]">{h.naam || h.titel}</span>
-                                      <span className="text-[9px] bg-amber-100 text-amber-800 font-bold px-1.5 py-0.5 rounded-full">⏱️ {highlightTijd}</span>
+                                      <span className="inline-flex items-center gap-1 text-[9px] bg-amber-100 text-amber-800 font-bold px-1.5 py-0.5 rounded-full">
+                                        <PremiumDashboardIcon icon={Clock} tone="gold" size="2xs" /> {highlightTijd}
+                                      </span>
                                     </div>
                                     {h.beschrijving && <span className="text-[9px] text-gray-600 leading-relaxed block mb-1">• {h.beschrijving}</span>}
                                     <span className="text-[8px] text-gray-400 italic block">{h.categorie || 'Bezienswaardigheid'}</span>
@@ -2864,19 +2872,22 @@ export default function ReisDashboard({
                   <p className="text-3xl font-black text-[#0B2735]">22°C</p>
                   <p className="text-xs text-teal-800 font-semibold">Zonnig met lichte bries</p>
                 </div>
-                <Sun className="w-12 h-12 text-amber-500 animate-spin-slow" />
+                <PremiumDashboardIcon icon={Sun} tone="gold" size="md" />
               </div>
 
               <div className="space-y-1.5 pt-2">
                 {[
-                  { dag: 'Morgen', status: 'Half bewolkt', temp: '20°C', icoon: '⛅' },
-                  { dag: 'Overmorgen', status: 'Zonnig', temp: '23°C', icoon: '☀️' },
-                  { dag: 'Maandag', status: 'Lichte bui', temp: '18°C', icoon: '🌦️' },
-                  { dag: 'Dinsdag', status: 'Helder', temp: '21°C', icoon: '☀️' },
+                  { dag: 'Morgen', status: 'Half bewolkt', temp: '20°C', icoon: Cloud },
+                  { dag: 'Overmorgen', status: 'Zonnig', temp: '23°C', icoon: Sun },
+                  { dag: 'Maandag', status: 'Lichte bui', temp: '18°C', icoon: CloudRain },
+                  { dag: 'Dinsdag', status: 'Helder', temp: '21°C', icoon: Sun },
                 ].map((w, idx) => (
                   <div key={idx} className="flex items-center justify-between p-2.5 rounded-xl border border-gray-150 text-xs font-bold">
                     <span>{w.dag}</span>
-                    <span className="text-gray-500 font-medium">{w.icoon} {w.status}</span>
+                    <span className="flex items-center gap-2 text-gray-500 font-medium">
+                      <PremiumDashboardIcon icon={w.icoon} tone={w.icoon === Sun ? 'gold' : 'teal'} size="2xs" />
+                      {w.status}
+                    </span>
                     <span className="text-[#0B2735]">{w.temp}</span>
                   </div>
                 ))}
@@ -2963,14 +2974,18 @@ export default function ReisDashboard({
               </div>
 
               <div className="border border-gray-200 rounded-2xl p-3.5 space-y-1">
-                <p className="font-extrabold text-[#0B2735]">🧺 Lunchplek langs het water</p>
+                <p className="font-extrabold text-[#0B2735] flex items-center gap-2">
+                  <PremiumDashboardIcon icon={Footprints} tone="teal" size="xs" /> Lunchplek langs het water
+                </p>
                 <p className="text-gray-500">
                   Bij kilometer 65 vind je een rustige picknickplaats direct aan het Kilefjord met houten bankjes en uitzicht op de beboste heuvels.
                 </p>
               </div>
 
               <div className="border border-gray-200 rounded-2xl p-3.5 space-y-1">
-                <p className="font-extrabold text-[#0B2735]">⛽ Goedkoop tanken voor vertrek</p>
+                <p className="font-extrabold text-[#0B2735] flex items-center gap-2">
+                  <PremiumDashboardIcon icon={Car} tone="gold" size="xs" /> Goedkoop tanken voor vertrek
+                </p>
                 <p className="text-gray-500">
                   Trek in Evje je dieseltank vol bij de Uno-X pomp, langs de bergpassen liggen de brandstofprijzen vaak aanzienlijk hoger.
                 </p>
