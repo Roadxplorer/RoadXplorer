@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { ArrowRight, CalendarDays, Car, Edit3, Gauge, MapPin, Moon, Route, Sparkles, Tent, Users, Wallet } from 'lucide-react';
+import { ArrowRight, CalendarDays, Car, Edit3, Gauge, Loader2, MapPin, Moon, Route, Sparkles, Tent, Users, Wallet } from 'lucide-react';
 
 const LiveKaart = dynamic(() => import('./live-kaart'), { ssr: false });
 
@@ -51,6 +51,7 @@ export type JourneyEditSection =
 interface ReXLiveJourneyProps {
   data?: JourneyData | null;
   onEdit: (section: JourneyEditSection) => void;
+  isGenerating?: boolean;
 }
 
 const DEFAULT_MAP_CENTER: [number, number] = [50.5, 6.5];
@@ -78,7 +79,7 @@ const formatTripDate = (date: string | null): string | null => {
   }).format(parsed);
 };
 
-export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
+export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: ReXLiveJourneyProps) {
   const journey = data || null;
   const mapFrameRef = useRef<HTMLDivElement>(null);
   const headerContentRef = useRef<HTMLDivElement>(null);
@@ -252,7 +253,12 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
   ];
 
   return (
-    <div ref={mapFrameRef} className="relative overflow-hidden rounded-3xl border border-white/15 bg-[#092B38] shadow-2xl sm:rounded-[2rem]" style={{ height: '100%', minHeight: 520 }}>
+    <div
+      ref={mapFrameRef}
+      aria-busy={isGenerating}
+      className="relative overflow-hidden rounded-3xl border border-white/15 bg-[#092B38] shadow-2xl sm:rounded-[2rem]"
+      style={{ height: '100%', minHeight: 520 }}
+    >
       <div className="absolute inset-0">
         <LiveKaart
           routeCoords={routeCoords}
@@ -292,9 +298,17 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
             <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.12em] text-white/85 backdrop-blur-md sm:text-[11px]">
               <Sparkles className="h-3.5 w-3.5 text-[#E9C16F]" /> Live reisverslag
             </span>
-            <span className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.08em] text-white backdrop-blur-md sm:text-[11px] ${heeftRoute ? 'border-emerald-200/30 bg-emerald-950/45' : 'border-white/15 bg-black/25'}`}>
-              <span className={`h-2 w-2 rounded-full bg-[#55D8CE] ${heeftRoute ? 'animate-pulse' : ''}`} />
-              {heeftRoute ? 'Route preview' : 'Reis in opbouw'}
+            <span
+              role={isGenerating ? 'status' : undefined}
+              aria-live={isGenerating ? 'polite' : undefined}
+              className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.08em] text-white backdrop-blur-md sm:text-[11px] ${isGenerating ? 'border-[#E9C16F]/40 bg-[#332910]/75' : heeftRoute ? 'border-emerald-200/30 bg-emerald-950/45' : 'border-white/15 bg-black/25'}`}
+            >
+              {isGenerating ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#E9C16F]" aria-hidden="true" />
+              ) : (
+                <span className={`h-2 w-2 rounded-full bg-[#55D8CE] ${heeftRoute ? 'animate-pulse' : ''}`} />
+              )}
+              {isGenerating ? 'ReX maakt de planning' : heeftRoute ? 'Route preview' : 'Reis in opbouw'}
             </span>
           </div>
           <div className="mt-4 min-w-0">
@@ -309,9 +323,10 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
                 {heeftBestemming ? (
                   <button
                     type="button"
+                    disabled={isGenerating}
                     onClick={() => onEdit('destination')}
                     aria-label={`Bestemming ${journey?.trip.destination} aanpassen`}
-                    className="pointer-events-auto inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg pr-1 text-left transition hover:text-[#55D8CE] hover:underline hover:underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#55D8CE]"
+                    className={`inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg pr-1 text-left transition hover:text-[#55D8CE] hover:underline hover:underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#55D8CE] ${isGenerating ? 'pointer-events-none' : 'pointer-events-auto'}`}
                   >
                     <MapPin className="h-4 w-4 shrink-0 text-[#E9C16F]" />{journey?.trip.destination}
                   </button>
@@ -326,7 +341,7 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
       </div>
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[500] bg-gradient-to-t from-[#061923] via-[#061923]/95 to-transparent p-3 pt-10 sm:p-4 sm:pt-12">
-        <div ref={bottomCardRef} className="pointer-events-auto rounded-3xl border border-white/15 bg-[#092B38]/95 p-3 shadow-2xl backdrop-blur-2xl sm:p-4">
+        <div ref={bottomCardRef} className={`rounded-3xl border border-white/15 bg-[#092B38]/95 p-3 shadow-2xl backdrop-blur-2xl sm:p-4 ${isGenerating ? 'pointer-events-none' : 'pointer-events-auto'}`}>
           <div className="mb-2 flex items-center justify-between gap-3">
             <div>
               <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#E9C16F] sm:text-xs">Jullie reisbrief</p>

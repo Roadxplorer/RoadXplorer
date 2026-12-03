@@ -16,7 +16,6 @@ import {
   User,
   Users,
   Calendar,
-  Compass,
   Gauge,
   Van,
   Sparkles,
@@ -633,6 +632,8 @@ export default function ChatWizard({
   }, [profiel, bestemmingCoords, reisStartCoords, displayBestemming, displayVertrek, countryImages, reisStijl, bestemmingLabel, eindpuntQuery, startpuntQuery]);
 
   const handleJourneyEdit = (section: JourneyEditSection) => {
+    if (isPlanningGenereren) return;
+
     const targetStep = {
       destination: 'bestemming_sfeer',
       dates: 'datums',
@@ -1268,32 +1269,6 @@ export default function ChatWizard({
       ].reduce((a, b) => a + b, 0) / 7 * 100
     );
 
-  const aantalReizigers = profiel.gezelschap === 'Solo'
-    ? 1
-    : profiel.gezelschap === 'Stel'
-      ? 2
-      : (Number(profiel.aantalPersonen) || 2) + (Number(profiel.aantalKinderen) || 0);
-  const reisperiodeSamenvatting = profiel.datumsFlexibel
-    ? Number(profiel.totaalNachten) > 0
-      ? `Flexibele data · circa ${profiel.totaalNachten} nachten`
-      : 'Flexibele data · reisduur nog kiezen'
-    : profiel.startDatum && profiel.eindDatum
-      ? `${profiel.startDatum} t/m ${profiel.eindDatum} · ${profiel.totaalNachten || 0} nachten`
-      : 'Nog niet gekozen';
-  const startEindpuntSamenvatting = reisStijl === 'fly_drive'
-    ? `${profiel.vertrekLocatie || 'Startpunt nog te kiezen'} → ${profiel.locatiesZelfde ? (profiel.vertrekLocatie || 'zelfde plek') : (profiel.aankomstLocatie || 'Eindpunt nog te kiezen')}`
-    : `${profiel.vertrekLocatie || (displayVertrek !== 'Nog te kiezen' ? displayVertrek : 'Vertrekpunt nog te kiezen')} → ${displayBestemming || profiel.bestemming || 'Bestemming nog te kiezen'}`;
-  const eindcontroleItems = [
-    { label: 'Gezelschap', value: profiel.gezelschap ? `${profiel.gezelschap} · ${aantalReizigers} reiziger${aantalReizigers === 1 ? '' : 's'}${profiel.huisdierenMee ? ' · huisdier mee' : ''}` : 'Nog niet gekozen', step: 'gezelschap' },
-    { label: 'Reisperiode', value: reisperiodeSamenvatting, step: 'datums' },
-    { label: 'Start- en eindpunt', value: startEindpuntSamenvatting, step: 'bestemming_sfeer' },
-    { label: 'Bestemming', value: displayBestemming || profiel.bestemming || profiel.multiCountryLijst?.join(', ') || 'Nog niet gekozen', step: 'bestemming_sfeer' },
-    { label: 'Reiswijze', value: reisStijl === 'fly_drive' ? 'Vliegen & rijden ter plaatse' : reisStijl === 'rijvakantie' ? 'Zelf rijden' : 'Nog niet gekozen', step: 'reisstijl' },
-    { label: 'Sfeer, tempo & budget', value: `${Array.isArray(profiel.sfeer) && profiel.sfeer.length ? profiel.sfeer.join(', ') : 'Sfeer nog te kiezen'} · ${profiel.reisritme || 'Tempo nog te kiezen'} · ${profiel.budgetNiveau || 'Budget nog te kiezen'}`, step: 'tempo_budget' },
-    { label: 'Voertuig', value: profiel.gekozenHuurVoertuig?.title || profiel.voertuigType || 'Nog niet gekozen', step: 'voertuig_details' },
-    { label: 'Route-stijl', value: profiel.gekozenRouteOptie || 'Nog niet gekozen', step: 'route_voorstellen' },
-  ];
-
   // Stepper stappen indicator
   const STAPPEN_LIJST = [
     { id: 'gezelschap', nr: 1, label: 'Gezelschap' },
@@ -1376,37 +1351,15 @@ export default function ChatWizard({
 
   return (
     <div 
-      className="w-full grid grid-cols-1 lg:grid-cols-12 gap-7 items-start"
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
+      className={isPlanningGenereren
+        ? 'fixed inset-0 z-[10000] grid h-dvh w-full grid-cols-1 gap-0 overflow-hidden bg-[#061923] p-2 sm:p-4'
+        : 'w-full grid grid-cols-1 lg:grid-cols-12 gap-7 items-start'}
+      onTouchStart={isPlanningGenereren ? undefined : handleTouchStart}
+      onTouchEnd={isPlanningGenereren ? undefined : handleTouchEnd}
     >
 
-      {/* REX BEREKENING OVERLAY — volledige scherm animatie terwijl ReX de route uitwerkt */}
-      {isPlanningGenereren && (
-        <div className="fixed inset-0 z-[10000] bg-[#0B2735]/95 backdrop-blur-sm flex flex-col items-center justify-center text-center">
-          <div className="relative w-24 h-24 flex items-center justify-center">
-            <div className="absolute inset-0 border-8 border-[#0B7A7B]/30 rounded-full animate-ping-slow" />
-            <div className="absolute inset-0 border-4 border-[#D6A23A] rounded-full animate-ping-slow" style={{ animationDelay: '0.5s' }} />
-            <div className="relative w-full h-full flex items-center justify-center">
-              <Sparkles className="w-10 h-10 text-[#0B7A7B] animate-pulse-slow" />
-              <Compass className="w-8 h-8 text-[#D6A23A] animate-bounce-slow" />
-            </div>
-          </div>
-          <div className="mt-8 space-y-3">
-            <h3 className="text-2xl font-extrabold text-white mb-2">ReX werkt aan jullie perfecte route…</h3>
-            <p className="text-[#D6A23A]/90 text-lg font-bold">Berekent etappes, wandelroutes, ACSI-campings en regionale highlights</p>
-            <p className="text-teal-200 text-sm mt-4 max-w-md mx-auto leading-relaxed">
-              Dit kan een paar minuten duren. ReX probeert automatisch opnieuw bij een tijdelijke storing — er is geen actie nodig van jullie kant.
-            </p>
-          </div>
-          <div className="mt-10 w-64 h-2 bg-white/10 rounded-full overflow-hidden">
-            <div className="h-full bg-gradient-to-r from-[#0B7A7B] to-[#D6A23A] w-1/3 animate-[progress_2s_ease-in-out_infinite]" />
-          </div>
-        </div>
-      )}
-
       {/* LINKER KOLOM: CHAT EN INTERACTIEVE WIZARD (6 COLS) */}
-      <div className="lg:col-span-5 flex flex-col space-y-5 print:hidden min-h-0 h-[calc(100vh-var(--safe-top)-var(--safe-bottom)-60px)] lg:h-auto">
+      <div className={isPlanningGenereren ? 'hidden' : 'lg:col-span-5 flex flex-col space-y-5 print:hidden min-h-0 h-[calc(100vh-var(--safe-top)-var(--safe-bottom)-60px)] lg:h-auto'}>
         
         {/* CHAT BERICHTEN VENSTER */}
         <div ref={chatContainerRef} className="relative bg-white/80 backdrop-blur-xl rounded-3xl border border-white/60 shadow-[0_8px_40px_-12px_rgba(11,122,123,0.25)] p-4 sm:p-5 space-y-3 flex-1 min-h-0 h-full lg:max-h-[380px] overflow-y-auto overscroll-contain">
@@ -2436,32 +2389,12 @@ export default function ChatWizard({
                 <h3 className="font-extrabold text-base text-[#0B2735] flex items-center gap-2">
                   <Sparkles className="w-5 h-5 text-[#0B7A7B]" /> Klaar om jullie unieke reisplanning te genereren
                 </h3>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {eindcontroleItems.map((item) => (
-                    <div key={item.label} className="rounded-xl border border-[#D5E6EB] bg-[#F8FAFB] p-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-[10px] font-bold uppercase text-gray-500">{item.label}</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setReturnToStap('genereren_klaar');
-                            setStap(item.step);
-                          }}
-                          className="shrink-0 text-[10px] font-bold text-[#0B7A7B] hover:underline"
-                          aria-label={`${item.label} wijzigen`}
-                        >
-                          Wijzig
-                        </button>
-                      </div>
-                      <p className="mt-1 text-xs font-extrabold text-[#0B2735]">{item.value}</p>
-                    </div>
-                  ))}
-                </div>
-                <p className="text-xs font-bold text-[#0B7A7B]">ReX berekent realtime de etappes, wandelroutes, ACSI-campings en regionale highlights.</p>
+                <p className="text-sm text-gray-600">Bekijk jullie reisbrief rechts. ReX gebruikt die om de route en etappes uit te werken.</p>
 
                 <button
                   onClick={handleStartGeneratie}
                   disabled={isPlanningGenereren}
+                  aria-busy={isPlanningGenereren}
                   className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md flex items-center justify-center gap-2 cursor-pointer transition"
                 >
                   {isPlanningGenereren ? (
@@ -2611,11 +2544,16 @@ export default function ChatWizard({
       </div>
 
       {/* RECHTER KOLOM: LIVE DOSSIER KAART (6 COLS) */}
-      <div className="lg:col-span-7 space-y-4 lg:sticky lg:top-20">
+      <div className={isPlanningGenereren ? 'col-span-full h-full min-h-0 w-full' : 'lg:col-span-7 space-y-4 lg:sticky lg:top-20'}>
         
         {/* ReX Live Journey - cinematic 3D roadtrip visualisatie */}
-        <div className="h-[800px] sm:h-[840px] lg:h-[800px]">
-          <ReXLiveJourney data={journeyData} onEdit={handleJourneyEdit} />
+        <div className={isPlanningGenereren ? 'h-full min-h-0' : 'h-[800px] sm:h-[840px] lg:h-[800px]'}>
+          <ReXLiveJourney
+            key={isPlanningGenereren ? 'generating' : 'preview'}
+            data={journeyData}
+            onEdit={handleJourneyEdit}
+            isGenerating={isPlanningGenereren}
+          />
         </div>
         {false && (
         <div>
