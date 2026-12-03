@@ -39,6 +39,7 @@ import {
   ArrowUpDown,
   Navigation,
   Loader2,
+  Route,
   Shuffle,
   Lightbulb,
   MessageCircle
@@ -129,6 +130,11 @@ export default function ReisDashboard({
     const src = Array.isArray(profiel?.dagPlanningsLijst) ? profiel.dagPlanningsLijst : [];
     return clone(src);
   });
+
+  const kilometers = Array.isArray(dagLijst)
+    ? dagLijst.reduce((sum, d) => sum + (Number(d?.rijAfstandKm) || 0), 0)
+    : 0;
+
   const [destinationImage, setDestinationImage] = useState<string | null>(null);
 
   // Dagen: echte planning telt zoveel etappes als er zijn; anders totaalNachten uit de wizard.
@@ -1307,6 +1313,64 @@ export default function ReisDashboard({
             </button>
           </div>
         </div>
+      </div>
+
+      {/* Hero Header */}
+      <div className="bg-gradient-to-br from-[#0B2735] via-[#0A3A44] to-[#0B2735]/80 rounded-3xl border border-white/20 shadow-lg p-6 mb-6 relative overflow-hidden">
+        <div className="absolute inset-0 opacity-20">
+          <div className="absolute -top-12 -right-12 w-32 h-32 bg-[#0B7A7B]/20 rounded-full blur-[120px]" />
+          <div className="absolute -bottom-12 -left-12 w-24 h-24 bg-[#D6A637]/20 rounded-full blur-[120px]" />
+        </div>
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+          <div className="flex-1">
+            <div className="flex items-center gap-2 mb-2">
+              <div className="w-2 h-6 bg-[#D6A637] rounded-full" />
+              <span className="text-[10px] font-extrabold text-[#D6A637] tracking-wider uppercase">Jullie reis</span>
+            </div>
+            <h2 className="text-2xl font-black text-white leading-tight">
+              {profiel?.bestemming || 'Reisplanning'}
+              <span className="ml-2 text-2xl text-[#D6A637]">🚐</span>
+            </h2>
+            <p className="text-white/80 text-sm mt-1.5">
+              {profiel?.bestemming ? `${vertrek || 'Utrecht'} → ${bestemming}` : 'Voorbereiden van jullie camperreis'}
+              {profiel?.totaalNachten && ` • ${profiel.totaalNachten} nachten • ${profiel?.aantalPersonen || 2} personen`}
+            </p>
+          </div>
+          <div className="flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={() => setShowRouteModal(true)}
+              className="bg-[#D6A637] hover:bg-yellow-400 text-[#0B2735] font-bold px-4 py-2.5 rounded-2xl shadow-lg flex items-center gap-2 text-xs transition"
+            >
+              <PremiumDashboardIcon icon={RefreshCw} tone="glass" size="xs" />
+              Route optimaliseren
+            </button>
+            <button
+              type="button"
+              className="bg-white/10 hover:bg-white/20 border border-white/20 text-white px-4 py-2.5 rounded-2xl font-bold text-xs transition"
+            >
+              <ExternalLink className="w-4 h-4" /> Exporteer PDF
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Stat Cards */}
+      <div className="grid grid-cols-4 gap-3 mb-6">
+        {[
+          { icon: Calendar, val: profiel?.totaalNachten || '—', label: 'dagen', color: '#0B7A7B' },
+          { icon: Tent, val: (profiel?.dagPlanningsLijst || []).filter((d: any) => d?.acsiCamping?.naam).length || '—', label: 'campings', color: '#10B981' },
+          { icon: Route, val: kilometers || '—', label: 'km', color: '#D6A637' },
+          { icon: Star, val: (dagLijst?.filter((d: any) => d.extraHighlights?.length).length || 0) || '—', label: 'voertuigen', color: '#EC4899' },
+        ].map((s, idx) => (
+          <div key={s.label} className="bg-white rounded-2xl border border-gray-200/10 shadow-sm p-3 flex flex-col items-center gap-1">
+            <div className="w-8 h-8 rounded-lg bg-white/20 border border-white/20 flex items-center justify-center">
+              <s.icon className={`w-3.5 h-3.5 text-[#0B2735]`} />
+            </div>
+            <span className="text-white font-extrabold text-xs">{s.val}</span>
+            <span className="text-white/50 text-[9px] font-bold uppercase">{s.label}</span>
+          </div>
+        ))}
       </div>
 
       {/* 3. MAIN CONTENT: ITINERARY, MAP AND TRIP ASSISTANT */}
