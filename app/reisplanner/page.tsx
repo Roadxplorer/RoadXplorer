@@ -586,7 +586,7 @@ export default function ReisplannerPage() {
 
       {/* TOPNAV HEADER BANNER - Desktop only, mobile uses bottom nav */}
       <div className="hidden lg:block bg-[#0B2735] text-white py-4 sm:py-5 px-4 sm:px-8 shadow-md sticky top-0 z-40">
-        <div className="max-w-[1400px] mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="max-w-[1800px] 2xl:max-w-full mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center space-x-3 sm:space-x-4">
             <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-white flex items-center justify-center shadow-inner border border-white/15 shrink-0 overflow-hidden">
               <img src="/chat-avatar.jpg" alt="ReX" className="w-full h-full object-contain" />
@@ -795,7 +795,7 @@ export default function ReisplannerPage() {
         /* REISDASHBOARD WEERGAVE - Responsive: mobile stack, desktop sidebar */
         <>
           {premiumLimitReached && (
-          <div className="max-w-[1400px] mx-auto px-3 sm:px-6 mt-6 mb-6">
+          <div className="max-w-[1800px] 2xl:max-w-full mx-auto px-2 sm:px-4 lg:px-6 mt-4 mb-6">
             <div className="bg-[#FDF2E8] border border-[#D6A23A] rounded-3xl p-6 text-center">
               <div className="text-[#9C4A04] font-black text-lg mb-2">⭐ Premium-account vereist</div>
               <p className="text-[#0B2735] text-sm mb-4">
@@ -816,7 +816,7 @@ export default function ReisplannerPage() {
             </div>
           </div>
           )}
-          <div className="max-w-[1400px] mx-auto px-3 sm:px-6 mt-6 pb-safe">
+          <div className="max-w-[1800px] 2xl:max-w-full mx-auto px-2 sm:px-4 lg:px-6 mt-4 pb-safe">
             <ReisDashboard
             profiel={profiel}
             setProfiel={setProfiel}

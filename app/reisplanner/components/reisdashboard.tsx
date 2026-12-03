@@ -908,7 +908,10 @@ export default function ReisDashboard({
   }
 
   return (
-    <div className="w-full space-y-4" id="pdf-export-area">
+    <div
+      className="w-full space-y-4 lg:min-h-[calc(100dvh-8rem)] lg:space-y-6 lg:rounded-[2rem] lg:border lg:border-white/10 lg:bg-gradient-to-br lg:from-[#071B24] lg:via-[#0B2735] lg:to-[#0B4455] lg:p-4 lg:shadow-2xl xl:p-6 print:min-h-0 print:space-y-4 print:rounded-none print:border-0 print:bg-white print:p-0 print:shadow-none"
+      id="pdf-export-area"
+    >
       {/* Force hex colors for html2canvas (Tailwind v4 oklab() unsupported) */}
       <style>{`
         #pdf-export-area { color: #0B2735 !important; }
@@ -1025,7 +1028,7 @@ export default function ReisDashboard({
       )}
 
       {/* 1. HERO HEADER BANNER CONFORM DESIGN */}
-      <div className="relative rounded-3xl overflow-hidden shadow-sm min-h-[220px] sm:min-h-[250px] flex flex-col justify-between p-6 sm:p-8 text-white select-none border border-black/10">
+      <div className="relative rounded-3xl overflow-hidden shadow-xl min-h-[220px] sm:min-h-[250px] flex flex-col justify-between p-6 sm:p-8 text-white select-none border border-white/15">
         <div 
           className="absolute inset-0 bg-cover bg-center"
           style={{ 
