@@ -2380,10 +2380,10 @@ export default function ChatWizard({
       </div>
 
       {/* RECHTER KOLOM: LIVE DOSSIER KAART (6 COLS) */}
-      <div className="lg:col-span-7 space-y-4 sticky top-20">
+      <div className="lg:col-span-7 space-y-4 lg:sticky lg:top-20">
         
         {/* ReX Live Journey - cinematic 3D roadtrip visualisatie */}
-        <div className="h-[600px]">
+        <div className="h-[680px] sm:h-[720px] lg:h-[640px]">
           <ReXLiveJourney data={journeyData} onEdit={handleJourneyEdit} />
         </div>
         {false && (

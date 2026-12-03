@@ -224,7 +224,7 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
   ];
 
   return (
-    <div className="relative overflow-hidden rounded-[2rem] border border-white/15 bg-[#092B38] shadow-2xl" style={{ height: '100%', minHeight: 520 }}>
+    <div className="relative overflow-hidden rounded-3xl border border-white/15 bg-[#092B38] shadow-2xl sm:rounded-[2rem]" style={{ height: '100%', minHeight: 520 }}>
       <div className="absolute inset-0">
         <LiveKaart
           routeCoords={routeCoords}
@@ -238,13 +238,13 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
       </div>
 
       {!heeftRoute && (
-        <div className="absolute inset-x-0 top-[42%] z-[450] flex -translate-y-1/2 justify-center px-6 pointer-events-none">
-          <div className="max-w-xs rounded-2xl border border-white/20 bg-[#092B38]/80 p-4 text-center shadow-xl backdrop-blur-xl">
+        <div className="pointer-events-none absolute inset-x-0 top-[42%] z-[450] flex -translate-y-1/2 justify-center px-4 sm:px-6">
+          <div className="max-w-sm rounded-2xl border border-white/20 bg-[#092B38]/85 p-5 text-center shadow-xl backdrop-blur-xl sm:p-6">
             <div className="mx-auto mb-2 w-fit rounded-full border border-[#D6A637]/35 bg-[#D6A637]/10 p-3 text-[#E9C16F]"><Route className="h-5 w-5" /></div>
-            <p className="text-sm font-extrabold text-white">
+            <p className="text-base font-extrabold text-white">
               {journey?.trip.destination ? `Route naar ${journey.trip.destination}` : 'Jullie reis krijgt vorm'}
             </p>
-            <p className="mt-1 text-xs leading-relaxed text-white/75">
+            <p className="mt-1 text-sm leading-relaxed text-white/75">
               {heeftStartpunt && heeftBestemming
                 ? 'We halen de route op voor jullie gekozen vertrekpunt en bestemming.'
                 : heeftStartpunt
@@ -256,97 +256,97 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
             <button
               type="button"
               onClick={() => onEdit('destination')}
-              className="pointer-events-auto mt-3 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] font-bold text-white transition hover:bg-white/20"
+              className="pointer-events-auto mt-4 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 text-xs font-bold text-white transition hover:bg-white/20"
             >
-              Reisgegevens invullen <ArrowRight className="h-3 w-3" />
+              Reisgegevens invullen <ArrowRight className="h-4 w-4" />
             </button>
           </div>
         </div>
       )}
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-[500] bg-gradient-to-b from-[#061923]/95 via-[#061923]/65 to-transparent p-4 pb-10">
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-[500] bg-gradient-to-b from-[#061923]/95 via-[#061923]/65 to-transparent p-4 pb-12 sm:p-5 sm:pb-14">
         <div className="flex items-center justify-between gap-3">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-[0.16em] text-white/85 backdrop-blur-md">
-            <Sparkles className="h-3 w-3 text-[#E9C16F]" /> RoadXplorer journey
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.12em] text-white/85 backdrop-blur-md sm:text-[11px]">
+            <Sparkles className="h-3.5 w-3.5 text-[#E9C16F]" /> Live reisverslag
           </span>
-          <span className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-[0.12em] text-white backdrop-blur-md ${heeftRoute ? 'border-emerald-200/30 bg-emerald-950/45' : 'border-white/15 bg-black/25'}`}>
-            <span className={`h-1.5 w-1.5 rounded-full bg-[#55D8CE] ${heeftRoute ? 'animate-pulse' : ''}`} />
+          <span className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.08em] text-white backdrop-blur-md sm:text-[11px] ${heeftRoute ? 'border-emerald-200/30 bg-emerald-950/45' : 'border-white/15 bg-black/25'}`}>
+            <span className={`h-2 w-2 rounded-full bg-[#55D8CE] ${heeftRoute ? 'animate-pulse' : ''}`} />
             {heeftRoute ? 'Route preview' : 'Reis in opbouw'}
           </span>
         </div>
         <div className="mt-4 min-w-0">
           <div className="min-w-0">
-            <p className="mb-1 text-[9px] font-extrabold uppercase tracking-[0.2em] text-[#E9C16F]">Jullie volgende avontuur</p>
-            <h2 className="text-xl font-black leading-tight text-white drop-shadow-lg sm:text-2xl">
+            <p className="mb-1 text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#E9C16F] sm:text-xs">Jullie volgende avontuur</p>
+            <h2 className="text-2xl font-black leading-tight text-white drop-shadow-lg sm:text-3xl">
               {journey?.trip.destination ? `Roadtrip door ${journey.trip.destination}` : 'Jullie reis, helemaal op maat'}
             </h2>
-            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-semibold text-white/80">
-              <span className="inline-flex min-w-0 items-center gap-1 truncate"><MapPin className="h-3 w-3 shrink-0 text-[#55D8CE]" />{journey?.trip.origin.name || 'Vertrekpunt kiezen'}</span>
-              <ArrowRight className="h-3 w-3 shrink-0 text-[#E9C16F]" />
+            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-2 text-xs font-semibold text-white/80 sm:text-sm">
+              <span className="inline-flex min-w-0 items-center gap-1.5 truncate"><MapPin className="h-4 w-4 shrink-0 text-[#55D8CE]" />{journey?.trip.origin.name || 'Vertrekpunt kiezen'}</span>
+              <ArrowRight className="h-4 w-4 shrink-0 text-[#E9C16F]" />
               {heeftBestemming ? (
                 <button
                   type="button"
                   onClick={() => onEdit('destination')}
                   aria-label={`Bestemming ${journey?.trip.destination} aanpassen`}
-                  className="pointer-events-auto inline-flex min-w-0 items-center gap-1 truncate transition hover:text-[#55D8CE] hover:underline hover:underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#55D8CE]"
+                  className="pointer-events-auto inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg pr-1 text-left transition hover:text-[#55D8CE] hover:underline hover:underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#55D8CE]"
                 >
-                  <MapPin className="h-3 w-3 shrink-0 text-[#E9C16F]" />{journey?.trip.destination}
+                  <MapPin className="h-4 w-4 shrink-0 text-[#E9C16F]" />{journey?.trip.destination}
                 </button>
               ) : (
-                <span className="inline-flex min-w-0 items-center gap-1 truncate"><MapPin className="h-3 w-3 shrink-0 text-[#E9C16F]" />Bestemming kiezen</span>
+                <span className="inline-flex min-w-0 items-center gap-1.5"><MapPin className="h-4 w-4 shrink-0 text-[#E9C16F]" />Bestemming kiezen</span>
               )}
-              {dateRange && <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/20 px-2 py-1 text-white/90"><CalendarDays className="h-3 w-3 text-[#E9C16F]" />{dateRange}</span>}
+              {dateRange && <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/20 px-3 py-2 text-xs text-white/90 sm:text-sm"><CalendarDays className="h-4 w-4 text-[#E9C16F]" />{dateRange}</span>}
             </div>
           </div>
         </div>
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[500] bg-gradient-to-t from-[#061923] via-[#061923]/95 to-transparent p-3 pt-10">
-        <div className="pointer-events-auto rounded-[1.65rem] border border-white/15 bg-[#092B38]/90 p-3 shadow-2xl backdrop-blur-2xl">
-          <div className="mb-2 flex items-center justify-between gap-3">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[500] bg-gradient-to-t from-[#061923] via-[#061923]/95 to-transparent p-3 pt-12 sm:p-4 sm:pt-14">
+        <div className="pointer-events-auto rounded-3xl border border-white/15 bg-[#092B38]/95 p-4 shadow-2xl backdrop-blur-2xl sm:p-5">
+          <div className="mb-3 flex items-center justify-between gap-3">
             <div>
-              <p className="text-[9px] font-extrabold uppercase tracking-[0.18em] text-[#E9C16F]">Jullie reisbrief</p>
-              <p className="mt-0.5 text-[10px] font-semibold text-white/60">{ingevuldeOnderdelen} van 7 reisdetails ingevuld</p>
+              <p className="text-sm font-extrabold uppercase tracking-[0.12em] text-[#E9C16F]">Jullie reisbrief</p>
+              <p className="mt-1 text-sm font-semibold text-white/75">{ingevuldeOnderdelen} van 7 reisdetails ingevuld</p>
             </div>
-            <div className="flex items-center gap-2">
-              <div className="h-1 w-12 overflow-hidden rounded-full bg-white/15">
+            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+              <div className="h-1.5 w-10 overflow-hidden rounded-full bg-white/15 sm:w-16">
                 <div className="h-full rounded-full bg-gradient-to-r from-[#55D8CE] to-[#D6A637] transition-all duration-500" style={{ width: `${(ingevuldeOnderdelen / 7) * 100}%` }} />
               </div>
               <button
                 type="button"
                 onClick={() => onEdit('destination')}
-                className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[9px] font-bold text-white/75 transition hover:bg-white/10 hover:text-white"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-bold text-white/85 transition hover:bg-white/10 hover:text-white"
               >
-                Bewerken <Edit3 className="h-3 w-3" />
+                Bewerken <Edit3 className="h-4 w-4" />
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-4 gap-1.5">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {stats.map((stat) => (
               <button
                 key={stat.id}
                 type="button"
                 onClick={() => onEdit(stat.editSection)}
                 aria-label={`${stat.detail} aanpassen`}
-                className="group relative min-w-0 overflow-hidden rounded-xl border border-white/10 bg-white/[0.07] px-1.5 py-2 text-left transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12]"
+                className="group relative min-h-[84px] min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.07] px-3 py-3 text-left transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12]"
               >
-                <div className="flex items-center gap-1 text-white/55">
-                  <stat.icon className={`h-3 w-3 shrink-0 text-[#55D8CE] ${stat.id === 'budget' ? 'text-[#E9C16F]' : ''}`} />
-                  <span className="truncate text-[8px] font-extrabold uppercase tracking-[0.1em]">{stat.label}</span>
+                <div className="flex items-center gap-2 text-white/80">
+                  <stat.icon className={`h-[18px] w-[18px] shrink-0 text-[#55D8CE] ${stat.id === 'budget' ? 'text-[#E9C16F]' : ''}`} />
+                  <span className="truncate text-xs font-extrabold uppercase tracking-[0.08em]">{stat.label}</span>
                 </div>
                 <div aria-live="polite" aria-atomic="true" className="mt-1 min-w-0 text-white">
-                  <span key={`${stat.id}-${stat.value}`} className={`rex-metric-value block truncate font-black leading-tight ${stat.id === 'pace' || stat.id === 'budget' ? 'text-xs sm:text-sm' : 'text-lg'}`}>
+                  <span key={`${stat.id}-${stat.value}`} className={`rex-metric-value block truncate font-black leading-tight ${stat.id === 'pace' || stat.id === 'budget' ? 'text-lg' : 'text-2xl'}`}>
                     {stat.value}
                   </span>
                 </div>
-                <p className="mt-0.5 truncate text-[8px] font-semibold text-white/40 group-hover:text-white/65">{stat.detail}</p>
+                <p className="mt-1 truncate text-xs font-semibold text-white/65 group-hover:text-white/80">{stat.detail}</p>
               </button>
             ))}
           </div>
 
-          <div className="mt-2 flex items-center gap-2">
-            <span className="shrink-0 text-[8px] font-extrabold uppercase tracking-[0.13em] text-white/40">Route</span>
+          <div className="mt-3 flex items-center gap-2">
+            <span className="shrink-0 text-xs font-extrabold uppercase tracking-[0.1em] text-white/65">Route</span>
             <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
               {routeLineStops.map((stop, index) => (
                 <React.Fragment key={`${index}-${stop}`}>
@@ -354,19 +354,19 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
                     type="button"
                     onClick={() => onEdit('destination')}
                     title={stop}
-                    className="max-w-[34%] truncate text-[9px] font-bold text-white/85 transition hover:text-[#55D8CE]"
+                    className="min-h-11 max-w-[34%] truncate rounded-lg px-1 text-xs font-bold text-white/95 transition hover:bg-white/10 hover:text-[#55D8CE] sm:text-sm"
                   >
                     {stop}
                   </button>
-                  {index < routeLineStops.length - 1 && <ArrowRight className="h-2.5 w-2.5 shrink-0 text-[#D6A637]" />}
+                  {index < routeLineStops.length - 1 && <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#D6A637]" />}
                 </React.Fragment>
               ))}
             </div>
           </div>
 
           <div className="mt-2 flex items-start gap-2">
-            <span className="shrink-0 pt-1 text-[8px] font-extrabold uppercase tracking-[0.13em] text-white/40">Wensen</span>
-            <div className="flex min-w-0 flex-1 flex-wrap gap-1">
+            <span className="shrink-0 pt-2 text-xs font-extrabold uppercase tracking-[0.1em] text-white/65">Wensen</span>
+            <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
               {zichtbareVoorkeurTags.length > 0 ? (
                 zichtbareVoorkeurTags.map((tag) => (
                   <button
@@ -374,18 +374,18 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
                     type="button"
                     onClick={() => onEdit(tag.section)}
                     title={tag.label}
-                    className="inline-flex max-w-[48%] items-center gap-1 rounded-full border border-white/12 bg-white/[0.07] px-2 py-1 text-[8px] font-bold text-white/80 transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12]"
+                    className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border border-white/12 bg-white/[0.07] px-3 py-2 text-xs font-bold text-white transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12] sm:max-w-[48%] sm:text-sm"
                   >
-                    <tag.icon className="h-2.5 w-2.5 shrink-0 text-[#55D8CE]" />
+                    <tag.icon className="h-4 w-4 shrink-0 text-[#55D8CE]" />
                     <span className="truncate">{tag.label}</span>
-                    <Edit3 className="h-2.5 w-2.5 shrink-0 text-white/35" />
+                    <Edit3 className="h-4 w-4 shrink-0 text-white/60" />
                   </button>
                 ))
               ) : (
                 <button
                   type="button"
                   onClick={() => onEdit('preferences')}
-                  className="rounded-full border border-dashed border-white/20 px-2 py-1 text-[8px] font-semibold text-white/55 transition hover:border-[#55D8CE]/50 hover:text-white"
+                  className="min-h-11 rounded-full border border-dashed border-white/25 px-3 text-xs font-semibold text-white/80 transition hover:border-[#55D8CE]/50 hover:text-white"
                 >
                   Wensen toevoegen
                 </button>
@@ -394,7 +394,7 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
                 <button
                   type="button"
                   onClick={() => onEdit('preferences')}
-                  className="rounded-full border border-white/10 px-2 py-1 text-[8px] font-bold text-white/55 hover:text-white"
+                  className="min-h-11 rounded-full border border-white/10 px-3 text-xs font-bold text-white/80 hover:text-white"
                 >
                   +{verborgenVoorkeuren}
                 </button>
@@ -406,23 +406,23 @@ export default function ReXLiveJourney({ data, onEdit }: ReXLiveJourneyProps) {
             <button
               type="button"
               onClick={() => onEdit('routeStyle')}
-              className="group relative mt-2 flex h-14 w-full items-center overflow-hidden rounded-xl border border-white/15 text-left shadow-lg"
+              className="group relative mt-3 flex h-[72px] w-full items-center overflow-hidden rounded-2xl border border-white/15 text-left shadow-lg"
             >
               <img src={nextStop.image} alt="" className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.03]" />
               <span className="absolute inset-0 bg-gradient-to-r from-[#061923]/90 via-[#061923]/55 to-[#061923]/10" />
               <span className="relative z-10 flex min-w-0 flex-1 items-center gap-2 px-3">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-[#E9C16F] backdrop-blur-sm"><MapPin className="h-3.5 w-3.5" /></span>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-[#E9C16F] backdrop-blur-sm"><MapPin className="h-4 w-4" /></span>
                 <span className="min-w-0">
-                  <span className="block text-[8px] font-extrabold uppercase tracking-[0.15em] text-white/65">Eerste highlight</span>
-                  <span className="block truncate text-[11px] font-black text-white">{nextStop.name}</span>
+                  <span className="block text-xs font-extrabold uppercase tracking-[0.1em] text-white/85">Volgende stop</span>
+                  <span className="block truncate text-sm font-black text-white sm:text-base">{nextStop.name}</span>
                 </span>
-                <ArrowRight className="ml-auto h-3.5 w-3.5 shrink-0 text-white/80 transition-transform group-hover:translate-x-0.5" />
+                <ArrowRight className="ml-auto h-4 w-4 shrink-0 text-white/80 transition-transform group-hover:translate-x-0.5" />
               </span>
             </button>
           )}
 
-          <div className="mt-2 flex items-center justify-between border-t border-white/10 pt-2">
-            <span className="inline-flex items-center gap-1 text-[8px] font-bold text-white/50"><Sparkles className="h-3 w-3 text-[#E9C16F]" />Samengesteld met ReX AI</span>
+          <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-3">
+            <span className="inline-flex items-center gap-2 text-xs font-bold text-white/75"><Sparkles className="h-4 w-4 text-[#E9C16F]" />Samengesteld met ReX AI</span>
             <span className="text-sm font-semibold leading-none text-[#E9C16F]" style={{ fontFamily: 'var(--font-caveat), cursive' }}>Your journey, alive.</span>
           </div>
         </div>

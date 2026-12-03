@@ -25,9 +25,9 @@ function MapUI() {
     return () => { scale.remove(); };
   }, [map]);
   return (
-    <div className="absolute right-2 top-20 z-[500] flex flex-col gap-1">
-      <button onClick={() => map.zoomIn()} className="w-8 h-8 rounded-lg bg-white shadow text-[#0B2735] flex items-center justify-center active:scale-90 transition"><Plus className="w-4 h-4" /></button>
-      <button onClick={() => map.zoomOut()} className="w-8 h-8 rounded-lg bg-white shadow text-[#0B2735] flex items-center justify-center active:scale-90 transition"><Minus className="w-4 h-4" /></button>
+    <div className="absolute right-3 top-24 z-[500] flex flex-col gap-2">
+      <button type="button" onClick={() => map.zoomIn()} aria-label="Inzoomen op de kaart" className="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-[#0B2735] shadow-lg transition active:scale-90"><Plus className="h-5 w-5" /></button>
+      <button type="button" onClick={() => map.zoomOut()} aria-label="Uitzoomen op de kaart" className="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-[#0B2735] shadow-lg transition active:scale-90"><Minus className="h-5 w-5" /></button>
     </div>
   );
 }
