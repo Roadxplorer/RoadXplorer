@@ -1,0 +1,194 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import {
+  BarChart2,
+  Backpack,
+  Calendar,
+  Camera,
+  Car,
+  DollarSign,
+  FileText,
+  Heart,
+  HelpCircle,
+  LayoutDashboard,
+  Map,
+  MapPin,
+  MessageSquare,
+  Sparkles,
+  Star,
+  Tent,
+  User,
+  type LucideIcon,
+} from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+
+type AccountRole = 'reiziger' | 'verhuurder';
+
+interface NavItem {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+}
+
+const navItems: Record<AccountRole, NavItem[]> = {
+  reiziger: [
+    { href: '/mijn-account/reiziger/mijn-reis', label: 'Mijn Reis', icon: Map },
+    { href: '/reisplanner?chat=true', label: 'ReX Wizard', icon: Sparkles },
+    { href: '/mijn-account/reiziger/mijn-voertuig', label: 'Mijn Voertuig', icon: Car },
+    { href: '/mijn-account/reiziger/mijn-route', label: 'Mijn Route', icon: MapPin },
+    { href: '/mijn-account/reiziger/mijn-campings', label: 'Mijn Campings', icon: Tent },
+    { href: '/mijn-account/reiziger/mijn-uitrusting', label: 'Mijn Uitrusting', icon: Backpack },
+    { href: '/mijn-account/reiziger/mijn-boekingen', label: 'Mijn Boekingen', icon: Calendar },
+    { href: '/mijn-account/reiziger/mijn-reisverhaal', label: 'Mijn Reisverhaal', icon: Camera },
+    { href: '/mijn-account/reiziger/favorieten', label: 'Favorieten', icon: Heart },
+  ],
+  verhuurder: [
+    { href: '/mijn-account/verhuurder/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { href: '/mijn-account/verhuurder/mijn-voertuigen', label: 'Mijn voertuigen', icon: Car },
+    { href: '/mijn-account/verhuurder/beschikbaarheid', label: 'Beschikbaarheid', icon: Calendar },
+    { href: '/mijn-account/verhuurder/boekingen', label: 'Boekingen', icon: FileText },
+    { href: '/mijn-account/verhuurder/mijn-verhuur', label: 'Mijn verhuur', icon: Car },
+    { href: '/mijn-account/verhuurder/financien', label: 'Financiën', icon: DollarSign },
+    { href: '/mijn-account/verhuurder/reviews', label: 'Reviews', icon: Star },
+    { href: '/mijn-account/verhuurder/statistieken', label: 'Statistieken', icon: BarChart2 },
+    { href: '/mijn-account/verhuurder/berichten', label: 'Berichten', icon: MessageSquare },
+    { href: '/mijn-account/verhuurder/verhuurder-profiel', label: 'Verhuurder profiel', icon: User },
+    { href: '/mijn-account/verhuurder/help-support', label: 'Help & support', icon: HelpCircle },
+  ],
+};
+
+interface AccountSidebarProps {
+  role: AccountRole;
+}
+
+export default function AccountSidebar({ role }: AccountSidebarProps) {
+  const pathname = usePathname();
+  const [userName, setUserName] = useState('RoadXplorer');
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadUserName() {
+      const { data, error } = await supabase.auth.getSession();
+      if (error) {
+        console.error('Kon de accountnaam voor het menu niet ophalen:', error);
+        return;
+      }
+
+      const user = data.session?.user;
+      if (!active || !user) return;
+
+      setUserName(
+        user.user_metadata?.full_name ||
+        user.user_metadata?.name ||
+        user.email?.split('@')[0] ||
+        'RoadXplorer'
+      );
+    }
+
+    void loadUserName();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return (
+    <aside className="hidden w-64 shrink-0 flex-col justify-between border-r border-white/10 bg-navy text-white lg:flex">
+      <div>
+        <div className="min-h-[92px] border-b border-white/10 p-5">
+          <div className="flex items-center space-x-3">
+            <div
+              className="h-10 w-10 shrink-0 rounded-full border border-teal bg-cover bg-center"
+              style={{ backgroundImage: "url('/homepage background.webp')" }}
+            />
+            <div className="min-w-0">
+              <h4 className="truncate text-xs font-extrabold text-white">{userName}</h4>
+              <p className="text-[10px] text-gray-400">
+                RoadXplorer {role === 'verhuurder' ? 'Verhuurder' : 'Reiziger'}
+              </p>
+              <div className="mt-0.5 flex items-center text-[10px] text-teal">
+                {role === 'verhuurder' ? (
+                  <>
+                    <Star className="mr-1 h-3 w-3 fill-teal" />
+                    <span>4.8 (Verhuurder score)</span>
+                  </>
+                ) : (
+                  <>
+                    <Map className="mr-1 h-3 w-3" />
+                    <span>Jouw reisprofiel</span>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="min-h-[76px] border-b border-white/10 p-3">
+          <span className="mb-1.5 block px-1 text-[10px] font-bold uppercase tracking-wider text-gray-400">
+            Modus selecteren
+          </span>
+          <div className="flex items-center rounded-2xl border border-white/10 bg-slate-950 p-1 text-xs">
+            {(['reiziger', 'verhuurder'] as const).map((targetRole) => {
+              const isActive = role === targetRole;
+              const label = targetRole === 'reiziger' ? 'Reiziger' : 'Verhuurder';
+              const className = `flex-1 rounded-xl py-1.5 text-center font-bold transition ${
+                isActive
+                  ? 'bg-teal text-white shadow-sm'
+                  : 'text-gray-300 hover:bg-white/10 hover:text-white'
+              }`;
+
+              return isActive ? (
+                <span key={targetRole} aria-current="page" className={className}>
+                  {label}
+                </span>
+              ) : (
+                <Link
+                  key={targetRole}
+                  href={`/mijn-account/${targetRole}/${targetRole === 'reiziger' ? 'mijn-reis' : 'dashboard'}`}
+                  className={className}
+                >
+                  {label}
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+
+        <nav className="space-y-1 p-3 text-xs font-medium">
+          {navItems[role].map((item) => {
+            const Icon = item.icon;
+            const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
+
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={isActive ? 'page' : undefined}
+                className={`flex w-full items-center space-x-2.5 rounded-xl border px-3 py-2 transition ${
+                  isActive
+                    ? 'border-teal/40 bg-teal/20 font-bold text-teal'
+                    : 'border-transparent text-gray-300 hover:bg-white/5 hover:text-white'
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0 text-teal" />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
+
+      <div className="space-y-3 border-t border-white/10 bg-slate-950/50 p-4">
+        <p className="font-handwriting text-xs tracking-wide text-teal">
+          {role === 'verhuurder' ? 'Deel je passie, verdien onderweg ♡' : 'Plan je reis, ontdek meer ♡'}
+        </p>
+        <Link href="/" className="block text-[11px] text-gray-400 underline transition hover:text-white">
+          &larr; Terug naar RoadXplorer
+        </Link>
+      </div>
+    </aside>
+  );
+}
