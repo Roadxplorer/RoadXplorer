@@ -11,7 +11,6 @@ import {
   Backpack,
   Compass,
   Check,
-  CheckCircle2,
   Clock,
   Download as DownloadIcon,
   Database,
@@ -25,9 +24,6 @@ import {
   Trash2,
   X,
   ChevronRight,
-  Sun,
-  Cloud,
-  CloudRain,
   Camera,
   Layers,
   FileText,
@@ -48,7 +44,7 @@ import {
   MessageCircle
 } from 'lucide-react';
 import InteractieveKaart from './interactievekaart';
-import WeatherWidget from './weatherwidget';
+import WeatherWidget, { DailyWeatherForecastCard } from './weatherwidget';
 import PremiumDashboardIcon from './premium-dashboard-icon';
 
 interface ReisDashboardProps {
@@ -192,7 +188,6 @@ export default function ReisDashboard({
   const [showHighlightModal, setShowHighlightModal] = useState(false);
   const [showCampingsModal, setShowCampingsModal] = useState(false);
   const [showChecklistModal, setShowChecklistModal] = useState(false);
-  const [showWeatherModal, setShowWeatherModal] = useState(false);
   const [showNotesModal, setShowNotesModal] = useState(false);
   const [showRouteModal, setShowRouteModal] = useState(false);
   const [showRexAanbevelingenModal, setShowRexAanbevelingenModal] = useState(false);
@@ -832,7 +827,29 @@ export default function ReisDashboard({
     });
   }, [highlightsLijst, highlightFilter, highlightStatusFilter, highlightSearchQuery, highlightsPlanningStatus]);
 
-  const activeDay = dagLijst[activeDayIdx] || dagLijst[0];
+  const activeDayIndex = dagLijst[activeDayIdx] ? activeDayIdx : 0;
+  const activeDay = dagLijst[activeDayIndex] || dagLijst[0];
+  const activeForecastDate = useMemo(() => {
+    const explicitDate = typeof activeDay?.datum === 'string'
+      ? activeDay.datum.match(/\d{4}-\d{2}-\d{2}/)?.[0]
+      : null;
+    if (explicitDate) return explicitDate;
+
+    const startDate = typeof profiel?.startDatum === 'string'
+      ? profiel.startDatum.match(/^\d{4}-\d{2}-\d{2}/)?.[0]
+      : null;
+    if (!startDate) return null;
+
+    const date = new Date(`${startDate}T00:00:00Z`);
+    if (Number.isNaN(date.getTime())) return null;
+    date.setUTCDate(date.getUTCDate() + activeDayIndex);
+    return date.toISOString().slice(0, 10);
+  }, [activeDay?.datum, activeDayIndex, profiel?.startDatum]);
+  const heroImage =
+    activeDay?.foto ||
+    dagLijst.find((dag) => dag.foto)?.foto ||
+    highlightsLijst.find((highlight) => highlight.foto)?.foto ||
+    'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1920&q=80';
 
   // Geen echte AI-planning (nog) beschikbaar → laadscherm. We tonen nooit vaste
   // voorbeelddata; ReX blijft op de achtergrond genereren tot er echte output is.
@@ -1038,36 +1055,46 @@ export default function ReisDashboard({
         </div>
       )}
 
-      {/* 1. HERO HEADER BANNER CONFORM DESIGN */}
-      <div className="relative rounded-3xl overflow-hidden shadow-xl min-h-[220px] sm:min-h-[250px] flex flex-col justify-between p-6 sm:p-8 text-white select-none border border-white/15">
+      {/* 1. HERO HEADER BANNER */}
+      <div className="relative rounded-3xl overflow-hidden shadow-xl min-h-[250px] sm:min-h-[270px] flex flex-col justify-between p-6 sm:p-8 text-white select-none border border-white/15">
         <div 
           className="absolute inset-0 bg-cover bg-center"
           style={{ 
-            backgroundImage: `url('https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1920&q=80')`,
+            backgroundImage: `url('${heroImage}')`,
             backgroundPosition: 'center 42%'
           }}
         />
         <div className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/35 to-black/30" />
 
-        <div className="relative z-10 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-          <div className="space-y-1">
-            <span className="font-script text-2xl text-teal-200 block drop-shadow-sm leading-none">Mijn.</span>
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight drop-shadow-md">Mijn Reis</h1>
-            <p className="text-sm sm:text-base font-bold text-white/95 drop-shadow-sm pt-0.5">
-              Alles op één plek. Van droom tot avontuur.
+        <div className="relative z-10 flex flex-col xl:flex-row xl:items-start justify-between gap-4">
+          <div className="space-y-2 max-w-3xl">
+            <span className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-teal-100 block drop-shadow-sm">Jouw roadtrip</span>
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight drop-shadow-md break-words">
+              {bestemming !== 'Nog te kiezen' ? `Roadtrip naar ${bestemming}` : 'Jouw volgende roadtrip'}
+            </h1>
+            <p className="text-sm sm:text-base font-bold text-white/95 drop-shadow-sm">
+              {vertrek !== 'Nog te kiezen' && bestemming !== 'Nog te kiezen'
+                ? `${vertrek} → ${bestemming}`
+                : 'Jouw route, etappes en reisdetails op één plek.'}
             </p>
-            <p className="text-xs text-white/80 max-w-xl drop-shadow-sm">
-              Hier vind je al je plannen, boekingen en inspiratie voor een onvergetelijke reis.
-            </p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur-sm">
+                <Calendar className="h-3.5 w-3.5" />
+                {startDatum !== '—' || eindDatum !== '—' ? `${startDatum} – ${eindDatum}` : 'Datums nog te bepalen'}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur-sm">
+                <Compass className="h-3.5 w-3.5" />
+                {totaalDagen ? `${totaalDagen} dagen` : `${dagLijst.length} etappes`}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur-sm">
+                <Car className="h-3.5 w-3.5" />
+                {voertuigNaam}
+              </span>
+            </div>
           </div>
 
           <div className="flex flex-col sm:items-end gap-2.5">
-            <div className="text-right hidden sm:block">
-              <p className="font-script text-xl text-white/95 leading-tight drop-shadow-md">
-                Nieuwe wegen<br />Grotere verhalen ♡
-              </p>
-            </div>
-            <div className="flex items-center gap-2 print:hidden" data-html2canvas-ignore="true">
+            <div className="flex flex-wrap items-center gap-2 print:hidden" data-html2canvas-ignore="true">
               <button
                 type="button"
                 onClick={openTripEditModal}
@@ -1122,20 +1149,12 @@ export default function ReisDashboard({
         </div>
       </div>
 
-      {/* WEERWIDGET - LIVE WEER + 15-DAAGSE VOORSPELLING */}
-      <div className="w-full">
-        <WeatherWidget
-          landen={profiel?.multiCountryLijst?.length ? profiel.multiCountryLijst : [bestemming]}
-          useGpsFallback={!profiel?.multiCountryLijst?.length}
-        />
-      </div>
-
-      {/* 2. SUMMARY STRIP (5 CARDS CONFORM HET DESIGN) */}
+      {/* 2. SUMMARY STRIP */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         {/* Card 1: Reis naar */}
         <div className="bg-white p-3.5 rounded-2xl border border-gray-200/90 shadow-xs flex items-center gap-3">
           <img
-            src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=240&q=80"
+            src={heroImage}
             alt={bestemming}
             className="w-16 h-16 rounded-xl object-cover shrink-0 border border-gray-100"
           />
@@ -1264,11 +1283,11 @@ export default function ReisDashboard({
         </div>
       </div>
 
-      {/* 3. MAIN MIDDLE CONTENT: 3 COLUMNS CONFORM DESIGN */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      {/* 3. MAIN CONTENT: ITINERARY, MAP AND TRIP ASSISTANT */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(220px,0.9fr)_minmax(0,2.4fr)_minmax(260px,1fr)] gap-4 items-start">
         
         {/* LINKER KOLOM: DAGPLANNING TIMELINE */}
-        <div className="lg:col-span-3 space-y-3 order-1 lg:order-1">
+        <div className="space-y-3 order-1 lg:order-1">
           <div className="bg-white rounded-3xl border border-gray-200/90 shadow-xs p-4">
             <div className="flex items-center justify-between mb-3 pb-2 border-b border-gray-100">
               <div>
@@ -1389,7 +1408,7 @@ export default function ReisDashboard({
         </div>
 
         {/* MIDDELSTE KOLOM: INTERACTIEVE KAART */}
-        <div className="lg:col-span-6 space-y-3 order-3 lg:order-2">
+        <div className="space-y-3 order-3 lg:order-2">
           <InteractieveKaart
             vertrek={vertrek}
             bestemming={bestemming}
@@ -1438,7 +1457,7 @@ export default function ReisDashboard({
         </div>
 
         {/* RECHTER KOLOM: REX + WEER + NOTITIES */}
-        <div className="lg:col-span-3 space-y-3 order-2 lg:order-3">
+        <div className="space-y-3 order-2 lg:order-3">
           
           {/* Card 1: ReX (AI Travel Assistant) */}
           <div className="bg-white rounded-3xl border border-gray-200/90 shadow-xs p-4 space-y-3">
@@ -1515,43 +1534,11 @@ export default function ReisDashboard({
             </div>
           </div>
 
-          {/* Card 2: Weer op je bestemming */}
-          <div className="bg-white rounded-3xl border border-gray-200/90 shadow-xs p-4">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Weer op je bestemming</p>
-                <h4 className="font-extrabold text-xs text-[#0B2735] truncate mt-0.5">
-                  {activeDay.eindpunt || bestemming}
-                </h4>
-                
-                <div className="flex items-center gap-3 mt-2">
-                  <PremiumDashboardIcon icon={Sun} tone="gold" size="md" />
-                  <div>
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="text-2xl font-black text-[#0B2735]">22°C</span>
-                      <span className="text-[11px] font-bold text-gray-500">Zonnig</span>
-                    </div>
-                    <p className="text-[10px] font-semibold text-gray-400">↑ 24°  ↓ 14°</p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setShowWeatherModal(true)}
-                  className="text-[11px] font-bold text-[#0B7A7B] hover:underline flex items-center gap-0.5 mt-2 cursor-pointer print:hidden"
-                  data-html2canvas-ignore="true"
-                >
-                  Bekijk weersverwachting <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-              <img
-                src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=200&q=80"
-                alt="Weer omgeving"
-                className="w-16 h-16 rounded-xl object-cover shrink-0 border border-gray-150"
-              />
-            </div>
-          </div>
+          <DailyWeatherForecastCard
+            location={activeDay?.eindpunt || bestemming}
+            date={activeForecastDate}
+            label={activeDay?.dagNr || `Dag ${activeDayIndex + 1}`}
+          />
 
           {/* Card 3: Notities */}
           <div className="bg-white rounded-3xl border border-gray-200/90 shadow-xs p-4 space-y-2">
@@ -1582,33 +1569,16 @@ export default function ReisDashboard({
         </div>
       </div>
 
-      {/* 4. ONDERSTE SECTIE: SNELLE STATUS + CARDS ROW */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2">
-        <div className="md:col-span-2 md:col-span-12 lg:col-span-2 bg-white p-3.5 rounded-2xl border border-gray-200/90 shadow-xs space-y-2 text-[11px]">
-          <p className="text-[10px] font-extrabold text-gray-400 uppercase tracking-wider">Reis checklist</p>
-          <div className="space-y-1.5 font-semibold text-gray-700">
-            <p className="flex items-center gap-1.5 text-emerald-800">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> Paspoorten
-            </p>
-            <p className="flex items-center gap-1.5 text-emerald-800">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> Route geüpload
-            </p>
-            <p className="flex items-center gap-1.5 text-emerald-800">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> Campings
-            </p>
-            <p className="flex items-center gap-1.5 text-emerald-800">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> Uitrusting
-            </p>
-            <p className="flex items-center gap-1.5 text-emerald-800">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> Samen reizen
-            </p>
-            <p className="flex items-center gap-1.5 text-emerald-800">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> Camping info
-            </p>
-          </div>
-        </div>
+      {/* 4. FULLWIDTH WEATHER OVERVIEW */}
+      <div className="w-full">
+        <WeatherWidget
+          landen={profiel?.multiCountryLijst?.length ? profiel.multiCountryLijst : [bestemming]}
+          useGpsFallback={!profiel?.multiCountryLijst?.length}
+        />
+      </div>
 
-        <div className="md:col-span-10 lg:col-span-10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      {/* 5. QUICK LINKS */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2">
           <div 
             onClick={() => setShowVoertuigModal(true)}
             className="bg-white rounded-2xl border border-gray-200/90 shadow-xs overflow-hidden flex flex-col justify-between p-2.5 hover:shadow-md transition cursor-pointer group"
@@ -1725,8 +1695,6 @@ export default function ReisDashboard({
               </button>
             </div>
           </div>
-
-        </div>
       </div>
 
       {/* ============================================================== */}
@@ -2840,58 +2808,6 @@ export default function ReisDashboard({
               >
                 Opslaan & Sluiten
               </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ============================================================== */}
-      {/* MODAL: WEERSVERWACHTING                                        */}
-      {/* ============================================================== */}
-      {showWeatherModal && (
-        <div className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md p-3 sm:p-6 overflow-y-auto print:hidden" data-html2canvas-ignore="true">
-          <div className="bg-white rounded-3xl max-w-lg w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
-            <div className="p-5 bg-[#0E2931] text-white flex items-center justify-between">
-              <div>
-                <p className="text-[10px] uppercase font-extrabold tracking-wider text-[#D6A23A]">Weersvoorspelling</p>
-                <h3 className="text-lg font-black">{activeDay.eindpunt || bestemming}{profiel?.multiCountryLijst?.length === 1 ? ` (${profiel.multiCountryLijst[0]})` : ''}</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowWeatherModal(false)}
-                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-4 h-4 text-white" />
-              </button>
-            </div>
-
-            <div className="p-5 space-y-3">
-              <div className="bg-[#EBF5F6] border border-teal-200 rounded-2xl p-4 flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-bold text-teal-900">Vandaag</p>
-                  <p className="text-3xl font-black text-[#0B2735]">22°C</p>
-                  <p className="text-xs text-teal-800 font-semibold">Zonnig met lichte bries</p>
-                </div>
-                <PremiumDashboardIcon icon={Sun} tone="gold" size="md" />
-              </div>
-
-              <div className="space-y-1.5 pt-2">
-                {[
-                  { dag: 'Morgen', status: 'Half bewolkt', temp: '20°C', icoon: Cloud },
-                  { dag: 'Overmorgen', status: 'Zonnig', temp: '23°C', icoon: Sun },
-                  { dag: 'Maandag', status: 'Lichte bui', temp: '18°C', icoon: CloudRain },
-                  { dag: 'Dinsdag', status: 'Helder', temp: '21°C', icoon: Sun },
-                ].map((w, idx) => (
-                  <div key={idx} className="flex items-center justify-between p-2.5 rounded-xl border border-gray-150 text-xs font-bold">
-                    <span>{w.dag}</span>
-                    <span className="flex items-center gap-2 text-gray-500 font-medium">
-                      <PremiumDashboardIcon icon={w.icoon} tone={w.icoon === Sun ? 'gold' : 'teal'} size="2xs" />
-                      {w.status}
-                    </span>
-                    <span className="text-[#0B2735]">{w.temp}</span>
-                  </div>
-                ))}
-              </div>
             </div>
           </div>
         </div>
