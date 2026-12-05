@@ -56,7 +56,7 @@ export default function Home() {
 
         <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-start relative z-10">
           
-          <div className="lg:col-span-6 space-y-1 text-center lg:text-left">
+          <div className="lg:col-span-6 space-y-1 text-center lg:text-left pt-2">
             {/* Categorie labels */}
             <span className="text-[10px] sm:text-xs tracking-widest text-gray-700 font-bold uppercase block">
               CAMPERS. CARAVANS. ROUTES. CAMPINGS. UITRUSTING.
