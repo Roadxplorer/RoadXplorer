@@ -52,6 +52,9 @@ import { ReisbriefStatKaart, ReisbriefVoortgang } from './reisbrief-stat';
 import PremiumDashboardIcon from './premium-dashboard-icon';
 import { getConcreteWandelingen } from '../wandelingen';
 import { parseReisvoorzieningen, type Reisvoorziening } from '../reisvoorzieningen';
+import { VoertuigActies, ReserveringModal } from './voertuig-reservering';
+import { berekenBetalingSchema } from '@/lib/betalingen';
+import { haalReserveringenVoorReiziger, type Reservering } from '@/lib/reserveringen';
 
 interface ReisDashboardProps {
   profiel?: any;
@@ -279,6 +282,70 @@ export default function ReisDashboard({
   const [showHighlightEditModal, setShowHighlightEditModal] = useState(false);
   const [highlightEditIndex, setHighlightEditIndex] = useState<number | null>(null);
   const [highlightEditForm, setHighlightEditForm] = useState({ naam: '', categorie: '', beschrijving: '', regio: '' });
+
+  // Reservering van het gekozen voertuig (reiziger ↔ verhuurder)
+  const [showReserveringModal, setShowReserveringModal] = useState(false);
+  const [reizigerReserveringen, setReizigerReserveringen] = useState<Reservering[]>([]);
+  const [huidigeUserId, setHuidigeUserId] = useState<string | null>(null);
+
+  const verversReserveringen = async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    const uid = session?.user?.id ?? null;
+    setHuidigeUserId(uid);
+    if (uid) setReizigerReserveringen(await haalReserveringenVoorReiziger(uid));
+  };
+
+  useEffect(() => {
+    let actief = true;
+    (async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      const uid = session?.user?.id ?? null;
+      if (!actief) return;
+      setHuidigeUserId(uid);
+      if (uid) {
+        const lijst = await haalReserveringenVoorReiziger(uid);
+        if (actief) setReizigerReserveringen(lijst);
+      }
+    })();
+    return () => { actief = false; };
+  }, []);
+
+  const voertuigId = Number(profiel?.gekozenHuurVoertuig?.id) || null;
+  const huidigeReservering = useMemo(
+    () => (voertuigId ? reizigerReserveringen.find((r) => r.voertuig_id === voertuigId) ?? null : null),
+    [reizigerReserveringen, voertuigId]
+  );
+  const reisDagenReservering = Math.max(1, totaalDagen || dagLijst.length || 1);
+  const prijsPerDagReservering = useMemo(() => {
+    const raw = profiel?.gekozenHuurVoertuig?.pricePerDay ?? profiel?.gekozenHuurVoertuig?.prijs ?? 120;
+    const m = String(raw).match(/\d+/);
+    return m ? Number(m[0]) : 120;
+  }, [profiel?.gekozenHuurVoertuig]);
+  const huursomReservering = prijsPerDagReservering * reisDagenReservering;
+  const borgReservering = 750;
+  const boekingskostenReservering = 45;
+  const betalingSchemaReservering = useMemo(
+    () => berekenBetalingSchema({
+      vertrekDatum: profiel?.startDatum || new Date(),
+      huursom: huursomReservering,
+      borg: borgReservering,
+      boekingskosten: boekingskostenReservering,
+    }),
+    [profiel?.startDatum, huursomReservering]
+  );
+
+  const naarAnderVoertuig = () => { setShowVoertuigModal(false); router.push('/voertuigen'); };
+  const verwijderVoertuigUitReis = () => {
+    setProfiel((prev: any) => {
+      const next = { ...prev };
+      delete next.gekozenHuurVoertuig;
+      delete next.voertuigLabelOverride;
+      return next;
+    });
+    setShowVoertuigModal(false);
+    setToast('Voertuig uit de reis gehaald');
+  };
+  const openReservering = () => { setShowVoertuigModal(false); setShowReserveringModal(true); };
 
   // Filter & custom highlight
   const [highlightFilter, setHighlightFilter] = useState('Alle');
@@ -1492,10 +1559,14 @@ export default function ReisDashboard({
                 <Compass className="h-3.5 w-3.5" />
                 {totaalDagen ? `${totaalDagen} dagen` : `${dagLijst.length} etappes`}
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur-sm">
+              <button
+                type="button"
+                onClick={() => setShowVoertuigModal(true)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur-sm hover:bg-white/25 transition cursor-pointer"
+              >
                 <Car className="h-3.5 w-3.5" />
                 {voertuigNaam}
-              </span>
+              </button>
               {dagenTotVertrek !== null && dagenTotVertrek >= 0 && (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D6A23A]/40 bg-[#D6A23A]/20 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur-sm">
                   <Clock className="h-3.5 w-3.5 text-[#D6A23A]" />
@@ -1587,14 +1658,8 @@ export default function ReisDashboard({
           label="Voertuig"
           value={voertuigNaam}
           detail={`Van ${startDatum}`}
-          onClick={() =>
-            router.push(
-              profiel?.gekozenHuurVoertuig?.id
-                ? `/voertuigen/${profiel.gekozenHuurVoertuig.id}`
-                : '/voertuigen'
-            )
-          }
-          ariaLabel="Voertuig bekijken"
+          onClick={() => setShowVoertuigModal(true)}
+          ariaLabel="Voertuig beheren"
         />
 
         <ReisbriefStatKaart
@@ -3498,10 +3563,40 @@ export default function ReisDashboard({
                   <p className="font-black text-emerald-800">All-risk + Pechhulp ✓</p>
                 </div>
               </div>
+
+              <div className="pt-3 border-t border-gray-100">
+                <VoertuigActies
+                  voertuigTitel={voertuigNaam}
+                  reserveringStatus={huidigeReservering?.status ?? null}
+                  onAnderVoertuig={naarAnderVoertuig}
+                  onVerwijderen={verwijderVoertuigUitReis}
+                  onReserveren={openReservering}
+                />
+              </div>
             </div>
           </div>
         </div>
       )}
+
+      <ReserveringModal
+        open={showReserveringModal}
+        onClose={() => setShowReserveringModal(false)}
+        reizigerId={huidigeUserId || ''}
+        voertuigTitel={voertuigNaam}
+        voertuigId={voertuigId}
+        verhuurderNaam={profiel?.gekozenHuurVoertuig?.verhuurder_naam || profiel?.gekozenHuurVoertuig?.owner?.name || null}
+        bestemming={bestemming}
+        vertrekLocatie={vertrek}
+        ophaalDatum={profiel?.startDatum || ''}
+        retourDatum={profiel?.eindDatum || ''}
+        reisDagen={reisDagenReservering}
+        huursom={huursomReservering}
+        borg={borgReservering}
+        boekingskosten={boekingskostenReservering}
+        betalingSchema={betalingSchemaReservering}
+        bestaande={huidigeReservering}
+        onCreated={verversReserveringen}
+      />
 
       {/* ============================================================== */}
       {/* MODAL: UITRUSTING DETAILS                                      */}
