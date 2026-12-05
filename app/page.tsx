@@ -155,35 +155,35 @@ export default function Home() {
       <section className="py-12 px-4 sm:px-6 relative z-10">
         <div className="max-w-4xl grid grid-cols-2 md:grid-cols-5 gap-6 sm:gap-8 text-center items-start">
           
-          <div className="flex flex-col items-center space-y-3 bg-white/90 backdrop-blur-sm rounded-2xl p-4 shadow-sm border border-gray-100">
+          <div className="flex flex-col items-center space-y-3">
             <div className="w-14 h-14 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
               <Compass className="w-6 h-6 stroke-[2]" />
             </div>
             <p className="text-xs font-bold text-navy max-w-[130px] leading-snug">Slimme reisplanning</p>
           </div>
 
-          <div className="flex flex-col items-center space-y-3 bg-white/90 backdrop-blur-sm rounded-2xl p-4 shadow-sm border border-gray-100">
+          <div className="flex flex-col items-center space-y-3">
             <div className="w-14 h-14 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
               <Van className="w-6 h-6 stroke-[2]" />
             </div>
             <p className="text-xs font-bold text-navy max-w-[140px] leading-snug">Unieke campers & caravans van particulieren</p>
           </div>
 
-          <div className="flex flex-col items-center space-y-3 bg-white/90 backdrop-blur-sm rounded-2xl p-4 shadow-sm border border-gray-100">
+          <div className="flex flex-col items-center space-y-3">
             <div className="w-14 h-14 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
               <Tent className="w-6 h-6 stroke-[2]" />
             </div>
             <p className="text-xs font-bold text-navy max-w-[140px] leading-snug">Geverifieerde campings & accommodaties</p>
           </div>
 
-          <div className="flex flex-col items-center space-y-3 bg-white/90 backdrop-blur-sm rounded-2xl p-4 shadow-sm border border-gray-100">
+          <div className="flex flex-col items-center space-y-3">
             <div className="w-14 h-14 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
               <Backpack className="w-6 h-6 stroke-[2]" />
             </div>
             <p className="text-xs font-bold text-navy max-w-[140px] leading-snug">Kampeeruitrusting huren of kopen</p>
           </div>
 
-          <div className="flex flex-col items-center space-y-3 col-span-2 md:col-span-1 bg-white/90 backdrop-blur-sm rounded-2xl p-4 shadow-sm border border-gray-100">
+          <div className="flex flex-col items-center space-y-3 col-span-2 md:col-span-1">
             <div className="w-14 h-14 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
               <ShieldCheck className="w-6 h-6 stroke-[2]" />
             </div>
