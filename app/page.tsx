@@ -43,14 +43,14 @@ export default function Home() {
         <div className="absolute inset-0 bg-gradient-to-r from-white/95 via-white/70 lg:via-white/50 to-transparent" />
 
         <div className="absolute top-8 right-[37%] hidden xl:block z-10 pointer-events-none rotate-[-6deg]">
-          <span className="font-handwriting text-navy/90 text-3xl leading-tight block drop-shadow-sm">
-            Van idee <br />tot complete <br /><span className="relative">roadtrip <span className="absolute -bottom-1 left-0 w-full h-[2px] bg-gold rounded"></span></span>
+          <span className="font-handwriting text-white text-3xl leading-tight block drop-shadow-xl">
+            Van idee <br />tot complete <br /><span className="relative text-[#D6A23A]">roadtrip <span className="absolute -bottom-1 left-0 w-full h-[2px] bg-gold rounded"></span></span>
           </span>
         </div>
 
         <div className="absolute top-8 right-12 hidden xl:block z-10 pointer-events-none rotate-[8deg]">
-          <span className="font-handwriting text-navy/90 text-3xl leading-tight block drop-shadow-sm">
-            More <br />Adventures <br />Less <br /><span className="relative">Stress <span className="absolute -bottom-1 left-0 w-full h-[2px] bg-gold rounded"></span></span>
+          <span className="font-handwriting text-white text-3xl leading-tight block drop-shadow-xl">
+            More <br />Adventures <br />Less <br /><span className="relative text-[#D6A23A]">Stress <span className="absolute -bottom-1 left-0 w-full h-[2px] bg-gold rounded"></span></span>
           </span>
         </div>
 
