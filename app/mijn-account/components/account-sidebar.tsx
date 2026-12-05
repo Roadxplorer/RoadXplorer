@@ -96,7 +96,7 @@ export default function AccountSidebar({ role }: AccountSidebarProps) {
   }, []);
 
   return (
-    <aside className="hidden w-64 shrink-0 flex-col justify-between border-r border-white/10 bg-navy text-white lg:flex">
+    <aside className="hidden w-52 shrink-0 flex-col justify-between border-r border-white/10 bg-navy text-white lg:flex">
       <div>
         <div className="min-h-[92px] border-b border-white/10 p-5">
           <div className="flex items-center space-x-3">

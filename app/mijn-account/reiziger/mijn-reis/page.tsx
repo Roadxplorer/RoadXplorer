@@ -456,51 +456,6 @@ export default function MijnReisPage() {
   // Dashboard-weergave voor de geselecteerde trip
   return (
     <div className="w-full mt-2 pb-12">
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <div>
-          <button
-            onClick={() => setSelectedTrip(null)}
-            className="flex items-center gap-2 text-[11px] font-bold text-[#0B7A7B] hover:underline mb-2"
-          >
-            <span className="w-3 h-3">←</span> Terug naar reisdossier
-          </button>
-          <h1 className="text-2xl sm:text-[26px] font-extrabold text-[#0B2735] mb-1">{planData.bestemming || 'Mijn Reis'}</h1>
-          <p className="text-[11px] text-gray-500">{planData.vertrekLocatie} → {planData.bestemming}</p>
-        </div>
-        <div className="flex items-center gap-3">
-          {selectedTrip && (
-            <button
-              onClick={() => handleDeleteTrip(selectedTrip)}
-              className="bg-[#FDF2E8] border border-[#D6A23A] text-[#9C4A04] font-black py-2.5 px-5 rounded-2xl shadow-md flex items-center gap-2 hover:bg-[#FDEFD5] transition"
-            >
-              <Trash2 className="w-4 h-4" /> Verwijder reis
-            </button>
-          )}
-          {trips.length >= 3 ? (
-            isPremium ? (
-              <button
-                className="bg-[#10B981] hover:bg-[#059669] text-white font-black py-3 px-6 rounded-2xl shadow-md font-bold flex items-center gap-2 transition"
-              >
-                <Plus className="w-4 h-4" /> Nieuwe reis (Premium actief)
-              </button>
-            ) : (
-              <button
-                onClick={handleUpgradePremium}
-                className="bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black py-3 px-6 rounded-2xl shadow-md font-bold flex items-center gap-2 transition"
-              >
-                <Plus className="w-4 h-4" /> Upgrade Premium €10
-              </button>
-            )
-          ) : (
-            <Link href="/reisplanner">
-              <button className="bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black py-3 px-6 rounded-2xl shadow-md font-bold flex items-center gap-2 transition">
-                <Plus className="w-4 h-4" /> Nieuwe reis
-              </button>
-            </Link>
-          )}
-        </div>
-      </div>
-
       <ReisDashboard
         key={`${selectedTrip.id}-${dashboardKey}`}
         profiel={planData}
@@ -511,11 +466,17 @@ export default function MijnReisPage() {
         genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
         onUpdateReisvoorzieningen={updateReisvoorzieningen}
         setActieveDagDetail={setActieveDagDetail}
+        onBackToDossier={() => setSelectedTrip(null)}
+        onUpgrade={handleUpgradePremium}
+        onDeleteTrip={selectedTrip ? () => handleDeleteTrip(selectedTrip) : undefined}
+        isPremium={isPremium}
+        tripsCount={trips.length}
       />
 
       <DagDetailModal
         actieveDagDetail={actieveDagDetail}
         setActieveDagDetail={setActieveDagDetail}
+        beschikbareHighlights={planData.interessanteBezienswaardighedenKaart || []}
         onUpdateDag={(updatedDag: any) => {
           const updatedLijst = planData.dagPlanningsLijst.map((d: any, i: number) =>
             i === actieveDagDetail?.dagIndex ? updatedDag : d

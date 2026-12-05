@@ -33,6 +33,7 @@ interface DagDetailModalProps {
   setActieveDagDetail?: React.Dispatch<any>;
   onUpdateDag?: (bijgewerkteDag: any) => void;
   onOpenHighlightsSelector?: () => void;
+  beschikbareHighlights?: any[];
 }
 
 const REGIO_ACSI_CAMPINGS = [
@@ -49,7 +50,7 @@ export default function DagDetailModal({
   actieveDagDetail, 
   setActieveDagDetail,
   onUpdateDag,
-  onOpenHighlightsSelector
+  beschikbareHighlights = []
 }: DagDetailModalProps) {
   const huidigeDag = dag || actieveDagDetail;
   const isGelijkOpen = isOpen !== undefined ? isOpen : !!actieveDagDetail;
@@ -57,6 +58,8 @@ export default function DagDetailModal({
 
   const [isEditing, setIsEditing] = useState(false);
   const [showCampingPicker, setShowCampingPicker] = useState(false);
+  const [showHighlightPicker, setShowHighlightPicker] = useState(false);
+  const [hlQuery, setHlQuery] = useState('');
 
   // Bewerkbare lokale velden
   const [editTitel, setEditTitel] = useState(huidigeDag?.titel || '');
@@ -141,6 +144,28 @@ export default function DagDetailModal({
     if (setActieveDagDetail) setActieveDagDetail(bijgewerkt);
   };
 
+  const voegHighlightToe = (h: any) => {
+    const naam = h?.naam || h?.titel || 'Highlight';
+    if (extraHighlights.some((x: any) => (x?.naam || x?.titel) === naam)) {
+      setShowHighlightPicker(false);
+      setHlQuery('');
+      return;
+    }
+    const item = {
+      naam,
+      categorie: h?.categorie || 'Highlight',
+      beschrijving: h?.beschrijving || h?.omschrijving || '',
+      foto: h?.foto,
+      lat: h?.lat,
+      lng: h?.lng,
+    };
+    const bijgewerkt = { ...huidigeDag, extraHighlights: [...extraHighlights, item] };
+    if (onUpdateDag) onUpdateDag(bijgewerkt);
+    if (setActieveDagDetail) setActieveDagDetail(bijgewerkt);
+    setShowHighlightPicker(false);
+    setHlQuery('');
+  };
+
   const kiesAndereCamping = (camping: any) => {
     setEditCampingNaam(camping.naam);
     const bijgewerkt = {
@@ -197,15 +222,6 @@ export default function DagDetailModal({
             </div>
 
             <div className="flex items-center gap-2">
-              <button 
-                onClick={() => setIsEditing(!isEditing)}
-                className="px-3 py-1.5 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-md border border-white/20 text-xs font-bold text-white transition flex items-center gap-1.5 cursor-pointer"
-                title="Etappe bewerken"
-              >
-                <Edit3 className="w-3.5 h-3.5" />
-                <span>{isEditing ? 'Annuleren' : 'Bewerken'}</span>
-              </button>
-
               <button 
                 onClick={sluitHandler}
                 className="w-9 h-9 rounded-full bg-black/40 hover:bg-black/60 backdrop-blur-md border border-white/20 flex items-center justify-center transition text-white cursor-pointer shadow-md"
@@ -527,16 +543,55 @@ export default function DagDetailModal({
                 <Star className="w-3.5 h-3.5 text-amber-600 fill-amber-400" /> Bezienswaardigheden op deze dag ({extraHighlights.length})
               </span>
               
-              {onOpenHighlightsSelector && (
-                <button
-                  type="button"
-                  onClick={onOpenHighlightsSelector}
-                  className="text-[11px] font-bold text-[#0B7A7B] hover:underline flex items-center gap-1 cursor-pointer"
-                >
-                  <Plus className="w-3 h-3" /> Meer highlights toevoegen
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => setShowHighlightPicker((v) => !v)}
+                aria-expanded={showHighlightPicker}
+                className="text-[11px] font-bold text-[#0B7A7B] hover:underline flex items-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3 h-3" /> Highlight toevoegen
+              </button>
             </div>
+
+            {showHighlightPicker && (
+              <div className="bg-white border border-amber-200 rounded-xl p-2.5 space-y-2">
+                <input
+                  value={hlQuery}
+                  onChange={(e) => setHlQuery(e.target.value)}
+                  placeholder="Zoek een bezienswaardigheid…"
+                  className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5 text-[11px] outline-none focus:border-[#0B7A7B]"
+                />
+                <div className="max-h-44 overflow-y-auto space-y-1">
+                  {beschikbareHighlights
+                    .filter((h: any) => {
+                      const n = (h?.naam || h?.titel || '').toLowerCase();
+                      if (hlQuery && !n.includes(hlQuery.toLowerCase())) return false;
+                      return !extraHighlights.some((x: any) => (x?.naam || x?.titel) === (h?.naam || h?.titel));
+                    })
+                    .slice(0, 40)
+                    .map((h: any, i: number) => {
+                      const naam = h?.naam || h?.titel || 'Highlight';
+                      return (
+                        <button
+                          key={`${naam}-${i}`}
+                          type="button"
+                          onClick={() => voegHighlightToe(h)}
+                          className="w-full text-left flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg hover:bg-amber-50 transition"
+                        >
+                          <span className="min-w-0">
+                            <span className="block text-[11px] font-bold text-[#0B2735] truncate">{naam}</span>
+                            {h?.categorie && <span className="block text-[10px] text-gray-400 truncate">{h.categorie}</span>}
+                          </span>
+                          <Plus className="w-3.5 h-3.5 text-[#0B7A7B] shrink-0" />
+                        </button>
+                      );
+                    })}
+                  {beschikbareHighlights.length === 0 && (
+                    <p className="text-[11px] text-gray-400 px-2 py-1">Geen bezienswaardigheden beschikbaar.</p>
+                  )}
+                </div>
+              </div>
+            )}
 
             {extraHighlights.length === 0 ? (
               <p className="text-xs text-gray-500 italic">Nog geen specifieke highlights toegevoegd aan deze etappe.</p>

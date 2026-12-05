@@ -235,23 +235,30 @@ export async function POST(request: Request) {
 ROUTE:
 ${JSON.stringify({ vertrekLocatie, bestemming, dagPlanningsLijst })}
 
-GENEREER ALLEEN DEZE TYPES:
-- "ferry": echte veerverbindingen met naam van de verbinding/terminal en vertrek- en aankomsthaven; alleen wanneer de route daadwerkelijk een overtocht gebruikt.
-- "tankstation": bestaande tankstations op of vlak bij een rijdagroute, vooral voor lange etappes.
-- "supermarkt": bestaande supermarkten bij een overnachting of dag-eindpunt, bereikbaar met de camper.
+GENEREER DEZE TYPES:
+- "tankstation": voor ELKE rijdag minimaal 1 en bij lange etappes (> 300 km) 2 BESTAANDE tankstations op of vlak bij de route. Gebruik herkenbare ketens (bijv. Shell, BP, TotalEnergies, Esso, AVIA, Q8, JET, Aral, Agip, Eni) met de echte plaatsnaam.
+- "supermarkt": voor ELKE overnachting/dag-eindpunt minimaal 1 BESTAANDE supermarkt, bereikbaar met de camper. Gebruik herkenbare ketens (bijv. Albert Heijn, Jumbo, Lidl, Aldi, PLUS, Spar, REWE, Edeka, Coop, Migros, Intermarché, Carrefour, Conad) met de echte plaatsnaam.
+- "camping": meerdere ECHTE campings per regio/etappe langs de route (méér dan alleen de geplande overnachting), zodat de reiziger kan kiezen. Gebruik de bestaande naam en plaats.
+- "camperplaats": ECHTE gratis of goedkope camperplaatsen/aires/Stellplätze langs de route (bijv. gemeentelijke camperplaatsen, ACSI-aires, France Passion). Zet "gratis": true als overnachten gratis is.
+- "ferry": alleen ECHTE veerverbindingen die de route daadwerkelijk nodig heeft, met naam van de verbinding en vertrek-/aankomsthaven.
 
-Geef per voorziening een bestaande, herkenbare naam, plaats, echte GPS-coördinaten, aanbevolenDag en een korte uitleg. Beperk de lijst tot praktische stops langs de route; verzin geen bedrijven, terminals of coördinaten. Als je geen betrouwbare voorziening kunt noemen, laat die weg. De route ligt in ${landen}.
+STRIKTE REGELS (belangrijk):
+- Verzin NIETS. Gebruik uitsluitend bestaande, verifieerbare campings, camperplaatsen, bedrijven en plaatsen.
+- Geef bij elke voorziening een bestaande naam, de echte plaatsnaam, reële GPS-coördinaten (lat/lng), aanbevolenDag en een korte, feitelijke uitleg.
+- Weet je een locatie niet zeker? Laat die specifieke stop dan weg in plaats van te gokken — maar zorg wél voor dekking per rijdag (tankstations), per overnachting (supermarkten) en meerdere camping-/overnachtingsopties per regio.
+- Streef naar 20-35 voorzieningen in totaal, verdeeld over de hele route. De route ligt in ${landen}.
 
 Antwoord uitsluitend als JSON:
 {
   "reisvoorzieningen": [
     {
-      "type": "ferry|tankstation|supermarkt",
+      "type": "ferry|tankstation|supermarkt|camping|camperplaats",
       "naam": "",
       "plaats": "",
       "lat": null,
       "lng": null,
       "aanbevolenDag": 1,
+      "gratis": false,
       "beschrijving": ""
     }
   ]
@@ -320,16 +327,21 @@ ${gesprek || '(nog geen eerdere berichten)'}
 
 BERICHT VAN DE REIZIGER: "${bericht}"
 
-Antwoord in het Nederlands, warm en concreet. Als de reiziger om een concrete aanpassing van de dagplanning vraagt, geef die dan terug als 'dagAanpassingen': een lijst met per dag alléén de gewijzigde velden, met het juiste 'dagNr'. Geldige dagvelden: titel, startpunt, eindpunt, beschrijving, ochtendActiviteit, middagActiviteit, rijAfstandKm, rijUren, aantalNachten, acsiCamping{naam,kenmerk}, extraHighlights. Verzin geen onrealistische zaken en wijzig alleen wat nodig is.
+Antwoord in het Nederlands, warm en concreet. Je mag de planning aanpassen. Gebruik daarvoor:
+- 'dagAanpassingen': een lijst met per dag alléén de gewijzigde velden, met het juiste 'dagNr'. Geldige dagvelden: titel, startpunt, eindpunt, beschrijving, ochtendActiviteit, middagActiviteit, rijAfstandKm, rijUren, aantalNachten, acsiCamping{naam,kenmerk}, extraHighlights.
+- 'dagVolgorde': een volledige, nieuwe volgorde van alle dagNrs (bijv. ["Dag 1","Dag 3","Dag 2","Dag 4"]) wanneer de reiziger vraagt om dagen om te draaien, te verplaatsen of in een andere volgorde te zetten.
+
+Verzin geen onrealistische zaken en wijzig alleen wat nodig is.
 
 Antwoord uitsluitend als JSON:
 {
-  "antwoord": "warme, concrete reactie aan de reiziger",
+  "antwoord": "warme, concrete reactie aan de reiziger die uitlegt wat je hebt aangepast",
   "dagAanpassingen": [
     { "dagNr": "Dag 4", "velden": { "middagActiviteit": "..." } }
-  ]
+  ],
+  "dagVolgorde": []
 }
-Laat 'dagAanpassingen' weg of maak de lijst leeg als er geen wijziging nodig is.`;
+Laat 'dagAanpassingen' leeg en 'dagVolgorde' leeg ([]) als er geen wijziging nodig is.`;
 
       const data = await vraagGeminiMetFallback(apiKey, {
         contents: [{ parts: [{ text: prompt }] }],
@@ -350,6 +362,7 @@ Laat 'dagAanpassingen' weg of maak de lijst leeg als er geen wijziging nodig is.
           ? parsed.antwoord
           : 'Ik heb je bericht ontvangen.',
         dagAanpassingen: Array.isArray(parsed.dagAanpassingen) ? parsed.dagAanpassingen : [],
+        dagVolgorde: Array.isArray(parsed.dagVolgorde) ? parsed.dagVolgorde.filter((d: unknown) => typeof d === 'string') : [],
       });
     }
 
@@ -432,7 +445,7 @@ STRIKTE EISEN VOOR RIJKE OUTPUT:
 4. Echte, herkenbare wandelroutes met de officiële trailnaam, een concreet trailhead/startpunt (parkeerplaats of nabijgelegen dorp), reële afstand (km), wandeltijd en intensiteit. Gebruik geen generieke namen zoals "Natuurwandeling" of "Alternatieve wandeling" en verzin geen routes.
 5. Verwerk de specifieke wensen/must-sees van de reiziger expliciet in de juiste dag(en) en in de highlights.
 6. PER DAG: voeg in "extraHighlights" minimaal 2 tot 4 concrete, ECHTE bezienswaardigheden/stops/viewpoints toe die bij die dag/etappe horen (naam + korte beschrijving + categorie). Voeg per highlight een realistische "bezoektijd" (bijv. "30 min", "1 uur", "1.5 uur") toe die aangeeft hoeveel tijd een camperreiziger daar realistisch spendeert.
-7. PER DAG: voeg minimaal TWEE "wandeling" objecten toe. Elke route heeft een bestaande, specifieke naam, startpunt, korte routeomschrijving, afstand in km, duur in uren/minuten, intensiteit en wandeltijd. Kies routes die daadwerkelijk bij de plaats/regio van die dag liggen. Als je geen concrete route kunt noemen, laat die wandeling weg in plaats van een naam of afstand te verzinnen. Varieer tussen eenvoudige en uitdagende routes.
+7. PER DAG: voeg 3 tot 4 "wandeling" objecten toe (dus meerdere opties per dag). Elke route heeft een bestaande, specifieke naam, startpunt, korte routeomschrijving, afstand in km, duur in uren/minuten, intensiteit en wandeltijd. Kies routes die daadwerkelijk bij de plaats/regio van die dag liggen. Als je geen concrete route kunt noemen, laat die wandeling weg in plaats van een naam of afstand te verzinnen. Varieer tussen eenvoudige en uitdagende routes.
 8. In "interessanteBezienswaardighedenKaart": genereer minimaal 20 (liefst 20-30) ECHTE highlights/sights langs de hele route met ECHTE GPS lat en lng coördinaten, verspreid over alle dagen/regio's. Vul "aanbevolenDag" in (dagnummer). STRICT: alle highlights MOETEN liggen in het land(en) dat de reiziger heeft gekozen (${landen}). Geen enkele highlight buiten de gekozen bestemming/landen. Verifieer dat elke GPS-coördinaat binnen de grenzen van de gekozen land(en) valt.
 9. Maak beschrijvingen concreet en nuttig (waarom bijzonder, wat te doen/zien), niet vaag.
 10. Ochtendactiviteit en middagactiviteit moeten gebaseerd zijn op WAARHEID en bestaande locaties/plaatsen. Verzin geen fictieve activiteiten, routes of bestemmingen. Elke activiteit moet een reële, bestaande locatie zijn die in het gekozen land/regio ligt.
@@ -442,7 +455,7 @@ STRIKTE EISEN VOOR RIJKE OUTPUT:
      - Natuur & off-grid: voertuigen met zonnepaneel/offgrid krijgen hogere score bij natuur & avontuur sfeer.
      - Comfortniveau: premium voertuigen hoger bij comfortbudget, eenvoudigere bij laag budget.
      - Voertuig moet realistisch rijbaar zijn op de geplande route (bergpassen, smalle wegen, campings).
-11. Genereer in "reisvoorzieningen" praktische, bestaande ferryverbindingen (alleen als de route een overtocht gebruikt), tankstations voor lange etappes en supermarkten nabij overnachtingen. Gebruik per stop een herkenbare naam, plaats, echte coördinaten, aanbevolenDag en korte uitleg. Beperk de stops tot de route; verzin geen bedrijven of coördinaten en laat onzekere stops weg.
+11. Genereer in "reisvoorzieningen" voldoende praktische, BESTAANDE stops: per rijdag 1-2 tankstations (bij lange etappes meer), per overnachting 1-2 supermarkten, meerdere ECHTE campings per regio (méér dan alleen de geplande overnachting), echte gratis/goedkope camperplaatsen (aires/Stellplatz; zet "gratis": true) en ferryverbindingen alleen als de route écht een overtocht gebruikt. Gebruik herkenbare namen en echte plaatsnamen met reële coördinaten, aanbevolenDag en korte, feitelijke uitleg. Verzin niets; laat onzekere stops weg.
 
 Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
 {
@@ -504,12 +517,13 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
   ],
   "reisvoorzieningen": [
     {
-      "type": "ferry|tankstation|supermarkt",
+      "type": "ferry|tankstation|supermarkt|camping|camperplaats",
       "naam": "",
       "plaats": "",
       "lat": null,
       "lng": null,
       "aanbevolenDag": 1,
+      "gratis": false,
       "beschrijving": ""
     }
   ]
@@ -652,7 +666,7 @@ Herbereken en herstructureer de dagplanning van exact ${aantalDagen} dagen zodan
 4. Ochtendactiviteit en middagactiviteit worden bijgewerkt zodat de nieuwe bezienswaardigheden er natuurlijk en ontspannen in verwerkt zijn.
 5. In "extraHighlights" per dag staan de concrete bezienswaardigheden die op die dag worden bezocht.
 6. Geschikte ACSI of campercampings worden behouden of passend geselecteerd nabij het eindpunt van de dag.
-7. Behoud per dag de concrete, benoemde wandelroutes als de daglocatie ongewijzigd blijft. Als de route van een dag verandert, kies dan passende bestaande trails bij de nieuwe locatie en vermeld trailnaam en startpunt. Gebruik geen generieke namen of verzonnen routes.
+7. Behoud per dag de concrete, benoemde wandelroutes als de daglocatie ongewijzigd blijft; streef naar 3-4 wandelroutes per dag. Als de route van een dag verandert, kies dan passende bestaande trails bij de nieuwe locatie en vermeld trailnaam en startpunt. Gebruik geen generieke namen of verzonnen routes.
 
 Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
 {

@@ -1,45 +1,44 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { X, Send, Sparkles, Loader2 } from 'lucide-react';
+import { X, Send, Sparkles, Loader2, ChevronDown, ChevronUp } from 'lucide-react';
 
 interface RexChatProps {
-  open: boolean;
-  onClose: () => void;
   profiel?: any;
-  onApply?: (dagAanpassingen: any[]) => void;
+  onApply?: (wijziging: { dagAanpassingen?: any[]; dagVolgorde?: string[] }) => void;
+  variant?: 'inline' | 'floating';
+  open?: boolean;
+  onClose?: () => void;
 }
 
 type Bericht = { rol: 'user' | 'rex'; tekst: string };
 
 const SUGGESTIES = [
-  'Voeg een extra nacht toe aan onze laatste stop',
-  'Maak een rustigere dag met de kinderen',
-  'Tip een mooie wandeling voor dag 3',
+  'Extra nacht toevoegen',
+  'Rustigere dag met kinderen',
+  'Wandeltip voor dag 3',
 ];
 
-export default function RexChat({ open, onClose, profiel, onApply }: RexChatProps) {
+function begroeting(profiel: any): string {
+  return `Hoi ${profiel?.username || 'Reiziger'}!\n\nJullie reis ziet er geweldig uit! Wil je nog iets aanpassen of heb je tips nodig voor leuke stops met de kinderen?`;
+}
+
+export default function RexChat({ profiel, onApply, variant = 'inline', open = true, onClose }: RexChatProps) {
   const [berichten, setBerichten] = useState<Bericht[]>([]);
   const [invoer, setInvoer] = useState('');
   const [bezig, setBezig] = useState(false);
+  const [uitgeklapt, setUitgeklapt] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (open && berichten.length === 0) {
-      setBerichten([
-        {
-          rol: 'rex',
-          tekst: `Hoi ${profiel?.username || 'reiziger'}! Ik ben ReX. Vraag me om iets aan te passen aan je reis of om tips voor onderweg.`,
-        },
-      ]);
+    if (berichten.length === 0) {
+      setBerichten([{ rol: 'rex', tekst: begroeting(profiel) }]);
     }
-  }, [open, berichten.length, profiel?.username]);
+  }, [berichten.length, profiel]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
-  }, [berichten, bezig, open]);
-
-  if (!open) return null;
+  }, [berichten, bezig, uitgeklapt]);
 
   const verstuur = async (tekst: string) => {
     const bericht = tekst.trim();
@@ -65,8 +64,11 @@ export default function RexChat({ open, onClose, profiel, onApply }: RexChatProp
       const antwoord = data?.antwoord || 'Sorry, ik kon je bericht niet verwerken. Probeer het opnieuw.';
       setBerichten((b) => [...b, { rol: 'rex', tekst: antwoord }]);
 
-      if (Array.isArray(data?.dagAanpassingen) && data.dagAanpassingen.length > 0 && onApply) {
-        onApply(data.dagAanpassingen);
+      const heeftAanpassingen =
+        (Array.isArray(data?.dagAanpassingen) && data.dagAanpassingen.length > 0) ||
+        (Array.isArray(data?.dagVolgorde) && data.dagVolgorde.length > 0);
+      if (heeftAanpassingen && onApply) {
+        onApply({ dagAanpassingen: data?.dagAanpassingen, dagVolgorde: data?.dagVolgorde });
       }
     } catch {
       setBerichten((b) => [...b, { rol: 'rex', tekst: 'Er ging iets mis bij het versturen. Probeer het opnieuw.' }]);
@@ -75,97 +77,131 @@ export default function RexChat({ open, onClose, profiel, onApply }: RexChatProp
     }
   };
 
-  return (
-    <div
-      className="fixed inset-0 z-[10000] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-6 animate-fadeIn"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+  const berichtenBlok = (
+    <div ref={scrollRef} role="log" aria-live="polite" className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-[#F8FAFB] min-h-0">
+      <span className="sr-only">Gesprek met ReX</span>
+      {berichten.map((m, i) => (
+        <div key={i} className={`flex ${m.rol === 'user' ? 'justify-end' : 'justify-start'}`}>
+          <div
+            className={`max-w-[88%] px-3.5 py-2.5 rounded-2xl text-[11px] leading-relaxed whitespace-pre-wrap ${
+              m.rol === 'user'
+                ? 'bg-[#0B7A7B] text-white rounded-br-md'
+                : 'bg-white border border-gray-200 text-[#0B2735] rounded-bl-md shadow-2xs'
+            }`}
+          >
+            {m.tekst}
+          </div>
+        </div>
+      ))}
+      {bezig && (
+        <div className="flex justify-start">
+          <div className="bg-white border border-gray-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2 text-xs text-gray-500 shadow-2xs">
+            <Loader2 className="w-3.5 h-3.5 animate-spin" /> ReX denkt na…
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  const suggestiesBlok = (
+    <div className="px-3 pt-2 pb-1 flex gap-2 overflow-x-auto bg-white shrink-0">
+      {SUGGESTIES.map((s) => (
+        <button
+          key={s}
+          type="button"
+          onClick={() => verstuur(s)}
+          disabled={bezig}
+          className="shrink-0 text-[11px] font-bold text-[#0B7A7B] bg-teal-50 border border-teal-200 rounded-full px-3 py-1.5 hover:bg-teal-100 disabled:opacity-50 transition cursor-pointer"
+        >
+          {s}
+        </button>
+      ))}
+    </div>
+  );
+
+  const invoerBlok = (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        verstuur(invoer);
       }}
+      className="p-2.5 flex items-center gap-2 bg-white border-t border-gray-100 shrink-0"
     >
-      <div className="bg-white w-full sm:max-w-md h-[88vh] sm:h-[620px] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border border-gray-200">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-[#0B7A7B] to-[#0B2735] text-white p-4 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-white/15 flex items-center justify-center">
+      <input
+        value={invoer}
+        onChange={(e) => setInvoer(e.target.value)}
+        placeholder="Typ je bericht…"
+        className="flex-1 bg-gray-100 border border-transparent focus:border-[#0B7A7B] focus:bg-white rounded-lg px-3 py-1.5 text-[11px] outline-none transition"
+      />
+      <button
+        type="submit"
+        disabled={bezig || !invoer.trim()}
+        className="w-8 h-8 rounded-lg bg-[#0B7A7B] hover:bg-teal-700 text-white flex items-center justify-center disabled:opacity-40 transition cursor-pointer shrink-0"
+        aria-label="Versturen"
+      >
+        <Send className="w-3.5 h-3.5" />
+      </button>
+    </form>
+  );
+
+  // Inline variant: past direct in het ReX-kaartje op het dashboard.
+  if (variant === 'inline') {
+    return (
+      <div className="rounded-2xl border border-gray-200 overflow-hidden flex flex-col">
+        <div className={`h-0.5 w-full bg-teal-100 overflow-hidden ${bezig ? '' : 'opacity-0'}`} aria-hidden="true">
+          <div className="h-full w-1/3 bg-[#0B7A7B] animate-[progress_1.2s_ease-in-out_infinite]" />
+        </div>
+        <div className="max-h-[240px] min-h-[150px] flex flex-col">{berichtenBlok}</div>
+        {suggestiesBlok}
+        {invoerBlok}
+      </div>
+    );
+  }
+
+  // Floating variant: niet-blokkerend, uitklapbaar paneel rechtsonder.
+  if (!open) return null;
+  return (
+    <div className="fixed z-[70] bottom-4 right-4 left-4 sm:left-auto w-auto sm:w-[400px] flex flex-col items-end pointer-events-none">
+      <div
+        className={`w-full bg-white rounded-3xl shadow-2xl border border-gray-200 overflow-hidden flex flex-col pointer-events-auto transition-all duration-300 ${
+          uitgeklapt ? 'h-[min(560px,80vh)]' : 'h-auto'
+        }`}
+      >
+        <div className="bg-gradient-to-r from-[#0B7A7B] to-[#0B2735] text-white p-3.5 flex items-center justify-between shrink-0">
+          <button
+            type="button"
+            onClick={() => setUitgeklapt((v) => !v)}
+            className="flex items-center gap-3 text-left cursor-pointer"
+            title={uitgeklapt ? 'Inklappen' : 'Uitklappen'}
+          >
+            <div className="w-9 h-9 rounded-2xl bg-white/15 flex items-center justify-center">
               <Sparkles className="w-5 h-5" />
             </div>
             <div>
               <p className="font-black text-sm leading-tight">ReX</p>
-              <p className="text-[11px] text-white/70">Jouw AI Reisassistent</p>
+              <p className="text-[10px] text-white/70">Jouw AI Reisassistent</p>
             </div>
-          </div>
+            <span className="ml-1 text-white/70">
+              {uitgeklapt ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+            </span>
+          </button>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full hover:bg-white/20 flex items-center justify-center transition cursor-pointer"
+            className="w-8 h-8 rounded-full hover:bg-white/20 flex items-center justify-center transition cursor-pointer shrink-0"
             aria-label="Sluiten"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Berichten */}
-        <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#F8FAFB]">
-          {berichten.map((m, i) => (
-            <div key={i} className={`flex ${m.rol === 'user' ? 'justify-end' : 'justify-start'}`}>
-              <div
-                className={`max-w-[85%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap ${
-                  m.rol === 'user'
-                    ? 'bg-[#0B7A7B] text-white rounded-br-md'
-                    : 'bg-white border border-gray-200 text-[#0B2735] rounded-bl-md shadow-2xs'
-                }`}
-              >
-                {m.tekst}
-              </div>
-            </div>
-          ))}
-          {bezig && (
-            <div className="flex justify-start">
-              <div className="bg-white border border-gray-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2 text-xs text-gray-500 shadow-2xs">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" /> ReX denkt na…
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Suggesties */}
-        <div className="px-3 pt-2 pb-1 flex gap-2 overflow-x-auto bg-white shrink-0">
-          {SUGGESTIES.map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => verstuur(s)}
-              disabled={bezig}
-              className="shrink-0 text-[11px] font-bold text-[#0B7A7B] bg-teal-50 border border-teal-200 rounded-full px-3 py-1.5 hover:bg-teal-100 disabled:opacity-50 transition cursor-pointer"
-            >
-              {s}
-            </button>
-          ))}
-        </div>
-
-        {/* Invoer */}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            verstuur(invoer);
-          }}
-          className="p-3 flex items-center gap-2 bg-white border-t border-gray-100 shrink-0"
-        >
-          <input
-            value={invoer}
-            onChange={(e) => setInvoer(e.target.value)}
-            placeholder="Typ je bericht…"
-            className="flex-1 bg-gray-100 border border-transparent focus:border-[#0B7A7B] focus:bg-white rounded-xl px-3.5 py-2.5 text-xs outline-none transition"
-          />
-          <button
-            type="submit"
-            disabled={bezig || !invoer.trim()}
-            className="w-10 h-10 rounded-xl bg-[#0B7A7B] hover:bg-teal-700 text-white flex items-center justify-center disabled:opacity-40 transition cursor-pointer"
-            aria-label="Versturen"
-          >
-            <Send className="w-4 h-4" />
-          </button>
-        </form>
+        {uitgeklapt && (
+          <>
+            {berichtenBlok}
+            {suggestiesBlok}
+            {invoerBlok}
+          </>
+        )}
       </div>
     </div>
   );

@@ -126,20 +126,38 @@ let lastGeoCall = 0;
 async function geocode(q: string): Promise<LatLng | null> {
   if (!q.trim()) return null;
   if (geoCache.has(q)) return geoCache.get(q) ?? null;
-  const wait = Math.max(0, 1100 - (Date.now() - lastGeoCall));
-  if (wait) await new Promise((r) => setTimeout(r, wait));
-  lastGeoCall = Date.now();
-  try {
-    const res = await fetch(
-      `https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=nl&q=${encodeURIComponent(q)}`
-    );
-    const data = await res.json();
-    const result: LatLng | null = data?.[0] ? [parseFloat(data[0].lat), parseFloat(data[0].lon)] : null;
-    geoCache.set(q, result);
-    return result;
-  } catch {
-    return null;
+
+  // Probeer meerdere varianten: volledige query, zonder haakjes/komma-deel, en zonder "Camping"-prefix.
+  const kandidaten = [q];
+  const zonderDetail = q.split(/[(,/·–]|→/)[0].trim();
+  if (zonderDetail && zonderDetail !== q) kandidaten.push(zonderDetail);
+  const zonderPrefix = q.replace(/^(camping|campingplaats|camperplaats)\s+/i, '').trim();
+  if (zonderPrefix && zonderPrefix !== q) kandidaten.push(zonderPrefix);
+
+  for (const kandidaat of kandidaten) {
+    const wait = Math.max(0, 1100 - (Date.now() - lastGeoCall));
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    lastGeoCall = Date.now();
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=nl&q=${encodeURIComponent(kandidaat)}`
+      );
+      if (!res.ok) continue;
+      const data = await res.json();
+      const result: LatLng | null = data?.[0]
+        ? [parseFloat(data[0].lat), parseFloat(data[0].lon)]
+        : null;
+      if (result) {
+        geoCache.set(q, result);
+        return result;
+      }
+    } catch {
+      // volgende variant proberen
+    }
   }
+
+  geoCache.set(q, null);
+  return null;
 }
 
 const UTRECHT: LatLng = [52.0907, 5.1214];
@@ -244,7 +262,7 @@ export default function InteractieveKaart({
   const lastFitKeyRef = useRef<string>('');
   const addRef = useRef<(h: HighlightItem, dayIdx: number) => void>(() => {});
 
-  const [kaartStijl, setKaartStijl] = useState<'kaart' | 'satellite' | '3d'>('satellite');
+  const [kaartStijl, setKaartStijl] = useState<'kaart' | 'satellite'>('satellite');
   const [leafletLoaded, setLeafletLoaded] = useState(false);
   const [mapReady, setMapReady] = useState(false);
   const [coordsMap, setCoordsMap] = useState<Record<string, LatLng | null>>({});
@@ -258,6 +276,7 @@ export default function InteractieveKaart({
   const [showFerry, setShowFerry] = useState(true);
   const [showTankstation, setShowTankstation] = useState(true);
   const [showSupermarkt, setShowSupermarkt] = useState(true);
+  const [showCamperplaats, setShowCamperplaats] = useState(true);
   const [showLegenda, setShowLegenda] = useState(true);
   const [voorzieningenBusy, setVoorzieningenBusy] = useState(false);
 
@@ -299,9 +318,19 @@ export default function InteractieveKaart({
   const zichtbareVoorzieningen = useMemo(
     () =>
       voorzieningen.filter((v) =>
-        v.type === 'ferry' ? showFerry : v.type === 'tankstation' ? showTankstation : v.type === 'supermarkt' ? showSupermarkt : true
+        v.type === 'ferry'
+          ? showFerry
+          : v.type === 'tankstation'
+          ? showTankstation
+          : v.type === 'supermarkt'
+          ? showSupermarkt
+          : v.type === 'camping'
+          ? true
+          : v.type === 'camperplaats'
+          ? showCamperplaats
+          : true
       ),
-    [voorzieningen, showFerry, showTankstation, showSupermarkt]
+    [voorzieningen, showFerry, showTankstation, showSupermarkt, showCamperplaats]
   );
 
   const destFallback: LatLng = bestemming.toLowerCase().includes('noorwegen')
@@ -342,15 +371,23 @@ export default function InteractieveKaart({
       { key: 'start', kind: 'start', label: vertrek || 'Start', query: vertrek, coords: null },
     ];
     dagLijst.forEach((dag, idx) => {
-      const camping = dag?.acsiCamping;
-      if (camping?.naam) {
+      const camping = dag?.acsiCamping || dag?.camping || dag?.overnachting || dag?.accommodatie;
+      const campingNaam =
+        (camping && typeof camping === 'object'
+          ? camping.naam || camping.name || camping.titel || camping.title
+          : typeof camping === 'string'
+          ? camping
+          : '') || '';
+
+      if (campingNaam) {
+        const campingPlaats = camping && typeof camping === 'object' ? camping.plaats || camping.regio : '';
         list.push({
           key: `camping-${idx}`,
           kind: 'camping',
           dayIdx: idx,
-          label: camping.naam,
-          query: `${camping.naam} ${camping.plaats || camping.regio || bestemming}`,
-          coords: pickCoords(camping),
+          label: campingNaam,
+          query: `${campingNaam} ${campingPlaats || bestemming}`,
+          coords: pickCoords(camping) || pickCoords(dag),
           raw: camping,
         });
       } else {
@@ -502,13 +539,25 @@ export default function InteractieveKaart({
     const L = (window as any).L;
     if (!L || mapInstanceRef.current) return;
 
-    const map = L.map(mapRef.current, { zoomControl: true, attributionControl: false }).setView(destFallback, 6);
+    const map = L.map(mapRef.current, { zoomControl: false, attributionControl: false }).setView(destFallback, 6);
     mapInstanceRef.current = map;
     layerGroupRef.current = L.layerGroup().addTo(map);
     setMapReady(true);
-    setTimeout(() => map.invalidateSize(), 250);
+
+    // Houd de kaartgrootte synchroon met de container (voorkomt wegvallende tegelstukken).
+    const invalidate = () => map.invalidateSize();
+    const t1 = setTimeout(invalidate, 120);
+    const t2 = setTimeout(invalidate, 450);
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && mapRef.current) {
+      ro = new ResizeObserver(() => map.invalidateSize());
+      ro.observe(mapRef.current);
+    }
 
     return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      ro?.disconnect();
       map.remove();
       mapInstanceRef.current = null;
       tileLayerRef.current = null;
@@ -518,7 +567,7 @@ export default function InteractieveKaart({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leafletLoaded]);
 
-  /* ---------- Tegels (kaart / satelliet / 3D) ---------- */
+  /* ---------- Tegels (kaart / satelliet) ---------- */
   useEffect(() => {
     if (!mapReady) return;
     const L = (window as any).L;
@@ -528,8 +577,6 @@ export default function InteractieveKaart({
     let tileUrl = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
     if (kaartStijl === 'satellite') {
       tileUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
-    } else if (kaartStijl === '3d') {
-      tileUrl = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
     }
     tileLayerRef.current = L.tileLayer(tileUrl, { maxZoom: 19 }).addTo(map);
     tileLayerRef.current.bringToBack();
@@ -553,6 +600,7 @@ export default function InteractieveKaart({
       fuel: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h12"/><path d="M4 3h9a2 2 0 0 1 2 2v16H4V5a2 2 0 0 1 2-2Z"/><path d="M4 9h11"/><path d="M15 7h2.5a2 2 0 0 1 2 2v7a2 2 0 0 0 2 2 2 2 0 0 0 2-2v-6l-2.5-2.5"/></svg>',
       grocery: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h2.2l2.2 12.2a2 2 0 0 0 2 1.6h8.4a2 2 0 0 0 2-1.6L21 7H5"/></svg>',
       ferry: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18c1.5 1.2 3 1.2 4.5 0s3-1.2 4.5 0 3 1.2 4.5 0 3-1.2 4.5 0"/><path d="M6 14 4 18V9a2 2 0 0 1 2-2h9"/><path d="M15 6v8H4"/><path d="M15 9h3l2 3"/></svg>',
+      moon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>',
     };
 
     /* Premium map-pin: gradient bol met lichte highlight en puntje */
@@ -587,7 +635,7 @@ export default function InteractieveKaart({
     const highlightPlannedMarker = (dag?: number) =>
       premiumMarker(
         '#059669',
-        `${markerIcons.check}${dag !== undefined ? `<span style="position:absolute;top:-7px;right:-7px;min-width:16px;height:16px;padding:0 4px;border-radius:9999px;background:#0B2735;color:#fff;font-size:9px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 4px rgba(0,0,0,0.3);">${dag}</span>` : ''}`,
+        `${markerIcons.star}${dag !== undefined ? `<span style="position:absolute;top:-7px;right:-7px;min-width:16px;height:16px;padding:0 4px;border-radius:9999px;background:#0B2735;color:#fff;font-size:9px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 4px rgba(0,0,0,0.3);">${dag}</span>` : ''}`,
         30,
         '#F4F6F7'
       );
@@ -595,6 +643,8 @@ export default function InteractieveKaart({
     const tankstationMarker = () => premiumMarker('#DC2626', markerIcons.fuel, 30, '#F4F6F7');
     const supermarktMarker = () => premiumMarker('#7C3AED', markerIcons.grocery, 30, '#F4F6F7');
     const ferryMarker = () => premiumMarker('#0891B2', markerIcons.ferry, 32, '#F4F6F7');
+    const campingSuggestieMarker = () => premiumMarker('#0E7490', markerIcons.tent, 30, '#F4F6F7');
+    const camperplaatsMarker = () => premiumMarker('#16A34A', markerIcons.moon, 30, '#F4F6F7');
 
     // Helper: make color slightly darker for gradient
     function adjustColor(hex: string, amount: number): string {
@@ -678,7 +728,7 @@ export default function InteractieveKaart({
               <div style="font-size:10px; font-weight:700; color:#0B7A7B; margin-top:2px;">${esc(h.raw?.categorie || 'Bezienswaardigheid')}</div>
               <div style="margin-top:4px;">
                 <span style="display:inline-block; font-size:11px; font-weight:800; padding:2px 8px; border-radius:9999px; ${isPlanned ? 'background:#DCFCE7; color:#166534;' : 'background:#FEF3C7; color:#92400E;'}">
-                  ${isPlanned ? `✓ Gepland in ${esc(dayLabels[plannedDay] || `Dag ${plannedDay + 1}`)}` : '★ Nog niet gepland'}
+                  ${isPlanned ? `★ Gepland in ${esc(dayLabels[plannedDay] || `Dag ${plannedDay + 1}`)}` : '★ Voeg toe aan een dag'}
                 </span>
               </div>
             </div>
@@ -712,13 +762,36 @@ export default function InteractieveKaart({
 
     // AI routevoorzieningen: ferry / tankstation / supermarkt (per laag te verbergen)
     zichtbareVoorzieningen.forEach((v) => {
-      const icon = v.type === 'tankstation'
-        ? tankstationMarker()
-        : v.type === 'supermarkt'
+      const icon =
+        v.type === 'tankstation'
+          ? tankstationMarker()
+          : v.type === 'supermarkt'
           ? supermarktMarker()
+          : v.type === 'camping'
+          ? campingSuggestieMarker()
+          : v.type === 'camperplaats'
+          ? camperplaatsMarker()
           : ferryMarker();
-      const kleur = v.type === 'tankstation' ? '#DC2626' : v.type === 'supermarkt' ? '#7C3AED' : '#0891B2';
-      const label = v.type === 'tankstation' ? 'Tankstation' : v.type === 'supermarkt' ? 'Supermarkt' : 'Ferry';
+      const kleur =
+        v.type === 'tankstation'
+          ? '#DC2626'
+          : v.type === 'supermarkt'
+          ? '#7C3AED'
+          : v.type === 'camping'
+          ? '#0E7490'
+          : v.type === 'camperplaats'
+          ? '#16A34A'
+          : '#0891B2';
+      const label =
+        v.type === 'tankstation'
+          ? 'Tankstation'
+          : v.type === 'supermarkt'
+          ? 'Supermarkt'
+          : v.type === 'camping'
+          ? 'Camping (suggestie)'
+          : v.type === 'camperplaats'
+          ? (v.gratis ? 'Gratis camperplaats' : 'Camperplaats')
+          : 'Ferry';
       const dag = typeof v.aanbevolenDag === 'number' && dayLabels[v.aanbevolenDag - 1]
         ? `<div style="color:#4B5563;font-size:11px;margin-top:3px;">${esc(dayLabels[v.aanbevolenDag - 1])}</div>`
         : '';
@@ -766,6 +839,9 @@ export default function InteractieveKaart({
 
   const campingStops = stopsResolved.filter((s) => s.kind === 'camping');
   const dagStops = stopsResolved.filter((s) => s.kind === 'dag');
+  const onGeplandeCampings = voorzieningen.filter(
+    (v) => v.type === 'camping' && !campingStops.some((c) => c.label.toLowerCase() === v.naam.toLowerCase())
+  );
 
   /* ---------- Render ---------- */
   if (variant === 'dashboard') {
@@ -773,49 +849,43 @@ export default function InteractieveKaart({
       <div className="relative isolate w-full h-[540px] lg:h-[72vh] lg:min-h-[600px] lg:max-h-[900px] rounded-3xl overflow-hidden border border-white/20 shadow-xl bg-[#E5E9EC]">
         <div ref={mapRef} className="w-full h-full z-0" />
 
-        {/* Top Left: Segmented control + Layer Pill Box */}
-        <div className="absolute top-3 left-3 z-[400] flex flex-col gap-2 pointer-events-auto">
-          <div className="flex items-center bg-white/95 backdrop-blur-md p-1 rounded-xl shadow-md border border-gray-200 text-xs font-bold text-gray-700">
-            {(['kaart', 'satellite', '3d'] as const).map((stijl) => (
-              <button
-                key={stijl}
-                type="button"
-                onClick={() => setKaartStijl(stijl)}
-                className={`px-3 py-1 rounded-lg transition text-xs font-bold ${
-                  kaartStijl === stijl ? 'bg-[#0B7A7B] text-white shadow-xs' : 'text-gray-600 hover:text-black hover:bg-gray-100'
-                }`}
-              >
-                {stijl === 'kaart' ? 'Kaart' : stijl === 'satellite' ? 'Satelliet' : '3D'}
-              </button>
-            ))}
-          </div>
-
-          {/* Premium legende + AI-lagen */}
-          <div className="bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-gray-200 text-[11px] font-bold text-[#0B2735] w-fit min-w-[172px] overflow-hidden">
-            <div className="flex items-center justify-between gap-2 px-3 py-2 bg-gradient-to-r from-[#0B2735] to-[#0B7A7B] text-white">
-              <span className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider">
-                <PremiumDashboardIcon icon={Layers} tone="glass" size="2xs" /> Legenda
-              </span>
+        {/* Top Left: gecombineerde balk (kaartstijl + legenda) */}
+        <div className="absolute top-3 left-3 z-[400] w-[248px] max-w-[70vw] pointer-events-auto">
+          <div className="bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-gray-200 text-[11px] font-bold text-[#0B2735] overflow-hidden">
+            <div className="flex items-center justify-between gap-2 p-1.5">
+              <div className="flex items-center bg-gray-100/80 rounded-lg p-0.5">
+                {(['kaart', 'satellite'] as const).map((stijl) => (
+                  <button
+                    key={stijl}
+                    type="button"
+                    onClick={() => setKaartStijl(stijl)}
+                    className={`px-2.5 py-1 rounded-md transition text-[11px] font-bold ${
+                      kaartStijl === stijl ? 'bg-[#0B7A7B] text-white shadow-xs' : 'text-gray-600 hover:text-black'
+                    }`}
+                  >
+                    {stijl === 'kaart' ? 'Kaart' : 'Satelliet'}
+                  </button>
+                ))}
+              </div>
               <button
                 type="button"
                 onClick={() => setShowLegenda((v) => !v)}
-                className="text-white/80 hover:text-white text-[10px] font-bold"
+                aria-expanded={showLegenda}
+                className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-[#0B2735] px-1.5 py-1 rounded-md hover:bg-gray-100 transition"
               >
-                {showLegenda ? 'Verberg' : 'Toon'}
+                <PremiumDashboardIcon icon={Layers} tone="teal" size="2xs" /> Legenda
+                <span className="text-gray-400">{showLegenda ? '▾' : '▸'}</span>
               </button>
             </div>
 
             {showLegenda && (
-              <div className="p-2.5">
+              <div className="p-2.5 border-t border-gray-100 max-h-[60vh] overflow-y-auto">
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2 px-1 py-1">
                     <span className="w-2.5 h-2.5 rounded-full bg-[#0B7A7B]" /> Reis &amp; route
                   </div>
                   <div className="flex items-center gap-2 px-1 py-1 text-emerald-700">
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Camping
-                  </div>
-                  <div className="flex items-center gap-2 px-1 py-1 text-amber-700">
-                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Highlight
                   </div>
                 </div>
 
@@ -853,18 +923,106 @@ export default function InteractieveKaart({
                     </span>
                     <span className="text-gray-400 font-medium">{voorzieningen.filter((v) => v.type === 'ferry').length}</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowCamperplaats((v) => !v)}
+                    className={`w-full flex items-center justify-between gap-2 px-1 py-1 rounded-md transition ${showCamperplaats ? 'text-green-700 hover:bg-green-50/70' : 'text-gray-400 hover:bg-gray-50'}`}
+                    title={showCamperplaats ? 'Gratis camperplaatsen verbergen' : 'Gratis camperplaatsen tonen'}
+                  >
+                    <span className="flex items-center gap-2">
+                      <span className={`w-2.5 h-2.5 rounded-full ${showCamperplaats ? 'bg-[#16A34A]' : 'bg-gray-300'}`} /> Gratis overnachten
+                    </span>
+                    <span className="text-gray-400 font-medium">{voorzieningen.filter((v) => v.type === 'camperplaats').length}</span>
+                  </button>
 
-                  {voorzieningen.length === 0 && (
-                    <button
-                      type="button"
-                      onClick={laadReisvoorzieningen}
-                      disabled={voorzieningenBusy}
-                      className="mt-1 w-full bg-[#EBF5F6] hover:bg-teal-100 text-[#0B7A7B] border border-teal-200 rounded-lg px-2 py-1.5 text-[10px] font-extrabold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-                    >
-                      <PremiumDashboardIcon icon={Sparkles} tone="teal" size="2xs" />
-                      {voorzieningenBusy ? 'ReX zoekt…' : 'Laat ReX voorzieningen zoeken'}
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={laadReisvoorzieningen}
+                    disabled={voorzieningenBusy}
+                    className="mt-1 w-full bg-[#EBF5F6] hover:bg-teal-100 text-[#0B7A7B] border border-teal-200 rounded-lg px-2 py-1.5 text-[10px] font-extrabold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <PremiumDashboardIcon icon={Sparkles} tone="teal" size="2xs" />
+                    {voorzieningenBusy ? 'ReX zoekt…' : voorzieningen.length === 0 ? 'Laat ReX voorzieningen zoeken' : 'Voorzieningen verversen'}
+                  </button>
+                </div>
+
+                {/* Campings: gepland + suggesties */}
+                <div className="border-t border-gray-100 mt-1.5 pt-1.5">
+                  <div className="flex items-center justify-between px-1 pb-1">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-[#0B2735]">Campings</span>
+                    <span className="text-[10px] text-gray-400 font-bold">{campingStops.length + onGeplandeCampings.length}</span>
+                  </div>
+                  <div className="max-h-[160px] overflow-y-auto space-y-0.5 pr-0.5">
+                    {campingStops.length === 0 && onGeplandeCampings.length === 0 && (
+                      <p className="text-[10px] text-gray-400 px-1">Geen campings gevonden.</p>
+                    )}
+                    {campingStops.map((c) => (
+                      <button
+                        key={c.key}
+                        type="button"
+                        disabled={!c.pos}
+                        onClick={() => focusMarker(c.key, c.pos)}
+                        className="w-full flex items-center gap-2 px-1 py-1 rounded-md hover:bg-gray-50 text-left disabled:opacity-50 transition"
+                      >
+                        <span className="w-4 h-4 shrink-0 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+                          <Tent className="w-2.5 h-2.5" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[10px] font-bold text-[#0B2735]">{c.label}</span>
+                          <span className="block text-[9px] font-bold text-emerald-700">
+                            {dayLabels[c.dayIdx ?? 0] || `Dag ${(c.dayIdx ?? 0) + 1}`}
+                          </span>
+                        </span>
+                      </button>
+                    ))}
+                    {onGeplandeCampings.map((v) => (
+                      <div key={v.id} className="w-full flex items-center gap-2 px-1 py-1">
+                        <span className="w-4 h-4 shrink-0 rounded-full bg-gray-300 text-white flex items-center justify-center">
+                          <Tent className="w-2.5 h-2.5" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[10px] font-bold text-[#0B2735]">{v.naam}</span>
+                          <span className="block text-[9px] font-bold text-amber-700">Nog niet gepland</span>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Highlights: gepland vs. niet gepland */}
+                <div className="border-t border-gray-100 mt-1.5 pt-1.5">
+                  <div className="flex items-center justify-between px-1 pb-1">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-[#0B2735]">Highlights</span>
+                    <span className="text-[10px] text-gray-400 font-bold">{highlightsResolved.length}</span>
+                  </div>
+                  <div className="max-h-[180px] overflow-y-auto space-y-0.5 pr-0.5">
+                    {highlightsResolved.length === 0 && (
+                      <p className="text-[10px] text-gray-400 px-1">Geen highlights gevonden.</p>
+                    )}
+                    {highlightsResolved.map((h) => {
+                      const dayIdx = planned[h.key];
+                      const isPlanned = dayIdx !== undefined;
+                      return (
+                        <button
+                          key={h.key}
+                          type="button"
+                          disabled={!h.pos}
+                          onClick={() => focusMarker(`hl-${h.key}`, h.pos)}
+                          className="w-full flex items-center gap-2 px-1 py-1 rounded-md hover:bg-gray-50 text-left disabled:opacity-50 transition"
+                        >
+                          <span className={`w-4 h-4 shrink-0 rounded-full flex items-center justify-center ${isPlanned ? 'bg-emerald-600 text-white' : 'bg-[#D6A23A] text-[#0B2735]'}`}>
+                            <Star className="w-2.5 h-2.5 fill-current" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[10px] font-bold text-[#0B2735]">{h.naam}</span>
+                            <span className={`block text-[9px] font-bold ${isPlanned ? 'text-emerald-700' : 'text-amber-700'}`}>
+                              {isPlanned ? `Gepland in ${dayLabels[dayIdx] || `Dag ${dayIdx + 1}`}` : 'Nog niet gepland'}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             )}
@@ -878,6 +1036,7 @@ export default function InteractieveKaart({
               type="button"
               onClick={() => mapInstanceRef.current?.zoomIn()} 
               className="w-8 h-8 flex items-center justify-center hover:bg-gray-100 transition border-b border-gray-150"
+              aria-label="Inzoomen"
               title="Inzoomen"
             >
               <PremiumDashboardIcon icon={ZoomIn} tone="ink" size="2xs" />
@@ -886,6 +1045,7 @@ export default function InteractieveKaart({
               type="button"
               onClick={() => mapInstanceRef.current?.zoomOut()} 
               className="w-8 h-8 flex items-center justify-center hover:bg-gray-100 transition"
+              aria-label="Uitzoomen"
               title="Uitzoomen"
             >
               <PremiumDashboardIcon icon={ZoomOut} tone="ink" size="2xs" />
@@ -901,6 +1061,7 @@ export default function InteractieveKaart({
               }
             }}
             className="w-8 h-8 bg-white/95 backdrop-blur-md rounded-xl shadow-md border border-gray-200 flex items-center justify-center text-xs text-gray-700 hover:bg-gray-100 transition"
+            aria-label="Volledig scherm"
             title="Volledig scherm"
           >
             <PremiumDashboardIcon icon={Maximize2} tone="ink" size="2xs" />
@@ -913,23 +1074,6 @@ export default function InteractieveKaart({
             <Check className="w-4 h-4" /> {toast}
           </div>
         )}
-
-        {/* Bottom Bar: schaal + actieve lagen */}
-        <div className="absolute bottom-3 left-3 z-[400] hidden sm:flex items-center gap-2 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl shadow-md border border-gray-200 text-[10px] font-bold text-gray-700 pointer-events-auto">
-          <span className="text-gray-400 border-r border-gray-300 pr-2">50 km</span>
-          <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-[#0B7A7B]"></span> Reis</span>
-          <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-emerald-500"></span> Campings ({campingStops.length})</span>
-          <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-amber-500"></span> Highlights ({highlights.length})</span>
-          {showTankstation && zichtbareVoorzieningen.some((v) => v.type === 'tankstation') && (
-            <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-[#DC2626]"></span> Tankstations</span>
-          )}
-          {showSupermarkt && zichtbareVoorzieningen.some((v) => v.type === 'supermarkt') && (
-            <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-[#7C3AED]"></span> Supermarkten</span>
-          )}
-          {showFerry && zichtbareVoorzieningen.some((v) => v.type === 'ferry') && (
-            <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-[#0891B2]"></span> Ferries</span>
-          )}
-        </div>
 
         <div className="absolute bottom-3 right-3 z-[400] pointer-events-auto">
           <button
@@ -962,7 +1106,7 @@ export default function InteractieveKaart({
         </div>
 
         <div className="flex items-center bg-white/10 p-1 rounded-xl text-xs font-bold">
-          {(['kaart', 'satellite', '3d'] as const).map((stijl) => (
+          {(['kaart', 'satellite'] as const).map((stijl) => (
             <button
               key={stijl}
               onClick={() => setKaartStijl(stijl)}
@@ -970,7 +1114,7 @@ export default function InteractieveKaart({
                 kaartStijl === stijl ? 'bg-[#0B7A7B] text-white shadow' : 'text-gray-300 hover:text-white'
               }`}
             >
-              {stijl === 'kaart' ? 'Kaart' : stijl === 'satellite' ? 'Satellite' : '3D'}
+              {stijl === 'kaart' ? 'Kaart' : 'Satelliet'}
             </button>
           ))}
         </div>
@@ -1076,11 +1220,11 @@ export default function InteractieveKaart({
                         className="w-full text-left flex items-start gap-2 hover:bg-white/10 rounded-lg px-2 py-1.5 disabled:opacity-50"
                       >
                         <span
-                          className={`mt-0.5 w-5 h-5 shrink-0 rounded-full flex items-center justify-center text-[10px] ${
-                            isPlanned ? 'bg-emerald-600' : 'bg-[#D6A23A]'
+                          className={`mt-0.5 w-5 h-5 shrink-0 rounded-full flex items-center justify-center ${
+                            isPlanned ? 'bg-emerald-600 text-white' : 'bg-[#D6A23A] text-[#0B2735]'
                           }`}
                         >
-                          {isPlanned ? '✓' : '★'}
+                          <Star className="w-3 h-3 fill-current" />
                         </span>
                         <span className="min-w-0">
                           <span className="block font-bold truncate text-[10px]">{h.naam}</span>
@@ -1132,17 +1276,25 @@ export default function InteractieveKaart({
                   </span>
                   <span className="text-[10px] text-gray-400 font-bold">{voorzieningen.filter((v) => v.type === 'ferry').length}</span>
                 </button>
-                {voorzieningen.length === 0 && (
-                  <button
-                    type="button"
-                    onClick={laadReisvoorzieningen}
-                    disabled={voorzieningenBusy}
-                    className="mt-1 w-full bg-white/10 hover:bg-white/20 text-white rounded-lg px-2 py-1.5 text-[10px] font-extrabold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 border border-white/15"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    {voorzieningenBusy ? 'ReX zoekt…' : 'Laat ReX voorzieningen zoeken'}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setShowCamperplaats((v) => !v)}
+                  className={`w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 transition ${showCamperplaats ? 'text-green-200 hover:bg-white/10' : 'text-gray-500 hover:bg-white/5'}`}
+                >
+                  <span className="flex items-center gap-2 text-[10px] font-bold">
+                    <span className={`w-2.5 h-2.5 rounded-full ${showCamperplaats ? 'bg-[#16A34A]' : 'bg-gray-500'}`} /> Gratis overnachten
+                  </span>
+                  <span className="text-[10px] text-gray-400 font-bold">{voorzieningen.filter((v) => v.type === 'camperplaats').length}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={laadReisvoorzieningen}
+                  disabled={voorzieningenBusy}
+                  className="mt-1 w-full bg-white/10 hover:bg-white/20 text-white rounded-lg px-2 py-1.5 text-[10px] font-extrabold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 border border-white/15"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  {voorzieningenBusy ? 'ReX zoekt…' : voorzieningen.length === 0 ? 'Laat ReX voorzieningen zoeken' : 'Voorzieningen verversen'}
+                </button>
               </div>
             </section>
           </div>

@@ -33,16 +33,15 @@ import {
   Edit3,
   Bot,
   RefreshCw,
+  RotateCcw,
   Search,
   Filter,
   ArrowRight,
-  ArrowUpDown,
   Navigation,
   Loader2,
   Route,
   Shuffle,
-  Lightbulb,
-  MessageCircle
+  Lightbulb
 } from 'lucide-react';
 import InteractieveKaart from './interactievekaart';
 import RexChat from './rexchat';
@@ -50,7 +49,7 @@ import { DailyWeatherForecastCard } from './weatherwidget';
 import { fetchDestinationImage, fetchPlaceImage } from './destination-images';
 import PremiumDashboardIcon from './premium-dashboard-icon';
 import { getConcreteWandelingen } from '../wandelingen';
-import type { Reisvoorziening } from '../reisvoorzieningen';
+import { parseReisvoorzieningen, type Reisvoorziening } from '../reisvoorzieningen';
 
 interface ReisDashboardProps {
   profiel?: any;
@@ -66,6 +65,11 @@ interface ReisDashboardProps {
   onUpdateDag?: (bijgewerkteDag: any) => void;
   onUpdateReisvoorzieningen?: (reisvoorzieningen: Reisvoorziening[]) => Promise<void>;
   onOpenAuth?: () => void;
+  onBackToDossier?: () => void;
+  onUpgrade?: () => void;
+  onDeleteTrip?: () => void;
+  isPremium?: boolean;
+  tripsCount?: number;
 }
 
 function clone<T>(v: T): T {
@@ -75,7 +79,6 @@ function clone<T>(v: T): T {
 export default function ReisDashboard({
   profiel = {},
   setProfiel,
-  setStap,
   displayVertrek,
   displayBestemming,
   getGekozenVoertuigLabel,
@@ -86,16 +89,14 @@ export default function ReisDashboard({
   onUpdateDag,
   onUpdateReisvoorzieningen,
   onOpenAuth,
+  onBackToDossier,
+  onUpgrade,
+  onDeleteTrip,
+  isPremium = false,
+  tripsCount = 0,
 }: ReisDashboardProps) {
   const router = useRouter();
 
-  const handleStartChatWizard = () => {
-    if (setStap) {
-      setStap('gezelschap');
-    } else {
-      router.push('/reisplanner?chat=true');
-    }
-  };
   const bestemming = displayBestemming || profiel?.bestemming || 'Nog te kiezen';
   const vertrek = displayVertrek || profiel?.vertrekLocatie || 'Nog te kiezen';
   const destinationImageQuery =
@@ -140,6 +141,7 @@ export default function ReisDashboard({
 
   // Aangevulde dag-/highlight-afbeeldingen voor dagen zonder (passende) foto.
   const [fotoOverrides, setFotoOverrides] = useState<Record<string, string>>({});
+  const [highlightFotoOverrides, setHighlightFotoOverrides] = useState<Record<string, string>>({});
 
   // Dagen: echte planning telt zoveel etappes als er zijn; anders totaalNachten uit de wizard.
   const totaalDagen = dagLijst.length > 0
@@ -242,6 +244,7 @@ export default function ReisDashboard({
   const [showDayEditModal, setShowDayEditModal] = useState<number | null>(null);
   const [showHighlightModal, setShowHighlightModal] = useState(false);
   const [showCampingsModal, setShowCampingsModal] = useState(false);
+  const [ladenCampings, setLadenCampings] = useState(false);
   const [showChecklistModal, setShowChecklistModal] = useState(false);
   const [showNotesModal, setShowNotesModal] = useState(false);
   const [showRouteModal, setShowRouteModal] = useState(false);
@@ -251,7 +254,6 @@ export default function ReisDashboard({
   const [showBoekingenModal, setShowBoekingenModal] = useState(false);
   const [showVerhaalModal, setShowVerhaalModal] = useState(false);
   const [showTripEditModal, setShowTripEditModal] = useState(false);
-  const [showRexChat, setShowRexChat] = useState(false);
   const [tripEditForm, setTripEditForm] = useState({ bestemming: '', vertrekLocatie: '', startDatum: '', eindDatum: '', voertuigLabel: '', maxRijUrenHeenreis: '', maxRijUrenOpBestemming: '' });
   const [showHighlightEditModal, setShowHighlightEditModal] = useState(false);
   const [highlightEditIndex, setHighlightEditIndex] = useState<number | null>(null);
@@ -270,25 +272,60 @@ export default function ReisDashboard({
   const [exportingPdf, setExportingPdf] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
-  // Past door ReX voorgestelde dagwijzigingen toe op de planning.
-  const pasDagAanpassingenToe = (aanpassingen: any[]) => {
-    if (!Array.isArray(aanpassingen) || aanpassingen.length === 0) return;
-    const next = dagLijst.map((d) => ({ ...d }));
-    let gewijzigd = false;
+  // Geschiedenis van door ReX/AI gemaakte wijzigingen (voor ongedaan maken).
+  const [geschiedenis, setGeschiedenis] = useState<{ plan: any[]; label: string; tijd: string }[]>([]);
 
+  // Past door ReX voorgestelde wijzigingen toe op de planning (veldwijzigingen en/of herordenen).
+  const pasRexWijzigingenToe = (wijziging: { dagAanpassingen?: any[]; dagVolgorde?: string[] }) => {
+    const aanpassingen = Array.isArray(wijziging?.dagAanpassingen) ? wijziging.dagAanpassingen : [];
+    const volgorde = Array.isArray(wijziging?.dagVolgorde) ? wijziging.dagVolgorde : [];
+    if (aanpassingen.length === 0 && volgorde.length === 0) return;
+
+    // Bewaar de huidige staat zodat je terug kunt.
+    setGeschiedenis((h) => [
+      ...h.slice(-9),
+      { plan: clone(dagLijst), label: 'ReX-wijziging', tijd: new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) },
+    ]);
+
+    let next = dagLijst.map((d, i) => ({ ...d, dagNr: d?.dagNr || `Dag ${i + 1}` }));
+
+    // Herordenen op basis van dagVolgorde; niet-genoemde dagen sluiten achteraan aan.
+    if (volgorde.length > 0) {
+      const opNr = new Map(next.map((d) => [String(d.dagNr).trim(), d]));
+      const geordend: any[] = [];
+      volgorde.forEach((nr) => {
+        const key = String(nr).trim();
+        if (opNr.has(key)) {
+          geordend.push(opNr.get(key));
+          opNr.delete(key);
+        }
+      });
+      opNr.forEach((d) => geordend.push(d));
+      if (geordend.length === next.length) next = geordend;
+    }
+
+    // Veldwijzigingen toepassen.
     aanpassingen.forEach((a) => {
       const gezochteNr = String(a?.dagNr || '').trim();
       if (!gezochteNr || !a?.velden || typeof a.velden !== 'object') return;
-      const idx = next.findIndex((d, i) => String(d?.dagNr || `Dag ${i + 1}`).trim() === gezochteNr);
-      if (idx >= 0) {
-        next[idx] = { ...next[idx], ...a.velden };
-        gewijzigd = true;
-      }
+      const idx = next.findIndex((d) => String(d?.dagNr || '').trim() === gezochteNr);
+      if (idx >= 0) next[idx] = { ...next[idx], ...a.velden };
     });
 
-    if (!gewijzigd) return;
+    // Nummer de dagen opnieuw zodat de volgorde netjes doorloopt.
+    next = next.map((d, i) => ({ ...d, dagNr: `Dag ${i + 1}` }));
+
     setDagLijst(next);
     setToast('ReX heeft je reis bijgewerkt');
+  };
+
+  // Zet de laatste AI-wijziging terug.
+  const ongedaanMaken = () => {
+    if (geschiedenis.length === 0) return;
+    const vorige = geschiedenis[geschiedenis.length - 1];
+    setDagLijst(clone(vorige.plan));
+    setGeschiedenis((h) => h.slice(0, -1));
+    setToast(`Wijziging van ${vorige.tijd} ongedaan gemaakt`);
   };
 
   // Sync met parent profiel
@@ -381,9 +418,87 @@ export default function ReisDashboard({
     return map;
   }, [dagLijst, highlightsLijst]);
 
+  // Vult ontbrekende highlight-foto's aan met een passende locatiefoto (gecached).
+  useEffect(() => {
+    let actief = true;
+    const isEchteFoto = (v: unknown) =>
+      typeof v === 'string' && /^https?:\/\//.test(v) && !/1506744038136|picsum/i.test(v);
+
+    const updates: Record<string, string> = {};
+    const taken: Promise<void>[] = [];
+
+    (highlightsLijst || []).forEach((h: any) => {
+      if (isEchteFoto(h?.foto)) return;
+      const naam = String(h?.naam || h?.titel || '').trim();
+      if (naam.length < 3) return;
+      taken.push(
+        fetchPlaceImage(naam).then((src) => {
+          if (actief && src) updates[naam.toLowerCase()] = src;
+        })
+      );
+    });
+
+    if (taken.length === 0) return;
+    Promise.all(taken).then(() => {
+      if (actief && Object.keys(updates).length > 0) {
+        setHighlightFotoOverrides((prev) => ({ ...updates, ...prev }));
+      }
+    });
+
+    return () => {
+      actief = false;
+    };
+  }, [highlightsLijst]);
+
   const campingsCount = useMemo(() => {
     return dagLijst.filter((d) => d.acsiCamping || d.camping || d.overnachting).length || 8;
   }, [dagLijst]);
+
+  // Campings & camperplaatsen die ReX langs de route voorstelt (uit reisvoorzieningen).
+  const kampeerSuggesties = useMemo(
+    () =>
+      parseReisvoorzieningen(profiel?.reisvoorzieningen).filter(
+        (v) => v.type === 'camping' || v.type === 'camperplaats'
+      ),
+    [profiel?.reisvoorzieningen]
+  );
+
+  const laadCamperSuggesties = async () => {
+    if (ladenCampings) return;
+    setLadenCampings(true);
+    try {
+      const res = await fetch('/api/rex', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          actie: 'genereer_reisvoorzieningen',
+          dagPlanningsLijst: dagLijst,
+          bestemming,
+          vertrekLocatie: vertrek,
+          landen: [],
+        }),
+      });
+      const data = await res.json();
+      const nieuw = parseReisvoorzieningen(data?.reisvoorzieningen).filter(
+        (v) => v.type === 'camping' || v.type === 'camperplaats'
+      );
+      if (nieuw.length === 0) {
+        setToast('ReX vond geen extra campings voor deze route');
+        return;
+      }
+      const bestaand = parseReisvoorzieningen(profiel?.reisvoorzieningen);
+      const samen = [
+        ...bestaand,
+        ...nieuw.filter((n) => !bestaand.some((b) => b.naam.toLowerCase() === n.naam.toLowerCase())),
+      ];
+      if (onUpdateReisvoorzieningen) await onUpdateReisvoorzieningen(samen);
+      setToast(`${nieuw.length} campings/camperplaatsen toegevoegd`);
+    } catch {
+      setToast('Kon geen campings ophalen');
+    } finally {
+      setLadenCampings(false);
+    }
+  };
 
   const checklistCompleted = useMemo(() => checklist.filter((c) => c.completed).length, [checklist]);
   const progressPercent = useMemo(() => {
@@ -477,8 +592,11 @@ export default function ReisDashboard({
 
   // Highlight toevoegen aan een specifieke dag
   const addHighlightToDag = (dagIndex: number, hl: any) => {
-    if (dagIndex < 0 || dagIndex >= dagLijst.length) return;
-    let added = false;
+    if (dagIndex < 0 || dagIndex >= dagLijst.length) {
+      setToast('Kies eerst een geldige dag.');
+      return;
+    }
+
     const highlightItem = {
       naam: hl.naam || hl.titel || 'Highlight',
       categorie: hl.categorie || 'Highlight',
@@ -488,25 +606,19 @@ export default function ReisDashboard({
       lng: hl.lng,
     };
 
-    setDagLijst((prev) => {
-      const next = [...prev];
-      const dag = { ...next[dagIndex] };
-      const list = Array.isArray(dag.extraHighlights) ? [...dag.extraHighlights] : [];
-      if (list.some((x: any) => (x.naam || x.titel) === highlightItem.naam)) return prev;
-      list.push(highlightItem);
-      dag.extraHighlights = list;
-      next[dagIndex] = dag;
-      added = true;
-      return next;
-    });
-
-    if (added) {
-      setRecenteToegevoegdeHighlights((prev) => [...prev, { ...highlightItem, beoogdeDag: dagIndex + 1 }]);
-      setRouteSaved(false);
-      setToast(`"${highlightItem.naam}" toegevoegd aan ${dagLijst[dagIndex]?.dagNr || `Dag ${dagIndex + 1}`}!`);
-    } else {
+    const dag = dagLijst[dagIndex];
+    const list = Array.isArray(dag?.extraHighlights) ? dag.extraHighlights : [];
+    if (list.some((x: any) => (x.naam || x.titel) === highlightItem.naam)) {
       setToast(`"${highlightItem.naam}" staat al in deze etappe.`);
+      return;
     }
+
+    const next = [...dagLijst];
+    next[dagIndex] = { ...dag, extraHighlights: [...list, highlightItem] };
+    setDagLijst(next);
+    setRecenteToegevoegdeHighlights((prev) => [...prev, { ...highlightItem, beoogdeDag: dagIndex + 1 }]);
+    setRouteSaved(false);
+    setToast(`"${highlightItem.naam}" toegevoegd aan ${dag?.dagNr || `Dag ${dagIndex + 1}`}!`);
   };
 
   // Highlight verwijderen uit een dag
@@ -1094,14 +1206,6 @@ export default function ReisDashboard({
         </div>
       )}
 
-      {/* ReX chatbot */}
-      <RexChat
-        open={showRexChat}
-        onClose={() => setShowRexChat(false)}
-        profiel={{ ...profiel, dagPlanningsLijst: dagLijst }}
-        onApply={pasDagAanpassingenToe}
-      />
-
       {/* NOTIFICATIEBALK WANNEER ER RECENT BEZIENSWAARDIGHEDEN ZIJN TOEGEVOEGD */}
       {recenteToegevoegdeHighlights.length > 0 && (
         <div className="bg-gradient-to-r from-teal-900 via-[#0B7A7B] to-emerald-800 text-white p-3.5 rounded-2xl shadow-md flex flex-col sm:flex-row items-center justify-between gap-3 border border-teal-400/30 animate-fadeIn">
@@ -1157,6 +1261,72 @@ export default function ReisDashboard({
         </div>
       )}
 
+      {/* 0. STICKY SUB-HEADER: breadcrumb, voortgang & ongedaan maken */}
+      <div className="sticky top-0 z-40 -mx-1 px-1 pb-2 pt-1 bg-sand/85 backdrop-blur-md border-b border-gray-200/70 print:hidden">
+        <div className="flex items-center justify-between gap-3">
+          <nav aria-label="Kruimelpad" className="flex items-center gap-1.5 text-[11px] font-bold text-gray-500 min-w-0">
+            <button
+              type="button"
+              onClick={onBackToDossier}
+              className="flex items-center gap-1 text-[#0B7A7B] hover:underline shrink-0 cursor-pointer"
+            >
+              <span aria-hidden="true">←</span> Mijn reis
+            </button>
+            <ChevronRight className="w-3 h-3 text-gray-300 shrink-0" />
+            <span className="text-[#0B2735] truncate">Dashboard</span>
+          </nav>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="hidden sm:flex items-center gap-2" title={`${progressPercent}% van je reis gereed`}>
+              <div className="w-32 lg:w-44 h-1.5 rounded-full bg-gray-200 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#0B7A7B] to-emerald-500 transition-all duration-500"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
+              <span className="text-[10px] font-black text-[#0B7A7B] tabular-nums">{progressPercent}%</span>
+            </div>
+
+            {geschiedenis.length > 0 && (
+              <button
+                type="button"
+                onClick={ongedaanMaken}
+                aria-label="Laatste ReX-wijziging ongedaan maken"
+                className="text-[11px] font-bold text-[#0B2735] bg-white border border-gray-200 hover:border-[#0B7A7B] hover:bg-[#F0F7F8] rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 transition cursor-pointer"
+                title={`Ongedaan maken — laatste: ${geschiedenis[geschiedenis.length - 1]?.tijd}`}
+              >
+                <RotateCcw className="w-3.5 h-3.5" /> Ongedaan maken
+              </button>
+            )}
+
+            {/* Premium CTA in de sticky balk */}
+            {!isPremium && tripsCount >= 3 && onUpgrade && (
+              <button
+                type="button"
+                onClick={onUpgrade}
+                className="text-[11px] font-black text-[#0B2735] bg-[#D6A23A] hover:bg-[#c2902e] rounded-lg px-3 py-1.5 flex items-center gap-1 transition shadow-sm cursor-pointer whitespace-nowrap"
+              >
+                <Sparkles className="w-3.5 h-3.5" /> Upgrade Premium €10
+              </button>
+            )}
+            {!isPremium && tripsCount < 3 && (
+              <button
+                type="button"
+                onClick={() => router.push('/reisplanner')}
+                className="text-[11px] font-black text-white bg-[#0B7A7B] hover:bg-teal-700 rounded-lg px-3 py-1.5 flex items-center gap-1 transition shadow-sm cursor-pointer whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5" /> Nieuwe reis
+              </button>
+            )}
+            {isPremium && (
+              <span className="text-[11px] font-black text-emerald-800 bg-emerald-100 rounded-lg px-2.5 py-1.5 whitespace-nowrap">
+                Premium actief
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
       {/* 1. HERO HEADER BANNER */}
       <div className="relative rounded-3xl overflow-hidden shadow-xl min-h-[250px] sm:min-h-[270px] flex flex-col justify-between p-6 sm:p-8 text-white select-none border border-white/15">
         <div 
@@ -1208,15 +1378,6 @@ export default function ReisDashboard({
               </button>
               <button
                 type="button"
-                onClick={handleStartChatWizard}
-                className="bg-white/20 hover:bg-white/35 text-white font-black text-xs px-3.5 py-2 rounded-xl backdrop-blur-md border border-white/30 transition flex items-center gap-1.5 shadow-sm cursor-pointer"
-                title="Open ReX AI ChatWizard"
-              >
-                <PremiumDashboardIcon icon={Sparkles} tone="glass" size="xs" />
-                <span>ReX ChatWizard</span>
-              </button>
-              <button
-                type="button"
                 onClick={handleShare}
                 className="bg-black/40 hover:bg-black/60 text-white font-bold text-xs px-3.5 py-2 rounded-xl backdrop-blur-md border border-white/20 transition flex items-center gap-1.5 shadow-sm cursor-pointer"
               >
@@ -1246,6 +1407,18 @@ export default function ReisDashboard({
                 <PremiumDashboardIcon icon={DownloadIcon} tone="ink" size="xs" />
                 <span className="hidden md:inline">{exportingPdf ? '...' : 'PDF'}</span>
               </button>
+              {onDeleteTrip && (
+                <button
+                  type="button"
+                  onClick={onDeleteTrip}
+                  aria-label="Reis verwijderen"
+                  className="bg-white/20 hover:bg-white/35 text-white font-black text-xs px-3.5 py-2 rounded-xl backdrop-blur-md border border-white/30 transition flex items-center gap-1.5 shadow-sm cursor-pointer"
+                  title="Deze reis verwijderen"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span className="hidden md:inline">Verwijderen</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -1253,23 +1426,22 @@ export default function ReisDashboard({
 
       {/* 2. SUMMARY STRIP */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-        {/* Card 1: Reis naar */}
-        <div className="bg-white p-3.5 rounded-2xl border border-gray-200/90 shadow-xs flex items-center gap-3">
+        {/* Card 1: Reisperiode */}
+        <div className="card-premium bg-white p-3.5 rounded-2xl border border-gray-200/90 shadow-xs hover:shadow-md flex items-center gap-3">
           <img
             src={heroImage}
             alt={bestemming}
             className="w-16 h-16 rounded-xl object-cover shrink-0 border border-gray-100"
           />
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Reis naar</p>
-            <h3 className="font-extrabold text-sm text-[#0B2735] truncate">{bestemming}</h3>
-            <p className="text-[11px] text-gray-500 font-medium leading-tight">{startDatum} - {eindDatum}</p>
-            <p className="text-[11px] text-gray-400 font-medium">{totaalDagen ? `${totaalDagen} dagen` : 'Duur nog te bepalen'}</p>
+            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Reisperiode</p>
+            <h3 className="font-extrabold text-sm text-[#0B2735] truncate">{startDatum} – {eindDatum}</h3>
+            <p className="text-[11px] text-gray-500 font-medium leading-tight">{totaalDagen ? `${totaalDagen} dagen` : 'Duur nog te bepalen'}</p>
           </div>
         </div>
 
         {/* Card 2: Voertuig */}
-        <div className="bg-white p-3.5 rounded-2xl border border-gray-200/90 shadow-xs flex items-center gap-3">
+        <div className="card-premium bg-white p-3.5 rounded-2xl border border-gray-200/90 shadow-xs hover:shadow-md flex items-center gap-3">
           <img
             src="https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=240&q=80"
             alt={voertuigNaam}
@@ -1281,7 +1453,13 @@ export default function ReisDashboard({
             <p className="text-[11px] text-gray-500 font-medium leading-tight">Van {startDatum} - {eindDatum.split(' ')[0]}</p>
             <button
               type="button"
-              onClick={() => setShowVoertuigModal(true)}
+              onClick={() =>
+                router.push(
+                  profiel?.gekozenHuurVoertuig?.id
+                    ? `/voertuigen/${profiel.gekozenHuurVoertuig.id}`
+                    : '/voertuigen'
+                )
+              }
               className="text-[11px] font-bold text-[#0B7A7B] hover:underline flex items-center gap-0.5 mt-0.5 cursor-pointer"
             >
               Bekijk voertuig <ArrowRight className="w-3.5 h-3.5" />
@@ -1290,7 +1468,7 @@ export default function ReisDashboard({
         </div>
 
         {/* Card 3: Campings */}
-        <div className="bg-white p-3.5 rounded-2xl border border-gray-200/90 shadow-xs flex items-center gap-3">
+        <div className="card-premium bg-white p-3.5 rounded-2xl border border-gray-200/90 shadow-xs hover:shadow-md flex items-center gap-3">
           <img
             src="https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=240&q=80"
             alt="Campings"
@@ -1311,7 +1489,7 @@ export default function ReisDashboard({
         </div>
 
         {/* Card 4: Uitrusting */}
-        <div className="bg-white p-3.5 rounded-2xl border border-gray-200/90 shadow-xs flex items-center gap-3">
+        <div className="card-premium bg-white p-3.5 rounded-2xl border border-gray-200/90 shadow-xs hover:shadow-md flex items-center gap-3">
           <img
             src="https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=240&q=80"
             alt="Uitrusting"
@@ -1388,34 +1566,23 @@ export default function ReisDashboard({
 
 
       {/* 3. MAIN CONTENT: ITINERARY, MAP AND TRIP ASSISTANT */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(320px,1.2fr)_minmax(0,2.1fr)_minmax(240px,1fr)] gap-4 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(280px,1fr)_minmax(0,2.6fr)_minmax(230px,0.9fr)] gap-4 items-start">
         {/* LINKER KOLOM: DAGPLANNING TIMELINE - VERGROOT EN PROMINENTER */}
         <div className="space-y-4 order-1 lg:order-1">
-          <div className="bg-white rounded-3xl border border-gray-200/90 shadow-sm p-5">
-            <div className="flex flex-col gap-3 mb-4 pb-3 border-b border-gray-100 sm:flex-row sm:items-center sm:justify-between">
+          <div className="bg-white rounded-3xl border border-gray-200/90 shadow-sm p-4">
+            <div className="flex flex-col gap-3 mb-4 pb-3 border-b border-gray-100 xl:flex-row xl:items-center xl:justify-between">
               <div>
                 <h3 className="font-extrabold text-xs text-[#0B2735]">Dagplanning</h3>
                 <p className="text-[9px] text-gray-400">{dagLijst.length} etappes</p>
               </div>
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowRouteModal(true)}
-                  className="text-[11px] font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 px-3 py-1.5 rounded-lg flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap"
-                  title="Route bewerken of optimaliseren"
-                >
-                  <PremiumDashboardIcon icon={ArrowUpDown} tone="teal" size="xs" />
-                  <span>Bewerk route</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleAddDag}
-                  className="text-[11px] font-bold text-[#0B7A7B] bg-white hover:bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5 flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap"
-                >
-                  <PremiumDashboardIcon icon={Plus} tone="teal" size="xs" />
-                  <span>Dag toevoegen</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={handleAddDag}
+                className="text-[11px] font-bold text-[#0B7A7B] bg-white hover:bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5 flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap"
+              >
+                <PremiumDashboardIcon icon={Plus} tone="teal" size="xs" />
+                <span>Dag toevoegen</span>
+              </button>
             </div>
             {/* Timeline lijst - VERGROOT */}
             <div
@@ -1438,20 +1605,32 @@ export default function ReisDashboard({
                     />
   
                     <div
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Open ${dag.dagNr || `Dag ${idx + 1}`}: ${dag.titel || `${dag.startpunt} → ${dag.eindpunt}`}`}
                       onClick={() => {
                         setActiveDayIdx(idx);
-                        setActieveDagDetail?.({ ...dag, foto: fotoOverrides[`dag-${idx}`] || dag.foto });
+                        setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: fotoOverrides[`dag-${idx}`] || dag.foto });
                       }}
-                      className={`p-3 sm:p-4 rounded-2xl border transition-all cursor-pointer flex items-center gap-3 sm:gap-4 touch-target ${
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setActiveDayIdx(idx);
+                          setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: fotoOverrides[`dag-${idx}`] || dag.foto });
+                        }
+                      }}
+                      className={`card-premium p-3 sm:p-4 rounded-2xl border cursor-pointer flex items-center gap-3 sm:gap-4 touch-target focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1 ${
                         isSelected
                           ? 'bg-[#EBF5F6] border-[#A2D0D8] shadow-sm'
-                          : 'bg-white hover:bg-gray-50/80 border-gray-200'
+                          : 'bg-white hover:bg-gray-50/80 border-gray-200 hover:border-[#A2D0D8] hover:shadow-md'
                       }`}
                     >
                       <img
                         src={fotoOverrides[`dag-${idx}`] || dag.foto || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=200&q=80'}
-                        alt={dag.titel}
-                        className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover shrink-0 border border-black/5 shadow-sm"
+                        alt={dag.titel || `Dag ${idx + 1}`}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover shrink-0 border border-black/5 shadow-sm bg-gray-100"
                         onError={(e) => { (e.target as HTMLImageElement).src = '/homepage background.webp'; }}
                       />
                       <div className="min-w-0 flex-1">
@@ -1491,7 +1670,8 @@ export default function ReisDashboard({
                           e.stopPropagation();
                           setShowDayEditModal(idx);
                         }}
-                        className="p-2 sm:p-2.5 text-gray-400 hover:text-[#0B7A7B] transition cursor-pointer print:hidden touch-target shrink-0"
+                        aria-label={`Bewerk ${dag.dagNr || `Dag ${idx + 1}`}`}
+                        className="p-2 sm:p-2.5 text-gray-400 hover:text-[#0B7A7B] rounded-lg transition cursor-pointer print:hidden touch-target shrink-0 focus-visible:ring-2 focus-visible:ring-[#0B7A7B]"
                         title="Bewerk dag"
                         data-html2canvas-ignore="true"
                       >
@@ -1502,6 +1682,22 @@ export default function ReisDashboard({
                   </div>
                 );
               })}
+
+              {/* Laad-/lege staat tijdens genereren */}
+              {dagLijst.length === 0 && (
+                <div className="space-y-3" aria-busy="true" aria-live="polite">
+                  {[0, 1, 2].map((i) => (
+                    <div key={i} className="flex items-center gap-3 p-3 sm:p-4 rounded-2xl border border-gray-200 bg-white">
+                      <div className="skeleton w-12 h-12 sm:w-14 sm:h-14 shrink-0" />
+                      <div className="flex-1 space-y-2">
+                        <div className="skeleton h-3 w-24 rounded-full" />
+                        <div className="skeleton h-3 w-3/4 rounded-full" />
+                      </div>
+                    </div>
+                  ))}
+                  <p className="text-center text-[11px] text-gray-500 pt-1">ReX stelt je dagplanning samen…</p>
+                </div>
+              )}
             </div>
 
             <div className="pt-4 border-t border-gray-150 mt-5 space-y-3 print:hidden" data-html2canvas-ignore="true">
@@ -1511,7 +1707,7 @@ export default function ReisDashboard({
                 className="w-full bg-[#0B7A7B] hover:bg-teal-700 text-white font-extrabold text-xs py-3 px-4 rounded-2xl shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <PremiumDashboardIcon icon={RefreshCw} tone="glass" size="xs" />
-                <span>Route bewerken na toevoegen</span>
+                <span>Route bewerken</span>
               </button>
               <button
                 type="button"
@@ -1597,25 +1793,12 @@ export default function ReisDashboard({
               </div>
             </div>
 
-            <div className="bg-[#F8FAFB] border border-gray-200/80 rounded-2xl p-3 text-xs text-[#0B2735] leading-relaxed relative">
-              <p className="font-bold text-[#0B2735]">Hoi {profiel.username || 'Familie'}!</p>
-              <p className="mt-0.5 text-gray-700">Jullie reis ziet er geweldig uit!</p>
-              <p className="mt-1 text-gray-500 text-[11px]">
-                {recenteToegevoegdeHighlights.length > 0
-                  ? `Je hebt ${recenteToegevoegdeHighlights.length} bezienswaardigheden toegevoegd. Klik op 'Pas route aan' om ze optimaal in te passen!`
-                  : 'Wil je nog iets aanpassen of heb je tips nodig voor leuke stops met de kinderen?'}
-              </p>
-            </div>
-
-            {/* Directe knop naar ReX chat */}
-            <button
-              type="button"
-              onClick={() => setShowRexChat(true)}
-              className="w-full bg-gradient-to-r from-[#0B7A7B] to-[#0B2735] hover:opacity-95 text-white font-extrabold text-xs py-2.5 px-3 rounded-xl transition flex items-center justify-center gap-2 shadow-sm cursor-pointer print:hidden"
-            >
-              <PremiumDashboardIcon icon={MessageCircle} tone="glass" size="xs" />
-              <span>Open / Start ReX ChatWizard</span>
-            </button>
+            {/* Inline ReX chat — standaard zichtbaar, dashboard blijft bruikbaar */}
+            <RexChat
+              variant="inline"
+              profiel={{ ...profiel, dagPlanningsLijst: dagLijst }}
+              onApply={pasRexWijzigingenToe}
+            />
 
             {/* 4 Actieknoppen in 2x2 grid */}
             <div className="grid grid-cols-2 gap-2 text-[11px] font-bold leading-tight print:hidden touch-target" data-html2canvas-ignore="true">
@@ -1696,12 +1879,12 @@ export default function ReisDashboard({
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2">
           <div 
             onClick={() => setShowVoertuigModal(true)}
-            className="bg-white rounded-2xl border border-gray-200/90 shadow-xs overflow-hidden flex flex-col justify-between p-2.5 hover:shadow-md transition cursor-pointer group"
+            className="card-premium bg-white rounded-2xl border border-gray-200/90 shadow-xs overflow-hidden flex flex-col justify-between p-2.5 hover:shadow-md cursor-pointer group focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1"
           >
             <img
               src="https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=400&q=80"
               alt="Mijn voertuig"
-              className="w-full h-20 rounded-xl object-cover mb-2 group-hover:scale-[1.02] transition"
+              className="w-full h-20 rounded-xl object-cover mb-2 group-hover:scale-[1.02] transition" loading="lazy" decoding="async"
             />
             <div>
               <p className="font-extrabold text-xs text-[#0B2735] truncate">Mijn voertuig</p>
@@ -1715,12 +1898,12 @@ export default function ReisDashboard({
 
           <div 
             onClick={() => setShowCampingsModal(true)}
-            className="bg-white rounded-2xl border border-gray-200/90 shadow-xs overflow-hidden flex flex-col justify-between p-2.5 hover:shadow-md transition cursor-pointer group"
+            className="card-premium bg-white rounded-2xl border border-gray-200/90 shadow-xs overflow-hidden flex flex-col justify-between p-2.5 hover:shadow-md cursor-pointer group focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1"
           >
             <img
               src="https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=400&q=80"
               alt="Mijn campings"
-              className="w-full h-20 rounded-xl object-cover mb-2 group-hover:scale-[1.02] transition"
+              className="w-full h-20 rounded-xl object-cover mb-2 group-hover:scale-[1.02] transition" loading="lazy" decoding="async"
             />
             <div>
               <p className="font-extrabold text-xs text-[#0B2735] truncate">Mijn campings ({campingsCount})</p>
@@ -1733,12 +1916,12 @@ export default function ReisDashboard({
 
           <div 
             onClick={() => setShowUitrustingModal(true)}
-            className="bg-white rounded-2xl border border-gray-200/90 shadow-xs overflow-hidden flex flex-col justify-between p-2.5 hover:shadow-md transition cursor-pointer group"
+            className="card-premium bg-white rounded-2xl border border-gray-200/90 shadow-xs overflow-hidden flex flex-col justify-between p-2.5 hover:shadow-md cursor-pointer group focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1"
           >
             <img
               src="https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=400&q=80"
               alt="Mijn uitrusting"
-              className="w-full h-20 rounded-xl object-cover mb-2 group-hover:scale-[1.02] transition"
+              className="w-full h-20 rounded-xl object-cover mb-2 group-hover:scale-[1.02] transition" loading="lazy" decoding="async"
             />
             <div>
               <p className="font-extrabold text-xs text-[#0B2735] truncate">Mijn uitrusting</p>
@@ -1751,12 +1934,12 @@ export default function ReisDashboard({
 
           <div 
             onClick={() => setShowBoekingenModal(true)}
-            className="bg-white rounded-2xl border border-gray-200/90 shadow-xs overflow-hidden flex flex-col justify-between p-2.5 hover:shadow-md transition cursor-pointer group"
+            className="card-premium bg-white rounded-2xl border border-gray-200/90 shadow-xs overflow-hidden flex flex-col justify-between p-2.5 hover:shadow-md cursor-pointer group focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1"
           >
             <img
               src="https://images.unsplash.com/photo-1488190211105-8b0e65b80b4e?auto=format&fit=crop&w=400&q=80"
               alt="Mijn boekingen"
-              className="w-full h-20 rounded-xl object-cover mb-2 group-hover:scale-[1.02] transition"
+              className="w-full h-20 rounded-xl object-cover mb-2 group-hover:scale-[1.02] transition" loading="lazy" decoding="async"
             />
             <div>
               <p className="font-extrabold text-xs text-[#0B2735] truncate">Mijn boekingen</p>
@@ -1769,12 +1952,12 @@ export default function ReisDashboard({
 
           <div 
             onClick={() => setShowVerhaalModal(true)}
-            className="bg-white rounded-2xl border border-gray-200/90 shadow-xs overflow-hidden flex flex-col justify-between p-2.5 hover:shadow-md transition cursor-pointer group"
+            className="card-premium bg-white rounded-2xl border border-gray-200/90 shadow-xs overflow-hidden flex flex-col justify-between p-2.5 hover:shadow-md cursor-pointer group focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1"
           >
             <img
               src="https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=400&q=80"
               alt="Mijn reisverhaal"
-              className="w-full h-20 rounded-xl object-cover mb-2 group-hover:scale-[1.02] transition"
+              className="w-full h-20 rounded-xl object-cover mb-2 group-hover:scale-[1.02] transition" loading="lazy" decoding="async"
             />
             <div>
               <p className="font-extrabold text-xs text-[#0B2735] truncate">Mijn reisverhaal</p>
@@ -1957,9 +2140,12 @@ export default function ReisDashboard({
                         }`}
                       >
                         <img
-                          src={hl.foto || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=400&q=80'}
+                          src={highlightFotoOverrides[naamKey] || hl.foto || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=400&q=80'}
                           alt={hl.naam}
-                          className="w-24 h-24 rounded-xl object-cover shrink-0 border border-black/5"
+                          loading="lazy"
+                          decoding="async"
+                          className="w-24 h-24 rounded-xl object-cover shrink-0 border border-black/5 bg-gray-100"
+                          onError={(e) => { (e.target as HTMLImageElement).src = '/homepage background.webp'; }}
                         />
                         <div className="min-w-0 flex-1 flex flex-col justify-between">
                           <div>
@@ -1973,7 +2159,7 @@ export default function ReisDashboard({
                                 </span>
                               ) : (
                                 <span className="text-[10px] font-bold bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full">
-                                  ★ Beschikbaar
+                                  ★ Voeg toe aan dag
                                 </span>
                               )}
                             </div>
@@ -1988,51 +2174,60 @@ export default function ReisDashboard({
                             )}
                           </div>
 
-                          <div className="flex items-center gap-1.5 pt-2 border-t border-gray-100 mt-2">
+                          <div className="flex flex-col gap-1.5 pt-2 border-t border-gray-100 mt-2">
                             <select
                               id={`sel-hl-modal-${idx}`}
                               defaultValue={plannedDayIdx ?? activeDayIdx}
-                              className="bg-gray-50 border border-gray-200 rounded-lg px-2 py-1 text-[11px] font-bold text-[#0B2735] flex-1 outline-none"
+                              aria-label="Kies een dag"
+                              className="w-full bg-gray-50 border border-gray-200 rounded-lg px-2 py-1.5 text-[11px] font-bold text-[#0B2735] outline-none"
                             >
+                              {dagLijst.length === 0 && <option value="">Geen dagen</option>}
                               {dagLijst.map((d, i) => (
-                                <option key={i} value={i}>{d.dagNr || `Dag ${i + 1}`}: {d.titel}</option>
+                                <option key={i} value={i}>
+                                  {d.dagNr || `Dag ${i + 1}`}{d.eindpunt ? ` · ${d.eindpunt}` : ''}
+                                </option>
                               ))}
                             </select>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const sel = document.getElementById(`sel-hl-modal-${idx}`) as HTMLSelectElement;
-                                const targetDay = sel ? Number(sel.value) : activeDayIdx;
-                                addHighlightToDag(targetDay, hl);
-                              }}
-                              className="bg-[#0B7A7B] hover:bg-teal-700 text-white text-[11px] font-extrabold px-3 py-1.5 rounded-lg cursor-pointer whitespace-nowrap shadow-xs"
-                            >
-                              {isPlanned ? 'Verplaats' : '+ Voeg toe'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => openHighlightEdit(realIndex)}
-                              className="p-1.5 text-gray-400 hover:text-[#0B7A7B] border border-gray-200 rounded-lg"
-                              title="Bewerk bezienswaardigheid"
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteHighlight(realIndex)}
-                              className="p-1.5 text-gray-400 hover:text-rose-600 border border-gray-200 rounded-lg"
-                              title="Verwijder bezienswaardigheid"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(hl.naam + ' ' + bestemming)}`, '_blank')}
-                              className="p-1.5 text-gray-400 hover:text-black border border-gray-200 rounded-lg"
-                              title="Bekijk in Google Maps"
-                            >
-                              <ExternalLink className="w-3.5 h-3.5" />
-                            </button>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const sel = document.getElementById(`sel-hl-modal-${idx}`) as HTMLSelectElement;
+                                  const targetDay = sel && sel.value !== '' ? Number(sel.value) : activeDayIdx;
+                                  addHighlightToDag(targetDay, hl);
+                                }}
+                                className="flex-1 bg-[#0B7A7B] hover:bg-teal-700 text-white text-[11px] font-extrabold px-3 py-1.5 rounded-lg cursor-pointer whitespace-nowrap shadow-xs"
+                              >
+                                {isPlanned ? 'Verplaats' : '+ Voeg toe'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openHighlightEdit(realIndex)}
+                                className="p-1.5 text-gray-400 hover:text-[#0B7A7B] border border-gray-200 rounded-lg"
+                                title="Bewerk bezienswaardigheid"
+                                aria-label="Bewerk bezienswaardigheid"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteHighlight(realIndex)}
+                                className="p-1.5 text-gray-400 hover:text-rose-600 border border-gray-200 rounded-lg"
+                                title="Verwijder bezienswaardigheid"
+                                aria-label="Verwijder bezienswaardigheid"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(hl.naam + ' ' + bestemming)}`, '_blank')}
+                                className="p-1.5 text-gray-400 hover:text-black border border-gray-200 rounded-lg"
+                                title="Bekijk in Google Maps"
+                                aria-label="Bekijk in Google Maps"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -2868,6 +3063,67 @@ export default function ReisDashboard({
                   </button>
                 </div>
               )}
+
+              {/* ReX campingsuggesties op de route */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[10px] font-bold text-gray-500 uppercase">ReX campings op de route</p>
+                  <button
+                    type="button"
+                    onClick={laadCamperSuggesties}
+                    disabled={ladenCampings}
+                    className="text-[11px] font-bold text-[#0B7A7B] hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                  >
+                    {ladenCampings ? <Loader2 className="w-3 h-3 animate-spin" /> : <Bot className="w-3 h-3" />} Vraag ReX om meer info
+                  </button>
+                </div>
+                {kampeerSuggesties.length === 0 ? (
+                  <p className="text-xs text-gray-400 italic">
+                    Nog geen suggesties. Klik op "Vraag ReX om meer info" voor campings en gratis overnachtingsplekken langs je route.
+                  </p>
+                ) : (
+                  <div className="space-y-2 max-h-[300px] overflow-y-auto">
+                    {kampeerSuggesties.map((s) => (
+                      <div key={s.id} className="border border-gray-200 rounded-xl p-3 bg-white flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p className="text-xs font-extrabold text-[#0B2735] truncate">{s.naam}</p>
+                            {s.type === 'camperplaats' && (
+                              <span className="text-[9px] font-extrabold bg-green-100 text-green-800 px-1.5 py-0.5 rounded-full">
+                                {s.gratis ? 'Gratis overnachten' : 'Camperplaats'}
+                              </span>
+                            )}
+                          </div>
+                          {s.plaats && (
+                            <p className="text-[10px] text-gray-400 flex items-center gap-1 mt-0.5">
+                              <MapPin className="w-3 h-3" /> {s.plaats}
+                            </p>
+                          )}
+                          {s.beschrijving && (
+                            <p className="text-[11px] text-gray-500 leading-snug mt-1">{s.beschrijving}</p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            updateDag(activeDayIdx, {
+                              acsiCamping: {
+                                naam: s.naam,
+                                kenmerk: s.type === 'camperplaats' ? 'Camperplaats / gratis overnachten' : 'Camping',
+                                plaats: s.plaats || '',
+                              },
+                            });
+                            setToast(`"${s.naam}" gekoppeld aan ${dagLijst[activeDayIdx]?.dagNr || 'deze dag'}`);
+                          }}
+                          className="shrink-0 bg-[#0B7A7B] hover:bg-teal-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg cursor-pointer whitespace-nowrap"
+                        >
+                          Koppel aan {dagLijst[activeDayIdx]?.dagNr || 'dag'}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
 
               {/* Eigen camping toevoegen */}
               <div className="bg-[#F8FAFB] border border-gray-200 rounded-2xl p-3.5 space-y-2">

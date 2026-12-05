@@ -1,4 +1,4 @@
-export type ReisvoorzieningType = 'ferry' | 'tankstation' | 'supermarkt';
+export type ReisvoorzieningType = 'ferry' | 'tankstation' | 'supermarkt' | 'camping' | 'camperplaats';
 
 export interface Reisvoorziening {
   id: string;
@@ -9,6 +9,7 @@ export interface Reisvoorziening {
   lng: number;
   aanbevolenDag?: number;
   beschrijving?: string;
+  gratis?: boolean;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -42,6 +43,17 @@ function typeOf(value: unknown): ReisvoorzieningType | undefined {
     case 'grocery':
     case 'boodschappen':
       return 'supermarkt';
+    case 'camping':
+    case 'campingplaats':
+      return 'camping';
+    case 'camperplaats':
+    case 'camperplaatsen':
+    case 'gratis camperplaats':
+    case 'aire':
+    case 'stellplatz':
+    case 'gratis':
+    case 'overnachting':
+      return 'camperplaats';
     default:
       return undefined;
   }
@@ -75,6 +87,7 @@ export function parseReisvoorzieningen(value: unknown): Reisvoorziening[] {
       : undefined;
     const plaats = text(item.plaats);
     const beschrijving = text(item.beschrijving);
+    const gratis = item.gratis === true || type === 'camperplaats';
 
     voorzieningen.push({
       id,
@@ -85,6 +98,7 @@ export function parseReisvoorzieningen(value: unknown): Reisvoorziening[] {
       ...(plaats ? { plaats } : {}),
       ...(aanbevolenDag ? { aanbevolenDag } : {}),
       ...(beschrijving ? { beschrijving } : {}),
+      ...(gratis ? { gratis: true } : {}),
     });
   });
 
