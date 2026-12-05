@@ -374,6 +374,7 @@ export default function ReisDashboard({
     ].join('\n');
   }, [profiel?.aantalPersonen, profiel?.aantalKinderen, verhuurderNaamReservering, voertuigNaam, bestemming, startDatum, eindDatum, reisDagenReservering]);
 
+  const heeftListingVoertuig = Boolean(profiel?.gekozenHuurVoertuig?.id);
   const naarAnderVoertuig = () => { setShowVoertuigModal(false); router.push('/voertuigen'); };  const verwijderVoertuigUitReis = () => {
     setProfiel?.((prev: any) => {
       const next = { ...prev };
@@ -1692,6 +1693,7 @@ export default function ReisDashboard({
           ariaLabel="Reisperiode aanpassen"
         />
 
+        {heeftListingVoertuig ? (
         <div className="rounded-2xl border border-white/10 bg-white/[0.07] px-3 py-2.5 text-white min-w-0 flex flex-col justify-between">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-white/70">
@@ -1733,6 +1735,16 @@ export default function ReisDashboard({
             </button>
           </div>
         </div>
+        ) : (
+          <ReisbriefStatKaart
+            icon={Car}
+            label="Voertuig"
+            value={voertuigNaam}
+            detail={`Van ${startDatum}`}
+            onClick={() => setShowVoertuigModal(true)}
+            ariaLabel="Voertuig bekijken"
+          />
+        )}
 
         <ReisbriefStatKaart
           icon={Tent}
