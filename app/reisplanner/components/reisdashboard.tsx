@@ -1768,9 +1768,9 @@ export default function ReisDashboard({
 
 
       {/* 3. MAIN CONTENT: ITINERARY, MAP AND TRIP ASSISTANT */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(280px,1fr)_minmax(0,2.6fr)_minmax(230px,0.9fr)] gap-4 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(300px,1fr)_minmax(0,2.6fr)_minmax(240px,0.9fr)] gap-4 items-start">
         {/* LINKER KOLOM: DAGPLANNING TIMELINE - VERGROOT EN PROMINENTER */}
-        <div className="space-y-4 order-1 lg:order-1">
+        <div className="space-y-4 order-1 xl:order-1">
           <div className="bg-white rounded-3xl border border-gray-200/90 shadow-sm p-4">
             <div className="flex flex-col gap-3 mb-4 pb-3 border-b border-gray-100 xl:flex-row xl:items-center xl:justify-between">
               <div>
@@ -1821,7 +1821,7 @@ export default function ReisDashboard({
                           setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: fotoOverrides[`dag-${idx}`] || dag.foto });
                         }
                       }}
-                      className={`card-premium p-3 sm:p-4 rounded-2xl border cursor-pointer flex items-center gap-3 sm:gap-4 touch-target focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1 ${
+                      className={`card-premium p-3 sm:p-4 rounded-2xl border cursor-pointer flex items-start gap-3 sm:gap-4 touch-target focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1 ${
                         isSelected
                           ? 'bg-[#EBF5F6] border-[#A2D0D8] shadow-sm'
                           : 'bg-white hover:bg-gray-50/80 border-gray-200 hover:border-[#A2D0D8] hover:shadow-md'
@@ -1832,7 +1832,7 @@ export default function ReisDashboard({
                         alt={dag.titel || `Dag ${idx + 1}`}
                         loading="lazy"
                         decoding="async"
-                        className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover shrink-0 border border-black/5 shadow-sm bg-gray-100"
+                        className="w-11 h-11 sm:w-14 sm:h-14 rounded-xl object-cover shrink-0 border border-black/5 shadow-sm bg-gray-100"
                         onError={(e) => { (e.target as HTMLImageElement).src = '/homepage background.webp'; }}
                       />
                       <div className="min-w-0 flex-1">
@@ -1936,7 +1936,7 @@ export default function ReisDashboard({
         </div>
 
         {/* MIDDELSTE KOLOM: INTERACTIEVE KAART */}
-        <div className="space-y-3 order-3 lg:order-2">
+        <div className="space-y-3 order-3 xl:order-2">
           <InteractieveKaart
             vertrek={vertrek}
             bestemming={bestemming}
@@ -1990,7 +1990,7 @@ export default function ReisDashboard({
         </div>
 
         {/* RECHTER KOLOM: REX + WEER + NOTITIES */}
-        <div className="space-y-3 order-2 lg:order-3">
+        <div className="space-y-3 order-2 xl:order-3">
           
           {/* Card 1: ReX (AI Travel Assistant) */}
           <div className="bg-white rounded-3xl border border-gray-200/90 shadow-xs p-4 space-y-3">
