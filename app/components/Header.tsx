@@ -282,8 +282,7 @@ function HeaderContent() {
               <span>&rarr;</span>
             </button>
 
-            <span className="text-xs font-bold bg-gray-100 px-2.5 py-1.5 rounded text-navy flex items-center space-x-1">
-              <span>🇳🇱</span>
+            <span className="text-xs font-bold bg-gray-100 px-2.5 py-1.5 rounded text-navy flex items-center">
               <span>NL</span>
             </span>
           </div>
