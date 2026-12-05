@@ -33,19 +33,16 @@ export default function Home() {
         }
       `}</style>
 
-      {/* 1. Hero Section */}
-      <section className="relative text-navy overflow-hidden py-12 md:py-20 px-4 sm:px-6 md:px-8 bg-white">
-        <div 
-          className="absolute inset-0 bg-cover bg-center bg-no-repeat" 
-          style={{ backgroundImage: `url('/homepage background.webp')` }}
-        />
-        
+      {/* Background wrapper: one continuous image across hero + search + USP cards */}
+      <div className="relative">
+        {/* one continuous background image */}
+        <div className="absolute inset-0 bg-cover bg-center bg-no-repeat" style={{ backgroundImage: `url('/homepage background.webp')` }} />
         <div className="absolute inset-0 bg-gradient-to-r from-white/80 via-white/55 lg:via-white/40 to-transparent" />
-
         {/* Misty bottom-left fade */}
-        <div className="absolute left-0 bottom-0 w-1/2 h-32 bg-gradient-to-t from-white/60 to-transparent pointer-events-none" />
-
-        <div className="absolute top-8 right-[37%] hidden xl:block z-10 pointer-events-none rotate-[-6deg]">
+        <div className="absolute left-0 bottom-0 w-1/2 h-40 bg-gradient-to-t from-white/70 to-transparent pointer-events-none" />
+        {/* 1. Hero Section */}
+        <section className="relative text-navy overflow-hidden py-12 md:py-20 px-4 sm:px-6 md:px-8">
+          <div className="absolute top-8 right-[37%] hidden xl:block z-10 pointer-events-none rotate-[-6deg]">
           <span className="font-handwriting text-white text-3xl leading-tight block drop-shadow-xl">
             Van idee <br />tot complete <br /><span className="relative text-[#D6A23A]">roadtrip <span className="absolute -bottom-1 left-0 w-full h-[2px] bg-gold rounded"></span></span>
           </span>
@@ -155,10 +152,8 @@ export default function Home() {
       </section>
 
       {/* 3. USP-balk */}
-      <section className="py-12 px-4 sm:px-6 relative overflow-hidden">
-        <div className="absolute inset-0 bg-cover bg-center bg-no-repeat" style={{ backgroundImage: `url('/homepage background.webp')` }} />
-        <div className="absolute inset-0 bg-white/80" />
-        <div className="max-w-4xl grid grid-cols-2 md:grid-cols-5 gap-6 sm:gap-8 text-center items-start relative z-10">
+      <section className="py-12 px-4 sm:px-6">
+        <div className="max-w-4xl grid grid-cols-2 md:grid-cols-5 gap-6 sm:gap-8 text-center items-start">
           
           <div className="flex flex-col items-center space-y-3">
             <div className="w-14 h-14 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
@@ -197,6 +192,7 @@ export default function Home() {
 
         </div>
       </section>
+      </div>
 
       {/* 4. Hoe het werkt & Populaire reizen (Tablet-geoptimaliseerd grid) */}
       <section id="inspiratie" className="bg-white py-16 px-4 sm:px-6 border-t border-gray-100">
