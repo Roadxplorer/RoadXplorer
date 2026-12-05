@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import ReisDashboard from '@/app/reisplanner/components/reisdashboard';
 import DagDetailModal from '@/app/reisplanner/components/dagdetailmodal';
@@ -145,7 +145,22 @@ export default function MijnReisPage() {
   }, [trips]);
 
   const selectTrip = (trip: any) => {
-    setSelectedTrip(trip);
+    if (!trip) {
+      setSelectedTrip(trip);
+      return;
+    }
+    // Oudere reizen hebben nog geen reisId; koppel die aan het rij-id zodat
+    // latere saves dezelfde reis bijwerken i.p.v. een duplicaat aanmaken.
+    if (trip.plan_data && !trip.plan_data.reisId) {
+      const plan_data = { ...trip.plan_data, reisId: trip.id };
+      setSelectedTrip({ ...trip, plan_data });
+      supabase.from('reisplannen').update({ plan_data }).eq('id', trip.id).then(
+        () => {},
+        () => {}
+      );
+    } else {
+      setSelectedTrip(trip);
+    }
   };
 
   const handleDeleteTrip = (trip: any) => {
@@ -192,6 +207,38 @@ export default function MijnReisPage() {
       return { ...prevTrip, plan_data: nextPlan, updated_at: new Date().toISOString() };
     });
   }, []);
+
+  // Automatisch bewaren: wijzigingen blijven behouden zonder de reis opnieuw
+  // te genereren. Wijzigingen gaan (debounced) naar Supabase; een ijkpunt
+  // voorkomt onnodige writes bij het enkel openen van een reis.
+  const laatsteSaveRef = useRef<string>('');
+
+  useEffect(() => {
+    if (!selectedTrip?.id) return;
+    laatsteSaveRef.current = JSON.stringify(selectedTrip.plan_data || {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedTrip?.id]);
+
+  useEffect(() => {
+    if (!selectedTrip?.id) return;
+    const plan = selectedTrip.plan_data || {};
+    const serialized = JSON.stringify(plan);
+    if (serialized === laatsteSaveRef.current) return;
+    const timer = setTimeout(async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.user?.id) return;
+      const { error } = await supabase
+        .from('reisplannen')
+        .update({
+          bestemming: plan.bestemming || 'Mijn reis',
+          plan_data: plan,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', selectedTrip.id);
+      if (!error) laatsteSaveRef.current = serialized;
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [selectedTrip?.plan_data, selectedTrip?.id]);
 
   // Volledige dagplanning (her)genereren via ReX en direct opslaan in Supabase.
   const genereerVolledigeDagPlanning = useCallback(async () => {
@@ -446,6 +493,7 @@ export default function MijnReisPage() {
         key={`${selectedTrip.id}-${dashboardKey}`}
         profiel={planData}
         setProfiel={updatePlanData}
+        autoGenereerPlanning={false}
         displayVertrek={planData.vertrekLocatie}
         displayBestemming={planData.bestemming}
         getGekozenVoertuigLabel={() => planData.gekozenHuurVoertuig?.title || planData.autoMerkModel || 'Camper'}

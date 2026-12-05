@@ -16,6 +16,7 @@ import {
   ZoomOut
 } from 'lucide-react';
 import PremiumDashboardIcon from './premium-dashboard-icon';
+import { fallbackImage } from './destination-images';
 import { parseReisvoorzieningen, type Reisvoorziening, type ReisvoorzieningType } from '../reisvoorzieningen';
 
 /* ------------------------------------------------------------------ */
@@ -701,9 +702,41 @@ export default function InteractieveKaart({
         popup = `<b style="color:#0B2735">Bestemming:</b> ${esc(s.label)}`;
       } else if (s.kind === 'camping') {
         icon = campingMarker();
-        popup = `<b style="color:#0B2735">${esc(s.label)}</b><br><span style="color:#4B5563;font-size:11px;">${esc(dayLabels[s.dayIdx ?? 0])}${
-          s.raw?.plaats ? `<br>${esc(s.raw.plaats)}` : ''
-        }</span>`;
+        const camping = (s.raw && typeof s.raw === 'object') ? s.raw : {};
+        const dag = dagLijst[s.dayIdx ?? 0] || {};
+        const campingNaam = s.label || camping.naam || 'Camping';
+        const campingPlaats = camping.plaats || camping.regio || dag.eindpunt || '';
+        const kenmerk = String(camping.kenmerk || '').trim();
+        const nachten = dag.aantalNachten;
+        const campingFoto = dag.foto || camping.foto || fallbackImage(campingNaam, 400, 260);
+        const kenmerkChips = kenmerk
+          ? kenmerk
+              .split(/•|\||,/)
+              .map((t: string) => t.trim())
+              .filter(Boolean)
+              .slice(0, 5)
+              .map(
+                (t: string) =>
+                  `<span style="display:inline-block;background:#ECFDF5;color:#065F46;font-weight:700;font-size:10px;padding:2px 7px;border-radius:9999px;margin:3px 4px 0 0;">${esc(t)}</span>`
+              )
+              .join('')
+          : '';
+        const acsiLink = camping.affiliateUrl
+          ? `<a href="${esc(camping.affiliateUrl)}" target="_blank" rel="noreferrer" style="display:inline-block;background:#0B7A7B;color:#fff;font-weight:800;font-size:11px;padding:6px 10px;border-radius:8px;text-decoration:none;">Bekijk camping ↗</a>`
+          : '';
+        popup = `<div style="font-family:inherit;font-size:12px;min-width:230px;max-width:275px;">
+            <img src="${esc(campingFoto)}" alt="${esc(campingNaam)}" style="width:100%;height:108px;object-fit:cover;border-radius:10px;margin-bottom:8px;" />
+            <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:0.05em;color:#0B7A7B;">
+              ${esc(dayLabels[s.dayIdx ?? 0] || 'Overnachting')}${typeof nachten === 'number' ? ` · ${nachten} ${nachten === 1 ? 'nacht' : 'nachten'}` : ''}
+            </div>
+            <div style="font-weight:800;font-size:13px;color:#0B2735;margin-top:2px;line-height:1.2;">${esc(campingNaam)}</div>
+            ${campingPlaats ? `<div style="color:#4B5563;font-size:11px;margin-top:3px;">📍 ${esc(campingPlaats)}</div>` : ''}
+            ${kenmerkChips ? `<div style="margin-top:6px;">${kenmerkChips}</div>` : ''}
+            <div style="display:flex;align-items:center;gap:8px;margin-top:9px;flex-wrap:wrap;">
+              ${acsiLink}
+              <a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(campingNaam + ' ' + campingPlaats)}" target="_blank" rel="noreferrer" style="display:inline-block;background:#0B2735;color:#fff;font-weight:800;font-size:11px;padding:6px 10px;border-radius:8px;text-decoration:none;">Navigeer ↗</a>
+            </div>
+          </div>`;
       } else {
         icon = dayMarker(s.dayIdx ?? 0);
         popup = `<b style="color:#0B2735">${esc(dayLabels[s.dayIdx ?? 0])}</b><br><span style="color:#4B5563;font-size:11px;">${esc(s.label)}</span>`;
@@ -737,7 +770,7 @@ export default function InteractieveKaart({
             `<option value="${i}" ${i === (plannedDay ?? 0) ? 'selected' : ''}>${esc(l)}</option>`
         )
         .join('');
-      const highlightImg = h.raw?.foto || 'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=400&q=80';
+      const highlightImg = h.raw?.foto || fallbackImage(h.naam, 400, 375);
       el.innerHTML = `
         <div style="font-family: inherit; font-size:12px;">
           <div style="display:flex; gap:10px; align-items:flex-start; margin-bottom:8px;">
@@ -817,15 +850,22 @@ export default function InteractieveKaart({
       const boekLink = v.type === 'ferry'
         ? `<a href="https://www.google.com/search?q=${encodeURIComponent('veerboot boeken ' + v.naam + ' ' + (v.plaats || ''))}" target="_blank" rel="noreferrer" style="display:inline-block;margin-top:6px;margin-right:12px;background:#0891B2;color:#fff;font-weight:800;font-size:11px;padding:5px 9px;border-radius:8px;">Boek online ↗</a>`
         : '';
-      const popup = `<div style="font-family:inherit;font-size:12px;min-width:200px;">
-          <b style="color:#0B2735">${esc(v.naam)}</b>
+      const isKamperen = v.type === 'camping' || v.type === 'camperplaats';
+      const kampeerFoto = isKamperen ? fallbackImage(v.naam, 400, 240) : '';
+      const popup = `<div style="font-family:inherit;font-size:12px;min-width:210px;max-width:270px;">
+          ${isKamperen ? `<img src="${esc(kampeerFoto)}" alt="${esc(v.naam)}" style="width:100%;height:96px;object-fit:cover;border-radius:10px;margin-bottom:7px;" />` : ''}
+          <b style="color:#0B2735;font-size:13px;">${esc(v.naam)}</b>
           <div style="color:${kleur};font-weight:800;font-size:10px;text-transform:uppercase;letter-spacing:0.04em;margin-top:1px;">${label}${v.gratis ? ' · Gratis' : ''}</div>
-          ${v.plaats ? `<div style="color:#4B5563;font-size:11px;margin-top:2px;">${esc(v.plaats)}</div>` : ''}
+          ${v.plaats ? `<div style="color:#4B5563;font-size:11px;margin-top:2px;">📍 ${esc(v.plaats)}</div>` : ''}
           ${v.beschrijving ? `<div style="color:#4B5563;font-size:11px;line-height:1.35;margin-top:4px;">${esc(v.beschrijving)}</div>` : ''}
           ${dag}
-          <div style="margin-top:6px;display:flex;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div style="margin-top:7px;display:flex;align-items:center;flex-wrap:wrap;gap:8px;">
             ${boekLink}
-            <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.naam + ' ' + (v.plaats || ''))}" target="_blank" rel="noreferrer" style="color:#0B7A7B;font-weight:700;font-size:11px;">Open in Maps ↗</a>
+            ${
+              isKamperen
+                ? `<a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(v.naam + ' ' + (v.plaats || ''))}" target="_blank" rel="noreferrer" style="display:inline-block;background:#0B2735;color:#fff;font-weight:800;font-size:11px;padding:6px 10px;border-radius:8px;text-decoration:none;">Navigeer ↗</a>`
+                : `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.naam + ' ' + (v.plaats || ''))}" target="_blank" rel="noreferrer" style="color:#0B7A7B;font-weight:700;font-size:11px;">Open in Maps ↗</a>`
+            }
           </div>
         </div>`;
       const m = L.marker([v.lat, v.lng], { icon }).addTo(group).bindPopup(popup).bindTooltip(esc(v.naam), { direction: 'top', offset: [0, -12] });

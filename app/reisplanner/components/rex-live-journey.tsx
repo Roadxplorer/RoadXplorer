@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { ArrowRight, CalendarDays, Car, Edit3, Gauge, Loader2, MapPin, Moon, Route, Sparkles, Tent, Users, Wallet } from 'lucide-react';
+import { ReisbriefStatKaart, ReisbriefVoortgang } from './reisbrief-stat';
 
 const LiveKaart = dynamic(() => import('./live-kaart'), { ssr: false });
 
@@ -374,45 +375,25 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[500] bg-gradient-to-t from-[#061923] via-[#061923]/95 to-transparent p-3 pt-10 sm:p-4 sm:pt-12">
         <div ref={bottomCardRef} className={`rounded-3xl border border-white/15 bg-[#092B38]/95 p-3 shadow-2xl backdrop-blur-2xl sm:p-4 ${isGenerating ? 'pointer-events-none' : 'pointer-events-auto'}`}>
-          <div className="mb-2 flex items-center justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#E9C16F] sm:text-xs">Jullie reisbrief</p>
-              <p className="mt-0.5 text-xs font-semibold text-white/70 sm:text-sm">{ingevuldeOnderdelen} van 7 reisdetails ingevuld</p>
-            </div>
-            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-              <div className="h-1 w-10 overflow-hidden rounded-full bg-white/15 sm:w-16">
-                <div className="h-full rounded-full bg-gradient-to-r from-[#55D8CE] to-[#D6A637] transition-all duration-500" style={{ width: `${(ingevuldeOnderdelen / 7) * 100}%` }} />
-              </div>
-              <button
-                type="button"
-                onClick={() => onEdit('destination')}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-xs font-bold text-white/80 transition hover:bg-white/10 hover:text-white"
-              >
-                Bewerken <Edit3 className="h-3 w-3" />
-              </button>
-            </div>
-          </div>
+          <ReisbriefVoortgang
+            label="Jullie reisbrief"
+            detail={`${ingevuldeOnderdelen} van 7 reisdetails ingevuld`}
+            waarde={(ingevuldeOnderdelen / 7) * 100}
+            onEdit={() => onEdit('destination')}
+          />
 
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {stats.map((stat) => (
-              <button
+              <ReisbriefStatKaart
                 key={stat.id}
-                type="button"
+                icon={stat.icon}
+                label={stat.label}
+                value={String(stat.value)}
+                detail={stat.detail}
+                accent={stat.id === 'budget' ? 'gold' : 'cyan'}
                 onClick={() => onEdit(stat.editSection)}
-                aria-label={`${stat.detail} aanpassen`}
-                className="group relative min-h-[76px] min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.07] px-3 py-3 text-left transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12]"
-              >
-                <div className="flex items-center gap-1.5 text-white/70">
-                  <stat.icon className={`h-4 w-4 shrink-0 text-[#55D8CE] ${stat.id === 'budget' ? 'text-[#E9C16F]' : ''}`} />
-                  <span className="truncate text-[10px] font-extrabold uppercase tracking-[0.08em] sm:text-[11px]">{stat.label}</span>
-                </div>
-                <div aria-live="polite" aria-atomic="true" className="mt-1 min-w-0 text-white">
-                  <span key={`${stat.id}-${stat.value}`} className={`rex-metric-value block truncate font-black leading-tight ${stat.id === 'pace' || stat.id === 'budget' ? 'text-sm sm:text-base' : 'text-xl'}`}>
-                    {stat.value}
-                  </span>
-                </div>
-                <p className="mt-0.5 truncate text-[10px] font-semibold text-white/55 group-hover:text-white/75">{stat.detail}</p>
-              </button>
+                ariaLabel={`${stat.detail} aanpassen`}
+              />
             ))}
           </div>
 

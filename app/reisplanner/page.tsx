@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
+import { saveReisplan, generateReisId } from '@/lib/reisplannen';
 import { Sparkles, Lock, MessageSquare, Map, Plus, ArrowRight, CheckCircle2, Loader2, User } from 'lucide-react';
 
 import AuthModal from './components/authmodal';
@@ -35,6 +36,7 @@ interface ChatBericht {
 
 interface ReisProfiel {
   username: string;
+  reisId?: string;
   gezelschap: string;
   voorWie?: string;
   aantalPersonen: number;
@@ -101,7 +103,6 @@ export default function ReisplannerPage() {
 
   const [actieveDagDetail, setActieveDagDetail] = useState<any | null>(null);
   const [premiumLimitReached, setPremiumLimitReached] = useState(false);
-  const isPremium = Boolean(ingelogdeUser?.user_metadata?.is_premium === true);
 
   const handleUpgradePremium = async () => {
     try {
@@ -122,6 +123,7 @@ export default function ReisplannerPage() {
 
   const DEFAULT_PROFIEL: ReisProfiel = {
     username: 'Reiziger',
+    reisId: '',
     gezelschap: '',
     aantalPersonen: 2,
     aantalKinderen: 0,
@@ -181,7 +183,7 @@ export default function ReisplannerPage() {
           // /reisplanner is ALTIJD een verse start van de ReX-chatwizard.
           // Het eerder opgeslagen reisplan (reisdashboard) wordt NIET hier geladen,
           // maar uitsluitend getoond via Mijn Account -> Reiziger -> Mijn Reis.
-          setProfiel({ ...DEFAULT_PROFIEL, username: naam });
+          setProfiel({ ...DEFAULT_PROFIEL, username: naam, reisId: generateReisId() });
           setStap('gezelschap');
 
           // /reisplanner is ALTIJD een verse start van de ReX-chatwizard.
@@ -260,35 +262,26 @@ export default function ReisplannerPage() {
     if (ingelogdeUser?.id && profiel.bestemming && Array.isArray(profiel.dagPlanningsLijst) && profiel.dagPlanningsLijst.length > 0) {
       const slaOpInSupabase = async () => {
         try {
-          // Controleer hoeveel reizen de user al heeft opgeslagen (max 3 voor Free-account)
-          const { count, error: countError } = await supabase
-            .from('reisplannen')
-            .select('id', { count: 'exact', head: true })
-            .eq('user_id', ingelogdeUser.id);
+          const premium = Boolean(ingelogdeUser?.user_metadata?.is_premium === true);
+          // Sla de reis op onder een stabiele reisId zodat dezelfde reis
+          // wordt bijgewerkt i.p.v. telkens een nieuw duplicaat toe te voegen.
+          const result = await saveReisplan({
+            userId: ingelogdeUser.id,
+            planData: profiel,
+            bestemming: profiel.bestemming,
+            isPremium: premium,
+          });
 
-          if (countError) {
-            const msg = countError.message || '';
-            const missingTable = msg.includes('Could not find the table') || (msg.includes('relation') && msg.includes('does not exist')) || countError.code === '42P01';
-            if (!missingTable) console.warn('Supabase trip-count mislukt:', countError.message);
-          }
-
-          if (!isPremium && (count || 0) >= 3) {
+          if (result.blocked) {
             setPremiumLimitReached(true);
             return;
           }
-
-          const { error } = await supabase.from('reisplannen').insert(
-            {
-              user_id: ingelogdeUser.id,
-              bestemming: profiel.bestemming,
-              plan_data: profiel,
-              updated_at: new Date().toISOString(),
-            }
-          );
-          if (error) {
-            const msg = error.message || '';
-            const missingTable = msg.includes('Could not find the table') || (msg.includes('relation') && msg.includes('does not exist')) || error.code === '42P01';
-            if (!missingTable) console.warn('Supabase autosave mislukt:', error.message);
+          if (result.error) {
+            console.warn('Supabase autosave mislukt:', result.error);
+          }
+          // Zorg dat het reisId ook lokaal bekend is (voor het Reisdashboard).
+          if (result.reisId && profiel.reisId !== result.reisId) {
+            setProfiel((prev) => ({ ...prev, reisId: result.reisId }));
           }
         } catch (e) {
           console.warn('Supabase autosave fout:', e);

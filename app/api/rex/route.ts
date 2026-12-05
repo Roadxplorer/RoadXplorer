@@ -71,11 +71,18 @@ function parseJSONSafe(text: string) {
 // Prefer authentic Wikipedia images and retain the AI-provided image as fallback.
 // Results are cached by name and fetched with limited concurrency.
 
-const FOTO_CACHE = new Map<string, string>();
+const FOTO_CACHE = new Map<string, string | null>();
 
 interface WikipediaSummary {
+  type?: string;
   originalimage?: { source?: string };
   thumbnail?: { source?: string };
+}
+
+interface WikipediaSearchResponse {
+  query?: {
+    pages?: Record<string, { original?: { source?: string }; thumbnail?: { source?: string } }>;
+  };
 }
 
 function optimaliseerUnsplashFoto(foto: unknown): string | undefined {
@@ -93,49 +100,89 @@ function optimaliseerUnsplashFoto(foto: unknown): string | undefined {
   return `${basis}?${parameters.toString()}`;
 }
 
-// Prefer the original photo and fall back to Wikimedia's official thumbnail.
+const WIKI_HEADERS = {
+  // Wikimedia vereist een beschrijvende User-Agent.
+  'User-Agent': 'RoadXplorer/1.0 (https://roadxplorer.com; contact@roadxplorer.com)',
+  Accept: 'application/json',
+};
+
+// Vraag een grotere, scherpe versie op van een Wikimedia-thumbnail.
+function vergrootWikiThumb(url: string, breedte = 1600): string {
+  if (!/\/thumb\//.test(url)) return url;
+  return url.replace(/\/(\d{2,4})px-/, `/${breedte}px-`);
+}
+
+async function wikiFetch(url: string): Promise<unknown | null> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2500);
+    const res = await fetch(url, { signal: controller.signal, headers: WIKI_HEADERS });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+// Zoekt een echte, scherpe foto: eerst via de Wikipedia-samenvatting (nl/en),
+// daarna via de Wikipedia-zoek-API voor minder bekende plekken/highlights.
 async function wikipediaFoto(naam: string): Promise<string | null> {
   const key = (naam || '').trim().toLowerCase();
   if (!key) return null;
   if (FOTO_CACHE.has(key)) return FOTO_CACHE.get(key)!;
 
-  const cleaned = key
-    .replace(/\s*\(.*?\)\s*/g, ' ') // haakjes-inhoud zoals "(UNESCO)" weglaten
-    .replace(/\s+/g, ' ')
-    .trim();
-  const candidates = cleaned ? [cleaned, key] : [key];
+  const cleaned = key.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  const candidates = Array.from(new Set([cleaned, key].filter((v) => v.length > 1)));
+
+  let gevonden: string | null = null;
 
   for (const kandidaat of candidates) {
     for (const wiki of ['nl', 'en']) {
-      try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 1500);
-        const res = await fetch(
-          `https://${wiki}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(kandidaat)}`,
-          {
-            signal: controller.signal,
-            headers: {
-              // Wikimedia vereist een beschrijvende User-Agent.
-              'User-Agent': 'RoadXplorer/1.0 (https://roadxplorer.com; contact@roadxplorer.com)',
-              Accept: 'application/json',
-            },
-          }
-        );
-        clearTimeout(timer);
-        if (res.ok) {
-          const data: WikipediaSummary = await res.json();
-          const src = data.originalimage?.source || data.thumbnail?.source;
-          if (src) {
-            FOTO_CACHE.set(key, src);
-            return src;
-          }
-        }
-      } catch {
-        // volgende kandidaat/taal proberen
+      const data = (await wikiFetch(
+        `https://${wiki}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(kandidaat)}`
+      )) as WikipediaSummary | null;
+      if (!data || data.type === 'disambiguation') continue;
+      const thumb = data.thumbnail?.source;
+      const original = data.originalimage?.source;
+      const src = thumb ? vergrootWikiThumb(thumb) : original;
+      if (src && !/\.svg/i.test(src)) { gevonden = src; break; }
+    }
+    if (gevonden) break;
+  }
+
+  if (!gevonden) {
+    for (const kandidaat of candidates) {
+      for (const wiki of ['nl', 'en']) {
+        const params = new URLSearchParams({
+          action: 'query',
+          format: 'json',
+          origin: '*',
+          generator: 'search',
+          gsrsearch: kandidaat,
+          gsrlimit: '1',
+          gsrnamespace: '0',
+          prop: 'pageimages',
+          piprop: 'original|thumbnail',
+          pithumbsize: '1600',
+        });
+        const data = (await wikiFetch(
+          `https://${wiki}.wikipedia.org/w/api.php?${params.toString()}`
+        )) as WikipediaSearchResponse | null;
+        const pages = data?.query?.pages;
+        if (!pages) continue;
+        const eerste = Object.values(pages)[0];
+        const thumb = eerste?.thumbnail?.source;
+        const original = eerste?.original?.source;
+        const src = thumb ? vergrootWikiThumb(thumb) : original;
+        if (src && !/\.svg/i.test(src)) { gevonden = src; break; }
       }
+      if (gevonden) break;
     }
   }
-  return null;
+
+  FOTO_CACHE.set(key, gevonden);
+  return gevonden;
 }
 
 // Beperkte-concurrency map ( voorkomt rate-limits bij vele Wikipedia-calls ).
@@ -177,20 +224,27 @@ async function verrijkDagenMetFoto(dagLijst: any[]): Promise<any[]> {
       return { ...eh, foto: wiki || optimaliseerUnsplashFoto(eh?.foto) };
     });
 
-    // Kies een foto die de dag representeert: eerst het dag-eindpunt (plaats),
-    // daarna het startpunt, anders de eerste highlight met een echte foto.
-    const kandidaten = [dag?.eindpunt, dag?.startpunt]
-      .filter((n) => typeof n === 'string' && n.trim().length > 1)
-      .map((n: string) => n.split(/[(,/·–-]|→/)[0].trim())
-      .filter((n: string) => n.length > 1);
+    // Kies een foto die de dag representeert: eerst een highlight die op deze
+    // dag gepland staat, daarna pas de etappe-locaties.
+    const highlightFoto = verrijkteExtra.find(
+      (e: any) => typeof e?.foto === 'string' && /^https?:/.test(e.foto) && !/picsum|1506744038136/i.test(e.foto)
+    )?.foto as string | undefined;
 
-    let dagFoto: string | null = null;
-    for (const naam of kandidaten) {
-      dagFoto = await wikipediaFoto(naam);
-      if (dagFoto) break;
-    }
+    let dagFoto: string | null = highlightFoto || null;
+
     if (!dagFoto) {
-      dagFoto = (verrijkteExtra.find((e: any) => e?.foto)?.foto as string) || optimaliseerUnsplashFoto(dag?.foto) || null;
+      const kandidaten = [dag?.eindpunt, dag?.startpunt]
+        .filter((n) => typeof n === 'string' && n.trim().length > 1)
+        .map((n: string) => n.split(/[(,/·–-]|→/)[0].trim())
+        .filter((n: string) => n.length > 1);
+      for (const naam of kandidaten) {
+        dagFoto = await wikipediaFoto(naam);
+        if (dagFoto) break;
+      }
+    }
+
+    if (!dagFoto) {
+      dagFoto = optimaliseerUnsplashFoto(dag?.foto) || null;
     }
 
     return {

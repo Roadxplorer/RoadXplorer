@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { getConcreteWandelingen } from '../wandelingen';
-import { fetchPlaceImage } from './destination-images';
+import { fetchPlaceImage, fallbackImage } from './destination-images';
 import { 
   X, 
   Footprints, 
@@ -80,7 +80,14 @@ export default function DagDetailModal({
       setHeroFoto(null);
       return;
     }
-    const naam = String(huidigeDag?.eindpunt || huidigeDag?.startpunt || '')
+    const naam = String(
+      (Array.isArray(huidigeDag?.extraHighlights)
+        ? huidigeDag.extraHighlights.map((h: any) => h?.naam || h?.titel).find((n: any) => typeof n === 'string' && n.trim().length > 1)
+        : null)
+      || huidigeDag?.eindpunt
+      || huidigeDag?.startpunt
+      || ''
+    )
       .split(/[(,/·–-]|→/)[0]
       .trim();
     if (naam.length < 2) return;
@@ -92,7 +99,7 @@ export default function DagDetailModal({
     return () => {
       actief = false;
     };
-  }, [huidigeDag?.foto, huidigeDag?.eindpunt, huidigeDag?.startpunt]);
+  }, [huidigeDag?.foto, huidigeDag?.eindpunt, huidigeDag?.startpunt, huidigeDag?.extraHighlights]);
 
   if (!isGelijkOpen || !huidigeDag) return null;
 
@@ -104,7 +111,7 @@ export default function DagDetailModal({
   const extraHighlights: any[] = Array.isArray(huidigeDag.extraHighlights) ? huidigeDag.extraHighlights : [];
   const dagTitel = huidigeDag.titel || `Etappe ${huidigeDag.dagNr || '1'}`;
   const dagNummer = huidigeDag.dagNr || 'DAG 1';
-  const dagFoto = heroFoto || huidigeDag.foto || huidigeDag.afbeelding || '/homepage background.webp';
+  const dagFoto = heroFoto || huidigeDag.foto || huidigeDag.afbeelding || fallbackImage(dagTitel, 1200, 600);
   const km = huidigeDag.rijAfstandKm || 200;
   const uren = huidigeDag.rijUren || 3;
   const wandelingen = getConcreteWandelingen(huidigeDag.wandeling);

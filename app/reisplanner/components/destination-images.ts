@@ -47,27 +47,94 @@ const LANDMARK_BY_DESTINATION: Record<string, string> = {
   Nepal: 'Mount Everest',
 };
 
-export async function fetchDestinationImage(destination: string): Promise<string | null> {
-  const query = LANDMARK_BY_DESTINATION[destination] || destination;
+// Wikimedia thumbnails bevatten "/NNNpx-". We vragen een grotere, scherpe versie op.
+function vergrootWikimediaThumb(url: string, breedte = 1600): string {
+  if (!/\/thumb\//.test(url)) return url;
+  return url.replace(/\/(\d{2,4})px-/, `/${breedte}px-`);
+}
 
+function normaliseerNamen(naam: string, mapped?: string): string[] {
+  const raw = (naam || '').trim();
+  const zonderHaakjes = raw.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  const zonderPrefix = raw.replace(/^(de|het|een|the)\s+/i, '').trim();
+  return Array.from(new Set([mapped, raw, zonderHaakjes, zonderPrefix].filter((v): v is string => Boolean(v && v.length > 1))));
+}
+
+interface WikiSearchResponse {
+  query?: {
+    pages?: Record<string, { original?: { source?: string }; thumbnail?: { source?: string } }>;
+  };
+}
+
+async function fetchMetTimeout(url: string, ms = 5000): Promise<Response | null> {
   try {
-    const response = await fetch(
-      `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`
-    );
-    if (!response.ok) return null;
-
-    const data = await response.json();
-    const image = data.originalimage?.source || data.thumbnail?.source;
-    return typeof image === 'string' ? image : null;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ms);
+    const res = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
+    clearTimeout(timer);
+    return res;
   } catch {
     return null;
   }
+}
+
+// Wikipedia REST summary: levert vaak de mooiste, meest representatieve afbeelding.
+async function wikipediaSummaryFoto(query: string, lang: string): Promise<string | null> {
+  const res = await fetchMetTimeout(
+    `https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`
+  );
+  if (!res || !res.ok) return null;
+  try {
+    const data = await res.json();
+    if (data?.type === 'disambiguation') return null;
+    const thumb = data?.thumbnail?.source as string | undefined;
+    const original = data?.originalimage?.source as string | undefined;
+    if (thumb) return vergrootWikimediaThumb(thumb);
+    return original && !/\.svg/i.test(original) ? original : null;
+  } catch {
+    return null;
+  }
+}
+
+// MediaWiki search: vindt ook afbeeldingen voor namen die geen directe samenvatting hebben.
+async function wikipediaSearchFoto(query: string, lang: string): Promise<string | null> {
+  const params = new URLSearchParams({
+    action: 'query',
+    format: 'json',
+    origin: '*',
+    generator: 'search',
+    gsrsearch: query,
+    gsrlimit: '1',
+    gsrnamespace: '0',
+    prop: 'pageimages',
+    piprop: 'original|thumbnail',
+    pithumbsize: '1600',
+  });
+  const res = await fetchMetTimeout(`https://${lang}.wikipedia.org/w/api.php?${params.toString()}`);
+  if (!res || !res.ok) return null;
+  try {
+    const data = (await res.json()) as WikiSearchResponse;
+    const pages = data?.query?.pages;
+    if (!pages) return null;
+    const eerste = Object.values(pages)[0];
+    const thumb = eerste?.thumbnail?.source;
+    const original = eerste?.original?.source;
+    const src = thumb ? vergrootWikimediaThumb(thumb) : (original || null);
+    return src && !/\.svg/i.test(src) ? src : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchDestinationImage(destination: string): Promise<string | null> {
+  return fetchPlaceImage(destination);
 }
 
 // Cache voor plaats-/landmark-foto's (per locatienaam), zodat elke locatie
 // maar één keer wordt opgezocht. Gebruikt voor dag- en highlight-afbeeldingen.
 const PLAATS_FOTO_CACHE = new Map<string, string | null>();
 
+/** Zoekt een echte, scherpe foto van een plaats, streek of bezienswaardigheid. */
 export async function fetchPlaceImage(place: string): Promise<string | null> {
   const naam = (place || '').trim();
   if (naam.length < 2) return null;
@@ -75,26 +142,44 @@ export async function fetchPlaceImage(place: string): Promise<string | null> {
   const key = naam.toLowerCase();
   if (PLAATS_FOTO_CACHE.has(key)) return PLAATS_FOTO_CACHE.get(key)!;
 
-  const query = LANDMARK_BY_DESTINATION[naam] || naam;
+  const mapped = LANDMARK_BY_DESTINATION[naam];
+  const varianten = normaliseerNamen(naam, mapped);
 
-  for (const lang of ['en', 'nl']) {
-    try {
-      const response = await fetch(
-        `https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`
-      );
-      if (response.ok) {
-        const data = await response.json();
-        const image = data.originalimage?.source || data.thumbnail?.source;
-        if (typeof image === 'string' && image) {
-          PLAATS_FOTO_CACHE.set(key, image);
-          return image;
-        }
+  let gevonden: string | null = null;
+
+  // 1) Directe Wikipedia-samenvatting (nl eerst, dan en).
+  for (const lang of ['nl', 'en']) {
+    for (const v of varianten) {
+      const foto = await wikipediaSummaryFoto(v, lang);
+      if (foto) { gevonden = foto; break; }
+    }
+    if (gevonden) break;
+  }
+
+  // 2) Wikipedia-zoekopdracht als fallback (voor minder bekende plekken/highlights).
+  if (!gevonden) {
+    for (const lang of ['nl', 'en']) {
+      for (const v of varianten) {
+        const foto = await wikipediaSearchFoto(v, lang);
+        if (foto) { gevonden = foto; break; }
       }
-    } catch {
-      // volgende taal proberen
+      if (gevonden) break;
     }
   }
 
-  PLAATS_FOTO_CACHE.set(key, null);
-  return null;
+  PLAATS_FOTO_CACHE.set(key, gevonden);
+  return gevonden;
+}
+
+/**
+ * Laatste redmiddel wanneer er écht geen echte foto bestaat: een unieke,
+ * naam-gebaseerde foto zodat afbeeldingen nooit allemaal hetzelfde zijn.
+ */
+export function fallbackImage(name: string, w = 800, h = 600): string {
+  const slug = (name || 'reis')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 40) || 'reis';
+  return `https://picsum.photos/seed/roadxplorer-${slug}/${w}/${h}`;
 }
