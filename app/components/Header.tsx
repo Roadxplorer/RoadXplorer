@@ -207,7 +207,7 @@ function HeaderContent() {
           </Link>
 
           {/* Desktop Navigatiemenu (Alleen zichtbaar op PC / grote schermen >= 1024px) */}
-          <nav className="hidden lg:flex items-center space-x-3 xl:space-x-5 text-xs xl:text-sm font-medium whitespace-nowrap shrink-0">
+          <nav className="hidden lg:flex items-center space-x-6 xl:space-x-10 text-xs xl:text-sm font-medium whitespace-nowrap shrink-0">
             <Link href="/" className={navClass('/')} title="Home">Home</Link>
             <Link href="/voertuigen" className={navClass('/voertuigen')} title="Voertuigen">Voertuigen</Link>
             <button
