@@ -163,7 +163,7 @@ export function HomeSearch() {
         })}
       </div>
 
-      <div className="bg-white rounded-b-3xl rounded-tr-3xl shadow-xl p-3 border border-gray-100">
+      <div className="bg-white rounded-3xl shadow-xl p-3 border border-gray-100">
         <form onSubmit={handleSearch} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
           
           <div className="md:col-span-3 px-4 py-2 md:border-r border-gray-200 relative">
