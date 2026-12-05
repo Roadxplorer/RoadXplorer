@@ -136,7 +136,7 @@ export function HomeSearch() {
   };
 
   return (
-    <div>
+    <div className="lg:max-w-4xl lg:mx-auto">
       <div className="flex space-x-1 pl-2 overflow-x-auto pb-1">
         {[
           { id: 'campers', label: 'Campers', icon: Van },
@@ -326,7 +326,7 @@ export function HomeSearch() {
           <div className="md:col-span-2">
             <button 
               type="submit" 
-              className="w-full bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold py-3.5 px-4 rounded-2xl shadow transition text-sm flex items-center justify-center space-x-2"
+              className="w-full bg-gold text-navy font-bold py-3.5 px-4 rounded-2xl shadow transition text-sm flex items-center justify-center space-x-2 hover:bg-yellow-500"
             >
               <span>Zoeken</span>
               <span>&rarr;</span>
