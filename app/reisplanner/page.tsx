@@ -250,17 +250,13 @@ export default function ReisplannerPage() {
     return () => subscription.unsubscribe();
   }, []);
 
-  useEffect(() => {
-    if (typeof window !== 'undefined' && profiel.bestemming) {
-      localStorage.setItem('roadxplorer_rex_reisplan', JSON.stringify(profiel));
-    }
-
-    // BELANGRIJK: overschrijf het opgeslagen reisplan in Supabase NIET zolang de
-    // wizard nog bezig is. Er wordt pas weggeschreven zodra er een volledige
-    // dagplanning is (dagPlanningsLijst gevuld). Zo blijft het eerdere
-    // reisdashboard onder "Mijn Reis" intact tijdens een verse chat-sessie.
-    // Autosave met debouncing: alleen opslaan als er 2 seconden niets verandert.
+  // Houd de lokale reisplan-kopie bij en sla op in Supabase zodra er een
+    // volledige dagplanning is. Debounced (2s) zodat dezelfde reis niet
+    // meerdere keren wordt opgeslagen.
     useEffect(() => {
+      if (typeof window !== 'undefined' && profiel.bestemming) {
+        localStorage.setItem('roadxplorer_rex_reisplan', JSON.stringify(profiel));
+      }
       if (!ingelogdeUser?.id || !profiel.bestemming || !Array.isArray(profiel.dagPlanningsLijst) || profiel.dagPlanningsLijst.length === 0) return;
 
       let timeoutId: ReturnType<typeof setTimeout>;
@@ -294,9 +290,6 @@ export default function ReisplannerPage() {
           saveInProgress = false;
         }
       };
-
-      let timeoutId: ReturnType<typeof setTimeout>;
-      let saveInProgress = false;
 
       const scheduleSave = () => {
         if (timeoutId) clearTimeout(timeoutId);
