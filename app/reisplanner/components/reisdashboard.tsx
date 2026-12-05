@@ -312,10 +312,16 @@ export default function ReisDashboard({
   }, []);
 
   const voertuigId = Number(profiel?.gekozenHuurVoertuig?.id) || null;
-  const huidigeReservering = useMemo(
-    () => (voertuigId ? reizigerReserveringen.find((r) => r.voertuig_id === voertuigId) ?? null : null),
-    [reizigerReserveringen, voertuigId]
-  );
+  const huidigeReservering = useMemo(() => {
+    const reisId = profiel?.reisId;
+    if (reisId) {
+      const byReis = reizigerReserveringen.find((r) => r.reis_id === reisId);
+      if (byReis) return byReis;
+    }
+    if (!voertuigId) return null;
+    // Fallback voor oudere reserveringen zonder reis_id
+    return reizigerReserveringen.find((r) => !r.reis_id && r.voertuig_id === voertuigId) ?? null;
+  }, [reizigerReserveringen, profiel?.reisId, voertuigId]);
   const reisDagenReservering = Math.max(1, totaalDagen || dagLijst.length || 1);
   const prijsPerDagReservering = useMemo(() => {
     const raw = profiel?.gekozenHuurVoertuig?.pricePerDay ?? profiel?.gekozenHuurVoertuig?.prijs ?? 120;
@@ -3640,6 +3646,7 @@ export default function ReisDashboard({
         reizigerId={huidigeUserId || ''}
         voertuigTitel={voertuigNaam}
         voertuigId={voertuigId}
+        reisId={profiel?.reisId}
         verhuurderNaam={verhuurderNaamReservering}
         bestemming={bestemming}
         vertrekLocatie={vertrek}

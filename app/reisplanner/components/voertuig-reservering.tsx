@@ -91,6 +91,7 @@ export function ReserveringModal({
   reizigerId,
   voertuigTitel,
   voertuigId,
+  reisId,
   verhuurderNaam,
   bestemming,
   vertrekLocatie,
@@ -111,6 +112,7 @@ export function ReserveringModal({
   reizigerId: string;
   voertuigTitel: string;
   voertuigId: number | null;
+  reisId?: string | null;
   verhuurderNaam: string | null;
   bestemming: string;
   vertrekLocatie: string;
@@ -157,6 +159,7 @@ export function ReserveringModal({
     const { error } = await maakReservering({
       reizigerId,
       voertuigId,
+      reisId,
       voertuigTitel,
       verhuurderNaam,
       bestemming,

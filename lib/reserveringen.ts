@@ -8,6 +8,7 @@ export type Reservering = {
   reiziger_id: string;
   verhuurder_id: string | null;
   voertuig_id: number | null;
+  reis_id: string | null;
   voertuig_titel: string | null;
   verhuurder_naam: string | null;
   bestemming: string | null;
@@ -48,6 +49,7 @@ export async function maakReservering(input: {
   reizigerId: string;
   verhuurderId?: string | null;
   voertuigId?: number | null;
+  reisId?: string | null;
   voertuigTitel?: string | null;
   verhuurderNaam?: string | null;
   bestemming?: string | null;
@@ -68,6 +70,7 @@ export async function maakReservering(input: {
       reiziger_id: input.reizigerId,
       verhuurder_id: input.verhuurderId ?? null,
       voertuig_id: input.voertuigId ?? null,
+      reis_id: input.reisId ?? null,
       voertuig_titel: input.voertuigTitel ?? null,
       verhuurder_naam: input.verhuurderNaam ?? null,
       bestemming: input.bestemming ?? null,

@@ -8,6 +8,7 @@ create table if not exists public.reserveringen (
   reiziger_id uuid not null references auth.users(id) on delete cascade,
   verhuurder_id uuid null references auth.users(id) on delete set null,
   voertuig_id bigint null,
+  reis_id text null,
   voertuig_titel text,
   verhuurder_naam text,
   bestemming text,
@@ -29,6 +30,7 @@ create table if not exists public.reserveringen (
 
 create index if not exists reserveringen_reiziger_idx on public.reserveringen (reiziger_id);
 create index if not exists reserveringen_verhuurder_idx on public.reserveringen (verhuurder_id);
+create index if not exists reserveringen_reis_idx on public.reserveringen (reis_id);
 
 create table if not exists public.reservering_berichten (
   id uuid primary key default gen_random_uuid(),
