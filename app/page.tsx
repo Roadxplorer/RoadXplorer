@@ -36,12 +36,12 @@ export default function Home() {
       {/* Background wrapper: one continuous image across hero + search + USP cards */}
       <div className="relative">
         {/* one continuous background image */}
-        <div className="absolute top-0 left-0 right-0 h-[35vh] bg-cover bg-center bg-no-repeat" style={{ backgroundImage: `url('/homepage background.webp')` }} />
-        <div className="absolute top-0 left-0 right-0 h-[35vh] bg-gradient-to-r from-white/80 via-white/55 lg:via-white/40 to-transparent" />
+        <div className="absolute inset-0 bg-cover bg-center bg-no-repeat" style={{ backgroundImage: `url('/homepage background.webp')` }} />
+        <div className="absolute inset-0 bg-gradient-to-r from-white/80 via-white/55 lg:via-white/40 to-transparent" />
         {/* Misty bottom-left fade */}
         <div className="absolute left-0 bottom-0 w-1/2 h-40 bg-gradient-to-t from-white/70 to-transparent pointer-events-none" />
         {/* 1. Hero Section */}
-        <section className="relative text-navy overflow-hidden py-12 md:py-20 px-4 sm:px-6 md:px-8">
+        <section className="relative text-navy overflow-hidden py-8 md:py-14 px-4 sm:px-6 md:px-8">
           <div className="absolute top-8 right-[37%] hidden xl:block z-10 pointer-events-none rotate-[-6deg]">
           <span className="font-handwriting text-white text-3xl leading-tight block drop-shadow-xl">
             Van idee <br />tot complete <br /><span className="relative text-[#D6A23A]">roadtrip <span className="absolute -bottom-1 left-0 w-full h-[2px] bg-gold rounded"></span></span>
@@ -54,33 +54,33 @@ export default function Home() {
           </span>
         </div>
 
-        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-12 items-center relative z-10">
+        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
           
-          <div className="lg:col-span-6 space-y-6 text-center lg:text-left">
+          <div className="lg:col-span-6 space-y-4 text-center lg:text-left">
             <span className="text-[10px] sm:text-xs tracking-widest text-gray-700 font-bold uppercase block">
               CAMPERS. CARAVANS. ROUTES. CAMPINGS. UITRUSTING.
             </span>
 
-            <h1 className="text-3xl sm:text-4xl md:text-6xl font-extrabold leading-tight text-navy">
+            <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold leading-tight text-navy">
               Droom. Plan. Ga. <br />
               <span className="text-navy">Met de kracht van ReX.</span>
             </h1>
-            <p className="text-gray-700 text-sm sm:text-base md:text-lg max-w-xl mx-auto lg:mx-0 leading-relaxed font-medium">
+            <p className="text-gray-700 text-sm sm:text-base md:text-base max-w-xl mx-auto lg:mx-0 leading-relaxed font-medium">
               Huur campers en caravans, krijg een persoonlijke reisroute, boek campings en regel je uitrusting. Alles op één plek. Voor een zorgeloze reis.
             </p>
             
             {/* HIER GEWIJZIGD: Knoppen verwijzen nu direct naar /reisplanner */}
-            <div className="flex flex-col sm:flex-row gap-4 pt-2 justify-center lg:justify-start">
+            <div className="flex flex-col sm:flex-row gap-3 pt-1 justify-center lg:justify-start">
               <Link 
                 href="/reisplanner"
-                className="bg-gold text-navy font-bold px-6 py-3.5 rounded-full hover:bg-yellow-500 transition shadow-lg flex items-center justify-center space-x-2 text-sm sm:text-base w-full sm:w-auto"
+                className="bg-gold text-navy font-bold px-5 py-3 rounded-full hover:bg-yellow-500 transition shadow-lg flex items-center justify-center space-x-2 text-sm sm:text-base w-full sm:w-auto"
               >
                 <span>Plan jouw reis met ReX</span>
                 <span>&rarr;</span>
               </Link>
               <button 
                 onClick={() => alert('Bekijk de video of handleiding over hoe RoadXplorer ReX werkt!')}
-                className="border border-navy/30 bg-white/85 backdrop-blur-sm text-navy font-semibold px-6 py-3.5 rounded-full hover:bg-white transition flex items-center justify-center space-x-2 text-sm sm:text-base w-full sm:w-auto"
+                className="border border-navy/30 bg-white/85 backdrop-blur-sm text-navy font-semibold px-5 py-3 rounded-full hover:bg-white transition flex items-center justify-center space-x-2 text-sm sm:text-base w-full sm:w-auto"
               >
                 <span>▶ Bekijk hoe het werkt</span>
               </button>
@@ -107,7 +107,7 @@ export default function Home() {
             </div>
 
             {/* ReX Kaart */}
-            <div className="bg-white/95 backdrop-blur-md text-navy p-4 md:p-5 rounded-3xl border border-gray-100 shadow-2xl space-y-3 relative z-10 max-w-sm mx-auto lg:mx-0 lg:-ml-6">
+            <div className="bg-white/95 backdrop-blur-md text-navy p-4 md:p-5 rounded-3xl border border-gray-100 shadow-2xl space-y-2 relative z-10 max-w-sm mx-auto lg:mx-0 lg:-ml-6">
               <div className="flex items-center space-x-3">
                 <div className="w-16 h-16 rounded-2xl bg-white flex items-center justify-center shadow-md overflow-hidden shrink-0">
                   <img src="/chat-avatar.jpg" alt="ReX" className="w-full h-full object-contain" />
@@ -147,44 +147,44 @@ export default function Home() {
       </section>
 
       {/* 2. Interactieve Zoekbalk & Resultaten (HomeSearch component) */}
-      <section className="w-full -mt-6 sm:-mt-8 md:-mt-4 px-4 sm:px-6 relative z-30 pb-12">
+      <section className="w-full -mt-4 sm:-mt-5 md:-mt-2 px-4 sm:px-6 relative z-30 pb-8">
         <HomeSearch />
       </section>
 
       {/* 3. USP-balk */}
-      <section className="py-12 px-4 sm:px-6 relative z-10">
-        <div className="max-w-4xl grid grid-cols-2 md:grid-cols-5 gap-4 sm:gap-6 text-center items-start">
+      <section className="py-8 px-4 sm:px-6 relative z-10">
+        <div className="max-w-4xl grid grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4 text-center items-start">
           
-          <div className="flex flex-col items-center space-y-3">
-            <div className="w-14 h-14 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
+          <div className="flex flex-col items-center space-y-2">
+            <div className="w-12 h-12 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
               <Compass className="w-6 h-6 stroke-[2]" />
             </div>
             <p className="text-xs font-bold text-navy max-w-[130px] leading-snug">Slimme reisplanning</p>
           </div>
 
-          <div className="flex flex-col items-center space-y-3">
-            <div className="w-14 h-14 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
+          <div className="flex flex-col items-center space-y-2">
+            <div className="w-12 h-12 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
               <Van className="w-6 h-6 stroke-[2]" />
             </div>
             <p className="text-xs font-bold text-navy max-w-[140px] leading-snug">Unieke campers & caravans van particulieren</p>
           </div>
 
-          <div className="flex flex-col items-center space-y-3">
-            <div className="w-14 h-14 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
+          <div className="flex flex-col items-center space-y-2">
+            <div className="w-12 h-12 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
               <Tent className="w-6 h-6 stroke-[2]" />
             </div>
             <p className="text-xs font-bold text-navy max-w-[140px] leading-snug">Geverifieerde campings & accommodaties</p>
           </div>
 
-          <div className="flex flex-col items-center space-y-3">
-            <div className="w-14 h-14 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
+          <div className="flex flex-col items-center space-y-2">
+            <div className="w-12 h-12 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
               <Backpack className="w-6 h-6 stroke-[2]" />
             </div>
             <p className="text-xs font-bold text-navy max-w-[140px] leading-snug">Kampeeruitrusting huren of kopen</p>
           </div>
 
-          <div className="flex flex-col items-center space-y-3 col-span-2 md:col-span-1">
-            <div className="w-14 h-14 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
+          <div className="flex flex-col items-center space-y-2 col-span-2 md:col-span-1">
+            <div className="w-12 h-12 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
               <ShieldCheck className="w-6 h-6 stroke-[2]" />
             </div>
             <p className="text-xs font-bold text-navy max-w-[130px] leading-snug">Veilig en vertrouwd</p>
