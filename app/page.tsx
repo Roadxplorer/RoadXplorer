@@ -36,8 +36,8 @@ export default function Home() {
       {/* Background wrapper: one continuous image across hero + search + USP cards */}
       <div className="relative">
         {/* one continuous background image */}
-        <div className="absolute top-0 left-0 right-0 h-[38vh] bg-cover bg-center bg-no-repeat" style={{ backgroundImage: `url('/homepage background.webp')` }} />
-        <div className="absolute top-0 left-0 right-0 h-[38vh] bg-gradient-to-r from-white/80 via-white/55 lg:via-white/40 to-transparent" />
+        <div className="absolute top-8 left-0 right-0 h-[38vh] bg-cover bg-center bg-no-repeat" style={{ backgroundImage: `url('/homepage background.webp')` }} />
+        <div className="absolute top-8 left-0 right-0 h-[38vh] bg-gradient-to-r from-white/80 via-white/55 lg:via-white/40 to-transparent" />
         {/* Misty bottom-left fade */}
         <div className="absolute left-0 bottom-0 w-1/2 h-40 bg-gradient-to-t from-white/70 to-transparent pointer-events-none" />
         {/* 1. Hero Section */}
@@ -56,7 +56,7 @@ export default function Home() {
 
         <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-center relative z-10">
           
-          <div className="lg:col-span-6 space-y-3 text-center lg:text-left">
+          <div className="lg:col-span-6 space-y-1 text-center lg:text-left">
             {/* Categorie labels */}
             <span className="text-[10px] sm:text-xs tracking-widest text-gray-700 font-bold uppercase block">
               CAMPERS. CARAVANS. ROUTES. CAMPINGS. UITRUSTING.
