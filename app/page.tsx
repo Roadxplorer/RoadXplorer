@@ -1,8 +1,7 @@
 'use client';
 
-import React from 'react';
-import Link from 'next/link'; // <-- Belangrijk: Link importeren voor routering
-import { openRex } from '@/app/components/Header';
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { HomeSearch } from '@/app/components/home-search';
 import { 
   Compass, 
@@ -15,10 +14,82 @@ import {
   Star, 
   ArrowRight,
   Mountain,
-  Trees
+  MessageSquare,
+  Sparkles,
+  CalendarCheck,
+  Heart,
+  Clock,
+  MapPin
 } from 'lucide-react';
 
+type PopulaireReis = {
+  land: string;
+  aantal: number;
+  dagen: number;
+  stops: number;
+  tags: string[];
+};
+
+// Fallback zodat de sectie er altijd premium uitziet, ook zonder opgeslagen data.
+const FALLBACK_REIZEN: PopulaireReis[] = [
+  { land: 'Noorwegen', aantal: 0, dagen: 14, stops: 8, tags: ['Natuur', 'Bergen'] },
+  { land: 'Zuid-Frankrijk', aantal: 0, dagen: 10, stops: 6, tags: ['Zon', 'Culinair'] },
+  { land: 'Italië', aantal: 0, dagen: 21, stops: 12, tags: ['Steden', 'Kust'] },
+];
+
+const STAP_ICONEN = [MessageSquare, Sparkles, CalendarCheck, Compass];
+
+const REIS_GRADIENTS = [
+  'from-[#0B2735] via-[#0B7A7B] to-[#0B2735]',
+  'from-[#0B7A7B] via-[#D6A23A] to-[#0B2735]',
+  'from-[#D6A23A] via-[#0B7A7B] to-[#0B2735]',
+];
+
+// Sfeerbeeldjes bij de ReX-kaart (decoratief).
+const INSPIRATIE = [
+  { titel: 'Adembenemend uitzicht', pos: 'center 20%' },
+  { titel: 'Perfecte camping', pos: 'center 55%' },
+  { titel: 'Verborgen parel', pos: 'center 85%' },
+];
+
+const REX_PUNTEN = [
+  'Route op maat',
+  'Geschikte campings',
+  'Bezienswaardigheden & praktische tips',
+  'Altijd actuele informatie',
+];
+
 export default function Home() {
+  const [populaireReizen, setPopulaireReizen] = useState<PopulaireReis[]>(FALLBACK_REIZEN);
+  const [bewaardeLanden, setBewaardeLanden] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    let actief = true;
+    (async () => {
+      try {
+        const res = await fetch('/api/populaire-reizen');
+        const data = await res.json();
+        if (actief && data?.success && Array.isArray(data.reizen) && data.reizen.length > 0) {
+          setPopulaireReizen(data.reizen);
+        }
+      } catch {
+        // Stil falen: we houden de fallback-trips.
+      }
+    })();
+    return () => {
+      actief = false;
+    };
+  }, []);
+
+  const toggleBewaard = (land: string) => {
+    setBewaardeLanden((prev) => {
+      const next = new Set(prev);
+      if (next.has(land)) next.delete(land);
+      else next.add(land);
+      return next;
+    });
+  };
+
   return (
     <div className="min-h-screen bg-sand text-navy font-sans overflow-x-hidden">
       <style jsx global>{`
@@ -33,156 +104,172 @@ export default function Home() {
         }
       `}</style>
 
-      {/* Background wrapper: one continuous image across hero + search + USP cards */}
+      {/* Background wrapper: één doorlopende afbeelding achter hero + zoekbalk + USP */}
       <div className="relative">
-        {/* one continuous background image */}
-        <div className="absolute top-0 left-0 right-0 h-[59vh] bg-cover bg-[center_65%] bg-no-repeat" style={{ backgroundImage: `url('/homepage background.webp')` }} />
-        <div className="absolute top-0 left-0 right-0 h-[59vh] bg-gradient-to-r from-white/80 via-white/55 lg:via-white/40 to-transparent" />
-        {/* Misty bottom-left fade */}
-        <div className="absolute left-0 bottom-0 w-1/2 h-40 bg-gradient-to-t from-white/70 to-transparent pointer-events-none" />
-        {/* 1. Hero Section */}
-        <section className="relative text-navy overflow-hidden -mt-2 pt-0 pb-6 md:pb-10 px-4 sm:px-6 md:px-8">
-          <div className="absolute top-8 right-[37%] hidden xl:block z-10 pointer-events-none rotate-[-6deg]">
-          <span className="font-handwriting text-white text-3xl leading-tight block drop-shadow-xl">
-            Van idee <br />tot complete <br /><span className="relative text-[#D6A23A]">roadtrip <span className="absolute -bottom-1 left-0 w-full h-[2px] bg-gold rounded"></span></span>
-          </span>
-        </div>
+        <div className="absolute inset-0 bg-cover bg-[center_70%] bg-no-repeat" style={{ backgroundImage: `url('/homepage background.webp')` }} />
+        <div className="absolute inset-0 bg-gradient-to-r from-white/90 via-white/70 lg:via-white/50 to-transparent" />
+        {/* Misty bottom fade zodat de afbeelding netjes overloopt in de pagina */}
+        <div className="absolute left-0 bottom-0 w-full h-40 bg-gradient-to-t from-sand via-sand/70 to-transparent pointer-events-none" />
 
-        <div className="absolute top-8 right-12 hidden xl:block z-10 pointer-events-none rotate-[8deg]">
-          <span className="font-handwriting text-white text-3xl leading-tight block drop-shadow-xl">
-            More <br />Adventures <br />Less <br /><span className="relative text-[#D6A23A]">Stress <span className="absolute -bottom-1 left-0 w-full h-[2px] bg-gold rounded"></span></span>
-          </span>
-        </div>
+        {/* 1. Hero Section — links tekst/zoeken/USP, rechts de ReX-kaart */}
+        <section className="relative text-navy overflow-hidden -mt-2 pt-4 md:pt-8 pb-10 md:pb-14 px-4 sm:px-6 md:px-8">
+          <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-6 items-start relative z-10">
 
-        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-start relative z-10">
-          
-          <div className="lg:col-span-6 space-y-1 text-center lg:text-left pt-6">
-            {/* Categorie labels */}
-            <span className="text-[10px] sm:text-xs tracking-widest text-gray-700 font-bold uppercase block">
-              CAMPERS. CARAVANS. ROUTES. CAMPINGS. UITRUSTING.
-            </span>
+            {/* LEFT — tekst, CTA's, zoekbalk & USP */}
+            <div className="lg:col-span-7 space-y-5">
+              <div className="space-y-2 text-center lg:text-left">
+                <span className="text-[10px] sm:text-xs tracking-widest text-gray-700 font-bold uppercase block">
+                  CAMPERS. CARAVANS. ROUTES. CAMPINGS. UITRUSTING.
+                </span>
 
-            {/* Hoofdkop */}
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold leading-tight text-navy">
-              Droom. Plan. Ga. <br />
-              <span className="text-navy">Met de kracht van ReX.</span>
-            </h1>
+                <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold leading-[1.05] text-navy">
+                  Droom. Plan. Ga. <br />
+                  <span className="text-navy">Met de kracht van ReX.</span>
+                </h1>
 
-            {/* Ondertitel */}
-            <p className="text-gray-700 text-xs sm:text-sm md:text-base max-w-xl mx-auto lg:mx-0 leading-snug font-medium">
-              Huur campers en caravans, krijg een persoonlijke reisroute, boek campings en regel je uitrusting. Alles op één plek. Voor een zorgeloze reis.
-            </p>
-            
-            {/* CTA Buttons */}
-            <div className="flex flex-col sm:flex-row gap-2 pt-1 justify-center lg:justify-start">
-              {/* Hoofd-CTA: "Plan jouw reis met ReX" → linkt naar /reisplanner */}
-              <Link 
-                href="/reisplanner"
-                className="bg-gold text-navy font-bold px-4 py-2.5 rounded-full hover:bg-yellow-500 transition shadow-lg flex items-center justify-center space-x-2 text-xs sm:text-sm w-full sm:w-auto"
-              >
-                <span>Plan jouw reis met ReX</span>
-                <span>&rarr;</span>
-              </Link>
-              {/* Secundaire CTA: "▶ Bekijk hoe het werkt" → alert/video */}
-              <button 
-                onClick={() => alert('Bekijk de video of handleiding over hoe RoadXplorer ReX werkt!')}
-                className="border border-navy/30 bg-white/85 backdrop-blur-sm text-navy font-semibold px-4 py-2.5 rounded-full hover:bg-white transition flex items-center justify-center space-x-2 text-xs sm:text-sm w-full sm:w-auto"
-              >
-                <span>▶ Bekijk hoe het werkt</span>
-              </button>
-            </div>
-          </div>
+                <p className="text-gray-700 text-sm md:text-base max-w-xl mx-auto lg:mx-0 leading-snug font-medium">
+                  Huur campers en caravans, krijg een persoonlijke reisroute, boek campings en regel je uitrusting. Alles op één plek. Voor een zorgeloze reis.
+                </p>
 
-          {/* ReX Kaart */}
-          <div className="lg:col-span-6 bg-white/95 backdrop-blur-md text-navy p-4 md:p-5 rounded-3xl border border-gray-100 shadow-2xl space-y-1.5 relative z-10 max-w-sm mx-auto lg:mx-0 lg:-ml-6">
-              <div className="flex items-center space-x-3">
-                <div className="w-16 h-16 rounded-2xl bg-white flex items-center justify-center shadow-md overflow-hidden shrink-0">
-                  <img src="/chat-avatar.jpg" alt="ReX" className="w-full h-full object-contain" />
-                </div>
-                <div>
-                  <h4 className="font-bold text-sm md:text-base text-navy">RoadXplorer ReX</h4>
-                  <p className="text-[11px] text-gray-500">Jouw persoonlijke reisassistent</p>
+                <div className="flex flex-col sm:flex-row gap-2 pt-1 justify-center lg:justify-start">
+                  <Link
+                    href="/reisplanner"
+                    className="bg-gold text-navy font-bold px-5 py-3 rounded-full hover:bg-yellow-500 transition shadow-lg flex items-center justify-center space-x-2 text-sm w-full sm:w-auto"
+                  >
+                    <span>Plan jouw reis met ReX</span>
+                    <span>&rarr;</span>
+                  </Link>
+                  <button
+                    onClick={() => alert('Bekijk de video of handleiding over hoe RoadXplorer ReX werkt!')}
+                    className="border border-navy/30 bg-white/85 backdrop-blur-sm text-navy font-semibold px-5 py-3 rounded-full hover:bg-white transition flex items-center justify-center space-x-2 text-sm w-full sm:w-auto"
+                  >
+                    <span>▶ Bekijk hoe het werkt</span>
+                  </button>
                 </div>
               </div>
 
-              <ul className="text-xs space-y-1.5 text-gray-700 py-1">
-                <li className="flex items-center space-x-2">
-                  <span className="text-teal font-bold">✓</span> <span className="font-medium">Route op maat</span>
-                </li>
-                <li className="flex items-center space-x-2">
-                  <span className="text-teal font-bold">✓</span> <span className="font-medium">Geschikte campings</span>
-                </li>
-                <li className="flex items-center space-x-2">
-                  <span className="text-teal font-bold">✓</span> <span className="font-medium">Bezienswaardigheden & praktische tips</span>
-                </li>
-                <li className="flex items-center space-x-2">
-                  <span className="text-teal font-bold">✓</span> <span className="font-medium">Altijd actuele informatie</span>
-                </li>
-              </ul>
+              {/* Zoekbalk */}
+              <div className="pt-1">
+                <HomeSearch />
+              </div>
 
-              {/* HIER GEWIJZIGD: Ook deze knop leidt nu direct naar de nieuwe reisplanner pagina */}
-              <Link 
-                href="/reisplanner"
-                className="w-full bg-navy hover:bg-navy/90 text-white text-xs font-bold py-2.5 rounded-xl transition shadow-md block text-center"
-              >
-                Maak mijn reisplan &rarr;
-              </Link>
+              {/* USP-balk — 5 iconen met labels */}
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4 text-center items-start pt-1">
+                <div className="flex flex-col items-center space-y-1.5">
+                  <div className="w-10 h-10 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
+                    <Compass className="w-5 h-5 stroke-[2]" />
+                  </div>
+                  <p className="text-xs font-bold text-navy max-w-[130px] leading-snug">Slimme reisplanning</p>
+                </div>
+
+                <div className="flex flex-col items-center space-y-1.5">
+                  <div className="w-10 h-10 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
+                    <Van className="w-5 h-5 stroke-[2]" />
+                  </div>
+                  <p className="text-xs font-bold text-navy max-w-[140px] leading-snug">Unieke campers & caravans van particulieren</p>
+                </div>
+
+                <div className="flex flex-col items-center space-y-1.5">
+                  <div className="w-10 h-10 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
+                    <Tent className="w-5 h-5 stroke-[2]" />
+                  </div>
+                  <p className="text-xs font-bold text-navy max-w-[140px] leading-snug">Geverifieerde campings & accommodaties</p>
+                </div>
+
+                <div className="flex flex-col items-center space-y-1.5">
+                  <div className="w-10 h-10 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
+                    <Backpack className="w-5 h-5 stroke-[2]" />
+                  </div>
+                  <p className="text-xs font-bold text-navy max-w-[140px] leading-snug">Kampeeruitrusting huren of kopen</p>
+                </div>
+
+                <div className="flex flex-col items-center space-y-1.5 col-span-2 md:col-span-1">
+                  <div className="w-10 h-10 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
+                    <ShieldCheck className="w-5 h-5 stroke-[2]" />
+                  </div>
+                  <p className="text-xs font-bold text-navy max-w-[130px] leading-snug">Veilig en vertrouwd</p>
+                </div>
+              </div>
             </div>
 
-        </div>
-      </section>
+            {/* RIGHT — ReX-kaart & inspiratie */}
+            <div className="lg:col-span-5 relative space-y-4 lg:pt-2">
+              {/* Handschrift decor */}
+              <div className="hidden 2xl:block absolute -left-40 top-2 z-20 pointer-events-none rotate-[-6deg]">
+                <span className="font-handwriting text-white text-2xl leading-tight block drop-shadow-xl">
+                  Van idee <br />tot complete <br />
+                  <span className="relative text-[#D6A23A]">roadtrip<span className="absolute -bottom-1 left-0 w-full h-[2px] bg-gold rounded"></span></span>
+                </span>
+              </div>
+              <div className="hidden 2xl:block absolute top-1 right-0 z-20 pointer-events-none rotate-[8deg]">
+                <span className="font-handwriting text-white text-2xl leading-tight block drop-shadow-xl text-right">
+                  More <br />Adventures <br />Less <br />
+                  <span className="relative text-[#D6A23A]">Stress<span className="absolute -bottom-1 left-0 w-full h-[2px] bg-gold rounded"></span></span>
+                </span>
+              </div>
 
-      {/* 2. Interactieve Zoekbalk & Resultaten (HomeSearch component) */}
-      <section className="w-full -mt-37 sm:-mt-38 md:-mt-35 px-4 sm:px-6 relative z-30 pb-4">
-        <HomeSearch />
-      </section>
+              {/* ReX-kaart */}
+              <div className="relative z-10 w-full max-w-sm mx-auto lg:mx-0">
+                <div className="relative overflow-hidden bg-white/95 backdrop-blur-xl text-navy rounded-3xl border border-white/70 ring-1 ring-navy/5 shadow-[0_24px_60px_-20px_rgba(11,39,53,0.45)] p-5 md:p-6 space-y-4">
+                  <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-teal via-gold to-teal" />
+                  <div className="absolute -top-16 -right-16 w-40 h-40 rounded-full bg-gold/10 blur-2xl pointer-events-none" />
 
-      {/* 3. USP-balk — 5 iconen met labels */}
-      <section className="-mt-5 py-6 px-4 sm:px-6 relative z-10">
-        <div className="max-w-4xl grid grid-cols-2 md:grid-cols-5 gap-2 sm:gap-3 text-center items-start">
-          
-          {/* USP 1: Slimme reisplanning (Compass) */}
-          <div className="flex flex-col items-center space-y-1.5">
-            <div className="w-10 h-10 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
-              <Compass className="w-5 h-5 stroke-[2]" />
+                  <div className="relative flex items-center space-x-3">
+                    <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-teal/15 to-gold/15 p-1.5 flex items-center justify-center shadow-md ring-1 ring-navy/5 shrink-0">
+                      <div className="w-full h-full rounded-xl bg-white flex items-center justify-center overflow-hidden">
+                        <img src="/chat-avatar.jpg" alt="ReX" className="w-full h-full object-contain" />
+                      </div>
+                    </div>
+                    <div>
+                      <h4 className="font-extrabold text-base text-navy tracking-tight">RoadXplorer ReX</h4>
+                      <p className="text-[11px] text-gray-500 font-medium">Jouw persoonlijke reisassistent</p>
+                    </div>
+                  </div>
+
+                  <ul className="relative text-xs space-y-2.5 text-gray-700">
+                    {REX_PUNTEN.map((punt) => (
+                      <li key={punt} className="flex items-center space-x-2.5">
+                        <span className="w-4 h-4 rounded-full bg-teal/15 text-teal flex items-center justify-center text-[10px] font-bold shrink-0">✓</span>
+                        <span className="font-medium">{punt}</span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <Link
+                    href="/reisplanner"
+                    className="relative w-full bg-navy hover:bg-navy/90 text-white text-xs font-bold py-3 rounded-2xl transition shadow-lg shadow-navy/20 flex items-center justify-center gap-2"
+                  >
+                    Maak mijn reisplan
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              </div>
+
+              {/* Inspiratie mini-cards */}
+              <div className="hidden sm:block w-full max-w-sm mx-auto lg:mx-0 space-y-2.5">
+                {INSPIRATIE.map((plek) => (
+                  <div key={plek.titel} className="flex items-center gap-3 bg-white/90 backdrop-blur-md rounded-2xl border border-white/70 shadow-lg p-2 pr-3">
+                    <div className="relative w-14 h-12 rounded-xl overflow-hidden shrink-0">
+                      <div className="absolute inset-0 bg-cover" style={{ backgroundImage: `url('/homepage background.webp')`, backgroundPosition: plek.pos }} />
+                      <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-teal text-white flex items-center justify-center shadow ring-2 ring-white">
+                        <MapPin className="w-2.5 h-2.5" />
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold text-navy leading-tight">{plek.titel}</p>
+                      <div className="flex text-gold">
+                        {[0, 1, 2, 3, 4].map((i) => (
+                          <Star key={i} className="w-3 h-3 fill-gold" />
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
-            <p className="text-xs font-bold text-navy max-w-[130px] leading-snug">Slimme reisplanning</p>
+
           </div>
-
-          {/* USP 2: Unieke campers & caravans (Van) */}
-          <div className="flex flex-col items-center space-y-1.5">
-            <div className="w-10 h-10 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
-              <Van className="w-5 h-5 stroke-[2]" />
-            </div>
-            <p className="text-xs font-bold text-navy max-w-[140px] leading-snug">Unieke campers & caravans van particulieren</p>
-          </div>
-
-          {/* USP 3: Geverifieerde campings (Tent) */}
-          <div className="flex flex-col items-center space-y-1.5">
-            <div className="w-10 h-10 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
-              <Tent className="w-5 h-5 stroke-[2]" />
-            </div>
-            <p className="text-xs font-bold text-navy max-w-[140px] leading-snug">Geverifieerde campings & accommodaties</p>
-          </div>
-
-          {/* USP 4: Kampeeruitrusting (Backpack) */}
-          <div className="flex flex-col items-center space-y-1.5">
-            <div className="w-10 h-10 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
-              <Backpack className="w-5 h-5 stroke-[2]" />
-            </div>
-            <p className="text-xs font-bold text-navy max-w-[140px] leading-snug">Kampeeruitrusting huren of kopen</p>
-          </div>
-
-          {/* USP 5: Veilig en vertrouwd (ShieldCheck) */}
-          <div className="flex flex-col items-center space-y-1.5 col-span-2 md:col-span-1">
-            <div className="w-10 h-10 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
-              <ShieldCheck className="w-5 h-5 stroke-[2]" />
-            </div>
-            <p className="text-xs font-bold text-navy max-w-[130px] leading-snug">Veilig en vertrouwd</p>
-          </div>
-
-        </div>
-      </section>
+        </section>
       </div>
 
       {/* 4. Hoe het werkt & Populaire reizen */}
@@ -191,63 +278,90 @@ export default function Home() {
           {/* Hoe het werkt */}
           <div className="lg:col-span-6 space-y-6">
             <div>
+              <span className="inline-block text-[10px] font-black uppercase tracking-widest text-teal bg-teal/10 px-3 py-1 rounded-full mb-3">In 4 stappen</span>
               <h2 className="text-2xl font-bold text-navy">Hoe het werkt</h2>
               <p className="text-gray-500 text-xs mt-1">Van droom tot roadtrip in 4 eenvoudige stappen.</p>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 pt-2">
               {[
                 { num: '01', title: 'Vertel ons je wensen', desc: 'Bestemming, reisduur, reizigers en voorkeuren.' },
                 { num: '02', title: 'Ontvang een ReX-reisplan', desc: 'Persoonlijke route, campings en highlights.' },
                 { num: '03', title: 'Kies en boek', desc: 'Voertuig, campings en uitrusting in één keer.' },
                 { num: '04', title: 'Ga op reis', desc: 'Zorgeloos genieten van jouw avontuur.' }
-              ].map((step, idx) => (
-                <div key={idx} className="p-4 rounded-xl bg-sand/50 space-y-1.5">
-                  <span className="w-8 h-8 rounded-full bg-teal text-white font-bold flex items-center justify-center text-xs">
-                    {step.num}
-                  </span>
-                  <h3 className="font-bold text-sm text-navy">{step.title}</h3>
-                  <p className="text-xs text-gray-500 leading-relaxed">{step.desc}</p>
-                </div>
-              ))}
+              ].map((step, idx) => {
+                const Icon = STAP_ICONEN[idx] || Compass;
+                return (
+                  <div key={step.num} className="relative h-full">
+                    <div className="h-full bg-white rounded-2xl border border-gray-100 shadow-sm p-5 transition-all duration-300 hover:shadow-lg hover:-translate-y-1 hover:border-gold/40">
+                      <div className="flex items-center gap-2.5 mb-4">
+                        <span className="w-9 h-9 rounded-xl bg-navy text-white text-xs font-black flex items-center justify-center shadow-sm">{step.num}</span>
+                        <span className="w-9 h-9 rounded-xl bg-gold/15 text-gold flex items-center justify-center">
+                          <Icon className="w-4 h-4 stroke-[2]" />
+                        </span>
+                      </div>
+                      <h3 className="font-bold text-sm text-navy mb-1.5">{step.title}</h3>
+                      <p className="text-xs text-gray-500 leading-relaxed">{step.desc}</p>
+                    </div>
+                    {idx < 3 && (
+                      <span className="hidden xl:flex absolute top-1/2 -right-2.5 -translate-y-1/2 w-5 h-5 items-center justify-center rounded-full bg-white border border-gray-100 shadow-sm text-gray-300 z-10">
+                        <ArrowRight className="w-3 h-3" />
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
 
           {/* Populaire reizen */}
           <div className="lg:col-span-6 space-y-6">
-            <div className="flex justify-between items-end">
+            <div className="flex justify-between items-end gap-4">
               <div>
+                <span className="inline-block text-[10px] font-black uppercase tracking-widest text-gold bg-gold/10 px-3 py-1 rounded-full mb-3">Meest opgeslagen</span>
                 <h2 className="text-2xl font-bold text-navy">Populaire reizen</h2>
-                <p className="text-gray-500 text-xs mt-1">Laat je inspireren door kant-en-klare reisvoorstellen.</p>
+                <p className="text-gray-500 text-xs mt-1">De bestemmingen die onze reizigers het vaakst opslaan.</p>
               </div>
-              <a href="#alle-reizen" onClick={(e) => { e.preventDefault(); alert('Alle reizen overzicht wordt geladen...'); }} className="text-xs font-bold text-teal hover:underline">Alle reizen bekijken &rarr;</a>
+              <Link href="/reisplanner" className="hidden sm:inline-flex items-center gap-1 text-xs font-bold text-teal hover:underline whitespace-nowrap">
+                Alle reizen bekijken <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-              {[
-                { title: 'Noorwegen Klassieker', days: '14 dagen', stops: '8 stops', tags: ['Natuur', 'Bergen'] },
-                { title: 'Zuid-Frankrijk Ontdekken', days: '10 dagen', stops: '6 stops', tags: ['Zon', 'Culinair'] },
-                { title: 'Italië van Noord naar Zuid', days: '21 dagen', stops: '12 stops', tags: ['Steden', 'Kust'] },
-              ].map((trip, idx) => (
-                <div 
-                  key={idx} 
-                  onClick={() => alert(`Details openen voor reis: ${trip.title}`)}
-                  className="bg-sand rounded-2xl p-4 border border-gray-100 flex flex-col justify-between hover:shadow-md transition cursor-pointer"
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+              {populaireReizen.map((trip, idx) => (
+                <Link
+                  key={trip.land}
+                  href="/reisplanner"
+                  className="group bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex flex-col transition-all duration-300 hover:shadow-xl hover:-translate-y-1 hover:border-gold/40"
                 >
-                  <div>
-                    <div className="h-24 bg-teal/10 rounded-xl mb-3 flex items-center justify-center text-2xl">
-                      🗺️
+                  <div className={`relative h-32 bg-gradient-to-br ${REIS_GRADIENTS[idx % REIS_GRADIENTS.length]} flex items-center justify-center overflow-hidden`}>
+                    <Mountain className="w-10 h-10 text-white/60 transition-transform duration-500 group-hover:scale-110" />
+                    <span className="absolute top-2.5 left-2.5 text-[9px] font-bold bg-white/90 text-navy px-2 py-0.5 rounded-full backdrop-blur-sm shadow-sm">
+                      {trip.aantal > 0 ? `${trip.aantal}× opgeslagen` : 'Populair'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleBewaard(trip.land); }}
+                      aria-label="Bewaar deze reis"
+                      className={`absolute top-2.5 right-2.5 w-8 h-8 rounded-full backdrop-blur-sm flex items-center justify-center shadow-sm transition ${bewaardeLanden.has(trip.land) ? 'bg-gold text-navy' : 'bg-white/90 text-navy hover:bg-white'}`}
+                    >
+                      <Heart className={`w-4 h-4 ${bewaardeLanden.has(trip.land) ? 'fill-current' : ''}`} />
+                    </button>
+                  </div>
+                  <div className="flex flex-col flex-1 p-4">
+                    <h3 className="font-bold text-sm text-navy mb-1">{trip.land}</h3>
+                    <p className="text-[11px] text-gray-500 mb-3 flex items-center gap-3">
+                      <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> {trip.dagen} dagen</span>
+                      <span className="flex items-center gap-1"><MapPin className="w-3 h-3" /> {trip.stops} stops</span>
+                    </p>
+                    <div className="flex flex-wrap gap-1 mt-auto">
+                      {(trip.tags.length > 0 ? trip.tags : ['Camperreis']).map((tag, i) => (
+                        <span key={i} className="text-[9px] font-semibold bg-sand text-navy px-2 py-0.5 rounded-full border border-gray-200">
+                          {tag}
+                        </span>
+                      ))}
                     </div>
-                    <h3 className="font-bold text-sm text-navy mb-1">{trip.title}</h3>
-                    <p className="text-[11px] text-gray-500">⏱️ {trip.days} | 📍 {trip.stops}</p>
                   </div>
-                  <div className="flex flex-wrap gap-1 mt-3">
-                    {trip.tags.map((t, i) => (
-                      <span key={i} className="text-[9px] bg-white text-navy font-semibold px-2 py-0.5 rounded border border-gray-200">
-                        {t}
-                      </span>
-                    ))}
-                  </div>
-                </div>
+                </Link>
               ))}
             </div>
           </div>

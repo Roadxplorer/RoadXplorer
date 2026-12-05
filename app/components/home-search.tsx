@@ -136,8 +136,8 @@ export function HomeSearch() {
   };
 
   return (
-    <div className="lg:max-w-4xl lg:mr-auto">
-      <div className="flex space-x-1 pl-2 overflow-x-auto pb-1">
+    <div className="w-full lg:max-w-4xl lg:mr-auto">
+      <div className="flex space-x-1 overflow-x-auto">
         {[
           { id: 'campers', label: 'Campers', icon: Van },
           { id: 'caravans', label: 'Caravans', icon: Car },
