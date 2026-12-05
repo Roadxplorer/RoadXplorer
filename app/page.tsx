@@ -36,7 +36,7 @@ export default function Home() {
       {/* Background wrapper: one continuous image across hero + search + USP cards */}
       <div className="relative">
         {/* one continuous background image */}
-        <div className="absolute top-0 left-0 right-0 h-[70vh] bg-cover bg-[center_85%] bg-no-repeat" style={{ backgroundImage: `url('/homepage background.webp')` }} />
+        <div className="absolute top-0 left-0 right-0 h-[70vh] bg-cover bg-[center_95%] bg-no-repeat" style={{ backgroundImage: `url('/homepage background.webp')` }} />
         <div className="absolute top-0 left-0 right-0 h-[70vh] bg-gradient-to-r from-white/80 via-white/55 lg:via-white/40 to-transparent" />
         {/* Misty bottom-left fade */}
         <div className="absolute left-0 bottom-0 w-1/2 h-40 bg-gradient-to-t from-white/70 to-transparent pointer-events-none" />
