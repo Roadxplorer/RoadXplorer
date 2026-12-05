@@ -40,7 +40,10 @@ export default function Home() {
           style={{ backgroundImage: `url('/homepage background.webp')` }}
         />
         
-        <div className="absolute inset-0 bg-gradient-to-r from-white/95 via-white/70 lg:via-white/50 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-white/80 via-white/55 lg:via-white/40 to-transparent" />
+
+        {/* Misty bottom-left fade */}
+        <div className="absolute left-0 bottom-0 w-1/2 h-32 bg-gradient-to-t from-white/60 to-transparent pointer-events-none" />
 
         <div className="absolute top-8 right-[37%] hidden xl:block z-10 pointer-events-none rotate-[-6deg]">
           <span className="font-handwriting text-white text-3xl leading-tight block drop-shadow-xl">
