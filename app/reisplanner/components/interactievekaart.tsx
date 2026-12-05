@@ -279,6 +279,7 @@ export default function InteractieveKaart({
   const [showCamperplaats, setShowCamperplaats] = useState(true);
   const [showLegenda, setShowLegenda] = useState(true);
   const [voorzieningenBusy, setVoorzieningenBusy] = useState(false);
+  const [scrollZoom, setScrollZoom] = useState(false);
 
   const voorzieningen = useMemo<Reisvoorziening[]>(
     () => parseReisvoorzieningen(reisvoorzieningen),
@@ -371,7 +372,8 @@ export default function InteractieveKaart({
       { key: 'start', kind: 'start', label: vertrek || 'Start', query: vertrek, coords: null },
     ];
     dagLijst.forEach((dag, idx) => {
-      const camping = dag?.acsiCamping || dag?.camping || dag?.overnachting || dag?.accommodatie;
+      const isLaatsteDag = idx === dagLijst.length - 1;
+      const camping = isLaatsteDag ? null : (dag?.acsiCamping || dag?.camping || dag?.overnachting || dag?.accommodatie);
       const campingNaam =
         (camping && typeof camping === 'object'
           ? camping.naam || camping.name || camping.titel || camping.title
@@ -539,7 +541,13 @@ export default function InteractieveKaart({
     const L = (window as any).L;
     if (!L || mapInstanceRef.current) return;
 
-    const map = L.map(mapRef.current, { zoomControl: false, attributionControl: false }).setView(destFallback, 6);
+    const map = L.map(mapRef.current, {
+      zoomControl: false,
+      attributionControl: false,
+      scrollWheelZoom: false,
+      zoomAnimation: true,
+      inertia: true,
+    }).setView(destFallback, 6);
     mapInstanceRef.current = map;
     layerGroupRef.current = L.layerGroup().addTo(map);
     setMapReady(true);
@@ -581,6 +589,17 @@ export default function InteractieveKaart({
     tileLayerRef.current = L.tileLayer(tileUrl, { maxZoom: 19 }).addTo(map);
     tileLayerRef.current.bringToBack();
   }, [mapReady, kaartStijl]);
+
+  /* ---------- Scroll-zoom aan/uit (standaard uit zodat de pagina scrolt) ---------- */
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    if (scrollZoom) {
+      map.scrollWheelZoom?.enable?.();
+    } else {
+      map.scrollWheelZoom?.disable?.();
+    }
+  }, [scrollZoom, mapReady]);
 
   /* ---------- Route, campings en highlights tekenen ---------- */
   useEffect(() => {
@@ -689,7 +708,7 @@ export default function InteractieveKaart({
         icon = dayMarker(s.dayIdx ?? 0);
         popup = `<b style="color:#0B2735">${esc(dayLabels[s.dayIdx ?? 0])}</b><br><span style="color:#4B5563;font-size:11px;">${esc(s.label)}</span>`;
       }
-      const m = L.marker(s.pos, { icon }).addTo(group).bindPopup(popup);
+      const m = L.marker(s.pos, { icon }).addTo(group).bindPopup(popup).bindTooltip(esc(s.label), { direction: 'top', offset: [0, -12] });
       markerRefs.current[s.key] = m;
     });
 
@@ -756,7 +775,7 @@ export default function InteractieveKaart({
         window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.naam + ' ' + bestemming)}`, '_blank');
       });
 
-      const m = L.marker(h.pos, { icon }).addTo(group).bindPopup(el);
+      const m = L.marker(h.pos, { icon }).addTo(group).bindPopup(el).bindTooltip(esc(h.naam), { direction: 'top', offset: [0, -12] });
       markerRefs.current[`hl-${h.key}`] = m;
     });
 
@@ -795,15 +814,21 @@ export default function InteractieveKaart({
       const dag = typeof v.aanbevolenDag === 'number' && dayLabels[v.aanbevolenDag - 1]
         ? `<div style="color:#4B5563;font-size:11px;margin-top:3px;">${esc(dayLabels[v.aanbevolenDag - 1])}</div>`
         : '';
-      const popup = `<div style="font-family:inherit;font-size:12px;min-width:180px;">
+      const boekLink = v.type === 'ferry'
+        ? `<a href="https://www.google.com/search?q=${encodeURIComponent('veerboot boeken ' + v.naam + ' ' + (v.plaats || ''))}" target="_blank" rel="noreferrer" style="display:inline-block;margin-top:6px;margin-right:12px;background:#0891B2;color:#fff;font-weight:800;font-size:11px;padding:5px 9px;border-radius:8px;">Boek online ↗</a>`
+        : '';
+      const popup = `<div style="font-family:inherit;font-size:12px;min-width:200px;">
           <b style="color:#0B2735">${esc(v.naam)}</b>
-          <div style="color:${kleur};font-weight:800;font-size:10px;text-transform:uppercase;letter-spacing:0.04em;margin-top:1px;">${label}</div>
+          <div style="color:${kleur};font-weight:800;font-size:10px;text-transform:uppercase;letter-spacing:0.04em;margin-top:1px;">${label}${v.gratis ? ' · Gratis' : ''}</div>
           ${v.plaats ? `<div style="color:#4B5563;font-size:11px;margin-top:2px;">${esc(v.plaats)}</div>` : ''}
           ${v.beschrijving ? `<div style="color:#4B5563;font-size:11px;line-height:1.35;margin-top:4px;">${esc(v.beschrijving)}</div>` : ''}
           ${dag}
-          <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.naam + ' ' + (v.plaats || ''))}" target="_blank" rel="noreferrer" style="display:inline-block;margin-top:6px;color:#0B7A7B;font-weight:700;font-size:11px;">Open in Maps ↗</a>
+          <div style="margin-top:6px;display:flex;align-items:center;flex-wrap:wrap;gap:8px;">
+            ${boekLink}
+            <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.naam + ' ' + (v.plaats || ''))}" target="_blank" rel="noreferrer" style="color:#0B7A7B;font-weight:700;font-size:11px;">Open in Maps ↗</a>
+          </div>
         </div>`;
-      const m = L.marker([v.lat, v.lng], { icon }).addTo(group).bindPopup(popup);
+      const m = L.marker([v.lat, v.lng], { icon }).addTo(group).bindPopup(popup).bindTooltip(esc(v.naam), { direction: 'top', offset: [0, -12] });
       markerRefs.current[`rv-${v.id}`] = m;
     });
 
@@ -820,8 +845,14 @@ export default function InteractieveKaart({
     const map = mapInstanceRef.current;
     if (!map || !pos) return;
     map.flyTo(pos, Math.max(map.getZoom(), 10), { duration: 0.8 });
+    Object.values(markerRefs.current).forEach((mk: any) => {
+      mk?.getElement?.()?.classList?.remove('marker-pulse');
+    });
     const m = markerRefs.current[markerKey];
-    if (m) setTimeout(() => m.openPopup(), 850);
+    if (m) {
+      (m as any).getElement?.()?.classList?.add('marker-pulse');
+      setTimeout(() => m.openPopup(), 850);
+    }
   };
 
   const openGoogleMapsDirections = () => {
@@ -884,9 +915,6 @@ export default function InteractieveKaart({
                   <div className="flex items-center gap-2 px-1 py-1">
                     <span className="w-2.5 h-2.5 rounded-full bg-[#0B7A7B]" /> Reis &amp; route
                   </div>
-                  <div className="flex items-center gap-2 px-1 py-1 text-emerald-700">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Camping
-                  </div>
                 </div>
 
                 <div className="border-t border-gray-100 mt-1.5 pt-1.5 space-y-0.5">
@@ -934,6 +962,17 @@ export default function InteractieveKaart({
                     </span>
                     <span className="text-gray-400 font-medium">{voorzieningen.filter((v) => v.type === 'camperplaats').length}</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setScrollZoom((v) => !v)}
+                    className={`w-full flex items-center justify-between gap-2 px-1 py-1 rounded-md transition ${scrollZoom ? 'text-[#0B7A7B] hover:bg-teal-50/70' : 'text-gray-400 hover:bg-gray-50'}`}
+                    title={scrollZoom ? 'Scroll-zoom uitschakelen' : 'Scroll-zoom inschakelen'}
+                  >
+                    <span className="flex items-center gap-2">
+                      <span className={`w-2.5 h-2.5 rounded-full ${scrollZoom ? 'bg-[#0B7A7B]' : 'bg-gray-300'}`} /> Scroll om te zoomen
+                    </span>
+                    <span className="text-[10px] font-bold">{scrollZoom ? 'Aan' : 'Uit'}</span>
+                  </button>
 
                   <button
                     type="button"
@@ -946,23 +985,25 @@ export default function InteractieveKaart({
                   </button>
                 </div>
 
-                {/* Campings: gepland + suggesties */}
+                {/* Campings: gepland (groen) + suggesties (teal) — gespiegeld aan de kaart */}
                 <div className="border-t border-gray-100 mt-1.5 pt-1.5">
                   <div className="flex items-center justify-between px-1 pb-1">
                     <span className="text-[10px] font-black uppercase tracking-wider text-[#0B2735]">Campings</span>
-                    <span className="text-[10px] text-gray-400 font-bold">{campingStops.length + onGeplandeCampings.length}</span>
+                    <span className="text-[10px] text-gray-400 font-bold">
+                      {campingStops.filter((c) => c.pos).length + onGeplandeCampings.filter((v) => v.lat).length}
+                    </span>
                   </div>
-                  <div className="max-h-[160px] overflow-y-auto space-y-0.5 pr-0.5">
-                    {campingStops.length === 0 && onGeplandeCampings.length === 0 && (
+                  <div className="max-h-[220px] overflow-y-auto space-y-0.5 pr-0.5">
+                    {campingStops.filter((c) => c.pos).length === 0 && onGeplandeCampings.length === 0 && (
                       <p className="text-[10px] text-gray-400 px-1">Geen campings gevonden.</p>
                     )}
-                    {campingStops.map((c) => (
+                    {campingStops.filter((c) => c.pos).map((c) => (
                       <button
                         key={c.key}
                         type="button"
-                        disabled={!c.pos}
                         onClick={() => focusMarker(c.key, c.pos)}
-                        className="w-full flex items-center gap-2 px-1 py-1 rounded-md hover:bg-gray-50 text-left disabled:opacity-50 transition"
+                        className="w-full flex items-center gap-2 px-1 py-1 rounded-md hover:bg-gray-50 text-left transition"
+                        title="Gepland — klik om te tonen"
                       >
                         <span className="w-4 h-4 shrink-0 rounded-full bg-emerald-500 text-white flex items-center justify-center">
                           <Tent className="w-2.5 h-2.5" />
@@ -970,19 +1011,21 @@ export default function InteractieveKaart({
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[10px] font-bold text-[#0B2735]">{c.label}</span>
                           <span className="block text-[9px] font-bold text-emerald-700">
-                            {dayLabels[c.dayIdx ?? 0] || `Dag ${(c.dayIdx ?? 0) + 1}`}
+                            Gepland · {dayLabels[c.dayIdx ?? 0] || `Dag ${(c.dayIdx ?? 0) + 1}`}
                           </span>
                         </span>
                       </button>
                     ))}
                     {onGeplandeCampings.map((v) => (
                       <div key={v.id} className="w-full flex items-center gap-2 px-1 py-1">
-                        <span className="w-4 h-4 shrink-0 rounded-full bg-gray-300 text-white flex items-center justify-center">
+                        <span className="w-4 h-4 shrink-0 rounded-full bg-[#0E7490] text-white flex items-center justify-center">
                           <Tent className="w-2.5 h-2.5" />
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[10px] font-bold text-[#0B2735]">{v.naam}</span>
-                          <span className="block text-[9px] font-bold text-amber-700">Nog niet gepland</span>
+                          <span className="block text-[9px] font-bold text-cyan-700">
+                            Suggestie{v.plaats ? ` · ${v.plaats}` : ''}
+                          </span>
                         </span>
                       </div>
                     ))}

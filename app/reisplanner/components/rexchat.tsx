@@ -9,21 +9,37 @@ interface RexChatProps {
   variant?: 'inline' | 'floating';
   open?: boolean;
   onClose?: () => void;
+  suggesties?: string[];
 }
 
 type Bericht = { rol: 'user' | 'rex'; tekst: string };
 
+// Rendert **vet** als <strong> en behoudt regelafbrekingen.
+function renderRexTekst(tekst: string) {
+  const delen = tekst.split(/\*\*(.+?)\*\*/g);
+  return delen.map((deel, i) =>
+    i % 2 === 1 ? (
+      <strong key={i} className="font-extrabold text-[#0B2735]">
+        {deel}
+      </strong>
+    ) : (
+      <React.Fragment key={i}>{deel}</React.Fragment>
+    )
+  );
+}
+
 const SUGGESTIES = [
-  'Extra nacht toevoegen',
-  'Rustigere dag met kinderen',
-  'Wandeltip voor dag 3',
+  'Verfijn mijn route',
+  'Maak de reis rustiger',
+  'Tips voor onderweg',
+  'Mooiste stops per dag',
 ];
 
 function begroeting(profiel: any): string {
   return `Hoi ${profiel?.username || 'Reiziger'}!\n\nJullie reis ziet er geweldig uit! Wil je nog iets aanpassen of heb je tips nodig voor leuke stops met de kinderen?`;
 }
 
-export default function RexChat({ profiel, onApply, variant = 'inline', open = true, onClose }: RexChatProps) {
+export default function RexChat({ profiel, onApply, variant = 'inline', open = true, onClose, suggesties }: RexChatProps) {
   const [berichten, setBerichten] = useState<Bericht[]>([]);
   const [invoer, setInvoer] = useState('');
   const [bezig, setBezig] = useState(false);
@@ -83,13 +99,13 @@ export default function RexChat({ profiel, onApply, variant = 'inline', open = t
       {berichten.map((m, i) => (
         <div key={i} className={`flex ${m.rol === 'user' ? 'justify-end' : 'justify-start'}`}>
           <div
-            className={`max-w-[88%] px-3.5 py-2.5 rounded-2xl text-[11px] leading-relaxed whitespace-pre-wrap ${
+            className={`max-w-[88%] px-3.5 py-2.5 rounded-2xl text-[10px] leading-relaxed whitespace-pre-wrap ${
               m.rol === 'user'
                 ? 'bg-[#0B7A7B] text-white rounded-br-md'
                 : 'bg-white border border-gray-200 text-[#0B2735] rounded-bl-md shadow-2xs'
             }`}
           >
-            {m.tekst}
+            {m.rol === 'rex' ? renderRexTekst(m.tekst) : m.tekst}
           </div>
         </div>
       ))}
@@ -104,15 +120,16 @@ export default function RexChat({ profiel, onApply, variant = 'inline', open = t
   );
 
   const suggestiesBlok = (
-    <div className="px-3 pt-2 pb-1 flex gap-2 overflow-x-auto bg-white shrink-0">
-      {SUGGESTIES.map((s) => (
+    <div className="px-3 pt-2 pb-1 flex flex-wrap gap-1.5 bg-white shrink-0">
+      {(suggesties && suggesties.length ? suggesties : SUGGESTIES).map((s) => (
         <button
           key={s}
           type="button"
           onClick={() => verstuur(s)}
           disabled={bezig}
-          className="shrink-0 text-[11px] font-bold text-[#0B7A7B] bg-teal-50 border border-teal-200 rounded-full px-3 py-1.5 hover:bg-teal-100 disabled:opacity-50 transition cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-[10px] font-bold text-[#0B7A7B] bg-gradient-to-br from-teal-50 to-white border border-teal-200 rounded-full px-2.5 py-1 hover:border-[#0B7A7B] hover:shadow-sm disabled:opacity-50 transition cursor-pointer"
         >
+          <Sparkles className="w-3 h-3 opacity-70" />
           {s}
         </button>
       ))}
@@ -131,7 +148,7 @@ export default function RexChat({ profiel, onApply, variant = 'inline', open = t
         value={invoer}
         onChange={(e) => setInvoer(e.target.value)}
         placeholder="Typ je bericht…"
-        className="flex-1 bg-gray-100 border border-transparent focus:border-[#0B7A7B] focus:bg-white rounded-lg px-3 py-1.5 text-[11px] outline-none transition"
+        className="flex-1 bg-gray-100 border border-transparent focus:border-[#0B7A7B] focus:bg-white rounded-lg px-3 py-1.5 text-[10px] outline-none transition"
       />
       <button
         type="submit"
@@ -148,9 +165,11 @@ export default function RexChat({ profiel, onApply, variant = 'inline', open = t
   if (variant === 'inline') {
     return (
       <div className="rounded-2xl border border-gray-200 overflow-hidden flex flex-col">
-        <div className={`h-0.5 w-full bg-teal-100 overflow-hidden ${bezig ? '' : 'opacity-0'}`} aria-hidden="true">
-          <div className="h-full w-1/3 bg-[#0B7A7B] animate-[progress_1.2s_ease-in-out_infinite]" />
-        </div>
+        {bezig && (
+          <div className="h-0.5 w-full bg-teal-100 overflow-hidden" aria-hidden="true">
+            <div className="h-full w-1/3 bg-[#0B7A7B] animate-[progress_1.2s_ease-in-out_infinite]" />
+          </div>
+        )}
         <div className="max-h-[240px] min-h-[150px] flex flex-col">{berichtenBlok}</div>
         {suggestiesBlok}
         {invoerBlok}

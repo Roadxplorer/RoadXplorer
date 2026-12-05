@@ -5,8 +5,9 @@ import Link from 'next/link';
 import ReisDashboard from '@/app/reisplanner/components/reisdashboard';
 import DagDetailModal from '@/app/reisplanner/components/dagdetailmodal';
 import type { Reisvoorziening } from '@/app/reisplanner/reisvoorzieningen';
+import { fetchPlaceImage } from '@/app/reisplanner/components/destination-images';
 import { supabase } from '@/lib/supabase';
-import { Compass, MapPin, Plus, ArrowRight, Clock, Trash2 } from 'lucide-react';
+import { Compass, MapPin, Plus, ArrowRight, Clock, Trash2, Calendar } from 'lucide-react';
 
 // Fallback profiel als er nog geen reis is
 const DEFAULT_PROFIEL: any = {
@@ -33,6 +34,8 @@ export default function MijnReisPage() {
   const [actieveDagDetail, setActieveDagDetail] = useState<any | null>(null);
   // Verhoogt de key van het dashboard zodat het opnieuw mount na generatie.
   const [dashboardKey, setDashboardKey] = useState(0);
+  // Achtergrondfoto per reiskaart (bestemming).
+  const [tripFotos, setTripFotos] = useState<Record<string, string>>({});
 
   const handleUpgradePremium = async () => {
     try {
@@ -61,10 +64,13 @@ export default function MijnReisPage() {
   };
 
   useEffect(() => {
+    let active = true;
+
     async function loadTrips() {
       try {
         setLaden(true);
         const { data: { session } } = await supabase.auth.getSession();
+        if (!active) return;
         setIsPremium(Boolean(session?.user?.user_metadata?.is_premium === true));
 
         if (!session?.user?.id) {
@@ -79,25 +85,64 @@ export default function MijnReisPage() {
           .eq('user_id', session.user.id)
           .order('updated_at', { ascending: false });
 
+        if (!active) return;
+
         const missingTable = !!error && ((error.message || '').includes('Could not find the table') || ((error.message || '').includes('relation') && (error.message || '').includes('does not exist')) || error.code === '42P01');
         if (error && !missingTable) {
           console.warn('Supabase trips ophalen mislukt:', error.message);
           setFout('Kon opgeslagen reizen niet laden.');
         }
 
-        if (data && data.length > 0) {
-          setTrips(data);
-        }
+        setTrips(Array.isArray(data) ? data : []);
         setLaden(false);
       } catch (err) {
         console.error('Fout bij ophalen trips:', err);
+        if (!active) return;
         setFout('Er is een fout opgetreden bij het laden van je reizen.');
         setLaden(false);
       }
     }
 
     loadTrips();
+
+    // Herlaad zodra de sessie beschikbaar komt (voorkomt 'geen reizen' bij een auth-race).
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+      if (
+        (event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') &&
+        session?.user?.id
+      ) {
+        loadTrips();
+      }
+    });
+
+    return () => {
+      active = false;
+      sub?.subscription?.unsubscribe?.();
+    };
   }, []);
+
+  // Haal per reis een bestemmingsfoto op als achtergrond (gecached).
+  useEffect(() => {
+    if (trips.length === 0) return;
+    let active = true;
+    const updates: Record<string, string> = {};
+    Promise.all(
+      trips.map(async (t: any) => {
+        const naam = String((t?.plan_data?.bestemming || '')).split(/[(,/·–]|→/)[0].trim();
+        if (naam.length < 2) return;
+        const src = await fetchPlaceImage(naam);
+        if (src) updates[t.id] = src;
+      })
+    ).then(() => {
+      if (active && Object.keys(updates).length > 0) {
+        setTripFotos((prev) => ({ ...updates, ...prev }));
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [trips]);
 
   const selectTrip = (trip: any) => {
     setSelectedTrip(trip);
@@ -330,7 +375,7 @@ export default function MijnReisPage() {
           )}
         </div>
 
-        <div className="space-y-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {trips.map((trip: any) => {
             const pd = trip.plan_data || {};
             const dagen = pd.dagPlanningsLijst || [];
@@ -344,110 +389,51 @@ export default function MijnReisPage() {
               <div
                 key={trip.id}
                 onClick={() => selectTrip(trip)}
-                className={`cursor-pointer relative overflow-hidden bg-gradient-to-br from-[#0B2735] to-[#054849] rounded-2xl p-5 border border-[#0B7A7B]/30 shadow-lg shadow-[#0B2735]/30 transition-all duration-300 hover:shadow-xl hover:shadow-[#D6A23A]/20 hover:border-[#D6A23A]/50 hover:-translate-y-1 ${selectedTrip?.id === trip.id ? 'ring-2 ring-[#D6A23A] ring-offset-1' : ''}`}
+                className={`group relative overflow-hidden rounded-2xl border border-white/10 shadow-lg shadow-[#0B2735]/20 transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl hover:border-[#D6A23A]/50 flex flex-col justify-end min-h-[240px] cursor-pointer ${selectedTrip?.id === trip.id ? 'ring-2 ring-[#D6A23A] ring-offset-1' : ''}`}
               >
+                {/* Achtergrondfoto van de bestemming */}
+                <div
+                  className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-105"
+                  style={{ backgroundImage: `url('${tripFotos[trip.id] || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=900&q=80'}')` }}
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0B2735] via-[#0B2735]/70 to-[#0B2735]/10" />
                 <div className="absolute top-0 left-0 w-full h-0.5 bg-gradient-to-r from-[#D6A23A] via-[#0B7A7B] to-[#D6A23A]" />
-                
-                <div className="relative z-10 flex items-start justify-between mb-4">
-                  <div className="flex items-center gap-2">
-                    <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#D6A23A] to-[#0B7A7B] flex items-center justify-center shadow-md shadow-[#D6A23A]/30">
-                      <MapPin className="w-5 h-5 text-[#0B2735]" />
-                    </div>
-                    <div>
-                      <h2 className="text-xl font-extrabold text-white leading-tight tracking-tight">Mijn reis naar {bestemming}</h2>
-                      <p className="text-[#D6A23A] font-bold text-xs uppercase tracking-wider">{vertrekLocatie} → {bestemming}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 text-right">
-                    <div className="flex flex-col items-end">
-                      <div className="text-[9px] font-bold text-[#0B7A7B]/40 uppercase">Bijgewerkt</div>
-                      <div className="text-base font-black text-white">{updated}</div>
-                    </div>
-                    <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center backdrop-blur-sm border border-white/10">
-                      <Clock className="w-4 h-4 text-white" />
-                    </div>
-                  </div>
-                </div>
 
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
-                  <div className="bg-white/5 rounded-xl p-3 backdrop-blur-md border border-white/10 hover:border-[#D6A23A]/30 transition-all">
-                    <div className="flex items-center gap-1.5 mb-1.5">
-                      <div className="w-4 h-4 rounded-full bg-[#D6A23A]/20 flex items-center justify-center">
-                        <span className="text-[9px] text-[#D6A23A] font-bold">📅</span>
-                      </div>
-                      <div className="text-[9px] font-bold text-[#D6A23A]/60 uppercase">Dagen</div>
+                <div className="relative z-10 p-5">
+                  <div className="flex items-start justify-between gap-2 mb-3">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-black uppercase tracking-wider text-[#D6A23A] truncate">{vertrekLocatie} → {bestemming}</p>
+                      <h2 className="text-lg sm:text-xl font-extrabold text-white leading-tight tracking-tight truncate">{bestemming}</h2>
                     </div>
-                    <div className="text-2xl font-black text-white">{dagen.length}</div>
+                    <button
+                      onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleDeleteTrip(trip); }}
+                      aria-label="Reis verwijderen"
+                      className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white shrink-0 transition cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
-                  <div className="bg-white/5 rounded-xl p-3 backdrop-blur-md border border-white/10 hover:border-[#D6A23A]/30 transition-all">
-                    <div className="flex items-center gap-1.5 mb-1.5">
-                      <div className="w-4 h-4 rounded-full bg-[#D6A23A]/20 flex items-center justify-center">
-                        <span className="text-[9px] text-[#D6A23A] font-bold">🌙</span>
-                      </div>
-                      <div className="text-[9px] font-bold text-[#D6A23A]/60 uppercase">Nachten</div>
-                    </div>
-                    <div className="text-2xl font-black text-white">{totaalNachten}</div>
-                  </div>
-                  <div className="bg-white/5 rounded-xl p-3 backdrop-blur-md border border-white/10 hover:border-[#D6A23A]/30 transition-all">
-                    <div className="flex items-center gap-1.5 mb-1.5">
-                      <div className="w-4 h-4 rounded-full bg-[#D6A23A]/20 flex items-center justify-center">
-                        <span className="text-[9px] text-[#D6A23A] font-bold">🛫</span>
-                      </div>
-                      <div className="text-[9px] font-bold text-[#D6A23A]/60 uppercase">Vertrek</div>
-                    </div>
-                    <div className="text-base font-bold text-white">{startDatum || '—'}</div>
-                  </div>
-                  <div className="bg-white/5 rounded-xl p-3 backdrop-blur-md border border-white/10 hover:border-[#D6A23A]/30 transition-all">
-                    <div className="flex items-center gap-1.5 mb-1.5">
-                      <div className="w-4 h-4 rounded-full bg-[#D6A23A]/20 flex items-center justify-center">
-                        <span className="text-[9px] text-[#D6A23A] font-bold">🏁</span>
-                      </div>
-                      <div className="text-[9px] font-bold text-[#D6A23A]/60 uppercase">Terug</div>
-                    </div>
-                    <div className="text-base font-bold text-white">{eindDatum || '—'}</div>
-                  </div>
-                </div>
 
-                <div className="flex items-center justify-between pt-5 border-t border-white/10">
+                  <div className="flex flex-wrap gap-2 mb-4">
+                    <span className="inline-flex items-center gap-1 bg-white/10 border border-white/15 rounded-full px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
+                      <Calendar className="w-3 h-3 text-[#D6A23A]" /> {startDatum || '—'} – {eindDatum || '—'}
+                    </span>
+                    <span className="inline-flex items-center gap-1 bg-white/10 border border-white/15 rounded-full px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
+                      <MapPin className="w-3 h-3 text-[#D6A23A]" /> {dagen.length} dagen · {totaalNachten} nachten
+                    </span>
+                  </div>
+
                   <button
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      selectTrip(trip);
-                    }}
-                    className="flex-1 bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black py-2.5 px-6 rounded-xl shadow-md shadow-[#D6A23A]/30 transition-all hover:shadow-[#D6A23A]/50 font-black text-xs flex items-center justify-center gap-1.5"
+                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); selectTrip(trip); }}
+                    className="w-full bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black py-2.5 px-4 rounded-xl shadow-md shadow-[#D6A23A]/30 transition-all text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    Open reis <ArrowRight className="w-3 h-3" />
+                    Open reis <ArrowRight className="w-3.5 h-3.5" />
                   </button>
-                  <button
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      handleDeleteTrip(trip);
-                    }}
-                    className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 text-white flex items-center justify-center hover:bg-white/10 hover:text-[#D6A23A] transition-all backdrop-blur-sm"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  <p className="text-[9px] text-white/50 mt-2 flex items-center gap-1"><Clock className="w-3 h-3" /> Bijgewerkt: {updated || '—'}</p>
                 </div>
               </div>
             );
           })}
-        </div>
-
-        <div className="mt-16 text-center">
-          <div className="w-16 h-16 rounded-full bg-[#0B7A7B]/10 flex items-center justify-center text-5xl mx-auto mb-8 border-4 border-[#0B7A7B]/20">
-            <Compass className="w-8 h-8 text-[#0B7A7B]" />
-          </div>
-          <h1 className="text-2xl font-extrabold text-[#0B2735] mb-4">Geen opgeslagen reizen</h1>
-          <p className="text-[#0B2735]/60 text-lg font-bold mb-8">
-            Je hebt nog geen reizen opgeslagen. Start een nieuwe reis met ReX.
-          </p>
-          <Link href="/reisplanner">
-            <button className="w-full max-w-md bg-gradient-to-r from-[#D6A23A] to-[#0B7A7B] hover:from-[#c2902e] hover:to-[#054849] text-[#0B2735] font-black py-4 px-8 rounded-2xl shadow-lg shadow-[#D6A23A]/40 transition-all hover:shadow-[#D6A23A]/60 font-black flex items-center justify-center gap-3">
-              <Plus className="w-5 h-5" /> Start een nieuwe reis
-            </button>
-          </Link>
         </div>
       </div>
     );

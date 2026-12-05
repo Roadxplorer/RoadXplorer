@@ -148,35 +148,41 @@ export default function ReisDashboard({
     ? dagLijst.length
     : (profiel?.totaalNachten || null);
 
-  // Haal per dag een passende locatiefoto op wanneer die ontbreekt
-  // (bijv. bij reeds opgeslagen reizen). Resultaten worden gecached.
+  // Haal per dag een passende, unieke locatiefoto op (voorkomt dubbele afbeeldingen).
   useEffect(() => {
+    if (dagLijst.length === 0) return;
     let actief = true;
     const isEchteFoto = (v: unknown) =>
-      typeof v === 'string' && /^https?:\/\//.test(v) && !/1506744038136|picsum/i.test(v);
+      typeof v === 'string' && /^https?:\/\//.test(v) && !/1506744038136|picsum|homepage background/i.test(v);
 
-    const updates: Record<string, string> = {};
-    const taken: Promise<void>[] = [];
+    (async () => {
+      const used = new Set<string>();
+      dagLijst.forEach((dag) => { if (isEchteFoto(dag?.foto)) used.add(dag.foto); });
 
-    dagLijst.forEach((dag, idx) => {
-      const dagNaam = String(dag?.eindpunt || dag?.startpunt || '')
-        .split(/[(,/·–-]|→/)[0]
-        .trim();
-      if (!isEchteFoto(dag?.foto) && dagNaam.length > 1) {
-        taken.push(
-          fetchPlaceImage(dagNaam).then((src) => {
-            if (actief && src) updates[`dag-${idx}`] = src;
-          })
-        );
+      const updates: Record<string, string> = {};
+      for (let idx = 0; idx < dagLijst.length; idx++) {
+        const dag = dagLijst[idx];
+        if (isEchteFoto(dag?.foto)) continue;
+        const kandidaten = [dag?.eindpunt, dag?.startpunt, dag?.titel]
+          .map((n) => String(n || '').split(/[(,/·–-]|→/)[0].trim())
+          .filter((n) => n.length > 1);
+
+        let gekozen: string | null = null;
+        for (const naam of kandidaten) {
+          const src = await fetchPlaceImage(naam);
+          if (!actief) return;
+          if (src && !used.has(src)) { gekozen = src; break; }
+          if (src && !gekozen) gekozen = src;
+        }
+        if (gekozen) {
+          updates[`dag-${idx}`] = gekozen;
+          used.add(gekozen);
+        }
       }
-    });
-
-    if (taken.length === 0) return;
-    Promise.all(taken).then(() => {
       if (actief && Object.keys(updates).length > 0) {
         setFotoOverrides((prev) => ({ ...updates, ...prev }));
       }
-    });
+    })();
 
     return () => {
       actief = false;
@@ -245,6 +251,8 @@ export default function ReisDashboard({
   const [showHighlightModal, setShowHighlightModal] = useState(false);
   const [showCampingsModal, setShowCampingsModal] = useState(false);
   const [ladenCampings, setLadenCampings] = useState(false);
+  const [showCommandPalette, setShowCommandPalette] = useState(false);
+  const [commandQuery, setCommandQuery] = useState('');
   const [showChecklistModal, setShowChecklistModal] = useState(false);
   const [showNotesModal, setShowNotesModal] = useState(false);
   const [showRouteModal, setShowRouteModal] = useState(false);
@@ -282,9 +290,10 @@ export default function ReisDashboard({
     if (aanpassingen.length === 0 && volgorde.length === 0) return;
 
     // Bewaar de huidige staat zodat je terug kunt.
+    const wijzigingLabel = volgorde.length > 0 ? 'Dagen herordend' : `${aanpassingen.length} aanpassing(en)`;
     setGeschiedenis((h) => [
       ...h.slice(-9),
-      { plan: clone(dagLijst), label: 'ReX-wijziging', tijd: new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) },
+      { plan: clone(dagLijst), label: wijzigingLabel, tijd: new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) },
     ]);
 
     let next = dagLijst.map((d, i) => ({ ...d, dagNr: d?.dagNr || `Dag ${i + 1}` }));
@@ -451,7 +460,7 @@ export default function ReisDashboard({
   }, [highlightsLijst]);
 
   const campingsCount = useMemo(() => {
-    return dagLijst.filter((d) => d.acsiCamping || d.camping || d.overnachting).length || 8;
+    return dagLijst.filter((d, i) => i < dagLijst.length - 1 && (d.acsiCamping || d.camping || d.overnachting)).length || 8;
   }, [dagLijst]);
 
   // Campings & camperplaatsen die ReX langs de route voorstelt (uit reisvoorzieningen).
@@ -507,6 +516,61 @@ export default function ReisDashboard({
   }, [checklist, checklistCompleted]);
 
   const openActionPoints = useMemo(() => checklist.filter((c) => !c.completed).length, [checklist]);
+
+  // Dagen tot vertrek (persoonlijke header)
+  const dagenTotVertrek = useMemo(() => {
+    const start = profiel?.startDatum ? new Date(profiel.startDatum) : null;
+    if (!start || isNaN(start.getTime())) return null;
+    return Math.ceil((start.getTime() - Date.now()) / 86400000);
+  }, [profiel?.startDatum]);
+
+  // Context-gedreven ReX-suggesties
+  const rexSuggesties = useMemo(() => {
+    if (dagLijst.length === 0) return undefined;
+    const out: string[] = [];
+    const zonderCamping = dagLijst.find((d, i) => i < dagLijst.length - 1 && !(d.acsiCamping?.naam || d.camping?.naam || d.overnachting?.naam));
+    if (zonderCamping) out.push(`Zoek een camping voor ${zonderCamping.dagNr || 'een dag'}`);
+    const lang = dagLijst.find((d) => (d.rijAfstandKm || 0) > 350);
+    if (lang) out.push(`Maak ${lang.dagNr || 'deze dag'} rustiger`);
+    out.push('Tips voor onderweg');
+    out.push('Mooiste stops per dag');
+    return out.slice(0, 4);
+  }, [dagLijst]);
+
+  // Slimme aandachtspunten (ontbrekende zaken)
+  const aandachtspunten = useMemo(() => {
+    const items: { tekst: string; label: string; run: () => void }[] = [];
+    const zonderCamping = dagLijst.find((d, i) => i < dagLijst.length - 1 && !(d.acsiCamping?.naam || d.camping?.naam || d.overnachting?.naam));
+    if (zonderCamping) items.push({ tekst: `Nog geen camping voor ${zonderCamping.dagNr || 'een dag'}`, label: 'Camping zoeken', run: () => setShowCampingsModal(true) });
+    const zonderHighlights = dagLijst.find((d) => !(Array.isArray(d.extraHighlights) && d.extraHighlights.length));
+    if (zonderHighlights) items.push({ tekst: `Nog geen highlights voor ${zonderHighlights.dagNr || 'een dag'}`, label: 'Highlights', run: () => setShowHighlightModal(true) });
+    if (recenteToegevoegdeHighlights.length > 0) items.push({ tekst: `${recenteToegevoegdeHighlights.length} nieuwe highlight(s) nog niet in de route`, label: 'Route bewerken', run: () => setShowRouteModal(true) });
+    return items.slice(0, 3);
+  }, [dagLijst, recenteToegevoegdeHighlights]);
+
+  // ⌘K / Ctrl+K command palette
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setShowCommandPalette((v) => !v);
+      }
+      if (e.key === 'Escape') setShowCommandPalette(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // Voortgang vieren bij 100%
+  const celebrateRef = useRef(false);
+  useEffect(() => {
+    if (progressPercent >= 100 && !celebrateRef.current) {
+      celebrateRef.current = true;
+      setToast('🎉 Je reis is compleet!');
+    } else if (progressPercent < 100) {
+      celebrateRef.current = false;
+    }
+  }, [progressPercent]);
 
   // 1. AI: Alle bezienswaardigheden op bestemming ophalen via ReX
   const fetchAIHighlights = async () => {
@@ -674,7 +738,13 @@ export default function ReisDashboard({
   };
 
   const handleRemoveDag = (index: number) => {
-    if (dagLijst.length <= 1) return;
+    if (dagLijst.length <= 1) {
+      setToast('Een reis moet minstens één dag hebben');
+      return;
+    }
+    if (typeof window !== 'undefined' && !window.confirm('Weet je zeker dat je deze dag wilt verwijderen?')) {
+      return;
+    }
     setDagLijst((prev) => {
       const next = [...prev];
       next.splice(index, 1);
@@ -1277,6 +1347,15 @@ export default function ReisDashboard({
           </nav>
 
           <div className="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowCommandPalette(true)}
+              className="hidden md:flex items-center gap-1.5 text-[10px] font-bold text-gray-500 bg-white border border-gray-200 rounded-lg px-2 py-1.5 hover:border-[#0B7A7B] transition cursor-pointer"
+              title="Snel zoeken naar acties"
+            >
+              <Search className="w-3.5 h-3.5" /> Snel zoeken
+              <kbd className="bg-gray-100 rounded px-1 text-[9px] font-black">⌘K</kbd>
+            </button>
             <div className="hidden sm:flex items-center gap-2" title={`${progressPercent}% van je reis gereed`}>
               <div className="w-32 lg:w-44 h-1.5 rounded-full bg-gray-200 overflow-hidden">
                 <div
@@ -1284,19 +1363,28 @@ export default function ReisDashboard({
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
-              <span className="text-[10px] font-black text-[#0B7A7B] tabular-nums">{progressPercent}%</span>
+              {progressPercent >= 100 ? (
+                <span className="text-[10px] font-black text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full whitespace-nowrap">✓ Compleet</span>
+              ) : (
+                <span className="text-[10px] font-black text-[#0B7A7B] tabular-nums">{progressPercent}%</span>
+              )}
             </div>
 
             {geschiedenis.length > 0 && (
-              <button
-                type="button"
-                onClick={ongedaanMaken}
-                aria-label="Laatste ReX-wijziging ongedaan maken"
-                className="text-[11px] font-bold text-[#0B2735] bg-white border border-gray-200 hover:border-[#0B7A7B] hover:bg-[#F0F7F8] rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 transition cursor-pointer"
-                title={`Ongedaan maken — laatste: ${geschiedenis[geschiedenis.length - 1]?.tijd}`}
-              >
-                <RotateCcw className="w-3.5 h-3.5" /> Ongedaan maken
-              </button>
+              <div className="flex items-center gap-1.5">
+                <span className="hidden lg:inline text-[10px] font-bold text-gray-500 whitespace-nowrap">
+                  Laatste: {geschiedenis[geschiedenis.length - 1]?.label} ({geschiedenis[geschiedenis.length - 1]?.tijd})
+                </span>
+                <button
+                  type="button"
+                  onClick={ongedaanMaken}
+                  aria-label="Laatste ReX-wijziging ongedaan maken"
+                  className="text-[11px] font-bold text-[#0B2735] bg-white border border-gray-200 hover:border-[#0B7A7B] hover:bg-[#F0F7F8] rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 transition cursor-pointer"
+                  title={`Ongedaan maken — laatste: ${geschiedenis[geschiedenis.length - 1]?.label}`}
+                >
+                  <RotateCcw className="w-3.5 h-3.5" /> Ongedaan maken
+                </button>
+              </div>
             )}
 
             {/* Premium CTA in de sticky balk */}
@@ -1326,6 +1414,25 @@ export default function ReisDashboard({
           </div>
         </div>
       </div>
+
+      {/* Slimme aandachtspunten */}
+      {aandachtspunten.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50/70 px-3 py-2 print:hidden">
+          <span className="text-[11px] font-black uppercase tracking-wider text-amber-800 flex items-center gap-1">
+            <Lightbulb className="w-3.5 h-3.5" /> Aandacht
+          </span>
+          {aandachtspunten.map((a, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={a.run}
+              className="text-[11px] font-bold text-amber-900 bg-white border border-amber-200 rounded-full px-2.5 py-1 hover:border-amber-400 transition cursor-pointer"
+            >
+              {a.tekst} <span className="text-[#0B7A7B]">· {a.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* 1. HERO HEADER BANNER */}
       <div className="relative rounded-3xl overflow-hidden shadow-xl min-h-[250px] sm:min-h-[270px] flex flex-col justify-between p-6 sm:p-8 text-white select-none border border-white/15">
@@ -1362,6 +1469,12 @@ export default function ReisDashboard({
                 <Car className="h-3.5 w-3.5" />
                 {voertuigNaam}
               </span>
+              {dagenTotVertrek !== null && dagenTotVertrek >= 0 && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D6A23A]/40 bg-[#D6A23A]/20 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur-sm">
+                  <Clock className="h-3.5 w-3.5 text-[#D6A23A]" />
+                  {dagenTotVertrek === 0 ? 'Vertrek vandaag!' : `Nog ${dagenTotVertrek} ${dagenTotVertrek === 1 ? 'dag' : 'dagen'} tot vertrek`}
+                </span>
+              )}
             </div>
           </div>
 
@@ -1626,7 +1739,7 @@ export default function ReisDashboard({
                       }`}
                     >
                       <img
-                        src={fotoOverrides[`dag-${idx}`] || dag.foto || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=200&q=80'}
+                        src={fotoOverrides[`dag-${idx}`] || dag.foto || '/homepage background.webp'}
                         alt={dag.titel || `Dag ${idx + 1}`}
                         loading="lazy"
                         decoding="async"
@@ -1664,20 +1777,32 @@ export default function ReisDashboard({
                         )}
                       </div>
                       
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setShowDayEditModal(idx);
-                        }}
-                        aria-label={`Bewerk ${dag.dagNr || `Dag ${idx + 1}`}`}
-                        className="p-2 sm:p-2.5 text-gray-400 hover:text-[#0B7A7B] rounded-lg transition cursor-pointer print:hidden touch-target shrink-0 focus-visible:ring-2 focus-visible:ring-[#0B7A7B]"
-                        title="Bewerk dag"
-                        data-html2canvas-ignore="true"
-                      >
-                        <PremiumDashboardIcon icon={Edit3} tone="teal" size="xs" />
-  
-                      </button>
+                      <div className="flex flex-col items-center gap-1 shrink-0" data-html2canvas-ignore="true">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setShowDayEditModal(idx);
+                          }}
+                          aria-label={`Bewerk ${dag.dagNr || `Dag ${idx + 1}`}`}
+                          className="p-2 text-gray-400 hover:text-[#0B7A7B] rounded-lg transition cursor-pointer print:hidden touch-target focus-visible:ring-2 focus-visible:ring-[#0B7A7B]"
+                          title="Bewerk dag"
+                        >
+                          <PremiumDashboardIcon icon={Edit3} tone="teal" size="xs" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRemoveDag(idx);
+                          }}
+                          aria-label={`Verwijder ${dag.dagNr || `Dag ${idx + 1}`}`}
+                          className="p-2 text-gray-400 hover:text-rose-600 rounded-lg transition cursor-pointer print:hidden touch-target focus-visible:ring-2 focus-visible:ring-rose-500"
+                          title="Dag verwijderen"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );
@@ -1798,7 +1923,60 @@ export default function ReisDashboard({
               variant="inline"
               profiel={{ ...profiel, dagPlanningsLijst: dagLijst }}
               onApply={pasRexWijzigingenToe}
+              suggesties={rexSuggesties}
             />
+
+            {/* Command palette (⌘K) */}
+            {showCommandPalette && (
+              <div
+                className="fixed inset-0 z-[10000] bg-black/60 backdrop-blur-sm p-4 flex items-start justify-center print:hidden"
+                onClick={(e) => { if (e.target === e.currentTarget) setShowCommandPalette(false); }}
+              >
+                <div className="mt-24 w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-gray-200 overflow-hidden">
+                  <div className="flex items-center gap-2 px-4 py-3 border-b border-gray-100">
+                    <Search className="w-4 h-4 text-gray-400" />
+                    <input
+                      autoFocus
+                      value={commandQuery}
+                      onChange={(e) => setCommandQuery(e.target.value)}
+                      placeholder="Zoek een actie…"
+                      className="flex-1 text-sm outline-none text-[#0B2735]"
+                    />
+                    <kbd className="bg-gray-100 rounded px-1.5 py-0.5 text-[10px] font-black text-gray-500">ESC</kbd>
+                  </div>
+                  <div className="max-h-[50vh] overflow-y-auto p-2">
+                    {[
+                      { label: 'Dag toevoegen', hint: 'Planning', icon: Plus, run: () => handleAddDag() },
+                      { label: 'Zoek campings', hint: 'Campings', icon: Tent, run: () => setShowCampingsModal(true) },
+                      { label: 'Alle highlights', hint: 'Bezienswaardigheden', icon: Star, run: () => setShowHighlightModal(true) },
+                      { label: 'Route bewerken', hint: 'Route', icon: Route, run: () => setShowRouteModal(true) },
+                      { label: 'Reis bewerken', hint: 'Instellingen', icon: Edit3, run: () => openTripEditModal() },
+                      { label: 'Opslaan', hint: 'Beheer', icon: Database, run: () => handleSaveRoute() },
+                      { label: 'Exporteer PDF', hint: 'Delen', icon: DownloadIcon, run: () => handleExportPdf() },
+                      { label: 'Reis delen', hint: 'Delen', icon: Share2, run: () => handleShare() },
+                    ]
+                      .filter((a) => a.label.toLowerCase().includes(commandQuery.toLowerCase()))
+                      .map((a) => {
+                        const Icon = a.icon;
+                        return (
+                          <button
+                            key={a.label}
+                            type="button"
+                            onClick={() => { a.run(); setShowCommandPalette(false); setCommandQuery(''); }}
+                            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[#F0F7F8] text-left transition cursor-pointer"
+                          >
+                            <span className="w-8 h-8 rounded-lg bg-teal-50 text-[#0B7A7B] flex items-center justify-center shrink-0">
+                              <Icon className="w-4 h-4" />
+                            </span>
+                            <span className="flex-1 text-sm font-bold text-[#0B2735]">{a.label}</span>
+                            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">{a.hint}</span>
+                          </button>
+                        );
+                      })}
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* 4 Actieknoppen in 2x2 grid */}
             <div className="grid grid-cols-2 gap-2 text-[11px] font-bold leading-tight print:hidden touch-target" data-html2canvas-ignore="true">

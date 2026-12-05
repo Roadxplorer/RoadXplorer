@@ -456,6 +456,7 @@ STRIKTE EISEN VOOR RIJKE OUTPUT:
      - Comfortniveau: premium voertuigen hoger bij comfortbudget, eenvoudigere bij laag budget.
      - Voertuig moet realistisch rijbaar zijn op de geplande route (bergpassen, smalle wegen, campings).
 11. Genereer in "reisvoorzieningen" voldoende praktische, BESTAANDE stops: per rijdag 1-2 tankstations (bij lange etappes meer), per overnachting 1-2 supermarkten, meerdere ECHTE campings per regio (méér dan alleen de geplande overnachting), echte gratis/goedkope camperplaatsen (aires/Stellplatz; zet "gratis": true) en ferryverbindingen alleen als de route écht een overtocht gebruikt. Gebruik herkenbare namen en echte plaatsnamen met reële coördinaten, aanbevolenDag en korte, feitelijke uitleg. Verzin niets; laat onzekere stops weg.
+12. De LAATSTE dag van de reis is de TERUGREIS. Geef voor die laatste dag GEEN acsiCamping/overnachting en GEEN camping in "reisvoorzieningen" (wel tankstations/highlights indien van toepassing). De reis eindigt op de terugreis.
 
 Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
 {

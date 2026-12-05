@@ -104,7 +104,7 @@ export default function DagDetailModal({
   const extraHighlights: any[] = Array.isArray(huidigeDag.extraHighlights) ? huidigeDag.extraHighlights : [];
   const dagTitel = huidigeDag.titel || `Etappe ${huidigeDag.dagNr || '1'}`;
   const dagNummer = huidigeDag.dagNr || 'DAG 1';
-  const dagFoto = heroFoto || huidigeDag.foto || huidigeDag.afbeelding || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80';
+  const dagFoto = heroFoto || huidigeDag.foto || huidigeDag.afbeelding || '/homepage background.webp';
   const km = huidigeDag.rijAfstandKm || 200;
   const uren = huidigeDag.rijUren || 3;
   const wandelingen = getConcreteWandelingen(huidigeDag.wandeling);
