@@ -200,6 +200,69 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
   return results;
 }
 
+// Server-side geocoding van campings via OpenStreetMap (Nominatim), max ~1/sec.
+const GEO_CACHE = new Map<string, { lat: number; lng: number } | null>();
+let laatsteGeoTs = 0;
+
+async function geocodeServer(query: string): Promise<{ lat: number; lng: number } | null> {
+  const q = (query || '').trim();
+  if (q.length < 3) return null;
+  const key = q.toLowerCase();
+  if (GEO_CACHE.has(key)) return GEO_CACHE.get(key)!;
+
+  const wait = Math.max(0, 1100 - (Date.now() - laatsteGeoTs));
+  if (wait) await new Promise((r) => setTimeout(r, wait));
+  laatsteGeoTs = Date.now();
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`,
+      {
+        signal: controller.signal,
+        headers: {
+          'User-Agent': 'RoadXplorer/1.0 (https://roadxplorer.com; contact@roadxplorer.com)',
+          Accept: 'application/json',
+        },
+      }
+    );
+    clearTimeout(timer);
+    if (!res.ok) { GEO_CACHE.set(key, null); return null; }
+    const data = await res.json();
+    const hit = Array.isArray(data) ? data[0] : null;
+    const lat = hit ? Number(hit.lat) : NaN;
+    const lng = hit ? Number(hit.lon) : NaN;
+    const out = Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
+    GEO_CACHE.set(key, out);
+    return out;
+  } catch {
+    GEO_CACHE.set(key, null);
+    return null;
+  }
+}
+
+// Zorg dat elke geplande camping ECHTE coördinaten heeft: gebruik de AI-coördinaten
+// als die er zijn, anders zoeken we de locatie op via OpenStreetMap (verifieerbaar).
+async function verrijkCampingCoordinaten(dagLijst: any[]): Promise<any[]> {
+  if (!Array.isArray(dagLijst)) return dagLijst;
+  return mapLimit(dagLijst, 1, async (dag) => {
+    const camping = dag?.acsiCamping || dag?.camping;
+    if (!camping || typeof camping !== 'object') return dag;
+    const lat = Number(camping.lat);
+    const lng = Number(camping.lng);
+    if (Number.isFinite(lat) && Number.isFinite(lng)) return dag;
+    const naam = camping.naam || camping.name;
+    if (typeof naam !== 'string' || naam.trim().length < 3) return dag;
+    const query = [naam, camping.plaats, dag?.eindpunt]
+      .filter((x) => typeof x === 'string' && x.trim())
+      .join(', ');
+    const coords = await geocodeServer(query);
+    if (!coords) return dag;
+    return { ...dag, acsiCamping: { ...camping, lat: coords.lat, lng: coords.lng } };
+  });
+}
+
 // Enrich highlights with real photos without introducing random placeholders.
 async function verrijkHighlightsMetFoto(highlights: any[]): Promise<any[]> {
   if (!Array.isArray(highlights)) return highlights;
@@ -495,7 +558,7 @@ REISGEZELSCHAP & VOERTUIG:
 STRIKTE EISEN VOOR RIJKE OUTPUT:
 1. Exact ${aantalDagen} opeenvolgende dagen in "dagPlanningsLijst". Dag 1 start in ${isFlyDrive ? aankomst : vertrek}. Eindpunt is ${isFlyDrive ? vertrek : landen}.
 2. Reële afstanden in kilometers en reële camper-reistijden in uren (campers rijden gemiddeld 75-90 km/u op hoofdwegen).
-3. Echte campings ${isFlyDrive ? 'en camperparken ter plekke' : '(liefst ACSI of bekende campings)'} met bestaande namen. ELKE dag krijgt een camping, BEHALVE de laatste dag (dan rijd je naar huis, geen camping nodig).
+3. Echte campings ${isFlyDrive ? 'en camperparken ter plekke' : '(liefst ACSI of bekende campings)'} met bestaande namen. ELKE dag krijgt een camping, BEHALVE de laatste dag (dan rijd je naar huis, geen camping nodig). Geef per camping de ECHTE plaats/regio en ECHTE GPS-coördinaten (lat/lng). Verzin NOOIT een campingnaam of coördinaat: gebruik uitsluitend bestaande, verifieerbare campings. Weet je de coördinaten niet 100% zeker, laat lat/lng dan weg (de locatie wordt dan opgezocht) — maar verzin nooit een locatie.
 4. Echte, herkenbare wandelroutes met de officiële trailnaam, een concreet trailhead/startpunt (parkeerplaats of nabijgelegen dorp), reële afstand (km), wandeltijd en intensiteit. Gebruik geen generieke namen zoals "Natuurwandeling" of "Alternatieve wandeling" en verzin geen routes.
 5. Verwerk de specifieke wensen/must-sees van de reiziger expliciet in de juiste dag(en) en in de highlights.
 6. PER DAG: voeg in "extraHighlights" minimaal 2 tot 4 concrete, ECHTE bezienswaardigheden/stops/viewpoints toe die bij die dag/etappe horen (naam + korte beschrijving + categorie). Voeg per highlight een realistische "bezoektijd" (bijv. "30 min", "1 uur", "1.5 uur") toe die aangeeft hoeveel tijd een camperreiziger daar realistisch spendeert.
@@ -552,6 +615,9 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       "rijAfstandKm": 260,
       "acsiCamping": {
         "naam": "Bestaande Campingnaam",
+        "plaats": "Plaats/regio",
+        "lat": 60.1234,
+        "lng": 6.5678,
         "kenmerk": "Geschikt voor ${isCaravan ? 'caravan' : 'camper'} • kernvoorzieningen",
         "affiliateUrl": "https://www.acsi.eu"
       }
@@ -618,8 +684,9 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
         return { ...dag, wandeling: concreteWandelingen.length > 0 ? concreteWandelingen : null };
       });
 
+      const dagenMetCoordinaten = await verrijkCampingCoordinaten(dagenMetWandelingen);
       const [dagen, highlights] = await Promise.all([
-        verrijkDagenMetFoto(dagenMetWandelingen),
+        verrijkDagenMetFoto(dagenMetCoordinaten),
         verrijkHighlightsMetFoto(gefilterdeHighlights),
       ]);
 
@@ -741,6 +808,9 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       "foto": "",
       "acsiCamping": {
         "naam": "Campingnaam",
+        "plaats": "Plaats/regio",
+        "lat": 60.1234,
+        "lng": 6.5678,
         "kenmerk": "ACSI Geverifieerd • kenmerken"
       },
       "extraHighlights": [
@@ -821,7 +891,7 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       return NextResponse.json({
         success: true,
         routeToelichting: parsed.routeToelichting || 'Route succesvol geoptimaliseerd met nieuwe bezienswaardigheden door ReX.',
-        dagPlanningsLijst: await verrijkDagenMetFoto(dagenMetWandelingen),
+        dagPlanningsLijst: await verrijkDagenMetFoto(await verrijkCampingCoordinaten(dagenMetWandelingen)),
       });
     }
 
