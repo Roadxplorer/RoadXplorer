@@ -164,9 +164,9 @@ export function HomeSearch() {
       </div>
 
       <div className="bg-white rounded-3xl shadow-xl p-3 border border-gray-100">
-        <form onSubmit={handleSearch} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+        <form onSubmit={handleSearch} className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
           
-          <div className="md:col-span-3 px-4 py-2 md:border-r border-gray-200 relative">
+          <div className="md:col-span-3 px-3 py-2 md:border-r border-gray-200 relative">
             <label className="block text-[10px] uppercase font-bold text-gray-400 mb-0.5 flex justify-between">
               <span>Startlocatie</span>
               {bezigMetValideren && <span className="text-[8px] text-amber-600">controleren...</span>}
@@ -187,7 +187,7 @@ export function HomeSearch() {
             </div>
           </div>
 
-          <div className="md:col-span-3 px-4 py-2 md:border-r border-gray-200">
+          <div className="md:col-span-3 px-3 py-2 md:border-r border-gray-200">
             <div className="flex items-center space-x-2">
               <SlidersHorizontal className="w-4 h-4 text-emerald-700 shrink-0" />
               <div className="w-full">
@@ -208,7 +208,7 @@ export function HomeSearch() {
           </div>
 
           <div 
-            className="md:col-span-2 relative px-4 py-2 md:border-r border-gray-200 cursor-pointer hover:bg-gray-50 rounded-lg" 
+            className="md:col-span-2 relative px-3 py-2 md:border-r border-gray-200 cursor-pointer hover:bg-gray-50 rounded-lg" 
             ref={dateRef}
             onClick={() => setShowDateDropdown(!showDateDropdown)}
           >
