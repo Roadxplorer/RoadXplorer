@@ -158,7 +158,7 @@ export default function Home() {
       </section>
 
       {/* 3. USP-balk — 5 iconen met labels */}
-      <section className="py-6 px-4 sm:px-6 relative z-10">
+      <section className="-mt-5 py-6 px-4 sm:px-6 relative z-10">
         <div className="max-w-4xl grid grid-cols-2 md:grid-cols-5 gap-2 sm:gap-3 text-center items-start">
           
           {/* USP 1: Slimme reisplanning (Compass) */}
