@@ -11,6 +11,8 @@ export type Reservering = {
   reis_id: string | null;
   voertuig_titel: string | null;
   verhuurder_naam: string | null;
+  reiziger_naam: string | null;
+  reiziger_adres: string | null;
   bestemming: string | null;
   vertrek_locatie: string | null;
   ophaal_datum: string | null;
@@ -47,6 +49,8 @@ function foutmelding(error: { message?: string } | null): string | null {
 
 export async function maakReservering(input: {
   reizigerId: string;
+  reizigerNaam?: string | null;
+  reizigerAdres?: string | null;
   verhuurderId?: string | null;
   voertuigId?: number | null;
   reisId?: string | null;
@@ -68,6 +72,8 @@ export async function maakReservering(input: {
     .from(TBL)
     .insert({
       reiziger_id: input.reizigerId,
+      reiziger_naam: input.reizigerNaam ?? null,
+      reiziger_adres: input.reizigerAdres ?? null,
       verhuurder_id: input.verhuurderId ?? null,
       voertuig_id: input.voertuigId ?? null,
       reis_id: input.reisId ?? null,
@@ -90,6 +96,23 @@ export async function maakReservering(input: {
     .single();
 
   if (error) return { data: null, error: error.message };
+
+  // Stuur altijd een systeembericht met de gegevens van de reiziger
+  const reizigerInfo = [];
+  if (input.reizigerNaam && input.reizigerNaam.trim()) {
+    reizigerInfo.push(`Naam: ${input.reizigerNaam.trim()}`);
+  }
+  if (input.reizigerAdres && input.reizigerAdres.trim()) {
+    reizigerInfo.push(`Adres: ${input.reizigerAdres.trim()}`);
+  }
+  if (reizigerInfo.length > 0) {
+    await supabase.from(MSG).insert({
+      reservering_id: data.id,
+      afzender: 'systeem',
+      afzender_id: null,
+      tekst: `Nieuwe reserveringsaanvraag ontvangen:\n${reizigerInfo.join('\n')}`,
+    });
+  }
 
   if (input.bericht && input.bericht.trim()) {
     await supabase.from(MSG).insert({
