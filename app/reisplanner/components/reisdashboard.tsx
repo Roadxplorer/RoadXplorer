@@ -375,7 +375,13 @@ export default function ReisDashboard({
   }, [profiel?.aantalPersonen, profiel?.aantalKinderen, verhuurderNaamReservering, voertuigNaam, bestemming, startDatum, eindDatum, reisDagenReservering]);
 
   const heeftListingVoertuig = Boolean(profiel?.gekozenHuurVoertuig?.id);
-  const naarAnderVoertuig = () => { setShowVoertuigModal(false); router.push('/voertuigen'); };  const verwijderVoertuigUitReis = () => {
+  const naarAnderVoertuig = () => {
+    setShowVoertuigModal(false);
+    const terug = typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/mijn-account/reiziger/mijn-reis';
+    const q = new URLSearchParams({ vanuit: 'reis', terug });
+    if (profiel?.reisId) q.set('reis', String(profiel.reisId));
+    router.push(`/voertuigen?${q.toString()}`);
+  };  const verwijderVoertuigUitReis = () => {
     setProfiel?.((prev: any) => {
       const next = { ...prev };
       delete next.gekozenHuurVoertuig;

@@ -149,6 +149,19 @@ function VoertuigenContent() {
   const [reizigers, setReizigers] = useState<number | ''>(searchParams.get('reizigers') ? Number(searchParams.get('reizigers')) : '');
   const [bestemming, setBestemming] = useState('');
 
+  // Context doorgeven aan de detailpagina (bijv. vanuit de reis)
+  const vanuitParam = searchParams.get('vanuit');
+  const reisParam = searchParams.get('reis');
+  const terugParam = searchParams.get('terug');
+  const detailQuery = (() => {
+    const q = new URLSearchParams();
+    if (vanuitParam) q.set('vanuit', vanuitParam);
+    if (reisParam) q.set('reis', reisParam);
+    if (terugParam) q.set('terug', terugParam);
+    const s = q.toString();
+    return s ? `?${s}` : '';
+  })();
+
   const [sortering, setSortering] = useState<'populair' | 'prijs-laag' | 'prijs-hoog' | 'rating'>('populair');
   const [selectedType, setSelectedType] = useState<VoertuigType>(initialType);
   const [maxPrice, setMaxPrice] = useState(500);
@@ -669,7 +682,7 @@ function VoertuigenContent() {
                         <span className="text-xs text-gray-500">/dag</span>
                       </div>
                       <Link
-                        href={`/voertuigen/${v.id}`}
+                        href={`/voertuigen/${v.id}${detailQuery}`}
                         className="bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold text-xs px-5 py-3 rounded-2xl transition shadow-sm"
                       >
                         Bekijk &amp; selecteer

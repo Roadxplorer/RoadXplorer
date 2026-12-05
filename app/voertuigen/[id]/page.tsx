@@ -37,6 +37,9 @@ function VoertuigDetailContent() {
   const router = useRouter();
   const vehicleId = Number(params?.id) || 1;
   const terugNaarChatwizard = searchParams.get('terug') === 'chatwizard';
+  const vanuitReis = searchParams.get('vanuit') === 'reis';
+  const reisIdParam = searchParams.get('reis');
+  const terugPad = searchParams.get('terug') || '/mijn-account/reiziger/mijn-reis';
 
   const [vehicle, setVehicle] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -135,6 +138,32 @@ function VoertuigDetailContent() {
     }
   }, [vehicleId]);
 
+  const voegToeAanReis = async () => {
+    if (!vehicle) return;
+    const payload = {
+      id: vehicle.id,
+      title: vehicle.title,
+      pricePerDay: vehicle.pricePerDay,
+      lat: vehicle.lat,
+      lng: vehicle.lng,
+      verhuurder_naam: vehicle.owner?.name || null,
+      foto: vehicle.fotos?.[0] || null,
+    };
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const uid = session?.user?.id;
+      if (uid && reisIdParam) {
+        const { data } = await supabase.from('reisplannen').select('id, plan_data').eq('user_id', uid);
+        const rij = (data || []).find((r: any) => String(r.plan_data?.reisId) === String(reisIdParam));
+        if (rij) {
+          const plan = { ...(rij.plan_data || {}), gekozenHuurVoertuig: payload };
+          await supabase.from('reisplannen').update({ plan_data: plan, updated_at: new Date().toISOString() }).eq('id', rij.id);
+        }
+      }
+    } catch {}
+    router.push(terugPad);
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#F4F6F7] flex items-center justify-center text-[#0B2735] font-sans">
@@ -198,6 +227,23 @@ function VoertuigDetailContent() {
         <span>&gt;</span>
         <span className="text-[#0B2735] font-semibold">{vehicle.title}</span>
       </div>
+
+      {vanuitReis && (
+        <div className="w-full px-4 sm:px-6 lg:px-10">
+          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3 flex items-center justify-between gap-3 flex-wrap">
+            <p className="text-xs font-semibold text-[#0B2735]">
+              Je bekijkt dit voertuig vanuit je reis. Voeg het toe aan je reisplanning.
+            </p>
+            <button
+              type="button"
+              onClick={voegToeAanReis}
+              className="flex items-center gap-2 rounded-2xl bg-gradient-to-br from-[#E9C16F] to-[#D6A637] hover:from-[#f0cd86] hover:to-[#c99a2b] text-[#0B2735] font-extrabold text-xs px-4 py-2.5 shadow-md transition cursor-pointer"
+            >
+              <Check className="w-4 h-4" /> Toevoegen aan mijn reis
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* HOOFDCONTENT GRID */}
       <main className="w-full px-4 sm:px-6 lg:px-10 pb-16 space-y-10">
