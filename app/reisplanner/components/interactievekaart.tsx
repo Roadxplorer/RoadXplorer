@@ -10,15 +10,8 @@ import {
   Check,
   Tent,
   Flag,
-  BedDouble,
-  Fuel,
-  Loader2,
   Maximize2,
-  Route,
-  RefreshCw,
-  Ship,
   Sparkles,
-  ShoppingCart,
   ZoomIn,
   ZoomOut
 } from 'lucide-react';
@@ -109,7 +102,7 @@ const dagEindpuntQuery = (dag: any): string =>
 
 /** Staat deze highlight al in de planning van een dag? */
 const dagBevatHighlight = (dag: any, naam: string): boolean => {
-  const keys = ['highlights', 'stops', 'activiteiten', 'bezienswaardigheden'];
+  const keys = ['extraHighlights', 'highlights', 'stops', 'activiteiten', 'bezienswaardigheden'];
   const n = naam.toLowerCase();
   return keys.some((k) => {
     const arr = dag?.[k];
@@ -237,6 +230,8 @@ export default function InteractieveKaart({
   bestemming,
   dagLijst,
   bezienswaardigheden,
+  reisvoorzieningen,
+  onReisvoorzieningenChange,
   onAddHighlight,
   variant = 'standalone',
   landen = [],
@@ -257,12 +252,57 @@ export default function InteractieveKaart({
   const [added, setAdded] = useState<Record<string, number>>({});
   const [toast, setToast] = useState<string | null>(null);
   const [geoBusy, setGeoBusy] = useState(false);
-  
-  // AI gegenereerde POIs - standaard uitgeschakeld, gebruiker kan ze tonen
-  const [showFerry, setShowFerry] = useState(false);
-  const [showTankstation, setShowTankstation] = useState(false);
-  const [showSupermarkt, setShowSupermarkt] = useState(false);
+
+  // AI gegenereerde routevoorzieningen (tankstations, supermarkten, ferries).
+  // Standaard zichtbaar; de gebruiker kan ze per laag verbergen.
+  const [showFerry, setShowFerry] = useState(true);
+  const [showTankstation, setShowTankstation] = useState(true);
+  const [showSupermarkt, setShowSupermarkt] = useState(true);
   const [showLegenda, setShowLegenda] = useState(true);
+  const [voorzieningenBusy, setVoorzieningenBusy] = useState(false);
+
+  const voorzieningen = useMemo<Reisvoorziening[]>(
+    () => parseReisvoorzieningen(reisvoorzieningen),
+    [reisvoorzieningen]
+  );
+
+  const laadReisvoorzieningen = async () => {
+    if (voorzieningenBusy) return;
+    setVoorzieningenBusy(true);
+    try {
+      const res = await fetch('/api/rex', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          actie: 'genereer_reisvoorzieningen',
+          dagPlanningsLijst: dagLijst,
+          bestemming,
+          vertrekLocatie: vertrek,
+          landen,
+        }),
+      });
+      const data = await res.json();
+      const nieuw = parseReisvoorzieningen(data?.reisvoorzieningen);
+      if (nieuw.length > 0 && onReisvoorzieningenChange) {
+        await onReisvoorzieningenChange(nieuw);
+        setToast(`ReX vond ${nieuw.length} voorzieningen langs de route`);
+      } else if (nieuw.length === 0) {
+        setToast('Geen voorzieningen gevonden langs de route');
+      }
+    } catch {
+      setToast('Kon voorzieningen niet laden');
+    } finally {
+      setVoorzieningenBusy(false);
+    }
+  };
+
+  const zichtbareVoorzieningen = useMemo(
+    () =>
+      voorzieningen.filter((v) =>
+        v.type === 'ferry' ? showFerry : v.type === 'tankstation' ? showTankstation : v.type === 'supermarkt' ? showSupermarkt : true
+      ),
+    [voorzieningen, showFerry, showTankstation, showSupermarkt]
+  );
 
   const destFallback: LatLng = bestemming.toLowerCase().includes('noorwegen')
     ? [60.472, 8.4689]
@@ -419,12 +459,12 @@ export default function InteractieveKaart({
   addRef.current = (h, dayIdx) => {
     setAdded((prev) => ({ ...prev, [h.key]: dayIdx }));
     onAddHighlight?.(dayIdx, h.raw);
-    setToast(`${h.naam} toegevoegd aan ${dayLabels[dayIdx] ?? `dag ${dayIdx + 1}`}`);
+    setToast(`${h.naam} toegevoegd aan ${dayLabels[dayIdx] ?? `Dag ${dayIdx + 1}`}`);
   };
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 3000);
+    const t = setTimeout(() => setToast(null), 4200);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -504,44 +544,57 @@ export default function InteractieveKaart({
     group.clearLayers();
     markerRefs.current = {};
 
-    const pin = (html: string, size = 34) =>
-      L.divIcon({
-        className: 'custom-div-icon',
-        html,
-        iconSize: [size, size],
-        iconAnchor: [size / 2, size / 2],
-        popupAnchor: [0, -size / 2 + 4],
-      });
-
     const markerIcons = {
       home: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 10 8.5-7 8.5 7"/><path d="M5.5 9v11h13V9"/><path d="M9.5 20v-6h5v6"/></svg>',
       flag: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 5c5-3 9 3 14 0v9c-5 3-9-3-14 0"/></svg>',
       tent: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 9-16 9 16H3Z"/><path d="m9 20 3-9 3 9"/><path d="M12 4v7"/></svg>',
       check: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>',
       star: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="m12 2.8 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.5 6.3-.9L12 2.8Z"/></svg>',
+      fuel: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h12"/><path d="M4 3h9a2 2 0 0 1 2 2v16H4V5a2 2 0 0 1 2-2Z"/><path d="M4 9h11"/><path d="M15 7h2.5a2 2 0 0 1 2 2v7a2 2 0 0 0 2 2 2 2 0 0 0 2-2v-6l-2.5-2.5"/></svg>',
+      grocery: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h2.2l2.2 12.2a2 2 0 0 0 2 1.6h8.4a2 2 0 0 0 2-1.6L21 7H5"/></svg>',
+      ferry: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18c1.5 1.2 3 1.2 4.5 0s3-1.2 4.5 0 3 1.2 4.5 0 3-1.2 4.5 0"/><path d="M6 14 4 18V9a2 2 0 0 1 2-2h9"/><path d="M15 6v8H4"/><path d="M15 9h3l2 3"/></svg>',
     };
 
-    /* Premium marker: glassmorphism circle with crisp SVG core */
-    const premiumMarker = (bg: string, content: string, size = 34, border = '#fff', glow = 'rgba(0,0,0,0.35)', foreground = '#fff') =>
-      pin(
-        `<div style="
-          background: linear-gradient(135deg, ${bg}, ${adjustColor(bg, -20)});
-          color:${foreground};width:${size}px;height:${size}px;border-radius:50%;
-          display:flex;align-items:center;justify-content:center;
-          font-size:${Math.round(size * 0.5)}px;
-          box-shadow:0 4px 12px ${glow}, 0 0 0 3px ${border};
-          border:2px solid ${border};
-          font-weight:900;
-        ">${content}</div>`,
-        size
-      );
+    /* Premium map-pin: gradient bol met lichte highlight en puntje */
+    const premiumMarker = (
+      bg: string,
+      content: string,
+      size = 34,
+      border = '#fff',
+      glow = 'rgba(11,39,53,0.35)',
+      foreground = '#fff'
+    ) => {
+      const tail = Math.round(size * 0.42);
+      const total = size + tail;
+      return L.divIcon({
+        className: 'custom-div-icon',
+        html: `<div style="position:relative;width:${size}px;height:${total}px;">
+            <div style="position:absolute;left:50%;top:${Math.round(size - tail * 0.28)}px;transform:translateX(-50%);width:0;height:0;border-left:${Math.round(tail * 0.6)}px solid transparent;border-right:${Math.round(tail * 0.6)}px solid transparent;border-top:${tail}px solid ${adjustColor(bg, -14)};filter:drop-shadow(0 5px 5px ${glow});"></div>
+            <div style="position:absolute;left:0;top:0;width:${size}px;height:${size}px;border-radius:50%;background:radial-gradient(circle at 50% 30%, ${adjustColor(bg, 22)}, ${bg} 58%, ${adjustColor(bg, -20)} 100%);color:${foreground};display:flex;align-items:center;justify-content:center;font-weight:900;font-size:${Math.round(size * 0.44)}px;border:2.5px solid ${border};box-shadow:0 8px 18px ${glow}, inset 0 1px 1px rgba(255,255,255,0.5);">
+              ${content}
+            </div>
+          </div>`,
+        iconSize: [size, total],
+        iconAnchor: [size / 2, total],
+        popupAnchor: [0, -total + 4],
+      });
+    };
 
     const startMarker = () => premiumMarker('#0B2735', markerIcons.home, 36, '#F4F6F7');
     const destMarker = () => premiumMarker('#0B2735', markerIcons.flag, 36, '#F4F6F7');
     const campingMarker = () => premiumMarker('#10B981', markerIcons.tent, 34, '#F4F6F7');
-    const dayMarker = (n: number) => premiumMarker('#0B7A7B', String(n), 30, '#F4F6F7');
-    const highlightPlannedMarker = () => premiumMarker('#059669', markerIcons.check, 30, '#F4F6F7');
+    const dayMarker = (n: number) => premiumMarker('#0B7A7B', String(n), 32, '#F4F6F7');
+    const highlightPlannedMarker = (dag?: number) =>
+      premiumMarker(
+        '#059669',
+        `${markerIcons.check}${dag !== undefined ? `<span style="position:absolute;top:-7px;right:-7px;min-width:16px;height:16px;padding:0 4px;border-radius:9999px;background:#0B2735;color:#fff;font-size:9px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 4px rgba(0,0,0,0.3);">${dag}</span>` : ''}`,
+        30,
+        '#F4F6F7'
+      );
     const highlightAvailableMarker = () => premiumMarker('#D6A23A', markerIcons.star, 30, '#F4F6F7', 'rgba(0,0,0,0.35)', '#0B2735');
+    const tankstationMarker = () => premiumMarker('#DC2626', markerIcons.fuel, 30, '#F4F6F7');
+    const supermarktMarker = () => premiumMarker('#7C3AED', markerIcons.grocery, 30, '#F4F6F7');
+    const ferryMarker = () => premiumMarker('#0891B2', markerIcons.ferry, 32, '#F4F6F7');
 
     // Helper: make color slightly darker for gradient
     function adjustColor(hex: string, amount: number): string {
@@ -604,7 +657,7 @@ export default function InteractieveKaart({
       if (!h.pos) return;
       const plannedDay = planned[h.key];
       const isPlanned = plannedDay !== undefined;
-      const icon = isPlanned ? highlightPlannedMarker() : highlightAvailableMarker();
+      const icon = isPlanned ? highlightPlannedMarker(plannedDay !== undefined ? plannedDay + 1 : undefined) : highlightAvailableMarker();
 
       const el = document.createElement('div');
       el.style.minWidth = '260px';
@@ -623,8 +676,10 @@ export default function InteractieveKaart({
             <div style="flex:1; min-width:0;">
               <div style="font-weight:800; font-size:13px; color:#0B2735; line-height:1.2;">${esc(h.naam)}</div>
               <div style="font-size:10px; font-weight:700; color:#0B7A7B; margin-top:2px;">${esc(h.raw?.categorie || 'Bezienswaardigheid')}</div>
-              <div style="font-size:11px; color:${isPlanned ? '#059669' : '#D97706'}; font-weight:700; margin-top:3px;">
-                ${isPlanned ? `✓ In route (${esc(dayLabels[plannedDay] || '')})` : '★ Beschikbaar voor planning'}
+              <div style="margin-top:4px;">
+                <span style="display:inline-block; font-size:11px; font-weight:800; padding:2px 8px; border-radius:9999px; ${isPlanned ? 'background:#DCFCE7; color:#166534;' : 'background:#FEF3C7; color:#92400E;'}">
+                  ${isPlanned ? `✓ Gepland in ${esc(dayLabels[plannedDay] || `Dag ${plannedDay + 1}`)}` : '★ Nog niet gepland'}
+                </span>
               </div>
             </div>
           </div>
@@ -655,13 +710,37 @@ export default function InteractieveKaart({
       markerRefs.current[`hl-${h.key}`] = m;
     });
 
+    // AI routevoorzieningen: ferry / tankstation / supermarkt (per laag te verbergen)
+    zichtbareVoorzieningen.forEach((v) => {
+      const icon = v.type === 'tankstation'
+        ? tankstationMarker()
+        : v.type === 'supermarkt'
+          ? supermarktMarker()
+          : ferryMarker();
+      const kleur = v.type === 'tankstation' ? '#DC2626' : v.type === 'supermarkt' ? '#7C3AED' : '#0891B2';
+      const label = v.type === 'tankstation' ? 'Tankstation' : v.type === 'supermarkt' ? 'Supermarkt' : 'Ferry';
+      const dag = typeof v.aanbevolenDag === 'number' && dayLabels[v.aanbevolenDag - 1]
+        ? `<div style="color:#4B5563;font-size:11px;margin-top:3px;">${esc(dayLabels[v.aanbevolenDag - 1])}</div>`
+        : '';
+      const popup = `<div style="font-family:inherit;font-size:12px;min-width:180px;">
+          <b style="color:#0B2735">${esc(v.naam)}</b>
+          <div style="color:${kleur};font-weight:800;font-size:10px;text-transform:uppercase;letter-spacing:0.04em;margin-top:1px;">${label}</div>
+          ${v.plaats ? `<div style="color:#4B5563;font-size:11px;margin-top:2px;">${esc(v.plaats)}</div>` : ''}
+          ${v.beschrijving ? `<div style="color:#4B5563;font-size:11px;line-height:1.35;margin-top:4px;">${esc(v.beschrijving)}</div>` : ''}
+          ${dag}
+          <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.naam + ' ' + (v.plaats || ''))}" target="_blank" rel="noreferrer" style="display:inline-block;margin-top:6px;color:#0B7A7B;font-weight:700;font-size:11px;">Open in Maps ↗</a>
+        </div>`;
+      const m = L.marker([v.lat, v.lng], { icon }).addTo(group).bindPopup(popup);
+      markerRefs.current[`rv-${v.id}`] = m;
+    });
+
     // Eenmalig inzoomen op de route zodra die verandert
     if (routePoints.length > 1 && lastFitKeyRef.current !== routeKey) {
       lastFitKeyRef.current = routeKey;
       map.fitBounds(L.latLngBounds(routePoints), { padding: [40, 40] });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapReady, routeLine, stopsResolved, highlightsResolved, planned, dayLabels]);
+  }, [mapReady, routeLine, stopsResolved, highlightsResolved, planned, dayLabels, zichtbareVoorzieningen]);
 
   /* ---------- Acties ---------- */
   const focusMarker = (markerKey: string, pos: LatLng | null) => {
@@ -711,74 +790,84 @@ export default function InteractieveKaart({
             ))}
           </div>
 
-          {/* Floating Layer Toggle Box */}
-          <div className="bg-white/95 backdrop-blur-md p-2 rounded-2xl shadow-lg border border-gray-200 text-[11px] font-bold text-[#0B2735] flex flex-col gap-1 w-fit min-w-[125px]">
-            <div className="flex items-center gap-1.5 px-1 py-0.5 text-[#0B7A7B] font-extrabold">
-              <PremiumDashboardIcon icon={Route} tone="teal" size="2xs" />
-              <span>Route</span>
+          {/* Premium legende + AI-lagen */}
+          <div className="bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-gray-200 text-[11px] font-bold text-[#0B2735] w-fit min-w-[172px] overflow-hidden">
+            <div className="flex items-center justify-between gap-2 px-3 py-2 bg-gradient-to-r from-[#0B2735] to-[#0B7A7B] text-white">
+              <span className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider">
+                <PremiumDashboardIcon icon={Layers} tone="glass" size="2xs" /> Legenda
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowLegenda((v) => !v)}
+                className="text-white/80 hover:text-white text-[10px] font-bold"
+              >
+                {showLegenda ? 'Verberg' : 'Toon'}
+              </button>
             </div>
-            <div className="flex items-center gap-1.5 px-1 py-0.5 text-gray-700 font-medium">
-              <PremiumDashboardIcon icon={BedDouble} tone="ink" size="2xs" /> <span>Overnachting</span>
-            </div>
-            <div className="flex items-center gap-1.5 px-1 py-0.5 text-emerald-700 font-medium">
-              <PremiumDashboardIcon icon={Tent} tone="emerald" size="2xs" /> <span>Camping</span>
-            </div>
-            <div className="flex items-center gap-1.5 px-1 py-0.5 text-amber-600 font-medium">
-              <PremiumDashboardIcon icon={Star} tone="gold" size="2xs" /> <span>Highlight</span>
-            </div>
-            <div className="flex items-center gap-1.5 px-1 py-0.5 text-teal-700 font-medium">
-              <PremiumDashboardIcon icon={Ship} tone="teal" size="2xs" /> <span>Ferry</span>
-            </div>
-            <div className="flex items-center gap-1.5 px-1 py-0.5 text-red-600 font-medium">
-              <PremiumDashboardIcon icon={Fuel} tone="rose" size="2xs" /> <span>Tankstation</span>
-            </div>
-            <div className="flex items-center gap-1.5 px-1 py-0.5 text-purple-600 font-medium">
-              <PremiumDashboardIcon icon={ShoppingCart} tone="ink" size="2xs" /> <span>Supermarkt</span>
-            </div>
-          </div>
-        </div>
 
-        {/* AI POI Toggle Controls */}
-        <div className="bg-white/95 backdrop-blur-md p-2 rounded-2xl shadow-lg border border-gray-200 text-[11px] font-bold text-[#0B2735] flex flex-col gap-1.5 w-fit min-w-[140px]">
-          <div className="flex items-center gap-1.5 px-1 py-0.5 text-[#0B7A7B] font-extrabold">
-            <PremiumDashboardIcon icon={Sparkles} tone="gold" size="2xs" />
-            <span>AI Locaties</span>
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className="flex items-center gap-2 px-1 py-0.5 text-teal-700 font-medium cursor-pointer">
-              <input type="checkbox" checked={showFerry} onChange={(e) => setShowFerry(e.target.checked)} className="w-4 h-4 accent-teal-600" />
-              <PremiumDashboardIcon icon={Ship} tone="teal" size="2xs" /> <span>Ferries</span>
-            </label>
-            <label className="flex items-center gap-2 px-1 py-0.5 text-red-600 font-medium cursor-pointer">
-              <input type="checkbox" checked={showTankstation} onChange={(e) => setShowTankstation(e.target.checked)} className="w-4 h-4 accent-rose-600" />
-              <PremiumDashboardIcon icon={Fuel} tone="rose" size="2xs" /> <span>Tankstations</span>
-            </label>
-            <label className="flex items-center gap-2 px-1 py-0.5 text-purple-600 font-medium cursor-pointer">
-              <input type="checkbox" checked={showSupermarkt} onChange={(e) => setShowSupermarkt(e.target.checked)} className="w-4 h-4 accent-purple-600" />
-              <PremiumDashboardIcon icon={ShoppingCart} tone="ink" size="2xs" /> <span>Supermarkten</span>
-            </label>
-          </div>
-        </div>
+            {showLegenda && (
+              <div className="p-2.5">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2 px-1 py-1">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#0B7A7B]" /> Reis &amp; route
+                  </div>
+                  <div className="flex items-center gap-2 px-1 py-1 text-emerald-700">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Camping
+                  </div>
+                  <div className="flex items-center gap-2 px-1 py-1 text-amber-700">
+                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Highlight
+                  </div>
+                </div>
 
-        {/* AI POI Toggle Controls */}
-        <div className="bg-white/95 backdrop-blur-md p-2 rounded-2xl shadow-lg border border-gray-200 text-[11px] font-bold text-[#0B2735] flex flex-col gap-1.5 w-fit min-w-[140px]">
-          <div className="flex items-center gap-1.5 px-1 py-0.5 text-[#0B7A7B] font-extrabold">
-            <PremiumDashboardIcon icon={Sparkles} tone="gold" size="2xs" />
-            <span>AI Locaties</span>
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className="flex items-center gap-2 px-1 py-0.5 text-teal-700 font-medium cursor-pointer">
-              <input type="checkbox" checked={showFerry} onChange={(e) => setShowFerry(e.target.checked)} className="w-4 h-4 accent-teal-600" />
-              <PremiumDashboardIcon icon={Ship} tone="teal" size="2xs" /> <span>Ferries</span>
-            </label>
-            <label className="flex items-center gap-2 px-1 py-0.5 text-red-600 font-medium cursor-pointer">
-              <input type="checkbox" checked={showTankstation} onChange={(e) => setShowTankstation(e.target.checked)} className="w-4 h-4 accent-rose-600" />
-              <PremiumDashboardIcon icon={Fuel} tone="rose" size="2xs" /> <span>Tankstations</span>
-            </label>
-            <label className="flex items-center gap-2 px-1 py-0.5 text-purple-600 font-medium cursor-pointer">
-              <input type="checkbox" checked={showSupermarkt} onChange={(e) => setShowSupermarkt(e.target.checked)} className="w-4 h-4 accent-purple-600" />
-              <PremiumDashboardIcon icon={ShoppingCart} tone="ink" size="2xs" /> <span>Supermarkten</span>
-            </label>
+                <div className="border-t border-gray-100 mt-1.5 pt-1.5 space-y-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowTankstation((v) => !v)}
+                    className={`w-full flex items-center justify-between gap-2 px-1 py-1 rounded-md transition ${showTankstation ? 'text-red-600 hover:bg-rose-50/70' : 'text-gray-400 hover:bg-gray-50'}`}
+                    title={showTankstation ? 'Tankstations verbergen' : 'Tankstations tonen'}
+                  >
+                    <span className="flex items-center gap-2">
+                      <span className={`w-2.5 h-2.5 rounded-full ${showTankstation ? 'bg-[#DC2626]' : 'bg-gray-300'}`} /> Tankstations
+                    </span>
+                    <span className="text-gray-400 font-medium">{voorzieningen.filter((v) => v.type === 'tankstation').length}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowSupermarkt((v) => !v)}
+                    className={`w-full flex items-center justify-between gap-2 px-1 py-1 rounded-md transition ${showSupermarkt ? 'text-purple-600 hover:bg-purple-50/70' : 'text-gray-400 hover:bg-gray-50'}`}
+                    title={showSupermarkt ? 'Supermarkten verbergen' : 'Supermarkten tonen'}
+                  >
+                    <span className="flex items-center gap-2">
+                      <span className={`w-2.5 h-2.5 rounded-full ${showSupermarkt ? 'bg-[#7C3AED]' : 'bg-gray-300'}`} /> Supermarkten
+                    </span>
+                    <span className="text-gray-400 font-medium">{voorzieningen.filter((v) => v.type === 'supermarkt').length}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowFerry((v) => !v)}
+                    className={`w-full flex items-center justify-between gap-2 px-1 py-1 rounded-md transition ${showFerry ? 'text-cyan-700 hover:bg-cyan-50/70' : 'text-gray-400 hover:bg-gray-50'}`}
+                    title={showFerry ? 'Ferries verbergen' : 'Ferries tonen'}
+                  >
+                    <span className="flex items-center gap-2">
+                      <span className={`w-2.5 h-2.5 rounded-full ${showFerry ? 'bg-[#0891B2]' : 'bg-gray-300'}`} /> Ferries
+                    </span>
+                    <span className="text-gray-400 font-medium">{voorzieningen.filter((v) => v.type === 'ferry').length}</span>
+                  </button>
+
+                  {voorzieningen.length === 0 && (
+                    <button
+                      type="button"
+                      onClick={laadReisvoorzieningen}
+                      disabled={voorzieningenBusy}
+                      className="mt-1 w-full bg-[#EBF5F6] hover:bg-teal-100 text-[#0B7A7B] border border-teal-200 rounded-lg px-2 py-1.5 text-[10px] font-extrabold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <PremiumDashboardIcon icon={Sparkles} tone="teal" size="2xs" />
+                      {voorzieningenBusy ? 'ReX zoekt…' : 'Laat ReX voorzieningen zoeken'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -825,21 +914,21 @@ export default function InteractieveKaart({
           </div>
         )}
 
-        {/* Bottom Bar: Scale / Tag Pills on left, Open in Google Maps on right */}
-        <div className="absolute bottom-3 left-3 z-[400] flex items-center gap-2 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl shadow-md border border-gray-200 text-[10px] font-bold text-gray-700 pointer-events-auto">
+        {/* Bottom Bar: schaal + actieve lagen */}
+        <div className="absolute bottom-3 left-3 z-[400] hidden sm:flex items-center gap-2 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl shadow-md border border-gray-200 text-[10px] font-bold text-gray-700 pointer-events-auto">
           <span className="text-gray-400 border-r border-gray-300 pr-2">50 km</span>
           <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-[#0B7A7B]"></span> Reis</span>
-          {landen.length > 0 ? (
-            landen.map((land) => (
-              <span key={land} className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-amber-500"></span> {land}</span>
-            ))
-          ) : (
-            <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-amber-500"></span> {bestemming || 'Bestemming'}</span>
+          <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-emerald-500"></span> Campings ({campingStops.length})</span>
+          <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-amber-500"></span> Highlights ({highlights.length})</span>
+          {showTankstation && zichtbareVoorzieningen.some((v) => v.type === 'tankstation') && (
+            <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-[#DC2626]"></span> Tankstations</span>
           )}
-          <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-amber-400"></span> Campings</span>
-          <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-teal-500"></span> Punten</span>
-          <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-[#0B7A7B]"></span> Reis</span>
-          <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-rose-500"></span> Routewijzigingen</span>
+          {showSupermarkt && zichtbareVoorzieningen.some((v) => v.type === 'supermarkt') && (
+            <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-[#7C3AED]"></span> Supermarkten</span>
+          )}
+          {showFerry && zichtbareVoorzieningen.some((v) => v.type === 'ferry') && (
+            <span className="flex items-center gap-1 text-[#0B2735]"><span className="w-2 h-2 rounded-full bg-[#0891B2]"></span> Ferries</span>
+          )}
         </div>
 
         <div className="absolute bottom-3 right-3 z-[400] pointer-events-auto">
@@ -909,95 +998,154 @@ export default function InteractieveKaart({
           </div>
         </div>
 
-        {/* Legenda - Premium Look */ }
-        <aside className="bg-white/10 border border-white/15 rounded-2xl p-4 text-xs space-y-5 max-h-[460px] overflow-y-auto font-sans">
-          <section className="p-3 rounded-xl bg-white/10 border border-white/15">
-            <p className="font-extrabold text-[10px] text-gray-400 uppercase tracking-wider mb-3">Route</p>
-            <ul className="space-y-2">
-              <li className="flex items-center gap-2 font-bold text-[11px]">
-                <Flag className="w-4 h-4 text-[#0B7A7B]" /> {vertrek || 'Start'}
-              </li>
-              {dagStops.map((s) => (
-                <li key={s.key}>
-                  <button
-                    onClick={() => focusMarker(s.key, s.pos)}
-                    className="w-full text-left flex items-center gap-2 hover:bg-white/10 rounded-lg px-2 py-1.5"
-                  >
-                    <span className="w-5 h-5 rounded-full bg-[#0B7A7B] text-[10px] font-extrabold flex items-center justify-center">
-                      {(s.dayIdx ?? 0) + 1}
-                    </span>
-                    <span className="truncate text-[10px]">{s.label}</span>
-                  </button>
-                </li>
-              ))}
-              <li className="flex items-center gap-2 font-bold text-[11px]">
-                <MapPin className="w-4 h-4 text-[#0B7A7B]" /> {bestemming || 'Bestemming'}
-              </li>
-            </ul>
-          </section>
+        {/* Legenda — Premium */}
+        <aside className="bg-gradient-to-b from-[#0E2931]/95 to-[#0B2735]/95 border border-white/15 rounded-2xl text-xs max-h-[460px] overflow-y-auto font-sans shadow-xl">
+          <div className="px-4 py-3 border-b border-white/10 flex items-center gap-2 sticky top-0 bg-[#0E2931]/95 backdrop-blur z-10">
+            <span className="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center text-[#D6A23A]">
+              <Layers className="w-4 h-4" />
+            </span>
+            <div>
+              <p className="font-extrabold text-[11px] text-white">Legenda</p>
+              <p className="text-[9px] text-gray-400">{vertrek || 'Start'} → {bestemming || 'Bestemming'}</p>
+            </div>
+          </div>
 
-          <section className="p-3 rounded-xl bg-white/10 border border-white/15">
-            <p className="font-extrabold text-[10px] text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1">
-              <Tent className="w-3.5 h-3.5" /> Geselecteerde campings ({campingStops.length})
-            </p>
-            {campingStops.length === 0 && <p className="text-gray-400 text-[10px]">Nog geen campings geselecteerd.</p>}
-            <ul className="space-y-1.5">
-              {campingStops.map((s) => (
-                <li key={s.key}>
-                  <button
-                    onClick={() => focusMarker(s.key, s.pos)}
-                    className="w-full text-left flex items-start gap-2 hover:bg-white/10 rounded-lg px-2 py-1.5"
-                  >
-                    <PremiumDashboardIcon icon={Tent} tone="emerald" size="xs" />
-                    <span className="min-w-0">
-                      <span className="block font-bold truncate text-[10px]">{s.label}</span>
-                      <span className="block text-[9px] text-gray-400">{dayLabels[s.dayIdx ?? 0]}</span>
-                    </span>
-                  </button>
+          <div className="p-3 space-y-3">
+            <section className="p-3 rounded-xl bg-white/5 border border-white/10">
+              <p className="font-extrabold text-[10px] text-[#D6A23A] uppercase tracking-wider mb-3">Route</p>
+              <ul className="space-y-2">
+                <li className="flex items-center gap-2 font-bold text-[11px]">
+                  <Flag className="w-4 h-4 text-[#0B7A7B]" /> {vertrek || 'Start'}
                 </li>
-              ))}
-            </ul>
-          </section>
-
-          <section className="p-3 rounded-xl bg-white/10 border border-white/15">
-            <p className="font-extrabold text-[10px] text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1">
-              <Star className="w-3.5 h-3.5" /> Highlights in de regio ({highlights.length})
-            </p>
-            {highlights.length === 0 && <p className="text-gray-400 text-[10px]">Geen highlights beschikbaar.</p>}
-            <ul className="space-y-1.5">
-              {highlightsResolved.map((h) => {
-                const dayIdx = planned[h.key];
-                const isPlanned = dayIdx !== undefined;
-                return (
-                  <li key={h.key}>
+                {dagStops.map((s) => (
+                  <li key={s.key}>
                     <button
-                      onClick={() => focusMarker(`hl-${h.key}`, h.pos)}
-                      disabled={!h.pos}
-                      className="w-full text-left flex items-start gap-2 hover:bg-white/10 rounded-lg px-2 py-1.5 disabled:opacity-50"
+                      onClick={() => focusMarker(s.key, s.pos)}
+                      className="w-full text-left flex items-center gap-2 hover:bg-white/10 rounded-lg px-2 py-1.5"
                     >
-                      <span
-                        className={`mt-0.5 w-5 h-5 shrink-0 rounded-full flex items-center justify-center text-[10px] ${
-                          isPlanned ? 'bg-emerald-600' : 'bg-[#D6A23A]'
-                        }`}
-                      >
-                        {isPlanned ? '✓' : '★'}
+                      <span className="w-5 h-5 rounded-full bg-[#0B7A7B] text-[10px] font-extrabold flex items-center justify-center">
+                        {(s.dayIdx ?? 0) + 1}
                       </span>
+                      <span className="truncate text-[10px]">{s.label}</span>
+                    </button>
+                  </li>
+                ))}
+                <li className="flex items-center gap-2 font-bold text-[11px]">
+                  <MapPin className="w-4 h-4 text-[#0B7A7B]" /> {bestemming || 'Bestemming'}
+                </li>
+              </ul>
+            </section>
+
+            <section className="p-3 rounded-xl bg-white/5 border border-white/10">
+              <p className="font-extrabold text-[10px] text-emerald-300 uppercase tracking-wider mb-3 flex items-center gap-1">
+                <Tent className="w-3.5 h-3.5" /> Geselecteerde campings ({campingStops.length})
+              </p>
+              {campingStops.length === 0 && <p className="text-gray-400 text-[10px]">Nog geen campings geselecteerd.</p>}
+              <ul className="space-y-1.5">
+                {campingStops.map((s) => (
+                  <li key={s.key}>
+                    <button
+                      onClick={() => focusMarker(s.key, s.pos)}
+                      className="w-full text-left flex items-start gap-2 hover:bg-white/10 rounded-lg px-2 py-1.5"
+                    >
+                      <PremiumDashboardIcon icon={Tent} tone="emerald" size="xs" />
                       <span className="min-w-0">
-                        <span className="block font-bold truncate text-[10px]">{h.naam}</span>
-                        <span className="block text-[9px] text-gray-400">
-                          {isPlanned
-                            ? `In planning · ${dayLabels[dayIdx] ?? ''}`
-                            : h.pos
-                            ? 'Klik om te bekijken en toe te voegen'
-                            : 'Locatie wordt gezocht…'}
-                        </span>
+                        <span className="block font-bold truncate text-[10px]">{s.label}</span>
+                        <span className="block text-[9px] text-gray-400">{dayLabels[s.dayIdx ?? 0]}</span>
                       </span>
                     </button>
                   </li>
-                );
-              })}
-            </ul>
-          </section>
+                ))}
+              </ul>
+            </section>
+
+            <section className="p-3 rounded-xl bg-white/5 border border-white/10">
+              <p className="font-extrabold text-[10px] text-amber-200 uppercase tracking-wider mb-3 flex items-center gap-1">
+                <Star className="w-3.5 h-3.5" /> Highlights in de regio ({highlights.length})
+              </p>
+              {highlights.length === 0 && <p className="text-gray-400 text-[10px]">Geen highlights beschikbaar.</p>}
+              <ul className="space-y-1.5">
+                {highlightsResolved.map((h) => {
+                  const dayIdx = planned[h.key];
+                  const isPlanned = dayIdx !== undefined;
+                  return (
+                    <li key={h.key}>
+                      <button
+                        onClick={() => focusMarker(`hl-${h.key}`, h.pos)}
+                        disabled={!h.pos}
+                        className="w-full text-left flex items-start gap-2 hover:bg-white/10 rounded-lg px-2 py-1.5 disabled:opacity-50"
+                      >
+                        <span
+                          className={`mt-0.5 w-5 h-5 shrink-0 rounded-full flex items-center justify-center text-[10px] ${
+                            isPlanned ? 'bg-emerald-600' : 'bg-[#D6A23A]'
+                          }`}
+                        >
+                          {isPlanned ? '✓' : '★'}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block font-bold truncate text-[10px]">{h.naam}</span>
+                          <span className="block text-[9px] text-gray-400">
+                            {isPlanned
+                              ? `In planning · ${dayLabels[dayIdx] ?? ''}`
+                              : h.pos
+                              ? 'Klik om te bekijken en toe te voegen'
+                              : 'Locatie wordt gezocht…'}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+
+            <section className="p-3 rounded-xl bg-white/5 border border-white/10">
+              <p className="font-extrabold text-[10px] text-[#D6A23A] uppercase tracking-wider mb-2">Lagen</p>
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => setShowTankstation((v) => !v)}
+                  className={`w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 transition ${showTankstation ? 'text-rose-200 hover:bg-white/10' : 'text-gray-500 hover:bg-white/5'}`}
+                >
+                  <span className="flex items-center gap-2 text-[10px] font-bold">
+                    <span className={`w-2.5 h-2.5 rounded-full ${showTankstation ? 'bg-[#DC2626]' : 'bg-gray-500'}`} /> Tankstations
+                  </span>
+                  <span className="text-[10px] text-gray-400 font-bold">{voorzieningen.filter((v) => v.type === 'tankstation').length}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowSupermarkt((v) => !v)}
+                  className={`w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 transition ${showSupermarkt ? 'text-purple-200 hover:bg-white/10' : 'text-gray-500 hover:bg-white/5'}`}
+                >
+                  <span className="flex items-center gap-2 text-[10px] font-bold">
+                    <span className={`w-2.5 h-2.5 rounded-full ${showSupermarkt ? 'bg-[#7C3AED]' : 'bg-gray-500'}`} /> Supermarkten
+                  </span>
+                  <span className="text-[10px] text-gray-400 font-bold">{voorzieningen.filter((v) => v.type === 'supermarkt').length}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowFerry((v) => !v)}
+                  className={`w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 transition ${showFerry ? 'text-cyan-200 hover:bg-white/10' : 'text-gray-500 hover:bg-white/5'}`}
+                >
+                  <span className="flex items-center gap-2 text-[10px] font-bold">
+                    <span className={`w-2.5 h-2.5 rounded-full ${showFerry ? 'bg-[#0891B2]' : 'bg-gray-500'}`} /> Ferries
+                  </span>
+                  <span className="text-[10px] text-gray-400 font-bold">{voorzieningen.filter((v) => v.type === 'ferry').length}</span>
+                </button>
+                {voorzieningen.length === 0 && (
+                  <button
+                    type="button"
+                    onClick={laadReisvoorzieningen}
+                    disabled={voorzieningenBusy}
+                    className="mt-1 w-full bg-white/10 hover:bg-white/20 text-white rounded-lg px-2 py-1.5 text-[10px] font-extrabold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 border border-white/15"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    {voorzieningenBusy ? 'ReX zoekt…' : 'Laat ReX voorzieningen zoeken'}
+                  </button>
+                )}
+              </div>
+            </section>
+          </div>
         </aside>
       </div>
     </div>

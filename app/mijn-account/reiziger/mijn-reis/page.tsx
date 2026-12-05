@@ -275,7 +275,7 @@ export default function MijnReisPage() {
           <div className="w-16 h-16 rounded-full bg-[#0B7A7B]/10 flex items-center justify-center text-4xl mx-auto mb-6">
             <Compass className="w-8 h-8 text-[#0B7A7B]" />
           </div>
-          <h1 className="text-3xl font-extrabold text-[#0B2735] mb-2">Geen opgeslagen reizen</h1>
+          <h1 className="text-2xl font-extrabold text-[#0B2735] mb-2">Geen opgeslagen reizen</h1>
           <p className="text-gray-600 mb-8">
             Je hebt nog geen reizen opgeslagen. Start een nieuwe reis met ReX.
           </p>
@@ -301,7 +301,7 @@ export default function MijnReisPage() {
               </div>
               <span className="text-xs font-black text-[#D6A23A] uppercase tracking-wider">Mijn reisdossier</span>
             </div>
-            <h1 className="text-4xl font-extrabold text-[#0B2735] mb-2 tracking-tight">Kies een reis</h1>
+            <h1 className="text-3xl font-extrabold text-[#0B2735] mb-2 tracking-tight">Kies een reis</h1>
             <p className="text-[#0B2735]/60 text-lg font-bold">Selecteer een opgeslagen reis om verder te plannen</p>
           </div>
           {trips.length >= 3 ? (
@@ -439,7 +439,7 @@ export default function MijnReisPage() {
           <div className="w-16 h-16 rounded-full bg-[#0B7A7B]/10 flex items-center justify-center text-5xl mx-auto mb-8 border-4 border-[#0B7A7B]/20">
             <Compass className="w-8 h-8 text-[#0B7A7B]" />
           </div>
-          <h1 className="text-3xl font-extrabold text-[#0B2735] mb-4">Geen opgeslagen reizen</h1>
+          <h1 className="text-2xl font-extrabold text-[#0B2735] mb-4">Geen opgeslagen reizen</h1>
           <p className="text-[#0B2735]/60 text-lg font-bold mb-8">
             Je hebt nog geen reizen opgeslagen. Start een nieuwe reis met ReX.
           </p>
@@ -455,8 +455,8 @@ export default function MijnReisPage() {
 
   // Dashboard-weergave voor de geselecteerde trip
   return (
-    <div className="max-w-[1600px] mx-auto px-3 sm:px-6 mt-4 pb-12">
-        <div className="flex items-center justify-between mb-8">
+    <div className="w-full mt-2 pb-12">
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
           <button
             onClick={() => setSelectedTrip(null)}
@@ -464,7 +464,7 @@ export default function MijnReisPage() {
           >
             <span className="w-3 h-3">←</span> Terug naar reisdossier
           </button>
-          <h1 className="text-3xl font-extrabold text-[#0B2735] mb-1">{planData.bestemming || 'Mijn Reis'}</h1>
+          <h1 className="text-2xl sm:text-[26px] font-extrabold text-[#0B2735] mb-1">{planData.bestemming || 'Mijn Reis'}</h1>
           <p className="text-[11px] text-gray-500">{planData.vertrekLocatie} → {planData.bestemming}</p>
         </div>
         <div className="flex items-center gap-3">

@@ -45,8 +45,9 @@ import {
   MessageCircle
 } from 'lucide-react';
 import InteractieveKaart from './interactievekaart';
+import RexChat from './rexchat';
 import { DailyWeatherForecastCard } from './weatherwidget';
-import { fetchDestinationImage } from './destination-images';
+import { fetchDestinationImage, fetchPlaceImage } from './destination-images';
 import PremiumDashboardIcon from './premium-dashboard-icon';
 import { getConcreteWandelingen } from '../wandelingen';
 import type { Reisvoorziening } from '../reisvoorzieningen';
@@ -137,10 +138,49 @@ export default function ReisDashboard({
 
   const [destinationImage, setDestinationImage] = useState<string | null>(null);
 
+  // Aangevulde dag-/highlight-afbeeldingen voor dagen zonder (passende) foto.
+  const [fotoOverrides, setFotoOverrides] = useState<Record<string, string>>({});
+
   // Dagen: echte planning telt zoveel etappes als er zijn; anders totaalNachten uit de wizard.
   const totaalDagen = dagLijst.length > 0
     ? dagLijst.length
     : (profiel?.totaalNachten || null);
+
+  // Haal per dag een passende locatiefoto op wanneer die ontbreekt
+  // (bijv. bij reeds opgeslagen reizen). Resultaten worden gecached.
+  useEffect(() => {
+    let actief = true;
+    const isEchteFoto = (v: unknown) =>
+      typeof v === 'string' && /^https?:\/\//.test(v) && !/1506744038136|picsum/i.test(v);
+
+    const updates: Record<string, string> = {};
+    const taken: Promise<void>[] = [];
+
+    dagLijst.forEach((dag, idx) => {
+      const dagNaam = String(dag?.eindpunt || dag?.startpunt || '')
+        .split(/[(,/·–-]|→/)[0]
+        .trim();
+      if (!isEchteFoto(dag?.foto) && dagNaam.length > 1) {
+        taken.push(
+          fetchPlaceImage(dagNaam).then((src) => {
+            if (actief && src) updates[`dag-${idx}`] = src;
+          })
+        );
+      }
+    });
+
+    if (taken.length === 0) return;
+    Promise.all(taken).then(() => {
+      if (actief && Object.keys(updates).length > 0) {
+        setFotoOverrides((prev) => ({ ...updates, ...prev }));
+      }
+    });
+
+    return () => {
+      actief = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dagLijst]);
 
   // Alle bezienswaardigheden op de bestemming — uitsluitend echte AI-data uit de
   // chatwizard/generatie. Geen hardcoded aannames (zoals Noorwegen): ontbreekt de
@@ -211,6 +251,7 @@ export default function ReisDashboard({
   const [showBoekingenModal, setShowBoekingenModal] = useState(false);
   const [showVerhaalModal, setShowVerhaalModal] = useState(false);
   const [showTripEditModal, setShowTripEditModal] = useState(false);
+  const [showRexChat, setShowRexChat] = useState(false);
   const [tripEditForm, setTripEditForm] = useState({ bestemming: '', vertrekLocatie: '', startDatum: '', eindDatum: '', voertuigLabel: '', maxRijUrenHeenreis: '', maxRijUrenOpBestemming: '' });
   const [showHighlightEditModal, setShowHighlightEditModal] = useState(false);
   const [highlightEditIndex, setHighlightEditIndex] = useState<number | null>(null);
@@ -228,6 +269,27 @@ export default function ReisDashboard({
   const [routeSaved, setRouteSaved] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+
+  // Past door ReX voorgestelde dagwijzigingen toe op de planning.
+  const pasDagAanpassingenToe = (aanpassingen: any[]) => {
+    if (!Array.isArray(aanpassingen) || aanpassingen.length === 0) return;
+    const next = dagLijst.map((d) => ({ ...d }));
+    let gewijzigd = false;
+
+    aanpassingen.forEach((a) => {
+      const gezochteNr = String(a?.dagNr || '').trim();
+      if (!gezochteNr || !a?.velden || typeof a.velden !== 'object') return;
+      const idx = next.findIndex((d, i) => String(d?.dagNr || `Dag ${i + 1}`).trim() === gezochteNr);
+      if (idx >= 0) {
+        next[idx] = { ...next[idx], ...a.velden };
+        gewijzigd = true;
+      }
+    });
+
+    if (!gewijzigd) return;
+    setDagLijst(next);
+    setToast('ReX heeft je reis bijgewerkt');
+  };
 
   // Sync met parent profiel
   useEffect(() => {
@@ -1032,6 +1094,14 @@ export default function ReisDashboard({
         </div>
       )}
 
+      {/* ReX chatbot */}
+      <RexChat
+        open={showRexChat}
+        onClose={() => setShowRexChat(false)}
+        profiel={{ ...profiel, dagPlanningsLijst: dagLijst }}
+        onApply={pasDagAanpassingenToe}
+      />
+
       {/* NOTIFICATIEBALK WANNEER ER RECENT BEZIENSWAARDIGHEDEN ZIJN TOEGEVOEGD */}
       {recenteToegevoegdeHighlights.length > 0 && (
         <div className="bg-gradient-to-r from-teal-900 via-[#0B7A7B] to-emerald-800 text-white p-3.5 rounded-2xl shadow-md flex flex-col sm:flex-row items-center justify-between gap-3 border border-teal-400/30 animate-fadeIn">
@@ -1101,7 +1171,7 @@ export default function ReisDashboard({
         <div className="relative z-10 flex flex-col xl:flex-row xl:items-start justify-between gap-4">
           <div className="space-y-2 max-w-3xl">
             <span className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-teal-100 block drop-shadow-sm">Jouw roadtrip</span>
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight drop-shadow-md break-words">
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight drop-shadow-md break-words">
               {bestemming !== 'Nog te kiezen' ? `Roadtrip naar ${bestemming}` : 'Jouw volgende roadtrip'}
             </h1>
             <p className="text-sm sm:text-base font-bold text-white/95 drop-shadow-sm">
@@ -1331,21 +1401,19 @@ export default function ReisDashboard({
                 <button
                   type="button"
                   onClick={() => setShowRouteModal(true)}
-                  className="text-[10px] font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 px-3 py-1.5 rounded-lg flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap"
+                  className="text-[11px] font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 px-3 py-1.5 rounded-lg flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap"
                   title="Route bewerken of optimaliseren"
                 >
                   <PremiumDashboardIcon icon={ArrowUpDown} tone="teal" size="xs" />
-                  <span className="hidden sm:inline">Bewerk route</span>
-                  <span className="hidden sm:hidden">Route</span>
+                  <span>Bewerk route</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleAddDag}
-                  className="text-xs font-bold text-[#0B7A7B] bg-white hover:bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 flex items-center justify-center gap-0.5 cursor-pointer whitespace-nowrap"
+                  className="text-[11px] font-bold text-[#0B7A7B] bg-white hover:bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5 flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap"
                 >
                   <PremiumDashboardIcon icon={Plus} tone="teal" size="xs" />
-                  <span className="hidden sm:inline">Dag toevoegen</span>
-                  <span className="hidden sm:hidden">+ Dag</span>
+                  <span>Dag toevoegen</span>
                 </button>
               </div>
             </div>
@@ -1372,7 +1440,7 @@ export default function ReisDashboard({
                     <div
                       onClick={() => {
                         setActiveDayIdx(idx);
-                        setActieveDagDetail?.(dag);
+                        setActieveDagDetail?.({ ...dag, foto: fotoOverrides[`dag-${idx}`] || dag.foto });
                       }}
                       className={`p-3 sm:p-4 rounded-2xl border transition-all cursor-pointer flex items-center gap-3 sm:gap-4 touch-target ${
                         isSelected
@@ -1381,9 +1449,10 @@ export default function ReisDashboard({
                       }`}
                     >
                       <img
-                        src={dag.foto || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=200&q=80'}
+                        src={fotoOverrides[`dag-${idx}`] || dag.foto || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=200&q=80'}
                         alt={dag.titel}
-                        className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl object-cover shrink-0 border border-black/5"
+                        className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover shrink-0 border border-black/5 shadow-sm"
+                        onError={(e) => { (e.target as HTMLImageElement).src = '/homepage background.webp'; }}
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1 min-w-0 text-[11px] leading-tight">
@@ -1538,10 +1607,10 @@ export default function ReisDashboard({
               </p>
             </div>
 
-            {/* Directe knop naar ReX ChatWizard */}
+            {/* Directe knop naar ReX chat */}
             <button
               type="button"
-              onClick={handleStartChatWizard}
+              onClick={() => setShowRexChat(true)}
               className="w-full bg-gradient-to-r from-[#0B7A7B] to-[#0B2735] hover:opacity-95 text-white font-extrabold text-xs py-2.5 px-3 rounded-xl transition flex items-center justify-center gap-2 shadow-sm cursor-pointer print:hidden"
             >
               <PremiumDashboardIcon icon={MessageCircle} tone="glass" size="xs" />
@@ -1549,7 +1618,7 @@ export default function ReisDashboard({
             </button>
 
             {/* 4 Actieknoppen in 2x2 grid */}
-            <div className="grid grid-cols-2 gap-2 text-sm font-extrabold print:hidden touch-target" data-html2canvas-ignore="true">
+            <div className="grid grid-cols-2 gap-2 text-[11px] font-bold leading-tight print:hidden touch-target" data-html2canvas-ignore="true">
               <button
                 type="button"
                 onClick={() => setShowRouteModal(true)}

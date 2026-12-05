@@ -163,24 +163,40 @@ async function verrijkHighlightsMetFoto(highlights: any[]): Promise<any[]> {
   });
 }
 
-// Enrich daily stops with real photos and keep provided images at display quality.
+// Enrich daily stops with real photos that match the day's location and highlights.
 async function verrijkDagenMetFoto(dagLijst: any[]): Promise<any[]> {
   if (!Array.isArray(dagLijst)) return dagLijst;
-  return mapLimit(dagLijst, 10, async (dag) => {
-    const highlightNaam = Array.isArray(dag?.extraHighlights) && dag.extraHighlights.length > 0
-      ? (dag.extraHighlights[0]?.titel || dag.extraHighlights[0]?.naam || dag.extraHighlights[0]?.title || '')
-      : '';
-    const naam = highlightNaam || dag?.eindpunt || dag?.titel || dag?.startpunt || '';
-    const wiki = await wikipediaFoto(naam);
+
+  return mapLimit(dagLijst, 8, async (dag) => {
+    const extra = Array.isArray(dag?.extraHighlights) ? dag.extraHighlights : [];
+
+    // Geef elke highlight een echte, bijbehorende foto (Wikipedia, anders AI-foto).
+    const verrijkteExtra = await mapLimit(extra, 6, async (eh: any) => {
+      const naam = eh?.naam || eh?.titel || eh?.title || '';
+      const wiki = naam ? await wikipediaFoto(naam) : null;
+      return { ...eh, foto: wiki || optimaliseerUnsplashFoto(eh?.foto) };
+    });
+
+    // Kies een foto die de dag representeert: eerst het dag-eindpunt (plaats),
+    // daarna het startpunt, anders de eerste highlight met een echte foto.
+    const kandidaten = [dag?.eindpunt, dag?.startpunt]
+      .filter((n) => typeof n === 'string' && n.trim().length > 1)
+      .map((n: string) => n.split(/[(,/·–-]|→/)[0].trim())
+      .filter((n: string) => n.length > 1);
+
+    let dagFoto: string | null = null;
+    for (const naam of kandidaten) {
+      dagFoto = await wikipediaFoto(naam);
+      if (dagFoto) break;
+    }
+    if (!dagFoto) {
+      dagFoto = (verrijkteExtra.find((e: any) => e?.foto)?.foto as string) || optimaliseerUnsplashFoto(dag?.foto) || null;
+    }
+
     return {
       ...dag,
-      foto: wiki || optimaliseerUnsplashFoto(dag?.foto),
-      extraHighlights: Array.isArray(dag?.extraHighlights)
-        ? dag.extraHighlights.map((eh: any) => ({
-            ...eh,
-            foto: optimaliseerUnsplashFoto(eh?.foto),
-          }))
-        : dag?.extraHighlights,
+      foto: dagFoto || dag?.foto,
+      extraHighlights: verrijkteExtra,
     };
   });
 }
@@ -260,6 +276,80 @@ Antwoord uitsluitend als JSON:
       return NextResponse.json({
         success: true,
         reisvoorzieningen: parseReisvoorzieningen(parsed.reisvoorzieningen),
+      });
+    }
+
+    if (actie === 'chat') {
+      const bericht = String(body.bericht || '').trim();
+      if (!bericht) {
+        return NextResponse.json({ success: false, fout: 'Leeg bericht' }, { status: 400 });
+      }
+
+      const geschiedenis = Array.isArray(body.geschiedenis) ? body.geschiedenis.slice(-8) : [];
+      const dagPlanningsLijst = Array.isArray(profiel?.dagPlanningsLijst) ? profiel.dagPlanningsLijst : [];
+
+      const context = {
+        bestemming: profiel?.bestemming,
+        vertrekLocatie: profiel?.vertrekLocatie,
+        aantalReizigers: profiel?.aantalReizigers,
+        voertuig: profiel?.gekozenHuurVoertuig?.title || profiel?.autoMerkModel,
+        dagPlanningsLijst: dagPlanningsLijst.map((d: any, i: number) => ({
+          dagNr: d?.dagNr || `Dag ${i + 1}`,
+          titel: d?.titel,
+          startpunt: d?.startpunt,
+          eindpunt: d?.eindpunt,
+          beschrijving: d?.beschrijving,
+          ochtendActiviteit: d?.ochtendActiviteit,
+          middagActiviteit: d?.middagActiviteit,
+          acsiCamping: d?.acsiCamping,
+          extraHighlights: d?.extraHighlights,
+        })),
+      };
+
+      const gesprek = geschiedenis
+        .map((m: any) => `${m?.rol === 'user' ? 'Reiziger' : 'ReX'}: ${String(m?.tekst || '').slice(0, 800)}`)
+        .join('\n');
+
+      const prompt = `Je bent ReX, een vriendelijke en deskundige AI-reisassistent voor camperreizen. Je helpt de reiziger zijn/haar reis aan te passen of advies te geven.
+
+HUIDIGE REIS (JSON):
+${JSON.stringify(context)}
+
+GESPREK TOT NU TOE:
+${gesprek || '(nog geen eerdere berichten)'}
+
+BERICHT VAN DE REIZIGER: "${bericht}"
+
+Antwoord in het Nederlands, warm en concreet. Als de reiziger om een concrete aanpassing van de dagplanning vraagt, geef die dan terug als 'dagAanpassingen': een lijst met per dag alléén de gewijzigde velden, met het juiste 'dagNr'. Geldige dagvelden: titel, startpunt, eindpunt, beschrijving, ochtendActiviteit, middagActiviteit, rijAfstandKm, rijUren, aantalNachten, acsiCamping{naam,kenmerk}, extraHighlights. Verzin geen onrealistische zaken en wijzig alleen wat nodig is.
+
+Antwoord uitsluitend als JSON:
+{
+  "antwoord": "warme, concrete reactie aan de reiziger",
+  "dagAanpassingen": [
+    { "dagNr": "Dag 4", "velden": { "middagActiviteit": "..." } }
+  ]
+}
+Laat 'dagAanpassingen' weg of maak de lijst leeg als er geen wijziging nodig is.`;
+
+      const data = await vraagGeminiMetFallback(apiKey, {
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0.6,
+          responseMimeType: 'application/json',
+          maxOutputTokens: 4096,
+        },
+      });
+
+      const textResult = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      const jsonMatch = textResult.match(/\{[\s\S]*\}/);
+      const parsed = jsonMatch ? parseJSONSafe(jsonMatch[0]) : { antwoord: textResult };
+
+      return NextResponse.json({
+        success: true,
+        antwoord: typeof parsed.antwoord === 'string' && parsed.antwoord.trim()
+          ? parsed.antwoord
+          : 'Ik heb je bericht ontvangen.',
+        dagAanpassingen: Array.isArray(parsed.dagAanpassingen) ? parsed.dagAanpassingen : [],
       });
     }
 

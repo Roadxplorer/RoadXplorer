@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { getConcreteWandelingen } from '../wandelingen';
+import { fetchPlaceImage } from './destination-images';
 import { 
   X, 
   Footprints, 
@@ -67,6 +68,29 @@ export default function DagDetailModal({
   const [editCampingNaam, setEditCampingNaam] = useState(huidigeDag?.acsiCamping?.naam || '');
   const [editNachten, setEditNachten] = useState(huidigeDag?.aantalNachten || 1);
 
+  // Als de dag (nog) geen passende foto heeft, zoek er één op basis van de locatie.
+  const [heroFoto, setHeroFoto] = useState<string | null>(null);
+  useEffect(() => {
+    const foto = typeof huidigeDag?.foto === 'string' ? huidigeDag.foto : '';
+    const isGeneriek = !foto || /1506744038136|picsum|homepage background/i.test(foto);
+    if (!isGeneriek) {
+      setHeroFoto(null);
+      return;
+    }
+    const naam = String(huidigeDag?.eindpunt || huidigeDag?.startpunt || '')
+      .split(/[(,/·–-]|→/)[0]
+      .trim();
+    if (naam.length < 2) return;
+
+    let actief = true;
+    fetchPlaceImage(naam).then((src) => {
+      if (actief && src) setHeroFoto(src);
+    });
+    return () => {
+      actief = false;
+    };
+  }, [huidigeDag?.foto, huidigeDag?.eindpunt, huidigeDag?.startpunt]);
+
   if (!isGelijkOpen || !huidigeDag) return null;
 
   const startNavigatie = (bestemmingNaam: string) => {
@@ -77,7 +101,7 @@ export default function DagDetailModal({
   const extraHighlights: any[] = Array.isArray(huidigeDag.extraHighlights) ? huidigeDag.extraHighlights : [];
   const dagTitel = huidigeDag.titel || `Etappe ${huidigeDag.dagNr || '1'}`;
   const dagNummer = huidigeDag.dagNr || 'DAG 1';
-  const dagFoto = huidigeDag.foto || huidigeDag.afbeelding || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80';
+  const dagFoto = heroFoto || huidigeDag.foto || huidigeDag.afbeelding || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80';
   const km = huidigeDag.rijAfstandKm || 200;
   const uren = huidigeDag.rijUren || 3;
   const wandelingen = getConcreteWandelingen(huidigeDag.wandeling);
