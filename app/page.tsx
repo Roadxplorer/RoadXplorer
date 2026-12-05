@@ -147,7 +147,7 @@ export default function Home() {
       </section>
 
       {/* 2. Interactieve Zoekbalk & Resultaten (HomeSearch component) */}
-      <section className="w-full -mt-6 sm:-mt-10 px-4 sm:px-6 relative z-30 pb-12">
+      <section className="w-full -mt-6 sm:-mt-8 md:-mt-4 px-4 sm:px-6 relative z-30 pb-12">
         <HomeSearch />
       </section>
 
@@ -194,17 +194,16 @@ export default function Home() {
       </section>
       </div>
 
-      {/* 4. Hoe het werkt & Populaire reizen (Tablet-geoptimaliseerd grid) */}
+      {/* 4. Hoe het werkt & Populaire reizen */}
       <section id="inspiratie" className="bg-white py-16 px-4 sm:px-6 border-t border-gray-100">
-        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-12">
-          
+        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+          {/* Hoe het werkt */}
           <div className="lg:col-span-6 space-y-6">
             <div>
               <h2 className="text-2xl font-bold text-navy">Hoe het werkt</h2>
               <p className="text-gray-500 text-xs mt-1">Van droom tot roadtrip in 4 eenvoudige stappen.</p>
             </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 pt-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
               {[
                 { num: '01', title: 'Vertel ons je wensen', desc: 'Bestemming, reisduur, reizigers en voorkeuren.' },
                 { num: '02', title: 'Ontvang een ReX-reisplan', desc: 'Persoonlijke route, campings en highlights.' },
@@ -222,6 +221,7 @@ export default function Home() {
             </div>
           </div>
 
+          {/* Populaire reizen */}
           <div className="lg:col-span-6 space-y-6">
             <div className="flex justify-between items-end">
               <div>
@@ -231,7 +231,6 @@ export default function Home() {
               <a href="#alle-reizen" onClick={(e) => { e.preventDefault(); alert('Alle reizen overzicht wordt geladen...'); }} className="text-xs font-bold text-teal hover:underline">Alle reizen bekijken &rarr;</a>
             </div>
 
-            {/* Hier is de tablet-optimale grid toegepast: sm:grid-cols-2 md:grid-cols-3 */}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
               {[
                 { title: 'Noorwegen Klassieker', days: '14 dagen', stops: '8 stops', tags: ['Natuur', 'Bergen'] },
@@ -261,7 +260,6 @@ export default function Home() {
               ))}
             </div>
           </div>
-
         </div>
       </section>
 
