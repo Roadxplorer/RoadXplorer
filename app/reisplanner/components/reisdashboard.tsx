@@ -42,7 +42,8 @@ import {
   Loader2,
   Route,
   Shuffle,
-  Lightbulb
+  Lightbulb,
+  CalendarRange
 } from 'lucide-react';
 import InteractieveKaart from './interactievekaart';
 import RexChat from './rexchat';
@@ -52,7 +53,7 @@ import { ReisbriefStatKaart, ReisbriefVoortgang } from './reisbrief-stat';
 import PremiumDashboardIcon from './premium-dashboard-icon';
 import { getConcreteWandelingen } from '../wandelingen';
 import { parseReisvoorzieningen, type Reisvoorziening } from '../reisvoorzieningen';
-import { VoertuigActies, ReserveringModal } from './voertuig-reservering';
+import { ReserveringModal } from './voertuig-reservering';
 import { berekenBetalingSchema } from '@/lib/betalingen';
 import { haalReserveringenVoorReiziger, type Reservering } from '@/lib/reserveringen';
 
@@ -334,8 +335,32 @@ export default function ReisDashboard({
     [profiel?.startDatum, huursomReservering]
   );
 
-  const naarAnderVoertuig = () => { setShowVoertuigModal(false); router.push('/voertuigen'); };
-  const verwijderVoertuigUitReis = () => {
+  const reserveringStatus = huidigeReservering?.status ?? null;
+  const reserveringKnopLabel =
+    reserveringStatus === 'geboekt' ? 'Geboekt'
+    : reserveringStatus === 'geaccepteerd' ? 'Boeken'
+    : reserveringStatus === 'aanvraag' ? 'Wacht'
+    : reserveringStatus === 'afgewezen' ? 'Afgewezen'
+    : 'Reserveer';
+
+  const verhuurderNaamReservering = profiel?.gekozenHuurVoertuig?.verhuurder_naam || profiel?.gekozenHuurVoertuig?.owner?.name || null;
+  const standaardReserveringsBericht = useMemo(() => {
+    const reizigers = (Number(profiel?.aantalPersonen) || 0) + (Number(profiel?.aantalKinderen) || 0);
+    const interessen = Array.isArray(profiel?.interesses)
+      ? profiel.interesses.join(', ')
+      : (typeof profiel?.interesses === 'string' ? profiel.interesses : '');
+    const wensen = [profiel?.sfeer, profiel?.gekozenRouteOptie, profiel?.voertuigEigenVoorkeuren, interessen]
+      .filter((x) => typeof x === 'string' && x.trim())
+      .join(' · ');
+    return [
+      `Hallo${verhuurderNaamReservering ? ` ${verhuurderNaamReservering.split(' ')[0]}` : ''}, ik wil graag de ${voertuigNaam} reserveren voor onze reis naar ${bestemming}.`,
+      `Periode: ${startDatum} t/m ${eindDatum} (${reisDagenReservering} dagen)${reizigers ? `, met ${reizigers} reiziger${reizigers === 1 ? '' : 's'}` : ''}.`,
+      wensen ? `Onze wensen: ${wensen}.` : '',
+      'De volledige reisplanning met route, dagen en campings is bij deze aanvraag inbegrepen. Kunnen jullie deze aanvraag bevestigen?',
+    ].filter(Boolean).join('\n');
+  }, [profiel?.aantalPersonen, profiel?.aantalKinderen, profiel?.sfeer, profiel?.gekozenRouteOptie, profiel?.voertuigEigenVoorkeuren, profiel?.interesses, verhuurderNaamReservering, voertuigNaam, bestemming, startDatum, eindDatum, reisDagenReservering]);
+
+  const naarAnderVoertuig = () => { setShowVoertuigModal(false); router.push('/voertuigen'); };  const verwijderVoertuigUitReis = () => {
     setProfiel((prev: any) => {
       const next = { ...prev };
       delete next.gekozenHuurVoertuig;
@@ -1653,14 +1678,44 @@ export default function ReisDashboard({
           ariaLabel="Reisperiode aanpassen"
         />
 
-        <ReisbriefStatKaart
-          icon={Car}
-          label="Voertuig"
-          value={voertuigNaam}
-          detail={`Van ${startDatum}`}
-          onClick={() => setShowVoertuigModal(true)}
-          ariaLabel="Voertuig beheren"
-        />
+        <div className="rounded-2xl border border-white/10 bg-white/[0.07] px-3 py-2.5 text-white min-w-0 flex flex-col justify-between">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-white/70">
+              <Car className="h-4 w-4 shrink-0 text-[#55D8CE]" />
+              <span className="truncate text-[10px] font-extrabold uppercase tracking-[0.08em] sm:text-[11px]">Voertuig</span>
+            </div>
+            <span className="mt-1 block truncate text-base font-black leading-tight sm:text-lg">{voertuigNaam}</span>
+            <p className="mt-0.5 truncate text-[10px] font-semibold text-white/55">
+              {reserveringStatus ? `Status: ${reserveringStatus}` : `Van ${startDatum}`}
+            </p>
+          </div>
+          <div className="mt-2 grid grid-cols-3 gap-1.5">
+            <button
+              type="button"
+              onClick={naarAnderVoertuig}
+              title="Ander voertuig kiezen"
+              className="group flex flex-col items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/[0.08] hover:bg-white/[0.18] py-2 text-[9px] font-extrabold uppercase tracking-wide text-white/90 shadow-sm transition cursor-pointer"
+            >
+              <Search className="w-4 h-4 text-[#55D8CE] transition group-hover:scale-110" /> Ander
+            </button>
+            <button
+              type="button"
+              onClick={openReservering}
+              title="Voertuig reserveren"
+              className="group flex flex-col items-center justify-center gap-1 rounded-xl bg-gradient-to-br from-[#E9C16F] to-[#D6A637] hover:from-[#f0cd86] hover:to-[#c99a2b] py-2 text-[9px] font-extrabold uppercase tracking-wide text-[#0B2735] shadow-md shadow-[#D6A637]/20 transition cursor-pointer"
+            >
+              <CalendarRange className="w-4 h-4 transition group-hover:scale-110" /> {reserveringKnopLabel}
+            </button>
+            <button
+              type="button"
+              onClick={verwijderVoertuigUitReis}
+              title="Uit de reis halen"
+              className="group flex flex-col items-center justify-center gap-1 rounded-xl border border-rose-400/30 bg-rose-500/[0.15] hover:bg-rose-500/30 py-2 text-[9px] font-extrabold uppercase tracking-wide text-rose-100 shadow-sm transition cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4 transition group-hover:scale-110" /> Weg
+            </button>
+          </div>
+        </div>
 
         <ReisbriefStatKaart
           icon={Tent}
@@ -3563,16 +3618,6 @@ export default function ReisDashboard({
                   <p className="font-black text-emerald-800">All-risk + Pechhulp ✓</p>
                 </div>
               </div>
-
-              <div className="pt-3 border-t border-gray-100">
-                <VoertuigActies
-                  voertuigTitel={voertuigNaam}
-                  reserveringStatus={huidigeReservering?.status ?? null}
-                  onAnderVoertuig={naarAnderVoertuig}
-                  onVerwijderen={verwijderVoertuigUitReis}
-                  onReserveren={openReservering}
-                />
-              </div>
             </div>
           </div>
         </div>
@@ -3584,7 +3629,7 @@ export default function ReisDashboard({
         reizigerId={huidigeUserId || ''}
         voertuigTitel={voertuigNaam}
         voertuigId={voertuigId}
-        verhuurderNaam={profiel?.gekozenHuurVoertuig?.verhuurder_naam || profiel?.gekozenHuurVoertuig?.owner?.name || null}
+        verhuurderNaam={verhuurderNaamReservering}
         bestemming={bestemming}
         vertrekLocatie={vertrek}
         ophaalDatum={profiel?.startDatum || ''}
@@ -3595,6 +3640,7 @@ export default function ReisDashboard({
         boekingskosten={boekingskostenReservering}
         betalingSchema={betalingSchemaReservering}
         bestaande={huidigeReservering}
+        standaardBericht={standaardReserveringsBericht}
         onCreated={verversReserveringen}
       />
 

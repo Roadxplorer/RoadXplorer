@@ -102,6 +102,7 @@ export function ReserveringModal({
   boekingskosten,
   betalingSchema,
   bestaande,
+  standaardBericht,
   onCreated,
 }: {
   open: boolean;
@@ -120,6 +121,7 @@ export function ReserveringModal({
   boekingskosten: number;
   betalingSchema: BetalingSchema;
   bestaande: Reservering | null;
+  standaardBericht?: string;
   onCreated: () => void;
 }) {
   const [bericht, setBericht] = useState('');
@@ -135,6 +137,11 @@ export function ReserveringModal({
     }
     haalBerichten(bestaande.id).then(setThread);
   }, [open, bestaande?.id, actie]);
+
+  useEffect(() => {
+    if (open && !bestaande) setBericht(standaardBericht || '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, bestaande?.id, standaardBericht]);
 
   if (!open) return null;
 
@@ -232,8 +239,8 @@ export function ReserveringModal({
                 <textarea
                   value={bericht}
                   onChange={(e) => setBericht(e.target.value)}
-                  rows={3}
-                  placeholder="Stel je voor, vertel kort over je reis en eventuele vragen…"
+                  rows={5}
+                  placeholder="De samenvatting van je reis wordt automatisch meegestuurd — pas gerust aan of voeg iets toe…"
                   className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-[#0B2735] outline-none focus:border-[#0B7A7B]"
                 />
               </div>
