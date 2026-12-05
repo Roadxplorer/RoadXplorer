@@ -342,9 +342,9 @@ export default function ReisDashboard({
   const reserveringKnopLabel =
     reserveringStatus === 'geboekt' ? 'Geboekt'
     : reserveringStatus === 'geaccepteerd' ? 'Boeken'
-    : reserveringStatus === 'aanvraag' ? 'Wacht'
+    : reserveringStatus === 'aanvraag' ? 'In afwachting'
     : reserveringStatus === 'afgewezen' ? 'Afgewezen'
-    : 'Reserveer';
+    : 'Reserveren';
 
   const verhuurderNaamReservering = profiel?.gekozenHuurVoertuig?.verhuurder_naam || profiel?.gekozenHuurVoertuig?.owner?.name || null;
   const standaardReserveringsBericht = useMemo(() => {
@@ -1671,7 +1671,7 @@ export default function ReisDashboard({
           waarde={progressPercent}
           onEdit={openTripEditModal}
         />
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5">
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2.5">
         <ReisbriefStatKaart
           icon={Calendar}
           label="Reisperiode"
@@ -1692,30 +1692,33 @@ export default function ReisDashboard({
               {reserveringStatus ? `Status: ${reserveringStatus}` : `Van ${startDatum}`}
             </p>
           </div>
-          <div className="mt-2 grid grid-cols-3 gap-1.5">
+          <div className="mt-2 flex items-center gap-1.5">
             <button
               type="button"
               onClick={naarAnderVoertuig}
               title="Ander voertuig kiezen"
-              className="group flex flex-col items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/[0.08] hover:bg-white/[0.18] py-2 text-[9px] font-extrabold uppercase tracking-wide text-white/90 shadow-sm transition cursor-pointer"
+              aria-label="Ander voertuig kiezen"
+              className="h-9 w-9 shrink-0 rounded-xl border border-white/15 bg-white/[0.08] hover:bg-white/[0.18] flex items-center justify-center text-[#55D8CE] transition cursor-pointer"
             >
-              <Search className="w-4 h-4 text-[#55D8CE] transition group-hover:scale-110" /> Ander
+              <Search className="w-4 h-4" />
             </button>
             <button
               type="button"
               onClick={openReservering}
-              title="Voertuig reserveren"
-              className="group flex flex-col items-center justify-center gap-1 rounded-xl bg-gradient-to-br from-[#E9C16F] to-[#D6A637] hover:from-[#f0cd86] hover:to-[#c99a2b] py-2 text-[9px] font-extrabold uppercase tracking-wide text-[#0B2735] shadow-md shadow-[#D6A637]/20 transition cursor-pointer"
+              title="Voertuig reserveren of status bekijken"
+              className="h-9 flex-1 min-w-0 rounded-xl bg-gradient-to-br from-[#E9C16F] to-[#D6A637] hover:from-[#f0cd86] hover:to-[#c99a2b] flex items-center justify-center gap-1.5 px-2 text-[#0B2735] font-extrabold text-[10px] uppercase tracking-wide shadow-md shadow-[#D6A637]/20 transition cursor-pointer"
             >
-              <CalendarRange className="w-4 h-4 transition group-hover:scale-110" /> {reserveringKnopLabel}
+              <CalendarRange className="w-4 h-4 shrink-0" />
+              <span className="truncate">{reserveringKnopLabel}</span>
             </button>
             <button
               type="button"
               onClick={verwijderVoertuigUitReis}
-              title="Uit de reis halen"
-              className="group flex flex-col items-center justify-center gap-1 rounded-xl border border-rose-400/30 bg-rose-500/[0.15] hover:bg-rose-500/30 py-2 text-[9px] font-extrabold uppercase tracking-wide text-rose-100 shadow-sm transition cursor-pointer"
+              title="Voertuig uit de reis halen"
+              aria-label="Voertuig uit de reis halen"
+              className="h-9 w-9 shrink-0 rounded-xl border border-rose-400/30 bg-rose-500/[0.15] hover:bg-rose-500/30 flex items-center justify-center text-rose-200 transition cursor-pointer"
             >
-              <Trash2 className="w-4 h-4 transition group-hover:scale-110" /> Weg
+              <Trash2 className="w-4 h-4" />
             </button>
           </div>
         </div>
