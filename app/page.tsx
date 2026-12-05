@@ -41,7 +41,7 @@ export default function Home() {
         {/* Misty bottom-left fade */}
         <div className="absolute left-0 bottom-0 w-1/2 h-40 bg-gradient-to-t from-white/70 to-transparent pointer-events-none" />
         {/* 1. Hero Section */}
-        <section className="relative text-navy overflow-hidden -mt-4 pt-0 pb-6 md:pb-10 px-4 sm:px-6 md:px-8">
+        <section className="relative text-navy overflow-hidden -mt-2 pt-0 pb-6 md:pb-10 px-4 sm:px-6 md:px-8">
           <div className="absolute top-8 right-[37%] hidden xl:block z-10 pointer-events-none rotate-[-6deg]">
           <span className="font-handwriting text-white text-3xl leading-tight block drop-shadow-xl">
             Van idee <br />tot complete <br /><span className="relative text-[#D6A23A]">roadtrip <span className="absolute -bottom-1 left-0 w-full h-[2px] bg-gold rounded"></span></span>
@@ -57,20 +57,25 @@ export default function Home() {
         <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-center relative z-10">
           
           <div className="lg:col-span-6 space-y-3 text-center lg:text-left">
+            {/* Categorie labels */}
             <span className="text-[10px] sm:text-xs tracking-widest text-gray-700 font-bold uppercase block">
               CAMPERS. CARAVANS. ROUTES. CAMPINGS. UITRUSTING.
             </span>
 
+            {/* Hoofdkop */}
             <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold leading-tight text-navy">
               Droom. Plan. Ga. <br />
               <span className="text-navy">Met de kracht van ReX.</span>
             </h1>
+
+            {/* Ondertitel */}
             <p className="text-gray-700 text-xs sm:text-sm md:text-base max-w-xl mx-auto lg:mx-0 leading-snug font-medium">
               Huur campers en caravans, krijg een persoonlijke reisroute, boek campings en regel je uitrusting. Alles op één plek. Voor een zorgeloze reis.
             </p>
             
-            {/* HIER GEWIJZIGD: Knoppen verwijzen nu direct naar /reisplanner */}
+            {/* CTA Buttons */}
             <div className="flex flex-col sm:flex-row gap-2 pt-1 justify-center lg:justify-start">
+              {/* Hoofd-CTA: "Plan jouw reis met ReX" → linkt naar /reisplanner */}
               <Link 
                 href="/reisplanner"
                 className="bg-gold text-navy font-bold px-4 py-2.5 rounded-full hover:bg-yellow-500 transition shadow-lg flex items-center justify-center space-x-2 text-xs sm:text-sm w-full sm:w-auto"
@@ -78,6 +83,7 @@ export default function Home() {
                 <span>Plan jouw reis met ReX</span>
                 <span>&rarr;</span>
               </Link>
+              {/* Secundaire CTA: "▶ Bekijk hoe het werkt" → alert/video */}
               <button 
                 onClick={() => alert('Bekijk de video of handleiding over hoe RoadXplorer ReX werkt!')}
                 className="border border-navy/30 bg-white/85 backdrop-blur-sm text-navy font-semibold px-4 py-2.5 rounded-full hover:bg-white transition flex items-center justify-center space-x-2 text-xs sm:text-sm w-full sm:w-auto"
@@ -151,10 +157,11 @@ export default function Home() {
         <HomeSearch />
       </section>
 
-      {/* 3. USP-balk */}
+      {/* 3. USP-balk — 5 iconen met labels */}
       <section className="py-6 px-4 sm:px-6 relative z-10">
         <div className="max-w-4xl grid grid-cols-2 md:grid-cols-5 gap-2 sm:gap-3 text-center items-start">
           
+          {/* USP 1: Slimme reisplanning (Compass) */}
           <div className="flex flex-col items-center space-y-1.5">
             <div className="w-10 h-10 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
               <Compass className="w-5 h-5 stroke-[2]" />
@@ -162,6 +169,7 @@ export default function Home() {
             <p className="text-xs font-bold text-navy max-w-[130px] leading-snug">Slimme reisplanning</p>
           </div>
 
+          {/* USP 2: Unieke campers & caravans (Van) */}
           <div className="flex flex-col items-center space-y-1.5">
             <div className="w-10 h-10 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
               <Van className="w-5 h-5 stroke-[2]" />
@@ -169,6 +177,7 @@ export default function Home() {
             <p className="text-xs font-bold text-navy max-w-[140px] leading-snug">Unieke campers & caravans van particulieren</p>
           </div>
 
+          {/* USP 3: Geverifieerde campings (Tent) */}
           <div className="flex flex-col items-center space-y-1.5">
             <div className="w-10 h-10 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
               <Tent className="w-5 h-5 stroke-[2]" />
@@ -176,6 +185,7 @@ export default function Home() {
             <p className="text-xs font-bold text-navy max-w-[140px] leading-snug">Geverifieerde campings & accommodaties</p>
           </div>
 
+          {/* USP 4: Kampeeruitrusting (Backpack) */}
           <div className="flex flex-col items-center space-y-1.5">
             <div className="w-10 h-10 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
               <Backpack className="w-5 h-5 stroke-[2]" />
@@ -183,6 +193,7 @@ export default function Home() {
             <p className="text-xs font-bold text-navy max-w-[140px] leading-snug">Kampeeruitrusting huren of kopen</p>
           </div>
 
+          {/* USP 5: Veilig en vertrouwd (ShieldCheck) */}
           <div className="flex flex-col items-center space-y-1.5 col-span-2 md:col-span-1">
             <div className="w-10 h-10 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
               <ShieldCheck className="w-5 h-5 stroke-[2]" />
