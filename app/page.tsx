@@ -54,7 +54,7 @@ export default function Home() {
           </span>
         </div>
 
-        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-center relative z-10">
+        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-start relative z-10">
           
           <div className="lg:col-span-6 space-y-1 text-center lg:text-left">
             {/* Categorie labels */}
