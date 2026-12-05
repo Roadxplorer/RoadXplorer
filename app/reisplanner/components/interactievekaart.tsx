@@ -922,6 +922,28 @@ export default function InteractieveKaart({
     }
   };
 
+  // Toont een stop op de kaart; zoekt de locatie alsnog op als die nog ontbreekt.
+  const focusStop = async (markerKey: string, pos: LatLng | null, query: string) => {
+    if (pos) {
+      focusMarker(markerKey, pos);
+      return;
+    }
+    const q = (query || '').trim();
+    if (!q) {
+      setToast('Locatie van deze stop is niet gevonden');
+      return;
+    }
+    setToast('Locatie zoeken…');
+    const coords = await geocode(q);
+    if (coords) {
+      setCoordsMap((prev) => ({ ...prev, [q]: coords }));
+      // Wacht tot de marker gerenderd is en focus dan.
+      setTimeout(() => focusMarker(markerKey, coords), 350);
+    } else {
+      setToast('Locatie van deze stop is niet gevonden');
+    }
+  };
+
   const openGoogleMapsDirections = () => {
     const waypoints = stopsResolved
       .filter((s) => s.kind === 'camping' || s.kind === 'dag')
@@ -991,7 +1013,7 @@ export default function InteractieveKaart({
                   <button
                     type="button"
                     onClick={() => setShowTankstation((v) => !v)}
-                    className={`w-full flex items-center justify-between gap-2 px-1 py-1 rounded-md transition ${showTankstation ? 'text-red-600 hover:bg-rose-50/70' : 'text-gray-400 hover:bg-gray-50'}`}
+                    className={`w-full flex items-center justify-between gap-2 px-1 py-1 rounded-md transition cursor-pointer ${showTankstation ? 'text-[#0B2735] hover:bg-gray-50' : 'text-gray-400 hover:bg-gray-50'}`}
                     title={showTankstation ? 'Tankstations verbergen' : 'Tankstations tonen'}
                   >
                     <span className="flex items-center gap-2">
@@ -1005,7 +1027,7 @@ export default function InteractieveKaart({
                   <button
                     type="button"
                     onClick={() => setShowSupermarkt((v) => !v)}
-                    className={`w-full flex items-center justify-between gap-2 px-1 py-1 rounded-md transition ${showSupermarkt ? 'text-purple-600 hover:bg-purple-50/70' : 'text-gray-400 hover:bg-gray-50'}`}
+                    className={`w-full flex items-center justify-between gap-2 px-1 py-1 rounded-md transition cursor-pointer ${showSupermarkt ? 'text-[#0B2735] hover:bg-gray-50' : 'text-gray-400 hover:bg-gray-50'}`}
                     title={showSupermarkt ? 'Supermarkten verbergen' : 'Supermarkten tonen'}
                   >
                     <span className="flex items-center gap-2">
@@ -1019,7 +1041,7 @@ export default function InteractieveKaart({
                   <button
                     type="button"
                     onClick={() => setShowFerry((v) => !v)}
-                    className={`w-full flex items-center justify-between gap-2 px-1 py-1 rounded-md transition ${showFerry ? 'text-cyan-700 hover:bg-cyan-50/70' : 'text-gray-400 hover:bg-gray-50'}`}
+                    className={`w-full flex items-center justify-between gap-2 px-1 py-1 rounded-md transition cursor-pointer ${showFerry ? 'text-[#0B2735] hover:bg-gray-50' : 'text-gray-400 hover:bg-gray-50'}`}
                     title={showFerry ? 'Ferries verbergen' : 'Ferries tonen'}
                   >
                     <span className="flex items-center gap-2">
@@ -1033,7 +1055,7 @@ export default function InteractieveKaart({
                   <button
                     type="button"
                     onClick={() => setShowCamperplaats((v) => !v)}
-                    className={`w-full flex items-center justify-between gap-2 px-1 py-1 rounded-md transition ${showCamperplaats ? 'text-green-700 hover:bg-green-50/70' : 'text-gray-400 hover:bg-gray-50'}`}
+                    className={`w-full flex items-center justify-between gap-2 px-1 py-1 rounded-md transition cursor-pointer ${showCamperplaats ? 'text-[#0B2735] hover:bg-gray-50' : 'text-gray-400 hover:bg-gray-50'}`}
                     title={showCamperplaats ? 'Gratis camperplaatsen verbergen' : 'Gratis camperplaatsen tonen'}
                   >
                     <span className="flex items-center gap-2">
@@ -1072,9 +1094,9 @@ export default function InteractieveKaart({
                       <button
                         key={c.key}
                         type="button"
-                        onClick={() => c.pos && focusMarker(c.key, c.pos)}
-                        className={`w-full flex items-center gap-2 px-1 py-1 rounded-md text-left transition ${c.pos ? 'hover:bg-gray-50' : 'opacity-90'}`}
-                        title={c.pos ? 'Gepland — klik om te tonen' : 'Gepland (locatie nog niet gevonden)'}
+                        onClick={() => focusStop(c.key, c.pos, c.query)}
+                        className={`w-full flex items-center gap-2 px-1 py-1 rounded-md text-left transition cursor-pointer ${c.pos ? 'hover:bg-gray-50' : 'opacity-90'}`}
+                        title={c.pos ? 'Gepland — klik om te tonen' : 'Gepland — klik om de locatie te zoeken'}
                       >
                         <span className="w-4 h-4 shrink-0 rounded-full bg-emerald-500 text-white flex items-center justify-center">
                           <Tent className="w-2.5 h-2.5" />
@@ -1089,24 +1111,34 @@ export default function InteractieveKaart({
                         </span>
                       </button>
                     ))}
-                    {onGeplandeCampings.map((v) => (
-                      <div key={v.id} className="w-full flex items-center gap-2 px-1 py-1">
-                        <span className="w-4 h-4 shrink-0 rounded-full bg-[#0E7490] text-white flex items-center justify-center">
-                          <Tent className="w-2.5 h-2.5" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[10px] font-bold text-[#0B2735]">{v.naam}</span>
-                          <span className="block text-[9px] font-bold text-cyan-700">
-                            Suggestie
-                            {typeof v.aanbevolenDag === 'number' && dayLabels[v.aanbevolenDag - 1]
-                              ? ` · ${dayLabels[v.aanbevolenDag - 1]}`
-                              : v.plaats
-                                ? ` · ${v.plaats}`
-                                : ''}
+                    {onGeplandeCampings.map((v) => {
+                      const vPos: LatLng | null = typeof v.lat === 'number' && typeof v.lng === 'number' ? [v.lat, v.lng] : null;
+                      const vQuery = `${v.naam} ${v.plaats || bestemming}`;
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => focusStop(`rv-${v.id}`, vPos, vQuery)}
+                          className="w-full flex items-center gap-2 px-1 py-1 rounded-md text-left hover:bg-gray-50 transition cursor-pointer"
+                          title="Suggestie — klik om te tonen"
+                        >
+                          <span className="w-4 h-4 shrink-0 rounded-full bg-[#0E7490] text-white flex items-center justify-center">
+                            <Tent className="w-2.5 h-2.5" />
                           </span>
-                        </span>
-                      </div>
-                    ))}
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[10px] font-bold text-[#0B2735]">{v.naam}</span>
+                            <span className="block text-[9px] font-bold text-cyan-700">
+                              Suggestie
+                              {typeof v.aanbevolenDag === 'number' && dayLabels[v.aanbevolenDag - 1]
+                                ? ` · ${dayLabels[v.aanbevolenDag - 1]}`
+                                : v.plaats
+                                  ? ` · ${v.plaats}`
+                                  : ''}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -1319,13 +1351,13 @@ export default function InteractieveKaart({
                 {campingStops.map((s) => (
                   <li key={s.key}>
                     <button
-                      onClick={() => focusMarker(s.key, s.pos)}
-                      className="w-full text-left flex items-start gap-2 hover:bg-white/10 rounded-lg px-2 py-1.5"
+                      onClick={() => focusStop(s.key, s.pos, s.query)}
+                      className="w-full text-left flex items-start gap-2 hover:bg-white/10 rounded-lg px-2 py-1.5 cursor-pointer"
                     >
                       <PremiumDashboardIcon icon={Tent} tone="emerald" size="xs" />
                       <span className="min-w-0">
                         <span className="block font-bold truncate text-[10px]">{s.label}</span>
-                        <span className="block text-[9px] text-gray-400">{dayLabels[s.dayIdx ?? 0]}</span>
+                        <span className="block text-[9px] text-gray-400">{s.dayIdx !== undefined ? dayLabels[s.dayIdx] : ''}</span>
                       </span>
                     </button>
                   </li>
@@ -1379,7 +1411,7 @@ export default function InteractieveKaart({
                 <button
                   type="button"
                   onClick={() => setShowTankstation((v) => !v)}
-                  className={`w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 transition ${showTankstation ? 'text-rose-200 hover:bg-white/10' : 'text-gray-500 hover:bg-white/5'}`}
+                  className={`w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 transition cursor-pointer ${showTankstation ? 'text-white/90 hover:bg-white/10' : 'text-gray-500 hover:bg-white/5'}`}
                 >
                   <span className="flex items-center gap-2 text-[10px] font-bold">
                     <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showTankstation ? 'bg-[#DC2626] text-white' : 'bg-white/10 text-gray-400'}`}>
@@ -1392,7 +1424,7 @@ export default function InteractieveKaart({
                 <button
                   type="button"
                   onClick={() => setShowSupermarkt((v) => !v)}
-                  className={`w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 transition ${showSupermarkt ? 'text-purple-200 hover:bg-white/10' : 'text-gray-500 hover:bg-white/5'}`}
+                  className={`w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 transition cursor-pointer ${showSupermarkt ? 'text-white/90 hover:bg-white/10' : 'text-gray-500 hover:bg-white/5'}`}
                 >
                   <span className="flex items-center gap-2 text-[10px] font-bold">
                     <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showSupermarkt ? 'bg-[#7C3AED] text-white' : 'bg-white/10 text-gray-400'}`}>
@@ -1405,7 +1437,7 @@ export default function InteractieveKaart({
                 <button
                   type="button"
                   onClick={() => setShowFerry((v) => !v)}
-                  className={`w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 transition ${showFerry ? 'text-cyan-200 hover:bg-white/10' : 'text-gray-500 hover:bg-white/5'}`}
+                  className={`w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 transition cursor-pointer ${showFerry ? 'text-white/90 hover:bg-white/10' : 'text-gray-500 hover:bg-white/5'}`}
                 >
                   <span className="flex items-center gap-2 text-[10px] font-bold">
                     <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showFerry ? 'bg-[#0891B2] text-white' : 'bg-white/10 text-gray-400'}`}>
@@ -1418,7 +1450,7 @@ export default function InteractieveKaart({
                 <button
                   type="button"
                   onClick={() => setShowCamperplaats((v) => !v)}
-                  className={`w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 transition ${showCamperplaats ? 'text-green-200 hover:bg-white/10' : 'text-gray-500 hover:bg-white/5'}`}
+                  className={`w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 transition cursor-pointer ${showCamperplaats ? 'text-white/90 hover:bg-white/10' : 'text-gray-500 hover:bg-white/5'}`}
                 >
                   <span className="flex items-center gap-2 text-[10px] font-bold">
                     <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showCamperplaats ? 'bg-[#16A34A] text-white' : 'bg-white/10 text-gray-400'}`}>
