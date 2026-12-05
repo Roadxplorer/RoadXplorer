@@ -39,28 +39,39 @@ export type SaveReisplanResult = {
   error: string | null;
 };
 
-/**
- * Sla een reisplan op zonder duplicaten.
- *
- * Elke reis krijgt een stabiele `reisId` die in `plan_data` wordt bewaard.
- * Bestaat er al een reis van deze gebruiker met hetzelfde `reisId`, dan wordt
- * die rij bijgewerkt in plaats van dat er een nieuwe rij (duplicaat) komt.
- */
-export async function saveReisplan({
+// Serialiseer saves per (gebruiker, reisId) zodat gelijktijdige autosaves niet
+// allebei een nieuwe rij aanmaken. Elke taak wacht op de vorige.
+const saveChains = new Map<string, Promise<unknown>>();
+
+function metSaveSlot<T>(key: string, taak: () => Promise<T>): Promise<T> {
+  const vorige = saveChains.get(key) ?? Promise.resolve();
+  const volgende = vorige.then(taak, taak);
+  saveChains.set(
+    key,
+    volgende.then(
+      () => undefined,
+      () => undefined
+    )
+  );
+  return volgende;
+}
+
+async function doeSave({
   userId,
   planData,
   bestemming,
-  limit = MAX_FREE_TRIPS,
-  isPremium = false,
+  reisId,
+  limit,
+  isPremium,
 }: {
   userId: string;
   planData: object;
   bestemming?: string;
-  limit?: number;
-  isPremium?: boolean;
+  reisId: string;
+  limit: number;
+  isPremium: boolean;
 }): Promise<SaveReisplanResult> {
   const input = (planData || {}) as ReisPlan;
-  const reisId: string = input.reisId || generateReisId();
   const plan: ReisPlan = { ...input, reisId };
   const titel = bestemming || input.bestemming || 'Mijn reis';
   const now = new Date().toISOString();
@@ -104,4 +115,31 @@ export async function saveReisplan({
     blocked: false,
     error: error?.message ?? null,
   };
+}
+
+/**
+ * Sla een reisplan op zonder duplicaten.
+ *
+ * Elke reis krijgt een stabiele `reisId` die in `plan_data` wordt bewaard.
+ * Bestaat er al een reis van deze gebruiker met hetzelfde `reisId`, dan wordt
+ * die rij bijgewerkt in plaats van dat er een nieuwe rij (duplicaat) komt.
+ * Gelijktijdige aanroepen voor dezelfde reis worden geserialiseerd.
+ */
+export async function saveReisplan({
+  userId,
+  planData,
+  bestemming,
+  limit = MAX_FREE_TRIPS,
+  isPremium = false,
+}: {
+  userId: string;
+  planData: object;
+  bestemming?: string;
+  limit?: number;
+  isPremium?: boolean;
+}): Promise<SaveReisplanResult> {
+  const input = (planData || {}) as ReisPlan;
+  const reisId: string = input.reisId || generateReisId();
+  const key = `${userId}:${reisId}`;
+  return metSaveSlot(key, () => doeSave({ userId, planData, bestemming, reisId, limit, isPremium }));
 }
