@@ -54,7 +54,7 @@ import PremiumDashboardIcon from './premium-dashboard-icon';
 import { getConcreteWandelingen } from '../wandelingen';
 import { parseReisvoorzieningen, type Reisvoorziening } from '../reisvoorzieningen';
 import { ReserveringModal } from './voertuig-reservering';
-import { berekenBetalingSchema } from '@/lib/betalingen';
+import { berekenBetalingSchema, type BetalingSchema } from '@/lib/betalingen';
 import { haalReserveringenVoorReiziger, type Reservering } from '@/lib/reserveringen';
 
 interface ReisDashboardProps {
@@ -325,14 +325,17 @@ export default function ReisDashboard({
   const huursomReservering = prijsPerDagReservering * reisDagenReservering;
   const borgReservering = 750;
   const boekingskostenReservering = 45;
-  const betalingSchemaReservering = useMemo(
-    () => berekenBetalingSchema({
-      vertrekDatum: profiel?.startDatum || new Date(),
-      huursom: huursomReservering,
-      borg: borgReservering,
-      boekingskosten: boekingskostenReservering,
-    }),
-    [profiel?.startDatum, huursomReservering]
+  const betalingSchemaReservering = useMemo<BetalingSchema>(
+    () =>
+      huidigeReservering?.betaling_schema && Array.isArray((huidigeReservering.betaling_schema as BetalingSchema).regels)
+        ? (huidigeReservering.betaling_schema as BetalingSchema)
+        : berekenBetalingSchema({
+            vertrekDatum: profiel?.startDatum || new Date(),
+            huursom: huursomReservering,
+            borg: borgReservering,
+            boekingskosten: boekingskostenReservering,
+          }),
+    [huidigeReservering?.betaling_schema, profiel?.startDatum, huursomReservering]
   );
 
   const reserveringStatus = huidigeReservering?.status ?? null;
@@ -361,7 +364,7 @@ export default function ReisDashboard({
   }, [profiel?.aantalPersonen, profiel?.aantalKinderen, profiel?.sfeer, profiel?.gekozenRouteOptie, profiel?.voertuigEigenVoorkeuren, profiel?.interesses, verhuurderNaamReservering, voertuigNaam, bestemming, startDatum, eindDatum, reisDagenReservering]);
 
   const naarAnderVoertuig = () => { setShowVoertuigModal(false); router.push('/voertuigen'); };  const verwijderVoertuigUitReis = () => {
-    setProfiel((prev: any) => {
+    setProfiel?.((prev: any) => {
       const next = { ...prev };
       delete next.gekozenHuurVoertuig;
       delete next.voertuigLabelOverride;
@@ -445,7 +448,7 @@ export default function ReisDashboard({
   // Sync met parent profiel
   useEffect(() => {
     if (!setProfiel) return;
-    setProfiel((prev: any) => ({
+    setProfiel?.((prev: any) => ({
       ...prev,
       dagPlanningsLijst: dagLijst,
       interessanteBezienswaardighedenKaart: highlightsLijst,
@@ -979,7 +982,7 @@ export default function ReisDashboard({
 
   const handleSaveTripDetails = () => {
     if (setProfiel) {
-      setProfiel((prev: any) => {
+      setProfiel?.((prev: any) => {
         const next: any = { ...prev };
         if (tripEditForm.bestemming.trim()) next.bestemming = tripEditForm.bestemming.trim();
         if (tripEditForm.vertrekLocatie.trim()) next.vertrekLocatie = tripEditForm.vertrekLocatie.trim();

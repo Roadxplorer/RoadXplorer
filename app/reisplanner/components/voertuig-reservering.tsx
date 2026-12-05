@@ -224,6 +224,7 @@ export function ReserveringModal({
           {/* Betalingsschema */}
           <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-4 space-y-2">
             <p className="text-[10px] font-black uppercase tracking-wider text-amber-700">Betaling na acceptatie · 72 uur</p>
+            <p className="text-[10px] font-semibold text-amber-700/80">{betalingSchema.momentVanBoeken}</p>
             {betalingSchema.regels.map((r, i) => (
               <div key={i} className="flex items-start justify-between gap-3 text-xs">
                 <span className="text-gray-600">{r.moment}<span className="block text-[10px] text-gray-400">{r.detail}</span></span>
