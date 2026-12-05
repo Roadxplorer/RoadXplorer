@@ -9,6 +9,8 @@ import {
   Calendar,
   Camera,
   Car,
+  ChevronsLeft,
+  ChevronsRight,
   DollarSign,
   FileText,
   Heart,
@@ -67,6 +69,27 @@ interface AccountSidebarProps {
 export default function AccountSidebar({ role }: AccountSidebarProps) {
   const pathname = usePathname();
   const [userName, setUserName] = useState('RoadXplorer');
+  const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    try {
+      setCollapsed(localStorage.getItem('rx_sidebar_collapsed') === '1');
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const toggleCollapsed = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('rx_sidebar_collapsed', next ? '1' : '0');
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     let active = true;
@@ -96,44 +119,74 @@ export default function AccountSidebar({ role }: AccountSidebarProps) {
   }, []);
 
   return (
-    <aside className="hidden w-52 shrink-0 flex-col justify-between border-r border-white/10 bg-navy text-white lg:flex">
+    <aside
+      className={`hidden shrink-0 flex-col justify-between border-r border-white/10 bg-navy text-white transition-[width] duration-200 lg:flex ${
+        collapsed ? 'w-[76px]' : 'w-52'
+      }`}
+    >
       <div>
-        <div className="min-h-[92px] border-b border-white/10 p-5">
-          <div className="flex items-center space-x-3">
+        <div className={`min-h-[92px] border-b border-white/10 ${collapsed ? 'p-3' : 'p-5'}`}>
+          <div className={`flex items-center ${collapsed ? 'justify-center' : 'space-x-3'}`}>
             <div
               className="h-10 w-10 shrink-0 rounded-full border border-teal bg-cover bg-center"
               style={{ backgroundImage: "url('/homepage background.webp')" }}
             />
-            <div className="min-w-0">
-              <h4 className="truncate text-xs font-extrabold text-white">{userName}</h4>
-              <p className="text-[10px] text-gray-400">
-                RoadXplorer {role === 'verhuurder' ? 'Verhuurder' : 'Reiziger'}
-              </p>
-              <div className="mt-0.5 flex items-center text-[10px] text-teal">
-                {role === 'verhuurder' ? (
-                  <>
-                    <Star className="mr-1 h-3 w-3 fill-teal" />
-                    <span>4.8 (Verhuurder score)</span>
-                  </>
-                ) : (
-                  <>
-                    <Map className="mr-1 h-3 w-3" />
-                    <span>Jouw reisprofiel</span>
-                  </>
-                )}
+            {!collapsed && (
+              <div className="min-w-0">
+                <h4 className="truncate text-xs font-extrabold text-white">{userName}</h4>
+                <p className="text-[10px] text-gray-400">
+                  RoadXplorer {role === 'verhuurder' ? 'Verhuurder' : 'Reiziger'}
+                </p>
+                <div className="mt-0.5 flex items-center text-[10px] text-teal">
+                  {role === 'verhuurder' ? (
+                    <>
+                      <Star className="mr-1 h-3 w-3 fill-teal" />
+                      <span>4.8 (Verhuurder score)</span>
+                    </>
+                  ) : (
+                    <>
+                      <Map className="mr-1 h-3 w-3" />
+                      <span>Jouw reisprofiel</span>
+                    </>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
 
-        <div className="min-h-[76px] border-b border-white/10 p-3">
-          <span className="mb-1.5 block px-1 text-[10px] font-bold uppercase tracking-wider text-gray-400">
-            Modus selecteren
-          </span>
-          <div className="flex items-center rounded-2xl border border-white/10 bg-slate-950 p-1 text-xs">
+        <div className="px-2 pb-1 pt-2">
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            title={collapsed ? 'Menu uitklappen' : 'Menu inklappen'}
+            aria-label={collapsed ? 'Menu uitklappen' : 'Menu inklappen'}
+            className={`flex w-full items-center rounded-lg py-1.5 text-[10px] font-bold text-gray-400 transition hover:bg-white/10 hover:text-white ${
+              collapsed ? 'justify-center' : 'justify-end gap-1 px-2'
+            }`}
+          >
+            {collapsed ? (
+              <ChevronsRight className="h-4 w-4" />
+            ) : (
+              <>
+                <span>Inklappen</span>
+                <ChevronsLeft className="h-4 w-4" />
+              </>
+            )}
+          </button>
+        </div>
+
+        <div className={`min-h-[76px] border-b border-white/10 ${collapsed ? 'p-2' : 'p-3'}`}>
+          {!collapsed && (
+            <span className="mb-1.5 block px-1 text-[10px] font-bold uppercase tracking-wider text-gray-400">
+              Modus selecteren
+            </span>
+          )}
+          <div className={`flex items-center rounded-2xl border border-white/10 bg-slate-950 p-1 text-xs ${collapsed ? 'flex flex-col gap-1' : ''}`}>
             {(['reiziger', 'verhuurder'] as const).map((targetRole) => {
               const isActive = role === targetRole;
               const label = targetRole === 'reiziger' ? 'Reiziger' : 'Verhuurder';
+              const shortLabel = targetRole === 'reiziger' ? 'R' : 'V';
               const className = `flex-1 rounded-xl py-1.5 text-center font-bold transition ${
                 isActive
                   ? 'bg-teal text-white shadow-sm'
@@ -141,23 +194,24 @@ export default function AccountSidebar({ role }: AccountSidebarProps) {
               }`;
 
               return isActive ? (
-                <span key={targetRole} aria-current="page" className={className}>
-                  {label}
+                <span key={targetRole} aria-current="page" className={className} title={label}>
+                  {collapsed ? shortLabel : label}
                 </span>
               ) : (
                 <Link
                   key={targetRole}
                   href={`/mijn-account/${targetRole}/${targetRole === 'reiziger' ? 'mijn-reis' : 'dashboard'}`}
                   className={className}
+                  title={label}
                 >
-                  {label}
+                  {collapsed ? shortLabel : label}
                 </Link>
               );
             })}
           </div>
         </div>
 
-        <nav className="space-y-1 p-3 text-xs font-medium">
+        <nav className={`space-y-1 text-xs font-medium ${collapsed ? 'p-2' : 'p-3'}`}>
           {navItems[role].map((item) => {
             const Icon = item.icon;
             const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -166,29 +220,34 @@ export default function AccountSidebar({ role }: AccountSidebarProps) {
               <Link
                 key={item.href}
                 href={item.href}
+                title={item.label}
                 aria-current={isActive ? 'page' : undefined}
-                className={`flex w-full items-center space-x-2.5 rounded-xl border px-3 py-2 transition ${
+                className={`flex items-center rounded-xl border transition ${
+                  collapsed ? 'justify-center px-2 py-2.5' : 'space-x-2.5 px-3 py-2'
+                } ${
                   isActive
                     ? 'border-teal/40 bg-teal/20 font-bold text-teal'
                     : 'border-transparent text-gray-300 hover:bg-white/5 hover:text-white'
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0 text-teal" />
-                <span>{item.label}</span>
+                {!collapsed && <span>{item.label}</span>}
               </Link>
             );
           })}
         </nav>
       </div>
 
-      <div className="space-y-3 border-t border-white/10 bg-slate-950/50 p-4">
-        <p className="font-handwriting text-xs tracking-wide text-teal">
-          {role === 'verhuurder' ? 'Deel je passie, verdien onderweg ♡' : 'Plan je reis, ontdek meer ♡'}
-        </p>
-        <Link href="/" className="block text-[11px] text-gray-400 underline transition hover:text-white">
-          &larr; Terug naar RoadXplorer
-        </Link>
-      </div>
+      {!collapsed && (
+        <div className="space-y-3 border-t border-white/10 bg-slate-950/50 p-4">
+          <p className="font-handwriting text-xs tracking-wide text-teal">
+            {role === 'verhuurder' ? 'Deel je passie, verdien onderweg ♡' : 'Plan je reis, ontdek meer ♡'}
+          </p>
+          <Link href="/" className="block text-[11px] text-gray-400 underline transition hover:text-white">
+            &larr; Terug naar RoadXplorer
+          </Link>
+        </div>
+      )}
     </aside>
   );
 }
