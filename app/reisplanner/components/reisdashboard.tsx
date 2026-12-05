@@ -1460,16 +1460,17 @@ export default function ReisDashboard({
         </div>
       )}
 
-      {/* 1. HERO HEADER BANNER */}
-      <div className="relative rounded-3xl overflow-hidden shadow-xl min-h-[250px] sm:min-h-[270px] flex flex-col justify-between p-6 sm:p-8 text-white select-none border border-white/15">
-        <div 
-          className="absolute inset-0 bg-cover bg-center"
-          style={{ 
-            backgroundImage: `url('${heroImage}')`,
-            backgroundPosition: 'center 42%'
-          }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/35 to-black/30" />
+      {/* 1. HERO + REISBRIEF IN ÉÉN KAART */}
+      <div className="rounded-3xl overflow-hidden shadow-xl border border-white/15">
+        <div className="relative min-h-[220px] sm:min-h-[250px] flex flex-col justify-between p-6 sm:p-8 text-white select-none bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923]">
+          <img
+            src={heroImage}
+            alt={bestemming}
+            className="absolute inset-0 h-full w-full object-cover"
+            style={{ objectPosition: 'center 42%' }}
+            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#061923]/90 via-[#061923]/55 to-[#061923]/25" />
 
         <div className="relative z-10 flex flex-col xl:flex-row xl:items-start justify-between gap-4">
           <div className="space-y-2 max-w-3xl">
@@ -1563,8 +1564,8 @@ export default function ReisDashboard({
         </div>
       </div>
 
-      {/* 2. REISBRIEF (donkere premium strip, gelijk aan het reisverslag) */}
-      <div className="rounded-3xl border border-white/10 bg-[#092B38] p-4 sm:p-5 shadow-xl text-white">
+        {/* Reisbrief — onderdeel van dezelfde kaart als de hero */}
+        <div className="bg-[#092B38] p-4 sm:p-5 text-white border-t border-white/10">
         <ReisbriefVoortgang
           label="Jullie reisbrief"
           detail={`${progressPercent}% van je reis compleet`}
@@ -1623,6 +1624,7 @@ export default function ReisDashboard({
           onClick={() => setShowChecklistModal(true)}
           ariaLabel="Checklist bekijken"
         />
+        </div>
         </div>
       </div>
 

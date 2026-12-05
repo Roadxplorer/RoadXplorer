@@ -508,6 +508,19 @@ export default function InteractieveKaart({
     return { ...result, ...added };
   }, [filteredHighlights, dagLijst, added]);
 
+  // Sorteer highlights: gepland (op dagnummer) eerst, daarna niet-gepland op naam.
+  const highlightsGesorteerd = useMemo(() => {
+    return [...highlightsResolved].sort((a, b) => {
+      const da = planned[a.key];
+      const db = planned[b.key];
+      const pa = da !== undefined ? 0 : 1;
+      const pb = db !== undefined ? 0 : 1;
+      if (pa !== pb) return pa - pb;
+      if (da !== undefined && db !== undefined && da !== db) return da - db;
+      return a.naam.localeCompare(b.naam, 'nl');
+    });
+  }, [highlightsResolved, planned]);
+
   const dayLabels = useMemo(() => dagLijst.map((d, i) => dagLabel(d, i)), [dagLijst]);
 
   addRef.current = (h, dayIdx) => {
@@ -1048,20 +1061,20 @@ export default function InteractieveKaart({
                   <div className="flex items-center justify-between px-1 pb-1">
                     <span className="text-[10px] font-black uppercase tracking-wider text-[#0B2735]">Campings</span>
                     <span className="text-[10px] text-gray-400 font-bold">
-                      {campingStops.filter((c) => c.pos).length + onGeplandeCampings.filter((v) => v.lat).length}
+                      {campingStops.length + onGeplandeCampings.length}
                     </span>
                   </div>
                   <div className="max-h-[220px] overflow-y-auto space-y-0.5 pr-0.5">
-                    {campingStops.filter((c) => c.pos).length === 0 && onGeplandeCampings.length === 0 && (
+                    {campingStops.length === 0 && onGeplandeCampings.length === 0 && (
                       <p className="text-[10px] text-gray-400 px-1">Geen campings gevonden.</p>
                     )}
-                    {campingStops.filter((c) => c.pos).map((c) => (
+                    {campingStops.map((c) => (
                       <button
                         key={c.key}
                         type="button"
-                        onClick={() => focusMarker(c.key, c.pos)}
-                        className="w-full flex items-center gap-2 px-1 py-1 rounded-md hover:bg-gray-50 text-left transition"
-                        title="Gepland — klik om te tonen"
+                        onClick={() => c.pos && focusMarker(c.key, c.pos)}
+                        className={`w-full flex items-center gap-2 px-1 py-1 rounded-md text-left transition ${c.pos ? 'hover:bg-gray-50' : 'opacity-90'}`}
+                        title={c.pos ? 'Gepland — klik om te tonen' : 'Gepland (locatie nog niet gevonden)'}
                       >
                         <span className="w-4 h-4 shrink-0 rounded-full bg-emerald-500 text-white flex items-center justify-center">
                           <Tent className="w-2.5 h-2.5" />
@@ -1107,7 +1120,7 @@ export default function InteractieveKaart({
                     {highlightsResolved.length === 0 && (
                       <p className="text-[10px] text-gray-400 px-1">Geen highlights gevonden.</p>
                     )}
-                    {highlightsResolved.map((h) => {
+                    {highlightsGesorteerd.map((h) => {
                       const dayIdx = planned[h.key];
                       const isPlanned = dayIdx !== undefined;
                       return (
@@ -1326,7 +1339,7 @@ export default function InteractieveKaart({
               </p>
               {highlights.length === 0 && <p className="text-gray-400 text-[10px]">Geen highlights beschikbaar.</p>}
               <ul className="space-y-1.5">
-                {highlightsResolved.map((h) => {
+                {highlightsGesorteerd.map((h) => {
                   const dayIdx = planned[h.key];
                   const isPlanned = dayIdx !== undefined;
                   return (
