@@ -259,17 +259,23 @@ export default function ReisplannerPage() {
     // wizard nog bezig is. Er wordt pas weggeschreven zodra er een volledige
     // dagplanning is (dagPlanningsLijst gevuld). Zo blijft het eerdere
     // reisdashboard onder "Mijn Reis" intact tijdens een verse chat-sessie.
-    if (ingelogdeUser?.id && profiel.bestemming && Array.isArray(profiel.dagPlanningsLijst) && profiel.dagPlanningsLijst.length > 0) {
+    // Autosave met debouncing: alleen opslaan als er 2 seconden niets verandert.
+    useEffect(() => {
+      if (!ingelogdeUser?.id || !profiel.bestemming || !Array.isArray(profiel.dagPlanningsLijst) || profiel.dagPlanningsLijst.length === 0) return;
+
+      let timeoutId: ReturnType<typeof setTimeout>;
+      let saveInProgress = false;
+
       const slaOpInSupabase = async () => {
+        if (saveInProgress) return;
+        saveInProgress = true;
         try {
           const premium = Boolean(ingelogdeUser?.user_metadata?.is_premium === true);
-          // Sla de reis op onder een stabiele reisId zodat dezelfde reis
-          // wordt bijgewerkt i.p.v. telkens een nieuw duplicaat toe te voegen.
           const result = await saveReisplan({
             userId: ingelogdeUser.id,
             planData: profiel,
             bestemming: profiel.bestemming,
-            isPremium: premium,
+            isPremium: Boolean(ingelogdeUser?.user_metadata?.is_premium === true),
           });
 
           if (result.blocked) {
@@ -279,17 +285,32 @@ export default function ReisplannerPage() {
           if (result.error) {
             console.warn('Supabase autosave mislukt:', result.error);
           }
-          // Zorg dat het reisId ook lokaal bekend is (voor het Reisdashboard).
           if (result.reisId && profiel.reisId !== result.reisId) {
             setProfiel((prev) => ({ ...prev, reisId: result.reisId }));
           }
         } catch (e) {
-          console.warn('Supabase autosave fout:', e);
+          console.warn('Supabase autosave mislukt:', e);
+        } finally {
+          saveInProgress = false;
         }
       };
-      slaOpInSupabase();
-    }
-  }, [profiel, ingelogdeUser]);
+
+      let timeoutId: ReturnType<typeof setTimeout>;
+      let saveInProgress = false;
+
+      const scheduleSave = () => {
+        if (timeoutId) clearTimeout(timeoutId);
+        timeoutId = setTimeout(() => {
+          slaOpInSupabase();
+        }, 2000); // 2 seconden debounce
+      };
+
+      scheduleSave();
+
+      return () => {
+        if (timeoutId) clearTimeout(timeoutId);
+      };
+    }, [profiel, ingelogdeUser]);
 
   useEffect(() => {
     if (!profiel.datumsFlexibel && profiel.startDatum && profiel.eindDatum) {
