@@ -36,8 +36,8 @@ export default function Home() {
       {/* Background wrapper: one continuous image across hero + search + USP cards */}
       <div className="relative">
         {/* one continuous background image */}
-        <div className="absolute top-0 left-0 right-0 h-[70vh] bg-cover bg-[center_98%] bg-no-repeat" style={{ backgroundImage: `url('/homepage background.webp')` }} />
-        <div className="absolute top-0 left-0 right-0 h-[70vh] bg-gradient-to-r from-white/80 via-white/55 lg:via-white/40 to-transparent" />
+        <div className="absolute top-0 left-0 right-0 h-[59vh] bg-cover bg-[center_65%] bg-no-repeat" style={{ backgroundImage: `url('/homepage background.webp')` }} />
+        <div className="absolute top-0 left-0 right-0 h-[59vh] bg-gradient-to-r from-white/80 via-white/55 lg:via-white/40 to-transparent" />
         {/* Misty bottom-left fade */}
         <div className="absolute left-0 bottom-0 w-1/2 h-40 bg-gradient-to-t from-white/70 to-transparent pointer-events-none" />
         {/* 1. Hero Section */}
@@ -92,24 +92,6 @@ export default function Home() {
               </button>
             </div>
           </div>
-
-          <div className="lg:col-span-6 relative space-y-4">
-            <div className="flex flex-col space-y-1.5 items-end mt-3 hidden lg:block">
-              <div className="bg-white/95 backdrop-blur-sm text-navy px-3 py-1.5 rounded-xl shadow-lg border border-gray-100 flex items-center space-x-2 text-xs font-semibold max-w-xs">
-                <Mountain className="w-4 h-4 text-navy" />
-                <span>Adembenemend uitzicht</span>
-                <span className="text-yellow-500">★★★★★</span>
-              </div>
-              <div className="bg-white/95 backdrop-blur-sm text-navy px-3 py-1.5 rounded-xl shadow-lg border border-gray-100 flex items-center space-x-2 text-xs font-semibold max-w-xs">
-                <Van className="w-4 h-4 text-navy" />
-                <span>Perfecte camping</span>
-                <span className="text-yellow-500">★★★★★</span>
-              </div>
-              <div className="bg-white/95 backdrop-blur-sm text-navy px-3 py-1.5 rounded-xl shadow-lg border border-gray-100 flex items-center space-x-2 text-xs font-semibold max-w-xs">
-                <Trees className="w-4 h-4 text-navy" />
-                <span>Verborgen parel</span>
-                <span className="text-yellow-500">★★★★★</span>
-              </div>
             </div>
 
             {/* ReX Kaart */}
