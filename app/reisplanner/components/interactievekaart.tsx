@@ -13,7 +13,13 @@ import {
   Maximize2,
   Sparkles,
   ZoomIn,
-  ZoomOut
+  ZoomOut,
+  Fuel,
+  ShoppingCart,
+  Ship,
+  Route,
+  Caravan,
+  Mouse
 } from 'lucide-react';
 import PremiumDashboardIcon from './premium-dashboard-icon';
 import { fallbackImage } from './destination-images';
@@ -103,16 +109,24 @@ const dagEindpuntQuery = (dag: any): string =>
 
 /** Staat deze highlight al in de planning van een dag? */
 const dagBevatHighlight = (dag: any, naam: string): boolean => {
+  const n = (naam || '').toLowerCase().trim();
+  if (!n) return false;
   const keys = ['extraHighlights', 'highlights', 'stops', 'activiteiten', 'bezienswaardigheden'];
-  const n = naam.toLowerCase();
-  return keys.some((k) => {
+  const inLijst = keys.some((k) => {
     const arr = dag?.[k];
     if (!Array.isArray(arr)) return false;
     return arr.some((it: any) => {
       const name = typeof it === 'string' ? it : it?.naam || it?.titel || it?.name;
-      return typeof name === 'string' && name.toLowerCase() === n;
+      if (typeof name !== 'string') return false;
+      const lower = name.toLowerCase();
+      return lower === n || lower.includes(n) || (n.length >= 4 && n.includes(lower));
     });
   });
+  if (inLijst) return true;
+  // Ook highlights die alleen in de dagtekst/activiteiten genoemd worden tellen mee,
+  // zodat de dag ook in de legenda verschijnt (gelijk aan het dashboard).
+  const tekst = `${dag?.titel || ''} ${dag?.beschrijving || ''} ${dag?.ochtendActiviteit || ''} ${dag?.middagActiviteit || ''}`.toLowerCase();
+  return n.length >= 4 && tekst.includes(n);
 };
 
 const esc = (s: any): string =>
@@ -952,8 +966,11 @@ export default function InteractieveKaart({
             {showLegenda && (
               <div className="p-2.5 border-t border-gray-100 max-h-[60vh] overflow-y-auto">
                 <div className="space-y-0.5">
-                  <div className="flex items-center gap-2 px-1 py-1">
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#0B7A7B]" /> Reis &amp; route
+                  <div className="flex items-center gap-2 px-1 py-1 font-bold text-[#0B2735]">
+                    <span className="w-4 h-4 rounded-md bg-[#0B7A7B] text-white flex items-center justify-center">
+                      <Route className="w-2.5 h-2.5" />
+                    </span>
+                    Reis &amp; route
                   </div>
                 </div>
 
@@ -965,7 +982,10 @@ export default function InteractieveKaart({
                     title={showTankstation ? 'Tankstations verbergen' : 'Tankstations tonen'}
                   >
                     <span className="flex items-center gap-2">
-                      <span className={`w-2.5 h-2.5 rounded-full ${showTankstation ? 'bg-[#DC2626]' : 'bg-gray-300'}`} /> Tankstations
+                      <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showTankstation ? 'bg-[#DC2626] text-white' : 'bg-gray-200 text-gray-400'}`}>
+                        <Fuel className="w-2.5 h-2.5" />
+                      </span>
+                      Tankstations
                     </span>
                     <span className="text-gray-400 font-medium">{voorzieningen.filter((v) => v.type === 'tankstation').length}</span>
                   </button>
@@ -976,7 +996,10 @@ export default function InteractieveKaart({
                     title={showSupermarkt ? 'Supermarkten verbergen' : 'Supermarkten tonen'}
                   >
                     <span className="flex items-center gap-2">
-                      <span className={`w-2.5 h-2.5 rounded-full ${showSupermarkt ? 'bg-[#7C3AED]' : 'bg-gray-300'}`} /> Supermarkten
+                      <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showSupermarkt ? 'bg-[#7C3AED] text-white' : 'bg-gray-200 text-gray-400'}`}>
+                        <ShoppingCart className="w-2.5 h-2.5" />
+                      </span>
+                      Supermarkten
                     </span>
                     <span className="text-gray-400 font-medium">{voorzieningen.filter((v) => v.type === 'supermarkt').length}</span>
                   </button>
@@ -987,7 +1010,10 @@ export default function InteractieveKaart({
                     title={showFerry ? 'Ferries verbergen' : 'Ferries tonen'}
                   >
                     <span className="flex items-center gap-2">
-                      <span className={`w-2.5 h-2.5 rounded-full ${showFerry ? 'bg-[#0891B2]' : 'bg-gray-300'}`} /> Ferries
+                      <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showFerry ? 'bg-[#0891B2] text-white' : 'bg-gray-200 text-gray-400'}`}>
+                        <Ship className="w-2.5 h-2.5" />
+                      </span>
+                      Ferries
                     </span>
                     <span className="text-gray-400 font-medium">{voorzieningen.filter((v) => v.type === 'ferry').length}</span>
                   </button>
@@ -998,20 +1024,12 @@ export default function InteractieveKaart({
                     title={showCamperplaats ? 'Gratis camperplaatsen verbergen' : 'Gratis camperplaatsen tonen'}
                   >
                     <span className="flex items-center gap-2">
-                      <span className={`w-2.5 h-2.5 rounded-full ${showCamperplaats ? 'bg-[#16A34A]' : 'bg-gray-300'}`} /> Gratis overnachten
+                      <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showCamperplaats ? 'bg-[#16A34A] text-white' : 'bg-gray-200 text-gray-400'}`}>
+                        <Caravan className="w-2.5 h-2.5" />
+                      </span>
+                      Gratis overnachten
                     </span>
                     <span className="text-gray-400 font-medium">{voorzieningen.filter((v) => v.type === 'camperplaats').length}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setScrollZoom((v) => !v)}
-                    className={`w-full flex items-center justify-between gap-2 px-1 py-1 rounded-md transition ${scrollZoom ? 'text-[#0B7A7B] hover:bg-teal-50/70' : 'text-gray-400 hover:bg-gray-50'}`}
-                    title={scrollZoom ? 'Scroll-zoom uitschakelen' : 'Scroll-zoom inschakelen'}
-                  >
-                    <span className="flex items-center gap-2">
-                      <span className={`w-2.5 h-2.5 rounded-full ${scrollZoom ? 'bg-[#0B7A7B]' : 'bg-gray-300'}`} /> Scroll om te zoomen
-                    </span>
-                    <span className="text-[10px] font-bold">{scrollZoom ? 'Aan' : 'Uit'}</span>
                   </button>
 
                   <button
@@ -1051,7 +1069,9 @@ export default function InteractieveKaart({
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[10px] font-bold text-[#0B2735]">{c.label}</span>
                           <span className="block text-[9px] font-bold text-emerald-700">
-                            Gepland · {dayLabels[c.dayIdx ?? 0] || `Dag ${(c.dayIdx ?? 0) + 1}`}
+                            {c.dayIdx !== undefined
+                              ? `Gepland · ${dayLabels[c.dayIdx] || `Dag ${c.dayIdx + 1}`}`
+                              : 'Gepland'}
                           </span>
                         </span>
                       </button>
@@ -1064,7 +1084,12 @@ export default function InteractieveKaart({
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[10px] font-bold text-[#0B2735]">{v.naam}</span>
                           <span className="block text-[9px] font-bold text-cyan-700">
-                            Suggestie{v.plaats ? ` · ${v.plaats}` : ''}
+                            Suggestie
+                            {typeof v.aanbevolenDag === 'number' && dayLabels[v.aanbevolenDag - 1]
+                              ? ` · ${dayLabels[v.aanbevolenDag - 1]}`
+                              : v.plaats
+                                ? ` · ${v.plaats}`
+                                : ''}
                           </span>
                         </span>
                       </div>
@@ -1134,6 +1159,15 @@ export default function InteractieveKaart({
               <PremiumDashboardIcon icon={ZoomOut} tone="ink" size="2xs" />
             </button>
           </div>
+          <button
+            type="button"
+            onClick={() => setScrollZoom((v) => !v)}
+            className={`w-8 h-8 backdrop-blur-md rounded-xl shadow-md border flex items-center justify-center transition cursor-pointer ${scrollZoom ? 'bg-[#0B7A7B] text-white border-[#0B7A7B]' : 'bg-white/95 text-gray-700 border-gray-200 hover:bg-gray-100'}`}
+            aria-label="Scroll om te zoomen aan/uit"
+            title={scrollZoom ? 'Scroll om te zoomen: aan (klik om uit te zetten)' : 'Scroll om te zoomen: uit (klik om aan te zetten)'}
+          >
+            <Mouse className="w-4 h-4" />
+          </button>
           <button 
             type="button"
             onClick={() => {
@@ -1335,7 +1369,10 @@ export default function InteractieveKaart({
                   className={`w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 transition ${showTankstation ? 'text-rose-200 hover:bg-white/10' : 'text-gray-500 hover:bg-white/5'}`}
                 >
                   <span className="flex items-center gap-2 text-[10px] font-bold">
-                    <span className={`w-2.5 h-2.5 rounded-full ${showTankstation ? 'bg-[#DC2626]' : 'bg-gray-500'}`} /> Tankstations
+                    <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showTankstation ? 'bg-[#DC2626] text-white' : 'bg-white/10 text-gray-400'}`}>
+                      <Fuel className="w-2.5 h-2.5" />
+                    </span>
+                    Tankstations
                   </span>
                   <span className="text-[10px] text-gray-400 font-bold">{voorzieningen.filter((v) => v.type === 'tankstation').length}</span>
                 </button>
@@ -1345,7 +1382,10 @@ export default function InteractieveKaart({
                   className={`w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 transition ${showSupermarkt ? 'text-purple-200 hover:bg-white/10' : 'text-gray-500 hover:bg-white/5'}`}
                 >
                   <span className="flex items-center gap-2 text-[10px] font-bold">
-                    <span className={`w-2.5 h-2.5 rounded-full ${showSupermarkt ? 'bg-[#7C3AED]' : 'bg-gray-500'}`} /> Supermarkten
+                    <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showSupermarkt ? 'bg-[#7C3AED] text-white' : 'bg-white/10 text-gray-400'}`}>
+                      <ShoppingCart className="w-2.5 h-2.5" />
+                    </span>
+                    Supermarkten
                   </span>
                   <span className="text-[10px] text-gray-400 font-bold">{voorzieningen.filter((v) => v.type === 'supermarkt').length}</span>
                 </button>
@@ -1355,7 +1395,10 @@ export default function InteractieveKaart({
                   className={`w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 transition ${showFerry ? 'text-cyan-200 hover:bg-white/10' : 'text-gray-500 hover:bg-white/5'}`}
                 >
                   <span className="flex items-center gap-2 text-[10px] font-bold">
-                    <span className={`w-2.5 h-2.5 rounded-full ${showFerry ? 'bg-[#0891B2]' : 'bg-gray-500'}`} /> Ferries
+                    <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showFerry ? 'bg-[#0891B2] text-white' : 'bg-white/10 text-gray-400'}`}>
+                      <Ship className="w-2.5 h-2.5" />
+                    </span>
+                    Ferries
                   </span>
                   <span className="text-[10px] text-gray-400 font-bold">{voorzieningen.filter((v) => v.type === 'ferry').length}</span>
                 </button>
@@ -1365,7 +1408,10 @@ export default function InteractieveKaart({
                   className={`w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 transition ${showCamperplaats ? 'text-green-200 hover:bg-white/10' : 'text-gray-500 hover:bg-white/5'}`}
                 >
                   <span className="flex items-center gap-2 text-[10px] font-bold">
-                    <span className={`w-2.5 h-2.5 rounded-full ${showCamperplaats ? 'bg-[#16A34A]' : 'bg-gray-500'}`} /> Gratis overnachten
+                    <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showCamperplaats ? 'bg-[#16A34A] text-white' : 'bg-white/10 text-gray-400'}`}>
+                      <Caravan className="w-2.5 h-2.5" />
+                    </span>
+                    Gratis overnachten
                   </span>
                   <span className="text-[10px] text-gray-400 font-bold">{voorzieningen.filter((v) => v.type === 'camperplaats').length}</span>
                 </button>
