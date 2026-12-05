@@ -153,7 +153,7 @@ export default function Home() {
       </section>
 
       {/* 2. Interactieve Zoekbalk & Resultaten (HomeSearch component) */}
-      <section className="w-full -mt-29 sm:-mt-30 md:-mt-27 px-4 sm:px-6 relative z-30 pb-4">
+      <section className="w-full -mt-37 sm:-mt-38 md:-mt-35 px-4 sm:px-6 relative z-30 pb-4">
         <HomeSearch />
       </section>
 
