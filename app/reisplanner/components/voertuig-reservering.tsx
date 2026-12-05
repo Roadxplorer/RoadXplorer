@@ -103,6 +103,7 @@ export function ReserveringModal({
   betalingSchema,
   bestaande,
   standaardBericht,
+  routeStops = [],
   onCreated,
 }: {
   open: boolean;
@@ -122,6 +123,7 @@ export function ReserveringModal({
   betalingSchema: BetalingSchema;
   bestaande: Reservering | null;
   standaardBericht?: string;
+  routeStops?: string[];
   onCreated: () => void;
 }) {
   const [bericht, setBericht] = useState('');
@@ -166,7 +168,7 @@ export function ReserveringModal({
       borg,
       boekingskosten,
       bericht,
-      samenvatting: { bestemming, vertrekLocatie, ophaalDatum, retourDatum, reisDagen, voertuigTitel },
+      samenvatting: { bestemming, vertrekLocatie, ophaalDatum, retourDatum, reisDagen, voertuigTitel, route: routeStops },
       betalingSchema,
     });
     setBusy(false);
@@ -212,11 +214,23 @@ export function ReserveringModal({
           {/* Samenvatting van de geplande reis */}
           <div className="rounded-2xl border border-gray-200 bg-[#F7FAFA] p-4 space-y-2 text-xs">
             <p className="text-[10px] font-black uppercase tracking-wider text-gray-400">Geplande reis</p>
-            <div className="flex items-center gap-2 text-[#0B2735] font-semibold"><Route className="w-3.5 h-3.5 text-[#0B7A7B]" />{vertrekLocatie} → {bestemming}</div>
-            <div className="flex items-center gap-2 text-gray-600"><CalendarRange className="w-3.5 h-3.5 text-[#0B7A7B]" />{ophaalDatum} t/m {retourDatum} · {reisDagen} dagen</div>
+            <div className="flex items-center gap-2 text-[#0B2735] font-semibold"><Route className="w-3.5 h-3.5 text-[#0B7A7B]" />Route</div>
+            {routeStops.length > 1 ? (
+              <div className="flex flex-wrap items-center gap-1">
+                {routeStops.map((stop, i) => (
+                  <React.Fragment key={`${stop}-${i}`}>
+                    {i > 0 && <span className="text-gray-300">→</span>}
+                    <span className="rounded-full bg-white border border-gray-200 px-2 py-0.5 text-[10px] font-semibold text-[#0B2735]">{stop}</span>
+                  </React.Fragment>
+                ))}
+              </div>
+            ) : (
+              <div className="text-gray-600">{vertrekLocatie} → {bestemming}</div>
+            )}
+            <div className="flex items-center gap-2 text-gray-600"><CalendarRange className="w-3.5 h-3.5 text-[#0B7A7B]" />{ophaalDatum} t/m {retourDatum} · {reisDagen} dagen verhuur</div>
             <div className="flex items-center gap-2 text-gray-600"><MapPin className="w-3.5 h-3.5 text-[#0B7A7B]" />Voertuig: {voertuigTitel}</div>
             <div className="flex items-center justify-between border-t border-gray-200 pt-2 mt-1">
-              <span className="flex items-center gap-1.5 text-gray-600"><Wallet className="w-3.5 h-3.5 text-[#D6A23A]" />Huursom {euro(huursom)} · borg {euro(borg)} · kosten {euro(boekingskosten)}</span>
+              <span className="flex items-center gap-1.5 text-gray-600"><Wallet className="w-3.5 h-3.5 text-[#D6A23A]" />Huursom {euro(huursom)}{borg > 0 ? ` · borg ${euro(borg)}` : ''} · kosten {euro(boekingskosten)}</span>
               <span className="font-black text-[#0B2735]">{euro(huursom + borg + boekingskosten)}</span>
             </div>
           </div>

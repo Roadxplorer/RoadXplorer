@@ -108,9 +108,21 @@ export default function BoekingenPage() {
               </div>
 
               <div className="rounded-2xl border border-gray-200 bg-[#F7FAFA] p-3 space-y-1.5 text-xs">
-                <div className="flex items-center gap-2 text-[#0B2735] font-semibold"><Route className="w-3.5 h-3.5 text-[#0B7A7B]" />{r.vertrek_locatie || '?'} → {r.bestemming || '?'}</div>
-                <div className="flex items-center gap-2 text-gray-600"><CalendarRange className="w-3.5 h-3.5 text-[#0B7A7B]" />{r.ophaal_datum || '?'} t/m {r.retour_datum || '?'} · {r.reis_dagen || '?'} dagen</div>
-                <div className="flex items-center gap-2 text-gray-600"><Wallet className="w-3.5 h-3.5 text-[#D6A23A]" />Huursom {euro(r.huursom)} · borg {euro(r.borg)} · kosten {euro(r.boekingskosten)}</div>
+                <div className="flex items-center gap-2 text-[#0B2735] font-semibold"><Route className="w-3.5 h-3.5 text-[#0B7A7B]" />Route</div>
+                {Array.isArray((r.samenvatting as any)?.route) && ((r.samenvatting as any).route as string[]).length > 1 ? (
+                  <div className="flex flex-wrap items-center gap-1">
+                    {((r.samenvatting as any).route as string[]).map((stop, i) => (
+                      <React.Fragment key={`${stop}-${i}`}>
+                        {i > 0 && <span className="text-gray-300">→</span>}
+                        <span className="rounded-full bg-white border border-gray-200 px-2 py-0.5 text-[10px] font-semibold text-[#0B2735]">{stop}</span>
+                      </React.Fragment>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-gray-600">{r.vertrek_locatie || '?'} → {r.bestemming || '?'}</div>
+                )}
+                <div className="flex items-center gap-2 text-gray-600"><CalendarRange className="w-3.5 h-3.5 text-[#0B7A7B]" />{r.ophaal_datum || '?'} t/m {r.retour_datum || '?'} · {r.reis_dagen || '?'} dagen verhuur</div>
+                <div className="flex items-center gap-2 text-gray-600"><Wallet className="w-3.5 h-3.5 text-[#D6A23A]" />Huursom {euro(r.huursom)}{(r.borg || 0) > 0 ? ` · borg ${euro(r.borg)}` : ''} · kosten {euro(r.boekingskosten)}</div>
                 {r.bericht && <p className="text-gray-600 italic pt-1 border-t border-gray-200">“{r.bericht}”</p>}
               </div>
 

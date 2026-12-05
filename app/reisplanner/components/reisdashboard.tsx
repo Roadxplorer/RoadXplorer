@@ -323,8 +323,20 @@ export default function ReisDashboard({
     return m ? Number(m[0]) : 120;
   }, [profiel?.gekozenHuurVoertuig]);
   const huursomReservering = prijsPerDagReservering * reisDagenReservering;
-  const borgReservering = 750;
+  const borgReservering = 0;
   const boekingskostenReservering = 45;
+
+  const routeStops = useMemo(() => {
+    const stops: string[] = [];
+    const duw = (x?: string) => {
+      const s = String(x || '').trim();
+      if (s && s.toLowerCase() !== 'nog te kiezen' && stops[stops.length - 1] !== s) stops.push(s);
+    };
+    duw(profiel?.vertrekLocatie || vertrek);
+    dagLijst.forEach((d: any) => duw(d?.eindpunt || d?.startpunt));
+    duw(profiel?.bestemming || bestemming);
+    return stops;
+  }, [dagLijst, profiel?.vertrekLocatie, profiel?.bestemming, vertrek, bestemming]);
   const betalingSchemaReservering = useMemo<BetalingSchema>(
     () =>
       huidigeReservering?.betaling_schema && Array.isArray((huidigeReservering.betaling_schema as BetalingSchema).regels)
@@ -349,19 +361,12 @@ export default function ReisDashboard({
   const verhuurderNaamReservering = profiel?.gekozenHuurVoertuig?.verhuurder_naam || profiel?.gekozenHuurVoertuig?.owner?.name || null;
   const standaardReserveringsBericht = useMemo(() => {
     const reizigers = (Number(profiel?.aantalPersonen) || 0) + (Number(profiel?.aantalKinderen) || 0);
-    const interessen = Array.isArray(profiel?.interesses)
-      ? profiel.interesses.join(', ')
-      : (typeof profiel?.interesses === 'string' ? profiel.interesses : '');
-    const wensen = [profiel?.sfeer, profiel?.gekozenRouteOptie, profiel?.voertuigEigenVoorkeuren, interessen]
-      .filter((x) => typeof x === 'string' && x.trim())
-      .join(' · ');
     return [
       `Hallo${verhuurderNaamReservering ? ` ${verhuurderNaamReservering.split(' ')[0]}` : ''}, ik wil graag de ${voertuigNaam} reserveren voor onze reis naar ${bestemming}.`,
       `Periode: ${startDatum} t/m ${eindDatum} (${reisDagenReservering} dagen)${reizigers ? `, met ${reizigers} reiziger${reizigers === 1 ? '' : 's'}` : ''}.`,
-      wensen ? `Onze wensen: ${wensen}.` : '',
-      'De volledige reisplanning met route, dagen en campings is bij deze aanvraag inbegrepen. Kunnen jullie deze aanvraag bevestigen?',
-    ].filter(Boolean).join('\n');
-  }, [profiel?.aantalPersonen, profiel?.aantalKinderen, profiel?.sfeer, profiel?.gekozenRouteOptie, profiel?.voertuigEigenVoorkeuren, profiel?.interesses, verhuurderNaamReservering, voertuigNaam, bestemming, startDatum, eindDatum, reisDagenReservering]);
+      'De volledige route vind je hierboven. Kunnen jullie deze aanvraag bevestigen?',
+    ].join('\n');
+  }, [profiel?.aantalPersonen, profiel?.aantalKinderen, verhuurderNaamReservering, voertuigNaam, bestemming, startDatum, eindDatum, reisDagenReservering]);
 
   const naarAnderVoertuig = () => { setShowVoertuigModal(false); router.push('/voertuigen'); };  const verwijderVoertuigUitReis = () => {
     setProfiel?.((prev: any) => {
@@ -3647,6 +3652,7 @@ export default function ReisDashboard({
         betalingSchema={betalingSchemaReservering}
         bestaande={huidigeReservering}
         standaardBericht={standaardReserveringsBericht}
+        routeStops={routeStops}
         onCreated={verversReserveringen}
       />
 

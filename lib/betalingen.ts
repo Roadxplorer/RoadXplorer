@@ -74,11 +74,15 @@ export function berekenBetalingSchema({
   const huur = euro(huursom);
   const borgBedrag = euro(borg);
   const kosten = euro(boekingskosten);
+  const borgSuffix = borgBedrag > 0 ? ' + borg' : '';
+  const volledigDetail = borgBedrag > 0
+    ? '100% (volledige huursom + borg + boekingskosten)'
+    : '100% (volledige huursom + boekingskosten)';
 
   if (!vertrek) {
     const totaal = euro(huur + borgBedrag + kosten);
     return {
-      regels: [{ moment: 'Binnen 72 uur na acceptatie', bedrag: totaal, detail: '100% (volledige huursom + borg + boekingskosten)', deadlineDagen: 3 }],
+      regels: [{ moment: 'Binnen 72 uur na acceptatie', bedrag: totaal, detail: volledigDetail, deadlineDagen: 3 }],
       eersteBetaling: totaal,
       eersteDeadlineDagen: 3,
       categorie: 'laat',
@@ -95,7 +99,7 @@ export function berekenBetalingSchema({
       regels: [
         { moment: 'Binnen 72 uur na acceptatie', bedrag: eerste, detail: '25% van de huursom + boekingskosten', deadlineDagen: 3 },
         { moment: `3 maanden voor vertrek (${fmtDate(drieMnd)})`, bedrag: euro(huur * 0.25), detail: '25% van de huursom' },
-        { moment: `3 weken voor vertrek (${fmtDate(drieWkn)})`, bedrag: euro(huur * 0.5 + borgBedrag), detail: '50% van de huursom + borg' },
+        { moment: `3 weken voor vertrek (${fmtDate(drieWkn)})`, bedrag: euro(huur * 0.5 + borgBedrag), detail: `50% van de huursom${borgSuffix}` },
       ],
       eersteBetaling: eerste,
       eersteDeadlineDagen: 3,
@@ -109,7 +113,7 @@ export function berekenBetalingSchema({
     return {
       regels: [
         { moment: 'Binnen 72 uur na acceptatie', bedrag: eerste, detail: '50% van de huursom + boekingskosten', deadlineDagen: 3 },
-        { moment: `3 weken voor vertrek (${fmtDate(drieWkn)})`, bedrag: euro(huur * 0.5 + borgBedrag), detail: '50% van de huursom + borg' },
+        { moment: `3 weken voor vertrek (${fmtDate(drieWkn)})`, bedrag: euro(huur * 0.5 + borgBedrag), detail: `50% van de huursom${borgSuffix}` },
       ],
       eersteBetaling: eerste,
       eersteDeadlineDagen: 3,
@@ -120,7 +124,7 @@ export function berekenBetalingSchema({
 
   const totaal = euro(huur + borgBedrag + kosten);
   return {
-    regels: [{ moment: 'Binnen 72 uur na acceptatie', bedrag: totaal, detail: '100% (volledige huursom + borg + boekingskosten)', deadlineDagen: 3 }],
+    regels: [{ moment: 'Binnen 72 uur na acceptatie', bedrag: totaal, detail: volledigDetail, deadlineDagen: 3 }],
     eersteBetaling: totaal,
     eersteDeadlineDagen: 3,
     categorie: 'laat',
