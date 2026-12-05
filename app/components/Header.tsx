@@ -187,14 +187,14 @@ function HeaderContent() {
   return (
     <>
       <header className="bg-white border-b border-gray-100 sticky top-0 z-50 shadow-sm">
-        <div className="w-full mx-auto px-4 sm:px-6 py-3 flex items-center justify-between">
+        <div className="w-full mx-auto px-3 sm:px-4 lg:px-6 py-3 flex items-center justify-between gap-2 lg:gap-4">
 
           {/* Logo & Titel */}
-          <Link href="/" className="flex items-center space-x-3 shrink-0 mr-4 touch-target tap-highlight-none">
+          <Link href="/" className="flex items-center space-x-2 xl:space-x-3 shrink-0 touch-target tap-highlight-none">
             <img
               src="/logo.png"
               alt="RoadXplorer"
-              className="h-10 sm:h-12 md:h-16 w-auto object-contain"
+              className="h-9 sm:h-10 md:h-12 xl:h-14 w-auto object-contain"
             />
             <div className="flex flex-col hidden sm:block">
               <span className="text-base sm:text-lg md:text-xl font-extrabold text-navy tracking-tight leading-none">
@@ -206,8 +206,8 @@ function HeaderContent() {
             </div>
           </Link>
 
-          {/* Desktop Navigatiemenu (Alleen zichtbaar op PC / grote schermen >= 1024px) */}
-          <nav className="hidden lg:flex items-center space-x-6 xl:space-x-10 text-xs xl:text-sm font-medium whitespace-nowrap shrink-0">
+          {/* Desktop Navigatiemenu (Alleen zichtbaar op PC / grote schermen >= 1280px) */}
+          <nav className="hidden xl:flex items-center justify-center flex-1 min-w-0 gap-3 2xl:gap-5 text-xs 2xl:text-sm font-medium whitespace-nowrap">
             <Link href="/" className={navClass('/')} title="Home">Home</Link>
             <Link href="/voertuigen" className={navClass('/voertuigen')} title="Voertuigen">Voertuigen</Link>
             <button
@@ -215,7 +215,8 @@ function HeaderContent() {
               onClick={handleOpenReisplanner}
               className="text-gray-600 hover:text-navy transition pb-1 text-left flex items-center gap-1 cursor-pointer font-medium touch-target tap-highlight-none"
             >
-              <span>Reisplanner (ReX)</span>
+              <span>Reisplanner</span>
+              <span className="hidden 2xl:inline">(ReX)</span>
               <span className="text-[10px] bg-[#D6A23A]/20 text-[#0B2735] font-extrabold px-1.5 py-0.2 rounded-full">AI</span>
             </button>
             <Link href="/#campings" className={navClass('/#campings')} title="Campings">Campings</Link>
@@ -224,9 +225,9 @@ function HeaderContent() {
             <Link href="/#over-ons" className={navClass('/#over-ons')} title="Over ons">Over ons</Link>
           </nav>
 
-          {/* Actieknoppen rechts (Alleen zichtbaar op PC >= 1024px) */}
-          <div className="hidden lg:flex items-center space-x-2 text-sm whitespace-nowrap shrink-0">
-            <div className="flex items-center space-x-2 text-navy text-base pr-2 border-r border-gray-200">
+          {/* Actieknoppen rechts (Alleen zichtbaar op PC >= 1280px) */}
+          <div className="hidden xl:flex items-center gap-1.5 2xl:gap-2 text-sm whitespace-nowrap shrink-0">
+            <div className="flex items-center gap-1.5 2xl:gap-2 text-navy text-base 2xl:pr-2 2xl:border-r 2xl:border-gray-200">
               <button title="Zoeken" className="hover:text-gold transition touch-target p-1.5 tap-highlight-none"><Search className="w-5 h-5" /></button>
               <button
                 title="Favorieten"
@@ -278,17 +279,17 @@ function HeaderContent() {
               onClick={handleOpenReisplanner}
               className="flex items-center space-x-1 px-4 py-2.5 rounded-full bg-gold text-navy text-xs font-semibold hover:bg-yellow-500 transition shadow-sm cursor-pointer touch-target tap-highlight-none"
             >
-              <span className="hidden sm:inline">Start jouw reis</span>
+              <span className="hidden 2xl:inline">Start jouw reis</span>
               <span>&rarr;</span>
             </button>
 
-            <span className="text-xs font-bold bg-gray-100 px-2.5 py-1.5 rounded text-navy flex items-center">
+            <span className="hidden 2xl:flex text-xs font-bold bg-gray-100 px-2.5 py-1.5 rounded text-navy items-center">
               <span>NL</span>
             </span>
           </div>
 
-          {/* Hamburger knop voor Mobiel & Tablet (Zichtbaar op schermen kleiner dan 1024px) */}
-          <div className="flex items-center space-x-2 lg:hidden">
+          {/* Hamburger knop voor Mobiel & Tablet (Zichtbaar op schermen kleiner dan 1280px) */}
+          <div className="flex items-center space-x-2 xl:hidden">
             <button
               type="button"
               onClick={handleOpenReisplanner}
@@ -309,7 +310,7 @@ function HeaderContent() {
 
         {/* Mobiel & Tablet Uitschuifmenu */}
         {mobileMenuOpen && (
-          <div className="lg:hidden bg-white border-t border-gray-100 px-6 py-6 space-y-5 shadow-xl animate-in slide-in-from-top duration-200">
+          <div className="xl:hidden bg-white border-t border-gray-100 px-6 py-6 space-y-5 shadow-xl animate-in slide-in-from-top duration-200">
             <nav className="flex flex-col space-y-3 font-semibold text-sm text-navy">
               <Link href="/" className="py-3 border-b border-gray-50 flex items-center justify-between touch-target tap-highlight-none">
                 <span>Home</span>
