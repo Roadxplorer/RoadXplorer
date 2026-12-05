@@ -3677,6 +3677,7 @@ export default function ReisDashboard({
         betalingSchema={betalingSchemaReservering}
         bestaande={huidigeReservering}
         standaardBericht={standaardReserveringsBericht}
+        standaardNaam={profiel?.username || ''}
         routeStops={routeStops}
         onCreated={verversReserveringen}
       />

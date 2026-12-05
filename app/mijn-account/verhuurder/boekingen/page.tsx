@@ -100,14 +100,7 @@ export default function BoekingenPage() {
                     <span className="w-8 h-8 rounded-xl bg-[#0B2735] text-white flex items-center justify-center"><User className="w-4 h-4" /></span>
                     <div className="min-w-0">
                       <p className="text-sm font-black text-[#0B2735] truncate">Aanvraag · {r.voertuig_titel || 'Voertuig'}</p>
-                      {r.reiziger_naam ? (
-                        <p className="text-[11px] text-gray-500 truncate">{r.reiziger_naam}</p>
-                      ) : (
-                        <p className="text-[11px] text-gray-500 truncate">Reiziger {r.reiziger_id.slice(0, 8)}…</p>
-                      )}
-                      {r.reiziger_adres && (
-                        <p className="text-[10px] text-gray-400 truncate">{r.reiziger_adres}</p>
-                      )}
+                      <p className="text-[11px] text-gray-500 truncate">Reiziger {r.reiziger_id.slice(0, 8)}…</p>
                     </div>
                   </div>
                 </div>

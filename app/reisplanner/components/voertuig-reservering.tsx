@@ -104,6 +104,8 @@ export function ReserveringModal({
   betalingSchema,
   bestaande,
   standaardBericht,
+  standaardNaam,
+  standaardAdres,
   routeStops = [],
   onCreated,
 }: {
@@ -125,6 +127,8 @@ export function ReserveringModal({
   betalingSchema: BetalingSchema;
   bestaande: Reservering | null;
   standaardBericht?: string;
+  standaardNaam?: string;
+  standaardAdres?: string;
   routeStops?: string[];
   onCreated: () => void;
 }) {
@@ -133,6 +137,9 @@ export function ReserveringModal({
   const [actie, setActie] = useState<string | null>(null);
   const [thread, setThread] = useState<ReserveringBericht[]>([]);
   const [nieuwBericht, setNieuwBericht] = useState('');
+  const [reizigerNaam, setReizigerNaam] = useState('');
+  const [reizigerAdres, setReizigerAdres] = useState('');
+  const [fout, setFout] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open || !bestaande?.id) {
@@ -143,9 +150,14 @@ export function ReserveringModal({
   }, [open, bestaande?.id, actie]);
 
   useEffect(() => {
-    if (open && !bestaande) setBericht(standaardBericht || '');
+    if (open && !bestaande) {
+      setBericht(standaardBericht || '');
+      setReizigerNaam(standaardNaam || '');
+      setReizigerAdres(standaardAdres || '');
+      setFout(null);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, bestaande?.id, standaardBericht]);
+  }, [open, bestaande?.id, standaardBericht, standaardNaam, standaardAdres]);
 
   if (!open) return null;
 
@@ -155,9 +167,16 @@ export function ReserveringModal({
 
   const vraag = async () => {
     if (busy) return;
+    if (!reizigerNaam.trim() || !reizigerAdres.trim()) {
+      setFout('Vul je naam en adres in.');
+      return;
+    }
     setBusy(true);
+    setFout(null);
     const { error } = await maakReservering({
       reizigerId,
+      reizigerNaam: reizigerNaam.trim(),
+      reizigerAdres: reizigerAdres.trim(),
       voertuigId,
       reisId,
       voertuigTitel,
@@ -178,6 +197,8 @@ export function ReserveringModal({
     if (!error) {
       setBericht('');
       onCreated();
+    } else {
+      setFout(`Opslaan mislukt: ${error}`);
     }
   };
 
@@ -252,6 +273,26 @@ export function ReserveringModal({
 
           {!bestaande && (
             <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Naam</label>
+                  <input
+                    value={reizigerNaam}
+                    onChange={(e) => setReizigerNaam(e.target.value)}
+                    placeholder="Voor- en achternaam"
+                    className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-[#0B2735] outline-none focus:border-[#0B7A7B]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Adres</label>
+                  <input
+                    value={reizigerAdres}
+                    onChange={(e) => setReizigerAdres(e.target.value)}
+                    placeholder="Straat, huisnummer, postcode, plaats"
+                    className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-[#0B2735] outline-none focus:border-[#0B7A7B]"
+                  />
+                </div>
+              </div>
               <div>
                 <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Bericht aan de verhuurder</label>
                 <textarea
@@ -262,6 +303,9 @@ export function ReserveringModal({
                   className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-[#0B2735] outline-none focus:border-[#0B7A7B]"
                 />
               </div>
+              {fout && (
+                <p className="text-[11px] font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">{fout}</p>
+              )}
               <button
                 type="button"
                 onClick={vraag}

@@ -11,8 +11,6 @@ create table if not exists public.reserveringen (
   reis_id text null,
   voertuig_titel text,
   verhuurder_naam text,
-  reiziger_naam text,
-  reiziger_adres text,
   bestemming text,
   vertrek_locatie text,
   ophaal_datum date,

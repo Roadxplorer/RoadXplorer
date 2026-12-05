@@ -11,8 +11,6 @@ export type Reservering = {
   reis_id: string | null;
   voertuig_titel: string | null;
   verhuurder_naam: string | null;
-  reiziger_naam: string | null;
-  reiziger_adres: string | null;
   bestemming: string | null;
   vertrek_locatie: string | null;
   ophaal_datum: string | null;
@@ -72,8 +70,6 @@ export async function maakReservering(input: {
     .from(TBL)
     .insert({
       reiziger_id: input.reizigerId,
-      reiziger_naam: input.reizigerNaam ?? null,
-      reiziger_adres: input.reizigerAdres ?? null,
       verhuurder_id: input.verhuurderId ?? null,
       voertuig_id: input.voertuigId ?? null,
       reis_id: input.reisId ?? null,
