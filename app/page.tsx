@@ -54,7 +54,7 @@ export default function Home() {
           </span>
         </div>
 
-        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center relative z-10">
+        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-12 items-center relative z-10">
           
           <div className="lg:col-span-6 space-y-6 text-center lg:text-left">
             <span className="text-[10px] sm:text-xs tracking-widest text-gray-700 font-bold uppercase block">
@@ -147,12 +147,12 @@ export default function Home() {
       </section>
 
       {/* 2. Interactieve Zoekbalk & Resultaten (HomeSearch component) */}
-      <section className="max-w-5xl mx-auto -mt-6 sm:-mt-10 px-4 sm:px-6 relative z-30 pb-12">
+      <section className="w-full -mt-6 sm:-mt-10 px-4 sm:px-6 relative z-30 pb-12">
         <HomeSearch />
       </section>
 
       {/* 3. USP-balk */}
-      <section className="max-w-6xl mx-auto py-12 px-4 sm:px-6">
+      <section className="w-full py-12 px-4 sm:px-6">
         <div className="grid grid-cols-2 md:grid-cols-5 gap-6 sm:gap-8 text-center items-start">
           
           <div className="flex flex-col items-center space-y-3">
@@ -195,7 +195,7 @@ export default function Home() {
 
       {/* 4. Hoe het werkt & Populaire reizen (Tablet-geoptimaliseerd grid) */}
       <section id="inspiratie" className="bg-white py-16 px-4 sm:px-6 border-t border-gray-100">
-        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12">
+        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-12">
           
           <div className="lg:col-span-6 space-y-6">
             <div>
