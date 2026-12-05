@@ -152,8 +152,8 @@ export default function Home() {
       </section>
 
       {/* 3. USP-balk */}
-      <section className="w-full py-12 px-4 sm:px-6">
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-6 sm:gap-8 text-center items-start">
+      <section className="py-12 px-4 sm:px-6">
+        <div className="max-w-4xl grid grid-cols-2 md:grid-cols-5 gap-6 sm:gap-8 text-center items-start">
           
           <div className="flex flex-col items-center space-y-3">
             <div className="w-14 h-14 rounded-full border-2 border-navy flex items-center justify-center text-navy shadow-sm bg-white">
