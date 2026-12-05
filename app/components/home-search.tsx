@@ -180,7 +180,7 @@ export function HomeSearch() {
                 value={destination}
                 onChange={(e) => setDestination(e.target.value)}
                 placeholder="Bijv. Venlo of Amsterdam" 
-                className={`bg-transparent text-sm w-full outline-none font-medium placeholder-gray-400 ${
+                className={`bg-transparent text-xs w-full outline-none font-medium placeholder:text-[11px] placeholder-gray-400 ${
                   locatieGeldig === false ? 'text-red-600' : 'text-navy'
                 }`} 
               />
@@ -296,7 +296,7 @@ export function HomeSearch() {
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-3">
                 <Users className="w-4 h-4 text-emerald-700 shrink-0" />
-                <span className="text-sm font-medium text-navy">{travelers}</span>
+                <span className="text-xs font-medium text-navy whitespace-nowrap">{travelers}</span>
               </div>
               <ChevronDown className="w-4 h-4 text-gray-400" />
             </div>
