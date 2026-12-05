@@ -92,10 +92,9 @@ export default function Home() {
               </button>
             </div>
           </div>
-            </div>
 
-            {/* ReX Kaart */}
-            <div className="bg-white/95 backdrop-blur-md text-navy p-4 md:p-5 rounded-3xl border border-gray-100 shadow-2xl space-y-1.5 relative z-10 max-w-sm mx-auto lg:mx-0 lg:-ml-6">
+          {/* ReX Kaart */}
+          <div className="lg:col-span-6 bg-white/95 backdrop-blur-md text-navy p-4 md:p-5 rounded-3xl border border-gray-100 shadow-2xl space-y-1.5 relative z-10 max-w-sm mx-auto lg:mx-0 lg:-ml-6">
               <div className="flex items-center space-x-3">
                 <div className="w-16 h-16 rounded-2xl bg-white flex items-center justify-center shadow-md overflow-hidden shrink-0">
                   <img src="/chat-avatar.jpg" alt="ReX" className="w-full h-full object-contain" />
@@ -129,7 +128,6 @@ export default function Home() {
                 Maak mijn reisplan &rarr;
               </Link>
             </div>
-          </div>
 
         </div>
       </section>
@@ -305,7 +303,7 @@ export default function Home() {
               <span className="text-[11px] text-gray-300 leading-tight block">Klantbeoordeling</span>
             </div>
 
-          </div>
+        </div>
 
           <div className="lg:col-span-4 relative h-64 sm:h-72 lg:h-full min-h-[300px] overflow-hidden w-full">
             <div 
