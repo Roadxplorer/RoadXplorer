@@ -56,7 +56,7 @@ export default function Home() {
 
         <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-start relative z-10">
           
-          <div className="lg:col-span-6 space-y-1 text-center lg:text-left pt-2">
+          <div className="lg:col-span-6 space-y-1 text-center lg:text-left pt-4">
             {/* Categorie labels */}
             <span className="text-[10px] sm:text-xs tracking-widest text-gray-700 font-bold uppercase block">
               CAMPERS. CARAVANS. ROUTES. CAMPINGS. UITRUSTING.
@@ -153,7 +153,7 @@ export default function Home() {
       </section>
 
       {/* 2. Interactieve Zoekbalk & Resultaten (HomeSearch component) */}
-      <section className="w-full -mt-5 sm:-mt-6 md:-mt-3 px-4 sm:px-6 relative z-30 pb-4">
+      <section className="w-full -mt-17 sm:-mt-18 md:-mt-15 px-4 sm:px-6 relative z-30 pb-4">
         <HomeSearch />
       </section>
 
