@@ -15,7 +15,8 @@ import {
   Star, 
   ArrowRight,
   Mountain,
-  Trees
+  Trees,
+  MapPin
 } from 'lucide-react';
 
 export default function Home() {
@@ -88,26 +89,76 @@ export default function Home() {
           </div>
 
           <div className="lg:col-span-6 relative space-y-4">
-            <div className="flex flex-col space-y-2 items-end mt-3 hidden lg:block">
-              <div className="bg-white/95 backdrop-blur-sm text-navy px-3 py-1.5 rounded-xl shadow-lg border border-gray-100 flex items-center space-x-2 text-xs font-semibold max-w-xs">
-                <Mountain className="w-4 h-4 text-navy" />
-                <span>Adembenemend uitzicht</span>
-                <span className="text-yellow-500">★★★★★</span>
-              </div>
-              <div className="bg-white/95 backdrop-blur-sm text-navy px-3 py-1.5 rounded-xl shadow-lg border border-gray-100 flex items-center space-x-2 text-xs font-semibold max-w-xs">
-                <Van className="w-4 h-4 text-navy" />
-                <span>Perfecte camping</span>
-                <span className="text-yellow-500">★★★★★</span>
-              </div>
-              <div className="bg-white/95 backdrop-blur-sm text-navy px-3 py-1.5 rounded-xl shadow-lg border border-gray-100 flex items-center space-x-2 text-xs font-semibold max-w-xs">
-                <Trees className="w-4 h-4 text-navy" />
-                <span>Verborgen parel</span>
-                <span className="text-yellow-500">★★★★★</span>
+            {/* Premium route visualization: cards connected to route points */}
+            <div className="relative z-10 max-w-sm mx-auto lg:mx-auto lg:ml-0">
+              <svg className="w-full h-[340px] lg:h-[380px] block" viewBox="0 0 320 360" fill="none">
+                <defs>
+                  <marker id="pin" markerWidth="16" markerHeight="16" refX="8" refY="8" markerUnits="strokeWidth">
+                    <path d="M8 0 a 6 6 0 0 0 -6 6 c 0 4 6 12 6 12 s 6 -8 6 -12 a 6 6 0 0 0 -6 -6" fill="#0B2735" stroke="#D6A23A" stroke-width="2" />
+                    <circle cx="8" cy="10" r="2.5" fill="#D6A23A" />
+                  </marker>
+                </defs>
+                <path
+                  d="M40 320 C 120 280 180 200 260 140 C 300 110 320 60 300 20"
+                  stroke="#D6A23A" stroke-width="3" marker-start="url(#pin)" marker-mid="url(#pin)" marker-end="url(#pin)" opacity="0.9" />
+                <path
+                  d="M40 320 C 120 280 180 200 260 140 C 300 110 320 60 300 20"
+                  stroke="currentColor" stroke-width="1" stroke-dasharray="6,4" opacity="0.35" />
+              </svg>
+
+              {/* Route point cards */}
+              <div className="relative -mt-[38px] sm:-mt-[80px] lg:-mt-[120px] space-y-6 lg:space-y-8">
+                <div className="flex flex-col lg:flex-row lg:items-start gap-4">
+                  <div className="w-full lg:w-64 bg-white/90 backdrop-blur-sm rounded-2xl p-4 border border-gray-100 shadow-lg flex items-start gap-3 relative pl-[52px]">
+                    <div className="absolute -left-4 top-3 w-10 h-10 rounded-full bg-[#D6A23A] flex items-center justify-center shadow-md z-10">
+                      <MapPin className="w-5 h-5 text-[#0B2735]" />
+                    </div>
+                    <div className="h-12 w-12 rounded-xl object-cover bg-gradient-to-br from-teal-200 to-blue-400 flex-shrink-0" />
+                    <div className="space-y-1">
+                      <h3 className="text-sm font-extrabold text-[#0B2735] leading-tight">Adembenemend uitzicht</h3>
+                      <div className="flex items-center gap-1">
+                        <span className="text-yellow-500 text-xs font-bold">★★★★★</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="hidden lg:block h-32 w-px bg-[#D6A23A]/20 self-center -top-16 bottom-0 mx-[-6px]" />
+                </div>
+
+                <div className="flex flex-col lg:flex-row lg:items-end gap-4">
+                  <div className="w-full lg:w-64 bg-white/90 backdrop-blur-sm rounded-2xl p-4 border border-gray-100 shadow-lg flex items-start gap-3 relative pl-[52px]">
+                    <div className="absolute -left-4 top-3 w-10 h-10 rounded-full bg-[#D6A23A] flex items-center justify-center shadow-md z-10">
+                      <MapPin className="w-5 h-5 text-[#0B2735]" />
+                    </div>
+                    <div className="h-12 w-12 rounded-xl object-cover bg-gradient-to-br from-amber-200 to-orange-400 flex-shrink-0" />
+                    <div className="space-y-1">
+                      <h3 className="text-sm font-extrabold text-[#0B2735] leading-tight">Perfecte camping</h3>
+                      <div className="flex items-center gap-1">
+                        <span className="text-yellow-500 text-xs font-bold">★★★★★</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="hidden lg:block h-32 w-px bg-[#D6A23A]/20 self-center -top-8 bottom-0 mx-[-6px]" />
+                </div>
+
+                <div className="flex flex-col lg:flex-row lg:items-end gap-4">
+                  <div className="w-full lg:w-64 bg-white/90 backdrop-blur-sm rounded-2xl p-4 border border-gray-100 shadow-lg flex items-start gap-3 relative pl-[52px]">
+                    <div className="absolute -left-4 top-3 w-10 h-10 rounded-full bg-[#D6A23A] flex items-center justify-center shadow-md z-10">
+                      <MapPin className="w-5 h-5 text-[#0B2735]" />
+                    </div>
+                    <div className="h-12 w-12 rounded-xl object-cover bg-gradient-to-br from-emerald-200 to-green-400 flex-shrink-0" />
+                    <div className="space-y-1">
+                      <h3 className="text-sm font-extrabold text-[#0B2735] leading-tight">Verborgen parel</h3>
+                      <div className="flex items-center gap-1">
+                        <span className="text-yellow-500 text-xs font-bold">★★★★★</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
             {/* ReX Kaart */}
-            <div className="bg-white/95 backdrop-blur-md text-navy p-4 md:p-5 rounded-3xl border border-gray-100 shadow-2xl space-y-3 relative z-10 max-w-sm mx-auto lg:mx-0 lg:-ml-6">
+            <div className="bg-white/95 backdrop-blur-md text-navy p-4 md:p-5 rounded-3xl border border-gray-100 shadow-2xl space-y-3 relative z-10 max-w-sm mx-auto lg:mx-auto lg:ml-0 mt-6">
               <div className="flex items-center space-x-3">
                 <div className="w-16 h-16 rounded-2xl bg-white flex items-center justify-center shadow-md overflow-hidden shrink-0">
                   <img src="/chat-avatar.jpg" alt="ReX" className="w-full h-full object-contain" />
@@ -133,7 +184,6 @@ export default function Home() {
                 </li>
               </ul>
 
-              {/* HIER GEWIJZIGD: Ook deze knop leidt nu direct naar de nieuwe reisplanner pagina */}
               <Link 
                 href="/reisplanner"
                 className="w-full bg-navy hover:bg-navy/90 text-white text-xs font-bold py-2.5 rounded-xl transition shadow-md block text-center"
