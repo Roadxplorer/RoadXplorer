@@ -41,7 +41,7 @@ export default function Home() {
         {/* Misty bottom-left fade */}
         <div className="absolute left-0 bottom-0 w-1/2 h-40 bg-gradient-to-t from-white/70 to-transparent pointer-events-none" />
         {/* 1. Hero Section */}
-        <section className="relative text-navy overflow-hidden pt-0 pb-6 md:pb-10 px-4 sm:px-6 md:px-8">
+        <section className="relative text-navy overflow-hidden -mt-4 pt-0 pb-6 md:pb-10 px-4 sm:px-6 md:px-8">
           <div className="absolute top-8 right-[37%] hidden xl:block z-10 pointer-events-none rotate-[-6deg]">
           <span className="font-handwriting text-white text-3xl leading-tight block drop-shadow-xl">
             Van idee <br />tot complete <br /><span className="relative text-[#D6A23A]">roadtrip <span className="absolute -bottom-1 left-0 w-full h-[2px] bg-gold rounded"></span></span>
