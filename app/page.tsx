@@ -88,18 +88,18 @@ export default function Home() {
           </div>
 
           <div className="lg:col-span-6 relative space-y-4">
-            <div className="hidden lg:flex flex-col items-end space-y-2 absolute -top-12 right-0 z-20">
-              <div className="bg-white/95 backdrop-blur-sm text-navy px-3 py-1.5 rounded-xl shadow-lg border border-gray-100 flex items-center space-x-2 text-xs font-semibold">
+            <div className="flex flex-col space-y-2 items-end mt-3 hidden lg:block">
+              <div className="bg-white/95 backdrop-blur-sm text-navy px-3 py-1.5 rounded-xl shadow-lg border border-gray-100 flex items-center space-x-2 text-xs font-semibold max-w-xs">
                 <Mountain className="w-4 h-4 text-navy" />
                 <span>Adembenemend uitzicht</span>
                 <span className="text-yellow-500">★★★★★</span>
               </div>
-              <div className="bg-white/95 backdrop-blur-sm text-navy px-3 py-1.5 rounded-xl shadow-lg border border-gray-100 flex items-center space-x-2 text-xs font-semibold">
+              <div className="bg-white/95 backdrop-blur-sm text-navy px-3 py-1.5 rounded-xl shadow-lg border border-gray-100 flex items-center space-x-2 text-xs font-semibold max-w-xs">
                 <Van className="w-4 h-4 text-navy" />
                 <span>Perfecte camping</span>
                 <span className="text-yellow-500">★★★★★</span>
               </div>
-              <div className="bg-white/95 backdrop-blur-sm text-navy px-3 py-1.5 rounded-xl shadow-lg border border-gray-100 flex items-center space-x-2 text-xs font-semibold">
+              <div className="bg-white/95 backdrop-blur-sm text-navy px-3 py-1.5 rounded-xl shadow-lg border border-gray-100 flex items-center space-x-2 text-xs font-semibold max-w-xs">
                 <Trees className="w-4 h-4 text-navy" />
                 <span>Verborgen parel</span>
                 <span className="text-yellow-500">★★★★★</span>
