@@ -149,19 +149,50 @@ function VoertuigDetailContent() {
       verhuurder_naam: vehicle.owner?.name || null,
       foto: vehicle.fotos?.[0] || null,
     };
+
+    // 1) Probeer de reis direct in Supabase bij te werken.
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const uid = session?.user?.id;
-      if (uid && reisIdParam) {
-        const { data } = await supabase.from('reisplannen').select('id, plan_data').eq('user_id', uid);
-        const rij = (data || []).find((r: any) => String(r.plan_data?.reisId) === String(reisIdParam));
+      if (uid) {
+        let rij: any = null;
+        if (reisIdParam) {
+          const { data } = await supabase.from('reisplannen').select('id, plan_data').eq('user_id', uid);
+          rij = (data || []).find((r: any) => String(r.plan_data?.reisId) === String(reisIdParam)) || null;
+        }
+        if (!rij) {
+          // Fallback: de meest recente reis van deze gebruiker.
+          const { data } = await supabase
+            .from('reisplannen')
+            .select('id, plan_data')
+            .eq('user_id', uid)
+            .order('created_at', { ascending: false })
+            .limit(1);
+          rij = (data || [])[0] || null;
+        }
         if (rij) {
           const plan = { ...(rij.plan_data || {}), gekozenHuurVoertuig: payload };
-          await supabase.from('reisplannen').update({ plan_data: plan, updated_at: new Date().toISOString() }).eq('id', rij.id);
+          await supabase
+            .from('reisplannen')
+            .update({ plan_data: plan, updated_at: new Date().toISOString() })
+            .eq('id', rij.id);
         }
       }
-    } catch {}
-    router.push(terugPad);
+    } catch {
+      // stil laten falen; de localStorage-fallback hieronder vangt het op.
+    }
+
+    // 2) Altijd als fallback bewaren zodat Mijn Reis het kan toepassen.
+    try {
+      localStorage.setItem(
+        'roadxplorer_gekozen_voertuig',
+        JSON.stringify({ reisId: reisIdParam, voertuig: payload })
+      );
+    } catch {
+      // ignore
+    }
+
+    router.push(terugPad || '/mijn-account/reiziger/mijn-reis');
   };
 
   if (loading) {

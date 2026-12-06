@@ -144,6 +144,36 @@ export default function MijnReisPage() {
     };
   }, [trips]);
 
+  // Voertuig dat via de voertuigdetailpagina is toegevoegd automatisch toepassen.
+  const toegepastRef = useRef(false);
+  useEffect(() => {
+    if (trips.length === 0 || toegepastRef.current) return;
+    let raw: string | null = null;
+    try { raw = localStorage.getItem('roadxplorer_gekozen_voertuig'); } catch { return; }
+    if (!raw) return;
+    toegepastRef.current = true;
+    try {
+      const payload = JSON.parse(raw);
+      const voertuig = payload?.voertuig;
+      const reisId = payload?.reisId;
+      try { localStorage.removeItem('roadxplorer_gekozen_voertuig'); } catch {}
+      if (!voertuig) return;
+      const trip = trips.find((t: any) => String(t?.plan_data?.reisId) === String(reisId)) || trips[0];
+      if (!trip) return;
+      const plan = { ...(trip.plan_data || {}), gekozenHuurVoertuig: voertuig };
+      supabase
+        .from('reisplannen')
+        .update({ plan_data: plan, updated_at: new Date().toISOString() })
+        .eq('id', trip.id)
+        .then(() => {}, () => {});
+      setTrips((prev) => prev.map((t: any) => (t.id === trip.id ? { ...t, plan_data: plan } : t)));
+      setSelectedTrip({ ...trip, plan_data: plan });
+    } catch {
+      try { localStorage.removeItem('roadxplorer_gekozen_voertuig'); } catch {}
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trips]);
+
   const selectTrip = (trip: any) => {
     if (!trip) {
       setSelectedTrip(trip);
