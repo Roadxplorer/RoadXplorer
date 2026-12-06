@@ -22,6 +22,7 @@ export default function MijnBoekingenPage() {
   const [reserveringen, setReserveringen] = useState<Reservering[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [fout, setFout] = useState<string | null>(null);
 
   const laad = async () => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -41,9 +42,14 @@ export default function MijnBoekingenPage() {
 
   const verwijder = async (id: string) => {
     setBusyId(id);
-    await verwijderReservering(id);
-    await laad();
+    const { error } = await verwijderReservering(id);
     setBusyId(null);
+    if (error) {
+      setFout(`Verwijderen mislukt: ${error}`);
+      return;
+    }
+    setFout(null);
+    await laad();
   };
 
   const boek = async (id: string) => {
@@ -63,6 +69,10 @@ export default function MijnBoekingenPage() {
           <p className="text-xs text-gray-200">Overzicht van al je huidige en afgeronde camperboekingen.</p>
         </div>
       </div>
+
+      {fout && (
+        <p className="text-[11px] font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">{fout}</p>
+      )}
 
       <div className="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm space-y-4">
         <h3 className="font-extrabold text-navy text-base">Mijn reserveringen</h3>

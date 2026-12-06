@@ -52,6 +52,7 @@ export default function BoekingenPage() {
   const [afwijsReden, setAfwijsReden] = useState('');
   const [afwijsFout, setAfwijsFout] = useState<string | null>(null);
   const [infoMap, setInfoMap] = useState<Record<string, Record<string, string>>>({});
+  const [fout, setFout] = useState<string | null>(null);
 
   const laad = async () => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -109,8 +110,13 @@ export default function BoekingenPage() {
 
   const verwijder = async (id: string) => {
     setBusyId(id);
-    await verwijderReservering(id);
+    const { error } = await verwijderReservering(id);
     setBusyId(null);
+    if (error) {
+      setFout(`Verwijderen mislukt: ${error}`);
+      return;
+    }
+    setFout(null);
     await laad();
   };
 
@@ -129,6 +135,10 @@ export default function BoekingenPage() {
         <h1 className="text-3xl font-black text-navy">Inkomende Boekingen</h1>
         <p className="text-xs text-gray-500">Beheer reserveringsaanvragen, accepteer of wijs af en chat met de reiziger.</p>
       </div>
+
+      {fout && (
+        <p className="text-[11px] font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">{fout}</p>
+      )}
 
       {loading && <p className="text-sm text-gray-500">Laden…</p>}
       {!loading && reserveringen.length === 0 && (

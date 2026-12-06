@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase';
 import type { BetalingSchema } from '@/lib/betalingen';
 
-export type ReserveringStatus = 'aanvraag' | 'geaccepteerd' | 'afgewezen' | 'geboekt' | 'verlopen';
+export type ReserveringStatus = 'aanvraag' | 'geaccepteerd' | 'afgewezen' | 'geboekt' | 'verlopen' | 'verwijderd';
 
 export type Reservering = {
   id: string;
@@ -146,7 +146,7 @@ export async function haalReserveringenVoorReiziger(reizigerId: string): Promise
     .eq('reiziger_id', reizigerId)
     .order('created_at', { ascending: false });
   if (error || !data) return [];
-  return data as Reservering[];
+  return (data as Reservering[]).filter((r) => r.status !== 'verwijderd');
 }
 
 export async function haalReserveringenVoorVerhuurder(userId: string, verhuurderNaam?: string): Promise<Reservering[]> {
@@ -154,7 +154,9 @@ export async function haalReserveringenVoorVerhuurder(userId: string, verhuurder
   if (error || !data) return [];
   const naam = (verhuurderNaam || '').toLowerCase();
   return (data as Reservering[]).filter(
-    (r) => r.verhuurder_id === userId || r.verhuurder_id === null || (naam && (r.verhuurder_naam || '').toLowerCase().includes(naam))
+    (r) =>
+      r.status !== 'verwijderd' &&
+      (r.verhuurder_id === userId || r.verhuurder_id === null || (naam && (r.verhuurder_naam || '').toLowerCase().includes(naam)))
   );
 }
 
@@ -223,6 +225,10 @@ export async function markeerGeboekt(reserveringId: string): Promise<{ error: st
 }
 
 export async function verwijderReservering(reserveringId: string): Promise<{ error: string | null }> {
-  const { error } = await supabase.from(TBL).delete().eq('id', reserveringId);
+  // Soft delete: werkt met de bestaande update-RLS (geen aparte delete-policy nodig).
+  const { error } = await supabase
+    .from(TBL)
+    .update({ status: 'verwijderd', updated_at: new Date().toISOString() })
+    .eq('id', reserveringId);
   return { error: error?.message ?? null };
 }
