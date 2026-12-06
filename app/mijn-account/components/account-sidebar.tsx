@@ -21,6 +21,7 @@ import {
   MessageSquare,
   Sparkles,
   Star,
+  Store,
   Tent,
   User,
   type LucideIcon,
@@ -187,8 +188,8 @@ export default function AccountSidebar({ role }: AccountSidebarProps) {
             {(['reiziger', 'verhuurder'] as const).map((targetRole) => {
               const isActive = role === targetRole;
               const label = targetRole === 'reiziger' ? 'Reiziger' : 'Verhuurder';
-              const shortLabel = targetRole === 'reiziger' ? 'R' : 'V';
-              const className = `flex-1 rounded-xl py-1.5 text-center font-bold transition ${
+              const icoon = targetRole === 'reiziger' ? <User className="h-4 w-4" /> : <Store className="h-4 w-4" />;
+              const className = `flex-1 rounded-xl py-1.5 text-center font-bold transition flex items-center justify-center ${
                 isActive
                   ? 'bg-teal text-white shadow-sm'
                   : 'text-gray-300 hover:bg-white/10 hover:text-white'
@@ -196,7 +197,7 @@ export default function AccountSidebar({ role }: AccountSidebarProps) {
 
               return isActive ? (
                 <span key={targetRole} aria-current="page" className={className} title={label}>
-                  {collapsed ? shortLabel : label}
+                  {collapsed ? icoon : label}
                 </span>
               ) : (
                 <Link
@@ -205,7 +206,7 @@ export default function AccountSidebar({ role }: AccountSidebarProps) {
                   className={className}
                   title={label}
                 >
-                  {collapsed ? shortLabel : label}
+                  {collapsed ? icoon : label}
                 </Link>
               );
             })}
