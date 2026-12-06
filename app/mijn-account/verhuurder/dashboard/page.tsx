@@ -52,6 +52,8 @@ export default function VerhuurderDashboardPage() {
   const [berichten, setBerichten] = useState<ReserveringBericht[]>([]);
   const [vandaag, setVandaag] = useState<Date | null>(null);
   const [loading, setLoading] = useState(true);
+  const [tipIndex, setTipIndex] = useState(0);
+  const [omzetPeriode, setOmzetPeriode] = useState<'dag' | 'week' | 'maand' | 'jaar'>('maand');
 
   useEffect(() => {
     let active = true;
@@ -115,29 +117,46 @@ export default function VerhuurderDashboardPage() {
     return s + (Number(v?.personen) || 0);
   }, 0);
 
-  const omzetPerMaand = reserveringen.reduce((acc, r) => {
-    const isBoeking = r.status === 'aanvraag' || r.status === 'geaccepteerd' || r.status === 'geboekt';
-    if (isBoeking && r.ophaal_datum) {
-      const d = new Date(r.ophaal_datum);
-      if (!Number.isNaN(d.getTime())) {
-        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-        acc[key] = (acc[key] || 0) + (r.huursom || 0);
-      }
-    }
-    return acc;
-  }, {} as Record<string, number>);
-
   const maandLabels = ['Jan', 'Feb', 'Mrt', 'Apr', 'Mei', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dec'];
-  const maanden12 = vandaag
-    ? Array.from({ length: 12 }, (_, i) => {
-        const d = new Date(vandaag);
-        d.setDate(1);
-        d.setMonth(d.getMonth() - (11 - i));
-        return { key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, label: maandLabels[d.getMonth()] };
-      })
-    : [];
-  const maxOmzet = Math.max(1, ...maanden12.map((m) => omzetPerMaand[m.key] || 0));
-  const totaleOmzet = Object.values(omzetPerMaand).reduce((a, b) => a + b, 0);
+  const pad2 = (n: number) => String(n).padStart(2, '0');
+  const startOfWeek = (d: Date) => {
+    const x = new Date(d);
+    const day = (x.getDay() + 6) % 7;
+    x.setDate(x.getDate() - day);
+    x.setHours(0, 0, 0, 0);
+    return x;
+  };
+  const bucketKey = (d: Date): string => {
+    if (omzetPeriode === 'dag') return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+    if (omzetPeriode === 'week') { const s = startOfWeek(d); return `${s.getFullYear()}-${pad2(s.getMonth() + 1)}-${pad2(s.getDate())}`; }
+    if (omzetPeriode === 'maand') return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
+    return `${d.getFullYear()}`;
+  };
+  const omzetBuckets = (() => {
+    const now = vandaag || new Date();
+    const count = omzetPeriode === 'dag' ? 14 : omzetPeriode === 'week' ? 12 : omzetPeriode === 'maand' ? 12 : 5;
+    const buckets: { key: string; label: string; omzet: number }[] = [];
+    for (let i = count - 1; i >= 0; i--) {
+      let d = new Date(now);
+      let label = '';
+      if (omzetPeriode === 'dag') { d.setDate(d.getDate() - i); label = d.toLocaleDateString('nl-NL', { weekday: 'short' }); }
+      else if (omzetPeriode === 'week') { d.setDate(d.getDate() - i * 7); const s = startOfWeek(d); d = s; label = s.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }); }
+      else if (omzetPeriode === 'maand') { d.setDate(1); d.setMonth(d.getMonth() - i); label = maandLabels[d.getMonth()]; }
+      else { d.setFullYear(d.getFullYear() - i); label = `${d.getFullYear()}`; }
+      buckets.push({ key: bucketKey(d), label, omzet: 0 });
+    }
+    reserveringen.forEach((r) => {
+      const isBoeking = r.status === 'aanvraag' || r.status === 'geaccepteerd' || r.status === 'geboekt';
+      if (!isBoeking || !r.ophaal_datum) return;
+      const d = new Date(r.ophaal_datum);
+      if (Number.isNaN(d.getTime())) return;
+      const b = buckets.find((x) => x.key === bucketKey(d));
+      if (b) b.omzet += r.huursom || 0;
+    });
+    return buckets;
+  })();
+  const maxOmzet = Math.max(1, ...omzetBuckets.map((b) => b.omzet));
+  const totaleOmzet = omzetBuckets.reduce((a, b) => a + b.omzet, 0);
   const bezettingsgraad = totaalVerhuurdagen > 0 ? Math.min(99, Math.round((totaalVerhuurdagen / 365) * 100)) : 0;
 
   const dagVerschil = (datum: string | null): string => {
@@ -172,20 +191,33 @@ export default function VerhuurderDashboardPage() {
     const afzenderLabel = m.afzender === 'reiziger' ? 'Reiziger' : m.afzender === 'verhuurder' ? 'Verhuurder' : 'Systeem';
     const isNieuw = diff <= 2 && m.afzender === 'reiziger';
     return (
-      <div key={i} className="p-2.5 rounded-xl border border-gray-100 bg-gray-50/50 cursor-pointer hover:bg-gray-100 transition group">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className={isNieuw ? 'w-2 h-2 rounded-full bg-rose-500' : 'w-2 h-2 rounded-full bg-gray-300'} />
-            <div className="min-w-0">
-              <p className="text-xs font-black text-[#0B2735] truncate">{afzenderLabel}</p>
+      <div key={i} className={`p-2.5 rounded-xl border cursor-pointer transition group ${isNieuw ? 'border-rose-200 bg-rose-50/60 hover:bg-rose-50' : 'border-gray-100 bg-gray-50/50 hover:bg-gray-100'}`}>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <span className={isNieuw ? 'w-2 h-2 rounded-full bg-rose-500 shrink-0' : 'w-2 h-2 rounded-full bg-gray-300 shrink-0'} />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <p className="text-xs font-black text-[#0B2735] truncate">{afzenderLabel}</p>
+                {isNieuw && (
+                  <span className="shrink-0 rounded-full bg-rose-500 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide text-white">Nieuw</span>
+                )}
+              </div>
               <p className="text-[10px] text-gray-500 truncate">{m.tekst}</p>
             </div>
           </div>
-          <span className="text-[10px] font-bold text-gray-400">{tijd}</span>
+          <span className="text-[10px] font-bold text-gray-400 shrink-0">{tijd}</span>
         </div>
       </div>
     );
   });
+
+  const tips = [
+    { titel: 'Houd je kalender actueel', tekst: 'Een up-to-date beschikbaarheid verhoogt je boekingen met gemiddeld 30%.', link: '/mijn-account/verhuurder/beschikbaarheid', linkLabel: 'Naar beschikbaarheid' },
+    { titel: "Goede foto's van je voertuig", tekst: "Duidelijke, goed belichte foto's van je voertuig maken het verschil en verhogen het aantal boekingen aanzienlijk.", link: '/mijn-account/verhuurder/mijn-voertuigen', linkLabel: 'Naar mijn voertuigen' },
+    { titel: 'Reageer snel op berichten', tekst: 'Een snelle, persoonlijke reactie geeft reizigers vertrouwen en verhoogt de kans op een boeking.', link: '/mijn-account/verhuurder/berichten', linkLabel: 'Naar berichten' },
+  ];
+  const tip = tips[tipIndex];
+  const reviews: { naam: string; datum: string; sterren: number; tekst: string }[] = [];
 
   const statItems = [
     {
@@ -233,7 +265,7 @@ export default function VerhuurderDashboardPage() {
   return (
     <div className="space-y-6">
       {/* Hero */}
-      <div className="relative overflow-hidden rounded-none bg-navy p-0 shadow-2xl aspect-[32/5] md:aspect-[7/1] border border-[#E9C16F]/20 ring-1 ring-[#E9C16F]/10">
+      <div className="relative overflow-hidden rounded-none bg-navy p-0 shadow-2xl aspect-[16/2] md:aspect-[8/1] border border-[#E9C16F]/20 ring-1 ring-[#E9C16F]/10">
         <div className="absolute inset-0 bg-gradient-to-r from-[#061923]/85 via-[#0F3A4A]/70 to-[#061923]/90" />
         <img
           src="/homepage background.webp"
@@ -359,16 +391,23 @@ export default function VerhuurderDashboardPage() {
               <Wallet className="w-4 h-4 text-[#E9C16F]" />
               <h3 className="font-extrabold text-navy text-base">Omzet overzicht</h3>
             </div>
-            <select className="text-[10px] text-gray-500 bg-transparent border-none focus:ring-0 cursor-pointer font-medium">
-              <option>Laatste 12 maanden</option>
+            <select
+              value={omzetPeriode}
+              onChange={(e) => setOmzetPeriode(e.target.value as 'dag' | 'week' | 'maand' | 'jaar')}
+              className="text-[10px] text-gray-500 bg-transparent border-none focus:ring-0 cursor-pointer font-medium"
+            >
+              <option value="dag">Per dag</option>
+              <option value="week">Per week</option>
+              <option value="maand">Per maand</option>
+              <option value="jaar">Per jaar</option>
             </select>
           </div>
           <div className="relative flex items-end justify-between gap-1 h-48">
             <div className="absolute left-0 top-0 bottom-0 w-[1px] bg-gray-100" />
-            {maanden12.map((m, i) => {
-              const omzet = omzetPerMaand[m.key] || 0;
+            {omzetBuckets.map((m, i) => {
+              const omzet = m.omzet;
               const h = Math.round((omzet / maxOmzet) * 100);
-              const isMax = omzet === Math.max(...maanden12.map((mm) => omzetPerMaand[mm.key] || 0));
+              const isMax = omzet === Math.max(...omzetBuckets.map((mm) => mm.omzet));
               return (
                 <div key={m.key} className="flex-1 h-full flex flex-col justify-end items-center gap-1.5 group">
                   <div
@@ -380,7 +419,7 @@ export default function VerhuurderDashboardPage() {
                 </div>
               );
             })}
-            {maanden12.length === 0 && <p className="text-xs text-gray-400">Laden…</p>}
+            {omzetBuckets.length === 0 && <p className="text-xs text-gray-400">Laden…</p>}
           </div>
           <div className="grid grid-cols-3 gap-3 pt-2">
             <div className="p-3 rounded-xl bg-gradient-to-br from-gray-50 to-gray-100 border border-gray-100">
@@ -437,6 +476,7 @@ export default function VerhuurderDashboardPage() {
       {/* Onderste rij: reviews / berichten / tips */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Recente reviews */}
+        {reviews.length > 0 && (
         <div className="bg-sand p-5 rounded-[1.5rem] border border-gray-200/30 shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:shadow-sm transition-shadow space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -448,20 +488,7 @@ export default function VerhuurderDashboardPage() {
             </Link>
           </div>
           <div className="space-y-3">
-            {[
-              {
-                naam: 'Sanne en Mark',
-                datum: '28 juli 2026',
-                sterren: 5,
-                tekst: "Wat een geweldig camper! Alles was perfect geregeld en Jan is super vriendelijk. We hebben een fantastische reis gehad door Noordwegen. Zeker een aanrader!",
-              },
-              {
-                naam: 'Familie de Boer',
-                datum: '12 juli 2026',
-                sterren: 5,
-                tekst: "Fine camper, compleet uitgerust. Duidelijke uitleg en flexibel in de communicatie. We waren hier zeker nog eens!",
-              },
-            ].map((rev, i) => (
+            {reviews.map((rev, i) => (
               <div key={i} className="p-3 rounded-2xl border border-gray-100 bg-gray-50/50">
                 <div className="flex items-start gap-2">
                   <div className="flex items-center gap-1 mt-0.5">
@@ -479,9 +506,10 @@ export default function VerhuurderDashboardPage() {
             ))}
           </div>
         </div>
+        )}
 
         {/* Berichten */}
-        <div className="bg-sand p-5 rounded-[1.5rem] border border-gray-200/30 shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:shadow-sm transition-shadow space-y-3">
+        <div className="bg-sand p-5 rounded-[1.5rem] border border-gray-200/30 shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:shadow-sm transition-shadow space-y-3 overflow-hidden">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <MessageSquare className="w-4 h-4 text-[#0B7A7B]" />
@@ -520,46 +548,39 @@ export default function VerhuurderDashboardPage() {
               <h3 className="font-extrabold text-navy text-base">Tips voor een succesvolle verhuur</h3>
             </div>
             <div className="flex items-center gap-1 text-[10px] font-bold text-gray-400">
-              <span>1</span>
+              <span>{tipIndex + 1}</span>
               <span>/</span>
-              <span>3</span>
+              <span>{tips.length}</span>
             </div>
           </div>
           <div className="flex items-center justify-between relative z-10">
-            <button className="p-1.5 rounded-lg bg-gray-50 text-gray-500 hover:text-[#0B2735] transition">
+            <button type="button" onClick={() => setTipIndex((i) => (i + tips.length - 1) % tips.length)} aria-label="Vorige tip" className="p-1.5 rounded-lg bg-gray-50 text-gray-500 hover:text-[#0B2735] transition cursor-pointer">
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <div className="flex-1 h-32 rounded-xl bg-gradient-to-br from-amber-200 to-orange-300 relative overflow-hidden">
-              <img
-                src="/homepage background.webp"
-                alt=""
-                className="absolute inset-0 w-full h-full object-cover opacity-70"
-                aria-hidden="true"
-              />
+            <div className="flex-1 h-32 mx-2 rounded-xl bg-gradient-to-br from-amber-200 to-orange-300 relative overflow-hidden">
+              <img src="/homepage background.webp" alt="" className="absolute inset-0 w-full h-full object-cover opacity-70" aria-hidden="true" />
               <div className="absolute inset-0 flex flex-col justify-between p-4 text-white">
                 <div>
-                  <p className="text-sm font-bold text-white truncate">Houd je kalender actueel</p>
-                  <p className="text-[12px] text-white/90 mt-1 leading-relaxed">
-                    Een up-to-date beschikbaarheid verhoogt je boekingen met gemiddeld 30%.
-                  </p>
+                  <p className="text-sm font-bold text-white truncate">{tip.titel}</p>
+                  <p className="text-[12px] text-white/90 mt-1 leading-relaxed">{tip.tekst}</p>
                 </div>
-                <Link
-                  href="/mijn-account/verhuurder/beschikbaarheid"
-                  className="mt-3 inline-flex items-center gap-1 rounded-lg bg-white px-2 py-1 text-[10px] font-black text-[#0B2735] hover:bg-gray-100 transition"
-                >
-                  Naar beschikbaarheid <ArrowRight className="w-3 h-3" />
+                <Link href={tip.link} className="mt-3 inline-flex items-center gap-1 rounded-lg bg-white px-2 py-1 text-[10px] font-black text-[#0B2735] hover:bg-gray-100 transition">
+                  {tip.linkLabel} <ArrowRight className="w-3 h-3" />
                 </Link>
               </div>
             </div>
-            <button className="p-1.5 rounded-lg bg-gray-50 text-gray-500 hover:text-[#0B2735] transition">
+            <button type="button" onClick={() => setTipIndex((i) => (i + 1) % tips.length)} aria-label="Volgende tip" className="p-1.5 rounded-lg bg-gray-50 text-gray-500 hover:text-[#0B2735] transition cursor-pointer">
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
           <div className="absolute bottom-2 right-2 flex gap-1">
-            {[1, 2, 3].map((i) => (
-              <div
+            {tips.map((_, i) => (
+              <button
                 key={i}
-                className={`w-2 h-2 rounded-full transition ${i === 1 ? 'bg-[#0B2735]' : 'bg-gray-300'}`}
+                type="button"
+                onClick={() => setTipIndex(i)}
+                aria-label={`Ga naar tip ${i + 1}`}
+                className={`w-2 h-2 rounded-full transition ${i === tipIndex ? 'bg-[#0B2735]' : 'bg-gray-300'}`}
               />
             ))}
           </div>
