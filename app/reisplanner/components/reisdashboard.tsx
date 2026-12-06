@@ -1474,7 +1474,7 @@ export default function ReisDashboard({
 
       {/* 1. HERO + REISBRIEF IN ÉÉN KAART */}
       <div className="overflow-hidden shadow-xl border border-white/15">
-        <div className="relative min-h-[110px] sm:min-h-[130px] flex flex-col justify-between p-2.5 sm:p-3 text-white select-none bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923]">
+        <div className="relative min-h-[88px] sm:min-h-[104px] flex flex-col justify-between p-2 sm:p-2.5 text-white select-none bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923]">
           <img
             src={heroImage}
             alt={bestemming}
@@ -1484,7 +1484,7 @@ export default function ReisDashboard({
           />
           <div className="absolute inset-0 bg-gradient-to-r from-[#061923]/90 via-[#061923]/55 to-[#061923]/25" />
 
-        <div className="relative z-10 flex flex-col gap-3">
+        <div className="relative z-10 flex flex-col gap-2">
           {/* Dashboard knopjes — verplaatst vanuit de sticky sub-header */}
           <div
             className="flex items-center justify-between gap-3 flex-wrap rounded-xl bg-white/10 backdrop-blur-md border border-white/15 px-2.5 py-1.5 print:hidden"
@@ -1556,35 +1556,35 @@ export default function ReisDashboard({
           </div>
 
           <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-4">
-          <div className="space-y-2 max-w-3xl">
+          <div className="space-y-1.5 max-w-3xl">
             <span className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#E9C16F] block drop-shadow-sm">Jouw roadtrip</span>
-            <h1 className="text-lg sm:text-xl lg:text-2xl font-black tracking-tight drop-shadow-md break-words">
+            <h1 className="text-base sm:text-lg lg:text-xl font-black tracking-tight drop-shadow-md break-words">
               {bestemming !== 'Nog te kiezen' ? `Roadtrip naar ${bestemming}` : 'Jouw volgende roadtrip'}
             </h1>
-            <p className="text-sm sm:text-base font-bold text-white/95 drop-shadow-sm">
+            <p className="text-xs sm:text-sm font-bold text-white/95 drop-shadow-sm">
               {vertrek !== 'Nog te kiezen' && bestemming !== 'Nog te kiezen'
                 ? `${vertrek} → ${bestemming}`
                 : 'Jouw route, etappes en reisdetails op één plek.'}
             </p>
             <div className="flex flex-wrap gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur-sm">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-sm">
                 <Calendar className="h-3.5 w-3.5" />
                 {startDatum !== '—' || eindDatum !== '—' ? `${startDatum} – ${eindDatum}` : 'Datums nog te bepalen'}
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur-sm">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-sm">
                 <Compass className="h-3.5 w-3.5" />
                 {totaalDagen ? `${totaalDagen} dagen` : `${dagLijst.length} etappes`}
               </span>
               <button
                 type="button"
                 onClick={() => setShowVoertuigModal(true)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur-sm hover:bg-white/25 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-sm hover:bg-white/25 transition cursor-pointer"
               >
                 <Car className="h-3.5 w-3.5" />
                 {voertuigNaam}
               </button>
               {dagenTotVertrek !== null && dagenTotVertrek >= 0 && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D6A23A]/40 bg-[#D6A23A]/20 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur-sm">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D6A23A]/40 bg-[#D6A23A]/20 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-sm">
                   <Clock className="h-3.5 w-3.5 text-[#D6A23A]" />
                   {dagenTotVertrek === 0 ? 'Vertrek vandaag!' : `Nog ${dagenTotVertrek} ${dagenTotVertrek === 1 ? 'dag' : 'dagen'} tot vertrek`}
                 </span>
@@ -1653,14 +1653,15 @@ export default function ReisDashboard({
       </div>
 
         {/* Reisbrief — onderdeel van dezelfde kaart als de hero */}
-        <div className="bg-[#092B38] p-4 sm:p-5 text-white border-t border-white/10">
+        <div className="bg-[#092B38] p-3 sm:p-4 text-white border-t border-white/10">
         <ReisbriefVoortgang
           label="Jullie reisbrief"
           detail={`${progressPercent}% van je reis compleet`}
           waarde={progressPercent}
           onEdit={openTripEditModal}
+          compact
         />
-        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2.5">
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2">
         <ReisbriefStatKaart
           icon={Calendar}
           label="Reisperiode"
@@ -1668,27 +1669,28 @@ export default function ReisDashboard({
           detail={totaalDagen ? `${totaalDagen} dagen` : 'Duur nog te bepalen'}
           onClick={openTripEditModal}
           ariaLabel="Reisperiode aanpassen"
+          compact
         />
 
         {heeftListingVoertuig ? (
-        <div className="rounded-2xl border border-white/10 bg-white/[0.07] px-3 py-2.5 text-white min-w-0 flex flex-col justify-between">
+        <div className="rounded-2xl border border-white/10 bg-white/[0.07] px-2.5 py-2 text-white min-w-0 flex flex-col justify-between">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-white/70">
               <Car className="h-4 w-4 shrink-0 text-[#55D8CE]" />
               <span className="truncate text-[10px] font-extrabold uppercase tracking-[0.08em] sm:text-[11px]">Voertuig</span>
             </div>
-            <span className="mt-1 block truncate text-base font-black leading-tight sm:text-lg">{voertuigNaam}</span>
+            <span className="mt-1 block truncate text-sm font-black leading-tight sm:text-base">{voertuigNaam}</span>
             <p className="mt-0.5 truncate text-[10px] font-semibold text-white/55">
               {reserveringStatus ? `Status: ${reserveringStatus}` : `Van ${startDatum}`}
             </p>
           </div>
-          <div className="mt-2 flex items-center gap-1.5">
+          <div className="mt-1.5 flex items-center gap-1.5">
             <button
               type="button"
               onClick={naarAnderVoertuig}
               title="Ander voertuig kiezen"
               aria-label="Ander voertuig kiezen"
-              className="h-9 w-9 shrink-0 rounded-xl border border-white/15 bg-white/[0.08] hover:bg-white/[0.18] flex items-center justify-center text-[#55D8CE] transition cursor-pointer"
+              className="h-8 w-8 shrink-0 rounded-xl border border-white/15 bg-white/[0.08] hover:bg-white/[0.18] flex items-center justify-center text-[#55D8CE] transition cursor-pointer"
             >
               <Search className="w-4 h-4" />
             </button>
@@ -1696,7 +1698,7 @@ export default function ReisDashboard({
               type="button"
               onClick={openReservering}
               title="Voertuig reserveren of status bekijken"
-              className="h-9 flex-1 min-w-0 rounded-xl bg-gradient-to-br from-[#E9C16F] to-[#D6A637] hover:from-[#f0cd86] hover:to-[#c99a2b] flex items-center justify-center gap-1.5 px-2 text-[#0B2735] font-extrabold text-[10px] uppercase tracking-wide shadow-md shadow-[#D6A637]/20 transition cursor-pointer"
+              className="h-8 flex-1 min-w-0 rounded-xl bg-gradient-to-br from-[#E9C16F] to-[#D6A637] hover:from-[#f0cd86] hover:to-[#c99a2b] flex items-center justify-center gap-1.5 px-2 text-[#0B2735] font-extrabold text-[10px] uppercase tracking-wide shadow-md shadow-[#D6A637]/20 transition cursor-pointer"
             >
               <CalendarRange className="w-4 h-4 shrink-0" />
               <span className="truncate">{reserveringKnopLabel}</span>
@@ -1706,7 +1708,7 @@ export default function ReisDashboard({
               onClick={verwijderVoertuigUitReis}
               title="Voertuig uit de reis halen"
               aria-label="Voertuig uit de reis halen"
-              className="h-9 w-9 shrink-0 rounded-xl border border-rose-400/30 bg-rose-500/[0.15] hover:bg-rose-500/30 flex items-center justify-center text-rose-200 transition cursor-pointer"
+              className="h-8 w-8 shrink-0 rounded-xl border border-rose-400/30 bg-rose-500/[0.15] hover:bg-rose-500/30 flex items-center justify-center text-rose-200 transition cursor-pointer"
             >
               <Trash2 className="w-4 h-4" />
             </button>
@@ -1720,6 +1722,7 @@ export default function ReisDashboard({
             detail={`Van ${startDatum}`}
             onClick={() => setShowVoertuigModal(true)}
             ariaLabel="Voertuig bekijken"
+            compact
           />
         )}
 
@@ -1730,6 +1733,7 @@ export default function ReisDashboard({
           detail="Geselecteerd"
           onClick={() => setShowCampingsModal(true)}
           ariaLabel="Campings bekijken"
+          compact
         />
 
         <ReisbriefStatKaart
@@ -1739,6 +1743,7 @@ export default function ReisDashboard({
           detail="Gereserveerd"
           onClick={() => setShowUitrustingModal(true)}
           ariaLabel="Uitrusting bekijken"
+          compact
         />
 
         <ReisbriefStatKaart
@@ -1749,6 +1754,7 @@ export default function ReisDashboard({
           accent="gold"
           onClick={() => setShowChecklistModal(true)}
           ariaLabel="Checklist bekijken"
+          compact
         />
         </div>
         </div>
