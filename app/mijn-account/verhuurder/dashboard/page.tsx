@@ -234,7 +234,7 @@ export default function VerhuurderDashboardPage() {
   return (
     <div className="space-y-6">
       {/* Hero */}
-      <div className="relative overflow-hidden rounded-[2rem] bg-navy p-0 shadow-2xl aspect-[16/6] md:aspect-[3/1] border border-[#E9C16F]/20 ring-1 ring-[#E9C16F]/10">
+      <div className="relative overflow-hidden rounded-[2rem] bg-navy p-0 shadow-2xl aspect-[16/3] md:aspect-[6/1] border border-[#E9C16F]/20 ring-1 ring-[#E9C16F]/10">
         <div className="absolute inset-0 bg-gradient-to-r from-[#061923]/85 via-[#0F3A4A]/70 to-[#061923]/90" />
         <img
           src="/homepage background.webp"
@@ -244,7 +244,7 @@ export default function VerhuurderDashboardPage() {
         />
         <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-black/20" />
         <div className="absolute -top-10 right-10 w-40 h-40 bg-[#E9C16F]/25 rounded-full blur-[50px] pointer-events-none" />
-        <div className="relative z-10 p-6 sm:p-8 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+        <div className="relative z-10 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div className="flex-1">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#E9C16F] to-[#D6A637] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#0B2735] shadow-sm">
@@ -254,7 +254,7 @@ export default function VerhuurderDashboardPage() {
                 {begroeting}
               </p>
             </div>
-            <h1 className="text-3xl sm:text-4xl font-black leading-tight text-white mt-1">
+            <h1 className="text-2xl sm:text-3xl font-black leading-tight text-white mt-1">
               {begroeting}, {naam.split(' ')[0]}!
             </h1>
             <p className="text-[13px] text-white/80 mt-2">
