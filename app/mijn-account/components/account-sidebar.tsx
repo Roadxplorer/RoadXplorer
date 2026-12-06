@@ -9,8 +9,10 @@ import {
   Calendar,
   Camera,
   Car,
+  Caravan,
   ChevronsLeft,
   ChevronsRight,
+  Compass,
   DollarSign,
   FileText,
   Heart,
@@ -21,10 +23,8 @@ import {
   MessageSquare,
   Sparkles,
   Star,
-  Store,
   Tent,
   User,
-  UserRound,
   type LucideIcon,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -189,7 +189,7 @@ export default function AccountSidebar({ role }: AccountSidebarProps) {
             {(['reiziger', 'verhuurder'] as const).map((targetRole) => {
               const isActive = role === targetRole;
               const label = targetRole === 'reiziger' ? 'Reiziger' : 'Verhuurder';
-              const icoon = targetRole === 'reiziger' ? <UserRound className="h-4 w-4" /> : <Store className="h-4 w-4" />;
+              const icoon = targetRole === 'reiziger' ? <Compass className="h-4 w-4" /> : <Caravan className="h-4 w-4" />;
               const className = `flex-1 rounded-2xl py-2 text-center font-bold transition flex items-center justify-center gap-1.5 ${
                 isActive
                   ? targetRole === 'reiziger'

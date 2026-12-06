@@ -1578,7 +1578,7 @@ export default function ReisDashboard({
 
       {/* 1. HERO + REISBRIEF IN ÉÉN KAART */}
       <div className="rounded-3xl overflow-hidden shadow-xl border border-white/15">
-        <div className="relative min-h-[220px] sm:min-h-[250px] flex flex-col justify-between p-6 sm:p-8 text-white select-none bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923]">
+        <div className="relative min-h-[160px] sm:min-h-[180px] flex flex-col justify-between p-4 sm:p-5 text-white select-none bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923]">
           <img
             src={heroImage}
             alt={bestemming}
@@ -1590,8 +1590,8 @@ export default function ReisDashboard({
 
         <div className="relative z-10 flex flex-col xl:flex-row xl:items-start justify-between gap-4">
           <div className="space-y-2 max-w-3xl">
-            <span className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-teal-100 block drop-shadow-sm">Jouw roadtrip</span>
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight drop-shadow-md break-words">
+            <span className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#E9C16F] block drop-shadow-sm">Jouw roadtrip</span>
+            <h1 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight drop-shadow-md break-words">
               {bestemming !== 'Nog te kiezen' ? `Roadtrip naar ${bestemming}` : 'Jouw volgende roadtrip'}
             </h1>
             <p className="text-sm sm:text-base font-bold text-white/95 drop-shadow-sm">
@@ -1599,7 +1599,7 @@ export default function ReisDashboard({
                 ? `${vertrek} → ${bestemming}`
                 : 'Jouw route, etappes en reisdetails op één plek.'}
             </p>
-            <div className="flex flex-wrap gap-2 pt-1">
+            <div className="flex flex-wrap gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur-sm">
                 <Calendar className="h-3.5 w-3.5" />
                 {startDatum !== '—' || eindDatum !== '—' ? `${startDatum} – ${eindDatum}` : 'Datums nog te bepalen'}
@@ -1626,7 +1626,7 @@ export default function ReisDashboard({
           </div>
 
           <div className="flex flex-col sm:items-end gap-2.5">
-            <div className="flex flex-wrap items-center gap-2 print:hidden" data-html2canvas-ignore="true">
+            <div className="flex flex-nowrap items-center gap-2 print:hidden" data-html2canvas-ignore="true">
               <button
                 type="button"
                 onClick={openTripEditModal}
@@ -1634,7 +1634,7 @@ export default function ReisDashboard({
                 title="Reis aanpassen (bestemming, datums, voertuig)"
               >
                 <PremiumDashboardIcon icon={Edit3} tone="glass" size="xs" />
-                <span>Reis bewerken</span>
+                <span className="hidden md:inline">Reis bewerken</span>
               </button>
               <button
                 type="button"
@@ -1642,14 +1642,14 @@ export default function ReisDashboard({
                 className="bg-black/40 hover:bg-black/60 text-white font-bold text-xs px-3.5 py-2 rounded-xl backdrop-blur-md border border-white/20 transition flex items-center gap-1.5 shadow-sm cursor-pointer"
               >
                 <PremiumDashboardIcon icon={Share2} tone="glass" size="xs" />
-                <span>Reis delen</span>
+                <span className="hidden md:inline">Reis delen</span>
                 <PremiumDashboardIcon icon={ArrowRight} tone="glass" size="xs" />
               </button>
               <button
                 type="button"
                 onClick={handleSaveRoute}
                 disabled={savingRoute}
-                className={`text-xs font-bold px-3 py-2 rounded-xl backdrop-blur-md border border-white/20 transition flex items-center gap-1.5 shadow-sm cursor-pointer ${
+                className={`text-xs font-bold px-3.5 py-2 rounded-xl backdrop-blur-md border border-white/20 transition flex items-center gap-1.5 shadow-sm cursor-pointer ${
                   routeSaved ? 'bg-emerald-600/80 text-white' : 'bg-black/40 hover:bg-black/60 text-white'
                 }`}
                 title="Opslaan in Supabase"
@@ -1661,7 +1661,7 @@ export default function ReisDashboard({
                 type="button"
                 onClick={handleExportPdf}
                 disabled={exportingPdf}
-                className="bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black text-xs px-3 py-2 rounded-xl shadow-md transition flex items-center gap-1.5 cursor-pointer"
+                className="bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black text-xs px-3.5 py-2 rounded-xl shadow-md transition flex items-center gap-1.5 cursor-pointer"
                 title="Exporteer als PDF"
               >
                 <PremiumDashboardIcon icon={DownloadIcon} tone="ink" size="xs" />
