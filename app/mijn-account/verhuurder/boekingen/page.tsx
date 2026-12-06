@@ -32,6 +32,9 @@ export default function BoekingenPage() {
   const [thread, setThread] = useState<ReserveringBericht[]>([]);
   const [bericht, setBericht] = useState('');
   const [userId, setUserId] = useState<string | null>(null);
+  const [afwijsId, setAfwijsId] = useState<string | null>(null);
+  const [afwijsReden, setAfwijsReden] = useState('');
+  const [afwijsFout, setAfwijsFout] = useState<string | null>(null);
 
   const laad = async () => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -60,9 +63,21 @@ export default function BoekingenPage() {
     setBusyId(null);
   };
 
-  const wijsAf = async (id: string) => {
-    setBusyId(id);
-    await wijsReserveringAf(id, 'Helaas niet beschikbaar in deze periode.');
+  const wijsAf = (id: string) => {
+    setAfwijsId(id);
+    setAfwijsReden('');
+    setAfwijsFout(null);
+  };
+
+  const bevestigAfwijzing = async () => {
+    if (!afwijsId) return;
+    if (!afwijsReden.trim()) {
+      setAfwijsFout('Geef een reden op voor de afwijzing.');
+      return;
+    }
+    setBusyId(afwijsId);
+    await wijsReserveringAf(afwijsId, afwijsReden.trim());
+    setAfwijsId(null);
     await laad();
     setBusyId(null);
   };
@@ -188,6 +203,33 @@ export default function BoekingenPage() {
           </div>
         ))}
       </div>
+
+      {afwijsId && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-6">
+          <div className="absolute inset-0 bg-[#061923]/70 backdrop-blur-sm" onClick={() => setAfwijsId(null)} />
+          <div className="relative z-10 w-full max-w-md rounded-3xl bg-white shadow-2xl border border-gray-200 p-5 space-y-3">
+            <div className="flex items-center gap-2">
+              <span className="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center"><X className="w-4 h-4" /></span>
+              <div>
+                <p className="text-sm font-black text-[#0B2735] leading-tight">Reservering afwijzen</p>
+                <p className="text-[11px] text-gray-500">Geef een reden op (verplicht).</p>
+              </div>
+            </div>
+            <textarea
+              value={afwijsReden}
+              onChange={(e) => setAfwijsReden(e.target.value)}
+              rows={4}
+              placeholder="Bijv. niet beschikbaar in deze periode…"
+              className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-xs text-[#0B2735] outline-none focus:border-[#0B7A7B]"
+            />
+            {afwijsFout && <p className="text-[11px] font-semibold text-rose-600">{afwijsFout}</p>}
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setAfwijsId(null)} className="rounded-2xl border border-gray-200 px-4 py-2.5 text-xs font-bold text-gray-600 hover:bg-gray-50 cursor-pointer">Annuleren</button>
+              <button type="button" onClick={bevestigAfwijzing} disabled={busyId === afwijsId} className="rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs px-4 py-2.5 transition disabled:opacity-60 cursor-pointer">Afwijzen</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
