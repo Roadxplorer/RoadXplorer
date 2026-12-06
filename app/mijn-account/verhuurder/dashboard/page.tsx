@@ -7,11 +7,12 @@ import { haalReserveringenVoorVerhuurder, type Reservering } from '@/lib/reserve
 import {
   Car,
   CalendarRange,
-  BarChart2,
   Wallet,
   ArrowRight,
   MapPin,
   Plus,
+  Star,
+  Users,
 } from 'lucide-react';
 
 type Voertuig = { id: number; title: string; status?: string | null };
@@ -31,15 +32,17 @@ export default function VerhuurderDashboardPage() {
   const [naam, setNaam] = useState('Verhuurder');
   const [voertuigen, setVoertuigen] = useState<Voertuig[]>([]);
   const [reserveringen, setReserveringen] = useState<Reservering[]>([]);
+  const [vandaag, setVandaag] = useState<Date | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     (async () => {
       const { data: { session } } = await supabase.auth.getSession();
       const user = session?.user;
+      setVandaag(new Date());
       setNaam((user?.user_metadata?.naam || user?.user_metadata?.full_name || user?.email || 'Verhuurder') as string);
       const [{ data: v }, res] = await Promise.all([
-        supabase.from('voertuigen').select('id, title, status'),
+        supabase.from('voertuigen').select('id, title, status, rating, personen'),
         haalReserveringenVoorVerhuurder(user?.id ?? '', (user?.user_metadata?.naam || user?.email || '') as string),
       ]);
       setVoertuigen((v || []) as Voertuig[]);
@@ -49,9 +52,26 @@ export default function VerhuurderDashboardPage() {
   }, []);
 
   const geboekt = reserveringen.filter((r) => r.status === 'geboekt');
+  const aankomendeBoekingen = vandaag
+    ? reserveringen.filter(
+        (r) => (r.status === 'geaccepteerd' || r.status === 'geboekt') && r.retour_datum && new Date(r.retour_datum) >= vandaag
+      )
+    : [];
   const totaalVerhuurdagen = geboekt.reduce((s, r) => s + (r.reis_dagen || 0), 0);
-  const bezettingsgraad = voertuigen.length > 0 ? Math.round((totaalVerhuurdagen / (voertuigen.length * 365)) * 100) : 0;
-  const totaleOmzet = geboekt.reduce((s, r) => s + (r.huursom || 0), 0);
+  const verwachteOmzet = reserveringen
+    .filter((r) => r.status === 'aanvraag' || r.status === 'geaccepteerd' || r.status === 'geboekt')
+    .reduce((s, r) => s + (r.huursom || 0), 0);
+  const ratings = voertuigen
+    .map((v: any) => {
+      const m = String(v.rating || '').match(/\d+([.,]\d+)?/);
+      return m ? Number(m[0].replace(',', '.')) : NaN;
+    })
+    .filter((n) => Number.isFinite(n));
+  const gemiddeldeBeoordeling = ratings.length ? ratings.reduce((a, b) => a + b, 0) / ratings.length : 0;
+  const totaalReizigers = geboekt.reduce((s, r) => {
+    const v: any = voertuigen.find((x: any) => x.id === r.voertuig_id);
+    return s + (Number(v?.personen) || 0);
+  }, 0);
   const openAanvragen = reserveringen.filter((r) => r.status === 'aanvraag').length;
 
   const recent = [...reserveringen]
@@ -81,12 +101,13 @@ export default function VerhuurderDashboardPage() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2.5">
         {[
-          { icon: Car, label: 'Voertuigen', value: String(voertuigen.length), detail: 'actieve vloot', accent: 'text-[#55D8CE]' },
-          { icon: CalendarRange, label: 'Verhuurdagen', value: String(totaalVerhuurdagen), detail: 'dit jaar', accent: 'text-[#55D8CE]' },
-          { icon: BarChart2, label: 'Bezettingsgraad', value: `${bezettingsgraad}%`, detail: 'op basis van kalender', accent: 'text-[#55D8CE]' },
-          { icon: Wallet, label: 'Totale omzet', value: euro(totaleOmzet), detail: 'dit jaar', accent: 'text-[#E9C16F]' },
+          { icon: CalendarRange, label: 'Aankomende boekingen', value: String(aankomendeBoekingen.length), detail: 'geaccepteerd / geboekt', accent: 'text-[#55D8CE]' },
+          { icon: CalendarRange, label: 'Totaal verhuurdagen', value: String(totaalVerhuurdagen), detail: 'dit jaar', accent: 'text-[#55D8CE]' },
+          { icon: Wallet, label: 'Verwachte omzet', value: euro(verwachteOmzet), detail: 'incl. open aanvragen', accent: 'text-[#E9C16F]' },
+          { icon: Star, label: 'Gemiddelde beoordeling', value: gemiddeldeBeoordeling ? gemiddeldeBeoordeling.toFixed(1) : '–', detail: 'jouw vloot', accent: 'text-[#E9C16F]' },
+          { icon: Users, label: 'Totaal reizigers', value: String(totaalReizigers), detail: 'in geboekte reizen', accent: 'text-[#55D8CE]' },
         ].map((s) => (
           <div key={s.label} className="bg-white p-4 rounded-3xl border border-gray-200 shadow-sm flex items-center justify-between">
             <div className="min-w-0">
