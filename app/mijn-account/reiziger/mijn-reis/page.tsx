@@ -392,7 +392,7 @@ export default function MijnReisPage() {
   // Geen trips én geen geselecteerde trip → toon trip-selectie scherm
   if (!planData && trips.length === 0) {
     return (
-      <div className="max-w-2xl mx-auto px-6 py-12">
+      <div className="w-full px-6 py-12">
         <div className="text-center">
           <div className="w-16 h-16 rounded-full bg-[#0B7A7B]/10 flex items-center justify-center text-4xl mx-auto mb-6">
             <Compass className="w-8 h-8 text-[#0B7A7B]" />
@@ -414,7 +414,7 @@ export default function MijnReisPage() {
   // Trip-selectie scherm (wanneer er trips zijn maar nog geen is geselecteerd voor dashboard-weergave)
   if (!planData && trips.length > 0) {
     return (
-      <div className="max-w-4xl mx-auto px-6 py-12">
+      <div className="w-full px-6 py-12">
         <div className="flex items-center justify-between mb-10">
           <div>
             <div className="flex items-center gap-2 mb-3">

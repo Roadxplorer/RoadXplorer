@@ -36,11 +36,14 @@ export default function BeschikbaarheidPage() {
         supabase.from('voertuigen').select('id, title, geblokkeerde_datums, verhuurder_id, verhuurder_naam'),
         haalReserveringenVoorVerhuurder(user?.id ?? '', naam),
       ]);
-      const voertuigenLijst = ((v || []) as Voertuig[]).filter(
+      const alle = (v || []) as Voertuig[];
+      const gefilterd = alle.filter(
         (x) =>
           (user?.id && x.verhuurder_id === user.id) ||
           (naam && (x.verhuurder_naam || '').toLowerCase().includes(naam.toLowerCase()))
       );
+      // Geen verhuurder_id bekend (oude voertuigen)? Toon dan alles zodat er altijd iets te kiezen is.
+      const voertuigenLijst = gefilterd.length > 0 ? gefilterd : alle;
       setVoertuigen(voertuigenLijst);
       setSelectedId(voertuigenLijst[0]?.id ?? null);
       setReserveringen(res);
