@@ -133,7 +133,8 @@ export default function VerhuurderDashboardPage() {
     return `${d.getFullYear()}`;
   };
   const omzetBuckets = (() => {
-    const now = vandaag || new Date();
+    if (!vandaag) return [] as { key: string; label: string; omzet: number }[];
+    const now = vandaag;
     const count = omzetPeriode === 'dag' ? 14 : omzetPeriode === 'week' ? 12 : omzetPeriode === 'maand' ? 12 : 5;
     const buckets: { key: string; label: string; omzet: number }[] = [];
     for (let i = count - 1; i >= 0; i--) {
