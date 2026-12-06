@@ -5,15 +5,13 @@ import {
   X,
   Car,
   CalendarRange,
-  MapPin,
-  Route,
+  Search,
+  Trash2,
   Send,
   Check,
   Clock,
-  Trash2,
-  Search,
-  Wallet,
   Loader2,
+  Wallet,
 } from 'lucide-react';
 import {
   type Reservering,
@@ -221,46 +219,54 @@ export function ReserveringModal({
 
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-6">
-      <div className="absolute inset-0 bg-[#061923]/70 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-3xl bg-white shadow-2xl border border-gray-200">
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 px-5 py-4 border-b border-gray-100 bg-white">
-          <div className="flex items-center gap-2">
-            <span className="w-9 h-9 rounded-xl bg-[#0B2735] text-white flex items-center justify-center"><Car className="w-4 h-4" /></span>
-            <div>
-              <p className="text-sm font-black text-[#0B2735] leading-tight">Reservering</p>
-              <p className="text-[11px] text-gray-500">{voertuigTitel}{verhuurderNaam ? ` · ${verhuurderNaam}` : ''}</p>
+      <div className="absolute inset-0 bg-[#061923]/75 backdrop-blur-md" onClick={onClose} />
+      <div className="relative z-10 w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-3xl bg-white shadow-2xl border border-white/10">
+        {/* Header */}
+        <div className="relative overflow-hidden bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923] px-5 py-4 text-white">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-10 h-10 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+                <Car className="w-5 h-5 text-[#E9C16F]" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[10px] font-black uppercase tracking-[0.16em] text-[#E9C16F]">Reservering</p>
+                <p className="text-sm font-black leading-tight truncate">{voertuigTitel}</p>
+                {verhuurderNaam && <p className="text-[11px] text-white/60 truncate">Verhuurder: {verhuurderNaam}</p>}
+              </div>
             </div>
+            <button type="button" onClick={onClose} className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition cursor-pointer shrink-0">
+              <X className="w-4 h-4" />
+            </button>
           </div>
-          <button type="button" onClick={onClose} className="p-2 rounded-xl hover:bg-gray-100 text-gray-500 cursor-pointer"><X className="w-4 h-4" /></button>
         </div>
 
         <div className="p-5 space-y-4">
-          {/* Samenvatting van de geplande reis */}
-          <div className="rounded-2xl border border-gray-200 bg-[#F7FAFA] p-4 space-y-2 text-xs">
-            <p className="text-[10px] font-black uppercase tracking-wider text-gray-400">Geplande reis</p>
-            <div className="flex items-center gap-2 text-[#0B2735] font-semibold"><Route className="w-3.5 h-3.5 text-[#0B7A7B]" />Route</div>
+          {/* Reisplan dat naar de verhuurder gaat */}
+          <div className="rounded-2xl border border-white/10 bg-[#092B38] p-4 text-white space-y-2">
+            <p className="text-[10px] font-black uppercase tracking-[0.14em] text-[#E9C16F]">Reisplan</p>
             {routeStops.length > 1 ? (
               <div className="flex flex-wrap items-center gap-1">
                 {routeStops.map((stop, i) => (
                   <React.Fragment key={`${stop}-${i}`}>
-                    {i > 0 && <span className="text-gray-300">→</span>}
-                    <span className="rounded-full bg-white border border-gray-200 px-2 py-0.5 text-[10px] font-semibold text-[#0B2735]">{stop}</span>
+                    {i > 0 && <span className="text-white/30">→</span>}
+                    <span className="rounded-full bg-white/10 border border-white/15 px-2 py-0.5 text-[10px] font-semibold text-white">{stop}</span>
                   </React.Fragment>
                 ))}
               </div>
             ) : (
-              <div className="text-gray-600">{vertrekLocatie} → {bestemming}</div>
+              <div className="text-white/80 text-xs">{vertrekLocatie} → {bestemming}</div>
             )}
-            <div className="flex items-center gap-2 text-gray-600"><CalendarRange className="w-3.5 h-3.5 text-[#0B7A7B]" />{ophaalDatum} t/m {retourDatum} · {reisDagen} dagen verhuur</div>
-            <div className="flex items-center gap-2 text-gray-600"><MapPin className="w-3.5 h-3.5 text-[#0B7A7B]" />Voertuig: {voertuigTitel}</div>
-            <div className="flex items-center justify-between border-t border-gray-200 pt-2 mt-1">
-              <span className="flex items-center gap-1.5 text-gray-600"><Wallet className="w-3.5 h-3.5 text-[#D6A23A]" />Huursom {euro(huursom)}{borg > 0 ? ` · borg ${euro(borg)}` : ''} · kosten {euro(boekingskosten)}</span>
-              <span className="font-black text-[#0B2735]">{euro(huursom + borg + boekingskosten)}</span>
+            <div className="flex items-center gap-2 text-white/70 text-xs pt-1">
+              <CalendarRange className="w-3.5 h-3.5 text-[#55D8CE]" />{ophaalDatum} t/m {retourDatum} · {reisDagen} dagen verhuur
+            </div>
+            <div className="flex items-center justify-between border-t border-white/10 pt-2">
+              <span className="flex items-center gap-1.5 text-white/60 text-xs"><Wallet className="w-3.5 h-3.5 text-[#E9C16F]" />Huursom {euro(huursom)}{borg > 0 ? ` · borg ${euro(borg)}` : ''} · kosten {euro(boekingskosten)}</span>
+              <span className="font-black text-white">{euro(huursom + borg + boekingskosten)}</span>
             </div>
           </div>
 
           {/* Betalingsschema */}
-          <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-4 space-y-2">
+          <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 space-y-2">
             <p className="text-[10px] font-black uppercase tracking-wider text-amber-700">Betaling na acceptatie · 72 uur</p>
             <p className="text-[10px] font-semibold text-amber-700/80">{betalingSchema.momentVanBoeken}</p>
             {betalingSchema.regels.map((r, i) => (
@@ -280,7 +286,7 @@ export function ReserveringModal({
                     value={reizigerNaam}
                     onChange={(e) => setReizigerNaam(e.target.value)}
                     placeholder="Voor- en achternaam"
-                    className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-[#0B2735] outline-none focus:border-[#0B7A7B]"
+                    className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-xs text-[#0B2735] outline-none focus:border-[#0B7A7B] focus:bg-white transition"
                   />
                 </div>
                 <div>
@@ -289,7 +295,7 @@ export function ReserveringModal({
                     value={reizigerAdres}
                     onChange={(e) => setReizigerAdres(e.target.value)}
                     placeholder="Straat, huisnummer, postcode, plaats"
-                    className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-[#0B2735] outline-none focus:border-[#0B7A7B]"
+                    className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-xs text-[#0B2735] outline-none focus:border-[#0B7A7B] focus:bg-white transition"
                   />
                 </div>
               </div>
@@ -298,9 +304,9 @@ export function ReserveringModal({
                 <textarea
                   value={bericht}
                   onChange={(e) => setBericht(e.target.value)}
-                  rows={5}
+                  rows={4}
                   placeholder="De samenvatting van je reis wordt automatisch meegestuurd — pas gerust aan of voeg iets toe…"
-                  className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-[#0B2735] outline-none focus:border-[#0B7A7B]"
+                  className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-xs text-[#0B2735] outline-none focus:border-[#0B7A7B] focus:bg-white transition"
                 />
               </div>
               {fout && (
@@ -310,7 +316,7 @@ export function ReserveringModal({
                 type="button"
                 onClick={vraag}
                 disabled={busy}
-                className="w-full flex items-center justify-center gap-2 rounded-2xl bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black text-sm py-3 shadow-md transition disabled:opacity-60 cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#E9C16F] to-[#D6A637] hover:from-[#f0cd86] hover:to-[#c99a2b] text-[#0B2735] font-black text-sm py-3.5 shadow-lg shadow-[#D6A637]/25 transition disabled:opacity-60 cursor-pointer"
               >
                 {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Reservering aanvragen
               </button>
