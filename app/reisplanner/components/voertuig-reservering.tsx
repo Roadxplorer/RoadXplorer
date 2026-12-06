@@ -101,7 +101,7 @@ export function ReserveringModal({
   betalingSchema,
   bestaande,
   standaardBericht,
-  standaardNaam,
+  huisdieren = false,
   routeStops = [],
   onCreated,
 }: {
@@ -123,7 +123,7 @@ export function ReserveringModal({
   betalingSchema: BetalingSchema;
   bestaande: Reservering | null;
   standaardBericht?: string;
-  standaardNaam?: string;
+  huisdieren?: boolean;
   routeStops?: string[];
   onCreated: () => void;
 }) {
@@ -138,6 +138,9 @@ export function ReserveringModal({
   const [postcode, setPostcode] = useState('');
   const [plaats, setPlaats] = useState('');
   const [land, setLand] = useState('');
+  const [leeftijd, setLeeftijd] = useState('');
+  const [ervaring, setErvaring] = useState('');
+  const [rijbewijs, setRijbewijs] = useState('');
   const [fout, setFout] = useState<string | null>(null);
 
   useEffect(() => {
@@ -151,11 +154,10 @@ export function ReserveringModal({
   useEffect(() => {
     if (open && !bestaande) {
       setBericht(standaardBericht || '');
-      setVoornaam(standaardNaam || '');
       setFout(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, bestaande?.id, standaardBericht, standaardNaam]);
+  }, [open, bestaande?.id, standaardBericht]);
 
   if (!open) return null;
 
@@ -169,12 +171,23 @@ export function ReserveringModal({
       setFout('Vul alle gegevens in.');
       return;
     }
+    if (!leeftijd.trim() || !ervaring.trim() || !rijbewijs.trim()) {
+      setFout('Vul je leeftijd, ervaring en rijbewijs in.');
+      return;
+    }
     setBusy(true);
     setFout(null);
+    const extra: string[] = [
+      `Leeftijd: ${leeftijd.trim()}`,
+      `Ervaring met dit type voertuig: ${ervaring.trim()}`,
+      `Rijbewijs: ${rijbewijs.trim()}`,
+    ];
+    if (huisdieren) extra.push('Huisdieren: ja (reizigers nemen huisdieren mee)');
     const { error } = await maakReservering({
       reizigerId,
       reizigerNaam: `${voornaam.trim()} ${achternaam.trim()}`,
       reizigerAdres: `${adres.trim()}, ${postcode.trim()} ${plaats.trim()}, ${land.trim()}`,
+      extraInfo: extra,
       voertuigId,
       reisId,
       voertuigTitel,
@@ -320,6 +333,40 @@ export function ReserveringModal({
                     className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-xs text-[#0B2735] outline-none focus:border-[#0B7A7B] focus:bg-white transition"
                   />
                 </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Leeftijd</label>
+                  <input
+                    value={leeftijd}
+                    onChange={(e) => setLeeftijd(e.target.value)}
+                    placeholder="Leeftijd"
+                    inputMode="numeric"
+                    className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-xs text-[#0B2735] outline-none focus:border-[#0B7A7B] focus:bg-white transition"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Rijbewijs</label>
+                  <input
+                    value={rijbewijs}
+                    onChange={(e) => setRijbewijs(e.target.value)}
+                    placeholder="Bijv. B / C / C1"
+                    className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-xs text-[#0B2735] outline-none focus:border-[#0B7A7B] focus:bg-white transition"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Ervaring met dit type voertuig</label>
+                  <textarea
+                    value={ervaring}
+                    onChange={(e) => setErvaring(e.target.value)}
+                    rows={2}
+                    placeholder="Bijv. al 5 jaar met een camper, vertrouwd met C-klasse…"
+                    className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-xs text-[#0B2735] outline-none focus:border-[#0B7A7B] focus:bg-white transition"
+                  />
+                </div>
+                {huisdieren && (
+                  <div className="sm:col-span-2 flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-[11px] font-semibold text-emerald-800">
+                    🐾 Huisdieren gaan mee — de verhuurder ziet dit bij de aanvraag.
+                  </div>
+                )}
               </div>
               <div>
                 <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Bericht aan de verhuurder</label>

@@ -63,6 +63,7 @@ export async function maakReservering(input: {
   borg?: number | null;
   boekingskosten?: number | null;
   bericht?: string | null;
+  extraInfo?: string[];
   samenvatting?: Record<string, unknown> | null;
   betalingSchema?: BetalingSchema | null;
 }): Promise<{ data: Reservering | null; error: string | null }> {
@@ -111,6 +112,11 @@ export async function maakReservering(input: {
   }
   if (input.reizigerAdres && input.reizigerAdres.trim()) {
     reizigerInfo.push(`Adres: ${input.reizigerAdres.trim()}`);
+  }
+  if (Array.isArray(input.extraInfo)) {
+    input.extraInfo.forEach((x) => {
+      if (typeof x === 'string' && x.trim()) reizigerInfo.push(x.trim());
+    });
   }
   if (reizigerInfo.length > 0) {
     await supabase.from(MSG).insert({
