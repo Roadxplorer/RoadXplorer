@@ -486,11 +486,12 @@ export default function VerhuurderDashboardPage() {
                 const diff = Math.round((Date.now() - d.getTime()) / (1000 * 60 * 60 * 24));
                 const tijd = diff <= 0 ? 'Vandaag' : diff === 1 ? 'Gisteren' : `${diff} dagen geleden`;
                 const afzenderLabel = m.afzender === 'reiziger' ? 'Reiziger' : m.afzender === 'verhuurder' ? 'Verhuurder' : 'Systeem';
+                const isNieuw = diff <= 2 && m.afzender === 'reiziger';
                 return (
                   <div key={i} className="p-2.5 rounded-xl border border-gray-100 bg-gray-50/50 cursor-pointer hover:bg-gray-100 transition group">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className={`w-2 h-2 rounded-full ${diff <= 2 && m.afzender === 'reiziger' ? 'bg-rose-500' : 'bg-gray-300'}`} />
+                        <span className={isNieuw ? 'w-2 h-2 rounded-full bg-rose-500' : 'w-2 h-2 rounded-full bg-gray-300'} />
                         <div className="min-w-0">
                           <p className="text-xs font-black text-[#0B2735] truncate">{afzenderLabel}</p>
                           <p className="text-[10px] text-gray-500 truncate">{m.tekst}</p>
