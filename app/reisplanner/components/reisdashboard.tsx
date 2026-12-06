@@ -1472,95 +1472,6 @@ export default function ReisDashboard({
         </div>
       )}
 
-      {/* 0. STICKY SUB-HEADER: breadcrumb, voortgang & ongedaan maken */}
-      <div className="sticky top-0 z-40 -mx-1 px-1 pb-2.5 pt-2 bg-white/85 backdrop-blur-xl border-b border-gray-200/70 shadow-sm print:hidden">
-        <div className="flex items-center justify-between gap-3">
-          <nav aria-label="Kruimelpad" className="flex items-center gap-1.5 text-[11px] font-bold text-gray-500 min-w-0">
-            <button
-              type="button"
-              onClick={onBackToDossier}
-              className="flex items-center gap-1 text-[#0B7A7B] hover:underline shrink-0 cursor-pointer"
-            >
-              <span aria-hidden="true">←</span> Mijn reis
-            </button>
-            <ChevronRight className="w-3 h-3 text-gray-300 shrink-0" />
-            <span className="text-[#0B2735] truncate">Dashboard</span>
-          </nav>
-
-          <div className="flex items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => setShowCommandPalette(true)}
-              className="hidden md:flex items-center gap-1.5 text-[10px] font-bold text-gray-500 bg-white border border-gray-200 rounded-lg px-2 py-1.5 hover:border-[#0B7A7B] transition cursor-pointer"
-              title="Snel zoeken naar acties"
-            >
-              <Search className="w-3.5 h-3.5" /> Snel zoeken
-              <kbd className="bg-gray-100 rounded px-1 text-[9px] font-black">⌘K</kbd>
-            </button>
-            {geschiedenis.length > 0 && (
-              <div className="flex items-center gap-1.5">
-                <span className="hidden lg:inline text-[10px] font-bold text-gray-500 whitespace-nowrap">
-                  Laatste: {geschiedenis[geschiedenis.length - 1]?.label} ({geschiedenis[geschiedenis.length - 1]?.tijd})
-                </span>
-                <button
-                  type="button"
-                  onClick={ongedaanMaken}
-                  aria-label="Laatste ReX-wijziging ongedaan maken"
-                  className="text-[11px] font-bold text-[#0B2735] bg-white border border-gray-200 hover:border-[#0B7A7B] hover:bg-[#F0F7F8] rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 transition cursor-pointer"
-                  title={`Ongedaan maken — laatste: ${geschiedenis[geschiedenis.length - 1]?.label}`}
-                >
-                  <RotateCcw className="w-3.5 h-3.5" /> Ongedaan maken
-                </button>
-              </div>
-            )}
-
-            {/* Premium CTA in de sticky balk */}
-            {!isPremium && tripsCount >= 3 && onUpgrade && (
-              <button
-                type="button"
-                onClick={onUpgrade}
-                className="text-[11px] font-black text-[#0B2735] bg-[#D6A23A] hover:bg-[#c2902e] rounded-lg px-3 py-1.5 flex items-center gap-1 transition shadow-sm cursor-pointer whitespace-nowrap"
-              >
-                <Sparkles className="w-3.5 h-3.5" /> Upgrade Premium €10
-              </button>
-            )}
-            {!isPremium && tripsCount < 3 && (
-              <button
-                type="button"
-                onClick={() => router.push('/reisplanner')}
-                className="text-[11px] font-black text-white bg-[#0B7A7B] hover:bg-teal-700 rounded-lg px-3 py-1.5 flex items-center gap-1 transition shadow-sm cursor-pointer whitespace-nowrap"
-              >
-                <Plus className="w-3.5 h-3.5" /> Nieuwe reis
-              </button>
-            )}
-            {isPremium && (
-              <span className="text-[11px] font-black text-emerald-800 bg-emerald-100 rounded-lg px-2.5 py-1.5 whitespace-nowrap">
-                Premium actief
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Slimme aandachtspunten */}
-      {aandachtspunten.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50/70 px-3 py-2 print:hidden">
-          <span className="text-[11px] font-black uppercase tracking-wider text-amber-800 flex items-center gap-1">
-            <Lightbulb className="w-3.5 h-3.5" /> Aandacht
-          </span>
-          {aandachtspunten.map((a, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={a.run}
-              className="text-[11px] font-bold text-amber-900 bg-white border border-amber-200 rounded-full px-2.5 py-1 hover:border-amber-400 transition cursor-pointer"
-            >
-              {a.tekst} <span className="text-[#0B7A7B]">· {a.label}</span>
-            </button>
-          ))}
-        </div>
-      )}
-
       {/* 1. HERO + REISBRIEF IN ÉÉN KAART */}
       <div className="overflow-hidden shadow-xl border border-white/15">
         <div className="relative min-h-[110px] sm:min-h-[130px] flex flex-col justify-between p-2.5 sm:p-3 text-white select-none bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923]">
@@ -1573,7 +1484,78 @@ export default function ReisDashboard({
           />
           <div className="absolute inset-0 bg-gradient-to-r from-[#061923]/90 via-[#061923]/55 to-[#061923]/25" />
 
-        <div className="relative z-10 flex flex-col xl:flex-row xl:items-start justify-between gap-4">
+        <div className="relative z-10 flex flex-col gap-3">
+          {/* Dashboard knopjes — verplaatst vanuit de sticky sub-header */}
+          <div
+            className="flex items-center justify-between gap-3 flex-wrap rounded-xl bg-white/10 backdrop-blur-md border border-white/15 px-2.5 py-1.5 print:hidden"
+            data-html2canvas-ignore="true"
+          >
+            <nav aria-label="Kruimelpad" className="flex items-center gap-1.5 text-[11px] font-bold text-white/70 min-w-0">
+              <button
+                type="button"
+                onClick={onBackToDossier}
+                className="flex items-center gap-1 text-[#8FE3DB] hover:text-white transition shrink-0 cursor-pointer"
+              >
+                <span aria-hidden="true">←</span> Mijn reis
+              </button>
+              <ChevronRight className="w-3 h-3 text-white/40 shrink-0" />
+              <span className="text-white/90 truncate">Dashboard</span>
+            </nav>
+
+            <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setShowCommandPalette(true)}
+                className="hidden md:flex items-center gap-1.5 text-[10px] font-bold text-[#0B2735] bg-white/90 border border-white/40 rounded-lg px-2 py-1.5 hover:bg-white transition cursor-pointer"
+                title="Snel zoeken naar acties"
+              >
+                <Search className="w-3.5 h-3.5" /> Snel zoeken
+                <kbd className="bg-gray-100 rounded px-1 text-[9px] font-black">⌘K</kbd>
+              </button>
+              {geschiedenis.length > 0 && (
+                <div className="flex items-center gap-1.5">
+                  <span className="hidden lg:inline text-[10px] font-bold text-white/70 whitespace-nowrap">
+                    Laatste: {geschiedenis[geschiedenis.length - 1]?.label} ({geschiedenis[geschiedenis.length - 1]?.tijd})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={ongedaanMaken}
+                    aria-label="Laatste ReX-wijziging ongedaan maken"
+                    className="text-[11px] font-bold text-[#0B2735] bg-white/90 border border-white/40 hover:bg-white rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 transition cursor-pointer"
+                    title={`Ongedaan maken — laatste: ${geschiedenis[geschiedenis.length - 1]?.label}`}
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" /> Ongedaan maken
+                  </button>
+                </div>
+              )}
+
+              {!isPremium && tripsCount >= 3 && onUpgrade && (
+                <button
+                  type="button"
+                  onClick={onUpgrade}
+                  className="text-[11px] font-black text-[#0B2735] bg-[#D6A23A] hover:bg-[#c2902e] rounded-lg px-3 py-1.5 flex items-center gap-1 transition shadow-sm cursor-pointer whitespace-nowrap"
+                >
+                  <Sparkles className="w-3.5 h-3.5" /> Upgrade Premium €10
+                </button>
+              )}
+              {!isPremium && tripsCount < 3 && (
+                <button
+                  type="button"
+                  onClick={() => router.push('/reisplanner')}
+                  className="text-[11px] font-black text-white bg-[#0B7A7B] hover:bg-teal-700 rounded-lg px-3 py-1.5 flex items-center gap-1 transition shadow-sm cursor-pointer whitespace-nowrap"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Nieuwe reis
+                </button>
+              )}
+              {isPremium && (
+                <span className="text-[11px] font-black text-emerald-800 bg-emerald-100 rounded-lg px-2.5 py-1.5 whitespace-nowrap">
+                  Premium actief
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-4">
           <div className="space-y-2 max-w-3xl">
             <span className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#E9C16F] block drop-shadow-sm">Jouw roadtrip</span>
             <h1 className="text-lg sm:text-xl lg:text-2xl font-black tracking-tight drop-shadow-md break-words">
@@ -1665,6 +1647,7 @@ export default function ReisDashboard({
                 </button>
               )}
             </div>
+          </div>
           </div>
         </div>
       </div>
@@ -1771,7 +1754,24 @@ export default function ReisDashboard({
         </div>
       </div>
 
-
+      {/* Slimme aandachtspunten — net onder de hero */}
+      {aandachtspunten.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50/70 px-3 py-2 print:hidden">
+          <span className="text-[11px] font-black uppercase tracking-wider text-amber-800 flex items-center gap-1">
+            <Lightbulb className="w-3.5 h-3.5" /> Aandacht
+          </span>
+          {aandachtspunten.map((a, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={a.run}
+              className="text-[11px] font-bold text-amber-900 bg-white border border-amber-200 rounded-full px-2.5 py-1 hover:border-amber-400 transition cursor-pointer"
+            >
+              {a.tekst} <span className="text-[#0B7A7B]">· {a.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* 3. MAIN CONTENT: ITINERARY, MAP AND TRIP ASSISTANT */}
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(340px,1.3fr)_minmax(0,2.3fr)_minmax(250px,0.85fr)] gap-4 items-start">
