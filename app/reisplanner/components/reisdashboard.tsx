@@ -1473,7 +1473,7 @@ export default function ReisDashboard({
       )}
 
       {/* 0. STICKY SUB-HEADER: breadcrumb, voortgang & ongedaan maken */}
-      <div className="sticky top-0 z-40 -mx-1 px-1 pb-2 pt-1 bg-sand/85 backdrop-blur-md border-b border-gray-200/70 print:hidden">
+      <div className="sticky top-0 z-40 -mx-1 px-1 pb-2.5 pt-2 bg-white/85 backdrop-blur-xl border-b border-gray-200/70 shadow-sm print:hidden">
         <div className="flex items-center justify-between gap-3">
           <nav aria-label="Kruimelpad" className="flex items-center gap-1.5 text-[11px] font-bold text-gray-500 min-w-0">
             <button
@@ -1497,20 +1497,6 @@ export default function ReisDashboard({
               <Search className="w-3.5 h-3.5" /> Snel zoeken
               <kbd className="bg-gray-100 rounded px-1 text-[9px] font-black">⌘K</kbd>
             </button>
-            <div className="hidden sm:flex items-center gap-2" title={`${progressPercent}% van je reis gereed`}>
-              <div className="w-32 lg:w-44 h-1.5 rounded-full bg-gray-200 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#0B7A7B] to-emerald-500 transition-all duration-500"
-                  style={{ width: `${progressPercent}%` }}
-                />
-              </div>
-              {progressPercent >= 100 ? (
-                <span className="text-[10px] font-black text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full whitespace-nowrap">✓ Compleet</span>
-              ) : (
-                <span className="text-[10px] font-black text-[#0B7A7B] tabular-nums">{progressPercent}%</span>
-              )}
-            </div>
-
             {geschiedenis.length > 0 && (
               <div className="flex items-center gap-1.5">
                 <span className="hidden lg:inline text-[10px] font-bold text-gray-500 whitespace-nowrap">
