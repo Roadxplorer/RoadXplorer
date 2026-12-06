@@ -68,7 +68,7 @@ export default function VerhuurderDashboardPage() {
         supabase
           .from('voertuigen')
           .select('id, title, status, rating, personen, foto_urls, transmissie, verhuurder_id')
-          .eq('verhuurder_id', userId),
+          .or(`verhuurder_id.eq.${userId},user_id.eq.${userId}`),
         haalReserveringenVoorVerhuurder(userId, (user?.user_metadata?.naam || user?.email || '') as string),
       ]);
 
