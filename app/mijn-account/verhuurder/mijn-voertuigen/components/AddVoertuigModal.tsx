@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Upload, ChevronLeft, ChevronRight, Wrench, Dog, Utensils, Droplet, ShieldCheck, Snowflake, Sun, Flame, Refrigerator, Navigation, Camera, Gauge, Check, MapPin, Lock, FileText, Award, Cigarette, Globe, Mountain, Music, Calendar } from 'lucide-react';
 import { createClient } from '@supabase/supabase-js';
+import { haalVerhuurderInstellingen } from '@/lib/verhuurder';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL || 'JOUW_SUPABASE_URL',
@@ -90,6 +91,19 @@ export default function AddVoertuigModal({ isOpen, onClose, currentUser, onVoert
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
   const [rangeStart, setRangeStart] = useState<{ date: string; mode: 'block' | 'free' } | null>(null);
+
+  // Huisregels uit "Mijn Verhuur" vooraf invullen bij een nieuw voertuig.
+  const prefillRef = useRef(false);
+  useEffect(() => {
+    if (!isOpen || prefillRef.current) return;
+    const uid = currentUser?.id;
+    if (!uid) return;
+    prefillRef.current = true;
+    haalVerhuurderInstellingen(uid).then((inst) => {
+      if (inst) setFormData((prev) => ({ ...prev, ...inst }));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, currentUser]);
 
   // Modal en akkoordvinkjes voor publicatie
   const [showPublishModal, setShowPublishModal] = useState(false);
