@@ -198,6 +198,8 @@ export function ReserveringModal({
       bestemming,
       vertrekLocatie,
       reisDagen,
+      ophaalDatum,
+      retourDatum,
       huursom,
       borg,
       boekingskosten,

@@ -125,7 +125,7 @@ export default function BoekingenPage() {
 
   return (
     <div className="space-y-6">
-      <div>
+      <div className="pl-10">
         <h1 className="text-3xl font-black text-navy">Inkomende Boekingen</h1>
         <p className="text-xs text-gray-500">Beheer reserveringsaanvragen, accepteer of wijs af en chat met de reiziger.</p>
       </div>

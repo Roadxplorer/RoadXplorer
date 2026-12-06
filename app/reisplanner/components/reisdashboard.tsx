@@ -371,11 +371,10 @@ export default function ReisDashboard({
   const standaardReserveringsBericht = useMemo(() => {
     const reizigers = (Number(profiel?.aantalPersonen) || 0) + (Number(profiel?.aantalKinderen) || 0);
     return [
-      `Hallo${verhuurderNaamReservering ? ` ${verhuurderNaamReservering.split(' ')[0]}` : ''}, ik wil graag de ${voertuigNaam} reserveren voor onze reis naar ${bestemming}.`,
-      `Periode: ${startDatum} t/m ${eindDatum} (${reisDagenReservering} dagen)${reizigers ? `, met ${reizigers} reiziger${reizigers === 1 ? '' : 's'}` : ''}.`,
-      'De volledige route vind je hierboven. Kunnen jullie deze aanvraag bevestigen?',
+      `Hallo${verhuurderNaamReservering ? ` ${verhuurderNaamReservering.split(' ')[0]}` : ''}, ik wil graag de ${voertuigNaam} reserveren voor onze reis naar ${bestemming}${reizigers ? ` met ${reizigers} reiziger${reizigers === 1 ? '' : 's'}` : ''}.`,
+      'De route en periode staan hierboven. Kunnen jullie deze aanvraag bevestigen?',
     ].join('\n');
-  }, [profiel?.aantalPersonen, profiel?.aantalKinderen, verhuurderNaamReservering, voertuigNaam, bestemming, startDatum, eindDatum, reisDagenReservering]);
+  }, [profiel?.aantalPersonen, profiel?.aantalKinderen, verhuurderNaamReservering, voertuigNaam, bestemming]);
 
   const heeftListingVoertuig = Boolean(profiel?.gekozenHuurVoertuig?.id);
   const naarAnderVoertuig = () => {
