@@ -68,7 +68,7 @@ export default function VerhuurderDashboardPage() {
         supabase
           .from('voertuigen')
           .select('id, title, status, rating, personen, foto_urls, transmissie, verhuurder_id')
-          .or(`verhuurder_id.eq.${userId},user_id.eq.${userId}`),
+          .eq('verhuurder_id', userId),
         haalReserveringenVoorVerhuurder(userId, (user?.user_metadata?.naam || user?.email || '') as string),
       ]);
 
@@ -234,7 +234,7 @@ export default function VerhuurderDashboardPage() {
   return (
     <div className="space-y-6">
       {/* Hero */}
-      <div className="relative overflow-hidden rounded-[2rem] bg-navy p-0 shadow-2xl aspect-[16/3] md:aspect-[6/1] border border-[#E9C16F]/20 ring-1 ring-[#E9C16F]/10">
+      <div className="relative overflow-hidden rounded-none bg-navy p-0 shadow-2xl aspect-[16/3] md:aspect-[6/1] border border-[#E9C16F]/20 ring-1 ring-[#E9C16F]/10">
         <div className="absolute inset-0 bg-gradient-to-r from-[#061923]/85 via-[#0F3A4A]/70 to-[#061923]/90" />
         <img
           src="/homepage background.webp"
