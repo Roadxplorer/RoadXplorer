@@ -1562,8 +1562,8 @@ export default function ReisDashboard({
       )}
 
       {/* 1. HERO + REISBRIEF IN ÉÉN KAART */}
-      <div className="rounded-3xl overflow-hidden shadow-xl border border-white/15">
-        <div className="relative min-h-[130px] sm:min-h-[150px] flex flex-col justify-between p-3 sm:p-4 text-white select-none bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923]">
+      <div className="overflow-hidden shadow-xl border border-white/15">
+        <div className="relative min-h-[110px] sm:min-h-[130px] flex flex-col justify-between p-2.5 sm:p-3 text-white select-none bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923]">
           <img
             src={heroImage}
             alt={bestemming}
@@ -1576,7 +1576,7 @@ export default function ReisDashboard({
         <div className="relative z-10 flex flex-col xl:flex-row xl:items-start justify-between gap-4">
           <div className="space-y-2 max-w-3xl">
             <span className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#E9C16F] block drop-shadow-sm">Jouw roadtrip</span>
-            <h1 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight drop-shadow-md break-words">
+            <h1 className="text-lg sm:text-xl lg:text-2xl font-black tracking-tight drop-shadow-md break-words">
               {bestemming !== 'Nog te kiezen' ? `Roadtrip naar ${bestemming}` : 'Jouw volgende roadtrip'}
             </h1>
             <p className="text-sm sm:text-base font-bold text-white/95 drop-shadow-sm">
