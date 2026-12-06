@@ -289,7 +289,7 @@ export default function VerhuurderDashboardPage() {
         {statItems.map((s) => (
           <div
             key={s.label}
-            className="relative overflow-hidden bg-white p-4 rounded-[1.5rem] border border-gray-100 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all group"
+            className="relative overflow-hidden bg-white p-4 rounded-[1.5rem] border border-gray-100/50 shadow-none hover:shadow-sm hover:-translate-y-0.5 transition-all group"
           >
             <div className="absolute top-0 right-0 p-2 opacity-0 group-hover:opacity-100 transition-opacity">
               <s.icon className={`w-5 h-5 ${s.accent}`} />
@@ -311,7 +311,7 @@ export default function VerhuurderDashboardPage() {
       {/* 3 kaarten: voertuigen / omzet / aankomende boekingen */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Mijn voertuigen */}
-        <div className="bg-white p-5 rounded-[1.5rem] border border-gray-100 shadow-sm hover:shadow-md transition-shadow space-y-3">
+        <div className="bg-white p-5 rounded-[1.5rem] border border-gray-100/50 shadow-none hover:shadow-sm transition-shadow space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Truck className="w-4 h-4 text-[#0B7A7B]" />
@@ -354,7 +354,7 @@ export default function VerhuurderDashboardPage() {
         </div>
 
         {/* Omzet overzicht */}
-        <div className="bg-white p-5 rounded-[1.5rem] border border-gray-100 shadow-sm hover:shadow-md transition-shadow space-y-3">
+        <div className="bg-white p-5 rounded-[1.5rem] border border-gray-100/50 shadow-none hover:shadow-sm transition-shadow space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Wallet className="w-4 h-4 text-[#E9C16F]" />
@@ -400,7 +400,7 @@ export default function VerhuurderDashboardPage() {
         </div>
 
         {/* Aankomende boekingen */}
-        <div className="bg-white p-5 rounded-[1.5rem] border border-gray-100 shadow-sm hover:shadow-md transition-shadow space-y-3">
+        <div className="bg-white p-5 rounded-[1.5rem] border border-gray-100/50 shadow-none hover:shadow-sm transition-shadow space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <CalendarRange className="w-4 h-4 text-[#0B7A7B]" />
@@ -438,7 +438,7 @@ export default function VerhuurderDashboardPage() {
       {/* Onderste rij: reviews / berichten / tips */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Recente reviews */}
-        <div className="bg-white p-5 rounded-[1.5rem] border border-gray-100 shadow-sm hover:shadow-md transition-shadow space-y-3">
+        <div className="bg-white p-5 rounded-[1.5rem] border border-gray-100/50 shadow-none hover:shadow-sm transition-shadow space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Star className="w-4 h-4 fill-amber-500 text-amber-500" />
@@ -482,7 +482,7 @@ export default function VerhuurderDashboardPage() {
         </div>
 
         {/* Berichten */}
-        <div className="bg-white p-5 rounded-[1.5rem] border border-gray-100 shadow-sm hover:shadow-md transition-shadow space-y-3">
+        <div className="bg-white p-5 rounded-[1.5rem] border border-gray-100/50 shadow-none hover:shadow-sm transition-shadow space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <MessageSquare className="w-4 h-4 text-[#0B7A7B]" />
@@ -511,7 +511,7 @@ export default function VerhuurderDashboardPage() {
         </div>
 
         {/* Tips */}
-        <div className="bg-white p-5 rounded-[1.5rem] border border-gray-100 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden">
+        <div className="bg-white p-5 rounded-[1.5rem] border border-gray-100/50 shadow-none hover:shadow-sm transition-shadow relative overflow-hidden">
           <div className="absolute top-0 right-0 p-4 pointer-events-none">
             <div className="w-16 h-16 bg-[#E9C16F]/20 rounded-full blur-[30px]" />
           </div>
