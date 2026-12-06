@@ -13,6 +13,7 @@ import {
   Clock,
   Loader2,
   Wallet,
+  MessageSquare,
 } from 'lucide-react';
 import {
   type Reservering,
@@ -378,18 +379,24 @@ export function ReserveringModal({
                   </div>
                 )}
               </div>
-              <div className="rounded-2xl border border-gray-200 bg-[#F7FAFA] p-3 space-y-1.5">
+              <div className="rounded-2xl border border-gray-200 bg-gradient-to-br from-[#F7FAFA] to-white p-3.5 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <label className="block text-[10px] font-bold text-gray-500 uppercase">Bericht aan de verhuurder</label>
-                  <span className="text-[10px] font-semibold text-gray-400">optioneel</span>
+                  <span className="flex items-center gap-2 min-w-0">
+                    <span className="w-7 h-7 rounded-xl bg-[#0B7A7B]/10 text-[#0B7A7B] flex items-center justify-center shrink-0">
+                      <MessageSquare className="w-3.5 h-3.5" />
+                    </span>
+                    <label className="text-[10px] font-bold text-gray-500 uppercase truncate">Bericht aan de verhuurder</label>
+                  </span>
+                  <span className="text-[10px] font-semibold text-gray-400 shrink-0">optioneel</span>
                 </div>
                 <textarea
                   value={bericht}
                   onChange={(e) => setBericht(e.target.value)}
                   rows={4}
                   placeholder="De samenvatting van je reis wordt automatisch meegestuurd — pas gerust aan of voeg iets toe…"
-                  className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-xs text-[#0B2735] outline-none focus:border-[#0B7A7B] transition"
+                  className="w-full resize-none rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-xs text-[#0B2735] outline-none focus:border-[#0B7A7B] focus:ring-2 focus:ring-[#0B7A7B]/20 transition"
                 />
+                <p className="text-[10px] text-gray-400">Je reisplan (route, datums en duur) wordt automatisch toegevoegd.</p>
               </div>
               {fout && (
                 <p className="text-[11px] font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">{fout}</p>
