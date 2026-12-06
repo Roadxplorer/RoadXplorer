@@ -5,6 +5,7 @@ import {
   X,
   Car,
   CalendarRange,
+  MapPin,
   Search,
   Trash2,
   Send,
@@ -93,8 +94,6 @@ export function ReserveringModal({
   verhuurderNaam,
   bestemming,
   vertrekLocatie,
-  ophaalDatum,
-  retourDatum,
   reisDagen,
   huursom,
   borg,
@@ -103,7 +102,6 @@ export function ReserveringModal({
   bestaande,
   standaardBericht,
   standaardNaam,
-  standaardAdres,
   routeStops = [],
   onCreated,
 }: {
@@ -126,7 +124,6 @@ export function ReserveringModal({
   bestaande: Reservering | null;
   standaardBericht?: string;
   standaardNaam?: string;
-  standaardAdres?: string;
   routeStops?: string[];
   onCreated: () => void;
 }) {
@@ -135,8 +132,12 @@ export function ReserveringModal({
   const [actie, setActie] = useState<string | null>(null);
   const [thread, setThread] = useState<ReserveringBericht[]>([]);
   const [nieuwBericht, setNieuwBericht] = useState('');
-  const [reizigerNaam, setReizigerNaam] = useState('');
-  const [reizigerAdres, setReizigerAdres] = useState('');
+  const [voornaam, setVoornaam] = useState('');
+  const [achternaam, setAchternaam] = useState('');
+  const [adres, setAdres] = useState('');
+  const [postcode, setPostcode] = useState('');
+  const [plaats, setPlaats] = useState('');
+  const [land, setLand] = useState('');
   const [fout, setFout] = useState<string | null>(null);
 
   useEffect(() => {
@@ -150,12 +151,11 @@ export function ReserveringModal({
   useEffect(() => {
     if (open && !bestaande) {
       setBericht(standaardBericht || '');
-      setReizigerNaam(standaardNaam || '');
-      setReizigerAdres(standaardAdres || '');
+      setVoornaam(standaardNaam || '');
       setFout(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, bestaande?.id, standaardBericht, standaardNaam, standaardAdres]);
+  }, [open, bestaande?.id, standaardBericht, standaardNaam]);
 
   if (!open) return null;
 
@@ -165,30 +165,28 @@ export function ReserveringModal({
 
   const vraag = async () => {
     if (busy) return;
-    if (!reizigerNaam.trim() || !reizigerAdres.trim()) {
-      setFout('Vul je naam en adres in.');
+    if (!voornaam.trim() || !achternaam.trim() || !adres.trim() || !postcode.trim() || !plaats.trim() || !land.trim()) {
+      setFout('Vul alle gegevens in.');
       return;
     }
     setBusy(true);
     setFout(null);
     const { error } = await maakReservering({
       reizigerId,
-      reizigerNaam: reizigerNaam.trim(),
-      reizigerAdres: reizigerAdres.trim(),
+      reizigerNaam: `${voornaam.trim()} ${achternaam.trim()}`,
+      reizigerAdres: `${adres.trim()}, ${postcode.trim()} ${plaats.trim()}, ${land.trim()}`,
       voertuigId,
       reisId,
       voertuigTitel,
       verhuurderNaam,
       bestemming,
       vertrekLocatie,
-      ophaalDatum,
-      retourDatum,
       reisDagen,
       huursom,
       borg,
       boekingskosten,
       bericht,
-      samenvatting: { bestemming, vertrekLocatie, ophaalDatum, retourDatum, reisDagen, voertuigTitel, route: routeStops },
+      samenvatting: { bestemming, vertrekLocatie, reisDagen, voertuigTitel, route: routeStops },
       betalingSchema,
     });
     setBusy(false);
@@ -242,33 +240,21 @@ export function ReserveringModal({
 
         <div className="p-5 space-y-4">
           {/* Reisplan dat naar de verhuurder gaat */}
-          <div className="rounded-2xl border border-white/10 bg-[#092B38] p-4 text-white space-y-2">
+          <div className="rounded-2xl border border-white/10 bg-[#092B38] p-4 text-white space-y-1.5">
             <p className="text-[10px] font-black uppercase tracking-[0.14em] text-[#E9C16F]">Reisplan</p>
-            {routeStops.length > 1 ? (
-              <div className="flex flex-wrap items-center gap-1">
-                {routeStops.map((stop, i) => (
-                  <React.Fragment key={`${stop}-${i}`}>
-                    {i > 0 && <span className="text-white/30">→</span>}
-                    <span className="rounded-full bg-white/10 border border-white/15 px-2 py-0.5 text-[10px] font-semibold text-white">{stop}</span>
-                  </React.Fragment>
-                ))}
-              </div>
-            ) : (
-              <div className="text-white/80 text-xs">{vertrekLocatie} → {bestemming}</div>
-            )}
-            <div className="flex items-center gap-2 text-white/70 text-xs pt-1">
-              <CalendarRange className="w-3.5 h-3.5 text-[#55D8CE]" />{ophaalDatum} t/m {retourDatum} · {reisDagen} dagen verhuur
-            </div>
-            <div className="flex items-center justify-between border-t border-white/10 pt-2">
-              <span className="flex items-center gap-1.5 text-white/60 text-xs"><Wallet className="w-3.5 h-3.5 text-[#E9C16F]" />Huursom {euro(huursom)}{borg > 0 ? ` · borg ${euro(borg)}` : ''} · kosten {euro(boekingskosten)}</span>
-              <span className="font-black text-white">{euro(huursom + borg + boekingskosten)}</span>
-            </div>
+            <div className="flex items-center gap-2 text-white/80 text-xs"><MapPin className="w-3.5 h-3.5 text-[#55D8CE]" />Vertrek: {vertrekLocatie}</div>
+            <div className="flex items-center gap-2 text-white/80 text-xs"><MapPin className="w-3.5 h-3.5 text-[#55D8CE]" />Bestemming: {bestemming}</div>
+            <div className="flex items-center gap-2 text-white/80 text-xs"><CalendarRange className="w-3.5 h-3.5 text-[#55D8CE]" />Duur: {reisDagen} dagen</div>
           </div>
 
           {/* Betalingsschema */}
           <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 space-y-2">
             <p className="text-[10px] font-black uppercase tracking-wider text-amber-700">Betaling na acceptatie · 72 uur</p>
             <p className="text-[10px] font-semibold text-amber-700/80">{betalingSchema.momentVanBoeken}</p>
+            <div className="flex items-center justify-between border-t border-amber-200/60 pt-2">
+              <span className="text-[11px] font-bold text-amber-800">Totaal</span>
+              <span className="font-black text-[#0B2735]">{euro(huursom + borg + boekingskosten)}</span>
+            </div>
             {betalingSchema.regels.map((r, i) => (
               <div key={i} className="flex items-start justify-between gap-3 text-xs">
                 <span className="text-gray-600">{r.moment}<span className="block text-[10px] text-gray-400">{r.detail}</span></span>
@@ -281,20 +267,56 @@ export function ReserveringModal({
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Naam</label>
+                  <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Voornaam</label>
                   <input
-                    value={reizigerNaam}
-                    onChange={(e) => setReizigerNaam(e.target.value)}
-                    placeholder="Voor- en achternaam"
+                    value={voornaam}
+                    onChange={(e) => setVoornaam(e.target.value)}
+                    placeholder="Voornaam"
                     className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-xs text-[#0B2735] outline-none focus:border-[#0B7A7B] focus:bg-white transition"
                   />
                 </div>
                 <div>
+                  <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Achternaam</label>
+                  <input
+                    value={achternaam}
+                    onChange={(e) => setAchternaam(e.target.value)}
+                    placeholder="Achternaam"
+                    className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-xs text-[#0B2735] outline-none focus:border-[#0B7A7B] focus:bg-white transition"
+                  />
+                </div>
+                <div className="sm:col-span-2">
                   <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Adres</label>
                   <input
-                    value={reizigerAdres}
-                    onChange={(e) => setReizigerAdres(e.target.value)}
-                    placeholder="Straat, huisnummer, postcode, plaats"
+                    value={adres}
+                    onChange={(e) => setAdres(e.target.value)}
+                    placeholder="Straat en huisnummer"
+                    className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-xs text-[#0B2735] outline-none focus:border-[#0B7A7B] focus:bg-white transition"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Postcode</label>
+                  <input
+                    value={postcode}
+                    onChange={(e) => setPostcode(e.target.value)}
+                    placeholder="Postcode"
+                    className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-xs text-[#0B2735] outline-none focus:border-[#0B7A7B] focus:bg-white transition"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Plaats</label>
+                  <input
+                    value={plaats}
+                    onChange={(e) => setPlaats(e.target.value)}
+                    placeholder="Plaats"
+                    className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-xs text-[#0B2735] outline-none focus:border-[#0B7A7B] focus:bg-white transition"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Land</label>
+                  <input
+                    value={land}
+                    onChange={(e) => setLand(e.target.value)}
+                    placeholder="Land"
                     className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-xs text-[#0B2735] outline-none focus:border-[#0B7A7B] focus:bg-white transition"
                   />
                 </div>
