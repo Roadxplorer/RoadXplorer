@@ -24,6 +24,7 @@ import {
   Store,
   Tent,
   User,
+  UserRound,
   type LucideIcon,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -188,16 +189,18 @@ export default function AccountSidebar({ role }: AccountSidebarProps) {
             {(['reiziger', 'verhuurder'] as const).map((targetRole) => {
               const isActive = role === targetRole;
               const label = targetRole === 'reiziger' ? 'Reiziger' : 'Verhuurder';
-              const icoon = targetRole === 'reiziger' ? <User className="h-4 w-4" /> : <Store className="h-4 w-4" />;
-              const className = `flex-1 rounded-xl py-1.5 text-center font-bold transition flex items-center justify-center ${
+              const icoon = targetRole === 'reiziger' ? <UserRound className="h-4 w-4" /> : <Store className="h-4 w-4" />;
+              const className = `flex-1 rounded-2xl py-2 text-center font-bold transition flex items-center justify-center gap-1.5 ${
                 isActive
-                  ? 'bg-teal text-white shadow-sm'
-                  : 'text-gray-300 hover:bg-white/10 hover:text-white'
+                  ? targetRole === 'reiziger'
+                    ? 'bg-gradient-to-br from-[#55D8CE] to-[#0B7A7B] text-white shadow-lg shadow-[#0B7A7B]/30'
+                    : 'bg-gradient-to-br from-[#E9C16F] to-[#D6A637] text-[#0B2735] shadow-lg shadow-[#D6A637]/30'
+                  : 'bg-white/5 text-gray-400 hover:bg-white/10 hover:text-white'
               }`;
 
               return isActive ? (
                 <span key={targetRole} aria-current="page" className={className} title={label}>
-                  {collapsed ? icoon : label}
+                  {collapsed ? icoon : <>{icoon}<span>{label}</span></>}
                 </span>
               ) : (
                 <Link
@@ -206,7 +209,7 @@ export default function AccountSidebar({ role }: AccountSidebarProps) {
                   className={className}
                   title={label}
                 >
-                  {collapsed ? icoon : label}
+                  {collapsed ? icoon : <>{icoon}<span>{label}</span></>}
                 </Link>
               );
             })}
