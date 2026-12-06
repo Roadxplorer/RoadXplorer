@@ -68,6 +68,12 @@ export default function MijnAccountPage() {
   const [stripeOnboarded, setStripeOnboarded] = useState(false);
 
   const [voertuigenLijst, setVoertuigenLijst] = useState<Voertuig[]>([]);
+
+  // Actuele cijfers op basis van de kalender (geboekte reserveringen).
+  const geboekteReserveringen = reserveringen.filter((r) => r.status === 'geboekt');
+  const totaalVerhuurdagen = geboekteReserveringen.reduce((s, r) => s + (r.reis_dagen || 0), 0);
+  const bezettingsgraad = voertuigenLijst.length > 0 ? Math.round((totaalVerhuurdagen / (voertuigenLijst.length * 365)) * 100) : 0;
+  const totaleOmzet = geboekteReserveringen.reduce((s, r) => s + (r.huursom || 0), 0);
   const [showAddVoertuigModal, setShowAddVoertuigModal] = useState(false);
   const [selectedVoertuigForBeheer, setSelectedVoertuigForBeheer] = useState<Voertuig | null>(null);
   const [beheerInitialTab, setBeheerInitialTab] = useState<'algemeen' | 'fotos' | 'kalender' | 'voorzieningen'>('algemeen');
@@ -215,8 +221,8 @@ export default function MijnAccountPage() {
               <div className="bg-white p-5 rounded-3xl border border-gray-200 shadow-sm flex items-center justify-between">
                 <div>
                   <span className="text-[10px] uppercase font-bold text-gray-400 block tracking-wider">Totaal verhuurdagen</span>
-                  <h3 className="text-2xl font-black text-navy mt-0.5">48</h3>
-                  <span className="text-[11px] text-emerald-600 font-semibold">+18% t.o.v. vorige maand</span>
+                  <h3 className="text-2xl font-black text-navy mt-0.5">{totaalVerhuurdagen}</h3>
+                  <span className="text-[11px] text-emerald-600 font-semibold">dit jaar</span>
                 </div>
                 <div className="w-12 h-12 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-600"><CalendarIcon className="w-6 h-6" /></div>
               </div>
@@ -224,8 +230,8 @@ export default function MijnAccountPage() {
               <div className="bg-white p-5 rounded-3xl border border-gray-200 shadow-sm flex items-center justify-between">
                 <div>
                   <span className="text-[10px] uppercase font-bold text-gray-400 block tracking-wider">Bezettingsgraad</span>
-                  <h3 className="text-2xl font-black text-navy mt-0.5">92%</h3>
-                  <span className="text-[11px] text-emerald-600 font-semibold">+7% t.o.v. vorige maand</span>
+                  <h3 className="text-2xl font-black text-navy mt-0.5">{bezettingsgraad}%</h3>
+                  <span className="text-[11px] text-emerald-600 font-semibold">op basis van kalender</span>
                 </div>
                 <div className="w-12 h-12 rounded-2xl bg-emerald-50 flex items-center justify-center text-emerald-600"><BarChart2 className="w-6 h-6" /></div>
               </div>
@@ -233,8 +239,8 @@ export default function MijnAccountPage() {
               <div className="bg-white p-5 rounded-3xl border border-gray-200 shadow-sm flex items-center justify-between">
                 <div>
                   <span className="text-[10px] uppercase font-bold text-gray-400 block tracking-wider">Totale omzet (dit jaar)</span>
-                  <h3 className="text-2xl font-black text-navy mt-0.5">€ 8.920</h3>
-                  <span className="text-[11px] text-emerald-600 font-semibold">+22% t.o.v. vorig jaar</span>
+                  <h3 className="text-2xl font-black text-navy mt-0.5">€ {totaleOmzet.toLocaleString('nl-NL')}</h3>
+                  <span className="text-[11px] text-emerald-600 font-semibold">dit jaar</span>
                 </div>
                 <div className="w-12 h-12 rounded-2xl bg-amber-50 flex items-center justify-center text-amber-600"><DollarSign className="w-6 h-6" /></div>
               </div>
