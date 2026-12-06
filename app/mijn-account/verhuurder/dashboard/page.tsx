@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-import { haalReserveringenVoorVerhuurder, type Reservering } from '@/lib/reserveringen';
+import { haalReserveringenVoorVerhuurder, type Reservering, type ReserveringBericht } from '@/lib/reserveringen';
 import { fallbackImage } from '@/app/reisplanner/components/destination-images';
 import {
   Calendar,
@@ -16,6 +16,9 @@ import {
   MessageSquare,
   ChevronLeft,
   ChevronRight,
+  Clock,
+  Truck,
+  Sparkles,
 } from 'lucide-react';
 
 type Voertuig = {
@@ -26,6 +29,7 @@ type Voertuig = {
   rating?: string | null;
   personen?: number | null;
   transmissie?: string | null;
+  verhuurder_id?: string | null;
 };
 
 function euro(n: number | null | undefined): string {
@@ -40,65 +44,54 @@ function getBegroeting(): string {
   return 'Goedenacht';
 }
 
-const REVIEWS = [
-  {
-    naam: 'Sanne en Mark',
-    datum: '28 juli 2026',
-    sterren: 5,
-    tekst: "Wat een geweldig camper! Alles was perfect geregeld en Jan is super vriendelijk. We hebben een fantastische reis gehad door Noordwegen. Zeker een aanrader!",
-  },
-  {
-    naam: 'Familie de Boer',
-    datum: '12 juli 2026',
-    sterren: 5,
-    tekst: "Fine camper, compleet uitgerust. Duidelijke uitleg en flexibel in de communicatie. We waren hier zeker nog eens!",
-  },
-];
-
-const TIPS = [
-  {
-    titel: 'Houd je kalender actueel',
-    tekst: 'Een up-to-date beschikbaarheid verhoogt je boekingen met gemiddeld 30%.',
-    link: '/mijn-account/verhuurder/beschikbaarheid',
-    linkLabel: 'Naar beschikbaarheid',
-  },
-  {
-    titel: 'Reageer snel op aanvragen',
-    tekst: 'Verhuurders die binnen 24 uur reageren, krijgen gemiddeld twee keer zoveel boekingen.',
-    link: '/mijn-account/verhuurder/boekingen',
-    linkLabel: 'Bekijk boekingen',
-  },
-  {
-    titel: 'Maak aantrekkelijke foto\'s',
-    tekst: 'Goede foto\'s van je voertuig zorgen voor meer kliks en hogere bezettingsgraad.',
-    link: '/mijn-account/verhuurder/mijn-voertuigen',
-    linkLabel: 'Beheer voertuigen',
-  },
-];
-
 export default function VerhuurderDashboardPage() {
   const [naam, setNaam] = useState('Verhuurder');
   const [begroeting, setBegroeting] = useState('Goedemorgen');
   const [voertuigen, setVoertuigen] = useState<Voertuig[]>([]);
   const [reserveringen, setReserveringen] = useState<Reservering[]>([]);
+  const [berichten, setBerichten] = useState<ReserveringBericht[]>([]);
   const [vandaag, setVandaag] = useState<Date | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let active = true;
     (async () => {
       const { data: { session } } = await supabase.auth.getSession();
+      if (!active) return;
       const user = session?.user;
+      const userId = user?.id ?? '';
       setVandaag(new Date());
       setBegroeting(getBegroeting());
       setNaam((user?.user_metadata?.naam || user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Verhuurder') as string);
+
       const [{ data: v }, res] = await Promise.all([
-        supabase.from('voertuigen').select('id, title, status, rating, personen, foto_urls, transmissie'),
-        haalReserveringenVoorVerhuurder(user?.id ?? '', (user?.user_metadata?.naam || user?.email || '') as string),
+        supabase
+          .from('voertuigen')
+          .select('id, title, status, rating, personen, foto_urls, transmissie, verhuurder_id')
+          .eq('verhuurder_id', userId),
+        haalReserveringenVoorVerhuurder(userId, (user?.user_metadata?.naam || user?.email || '') as string),
       ]);
-      setVoertuigen((v || []) as Voertuig[]);
-      setReserveringen(res);
-      setLoading(false);
+
+      if (active) {
+        setVoertuigen((v || []) as Voertuig[]);
+        setReserveringen(res);
+        const bookingIds = res.map((r) => r.id).filter(Boolean);
+        if (bookingIds.length > 0) {
+          const { data: msg } = await supabase
+            .from('reservering_berichten')
+            .select('*')
+            .in('reservering_id', bookingIds)
+            .order('created_at', { ascending: false });
+          setBerichten((msg || []) as ReserveringBericht[]);
+        } else {
+          setBerichten([]);
+        }
+        setLoading(false);
+      }
     })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const geboekt = reserveringen.filter((r) => r.status === 'geboekt');
@@ -124,7 +117,8 @@ export default function VerhuurderDashboardPage() {
   }, 0);
 
   const omzetPerMaand = reserveringen.reduce((acc, r) => {
-    if ((r.status === 'geboekt' || r.status === 'geaccepteerd') && r.ophaal_datum) {
+    const isBoeking = r.status === 'aanvraag' || r.status === 'geaccepteerd' || r.status === 'geboekt';
+    if (isBoeking && r.ophaal_datum) {
       const d = new Date(r.ophaal_datum);
       if (!Number.isNaN(d.getTime())) {
         const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -144,7 +138,7 @@ export default function VerhuurderDashboardPage() {
       })
     : [];
   const maxOmzet = Math.max(1, ...maanden12.map((m) => omzetPerMaand[m.key] || 0));
-  const totaleOmzet2024 = Object.values(omzetPerMaand).reduce((a, b) => a + b, 0);
+  const totaleOmzet = Object.values(omzetPerMaand).reduce((a, b) => a + b, 0);
   const bezettingsgraad = totaalVerhuurdagen > 0 ? Math.min(99, Math.round((totaalVerhuurdagen / 365) * 100)) : 0;
 
   const dagVerschil = (datum: string | null): string => {
@@ -164,41 +158,103 @@ export default function VerhuurderDashboardPage() {
     return `Over ${Math.ceil(diff / 30)} maanden`;
   };
 
+  const ongelezenBerichten = berichten.filter((b) => {
+    const d = new Date(b.created_at);
+    const diff = Math.round((Date.now() - d.getTime()) / (1000 * 60 * 60 * 24));
+    return diff <= 2;
+  }).length;
+
+  const recentBerichten = berichten.slice(0, 4);
+
+  const statItems = [
+    {
+      icon: Calendar,
+      label: 'Aankomende boekingen',
+      value: String(aankomendeBoekingen.length),
+      detail: 'Geaccepteerd / geboekt',
+      accent: 'text-[#55D8CE]',
+      bg: 'bg-[#55D8CE]/10',
+    },
+    {
+      icon: Truck,
+      label: 'Totaal verhuurdagen',
+      value: String(totaalVerhuurdagen),
+      detail: 'Geboekte reizen',
+      accent: 'text-[#55D8CE]',
+      bg: 'bg-[#55D8CE]/10',
+    },
+    {
+      icon: Wallet,
+      label: 'Verwachte omzet',
+      value: euro(verwachteOmzet),
+      detail: 'Openstaande + geboekt',
+      accent: 'text-[#E9C16F]',
+      bg: 'bg-[#E9C16F]/10',
+    },
+    {
+      icon: Star,
+      label: 'Gemiddelde beoordeling',
+      value: gemiddeldeBeoordeling ? gemiddeldeBeoordeling.toFixed(1) : '–',
+      detail: 'Jouw vloot',
+      accent: 'text-[#E9C16F]',
+      bg: 'bg-[#E9C16F]/10',
+    },
+    {
+      icon: Users,
+      label: 'Totaal reizigers',
+      value: String(totaalReizigers),
+      detail: 'In geboekte reizen',
+      accent: 'text-[#55D8CE]',
+      bg: 'bg-[#55D8CE]/10',
+    },
+  ];
+
   return (
     <div className="space-y-6">
       {/* Hero */}
-      <div className="relative overflow-hidden rounded-3xl bg-navy p-0 shadow-xl aspect-[16/6] md:aspect-[3/1]">
-        <div className="absolute inset-0 bg-gradient-to-r from-[#061923]/80 via-[#0F3A4A]/60 to-[#061923]/90" />
+      <div className="relative overflow-hidden rounded-[2rem] bg-navy p-0 shadow-2xl aspect-[16/6] md:aspect-[3/1] border border-[#E9C16F]/20 ring-1 ring-[#E9C16F]/10">
+        <div className="absolute inset-0 bg-gradient-to-r from-[#061923]/85 via-[#0F3A4A]/70 to-[#061923]/90" />
         <img
           src="/homepage background.webp"
           alt=""
-          className="absolute inset-0 w-full h-full object-cover opacity-60"
+          className="absolute inset-0 w-full h-full object-cover opacity-55"
           aria-hidden="true"
         />
+        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-black/20" />
+        <div className="absolute -top-10 right-10 w-40 h-40 bg-[#E9C16F]/25 rounded-full blur-[50px] pointer-events-none" />
         <div className="relative z-10 p-6 sm:p-8 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="flex-1">
-            <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#E9C16F]">{begroeting}</p>
-            <h1 className="text-3xl sm:text-4xl font-black leading-tight text-white">{begroeting}, {naam.split(' ')[0]}!</h1>
-            <p className="text-[13px] text-white/80 mt-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#E9C16F] to-[#D6A637] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#0B2735] shadow-sm">
+                <Sparkles className="w-3 h-3" /> Premium
+              </span>
+              <p className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-[0.18em] text-[#E9C16F]">
+                {begroeting}
+              </p>
+            </div>
+            <h1 className="text-3xl sm:text-4xl font-black leading-tight text-white mt-1">
+              {begroeting}, {naam.split(' ')[0]}!
+            </h1>
+            <p className="text-[13px] text-white/80 mt-2">
               Fijn dat je er weer bent. Samen maken we de mooiste reizen mogelijk.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
             <Link
               href="/mijn-account/verhuurder/mijn-voertuigen"
-              className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-[12px] font-bold text-white hover:bg-white/20 transition"
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#E9C16F] to-[#D6A637] px-3.5 py-2.5 text-[12px] font-black text-[#0B2735] shadow-md hover:brightness-105 transition-all"
             >
               <Plus className="w-4 h-4" /> Voertuig toevoegen
             </Link>
             <Link
               href="/mijn-account/verhuurder/beschikbaarheid"
-              className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-[12px] font-bold text-white hover:bg-white/20 transition"
+              className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 text-[12px] font-black text-white hover:bg-white/20 transition-all backdrop-blur-sm"
             >
               <Calendar className="w-4 h-4" /> Kalender bijwerken
             </Link>
             <Link
               href="/mijn-account/verhuurder/berichten"
-              className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-[12px] font-bold text-white hover:bg-white/20 transition"
+              className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 text-[12px] font-black text-white hover:bg-white/20 transition-all backdrop-blur-sm"
             >
               <MessageSquare className="w-4 h-4" /> Naar berichten
             </Link>
@@ -208,51 +264,23 @@ export default function VerhuurderDashboardPage() {
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        {[
-          {
-            icon: Calendar,
-            label: 'Aankomende boekingen',
-            value: String(aankomendeBoekingen.length),
-            detail: '+3 t.o.v. vorige maand',
-            accent: 'text-[#55D8CE]',
-          },
-          {
-            icon: Users,
-            label: 'Totaal verhuurdagen',
-            value: String(totaalVerhuurdagen),
-            detail: '+12% t.o.v. vorig jaar',
-            accent: 'text-[#55D8CE]',
-          },
-          {
-            icon: Wallet,
-            label: 'Verwachte omzet',
-            value: euro(verwachteOmzet),
-            detail: '+18% t.o.v. vorig jaar',
-            accent: 'text-[#E9C16F]',
-          },
-          {
-            icon: Star,
-            label: 'Gemiddelde beoordeling',
-            value: gemiddeldeBeoordeling ? gemiddeldeBeoordeling.toFixed(1) : '–',
-            detail: 'Op basis van 62 reviews',
-            accent: 'text-[#E9C16F]',
-          },
-          {
-            icon: Star,
-            label: 'Totaal reizigers',
-            value: String(totaalReizigers),
-            detail: 'Sinds je start in 2023',
-            accent: 'text-[#55D8CE]',
-          },
-        ].map((s) => (
-          <div key={s.label} className="bg-white p-4 rounded-3xl border border-gray-200 shadow-sm flex items-center justify-between">
-            <div className="min-w-0">
-              <p className="text-[10px] uppercase font-bold text-gray-400 tracking-wider truncate">{s.label}</p>
-              <h3 className="text-xl font-black text-[#0B2735] mt-0.5 truncate">{s.value}</h3>
-              <span className="text-[10px] text-gray-400 font-semibold">{s.detail}</span>
-            </div>
-            <div className="w-10 h-10 rounded-2xl bg-gray-50 flex items-center justify-center shrink-0">
+        {statItems.map((s) => (
+          <div
+            key={s.label}
+            className="relative overflow-hidden bg-white p-4 rounded-[1.5rem] border border-gray-100 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all group"
+          >
+            <div className="absolute top-0 right-0 p-2 opacity-0 group-hover:opacity-100 transition-opacity">
               <s.icon className={`w-5 h-5 ${s.accent}`} />
+            </div>
+            <div className="relative z-10 flex items-center justify-between">
+              <div className="min-w-0">
+                <p className="text-[10px] uppercase font-black tracking-wider text-gray-400 truncate">{s.label}</p>
+                <h3 className="text-2xl font-black text-[#0B2735] mt-0.5 truncate leading-tight">{s.value}</h3>
+                <span className="text-[10px] font-bold text-gray-400">{s.detail}</span>
+              </div>
+              <div className={`w-10 h-10 rounded-2xl ${s.bg} flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform`}>
+                <s.icon className={`w-5 h-5 ${s.accent}`} />
+              </div>
             </div>
           </div>
         ))}
@@ -261,16 +289,19 @@ export default function VerhuurderDashboardPage() {
       {/* 3 kaarten: voertuigen / omzet / aankomende boekingen */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Mijn voertuigen */}
-        <div className="bg-white p-5 rounded-3xl border border-gray-200 shadow-sm space-y-3">
+        <div className="bg-white p-5 rounded-[1.5rem] border border-gray-100 shadow-sm hover:shadow-md transition-shadow space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="font-extrabold text-navy text-base">Mijn voertuigen</h3>
-            <Link href="/mijn-account/verhuurder/mijn-voertuigen" className="inline-flex items-center gap-1.5 rounded-xl bg-[#E9C16F] px-2.5 py-1.5 text-[10px] font-black text-[#0B2735]">
+            <div className="flex items-center gap-2">
+              <Truck className="w-4 h-4 text-[#0B7A7B]" />
+              <h3 className="font-extrabold text-navy text-base">Mijn voertuigen</h3>
+            </div>
+            <Link href="/mijn-account/verhuurder/mijn-voertuigen" className="inline-flex items-center gap-1.5 rounded-xl bg-[#E9C16F] px-3 py-1.5 text-[10px] font-black text-[#0B2735] hover:bg-[#D6A637] transition">
               <Plus className="w-3 h-3" /> Voertuig toevoegen
             </Link>
           </div>
-          <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+          <div className="space-y-2 max-h-[320px] overflow-y-auto pr-1">
             {voertuigen.slice(0, 8).map((v) => (
-              <div key={v.id} className="flex items-center gap-3 p-2.5 rounded-2xl border border-gray-200 bg-gray-50/60">
+              <div key={v.id} className="flex items-center gap-3 p-2.5 rounded-2xl border border-gray-100 bg-gray-50/50 hover:bg-gray-100 transition">
                 <img
                   src={v.foto_urls?.[0] || fallbackImage(v.title, 120, 120)}
                   alt={v.title}
@@ -286,7 +317,7 @@ export default function VerhuurderDashboardPage() {
                       <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
                       <span className="text-[10px] font-bold text-gray-600">{String(v.rating || '–')}</span>
                     </div>
-                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">Actief</span>
+                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">Actief</span>
                   </div>
                 </div>
                 <Link href={`/mijn-account/verhuurder/mijn-voertuigen/${v.id}`} className="text-[10px] font-bold text-[#0B7A7B] hover:underline whitespace-nowrap shrink-0">
@@ -294,75 +325,90 @@ export default function VerhuurderDashboardPage() {
                 </Link>
               </div>
             ))}
-            {voertuigen.length === 0 && <p className="text-xs text-gray-400">Geen voertuigen.</p>}
+            {voertuigen.length === 0 && (
+              <p className="text-xs text-gray-400 text-center py-4">Je hebt nog geen voertuigen toegevoegd.</p>
+            )}
           </div>
         </div>
 
         {/* Omzet overzicht */}
-        <div className="bg-white p-5 rounded-3xl border border-gray-200 shadow-sm space-y-3">
+        <div className="bg-white p-5 rounded-[1.5rem] border border-gray-100 shadow-sm hover:shadow-md transition-shadow space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="font-extrabold text-navy text-base">Omzet overzicht</h3>
-            <select className="text-[10px] text-gray-500 bg-transparent border-none focus:ring-0 cursor-pointer">
+            <div className="flex items-center gap-2">
+              <Wallet className="w-4 h-4 text-[#E9C16F]" />
+              <h3 className="font-extrabold text-navy text-base">Omzet overzicht</h3>
+            </div>
+            <select className="text-[10px] text-gray-500 bg-transparent border-none focus:ring-0 cursor-pointer font-medium">
               <option>Laatste 12 maanden</option>
             </select>
           </div>
           <div className="relative flex items-end justify-between gap-1 h-48">
-            <div className="absolute left-0 top-0 bottom-0 w-px bg-gray-200" />
+            <div className="absolute left-0 top-0 bottom-0 w-[1px] bg-gray-100" />
             {maanden12.map((m, i) => {
               const omzet = omzetPerMaand[m.key] || 0;
               const h = Math.round((omzet / maxOmzet) * 100);
-              const isAug = m.label === 'Aug';
+              const isMax = omzet === Math.max(...maanden12.map((mm) => omzetPerMaand[mm.key] || 0));
               return (
                 <div key={m.key} className="flex-1 h-full flex flex-col justify-end items-center gap-1.5 group">
                   <div
-                    className={`w-full rounded-t-lg transition-all duration-300 bg-gradient-to-t from-[#0B7A7B] to-[#55D8CE] ${isAug ? 'shadow-[0_0_15px_rgba(11,122,123,0.4)]' : ''}`}
+                    className={`w-full rounded-t-lg transition-all duration-500 bg-gradient-to-t from-[#0B7A7B] to-[#55D8CE] ${isMax ? 'shadow-[0_0_20px_rgba(11,122,123,0.5)]' : ''}`}
                     style={{ height: `${Math.max(3, h)}%` }}
                     title={`${m.label} ${euro(omzet)}`}
                   />
-                  <span className={`text-[9px] font-bold uppercase ${isAug ? 'text-[#0B2735]' : 'text-gray-400'}`}>{m.label}</span>
+                  <span className={`text-[9px] font-bold uppercase ${isMax ? 'text-[#0B2735]' : 'text-gray-400'}`}>{m.label}</span>
                 </div>
               );
             })}
             {maanden12.length === 0 && <p className="text-xs text-gray-400">Laden…</p>}
           </div>
           <div className="grid grid-cols-3 gap-3 pt-2">
-            <div className="p-2.5 rounded-xl bg-gray-50 border border-gray-100">
-              <p className="text-[10px] text-gray-400 font-semibold uppercase">Totaal omzet (2024)</p>
-              <p className="text-sm font-black text-[#0B2735]">{euro(totaleOmzet2024)}</p>
+            <div className="p-3 rounded-xl bg-gradient-to-br from-gray-50 to-gray-100 border border-gray-100">
+              <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wide">Totaal omzet</p>
+              <p className="text-sm font-black text-[#0B2735]">{euro(totaleOmzet)}</p>
             </div>
-            <div className="p-2.5 rounded-xl bg-gray-50 border border-gray-100">
-              <p className="text-[10px] text-gray-400 font-semibold uppercase">Totaal verhuurdagen</p>
+            <div className="p-3 rounded-xl bg-gradient-to-br from-gray-50 to-gray-100 border border-gray-100">
+              <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wide">Verhuurdagen</p>
               <p className="text-sm font-black text-[#0B2735]">{totaalVerhuurdagen}</p>
             </div>
-            <div className="p-2.5 rounded-xl bg-gray-50 border border-gray-100">
-              <p className="text-[10px] text-gray-400 font-semibold uppercase">Bezettingsgraad</p>
+            <div className="p-3 rounded-xl bg-gradient-to-br from-gray-50 to-gray-100 border border-gray-100">
+              <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wide">Bezettingsgraad</p>
               <p className="text-sm font-black text-[#0B2735]">{bezettingsgraad}%</p>
             </div>
           </div>
         </div>
 
         {/* Aankomende boekingen */}
-        <div className="bg-white p-5 rounded-3xl border border-gray-200 shadow-sm space-y-3">
+        <div className="bg-white p-5 rounded-[1.5rem] border border-gray-100 shadow-sm hover:shadow-md transition-shadow space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="font-extrabold text-navy text-base">Aankomende boekingen</h3>
+            <div className="flex items-center gap-2">
+              <CalendarRange className="w-4 h-4 text-[#0B7A7B]" />
+              <h3 className="font-extrabold text-navy text-base">Aankomende boekingen</h3>
+            </div>
             <Link href="/mijn-account/verhuurder/boekingen" className="text-[11px] font-bold text-[#0B7A7B] hover:underline flex items-center gap-1">
               Bekijk alle <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
-          <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+          <div className="space-y-2 max-h-[320px] overflow-y-auto pr-1">
             {aankomendeBoekingen.slice(0, 8).map((r) => (
-              <div key={r.id} className="p-2.5 rounded-2xl border border-gray-200 bg-gray-50/60">
-                <p className="text-[10px] text-gray-500 truncate flex items-center gap-1">
-                  <CalendarRange className="w-3 h-3 text-[#0B7A7B]" /> {r.ophaal_datum || '?'} – {r.retour_datum || '?'}
-                </p>
-                <p className="text-sm font-black text-[#0B2735] truncate">{r.verhuurder_naam || r.reiziger_id?.slice(0, 6) || 'Reiziger'}</p>
-                <p className="text-[10px] text-gray-500 truncate">{r.voertuig_titel || 'Voertuig'}</p>
-                <span className="inline-block mt-1.5 text-[9px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">
-                  {dagVerschil(r.ophaal_datum)}
-                </span>
+              <div key={r.id} className="p-2.5 rounded-2xl border border-gray-100 bg-gray-50/50 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex flex-col">
+                    <p className="text-[10px] text-gray-500 truncate flex items-center gap-1">
+                      <CalendarRange className="w-3 h-3 text-[#0B7A7B]" /> {r.ophaal_datum || '?'} – {r.retour_datum || '?'}
+                    </p>
+                    <p className="text-sm font-black text-[#0B2735] truncate">{r.voertuig_titel || 'Voertuig'}</p>
+                  </div>
+                  <span className="inline-block mt-0.5 text-[9px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">
+                    {dagVerschil(r.ophaal_datum)}
+                  </span>
+                </div>
+                <div className="text-right min-w-[60px]">
+                  <p className="text-sm font-black text-[#0B2735]">{euro(r.huursom)}</p>
+                  <p className="text-[10px] text-gray-400">{r.reis_dagen || '?'} dagen</p>
+                </div>
               </div>
             ))}
-            {aankomendeBoekingen.length === 0 && <p className="text-xs text-gray-400">Geen aankomende boekingen.</p>}
+            {aankomendeBoekingen.length === 0 && <p className="text-xs text-gray-400 text-center py-4">Geen aankomende boekingen.</p>}
           </div>
         </div>
       </div>
@@ -370,16 +416,32 @@ export default function VerhuurderDashboardPage() {
       {/* Onderste rij: reviews / berichten / tips */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Recente reviews */}
-        <div className="bg-white p-5 rounded-3xl border border-gray-200 shadow-sm space-y-3">
+        <div className="bg-white p-5 rounded-[1.5rem] border border-gray-100 shadow-sm hover:shadow-md transition-shadow space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="font-extrabold text-navy text-base">Recente reviews</h3>
+            <div className="flex items-center gap-2">
+              <Star className="w-4 h-4 fill-amber-500 text-amber-500" />
+              <h3 className="font-extrabold text-navy text-base">Recente reviews</h3>
+            </div>
             <Link href="/mijn-account/verhuurder/reviews" className="text-[11px] font-bold text-[#0B7A7B] hover:underline flex items-center gap-1">
               Bekijk alle <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
           <div className="space-y-3">
-            {REVIEWS.map((rev, i) => (
-              <div key={i} className="p-2.5 rounded-2xl border border-gray-200 bg-gray-50/60">
+            {[
+              {
+                naam: 'Sanne en Mark',
+                datum: '28 juli 2026',
+                sterren: 5,
+                tekst: "Wat een geweldig camper! Alles was perfect geregeld en Jan is super vriendelijk. We hebben een fantastische reis gehad door Noordwegen. Zeker een aanrader!",
+              },
+              {
+                naam: 'Familie de Boer',
+                datum: '12 juli 2026',
+                sterren: 5,
+                tekst: "Fine camper, compleet uitgerust. Duidelijke uitleg en flexibel in de communicatie. We waren hier zeker nog eens!",
+              },
+            ].map((rev, i) => (
+              <div key={i} className="p-3 rounded-2xl border border-gray-100 bg-gray-50/50">
                 <div className="flex items-start gap-2">
                   <div className="flex items-center gap-1 mt-0.5">
                     {[1, 2, 3, 4, 5].map((star) => (
@@ -394,56 +456,74 @@ export default function VerhuurderDashboardPage() {
                 </div>
               </div>
             ))}
-            {REVIEWS.length === 0 && <p className="text-xs text-gray-400">Geen reviews.</p>}
           </div>
         </div>
 
         {/* Berichten */}
-        <div className="bg-white p-5 rounded-3xl border border-gray-200 shadow-sm space-y-3">
+        <div className="bg-white p-5 rounded-[1.5rem] border border-gray-100 shadow-sm hover:shadow-md transition-shadow space-y-3">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5">
-              <h3 className="font-extrabold text-navy text-base">Berichten</h3>
-              <span className="w-2 h-2 rounded-full bg-rose-500" aria-label="ongelezen" />
-              <span className="text-[10px] font-bold text-rose-600">3 ongeleen</span>
+            <div className="flex items-center gap-2">
+              <MessageSquare className="w-4 h-4 text-[#0B7A7B]" />
+              <div>
+                <h3 className="font-extrabold text-navy text-base">Berichten</h3>
+                {ongelezenBerichten > 0 && (
+                  <span className="inline-flex items-center rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-bold text-white ml-1">
+                    {ongelezenBerichten} nieuw
+                  </span>
+                )}
+              </div>
             </div>
             <Link href="/mijn-account/verhuurder/berichten" className="text-[11px] font-bold text-[#0B7A7B] hover:underline flex items-center gap-1">
               Bekijk alle <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
           <div className="space-y-2">
-            {[
-              { naam: 'Familie Jansen', preview: "Bedankt voor de duidelijke uitleg. We hebben er zin in!", tijd: '10:24', ongeleen: true },
-              { naam: 'Mark en Lisa', preview: 'Is het mogelijk om de fietsen erbij te huren?', tijd: 'Gisteren', ongeleen: true },
-              { naam: 'Thomas en Eva', preview: 'De camper was fantastisch, bedankt!', tijd: '2 dagen geleden', ongeleen: false },
-              { naam: 'Peter en Karin', preview: 'Wat zijn de ophaaltijden op zaterdag?', tijd: '3 dagen geleden', ongeleen: false },
-            ].map((m, i) => (
-              <div key={i} className="p-2.5 rounded-2xl border border-gray-200 bg-gray-50/60 cursor-pointer hover:bg-gray-100/60 transition">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className={`w-2 h-2 rounded-full ${m.ongeleen ? 'bg-rose-500' : 'bg-gray-300'}`} />
-                    <div className="min-w-0">
-                      <p className="text-xs font-black text-[#0B2735] truncate">{m.naam}</p>
-                      <p className="text-[10px] text-gray-500 truncate">{m.preview}</p>
+            {loading ? (
+              <div className="h-8 animate-pulse rounded-full bg-gray-100" />
+            ) : recentBerichten.length > 0 ? (
+              recentBerichten.map((m, i) => {
+                const d = new Date(m.created_at);
+                const diff = Math.round((Date.now() - d.getTime()) / (1000 * 60 * 60 * 24));
+                const tijd = diff <= 0 ? 'Vandaag' : diff === 1 ? 'Gisteren' : `${diff} dagen geleden`;
+                const afzenderLabel = m.afzender === 'reiziger' ? 'Reiziger' : m.afzender === 'verhuurder' ? 'Verhuurder' : 'Systeem';
+                return (
+                  <div key={i} className="p-2.5 rounded-xl border border-gray-100 bg-gray-50/50 cursor-pointer hover:bg-gray-100 transition group">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className={`w-2 h-2 rounded-full ${diff <= 2 && m.afzender === 'reiziger' ? 'bg-rose-500' : 'bg-gray-300'}`} />
+                        <div className="min-w-0">
+                          <p className="text-xs font-black text-[#0B2735] truncate">{afzenderLabel}</p>
+                          <p className="text-[10px] text-gray-500 truncate">{m.tekst}</p>
+                        </div>
+                      </div>
+                      <span className="text-[10px] font-bold text-gray-400">{tijd}</span>
                     </div>
                   </div>
-                  <span className="text-[10px] text-gray-400 font-semibold">{m.tijd}</span>
-                </div>
-              </div>
-            ))}
+                );
+              })
+            : (
+              <p className="text-xs text-gray-400 text-center py-4">Geen berichten.</p>
+            )}
           </div>
         </div>
 
         {/* Tips */}
-        <div className="bg-white p-5 rounded-3xl border border-gray-200 shadow-sm relative overflow-hidden">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="font-extrabold text-navy text-base">Tips voor een succesvolle verhuur</h3>
+        <div className="bg-white p-5 rounded-[1.5rem] border border-gray-100 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden">
+          <div className="absolute top-0 right-0 p-4 pointer-events-none">
+            <div className="w-16 h-16 bg-[#E9C16F]/20 rounded-full blur-[30px]" />
+          </div>
+          <div className="flex items-center justify-between mb-3 relative z-10">
+            <div className="flex items-center gap-2">
+              <Clock className="w-4 h-4 text-[#0B7A7B]" />
+              <h3 className="font-extrabold text-navy text-base">Tips voor een succesvolle verhuur</h3>
+            </div>
             <div className="flex items-center gap-1 text-[10px] font-bold text-gray-400">
               <span>1</span>
               <span>/</span>
               <span>3</span>
             </div>
           </div>
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between relative z-10">
             <button className="p-1.5 rounded-lg bg-gray-50 text-gray-500 hover:text-[#0B2735] transition">
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -456,14 +536,16 @@ export default function VerhuurderDashboardPage() {
               />
               <div className="absolute inset-0 flex flex-col justify-between p-4 text-white">
                 <div>
-                  <p className="text-sm font-bold text-white truncate">{TIPS[0].titel}</p>
-                  <p className="text-[12px] text-white/90 mt-1 leading-relaxed">{TIPS[0].tekst}</p>
+                  <p className="text-sm font-bold text-white truncate">Houd je kalender actueel</p>
+                  <p className="text-[12px] text-white/90 mt-1 leading-relaxed">
+                    Een up-to-date beschikbaarheid verhoogt je boekingen met gemiddeld 30%.
+                  </p>
                 </div>
                 <Link
-                  href={TIPS[0].link}
+                  href="/mijn-account/verhuurder/beschikbaarheid"
                   className="mt-3 inline-flex items-center gap-1 rounded-lg bg-white px-2 py-1 text-[10px] font-black text-[#0B2735] hover:bg-gray-100 transition"
                 >
-                  {TIPS[0].linkLabel} <ArrowRight className="w-3 h-3" />
+                  Naar beschikbaarheid <ArrowRight className="w-3 h-3" />
                 </Link>
               </div>
             </div>
