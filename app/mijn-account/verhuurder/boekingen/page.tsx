@@ -8,13 +8,29 @@ import {
   haalReserveringenVoorVerhuurder,
   haalBerichten,
   stuurBericht,
+  verwijderReservering,
   type Reservering,
   type ReserveringBericht,
 } from '@/lib/reserveringen';
-import { Check, X, Clock, CalendarRange, Route, Send, Loader2, User, Wallet } from 'lucide-react';
+import { Check, X, Clock, CalendarRange, Route, Send, Loader2, User, Wallet, Trash2 } from 'lucide-react';
 
 function euro(n: number | null | undefined): string {
   return `€${Math.round(Number(n) || 0).toLocaleString('nl-NL')}`;
+}
+
+// Haal de door de reiziger ingevulde gegevens uit het systeembericht.
+function parseReizigerInfo(berichten: ReserveringBericht[]): Record<string, string> {
+  const info: Record<string, string> = {};
+  const sys = berichten.find((m) => m.afzender === 'systeem' && m.tekst.includes('reserveringsaanvraag'));
+  if (!sys) return info;
+  sys.tekst.split('\n').forEach((line) => {
+    const idx = line.indexOf(':');
+    if (idx < 0) return;
+    const key = line.slice(0, idx).trim();
+    const val = line.slice(idx + 1).trim();
+    if (key && val && key !== 'Nieuwe reserveringsaanvraag ontvangen') info[key] = val;
+  });
+  return info;
 }
 
 function statusBadge(status: string) {
@@ -35,6 +51,7 @@ export default function BoekingenPage() {
   const [afwijsId, setAfwijsId] = useState<string | null>(null);
   const [afwijsReden, setAfwijsReden] = useState('');
   const [afwijsFout, setAfwijsFout] = useState<string | null>(null);
+  const [infoMap, setInfoMap] = useState<Record<string, Record<string, string>>>({});
 
   const laad = async () => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -43,6 +60,14 @@ export default function BoekingenPage() {
     const naam = (user?.user_metadata?.naam || user?.user_metadata?.full_name || user?.email || '') as string;
     const lijst = await haalReserveringenVoorVerhuurder(user?.id ?? '', naam);
     setReserveringen(lijst);
+    const infos: Record<string, Record<string, string>> = {};
+    await Promise.all(
+      lijst.map(async (r) => {
+        const berichten = await haalBerichten(r.id);
+        infos[r.id] = parseReizigerInfo(berichten);
+      })
+    );
+    setInfoMap(infos);
     setLoading(false);
   };
 
@@ -80,6 +105,13 @@ export default function BoekingenPage() {
     setAfwijsId(null);
     await laad();
     setBusyId(null);
+  };
+
+  const verwijder = async (id: string) => {
+    setBusyId(id);
+    await verwijderReservering(id);
+    setBusyId(null);
+    await laad();
   };
 
   const stuur = async (id: string) => {
@@ -123,21 +155,31 @@ export default function BoekingenPage() {
               </div>
 
               <div className="rounded-2xl border border-gray-200 bg-[#F7FAFA] p-3 space-y-1.5 text-xs">
-                <div className="flex items-center gap-2 text-[#0B2735] font-semibold"><Route className="w-3.5 h-3.5 text-[#0B7A7B]" />Route</div>
-                {Array.isArray((r.samenvatting as any)?.route) && ((r.samenvatting as any).route as string[]).length > 1 ? (
-                  <div className="flex flex-wrap items-center gap-1">
-                    {((r.samenvatting as any).route as string[]).map((stop, i) => (
-                      <React.Fragment key={`${stop}-${i}`}>
-                        {i > 0 && <span className="text-gray-300">→</span>}
-                        <span className="rounded-full bg-white border border-gray-200 px-2 py-0.5 text-[10px] font-semibold text-[#0B2735]">{stop}</span>
-                      </React.Fragment>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-gray-600">{r.vertrek_locatie || '?'} → {r.bestemming || '?'}</div>
-                )}
+                <div className="flex items-center gap-2 text-[#0B2735] font-semibold"><Route className="w-3.5 h-3.5 text-[#0B7A7B]" />Bestemming: {r.bestemming || '?'}</div>
                 <div className="flex items-center gap-2 text-gray-600"><CalendarRange className="w-3.5 h-3.5 text-[#0B7A7B]" />Periode: {r.ophaal_datum || '?'} t/m {r.retour_datum || '?'} · {r.reis_dagen || '?'} dagen</div>
                 <div className="flex items-center gap-2 text-gray-600"><Wallet className="w-3.5 h-3.5 text-[#D6A23A]" />Huursom {euro(r.huursom)}{(r.borg || 0) > 0 ? ` · borg ${euro(r.borg)}` : ''} · kosten {euro(r.boekingskosten)}</div>
+                {(() => {
+                  const info = infoMap[r.id] || {};
+                  const rijen: [string, string][] = [
+                    ['Naam', info['Naam']],
+                    ['Adres', info['Adres']],
+                    ['Leeftijd', info['Leeftijd']],
+                    ['Rijbewijs', info['Rijbewijs']],
+                    ['Ervaring met dit type voertuig', info['Ervaring met dit type voertuig']],
+                  ];
+                  const zichtbaar = rijen.filter(([, v]) => Boolean(v));
+                  if (zichtbaar.length === 0) return null;
+                  return (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 border-t border-gray-200 pt-2">
+                      {zichtbaar.map(([k, v]) => (
+                        <div key={k} className="min-w-0">
+                          <p className="text-[9px] font-black uppercase tracking-wider text-gray-400">{k}</p>
+                          <p className="text-[11px] font-semibold text-[#0B2735] break-words">{v}</p>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
                 {r.bericht && <p className="text-gray-600 italic pt-1 border-t border-gray-200">“{r.bericht}”</p>}
               </div>
 
@@ -173,6 +215,16 @@ export default function BoekingenPage() {
                   className="flex items-center gap-2 rounded-2xl border border-gray-200 text-[#0B2735] hover:bg-gray-50 font-bold text-xs px-4 py-2.5 transition cursor-pointer"
                 >
                   <Send className="w-4 h-4" /> Berichten
+                </button>
+                <button
+                  type="button"
+                  onClick={() => verwijder(r.id)}
+                  disabled={busyId === r.id}
+                  title="Reservering verwijderen"
+                  aria-label="Reservering verwijderen"
+                  className="ml-auto flex items-center justify-center rounded-2xl border border-rose-200 text-rose-600 hover:bg-rose-50 p-2.5 transition disabled:opacity-60 cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
                 </button>
               </div>
 

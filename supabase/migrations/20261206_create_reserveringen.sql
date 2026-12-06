@@ -59,6 +59,10 @@ drop policy if exists "reserveringen bijwerken" on public.reserveringen;
 create policy "reserveringen bijwerken" on public.reserveringen for update to authenticated
   using (reiziger_id = auth.uid() or verhuurder_id = auth.uid());
 
+drop policy if exists "reserveringen verwijderen" on public.reserveringen;
+create policy "reserveringen verwijderen" on public.reserveringen for delete to authenticated
+  using (reiziger_id = auth.uid() or verhuurder_id = auth.uid());
+
 -- Berichten zijn ALLEEN zichtbaar voor de reiziger en de verhuurder van die reservering.
 drop policy if exists "berichten lezen" on public.reservering_berichten;
 create policy "berichten lezen" on public.reservering_berichten for select to authenticated

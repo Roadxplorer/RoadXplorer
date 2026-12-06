@@ -15,7 +15,7 @@ export default function ReizigerLayout({ children }: { children: React.ReactNode
       <AccountSidebar role="reiziger" />
 
       <div className="flex-1 flex flex-col min-w-0">
-        <main className="p-3 sm:p-5 lg:p-6 overflow-y-auto flex-1 max-w-[1900px] w-full">
+        <main className="p-3 sm:p-4 lg:px-5 xl:px-6 overflow-y-auto flex-1 max-w-[2200px] w-full">
           {children}
         </main>
       </div>

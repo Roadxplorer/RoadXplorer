@@ -221,3 +221,8 @@ export async function markeerGeboekt(reserveringId: string): Promise<{ error: st
   await stuurBericht(reserveringId, 'systeem', 'Eerste betaling ontvangen — je boeking staat nu definitief vast. Fijne reis!');
   return { error: null };
 }
+
+export async function verwijderReservering(reserveringId: string): Promise<{ error: string | null }> {
+  const { error } = await supabase.from(TBL).delete().eq('id', reserveringId);
+  return { error: error?.message ?? null };
+}

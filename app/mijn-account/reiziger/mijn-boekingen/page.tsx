@@ -2,8 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { haalReserveringenVoorReiziger, markeerGeboekt, type Reservering } from '@/lib/reserveringen';
-import { Check, Clock, CalendarRange, Route, Loader2, Wallet } from 'lucide-react';
+import { haalReserveringenVoorReiziger, markeerGeboekt, verwijderReservering, type Reservering } from '@/lib/reserveringen';
+import { Check, Clock, CalendarRange, Route, Loader2, Wallet, Trash2 } from 'lucide-react';
 
 function euro(n: number | null | undefined): string {
   return `€${Math.round(Number(n) || 0).toLocaleString('nl-NL')}`;
@@ -38,6 +38,13 @@ export default function MijnBoekingenPage() {
     laad();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const verwijder = async (id: string) => {
+    setBusyId(id);
+    await verwijderReservering(id);
+    await laad();
+    setBusyId(null);
+  };
 
   const boek = async (id: string) => {
     setBusyId(id);
@@ -126,6 +133,18 @@ export default function MijnBoekingenPage() {
                 {r.status === 'geboekt' && (
                   <p className="text-[11px] text-emerald-700 font-semibold flex items-center gap-1.5"><Check className="w-3.5 h-3.5" /> Eerste betaling ontvangen — je boeking staat vast. Fijne reis!</p>
                 )}
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => verwijder(r.id)}
+                    disabled={busyId === r.id}
+                    title="Boeking verwijderen"
+                    aria-label="Boeking verwijderen"
+                    className="flex items-center justify-center rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 p-2 transition disabled:opacity-60 cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             );
           })}
