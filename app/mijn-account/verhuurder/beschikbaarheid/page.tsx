@@ -42,8 +42,8 @@ export default function BeschikbaarheidPage() {
           (user?.id && x.verhuurder_id === user.id) ||
           (naam && (x.verhuurder_naam || '').toLowerCase().includes(naam.toLowerCase()))
       );
-      // Geen verhuurder_id bekend (oude voertuigen)? Toon dan alles zodat er altijd iets te kiezen is.
-      const voertuigenLijst = gefilterd.length > 0 ? gefilterd : alle;
+      // Alleen voertuigen die daadwerkelijk aan deze verhuurder gekoppeld zijn.
+      const voertuigenLijst = gefilterd;
       setVoertuigen(voertuigenLijst);
       setSelectedId(voertuigenLijst[0]?.id ?? null);
       setReserveringen(res);
@@ -104,6 +104,10 @@ export default function BeschikbaarheidPage() {
             ))}
           </select>
         </div>
+      )}
+
+      {!loading && voertuigen.length === 0 && (
+        <p className="text-xs text-gray-500">Geen voertuigen aan jouw account gekoppeld.</p>
       )}
 
       {loading && <p className="text-sm text-gray-500">Laden…</p>}
