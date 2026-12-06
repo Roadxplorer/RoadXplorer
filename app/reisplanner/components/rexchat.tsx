@@ -99,7 +99,7 @@ export default function RexChat({ profiel, onApply, variant = 'inline', open = t
       {berichten.map((m, i) => (
         <div key={i} className={`flex ${m.rol === 'user' ? 'justify-end' : 'justify-start'}`}>
           <div
-            className={`max-w-[88%] px-3.5 py-2.5 rounded-2xl text-[10px] leading-relaxed whitespace-pre-wrap ${
+            className={`max-w-[88%] px-3 py-2 rounded-2xl text-[9px] leading-relaxed whitespace-pre-wrap ${
               m.rol === 'user'
                 ? 'bg-[#0B7A7B] text-white rounded-br-md'
                 : 'bg-white border border-gray-200 text-[#0B2735] rounded-bl-md shadow-2xs'
@@ -111,7 +111,7 @@ export default function RexChat({ profiel, onApply, variant = 'inline', open = t
       ))}
       {bezig && (
         <div className="flex justify-start">
-          <div className="bg-white border border-gray-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2 text-xs text-gray-500 shadow-2xs">
+          <div className="bg-white border border-gray-200 rounded-2xl px-3 py-2 flex items-center gap-2 text-[10px] text-gray-500 shadow-2xs">
             <Loader2 className="w-3.5 h-3.5 animate-spin" /> ReX denkt na…
           </div>
         </div>
@@ -127,7 +127,7 @@ export default function RexChat({ profiel, onApply, variant = 'inline', open = t
           type="button"
           onClick={() => verstuur(s)}
           disabled={bezig}
-          className="inline-flex items-center gap-1.5 text-[10px] font-bold text-[#0B7A7B] bg-gradient-to-br from-teal-50 to-white border border-teal-200 rounded-full px-2.5 py-1 hover:border-[#0B7A7B] hover:shadow-sm disabled:opacity-50 transition cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-[9px] font-bold text-[#0B7A7B] bg-gradient-to-br from-teal-50 to-white border border-teal-200 rounded-full px-2.5 py-1 hover:border-[#0B7A7B] hover:shadow-sm disabled:opacity-50 transition cursor-pointer"
         >
           <Sparkles className="w-3 h-3 opacity-70" />
           {s}
@@ -148,7 +148,7 @@ export default function RexChat({ profiel, onApply, variant = 'inline', open = t
         value={invoer}
         onChange={(e) => setInvoer(e.target.value)}
         placeholder="Typ je bericht…"
-        className="flex-1 bg-gray-100 border border-transparent focus:border-[#0B7A7B] focus:bg-white rounded-lg px-3 py-1.5 text-[10px] outline-none transition"
+        className="flex-1 bg-gray-100 border border-transparent focus:border-[#0B7A7B] focus:bg-white rounded-lg px-3 py-1.5 text-[9px] outline-none transition"
       />
       <button
         type="submit"
