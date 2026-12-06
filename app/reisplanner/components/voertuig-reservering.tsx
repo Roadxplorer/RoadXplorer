@@ -94,6 +94,8 @@ export function ReserveringModal({
   verhuurderNaam,
   bestemming,
   vertrekLocatie,
+  ophaalDatum,
+  retourDatum,
   reisDagen,
   huursom,
   borg,
@@ -258,6 +260,7 @@ export function ReserveringModal({
             <div className="flex items-center gap-2 text-white/80 text-xs"><MapPin className="w-3.5 h-3.5 text-[#55D8CE]" />Vertrek: {vertrekLocatie}</div>
             <div className="flex items-center gap-2 text-white/80 text-xs"><MapPin className="w-3.5 h-3.5 text-[#55D8CE]" />Bestemming: {bestemming}</div>
             <div className="flex items-center gap-2 text-white/80 text-xs"><CalendarRange className="w-3.5 h-3.5 text-[#55D8CE]" />Duur: {reisDagen} dagen</div>
+            <div className="flex items-center gap-2 text-white/80 text-xs"><CalendarRange className="w-3.5 h-3.5 text-[#55D8CE]" />Datums: {ophaalDatum || '?'} t/m {retourDatum || '?'}</div>
           </div>
 
           {/* Betalingsschema */}
@@ -345,22 +348,29 @@ export function ReserveringModal({
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Rijbewijs</label>
-                  <input
+                  <select
                     value={rijbewijs}
                     onChange={(e) => setRijbewijs(e.target.value)}
-                    placeholder="Bijv. B / C / C1"
                     className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-xs text-[#0B2735] outline-none focus:border-[#0B7A7B] focus:bg-white transition"
-                  />
+                  >
+                    <option value="">Kies je rijbewijs…</option>
+                    {['AM', 'A1', 'A2', 'A', 'B', 'B+E', 'C1', 'C1+E', 'C', 'C+E', 'D1', 'D1+E', 'D', 'D+E'].map((x) => (
+                      <option key={x} value={x}>{x}</option>
+                    ))}
+                  </select>
                 </div>
                 <div className="sm:col-span-2">
                   <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Ervaring met dit type voertuig</label>
-                  <textarea
+                  <select
                     value={ervaring}
                     onChange={(e) => setErvaring(e.target.value)}
-                    rows={2}
-                    placeholder="Bijv. al 5 jaar met een camper, vertrouwd met C-klasse…"
                     className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-xs text-[#0B2735] outline-none focus:border-[#0B7A7B] focus:bg-white transition"
-                  />
+                  >
+                    <option value="">Kies je ervaring…</option>
+                    {['Nog geen ervaring', 'Minder dan 1 jaar', '1–3 jaar', '3–5 jaar', 'Meer dan 5 jaar'].map((x) => (
+                      <option key={x} value={x}>{x}</option>
+                    ))}
+                  </select>
                 </div>
                 {huisdieren && (
                   <div className="sm:col-span-2 flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-[11px] font-semibold text-emerald-800">
@@ -368,14 +378,17 @@ export function ReserveringModal({
                   </div>
                 )}
               </div>
-              <div>
-                <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Bericht aan de verhuurder</label>
+              <div className="rounded-2xl border border-gray-200 bg-[#F7FAFA] p-3 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-[10px] font-bold text-gray-500 uppercase">Bericht aan de verhuurder</label>
+                  <span className="text-[10px] font-semibold text-gray-400">optioneel</span>
+                </div>
                 <textarea
                   value={bericht}
                   onChange={(e) => setBericht(e.target.value)}
                   rows={4}
                   placeholder="De samenvatting van je reis wordt automatisch meegestuurd — pas gerust aan of voeg iets toe…"
-                  className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-xs text-[#0B2735] outline-none focus:border-[#0B7A7B] focus:bg-white transition"
+                  className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-xs text-[#0B2735] outline-none focus:border-[#0B7A7B] transition"
                 />
               </div>
               {fout && (
