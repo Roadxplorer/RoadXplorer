@@ -32,6 +32,8 @@ type Voertuig = {
   verhuurder_id?: string | null;
 };
 
+type Review = { id: string; reiziger_naam: string | null; rating: number | null; tekst: string | null; created_at: string | null };
+
 function euro(n: number | null | undefined): string {
   return `€ ${Math.round(Number(n) || 0).toLocaleString('nl-NL')}`;
 }
@@ -50,6 +52,7 @@ export default function VerhuurderDashboardPage() {
   const [voertuigen, setVoertuigen] = useState<Voertuig[]>([]);
   const [reserveringen, setReserveringen] = useState<Reservering[]>([]);
   const [berichten, setBerichten] = useState<ReserveringBericht[]>([]);
+  const [reviews, setReviews] = useState<Review[]>([]);
   const [vandaag, setVandaag] = useState<Date | null>(null);
   const [loading, setLoading] = useState(true);
   const [tipIndex, setTipIndex] = useState(0);
@@ -87,6 +90,12 @@ export default function VerhuurderDashboardPage() {
         } else {
           setBerichten([]);
         }
+        const { data: rev, error: revErr } = await supabase
+          .from('verhuurder_reviews')
+          .select('*')
+          .eq('verhuurder_id', userId)
+          .order('created_at', { ascending: false });
+        if (!revErr && rev) setReviews(rev as Review[]);
         setLoading(false);
       }
     })();
@@ -218,7 +227,6 @@ export default function VerhuurderDashboardPage() {
     { titel: 'Reageer snel op berichten', tekst: 'Een snelle, persoonlijke reactie geeft reizigers vertrouwen en verhoogt de kans op een boeking.', link: '/mijn-account/verhuurder/berichten', linkLabel: 'Naar berichten' },
   ];
   const tip = tips[tipIndex];
-  const reviews: { naam: string; datum: string; sterren: number; tekst: string }[] = [];
 
   const statItems = [
     {
@@ -477,7 +485,6 @@ export default function VerhuurderDashboardPage() {
       {/* Onderste rij: reviews / berichten / tips */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Recente reviews */}
-        {reviews.length > 0 && (
         <div className="bg-sand p-5 rounded-[1.5rem] border border-gray-200/30 shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:shadow-sm transition-shadow space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -489,25 +496,30 @@ export default function VerhuurderDashboardPage() {
             </Link>
           </div>
           <div className="space-y-3">
-            {reviews.map((rev, i) => (
-              <div key={i} className="p-3 rounded-2xl border border-gray-100 bg-gray-50/50">
-                <div className="flex items-start gap-2">
-                  <div className="flex items-center gap-1 mt-0.5">
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <Star key={star} className={`w-3 h-3 ${star <= rev.sterren ? 'fill-amber-500 text-amber-500' : 'text-gray-200'}`} />
-                    ))}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-black text-[#0B2735] truncate">{rev.naam}</p>
-                    <p className="text-[10px] text-gray-400">{rev.datum}</p>
-                    <p className="text-[12px] text-gray-600 mt-1.5 leading-relaxed">{rev.tekst}</p>
+            {reviews.length > 0 ? reviews.slice(0, 3).map((rev, i) => {
+              const sterren = Math.max(0, Math.min(5, Math.round(Number(rev.rating) || 0)));
+              const datum = rev.created_at ? new Date(rev.created_at).toLocaleDateString('nl-NL') : '';
+              return (
+                <div key={rev.id || i} className="p-3 rounded-2xl border border-gray-100 bg-gray-50/50">
+                  <div className="flex items-start gap-2">
+                    <div className="flex items-center gap-1 mt-0.5">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <Star key={star} className={`w-3 h-3 ${star <= sterren ? 'fill-amber-500 text-amber-500' : 'text-gray-200'}`} />
+                      ))}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-black text-[#0B2735] truncate">{rev.reiziger_naam || 'Reiziger'}</p>
+                      <p className="text-[10px] text-gray-400">{datum}</p>
+                      {rev.tekst && <p className="text-[12px] text-gray-600 mt-1.5 leading-relaxed">{rev.tekst}</p>}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            }) : (
+              <p className="text-xs text-gray-400 text-center py-4">Geen reviews.</p>
+            )}
           </div>
         </div>
-        )}
 
         {/* Berichten */}
         <div className="bg-sand p-5 rounded-[1.5rem] border border-gray-200/30 shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:shadow-sm transition-shadow space-y-3 overflow-hidden">
