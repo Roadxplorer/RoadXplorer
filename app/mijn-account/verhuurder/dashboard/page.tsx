@@ -165,6 +165,28 @@ export default function VerhuurderDashboardPage() {
   }).length;
 
   const recentBerichten = berichten.slice(0, 4);
+  const heeftBerichten = recentBerichten.length > 0;
+  const berichtenLijst = recentBerichten.map((m, i) => {
+    const d = new Date(m.created_at);
+    const diff = Math.round((Date.now() - d.getTime()) / (1000 * 60 * 60 * 24));
+    const tijd = diff <= 0 ? 'Vandaag' : diff === 1 ? 'Gisteren' : `${diff} dagen geleden`;
+    const afzenderLabel = m.afzender === 'reiziger' ? 'Reiziger' : m.afzender === 'verhuurder' ? 'Verhuurder' : 'Systeem';
+    const isNieuw = diff <= 2 && m.afzender === 'reiziger';
+    return (
+      <div key={i} className="p-2.5 rounded-xl border border-gray-100 bg-gray-50/50 cursor-pointer hover:bg-gray-100 transition group">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className={isNieuw ? 'w-2 h-2 rounded-full bg-rose-500' : 'w-2 h-2 rounded-full bg-gray-300'} />
+            <div className="min-w-0">
+              <p className="text-xs font-black text-[#0B2735] truncate">{afzenderLabel}</p>
+              <p className="text-[10px] text-gray-500 truncate">{m.tekst}</p>
+            </div>
+          </div>
+          <span className="text-[10px] font-bold text-gray-400">{tijd}</span>
+        </div>
+      </div>
+    );
+  });
 
   const statItems = [
     {
@@ -478,31 +500,11 @@ export default function VerhuurderDashboardPage() {
             </Link>
           </div>
           <div className="space-y-2">
-            {loading ? (
+            {loading && (
               <div className="h-8 animate-pulse rounded-full bg-gray-100" />
-            ) : recentBerichten.length > 0 ? (
-              recentBerichten.map((m, i) => {
-                const d = new Date(m.created_at);
-                const diff = Math.round((Date.now() - d.getTime()) / (1000 * 60 * 60 * 24));
-                const tijd = diff <= 0 ? 'Vandaag' : diff === 1 ? 'Gisteren' : `${diff} dagen geleden`;
-                const afzenderLabel = m.afzender === 'reiziger' ? 'Reiziger' : m.afzender === 'verhuurder' ? 'Verhuurder' : 'Systeem';
-                const isNieuw = diff <= 2 && m.afzender === 'reiziger';
-                return (
-                  <div key={i} className="p-2.5 rounded-xl border border-gray-100 bg-gray-50/50 cursor-pointer hover:bg-gray-100 transition group">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className={isNieuw ? 'w-2 h-2 rounded-full bg-rose-500' : 'w-2 h-2 rounded-full bg-gray-300'} />
-                        <div className="min-w-0">
-                          <p className="text-xs font-black text-[#0B2735] truncate">{afzenderLabel}</p>
-                          <p className="text-[10px] text-gray-500 truncate">{m.tekst}</p>
-                        </div>
-                      </div>
-                      <span className="text-[10px] font-bold text-gray-400">{tijd}</span>
-                    </div>
-                  </div>
-                );
-              })
-            : (
+            )}
+            {!loading && heeftBerichten && berichtenLijst}
+            {!loading && !heeftBerichten && (
               <p className="text-xs text-gray-400 text-center py-4">Geen berichten.</p>
             )}
           </div>
