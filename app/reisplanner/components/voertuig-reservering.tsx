@@ -354,8 +354,8 @@ export function ReserveringModal({
                     className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-xs text-[#0B2735] outline-none focus:border-[#0B7A7B] focus:bg-white transition"
                   >
                     <option value="">Kies je rijbewijs…</option>
-                    {['AM', 'A1', 'A2', 'A', 'B', 'B+E', 'C1', 'C1+E', 'C', 'C+E', 'D1', 'D1+E', 'D', 'D+E'].map((x) => (
-                      <option key={x} value={x}>{x}</option>
+                    {['B', 'C1', 'C', 'C1E', 'CE'].map((x) => (
+                      <option key={x} value={x}>Rijbewijs {x}</option>
                     ))}
                   </select>
                 </div>
