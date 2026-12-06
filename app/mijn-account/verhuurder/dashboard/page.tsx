@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { haalReserveringenVoorVerhuurder, type Reservering } from '@/lib/reserveringen';
+import { fallbackImage } from '@/app/reisplanner/components/destination-images';
 import {
   Car,
   CalendarRange,
@@ -15,7 +16,7 @@ import {
   Users,
 } from 'lucide-react';
 
-type Voertuig = { id: number; title: string; status?: string | null };
+type Voertuig = { id: number; title: string; status?: string | null; foto_urls?: string[] | null; rating?: string | null; personen?: number | null };
 
 function euro(n: number | null | undefined): string {
   return `€ ${Math.round(Number(n) || 0).toLocaleString('nl-NL')}`;
@@ -42,7 +43,7 @@ export default function VerhuurderDashboardPage() {
       setVandaag(new Date());
       setNaam((user?.user_metadata?.naam || user?.user_metadata?.full_name || user?.email || 'Verhuurder') as string);
       const [{ data: v }, res] = await Promise.all([
-        supabase.from('voertuigen').select('id, title, status, rating, personen'),
+        supabase.from('voertuigen').select('id, title, status, rating, personen, foto_urls'),
         haalReserveringenVoorVerhuurder(user?.id ?? '', (user?.user_metadata?.naam || user?.email || '') as string),
       ]);
       setVoertuigen((v || []) as Voertuig[]);
@@ -74,6 +75,27 @@ export default function VerhuurderDashboardPage() {
   }, 0);
   const openAanvragen = reserveringen.filter((r) => r.status === 'aanvraag').length;
 
+  // Omzet per maand (voor de staafgrafiek), op basis van het boekmoment.
+  const omzetPerMaand = reserveringen.reduce((acc, r) => {
+    if ((r.status === 'geboekt' || r.status === 'geaccepteerd') && r.ophaal_datum) {
+      const d = new Date(r.ophaal_datum);
+      if (!Number.isNaN(d.getTime())) {
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        acc[key] = (acc[key] || 0) + (r.huursom || 0);
+      }
+    }
+    return acc;
+  }, {} as Record<string, number>);
+  const maanden6 = vandaag
+    ? Array.from({ length: 6 }, (_, i) => {
+        const d = new Date(vandaag);
+        d.setDate(1);
+        d.setMonth(d.getMonth() - (5 - i));
+        return { key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, label: d.toLocaleDateString('nl-NL', { month: 'short' }) };
+      })
+    : [];
+  const maxOmzet = Math.max(1, ...maanden6.map((m) => omzetPerMaand[m.key] || 0));
+
   const recent = [...reserveringen]
     .filter((r) => r.status !== 'verwijderd')
     .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
@@ -82,7 +104,7 @@ export default function VerhuurderDashboardPage() {
   return (
     <div className="space-y-6">
       {/* Hero */}
-      <div className="relative rounded-3xl overflow-hidden p-6 sm:p-8 text-white shadow-xl bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923]">
+      <div className="relative overflow-hidden p-6 sm:p-8 text-white shadow-xl bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <p className="text-[10px] font-black uppercase tracking-[0.16em] text-[#E9C16F]">Verhuurdersdashboard</p>
@@ -120,6 +142,81 @@ export default function VerhuurderDashboardPage() {
             </div>
           </div>
         ))}
+      </div>
+
+      {/* 3 kaarten: voertuigen / omzet / aankomende boekingen */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* Mijn voertuigen */}
+        <div className="bg-white p-5 rounded-3xl border border-gray-200 shadow-sm space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="font-extrabold text-navy text-base">Mijn voertuigen</h3>
+            <Link href="/mijn-account/verhuurder/mijn-voertuigen" className="text-[11px] font-bold text-[#0B7A7B] hover:underline flex items-center gap-1">
+              Alle <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+          <div className="space-y-2 max-h-64 overflow-y-auto">
+            {voertuigen.slice(0, 8).map((v) => (
+              <div key={v.id} className="flex items-center gap-3 p-2 rounded-2xl border border-gray-200 bg-gray-50/60">
+                <img
+                  src={v.foto_urls?.[0] || fallbackImage(v.title, 120, 120)}
+                  alt={v.title}
+                  className="w-11 h-11 rounded-xl object-cover shrink-0 border border-gray-100"
+                />
+                <div className="min-w-0">
+                  <p className="text-xs font-black text-[#0B2735] truncate">{v.title}</p>
+                  <p className="text-[10px] text-gray-400">{v.status || 'Actief'}</p>
+                </div>
+              </div>
+            ))}
+            {voertuigen.length === 0 && <p className="text-xs text-gray-400">Geen voertuigen.</p>}
+          </div>
+        </div>
+
+        {/* Omzet overzicht */}
+        <div className="bg-white p-5 rounded-3xl border border-gray-200 shadow-sm space-y-3">
+          <h3 className="font-extrabold text-navy text-base">Omzet overzicht</h3>
+          <div className="flex items-end justify-between gap-2 h-40">
+            {maanden6.map((m) => {
+              const omzet = omzetPerMaand[m.key] || 0;
+              const h = Math.round((omzet / maxOmzet) * 100);
+              return (
+                <div key={m.key} className="flex-1 h-full flex flex-col justify-end items-center gap-1">
+                  <div
+                    className="w-full rounded-t-lg bg-gradient-to-t from-[#0B7A7B] to-[#55D8CE]"
+                    style={{ height: `${Math.max(4, h)}%` }}
+                    title={euro(omzet)}
+                  />
+                  <span className="text-[9px] font-bold text-gray-400 uppercase">{m.label}</span>
+                </div>
+              );
+            })}
+            {maanden6.length === 0 && <p className="text-xs text-gray-400">Laden…</p>}
+          </div>
+        </div>
+
+        {/* Aankomende boekingen */}
+        <div className="bg-white p-5 rounded-3xl border border-gray-200 shadow-sm space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="font-extrabold text-navy text-base">Aankomende boekingen</h3>
+            <Link href="/mijn-account/verhuurder/boekingen" className="text-[11px] font-bold text-[#0B7A7B] hover:underline flex items-center gap-1">
+              Alle <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+          <div className="space-y-2 max-h-64 overflow-y-auto">
+            {aankomendeBoekingen.slice(0, 8).map((r) => (
+              <div key={r.id} className="p-2.5 rounded-2xl border border-gray-200 bg-gray-50/60">
+                <p className="text-xs font-black text-[#0B2735] truncate">{r.voertuig_titel || 'Voertuig'}</p>
+                <p className="text-[10px] text-gray-500 truncate flex items-center gap-1">
+                  <MapPin className="w-3 h-3 text-[#0B7A7B]" /> {r.bestemming || '?'}
+                </p>
+                <p className="text-[10px] text-gray-400 truncate flex items-center gap-1">
+                  <CalendarRange className="w-3 h-3 text-[#0B7A7B]" /> {r.ophaal_datum || '?'} t/m {r.retour_datum || '?'}
+                </p>
+              </div>
+            ))}
+            {aankomendeBoekingen.length === 0 && <p className="text-xs text-gray-400">Geen aankomende boekingen.</p>}
+          </div>
+        </div>
       </div>
 
       {/* Recente boekingen */}

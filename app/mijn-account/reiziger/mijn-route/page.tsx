@@ -11,7 +11,7 @@ const InteractiveMap = dynamic(() => import('@/app/mijn-account/InteractiveMap')
 export default function MijnRoutePage() {
   return (
     <div className="space-y-6">
-      <div className="relative rounded-3xl overflow-hidden p-8 text-white shadow-xl flex flex-col justify-center min-h-[160px]">
+      <div className="relative overflow-hidden p-8 text-white shadow-xl flex flex-col justify-center min-h-[160px]">
         <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url('/homepage background.webp')` }} />
         <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/70 to-transparent" />
         <div className="relative z-10 space-y-1">

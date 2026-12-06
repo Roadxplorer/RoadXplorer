@@ -68,7 +68,7 @@ export default function ReserveringBerichten({ role }: { role: 'reiziger' | 'ver
   return (
     <div className="space-y-6">
       {/* Hero */}
-      <div className="relative rounded-3xl overflow-hidden p-6 sm:p-8 text-white shadow-xl bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923]">
+      <div className="relative overflow-hidden p-6 sm:p-8 text-white shadow-xl bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923]">
         <div className="flex items-center gap-3">
           <span className="w-11 h-11 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center">
             <MessageSquare className="w-5 h-5 text-[#E9C16F]" />
