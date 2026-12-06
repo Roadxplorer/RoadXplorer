@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { haalReserveringenVoorVerhuurder, type Reservering } from '@/lib/reserveringen';
 import { Calendar, ChevronLeft, ChevronRight, Car } from 'lucide-react';
 
-type Voertuig = { id: number; title: string; geblokkeerde_datums?: string[] | null };
+type Voertuig = { id: number; title: string; geblokkeerde_datums?: string[] | null; verhuurder_id?: string | null; verhuurder_naam?: string | null };
 
 const MAANDEN = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
 
@@ -33,10 +33,14 @@ export default function BeschikbaarheidPage() {
       const user = session?.user;
       const naam = (user?.user_metadata?.naam || user?.user_metadata?.full_name || user?.email || '') as string;
       const [{ data: v }, res] = await Promise.all([
-        supabase.from('voertuigen').select('id, title, geblokkeerde_datums'),
+        supabase.from('voertuigen').select('id, title, geblokkeerde_datums, verhuurder_id, verhuurder_naam'),
         haalReserveringenVoorVerhuurder(user?.id ?? '', naam),
       ]);
-      const voertuigenLijst = (v || []) as Voertuig[];
+      const voertuigenLijst = ((v || []) as Voertuig[]).filter(
+        (x) =>
+          (user?.id && x.verhuurder_id === user.id) ||
+          (naam && (x.verhuurder_naam || '').toLowerCase().includes(naam.toLowerCase()))
+      );
       setVoertuigen(voertuigenLijst);
       setSelectedId(voertuigenLijst[0]?.id ?? null);
       setReserveringen(res);
@@ -59,7 +63,7 @@ export default function BeschikbaarheidPage() {
     );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pl-10">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-black text-navy">Beschikbaarheid Beheren</h1>
