@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { haalReserveringenVoorVerhuurder, type Reservering } from '@/lib/reserveringen';
 import { 
   Calendar as CalendarIcon, 
   Plus, 
@@ -63,6 +64,7 @@ interface Voertuig {
 export default function MijnAccountPage() {
   const [activeFilter, setActiveFilter] = useState('Alle voertuigen');
   const [currentUser, setCurrentUser] = useState<any>(null);
+  const [reserveringen, setReserveringen] = useState<Reservering[]>([]);
   const [stripeOnboarded, setStripeOnboarded] = useState(false);
 
   const [voertuigenLijst, setVoertuigenLijst] = useState<Voertuig[]>([]);
@@ -104,6 +106,8 @@ export default function MijnAccountPage() {
           { id: 4, title: 'Knaus Sudwind', type: 'Caravan', rating: '4.6 (9)', status: 'Actief', prijs: '€ 85 p/nacht', personen: 5, slaapplaatsen: 5, transmissie: 'Handgeschakeld', bouwjaar: 2021, brandstof: 'Benzine', huisdieren_toegestaan: true, keuken: true, douche: false, toilet: true, airco: false, zonnepaneel: false, verwarming: true, koelkast: true, navigatie: false, achteruitrijcamera: false, cruisecontrol: false, foto_urls: ['/homepage background.webp'] },
         ]);
       }
+      const naam = (session?.user?.user_metadata?.naam || session?.user?.user_metadata?.full_name || session?.user?.email || '') as string;
+      setReserveringen(await haalReserveringenVoorVerhuurder(session?.user?.id ?? '', naam));
     }
     initSession();
   }, []);
