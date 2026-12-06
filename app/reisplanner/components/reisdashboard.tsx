@@ -314,13 +314,16 @@ export default function ReisDashboard({
   const voertuigId = Number(profiel?.gekozenHuurVoertuig?.id) || null;
   const huidigeReservering = useMemo(() => {
     const reisId = profiel?.reisId;
-    if (reisId) {
-      const byReis = reizigerReserveringen.find((r) => r.reis_id === reisId);
-      if (byReis) return byReis;
-    }
-    if (!voertuigId) return null;
-    // Fallback voor oudere reserveringen zonder reis_id
-    return reizigerReserveringen.find((r) => !r.reis_id && r.voertuig_id === voertuigId) ?? null;
+    return (
+      reizigerReserveringen.find((r) => {
+        const reisMatch = reisId ? r.reis_id === reisId : true;
+        if (!reisMatch) return false;
+        // Match op voertuig zodat na het kiezen van een ander voertuig de
+        // knoppen weer op "Reserveren" staan (oude reservering hoort bij dat voertuig).
+        if (voertuigId) return r.voertuig_id === voertuigId || r.voertuig_id == null;
+        return true;
+      }) ?? null
+    );
   }, [reizigerReserveringen, profiel?.reisId, voertuigId]);
   const reisDagenReservering = Math.max(1, totaalDagen || dagLijst.length || 1);
   const prijsPerDagReservering = useMemo(() => {
