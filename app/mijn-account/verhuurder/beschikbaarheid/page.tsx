@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { haalReserveringenVoorVerhuurder, type Reservering } from '@/lib/reserveringen';
 import { Calendar, ChevronLeft, ChevronRight, Car } from 'lucide-react';
 
-type Voertuig = { id: number; title: string; geblokkeerde_datums?: string[] | null; verhuurder_id?: string | null; verhuurder_naam?: string | null };
+type Voertuig = { id: number; title: string; geblokkeerde_datums?: string[] | null; verhuurder_id?: string | null; verhuurder_naam?: string | null; status?: string | null };
 
 const MAANDEN = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
 
@@ -33,18 +33,19 @@ export default function BeschikbaarheidPage() {
       const user = session?.user;
       const naam = (user?.user_metadata?.naam || user?.user_metadata?.full_name || user?.email || '') as string;
       const [{ data: v }, res] = await Promise.all([
-        supabase.from('voertuigen').select('id, title, geblokkeerde_datums, verhuurder_id, verhuurder_naam'),
+        supabase.from('voertuigen').select('id, title, geblokkeerde_datums, verhuurder_id, verhuurder_naam, status'),
         haalReserveringenVoorVerhuurder(user?.id ?? '', naam),
       ]);
       const alle = (v || []) as Voertuig[];
-      const gefilterd = alle.filter(
+      const actieve = alle.filter((x) => (x.status || 'Actief') !== 'Inactief');
+      const gefilterd = actieve.filter(
         (x) =>
           (user?.id && x.verhuurder_id === user.id) ||
           (naam && (x.verhuurder_naam || '').toLowerCase().includes(naam.toLowerCase()))
       );
       // Toon de gekoppelde voertuigen; zijn er geen (oude voertuigen zonder verhuurder_id),
-      // val dan terug op alle voertuigen (zelfde als "Mijn Voertuigen").
-      const voertuigenLijst = gefilterd.length > 0 ? gefilterd : alle;
+      // val dan terug op alle actieve voertuigen (zelfde als "Mijn Voertuigen").
+      const voertuigenLijst = gefilterd.length > 0 ? gefilterd : actieve;
       setVoertuigen(voertuigenLijst);
       setSelectedId(voertuigenLijst[0]?.id ?? null);
       setReserveringen(res);

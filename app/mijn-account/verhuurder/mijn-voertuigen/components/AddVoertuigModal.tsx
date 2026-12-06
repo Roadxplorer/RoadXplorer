@@ -283,6 +283,7 @@ export default function AddVoertuigModal({ isOpen, onClose, currentUser, onVoert
         rating: '5.0 (Nieuw)',
         // Locatie & Verhuurder
         ophaal_locatie: formData.ophaal_locatie,
+        verhuurder_id: currentUser?.id ?? null,
         verhuurder_naam: formData.verhuurder_naam,
         verhuurder_adres: formData.verhuurder_adres,
         verhuurder_postcode: formData.verhuurder_postcode,
