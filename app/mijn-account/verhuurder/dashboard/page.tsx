@@ -570,7 +570,7 @@ export default function VerhuurderDashboardPage() {
             <button type="button" onClick={() => setTipIndex((i) => (i + tips.length - 1) % tips.length)} aria-label="Vorige tip" className="p-1.5 rounded-lg bg-gray-50 text-gray-500 hover:text-[#0B2735] transition cursor-pointer">
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <div className="flex-1 h-32 mx-2 rounded-xl bg-gradient-to-br from-amber-200 to-orange-300 relative overflow-hidden">
+            <div className="flex-1 min-h-32 mx-2 rounded-xl bg-gradient-to-br from-amber-200 to-orange-300 relative overflow-hidden">
               <img src="/homepage background.webp" alt="" className="absolute inset-0 w-full h-full object-cover opacity-70" aria-hidden="true" />
               <div className="absolute inset-0 flex flex-col justify-between p-4 text-white">
                 <div>
