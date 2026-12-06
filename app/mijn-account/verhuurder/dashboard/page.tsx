@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { haalReserveringenVoorVerhuurder, haalBerichten, stuurBericht, type Reservering, type ReserveringBericht } from '@/lib/reserveringen';
+import BeheerVoertuigModal from '../mijn-voertuigen/components/BeheerVoertuigModal';
 import { fallbackImage } from '@/app/reisplanner/components/destination-images';
 import {
   Calendar,
@@ -63,6 +64,8 @@ export default function VerhuurderDashboardPage() {
   const [berichtText, setBerichtText] = useState('');
   const [verzendBusy, setVerzendBusy] = useState(false);
   const [huidigeId, setHuidigeId] = useState('');
+  const [selectedVoertuigForBeheer, setSelectedVoertuigForBeheer] = useState<any>(null);
+  const [beheerInitialTab, setBeheerInitialTab] = useState<'algemeen' | 'fotos' | 'kalender' | 'voorzieningen'>('algemeen');
 
   useEffect(() => {
     let active = true;
@@ -79,7 +82,7 @@ export default function VerhuurderDashboardPage() {
       const [{ data: v }, res] = await Promise.all([
         supabase
           .from('voertuigen')
-          .select('id, title, status, rating, personen, foto_urls, transmissie, verhuurder_id'),
+          .select('*'),
         haalReserveringenVoorVerhuurder(userId, (user?.user_metadata?.naam || user?.email || '') as string),
       ]);
 
@@ -403,9 +406,9 @@ export default function VerhuurderDashboardPage() {
                     <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">Actief</span>
                   </div>
                 </div>
-                <Link href={`/mijn-account/verhuurder/mijn-voertuigen/${v.id}`} className="text-[10px] font-bold text-[#0B7A7B] hover:underline whitespace-nowrap shrink-0">
+                <button type="button" onClick={() => { setBeheerInitialTab('algemeen'); setSelectedVoertuigForBeheer(v); }} className="text-[10px] font-bold text-[#0B7A7B] hover:underline whitespace-nowrap shrink-0 flex items-center cursor-pointer">
                   Beheren <ArrowRight className="w-3 h-3 ml-0.5" />
-                </Link>
+                </button>
               </div>
             ))}
             {voertuigen.length === 0 && (
@@ -649,6 +652,20 @@ export default function VerhuurderDashboardPage() {
           </div>
         </div>
       )}
+
+      <BeheerVoertuigModal
+        isOpen={Boolean(selectedVoertuigForBeheer)}
+        onClose={() => setSelectedVoertuigForBeheer(null)}
+        voertuig={selectedVoertuigForBeheer}
+        currentUser={{ id: huidigeId }}
+        initialTab={beheerInitialTab}
+        onVoertuigUpdated={(updated: any) => {
+          setSelectedVoertuigForBeheer(null);
+          if (updated?.id) {
+            setVoertuigen((prev) => prev.map((x) => (x.id === updated.id ? { ...x, ...updated } : x)));
+          }
+        }}
+      />
     </div>
   );
 }
