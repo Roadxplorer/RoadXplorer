@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { haalReserveringenVoorReiziger, markeerGeboekt, verwijderReservering, type Reservering } from '@/lib/reserveringen';
-import { Check, Clock, CalendarRange, Car, Loader2, Wallet, Trash2 } from 'lucide-react';
+import { Check, Clock, CalendarRange, Car, Loader2, Trash2 } from 'lucide-react';
 
 function euro(n: number | null | undefined): string {
   return `€${Math.round(Number(n) || 0).toLocaleString('nl-NL')}`;
@@ -87,6 +87,9 @@ export default function MijnBoekingenPage() {
             const badge = statusBadge(r.status);
             const deadline = r.eerste_betaling_deadline ? new Date(r.eerste_betaling_deadline) : null;
             const urenTot = deadline ? Math.max(0, Math.round((deadline.getTime() - Date.now()) / 3600000)) : null;
+            const totaal = (r.huursom || 0) + (r.boekingskosten || 0);
+            const betaald = r.status === 'geboekt' ? Number((r.betaling_schema as any)?.eersteBetaling ?? 0) : 0;
+            const openstaand = Math.max(0, totaal - betaald);
             return (
               <div key={r.id} className="rounded-2xl border border-white/10 bg-gradient-to-br from-[#0B2735] to-[#0F3A4A] p-4 text-white space-y-3">
                 <div className="flex items-start justify-between gap-3">
@@ -105,7 +108,21 @@ export default function MijnBoekingenPage() {
 
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-white/80">
                   <span className="flex items-center gap-1.5"><CalendarRange className="w-3.5 h-3.5 text-[#55D8CE]" />{r.ophaal_datum || '?'} t/m {r.retour_datum || '?'} · {r.reis_dagen || '?'} dagen</span>
-                  <span className="flex items-center gap-1.5"><Wallet className="w-3.5 h-3.5 text-[#E9C16F]" />Huursom {euro(r.huursom)} · kosten {euro(r.boekingskosten)}</span>
+                </div>
+
+                <div className="rounded-2xl border border-white/10 bg-white/5 p-3 space-y-1.5 text-[11px]">
+                  <div className="flex items-center justify-between">
+                    <span className="text-white/70">Totaal</span>
+                    <span className="font-black text-white">{euro(totaal)}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-emerald-300">Betaald</span>
+                    <span className="font-black text-emerald-300">{euro(betaald)}</span>
+                  </div>
+                  <div className="flex items-center justify-between border-t border-white/10 pt-1.5">
+                    <span className="text-amber-200">Nog te betalen</span>
+                    <span className="font-black text-amber-200">{euro(openstaand)}</span>
+                  </div>
                 </div>
 
                 {r.status === 'geaccepteerd' && (
