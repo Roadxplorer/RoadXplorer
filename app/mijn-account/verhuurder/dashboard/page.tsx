@@ -67,8 +67,7 @@ export default function VerhuurderDashboardPage() {
       const [{ data: v }, res] = await Promise.all([
         supabase
           .from('voertuigen')
-          .select('id, title, status, rating, personen, foto_urls, transmissie, verhuurder_id')
-          .eq('verhuurder_id', userId),
+          .select('id, title, status, rating, personen, foto_urls, transmissie, verhuurder_id'),
         haalReserveringenVoorVerhuurder(userId, (user?.user_metadata?.naam || user?.email || '') as string),
       ]);
 
