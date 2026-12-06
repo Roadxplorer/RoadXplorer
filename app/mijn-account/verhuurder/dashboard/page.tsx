@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-import { haalReserveringenVoorVerhuurder, type Reservering, type ReserveringBericht } from '@/lib/reserveringen';
+import { haalReserveringenVoorVerhuurder, haalBerichten, stuurBericht, type Reservering, type ReserveringBericht } from '@/lib/reserveringen';
 import { fallbackImage } from '@/app/reisplanner/components/destination-images';
 import {
   Calendar,
@@ -19,6 +19,7 @@ import {
   Clock,
   Truck,
   Sparkles,
+  X,
 } from 'lucide-react';
 
 type Voertuig = {
@@ -57,6 +58,11 @@ export default function VerhuurderDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [tipIndex, setTipIndex] = useState(0);
   const [omzetPeriode, setOmzetPeriode] = useState<'dag' | 'week' | 'maand' | 'jaar'>('maand');
+  const [openReserveringId, setOpenReserveringId] = useState<string | null>(null);
+  const [thread, setThread] = useState<ReserveringBericht[]>([]);
+  const [berichtText, setBerichtText] = useState('');
+  const [verzendBusy, setVerzendBusy] = useState(false);
+  const [huidigeId, setHuidigeId] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -65,6 +71,7 @@ export default function VerhuurderDashboardPage() {
       if (!active) return;
       const user = session?.user;
       const userId = user?.id ?? '';
+      setHuidigeId(userId);
       setVandaag(new Date());
       setBegroeting(getBegroeting());
       setNaam((user?.user_metadata?.naam || user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Verhuurder') as string);
@@ -103,6 +110,20 @@ export default function VerhuurderDashboardPage() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (openReserveringId) haalBerichten(openReserveringId).then(setThread);
+    else setThread([]);
+  }, [openReserveringId, verzendBusy]);
+
+  const verzend = async (id: string) => {
+    if (!berichtText.trim() || verzendBusy) return;
+    setVerzendBusy(true);
+    await stuurBericht(id, 'verhuurder', berichtText.trim(), huidigeId);
+    setBerichtText('');
+    setThread(await haalBerichten(id));
+    setVerzendBusy(false);
+  };
 
   const geboekt = reserveringen.filter((r) => r.status === 'geboekt');
   const aankomendeBoekingen = vandaag
@@ -201,7 +222,7 @@ export default function VerhuurderDashboardPage() {
     const afzenderLabel = m.afzender === 'reiziger' ? 'Reiziger' : m.afzender === 'verhuurder' ? 'Verhuurder' : 'Systeem';
     const isNieuw = diff <= 2 && m.afzender === 'reiziger';
     return (
-      <div key={i} className={`p-2.5 rounded-xl border cursor-pointer transition group ${isNieuw ? 'border-rose-200 bg-rose-50/60 hover:bg-rose-50' : 'border-gray-100 bg-gray-50/50 hover:bg-gray-100'}`}>
+      <div key={i} onClick={() => setOpenReserveringId(m.reservering_id)} className={`p-2.5 rounded-xl border cursor-pointer transition group ${isNieuw ? 'border-rose-200 bg-rose-50/60 hover:bg-rose-50' : 'border-gray-100 bg-gray-50/50 hover:bg-gray-100'}`}>
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <span className={isNieuw ? 'w-2 h-2 rounded-full bg-rose-500 shrink-0' : 'w-2 h-2 rounded-full bg-gray-300 shrink-0'} />
@@ -599,6 +620,35 @@ export default function VerhuurderDashboardPage() {
           </div>
         </div>
       </div>
+
+      {openReserveringId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setOpenReserveringId(null)}>
+          <div className="bg-white rounded-2xl w-full max-w-lg shadow-xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between p-4 border-b border-gray-100">
+              <div className="flex items-center gap-2">
+                <MessageSquare className="w-4 h-4 text-[#0B7A7B]" />
+                <h3 className="font-extrabold text-navy text-base">Gesprek</h3>
+              </div>
+              <button type="button" onClick={() => setOpenReserveringId(null)} aria-label="Sluiten" className="p-1.5 rounded-lg bg-gray-50 text-gray-500 hover:text-[#0B2735] transition cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-2 max-h-80 overflow-y-auto bg-gray-50">
+              {thread.length === 0 && <p className="text-[11px] text-gray-400">Nog geen berichten.</p>}
+              {thread.map((m) => (
+                <div key={m.id} className={`text-xs rounded-xl px-3 py-2 ${m.afzender === 'verhuurder' ? 'bg-[#0B7A7B]/10 text-[#0B2735] ml-6' : m.afzender === 'systeem' ? 'bg-amber-50 text-amber-800 mr-6' : 'bg-white border border-gray-200 mr-6'}`}>
+                  <p className="text-[9px] font-black uppercase tracking-wider text-gray-400 mb-0.5">{m.afzender}</p>
+                  {m.tekst}
+                </div>
+              ))}
+            </div>
+            <div className="flex items-center gap-2 p-4 border-t border-gray-100">
+              <input value={berichtText} onChange={(e) => setBerichtText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') verzend(openReserveringId); }} placeholder="Typ een bericht…" className="flex-1 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs outline-none focus:border-[#0B7A7B]" />
+              <button type="button" onClick={() => verzend(openReserveringId)} disabled={verzendBusy || !berichtText.trim()} className="p-2.5 rounded-xl bg-[#0B2735] text-white disabled:opacity-50 cursor-pointer">Verzend</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
