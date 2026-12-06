@@ -1563,7 +1563,7 @@ export default function ReisDashboard({
 
       {/* 1. HERO + REISBRIEF IN ÉÉN KAART */}
       <div className="rounded-3xl overflow-hidden shadow-xl border border-white/15">
-        <div className="relative min-h-[160px] sm:min-h-[180px] flex flex-col justify-between p-4 sm:p-5 text-white select-none bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923]">
+        <div className="relative min-h-[130px] sm:min-h-[150px] flex flex-col justify-between p-3 sm:p-4 text-white select-none bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923]">
           <img
             src={heroImage}
             alt={bestemming}

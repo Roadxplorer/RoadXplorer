@@ -100,7 +100,13 @@ export default function AddVoertuigModal({ isOpen, onClose, currentUser, onVoert
     if (!uid) return;
     prefillRef.current = true;
     haalVerhuurderInstellingen(uid).then((inst) => {
-      if (inst) setFormData((prev) => ({ ...prev, ...inst }));
+      if (!inst) return;
+      setFormData((prev) => ({
+        ...prev,
+        ...inst,
+        inbegrepen_kilometers:
+          inst.inbegrepen_kilometers === 'Onbeperkt' ? 'Onbeperkt' : Number(inst.inbegrepen_kilometers) || 0,
+      }));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, currentUser]);

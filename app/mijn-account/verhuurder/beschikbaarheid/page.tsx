@@ -42,8 +42,9 @@ export default function BeschikbaarheidPage() {
           (user?.id && x.verhuurder_id === user.id) ||
           (naam && (x.verhuurder_naam || '').toLowerCase().includes(naam.toLowerCase()))
       );
-      // Alleen voertuigen die daadwerkelijk aan deze verhuurder gekoppeld zijn.
-      const voertuigenLijst = gefilterd;
+      // Toon de gekoppelde voertuigen; zijn er geen (oude voertuigen zonder verhuurder_id),
+      // val dan terug op alle voertuigen (zelfde als "Mijn Voertuigen").
+      const voertuigenLijst = gefilterd.length > 0 ? gefilterd : alle;
       setVoertuigen(voertuigenLijst);
       setSelectedId(voertuigenLijst[0]?.id ?? null);
       setReserveringen(res);
