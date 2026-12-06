@@ -76,7 +76,7 @@ export default function MijnBoekingenPage() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <span className="font-extrabold text-navy block text-sm truncate">{r.voertuig_titel || 'Voertuig'}</span>
-                    <span className="text-gray-500 text-xs">{r.ophaal_datum || '?'} – {r.retour_datum || '?'} · {r.reis_dagen || '?'} dagen</span>
+                    <span className="text-gray-500 text-xs">Periode: {r.ophaal_datum || '?'} t/m {r.retour_datum || '?'} · {r.reis_dagen || '?'} dagen</span>
                   </div>
                   <span className={`${badge.cls} font-bold px-3 py-1 rounded-lg text-xs shrink-0`}>{badge.label}</span>
                 </div>

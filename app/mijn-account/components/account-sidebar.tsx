@@ -44,6 +44,7 @@ const navItems: Record<AccountRole, NavItem[]> = {
     { href: '/mijn-account/reiziger/mijn-campings', label: 'Mijn Campings', icon: Tent },
     { href: '/mijn-account/reiziger/mijn-uitrusting', label: 'Mijn Uitrusting', icon: Backpack },
     { href: '/mijn-account/reiziger/mijn-boekingen', label: 'Mijn Boekingen', icon: Calendar },
+    { href: '/mijn-account/reiziger/berichten', label: 'Berichten', icon: MessageSquare },
     { href: '/mijn-account/reiziger/mijn-reisverhaal', label: 'Mijn Reisverhaal', icon: Camera },
     { href: '/mijn-account/reiziger/favorieten', label: 'Favorieten', icon: Heart },
   ],

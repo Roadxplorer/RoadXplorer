@@ -121,7 +121,7 @@ export default function BoekingenPage() {
                 ) : (
                   <div className="text-gray-600">{r.vertrek_locatie || '?'} → {r.bestemming || '?'}</div>
                 )}
-                <div className="flex items-center gap-2 text-gray-600"><CalendarRange className="w-3.5 h-3.5 text-[#0B7A7B]" />{r.ophaal_datum || '?'} t/m {r.retour_datum || '?'} · {r.reis_dagen || '?'} dagen verhuur</div>
+                <div className="flex items-center gap-2 text-gray-600"><CalendarRange className="w-3.5 h-3.5 text-[#0B7A7B]" />Periode: {r.ophaal_datum || '?'} t/m {r.retour_datum || '?'} · {r.reis_dagen || '?'} dagen</div>
                 <div className="flex items-center gap-2 text-gray-600"><Wallet className="w-3.5 h-3.5 text-[#D6A23A]" />Huursom {euro(r.huursom)}{(r.borg || 0) > 0 ? ` · borg ${euro(r.borg)}` : ''} · kosten {euro(r.boekingskosten)}</div>
                 {r.bericht && <p className="text-gray-600 italic pt-1 border-t border-gray-200">“{r.bericht}”</p>}
               </div>

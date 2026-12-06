@@ -46,12 +46,10 @@ create index if not exists reservering_berichten_reservering_idx on public.reser
 alter table public.reserveringen enable row level security;
 alter table public.reservering_berichten enable row level security;
 
--- De reiziger ziet/maakt zijn eigen aanvragen; de verhuurder ziet aanvragen
--- voor eigen voertuigen. Aanvragen zonder bekende verhuurder_id (bestaande
--- voertuigen) zijn leesbaar voor verhuurders zodat de boekingenpagina werkt.
+-- De reiziger ziet zijn eigen reserveringen; de verhuurder ziet die van eigen voertuigen.
 drop policy if exists "reserveringen lezen" on public.reserveringen;
 create policy "reserveringen lezen" on public.reserveringen for select to authenticated
-  using (reiziger_id = auth.uid() or verhuurder_id = auth.uid() or verhuurder_id is null);
+  using (reiziger_id = auth.uid() or verhuurder_id = auth.uid());
 
 drop policy if exists "reserveringen aanmaken" on public.reserveringen;
 create policy "reserveringen aanmaken" on public.reserveringen for insert to authenticated
@@ -59,15 +57,36 @@ create policy "reserveringen aanmaken" on public.reserveringen for insert to aut
 
 drop policy if exists "reserveringen bijwerken" on public.reserveringen;
 create policy "reserveringen bijwerken" on public.reserveringen for update to authenticated
-  using (reiziger_id = auth.uid() or verhuurder_id = auth.uid() or verhuurder_id is null);
+  using (reiziger_id = auth.uid() or verhuurder_id = auth.uid());
 
+-- Berichten zijn ALLEEN zichtbaar voor de reiziger en de verhuurder van die reservering.
 drop policy if exists "berichten lezen" on public.reservering_berichten;
 create policy "berichten lezen" on public.reservering_berichten for select to authenticated
-  using (true);
+  using (
+    exists (
+      select 1 from public.reserveringen r
+      where r.id = reservering_id
+        and (r.reiziger_id = auth.uid() or r.verhuurder_id = auth.uid())
+    )
+  );
 
 drop policy if exists "berichten aanmaken" on public.reservering_berichten;
 create policy "berichten aanmaken" on public.reservering_berichten for insert to authenticated
-  with check (true);
+  with check (
+    exists (
+      select 1 from public.reserveringen r
+      where r.id = reservering_id
+        and (r.reiziger_id = auth.uid() or r.verhuurder_id = auth.uid())
+    )
+  );
+
+-- Koppel bestaande reserveringen aan de verhuurder van het voertuig.
+update public.reserveringen r
+set verhuurder_id = v.verhuurder_id
+from public.voertuigen v
+where r.voertuig_id = v.id
+  and r.verhuurder_id is null
+  and v.verhuurder_id is not null;
 
 -- Koppel voertuigen optioneel aan een verhuurder-account (voor RLS/boeking).
 alter table public.voertuigen add column if not exists verhuurder_id uuid null;

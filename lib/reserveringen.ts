@@ -66,11 +66,22 @@ export async function maakReservering(input: {
   samenvatting?: Record<string, unknown> | null;
   betalingSchema?: BetalingSchema | null;
 }): Promise<{ data: Reservering | null; error: string | null }> {
+  // Koppel de reservering aan de verhuurder van het voertuig (voor RLS/berichten).
+  let verhuurderId = input.verhuurderId ?? null;
+  if (!verhuurderId && input.voertuigId) {
+    const { data: voertuig } = await supabase
+      .from('voertuigen')
+      .select('verhuurder_id')
+      .eq('id', input.voertuigId)
+      .maybeSingle();
+    verhuurderId = (voertuig as { verhuurder_id?: string | null } | null)?.verhuurder_id ?? null;
+  }
+
   const { data, error } = await supabase
     .from(TBL)
     .insert({
       reiziger_id: input.reizigerId,
-      verhuurder_id: input.verhuurderId ?? null,
+      verhuurder_id: verhuurderId,
       voertuig_id: input.voertuigId ?? null,
       reis_id: input.reisId ?? null,
       voertuig_titel: input.voertuigTitel ?? null,
