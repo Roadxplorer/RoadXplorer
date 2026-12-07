@@ -319,6 +319,9 @@ export default function ChatWizard({
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('populair');
   const [showAllCountries, setShowAllCountries] = useState(false);
+  // Populaire landen worden dynamisch bepaald door de meest opgeslagen
+  // bestemmingen (fallback: vaste selectie zolang er te weinig data is).
+  const [populaireLanden, setPopulaireLanden] = useState<string[]>(POPULAIRE_LANDEN);
   const [countryImages, setCountryImages] = useState<Record<string, string>>({});
   const [reisverslag, setReisverslag] = useState<string[]>([]);
   const isHuurCamperOfCaravan = profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan';
@@ -637,7 +640,7 @@ export default function ChatWizard({
     let lijst = WORLD_DESTINATIONS;
     if (!showAllCountries) {
       if (activeTab === 'populair') {
-        lijst = WORLD_DESTINATIONS.filter((d) => POPULAIRE_LANDEN.includes(d.naam));
+        lijst = WORLD_DESTINATIONS.filter((d) => populaireLanden.includes(d.naam));
       } else if (activeTab === 'europa') {
         lijst = WORLD_DESTINATIONS.filter((d) => d.regio === 'Europa');
       } else if (activeTab === 'noord_amerika') {
@@ -655,7 +658,35 @@ export default function ChatWizard({
       lijst = lijst.filter((d) => d.naam.toLowerCase().includes(q));
     }
     return lijst;
-  }, [activeTab, searchQuery, showAllCountries, autoDetectedCountry]);
+  }, [activeTab, searchQuery, showAllCountries, autoDetectedCountry, populaireLanden]);
+
+  // Haal de meest gekozen landen op uit alle opgeslagen reizen en vul daarmee
+  // het "Populair"-tabblad. Bij te weinig data blijft de vaste selectie staan.
+  useEffect(() => {
+    let actief = true;
+    (async () => {
+      try {
+        const res = await fetch('/api/populaire-reizen?limit=12');
+        const data = await res.json();
+        if (!actief || !data?.success || !Array.isArray(data.reizen)) return;
+        const namen = WORLD_DESTINATIONS.map((d) => d.naam);
+        const gekozen = data.reizen
+          .map((r: any) => {
+            const land = String(r?.land || '').trim();
+            return namen.find((n) => n.toLowerCase() === land.toLowerCase());
+          })
+          .filter((n: string | undefined): n is string => Boolean(n));
+        if (gekozen.length >= 3) {
+          setPopulaireLanden(Array.from(new Set(gekozen)));
+        }
+      } catch {
+        // Stil falen: de vaste selectie blijft dan zichtbaar.
+      }
+    })();
+    return () => {
+      actief = false;
+    };
+  }, []);
 
   // Fetch landafbeeldingen van Wikipedia REST API (Wikimedia Commons)
   useEffect(() => {

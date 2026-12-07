@@ -12,12 +12,17 @@ type Groep = {
 const gemiddelde = (waarden: number[]) =>
   waarden.length ? Math.round(waarden.reduce((a, b) => a + b, 0) / waarden.length) : 0;
 
-// GET /api/populaire-reizen
-// Aggregeert alle opgeslagen reizen (tabel: reisplannen) en geeft de 3
-// bestemmingen (landen) terug die het vaakst zijn opgeslagen.
-export async function GET() {
+// GET /api/populaire-reizen?limit=3
+// Aggregeert alle opgeslagen reizen (tabel: reisplannen) en geeft de bestemmingen
+// (landen) terug die het vaakst zijn opgeslagen (standaard top 3).
+export async function GET(request: Request) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  const limiet = Math.min(
+    50,
+    Math.max(1, Number(new URL(request.url).searchParams.get('limit')) || 3)
+  );
 
   if (!url || !serviceKey) {
     return NextResponse.json({ success: false, reizen: [] });
@@ -76,7 +81,7 @@ export async function GET() {
 
     const reizen = Array.from(groepen.values())
       .sort((a, b) => b.aantal - a.aantal)
-      .slice(0, 3)
+      .slice(0, limiet)
       .map((groep) => ({
         land: groep.land,
         aantal: groep.aantal,
