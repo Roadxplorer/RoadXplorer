@@ -1775,7 +1775,7 @@ export default function ReisDashboard({
           onClick={openTripEditModal}
           aria-label="Reisperiode aanpassen"
           title="Reisperiode aanpassen"
-          className="group flex items-center min-w-0 rounded-xl border border-gray-200/60 bg-white/70 text-left transition hover:border-[#A2D0D8] hover:bg-white/85 min-h-[48px] cursor-pointer"
+          className="group flex items-center min-w-0 rounded-xl border border-white/10 bg-white/[0.06] text-left transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12] min-h-[48px] cursor-pointer"
         >
           <img
             key={heroFotoSrc}
@@ -1785,12 +1785,12 @@ export default function ReisDashboard({
             onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
           />
           <div className="min-w-0 flex-1 px-2.5 py-2">
-            <div className="flex items-center gap-1.5 text-gray-500">
+            <div className="flex items-center gap-1.5 text-white/70">
               <MapPin className="h-4 w-4 shrink-0 text-[#0B7A7B]" />
               <span className="truncate text-[10px] font-extrabold uppercase tracking-[0.08em] sm:text-[11px]">Reis naar</span>
             </div>
-            <span className="mt-1 block truncate text-sm font-black leading-tight text-[#0B2735] sm:text-base">{bestemming}</span>
-            <p className="mt-0.5 truncate text-[10px] font-semibold text-gray-400">
+            <span className="mt-1 block truncate text-sm font-black leading-tight text-white sm:text-base">{bestemming}</span>
+            <p className="mt-0.5 truncate text-[10px] font-semibold text-white/55">
               {startDatum} – {eindDatum}{totaalDagen ? ` · ${totaalDagen} dagen` : ''}
             </p>
           </div>
@@ -1803,7 +1803,7 @@ export default function ReisDashboard({
           onClick={() => setShowVoertuigModal(true)}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowVoertuigModal(true); } }}
           title="Voertuig bekijken"
-          className="group flex items-center min-w-0 rounded-xl border border-gray-200/60 bg-white/70 text-[#0B2735] min-h-[48px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-white/85"
+          className="group flex items-center min-w-0 rounded-xl border border-white/10 bg-white/[0.06] text-white min-h-[48px] cursor-pointer transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12]"
         >
           <img
             src={voertuigFoto}
@@ -1812,12 +1812,12 @@ export default function ReisDashboard({
             onError={(e) => { (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=200&q=80'; }}
           />
           <div className="min-w-0 flex-1 px-2.5 py-2">
-            <div className="flex items-center gap-1.5 text-gray-500">
+            <div className="flex items-center gap-1.5 text-white/70">
               <Car className="h-4 w-4 shrink-0 text-[#0B7A7B]" />
               <span className="truncate text-[10px] font-extrabold uppercase tracking-[0.08em] sm:text-[11px]">Voertuig</span>
             </div>
             <span className="mt-1 block truncate text-sm font-black leading-tight sm:text-base">{voertuigNaam}</span>
-            <p className="mt-0.5 truncate text-[10px] font-semibold text-gray-400">
+            <p className="mt-0.5 truncate text-[10px] font-semibold text-white/55">
               {reserveringStatus ? `Status: ${reserveringStatus}` : `Van ${startDatum}`}
             </p>
           </div>
@@ -1874,7 +1874,7 @@ export default function ReisDashboard({
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowVoertuigModal(true); } }}
             aria-label="Voertuig bekijken"
             title="Voertuig bekijken"
-            className="group flex items-center min-w-0 rounded-xl border border-gray-200/60 bg-white/70 text-[#0B2735] min-h-[48px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-white/85"
+            className="group flex items-center min-w-0 rounded-xl border border-white/10 bg-white/[0.06] text-white min-h-[48px] cursor-pointer transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12]"
           >
             <img
               src={voertuigFoto}
@@ -1883,12 +1883,12 @@ export default function ReisDashboard({
               onError={(e) => { (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=200&q=80'; }}
             />
             <div className="min-w-0 flex-1 px-2.5 py-2">
-              <div className="flex items-center gap-1.5 text-gray-500">
+              <div className="flex items-center gap-1.5 text-white/70">
                 <Car className="h-4 w-4 shrink-0 text-[#0B7A7B]" />
                 <span className="truncate text-[10px] font-extrabold uppercase tracking-[0.08em] sm:text-[11px]">Voertuig</span>
               </div>
               <span className="mt-1 block truncate text-sm font-black leading-tight sm:text-base">{voertuigNaam}</span>
-              <p className="mt-0.5 truncate text-[10px] font-semibold text-gray-400">Van {startDatum}</p>
+              <p className="mt-0.5 truncate text-[10px] font-semibold text-white/55">Van {startDatum}</p>
             </div>
             <div className="flex flex-col items-center gap-1 py-2 pr-2">
               <div className="relative group/btn">
@@ -1914,7 +1914,7 @@ export default function ReisDashboard({
           onClick={() => setShowCampingsModal(true)}
           aria-label="Campings bekijken"
           title="Campings bekijken"
-          className="group flex items-center min-w-0 rounded-xl border border-gray-200/60 bg-white/70 text-left text-[#0B2735] min-h-[48px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-white/85"
+          className="group flex items-center min-w-0 rounded-xl border border-white/10 bg-white/[0.06] text-left text-white min-h-[48px] cursor-pointer transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12]"
         >
           <img
             src="https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=200&q=80"
@@ -1923,12 +1923,12 @@ export default function ReisDashboard({
             onError={(e) => { (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=200&q=80'; }}
           />
           <div className="min-w-0 flex-1 px-2.5 py-2">
-            <div className="flex items-center gap-1.5 text-gray-500">
+            <div className="flex items-center gap-1.5 text-white/70">
               <Tent className="h-4 w-4 shrink-0 text-[#0B7A7B]" />
               <span className="truncate text-[10px] font-extrabold uppercase tracking-[0.08em] sm:text-[11px]">Campings</span>
             </div>
             <span className="mt-1 block truncate text-sm font-black leading-tight sm:text-base">{campingsCount} campings</span>
-            <p className="mt-0.5 truncate text-[10px] font-semibold text-gray-400">Geselecteerd</p>
+            <p className="mt-0.5 truncate text-[10px] font-semibold text-white/55">Geselecteerd</p>
           </div>
         </button>
 
@@ -1937,7 +1937,7 @@ export default function ReisDashboard({
           onClick={() => setShowUitrustingModal(true)}
           aria-label="Uitrusting bekijken"
           title="Uitrusting bekijken"
-          className="group flex items-center min-w-0 rounded-xl border border-gray-200/60 bg-white/70 text-left text-[#0B2735] min-h-[48px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-white/85"
+          className="group flex items-center min-w-0 rounded-xl border border-white/10 bg-white/[0.06] text-left text-white min-h-[48px] cursor-pointer transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12]"
         >
           <img
             src="https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=200&q=80"
@@ -1946,12 +1946,12 @@ export default function ReisDashboard({
             onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
           />
           <div className="min-w-0 flex-1 px-2.5 py-2">
-            <div className="flex items-center gap-1.5 text-gray-500">
+            <div className="flex items-center gap-1.5 text-white/70">
               <Backpack className="h-4 w-4 shrink-0 text-[#0B7A7B]" />
               <span className="truncate text-[10px] font-extrabold uppercase tracking-[0.08em] sm:text-[11px]">Uitrusting</span>
             </div>
             <span className="mt-1 block truncate text-sm font-black leading-tight sm:text-base">{uitrustingNaam}</span>
-            <p className="mt-0.5 truncate text-[10px] font-semibold text-gray-400">Gereserveerd</p>
+            <p className="mt-0.5 truncate text-[10px] font-semibold text-white/55">Gereserveerd</p>
           </div>
         </button>
 
@@ -1960,9 +1960,9 @@ export default function ReisDashboard({
           onClick={() => setShowChecklistModal(true)}
           aria-label="Checklist bekijken"
           title="Checklist bekijken"
-          className="group min-w-0 rounded-xl border border-gray-200/60 bg-white/70 text-left text-[#0B2735] min-h-[62px] px-2.5 py-2 cursor-pointer transition hover:border-[#A2D0D8] hover:bg-white/85"
+          className="group min-w-0 rounded-xl border border-white/10 bg-white/[0.06] text-left text-[#0B2735] min-h-[62px] px-2.5 py-2 cursor-pointer transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12]"
         >
-          <div className="flex items-center gap-1.5 text-gray-500">
+          <div className="flex items-center gap-1.5 text-white/70">
             <Check className="h-4 w-4 shrink-0 text-[#0B7A7B]" />
             <span className="truncate text-[10px] font-extrabold uppercase tracking-[0.08em] sm:text-[11px]">Reis gereed</span>
           </div>
