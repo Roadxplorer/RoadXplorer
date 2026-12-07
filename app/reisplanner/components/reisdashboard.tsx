@@ -1536,17 +1536,17 @@ export default function ReisDashboard({
       )}
 
       {/* 1. HERO + REISBRIEF IN ÉÉN KAART */}
-      <div className="-mt-5 overflow-hidden shadow-xl border border-white/15">
-        <div className="relative min-h-[88px] sm:min-h-[104px] flex flex-col justify-between p-2 sm:p-2.5 text-white select-none bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923]">
+      <div className="-mt-5 shadow-xl border border-white/15">
+        <div className="relative min-h-[150px] sm:min-h-[200px] flex flex-col justify-between p-2 sm:p-2.5 text-white select-none bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923]">
           <img
             key={heroFotoSrc}
             src={heroFotoSrc}
             alt={bestemming}
-            className="absolute inset-0 h-full w-full object-cover"
+            className="absolute inset-x-0 top-0 h-[calc(100%+2.5rem)] w-full object-cover"
             style={{ objectPosition: 'center 42%' }}
             onError={() => setHeroGefaald((prev) => new Set(prev).add(heroFotoSrc))}
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#061923]/85 via-[#061923]/45 to-[#061923]/10" />
+          <div className="absolute inset-x-0 top-0 h-[calc(100%+2.5rem)] bg-gradient-to-r from-[#061923]/85 via-[#061923]/45 to-[#061923]/10" />
 
         <div className="relative z-10 flex flex-col gap-2">
           {/* Breadcrumb + acties — direct onderdeel van de hero (geen aparte balk) */}
@@ -1701,7 +1701,7 @@ export default function ReisDashboard({
       )}
 
       {/* Reisbrief — normaal website-onderdeel (geen hero) */}
-      <div className="bg-white rounded-3xl border border-gray-200/90 shadow-sm p-3 sm:p-4 text-[#0B2735]">
+      <div className="relative z-10 bg-white rounded-3xl border border-gray-200/90 shadow-sm p-3 sm:p-4 text-[#0B2735]">
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2">
         <button
           type="button"
