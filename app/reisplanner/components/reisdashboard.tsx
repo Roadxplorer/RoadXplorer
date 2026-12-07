@@ -1556,7 +1556,7 @@ export default function ReisDashboard({
 
       {/* 1. HERO + REISBRIEF IN ÉÉN KAART */}
       <div className="-mt-5 shadow-xl border border-white/15">
-        <div className="relative min-h-[150px] sm:min-h-[200px] flex flex-col justify-between p-2 sm:p-2.5 text-white select-none bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923]">
+        <div className="relative min-h-[130px] sm:min-h-[170px] flex flex-col justify-between p-2 sm:p-2.5 text-white select-none bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923]">
           <img
             key={heroFotoSrc}
             src={heroFotoSrc}
@@ -1622,21 +1622,15 @@ export default function ReisDashboard({
 
           <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-4">
           <div className="space-y-1.5 max-w-3xl">
-            <h1 className="text-base sm:text-lg lg:text-xl font-black tracking-tight drop-shadow-md break-words">
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight break-words bg-gradient-to-r from-[#E9C16F] via-white to-[#8FE3DB] bg-clip-text text-transparent">
               Mijn Reis
             </h1>
-            <p className="text-xs sm:text-sm font-bold text-white/95 drop-shadow-sm">
+            <p className="text-sm sm:text-base font-bold text-white/95 drop-shadow-sm">
               Alles op één plek. Van droom tot avontuur.
             </p>
-            <p className="text-xs sm:text-sm font-semibold text-white/85 drop-shadow-sm max-w-xl">
+            <p className="text-sm sm:text-base font-semibold text-white/85 drop-shadow-sm max-w-xl">
               Hier vind je al je plannen, boekingen en inspiratie voor een onvergetelijke reis.
             </p>
-            {dagenTotVertrek !== null && dagenTotVertrek >= 0 && (
-              <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#E9C16F] to-[#D6A637] px-3 py-1 text-[10px] font-black text-[#0B2735] shadow-md shadow-[#D6A637]/30">
-                <Clock className="h-3.5 w-3.5" />
-                {dagenTotVertrek === 0 ? 'Vertrek vandaag!' : `Nog ${dagenTotVertrek} ${dagenTotVertrek === 1 ? 'dag' : 'dagen'} tot vertrek`}
-              </span>
-            )}
           </div>
 
           <div className="flex flex-col sm:items-end gap-2.5">
@@ -1720,7 +1714,15 @@ export default function ReisDashboard({
       )}
 
       {/* Reisbrief — normaal website-onderdeel (geen hero) */}
-      <div className="relative z-10 -mb-1 lg:-mb-2 bg-white rounded-xl border border-gray-200/90 shadow-sm p-1.5 sm:p-2 text-[#0B2735]">
+      <div className="relative z-10 -mt-1 -mb-1 lg:-mb-2 bg-white rounded-xl border border-gray-200/90 shadow-sm p-1.5 sm:p-2 text-[#0B2735]">
+        {dagenTotVertrek !== null && dagenTotVertrek >= 0 && (
+          <div className="flex justify-end mb-1">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#E9C16F] to-[#D6A637] px-3 py-1 text-[10px] font-black text-[#0B2735] shadow-sm">
+              <Clock className="h-3.5 w-3.5" />
+              {dagenTotVertrek === 0 ? 'Vertrek vandaag!' : `Nog ${dagenTotVertrek} ${dagenTotVertrek === 1 ? 'dag' : 'dagen'} tot vertrek`}
+            </span>
+          </div>
+        )}
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2">
         <button
           type="button"
