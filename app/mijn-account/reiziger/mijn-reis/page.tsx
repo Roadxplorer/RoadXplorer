@@ -5,7 +5,7 @@ import Link from 'next/link';
 import ReisDashboard from '@/app/reisplanner/components/reisdashboard';
 import DagDetailModal from '@/app/reisplanner/components/dagdetailmodal';
 import type { Reisvoorziening } from '@/app/reisplanner/reisvoorzieningen';
-import { fetchPlaceImage } from '@/app/reisplanner/components/destination-images';
+import { fetchHeroImage } from '@/app/reisplanner/components/destination-images';
 import { supabase } from '@/lib/supabase';
 import { Compass, MapPin, Plus, ArrowRight, Clock, Trash2, Calendar } from 'lucide-react';
 
@@ -131,7 +131,7 @@ export default function MijnReisPage() {
       trips.map(async (t: any) => {
         const naam = String((t?.plan_data?.bestemming || '')).split(/[(,/·–]|→/)[0].trim();
         if (naam.length < 2) return;
-        const src = await fetchPlaceImage(naam);
+        const src = await fetchHeroImage(naam);
         if (src) updates[t.id] = src;
       })
     ).then(() => {
@@ -537,6 +537,7 @@ export default function MijnReisPage() {
         tripsCount={trips.length}
         heroAchtergrondFoto="/homepage background.webp"
         kaartTegenRanden
+        donkereKaarten
       />
 
       <DagDetailModal

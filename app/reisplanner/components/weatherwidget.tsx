@@ -25,6 +25,7 @@ interface WeatherCardProps {
   variant?: 'overview' | 'daily';
   targetDate?: string | null;
   forecastLabel?: string;
+  donker?: boolean;
 }
 
 function weatherCodeToLabel(code: number): string {
@@ -84,6 +85,7 @@ function WeatherCard({
   variant = 'overview',
   targetDate,
   forecastLabel = 'Geselecteerde etappe',
+  donker = false,
 }: WeatherCardProps) {
   const [weather, setWeather] = useState<WeatherData | null>(null);
   const [forecast, setForecast] = useState<DailyForecast[]>([]);
@@ -206,13 +208,17 @@ function WeatherCard({
   }, [land, useGps]);
 
   if (variant === 'daily') {
+    const kKaart = donker ? 'bg-white/5 border-white/10 backdrop-blur-sm' : 'bg-white border-gray-200/90';
+    const kTitel = donker ? 'text-white' : 'text-[#0B2735]';
+    const kSub = donker ? 'text-white/60' : 'text-gray-500';
+    const kLaden = donker ? 'bg-white/5 border-white/10 backdrop-blur-sm' : 'bg-white border-gray-200';
     if (loading) {
       return (
-        <div className="bg-white rounded-3xl p-4 border border-gray-200 shadow-sm flex items-center gap-3 animate-pulse">
+        <div className={`${kLaden} rounded-3xl p-4 flex items-center gap-3 animate-pulse`}>
           <PremiumDashboardIcon icon={Compass} tone="teal" size="sm" />
           <div className="space-y-1">
-            <p className="text-[10px] font-extrabold text-[#0B2735]">Echte weersverwachting ophalen...</p>
-            <p className="text-[10px] text-gray-500">{land}</p>
+            <p className={`text-[10px] font-extrabold ${kTitel}`}>Echte weersverwachting ophalen...</p>
+            <p className={`text-[10px] ${kSub}`}>{land}</p>
           </div>
         </div>
       );
@@ -220,11 +226,11 @@ function WeatherCard({
 
     if (error) {
       return (
-        <div role="status" className="bg-white rounded-3xl p-4 border border-gray-200 shadow-sm flex items-center gap-3">
+        <div role="status" className={`${kLaden} rounded-3xl p-4 flex items-center gap-3`}>
           <PremiumDashboardIcon icon={AlertCircle} tone="rose" size="sm" />
           <div className="space-y-1">
-            <p className="text-[10px] font-extrabold text-[#0B2735]">Weer niet beschikbaar</p>
-            <p className="text-[10px] text-gray-500">{error}</p>
+            <p className={`text-[10px] font-extrabold ${kTitel}`}>Weer niet beschikbaar</p>
+            <p className={`text-[10px] ${kSub}`}>{error}</p>
           </div>
         </div>
       );
@@ -237,17 +243,17 @@ function WeatherCard({
     const komendeDagen = datumVoorbij ? forecast.slice(0, 4) : [];
 
     return (
-      <div className="bg-white rounded-3xl border border-gray-200/90 shadow-sm p-4 space-y-3">
+      <div className={`${kKaart} rounded-3xl shadow-sm p-4 space-y-3`}>
         <div className="flex items-center gap-3">
           <PremiumDashboardIcon icon={Compass} tone="teal" size="sm" />
           <div className="min-w-0">
             <p className="text-[10px] font-bold text-[#0B7A7B] uppercase tracking-wider">
               {datumVoorbij ? 'Weer op je bestemming' : 'Weer op je etappe'}
             </p>
-            <h4 className="font-extrabold text-sm text-[#0B2735] truncate">
+            <h4 className={`font-extrabold text-sm ${kTitel} truncate`}>
               {datumVoorbij ? 'Verwachting komende dagen' : forecastLabel}
             </h4>
-            <p className="text-[11px] text-gray-500 truncate">{land}</p>
+            <p className={`text-[11px] ${kSub} truncate`}>{land}</p>
           </div>
         </div>
 
@@ -292,7 +298,7 @@ function WeatherCard({
               : `Een betrouwbare verwachting is beschikbaar tot ${laatsteVoorspelling ? formatDate(laatsteVoorspelling) : '16 dagen vooruit'}. Kom dichter bij vertrek terug.`}
           </p>
         )}
-        <p className="text-right text-[9px] text-gray-400">Weerdata: Open-Meteo</p>
+        <p className={`text-right text-[9px] ${donker ? 'text-white/50' : 'text-gray-400'}`}>Weerdata: Open-Meteo</p>
       </div>
     );
   }
@@ -422,10 +428,12 @@ export function DailyWeatherForecastCard({
   location,
   date,
   label,
+  donker = false,
 }: {
   location: string;
   date: string | null;
   label: string;
+  donker?: boolean;
 }) {
   return (
     <WeatherCard
@@ -434,6 +442,7 @@ export function DailyWeatherForecastCard({
       variant="daily"
       targetDate={date}
       forecastLabel={label}
+      donker={donker}
     />
   );
 }
