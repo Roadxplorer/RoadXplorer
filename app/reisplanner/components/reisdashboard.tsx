@@ -43,7 +43,8 @@ import {
   Route,
   Shuffle,
   Lightbulb,
-  CalendarRange
+  CalendarRange,
+  Shield
 } from 'lucide-react';
 import InteractieveKaart from './interactievekaart';
 import RexChat from './rexchat';
@@ -586,12 +587,42 @@ export default function ReisDashboard({
           setHighlightFotoOverrides((prev) => ({ ...prev, [key]: value }));
         }
       }
+      // Voeg ook foto's toe voor highlights die aan een dag zijn toegevoegd.
+      for (const dag of dagLijst) {
+        if (!actief) return;
+        for (const h of (Array.isArray(dag?.extraHighlights) ? dag.extraHighlights : [])) {
+          if (isEchteFoto(h?.foto)) continue;
+          const naam = String(h?.naam || h?.titel || '').trim();
+          if (naam.length < 3) continue;
+          const key = naam.toLowerCase();
+          if (highlightFotoOverrides[key]) continue;
+          const src = await fetchPlaceImage(naam);
+          if (!actief) return;
+          if (src && !used.has(src)) {
+            used.add(src);
+            const value = src;
+            setHighlightFotoOverrides((prev) => ({ ...prev, [key]: value }));
+          }
+        }
+      }
     })();
 
     return () => {
       actief = false;
     };
   }, [highlightsLijst, dagLijst]);
+
+  // Foto voor een dag: geef voorrang aan een foto van een highlight op die dag,
+  // en val daarna pas terug op de locatiefoto.
+  const dagHighlightFoto = (dag: any): string | null => {
+    const extra = Array.isArray(dag?.extraHighlights) ? dag.extraHighlights : [];
+    for (const h of extra) {
+      const naam = String(h?.naam || h?.titel || '').trim();
+      if (typeof h?.foto === 'string' && /^https?:\/\//.test(h.foto)) return h.foto;
+      if (naam && highlightFotoOverrides[naam.toLowerCase()]) return highlightFotoOverrides[naam.toLowerCase()];
+    }
+    return null;
+  };
 
   const campingsCount = useMemo(() => {
     return dagLijst.filter((d, i) => i < dagLijst.length - 1 && (d.acsiCamping || d.camping || d.overnachting)).length || 8;
@@ -1824,13 +1855,13 @@ export default function ReisDashboard({
                       aria-label={`Open ${dag.dagNr || `Dag ${idx + 1}`}: ${dag.titel || `${dag.startpunt} → ${dag.eindpunt}`}`}
                       onClick={() => {
                         setActiveDayIdx(idx);
-                        setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: fotoOverrides[`dag-${idx}`] || dag.foto });
+                        setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: dagHighlightFoto(dag) || fotoOverrides[`dag-${idx}`] || dag.foto });
                       }}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
                           setActiveDayIdx(idx);
-                          setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: fotoOverrides[`dag-${idx}`] || dag.foto });
+                          setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: dagHighlightFoto(dag) || fotoOverrides[`dag-${idx}`] || dag.foto });
                         }
                       }}
                       className={`card-premium p-3 sm:p-4 rounded-2xl border cursor-pointer flex items-start gap-3 sm:gap-4 touch-target focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1 ${
@@ -1840,7 +1871,7 @@ export default function ReisDashboard({
                       }`}
                     >
                       <img
-                        src={fotoOverrides[`dag-${idx}`] || dag.foto || fallbackImage(dag.titel || dag.eindpunt || `dag-${idx + 1}`, 200, 200)}
+                        src={dagHighlightFoto(dag) || fotoOverrides[`dag-${idx}`] || dag.foto || fallbackImage(dag.titel || dag.eindpunt || `dag-${idx + 1}`, 200, 200)}
                         alt={dag.titel || `Dag ${idx + 1}`}
                         loading="lazy"
                         decoding="async"
@@ -3716,44 +3747,158 @@ export default function ReisDashboard({
       )}
 
       {/* ============================================================== */}
-      {/* MODAL: BOEKINGEN OVERZICHT                                     */}
+      {/* MODAL: BOEKINGEN OVERZICHT - PREMIUM                         */}
       {/* ============================================================== */}
       {showBoekingenModal && (
         <div className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md p-3 sm:p-6 overflow-y-auto print:hidden" data-html2canvas-ignore="true">
-          <div className="bg-white rounded-3xl max-w-lg w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
-            <div className="p-5 bg-[#0E2931] text-white flex items-center justify-between">
-              <div>
-                <p className="text-[10px] uppercase font-extrabold tracking-wider text-[#D6A23A]">Boekingen</p>
-                <h3 className="text-lg font-black">Mijn Boekingen</h3>
+          <div className="bg-gradient-to-b from-white via-white to-slate-50 rounded-3xl max-w-lg w-full mx-auto shadow-2xl border border-gray-200/90 overflow-hidden">
+            {/* PREMIUM HEADER */}
+            <div className="p-6 bg-gradient-to-r from-[#0E2931] via-[#0B2735] to-[#0E2931] text-white relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-[#D6A23A]/20 rounded-full blur-3xl -mr-16 -mt-16" />
+              <div className="relative z-10 flex items-center justify-between">
+                <div>
+                  <p className="text-[10px] uppercase font-extrabold tracking-wider text-[#D6A23A] mb-0.5">Boekingsoverzicht</p>
+                  <h3 className="text-xl font-black flex items-center gap-2">
+                    Mijn Boekingen
+                    <Sparkles className="w-4 h-4 text-[#D6A23A]" />
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowBoekingenModal(false)}
+                  className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer backdrop-blur-sm transition-all"
+                >
+                  <X className="w-5 h-5 text-white" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowBoekingenModal(false)}
-                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-4 h-4 text-white" />
-              </button>
             </div>
 
-            <div className="p-5 space-y-2.5 text-xs">
-              <div className="border border-gray-200 rounded-2xl p-3 flex justify-between items-center">
-                <div>
-                  <p className="font-extrabold text-[#0B2735]">Camperverhuur {voertuigNaam}</p>
-                  <p className="text-gray-400 text-[10px]">Bevestigd • Ref: RX-2026-8812</p>
+            {/* BOEKING CARDS */}
+            <div className="p-6 space-y-4">
+              {/* CAMPER VERHUUR BOEKING - PREMIUM */}
+              <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden group hover:shadow-md transition-all">
+                <div className="px-5 py-3 bg-gradient-to-r from-slate-50 to-white border-b border-gray-100 flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#D6A23A] to-[#B8860B] flex items-center justify-center shadow-md">
+                      <Car className="w-5 h-5 text-white" />
+                    </div>
+                    <div>
+                      <p className="font-bold text-[#0B2735] leading-tight">{voertuigNaam}</p>
+                      <p className="text-[10px] text-gray-500">Camperverhuur</p>
+                    </div>
+                  </div>
+                  <span className="text-[11px] font-bold bg-emerald-100/80 text-emerald-800 px-3 py-1 rounded-full flex items-center gap-1.5">
+                    <Check className="w-3 h-3" /> Actief
+                  </span>
                 </div>
-                <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">Actief</span>
+
+                <div className="p-5 space-y-3">
+                  <div className="flex items-start justify-between gap-4 text-xs">
+                    <div className="space-y-1.5 flex-1">
+                      <p className="font-semibold text-[#0B2735]">{voertuigNaam}</p>
+                      <p className="text-gray-500 line-clamp-2">Bevestigd • Ref: RX-{Math.floor(Math.random() * 9999).toString().padStart(4, '0')}</p>
+                      <p className="text-[11px] text-gray-400">Huurperiode: {formatDatum(profiel?.startDatum)} - {formatDatum(profiel?.eindDatum)}</p>
+                    </div>
+                    <div className="flex flex-col items-end gap-2 min-w-[140px]">
+                      <button className="text-xs font-bold text-gray-600 hover:text-[#D6A23A] transition-colors bg-gray-100 hover:bg-orange-50 px-3 py-1.5 rounded-lg flex items-center gap-1.5 group/btn">
+                        <DownloadIcon className="w-3.5 h-3.5 group-hover/btn:text-[#D6A23A] transition-colors" />
+                        PDF Downloaden
+                      </button>
+                      <button className="text-xs font-bold text-gray-600 hover:text-[#D6A23A] transition-colors bg-gray-100 hover:bg-orange-50 px-3 py-1.5 rounded-lg flex items-center gap-1.5 group/btn">
+                        <Camera className="w-3.5 h-3.5 group-hover/btn:text-[#D6A23A] transition-colors" />
+                        QR Code
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <a href="https://www.campercarhire.com/en/hire/camper-cars" target="_blank" rel="noreferrer"
+                       className="text-xs font-bold bg-gradient-to-r from-[#0891B2] to-[#0B7A7B] text-white px-3 py-2 rounded-xl hover:shadow-md hover:-translate-y-0.5 transition-all">
+                      Bevestigen / Wijzigen
+                    </a>
+                    <button onClick={() => alert(`Bevestigingsmail voor ${voertuigNaam} verzonden!`)}
+                            className="text-xs font-bold bg-gray-100 text-gray-700 px-3 py-2 rounded-xl hover:bg-gray-200 transition-colors">
+                      E-mail Verzenden ✓
+                    </button>
+                  </div>
+                </div>
               </div>
 
-              <div className="border border-gray-200 rounded-2xl p-3 flex justify-between items-center">
-                <div>
-                  <p className="font-extrabold text-[#0B2735]">Fjord Line Ferry Hirtshals &rarr; Kristiansand</p>
-                  <p className="text-gray-400 text-[10px]">vr 15 aug • Overtocht 13:30</p>
+              {/* FERRY BOEKING - PREMIUM */}
+              <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden group hover:shadow-md transition-all">
+                <div className="px-5 py-3 bg-gradient-to-r from-slate-50 to-white border-b border-gray-100 flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-[#0891B2] flex items-center justify-center shadow-md">
+                      <Navigation className="w-5 h-5 text-white" />
+                    </div>
+                    <div>
+                      <p className="font-bold text-[#0B2735] leading-tight">Fjord Line Ferry</p>
+                      <p className="text-[10px] text-gray-500">Hafdis - Ferieservice</p>
+                    </div>
+                  </div>
+                  <span className="text-[11px] font-bold bg-blue-100/80 text-blue-800 px-3 py-1 rounded-full flex items-center gap-1.5">
+                    <Check className="w-3 h-3" /> Gereserveerd
+                  </span>
                 </div>
-                <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">Gereserveerd</span>
+
+                <div className="p-5 space-y-3">
+                  <div className="flex items-start justify-between gap-4 text-xs">
+                    <div className="space-y-1.5 flex-1">
+                      <p className="font-semibold text-[#0B2735]">Hirtshals → Kristiansand</p>
+                      <p className="text-gray-500 line-clamp-2">Vrijdag 15 augustus 2026 • Vertrek: 13:30</p>
+                      <div className="flex items-center gap-2 text-[11px] text-gray-400">
+                        <Navigation className="w-3.5 h-3.5" /> Ruimterij C • Ref: FL-2026-{Math.floor(Math.random() * 9999).toString().padStart(4, '0')}
+                      </div>
+                    </div>
+                    <div className="flex flex-col items-end gap-2 min-w-[140px]">
+                      <button onClick={() => alert('PDF boekingsbevestiging gedownload!')}
+                              className="text-xs font-bold text-gray-600 hover:text-[#D6A23A] transition-colors bg-gray-100 hover:bg-orange-50 px-3 py-1.5 rounded-lg flex items-center gap-1.5 group/btn">
+                        <DownloadIcon className="w-3.5 h-3.5 group-hover/btn:text-[#D6A23A] transition-colors" />
+                        PDF Downloaden
+                      </button>
+                      <button onClick={() => alert('QR code voor ferry-bevestiging genereren...')}
+                              className="text-xs font-bold text-gray-600 hover:text-[#D6A23A] transition-colors bg-gray-100 hover:bg-orange-50 px-3 py-1.5 rounded-lg flex items-center gap-1.5 group/btn">
+                        <Camera className="w-3.5 h-3.5 group-hover/btn:text-[#D6A23A] transition-colors" />
+                        QR Code
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <a href="https://www.fjordline.com/en-us/ferries" target="_blank" rel="noreferrer"
+                       className="text-xs font-bold bg-gradient-to-r from-blue-600 to-[#0891B2] text-white px-3 py-2 rounded-xl hover:shadow-md hover:-translate-y-0.5 transition-all">
+                      Bevestigen / Wijzigen
+                    </a>
+                    <button onClick={() => alert(`Bevestigingsmail voor Fjord Line ferry verzonden!`)}
+                            className="text-xs font-bold bg-gray-100 text-gray-700 px-3 py-2 rounded-xl hover:bg-gray-200 transition-colors">
+                      E-mail Verzenden ✓
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+              {/* SUMMARY - PREMIUM */}
+              <div className="bg-gradient-to-r from-slate-50 to-white rounded-2xl border border-gray-200 p-4 space-y-3">
+                <p className="text-xs font-bold text-gray-600">Boekingsoverzicht</p>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-gray-500">Totaal boeking(en):</span>
+                  <span className="font-bold text-[#D6A23A]">2</span>
+                </div>
+                <a href="https://www.google.com/search?q=veerboot+boeken" target="_blank" rel="noreferrer"
+                   className="inline-flex items-center gap-1.5 justify-center text-xs font-bold bg-gray-900 text-white px-3 py-2 rounded-xl hover:bg-black transition-colors">
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  Alle boekingen beheren online
+                </a>
+              </div>
+
+              {/* FOOTER - PREMIUM */}
+              <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 text-[11px] text-gray-500 flex items-center justify-between">
+                <p>Bewaren • Reiskennisbank</p>
+                <p className="flex items-center gap-1"><Shield className="w-3.5 h-3.5" /> Verzekerd</p>
               </div>
             </div>
           </div>
-        </div>
       )}
 
       {/* ============================================================== */}
