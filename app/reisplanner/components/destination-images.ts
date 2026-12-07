@@ -274,6 +274,23 @@ export function premiumBeeld(seed: string, thema?: string): string {
   return lijst[hashSeed(seed || 'roadxplorer') % lijst.length];
 }
 
+// Wijs per dag een UNIEKE premium afbeelding toe (geen dubbele foto's zolang de
+// pool toereikend is), met voorrang op het thema van die dag.
+export function premiumUniekeReeks(seeds: string[]): string[] {
+  const gebruikt = new Set<string>();
+  const alles = Array.from(new Set(Object.values(PREMIUM_BEELDEN).flat()));
+  return seeds.map((seed) => {
+    const thema = premiumThema(seed);
+    const pool = PREMIUM_BEELDEN[thema] || [];
+    const img =
+      pool.find((u) => !gebruikt.has(u)) ||
+      alles.find((u) => !gebruikt.has(u)) ||
+      premiumBeeld(seed, thema);
+    gebruikt.add(img);
+    return img;
+  });
+}
+
 /**
  * Laatste redmiddel wanneer er écht geen echte foto bestaat: een premium,
  * themagerelateerd beeld (hoge resolutie) i.p.v. een willekeurige placeholder.

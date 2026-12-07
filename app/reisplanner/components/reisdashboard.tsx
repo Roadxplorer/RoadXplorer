@@ -48,7 +48,7 @@ import {
 import InteractieveKaart from './interactievekaart';
 import RexChat from './rexchat';
 import { DailyWeatherForecastCard } from './weatherwidget';
-import { fetchDestinationImage, fetchPlaceImage, fetchHeroImage, fallbackImage, premiumBeeld } from './destination-images';
+import { fetchDestinationImage, fetchPlaceImage, fetchHeroImage, fallbackImage, premiumUniekeReeks } from './destination-images';
 import { ReisbriefVoortgang } from './reisbrief-stat';
 import PremiumDashboardIcon from './premium-dashboard-icon';
 import { getConcreteWandelingen } from '../wandelingen';
@@ -671,6 +671,18 @@ export default function ReisDashboard({
       return null;
     });
   }, [dagLijst, highlightsLijst, highlightFotoOverrides]);
+
+  // Unieke premium afbeelding per dag (geen dubbele foto's zolang de pool toereikend is).
+  const dagPremiumReeks = useMemo(
+    () =>
+      premiumUniekeReeks(
+        dagLijst.map(
+          (dag: any) =>
+            `${dag?.titel || ''} ${dag?.eindpunt || ''} ${dag?.startpunt || ''} ${dag?.beschrijving || ''}`
+        )
+      ),
+    [dagLijst]
+  );
 
   const campingsCount = useMemo(() => {
     return dagLijst.filter((d, i) => i < dagLijst.length - 1 && (d.acsiCamping || d.camping || d.overnachting)).length || 8;
@@ -2050,13 +2062,13 @@ export default function ReisDashboard({
                       aria-label={`Open ${dag.dagNr || `Dag ${idx + 1}`}: ${dag.titel || `${dag.startpunt} → ${dag.eindpunt}`}`}
                       onClick={() => {
                         setActiveDayIdx(idx);
-                        setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: premiumBeeld(`${dag.titel || ''} ${dag.eindpunt || ''} ${dag.beschrijving || ''}`) || dagHighlightFoto(dag) || dagHighlightAssignatie[idx] || fotoOverrides[`dag-${idx}`] || dag.foto });
+                        setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: dagPremiumReeks[idx] || dagHighlightFoto(dag) || dagHighlightAssignatie[idx] || fotoOverrides[`dag-${idx}`] || dag.foto });
                       }}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
                           setActiveDayIdx(idx);
-                          setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: premiumBeeld(`${dag.titel || ''} ${dag.eindpunt || ''} ${dag.beschrijving || ''}`) || dagHighlightFoto(dag) || dagHighlightAssignatie[idx] || fotoOverrides[`dag-${idx}`] || dag.foto });
+                          setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: dagPremiumReeks[idx] || dagHighlightFoto(dag) || dagHighlightAssignatie[idx] || fotoOverrides[`dag-${idx}`] || dag.foto });
                         }
                       }}
                       className={`card-premium p-3 sm:p-4 rounded-xl border cursor-pointer flex items-center gap-3 sm:gap-4 touch-target focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1 ${
@@ -2066,7 +2078,7 @@ export default function ReisDashboard({
                       }`}
                     >
                       <img
-                        src={premiumBeeld(`${dag.titel || ''} ${dag.eindpunt || ''} ${dag.beschrijving || ''}`) || dagHighlightFoto(dag) || dagHighlightAssignatie[idx] || fotoOverrides[`dag-${idx}`] || dag.foto || destinationImage || fallbackImage(dag.titel || dag.eindpunt || `dag-${idx + 1}`, 400, 400)}
+                        src={dagPremiumReeks[idx] || dagHighlightFoto(dag) || dagHighlightAssignatie[idx] || fotoOverrides[`dag-${idx}`] || dag.foto || destinationImage || fallbackImage(dag.titel || dag.eindpunt || `dag-${idx + 1}`, 400, 400)}
                         alt={dag.titel || `Dag ${idx + 1}`}
                         loading="lazy"
                         decoding="async"
