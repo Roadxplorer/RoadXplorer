@@ -1950,7 +1950,7 @@ export default function ReisDashboard({
                           setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: dagHighlightFoto(dag) || fotoOverrides[`dag-${idx}`] || dag.foto });
                         }
                       }}
-                      className={`card-premium p-3 sm:p-4 rounded-2xl border cursor-pointer flex items-start gap-3 sm:gap-4 touch-target focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1 ${
+                      className={`card-premium p-3 sm:p-4 rounded-lg border cursor-pointer flex items-start gap-3 sm:gap-4 touch-target focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1 ${
                         isSelected
                           ? 'bg-[#EBF5F6] border-[#A2D0D8] shadow-sm'
                           : 'bg-white hover:bg-gray-50/80 border-gray-200 hover:border-[#A2D0D8] hover:shadow-md'
@@ -1961,7 +1961,7 @@ export default function ReisDashboard({
                         alt={dag.titel || `Dag ${idx + 1}`}
                         loading="lazy"
                         decoding="async"
-                        className="w-11 h-11 sm:w-14 sm:h-14 rounded-xl object-cover shrink-0 border border-black/5 shadow-sm bg-gray-100"
+                        className="w-11 h-11 sm:w-14 sm:h-14 rounded-lg object-cover shrink-0 border border-black/5 shadow-sm bg-gray-100"
                         onError={(e) => { (e.target as HTMLImageElement).src = '/homepage background.webp'; }}
                       />
                       <div className="min-w-0 flex-1">
