@@ -1712,7 +1712,14 @@ export default function ReisDashboard({
         />
 
         {heeftListingVoertuig ? (
-        <div className="rounded-2xl border border-gray-200/70 bg-gray-50/40 px-2.5 py-2 text-[#0B2735] min-w-0 flex flex-col justify-between">
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => setShowVoertuigModal(true)}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowVoertuigModal(true); } }}
+          title="Voertuig bekijken"
+          className="rounded-2xl border border-gray-200/70 bg-gray-50/40 px-2.5 py-2 text-[#0B2735] min-w-0 flex flex-col justify-between cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/70"
+        >
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-gray-500">
               <Car className="h-4 w-4 shrink-0 text-[#0B7A7B]" />
@@ -1726,7 +1733,7 @@ export default function ReisDashboard({
           <div className="mt-1.5 flex items-center gap-1.5">
             <button
               type="button"
-              onClick={naarAnderVoertuig}
+              onClick={(e) => { e.stopPropagation(); naarAnderVoertuig(); }}
               title="Ander voertuig kiezen"
               aria-label="Ander voertuig kiezen"
               className="h-8 w-8 shrink-0 rounded-xl border border-gray-200 bg-white hover:bg-gray-100 flex items-center justify-center text-[#0B7A7B] transition cursor-pointer"
@@ -1735,7 +1742,7 @@ export default function ReisDashboard({
             </button>
             <button
               type="button"
-              onClick={openReservering}
+              onClick={(e) => { e.stopPropagation(); openReservering(); }}
               title="Voertuig reserveren of status bekijken"
               className="h-8 flex-1 min-w-0 rounded-xl bg-gradient-to-br from-[#E9C16F] to-[#D6A637] hover:from-[#f0cd86] hover:to-[#c99a2b] flex items-center justify-center gap-1.5 px-2 text-[#0B2735] font-extrabold text-[10px] uppercase tracking-wide shadow-md shadow-[#D6A637]/20 transition cursor-pointer"
             >
@@ -1744,7 +1751,7 @@ export default function ReisDashboard({
             </button>
             <button
               type="button"
-              onClick={verwijderVoertuigUitReis}
+              onClick={(e) => { e.stopPropagation(); verwijderVoertuigUitReis(); }}
               title="Voertuig uit de reis halen"
               aria-label="Voertuig uit de reis halen"
               className="h-8 w-8 shrink-0 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 flex items-center justify-center text-rose-500 transition cursor-pointer"
@@ -1863,7 +1870,7 @@ export default function ReisDashboard({
                       }`}
                     >
                       <img
-                        src={dagHighlightFoto(dag) || fotoOverrides[`dag-${idx}`] || dag.foto || fallbackImage(dag.titel || dag.eindpunt || `dag-${idx + 1}`, 200, 200)}
+                        src={dagHighlightFoto(dag) || fotoOverrides[`dag-${idx}`] || dag.foto || destinationImage || fallbackImage(dag.titel || dag.eindpunt || `dag-${idx + 1}`, 200, 200)}
                         alt={dag.titel || `Dag ${idx + 1}`}
                         loading="lazy"
                         decoding="async"
@@ -3648,9 +3655,10 @@ export default function ReisDashboard({
 
             <div className="p-5 space-y-3">
               <img
-                src="https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=600&q=80"
+                src={(profiel as any)?.gekozenHuurVoertuig?.foto || 'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=600&q=80'}
                 alt={voertuigNaam}
                 className="w-full h-44 rounded-2xl object-cover"
+                onError={(e) => { (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=600&q=80'; }}
               />
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="bg-gray-50 p-2.5 rounded-xl border border-gray-150">
@@ -3659,15 +3667,43 @@ export default function ReisDashboard({
                 </div>
                 <div className="bg-gray-50 p-2.5 rounded-xl border border-gray-150">
                   <p className="text-[10px] text-gray-400 font-bold uppercase">Slaapplaatsen</p>
-                  <p className="font-black text-[#0B2735]">4 personen (2 volw + 2 kids)</p>
+                  <p className="font-black text-[#0B2735]">
+                    {(profiel as any)?.gekozenHuurVoertuig?.slaapplaatsen
+                      ? `${(profiel as any).gekozenHuurVoertuig.slaapplaatsen} slaapplaatsen`
+                      : 'Nog te bepalen'}
+                  </p>
                 </div>
                 <div className="bg-gray-50 p-2.5 rounded-xl border border-gray-150">
-                  <p className="text-[10px] text-gray-400 font-bold uppercase">Brandstof</p>
-                  <p className="font-black text-[#0B2735]">Diesel (Euro 6)</p>
+                  <p className="text-[10px] text-gray-400 font-bold uppercase">Zitplaatsen</p>
+                  <p className="font-black text-[#0B2735]">
+                    {(profiel as any)?.gekozenHuurVoertuig?.personen
+                      ? `${(profiel as any).gekozenHuurVoertuig.personen} personen`
+                      : 'Nog te bepalen'}
+                  </p>
                 </div>
                 <div className="bg-gray-50 p-2.5 rounded-xl border border-gray-150">
-                  <p className="text-[10px] text-gray-400 font-bold uppercase">Verzekering</p>
-                  <p className="font-black text-emerald-800">All-risk + Pechhulp ✓</p>
+                  <p className="text-[10px] text-gray-400 font-bold uppercase">Lengte</p>
+                  <p className="font-black text-[#0B2735]">
+                    {(profiel as any)?.gekozenHuurVoertuig?.lengte
+                      ? `${(profiel as any).gekozenHuurVoertuig.lengte} m`
+                      : 'Nog te bepalen'}
+                  </p>
+                </div>
+                <div className="bg-gray-50 p-2.5 rounded-xl border border-gray-150">
+                  <p className="text-[10px] text-gray-400 font-bold uppercase">Prijs per dag</p>
+                  <p className="font-black text-[#0B2735]">
+                    {(profiel as any)?.gekozenHuurVoertuig?.prijs != null
+                      ? `€ ${(profiel as any).gekozenHuurVoertuig.prijs}`
+                      : (profiel as any)?.gekozenHuurVoertuig?.pricePerDay != null
+                      ? `€ ${(profiel as any).gekozenHuurVoertuig.pricePerDay}`
+                      : 'Nog te bepalen'}
+                  </p>
+                </div>
+                <div className="bg-gray-50 p-2.5 rounded-xl border border-gray-150">
+                  <p className="text-[10px] text-gray-400 font-bold uppercase">Locatie</p>
+                  <p className="font-black text-[#0B2735] truncate">
+                    {(profiel as any)?.gekozenHuurVoertuig?.locatie || vertrek || 'Nog te bepalen'}
+                  </p>
                 </div>
               </div>
             </div>

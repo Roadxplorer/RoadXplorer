@@ -353,17 +353,17 @@ ROUTE:
 ${JSON.stringify({ vertrekLocatie, bestemming, dagPlanningsLijst })}
 
 GENEREER DEZE TYPES:
-- "tankstation": voor ELKE rijdag minimaal 1 en bij lange etappes (> 300 km) 2 BESTAANDE tankstations op of vlak bij de route. Gebruik herkenbare ketens (bijv. Shell, BP, TotalEnergies, Esso, AVIA, Q8, JET, Aral, Agip, Eni) met de echte plaatsnaam.
+- "tankstation": voor ELKE rijdag minimaal 2 en bij lange etappes (> 300 km) 3 BESTAANDE tankstations op of vlak bij de route. Gebruik herkenbare ketens (bijv. Shell, BP, TotalEnergies, Esso, AVIA, Q8, JET, Aral, Agip, Eni) met de echte plaatsnaam.
 - "supermarkt": voor ELKE overnachting/dag-eindpunt minimaal 1 BESTAANDE supermarkt, bereikbaar met de camper. Gebruik herkenbare ketens (bijv. Albert Heijn, Jumbo, Lidl, Aldi, PLUS, Spar, REWE, Edeka, Coop, Migros, Intermarché, Carrefour, Conad) met de echte plaatsnaam.
 - "camping": meerdere ECHTE campings per regio/etappe langs de route (méér dan alleen de geplande overnachting), zodat de reiziger kan kiezen. Gebruik de bestaande naam en plaats.
-- "camperplaats": ECHTE gratis of goedkope camperplaatsen/aires/Stellplätze langs de route (bijv. gemeentelijke camperplaatsen, ACSI-aires, France Passion). Zet "gratis": true als overnachten gratis is.
+- "camperplaats": MEERDERE (2-3) ECHTE gratis of goedkope camperplaatsen/aires/Stellplätze per overnachting/regio langs de route (bijv. gemeentelijke camperplaatsen, ACSI-aires, France Passion). Zet "gratis": true als overnachten gratis is.
 - "ferry": alleen ECHTE veerverbindingen die de route daadwerkelijk nodig heeft, met naam van de verbinding en vertrek-/aankomsthaven.
 
 STRIKTE REGELS (belangrijk):
 - Verzin NIETS. Gebruik uitsluitend bestaande, verifieerbare campings, camperplaatsen, bedrijven en plaatsen.
 - Geef bij elke voorziening een bestaande naam, de echte plaatsnaam, reële GPS-coördinaten (lat/lng), aanbevolenDag en een korte, feitelijke uitleg.
-- Weet je een locatie niet zeker? Laat die specifieke stop dan weg in plaats van te gokken — maar zorg wél voor dekking per rijdag (tankstations), per overnachting (supermarkten) en meerdere camping-/overnachtingsopties per regio.
-- Streef naar 20-35 voorzieningen in totaal, verdeeld over de hele route. De route ligt in ${landen}.
+- Weet je een locatie niet zeker? Laat die specifieke stop dan weg in plaats van te gokken — maar zorg wél voor ruime dekking: meerdere tankstations per rijdag, per overnachting minimaal 1 supermarkt, meerdere gratis/goedkope camperplaatsen en meerdere campings per regio.
+- Streef naar 30-50 voorzieningen in totaal, verdeeld over de hele route. De route ligt in ${landen}.
 
 Antwoord uitsluitend als JSON:
 {
@@ -572,7 +572,7 @@ STRIKTE EISEN VOOR RIJKE OUTPUT:
      - Natuur & off-grid: voertuigen met zonnepaneel/offgrid krijgen hogere score bij natuur & avontuur sfeer.
      - Comfortniveau: premium voertuigen hoger bij comfortbudget, eenvoudigere bij laag budget.
      - Voertuig moet realistisch rijbaar zijn op de geplande route (bergpassen, smalle wegen, campings).
-11. Genereer in "reisvoorzieningen" voldoende praktische, BESTAANDE stops: per rijdag 1-2 tankstations (bij lange etappes meer), per overnachting 1-2 supermarkten, meerdere ECHTE campings per regio (méér dan alleen de geplande overnachting), echte gratis/goedkope camperplaatsen (aires/Stellplatz; zet "gratis": true) en ferryverbindingen alleen als de route écht een overtocht gebruikt. Gebruik herkenbare namen en echte plaatsnamen met reële coördinaten, aanbevolenDag en korte, feitelijke uitleg. Verzin niets; laat onzekere stops weg.
+ 11. Genereer in "reisvoorzieningen" ruim voldoende praktische, BESTAANDE stops: per rijdag 2-3 tankstations (bij lange etappes > 300 km 3), per overnachting 1-2 supermarkten, meerdere ECHTE campings per regio (méér dan alleen de geplande overnachting), MEERDERE (2-3) echte gratis/goedkope camperplaatsen/aires/Stellplätze per overnachting/regio (zet "gratis": true als gratis) en ferryverbindingen alleen als de route écht een overtocht gebruikt. Gebruik herkenbare namen en echte plaatsnamen met reële coördinaten, aanbevolenDag en korte, feitelijke uitleg. Verzin niets; laat onzekere stops weg.
 12. De LAATSTE dag van de reis is de TERUGREIS. Geef voor die laatste dag GEEN acsiCamping/overnachting en GEEN camping in "reisvoorzieningen" (wel tankstations/highlights indien van toepassing). De reis eindigt op de terugreis.
 
 Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
