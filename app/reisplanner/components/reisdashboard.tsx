@@ -617,8 +617,7 @@ export default function ReisDashboard({
     };
   }, [highlightsLijst, dagLijst]);
 
-  // Foto voor een dag: geef voorrang aan een foto van een highlight op die dag,
-  // en val daarna pas terug op de locatiefoto.
+  // Foto van een highlight die specifiek op deze dag staat (hoogste prioriteit).
   const dagHighlightFoto = (dag: any): string | null => {
     const extra = Array.isArray(dag?.extraHighlights) ? dag.extraHighlights : [];
     for (const h of extra) {
@@ -626,6 +625,26 @@ export default function ReisDashboard({
       if (typeof h?.foto === 'string' && /^https?:\/\//.test(h.foto)) return h.foto;
       if (naam && highlightFotoOverrides[naam.toLowerCase()]) return highlightFotoOverrides[naam.toLowerCase()];
     }
+    return null;
+  };
+
+  // Reservefoto: kies een relevante highlight uit de hele reis (voor dagen zonder
+  // eigen/locatiefoto), zodat ook die een passende afbeelding krijgen.
+  const dagAnyHighlightFoto = (dag: any): string | null => {
+    const tekst = `${dag?.titel || ''} ${dag?.beschrijving || ''} ${dag?.startpunt || ''} ${dag?.eindpunt || ''}`.toLowerCase();
+    const passend = (highlightsLijst || []).find((hl: any) => {
+      const naam = String(hl?.naam || hl?.titel || '').toLowerCase().trim();
+      return naam && tekst.includes(naam);
+    });
+    const bron =
+      passend ||
+      (highlightsLijst || []).find(
+        (hl: any) => hl?.foto || highlightFotoOverrides[String(hl?.naam || hl?.titel || '').toLowerCase()]
+      );
+    if (!bron) return null;
+    const naam = String(bron?.naam || bron?.titel || '').toLowerCase().trim();
+    if (naam && highlightFotoOverrides[naam]) return highlightFotoOverrides[naam];
+    if (typeof bron?.foto === 'string' && /^https?:\/\//.test(bron.foto)) return bron.foto;
     return null;
   };
 
@@ -1956,13 +1975,13 @@ export default function ReisDashboard({
                       aria-label={`Open ${dag.dagNr || `Dag ${idx + 1}`}: ${dag.titel || `${dag.startpunt} → ${dag.eindpunt}`}`}
                       onClick={() => {
                         setActiveDayIdx(idx);
-                        setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: dagHighlightFoto(dag) || fotoOverrides[`dag-${idx}`] || dag.foto });
+                        setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: dagHighlightFoto(dag) || fotoOverrides[`dag-${idx}`] || dag.foto || dagAnyHighlightFoto(dag) });
                       }}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
                           setActiveDayIdx(idx);
-                          setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: dagHighlightFoto(dag) || fotoOverrides[`dag-${idx}`] || dag.foto });
+                          setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: dagHighlightFoto(dag) || fotoOverrides[`dag-${idx}`] || dag.foto || dagAnyHighlightFoto(dag) });
                         }
                       }}
                       className={`card-premium p-3 sm:p-4 rounded-xl border cursor-pointer flex items-center gap-3 sm:gap-4 touch-target focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1 ${
@@ -1972,7 +1991,7 @@ export default function ReisDashboard({
                       }`}
                     >
                       <img
-                        src={dagHighlightFoto(dag) || fotoOverrides[`dag-${idx}`] || dag.foto || destinationImage || fallbackImage(dag.titel || dag.eindpunt || `dag-${idx + 1}`, 200, 200)}
+                        src={dagHighlightFoto(dag) || fotoOverrides[`dag-${idx}`] || dag.foto || dagAnyHighlightFoto(dag) || destinationImage || fallbackImage(dag.titel || dag.eindpunt || `dag-${idx + 1}`, 200, 200)}
                         alt={dag.titel || `Dag ${idx + 1}`}
                         loading="lazy"
                         decoding="async"
