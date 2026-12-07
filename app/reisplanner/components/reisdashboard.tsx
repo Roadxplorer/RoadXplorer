@@ -2039,16 +2039,16 @@ export default function ReisDashboard({
         : 'grid grid-cols-1 xl:grid-cols-[minmax(340px,1.3fr)_minmax(0,2.3fr)_minmax(300px,1fr)] gap-4 items-start'}>
         {/* LINKER KOLOM: DAGPLANNING TIMELINE - VERGROOT EN PROMINENTER */}
         <div className="space-y-4 order-1 xl:order-1">
-           <div className="bg-[#092B38] rounded-xl border border-white shadow-sm p-4">
-             <div className="flex flex-col gap-3 mb-4 pb-3 border-b border-white xl:flex-row xl:items-center xl:justify-between">
-              <div>
-                <h3 className="font-extrabold text-xs text-white">Dagplanning</h3>
-                <p className="text-[9px] text-white/55">{dagLijst.length} etappes</p>
-              </div>
+           <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
+             <div className="flex flex-col gap-3 mb-4 pb-3 border-b border-gray-200 xl:flex-row xl:items-center xl:justify-between">
+               <div>
+                 <h3 className="font-extrabold text-xs text-[#0B2735]">Dagplanning</h3>
+                 <p className="text-[9px] text-gray-500">{dagLijst.length} etappes</p>
+               </div>
               <button
                 type="button"
                 onClick={handleAddDag}
-                className="text-[11px] font-bold text-[#55D8CE] bg-white/10 hover:bg-white/20 border border-white/15 rounded-lg px-3 py-1.5 flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap"
+                 className="text-[11px] font-bold text-white bg-[#0B7A7B] hover:bg-teal-700 border border-[#0B7A7B] rounded-lg px-3 py-1.5 flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap"
               >
                 <PremiumDashboardIcon icon={Plus} tone="teal" size="xs" />
                 <span>Dag toevoegen</span>
