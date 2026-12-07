@@ -1708,12 +1708,12 @@ export default function ReisDashboard({
           onClick={openTripEditModal}
           aria-label="Reisperiode aanpassen"
           title="Reisperiode aanpassen"
-          className="group flex items-center min-w-0 rounded-lg border border-gray-200/60 bg-gray-50/30 text-left transition hover:border-[#A2D0D8] hover:bg-gray-100/60 min-h-[62px] cursor-pointer"
+          className="group flex items-center min-w-0 rounded-lg border border-gray-200/60 bg-gray-50/30 text-left transition hover:border-[#A2D0D8] hover:bg-gray-100/60 min-h-[54px] cursor-pointer"
         >
           <img
             src={destinationImage || heroFotoSrc}
             alt=""
-            className="h-14 w-14 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-[0.5cm]"
+            className="h-12 w-12 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-[0.5cm]"
             onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
           />
           <div className="min-w-0 flex-1 px-2.5 py-2">
@@ -1735,12 +1735,12 @@ export default function ReisDashboard({
           onClick={() => setShowVoertuigModal(true)}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowVoertuigModal(true); } }}
           title="Voertuig bekijken"
-          className="group flex items-center min-w-0 rounded-lg border border-gray-200/60 bg-gray-50/30 text-[#0B2735] min-h-[62px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
+          className="group flex items-center min-w-0 rounded-lg border border-gray-200/60 bg-gray-50/30 text-[#0B2735] min-h-[54px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
         >
           <img
             src={voertuigFoto}
             alt=""
-            className="h-14 w-14 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-[0.5cm]"
+            className="h-12 w-12 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-[0.5cm]"
             onError={(e) => { (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=200&q=80'; }}
           />
           <div className="min-w-0 flex-1 px-2.5 py-2">
@@ -1760,7 +1760,7 @@ export default function ReisDashboard({
                 onClick={(e) => { e.stopPropagation(); naarAnderVoertuig(); }}
                 title="Ander voertuig kiezen"
                 aria-label="Ander voertuig kiezen"
-                className="h-8 w-8 shrink-0 rounded-xl border border-gray-200 bg-white hover:bg-gray-100 flex items-center justify-center text-[#0B7A7B] transition cursor-pointer"
+                className="h-7 w-7 shrink-0 rounded-lg bg-gradient-to-br from-[#0B2735] to-[#0B4455] hover:from-[#123f4f] hover:to-[#0B5566] text-[#E9C16F] border border-white/10 shadow-md shadow-[#0B2735]/25 flex items-center justify-center transition cursor-pointer"
               >
                 <Search className="w-4 h-4" />
               </button>
@@ -1774,7 +1774,7 @@ export default function ReisDashboard({
                 onClick={(e) => { e.stopPropagation(); openReservering(); }}
                 title="Voertuig reserveren of status bekijken"
                 aria-label="Voertuig reserveren of status bekijken"
-                className="h-8 w-8 shrink-0 rounded-xl bg-gradient-to-br from-[#E9C16F] to-[#D6A637] hover:from-[#f0cd86] hover:to-[#c99a2b] flex items-center justify-center text-[#0B2735] shadow-md shadow-[#D6A637]/20 transition cursor-pointer"
+                className="h-7 w-7 shrink-0 rounded-lg bg-gradient-to-br from-[#0B2735] to-[#0B4455] hover:from-[#123f4f] hover:to-[#0B5566] text-[#E9C16F] border border-white/10 shadow-md shadow-[#0B2735]/25 flex items-center justify-center transition cursor-pointer"
               >
                 <CalendarRange className="w-4 h-4 shrink-0" />
               </button>
@@ -1788,7 +1788,7 @@ export default function ReisDashboard({
                 onClick={(e) => { e.stopPropagation(); verwijderVoertuigUitReis(); }}
                 title="Voertuig uit de reis halen"
                 aria-label="Voertuig uit de reis halen"
-                className="h-8 w-8 shrink-0 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 flex items-center justify-center text-rose-500 transition cursor-pointer"
+                className="h-7 w-7 shrink-0 rounded-lg bg-gradient-to-br from-[#0B2735] to-[#0B4455] hover:from-[#123f4f] hover:to-[#0B5566] text-[#E9C16F] border border-white/10 shadow-md shadow-[#0B2735]/25 flex items-center justify-center transition cursor-pointer"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -1804,12 +1804,12 @@ export default function ReisDashboard({
             onClick={() => setShowVoertuigModal(true)}
             aria-label="Voertuig bekijken"
             title="Voertuig bekijken"
-            className="group flex items-center min-w-0 rounded-lg border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[62px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
+            className="group flex items-center min-w-0 rounded-lg border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[54px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
           >
             <img
               src={voertuigFoto}
               alt=""
-              className="h-14 w-14 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-[0.5cm]"
+              className="h-12 w-12 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-[0.5cm]"
               onError={(e) => { (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=200&q=80'; }}
             />
             <div className="min-w-0 flex-1 px-2.5 py-2">
@@ -1828,12 +1828,12 @@ export default function ReisDashboard({
           onClick={() => setShowCampingsModal(true)}
           aria-label="Campings bekijken"
           title="Campings bekijken"
-          className="group flex items-center min-w-0 rounded-lg border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[62px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
+          className="group flex items-center min-w-0 rounded-lg border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[54px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
         >
           <img
             src="https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=200&q=80"
             alt=""
-            className="h-14 w-14 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-[0.5cm]"
+            className="h-12 w-12 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-[0.5cm]"
             onError={(e) => { (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=200&q=80'; }}
           />
           <div className="min-w-0 flex-1 px-2.5 py-2">
@@ -1851,12 +1851,12 @@ export default function ReisDashboard({
           onClick={() => setShowUitrustingModal(true)}
           aria-label="Uitrusting bekijken"
           title="Uitrusting bekijken"
-          className="group flex items-center min-w-0 rounded-lg border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[62px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
+          className="group flex items-center min-w-0 rounded-lg border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[54px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
         >
           <img
             src="https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=200&q=80"
             alt=""
-            className="h-14 w-14 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-[0.5cm]"
+            className="h-12 w-12 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-[0.5cm]"
             onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
           />
           <div className="min-w-0 flex-1 px-2.5 py-2">
