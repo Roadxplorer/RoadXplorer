@@ -2039,8 +2039,8 @@ export default function ReisDashboard({
         : 'grid grid-cols-1 xl:grid-cols-[minmax(340px,1.3fr)_minmax(0,2.3fr)_minmax(300px,1fr)] gap-4 items-start'}>
         {/* LINKER KOLOM: DAGPLANNING TIMELINE - VERGROOT EN PROMINENTER */}
         <div className="space-y-4 order-1 xl:order-1">
-          <div className="bg-[#092B38] rounded-xl border border-white/10 shadow-sm p-4">
-            <div className="flex flex-col gap-3 mb-4 pb-3 border-b border-white/10 xl:flex-row xl:items-center xl:justify-between">
+           <div className="bg-[#092B38] rounded-xl border border-white shadow-sm p-4">
+             <div className="flex flex-col gap-3 mb-4 pb-3 border-b border-white xl:flex-row xl:items-center xl:justify-between">
               <div>
                 <h3 className="font-extrabold text-xs text-white">Dagplanning</h3>
                 <p className="text-[9px] text-white/55">{dagLijst.length} etappes</p>
