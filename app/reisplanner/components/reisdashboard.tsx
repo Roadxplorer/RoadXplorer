@@ -2607,10 +2607,11 @@ export default function ReisDashboard({
                           <div className="flex flex-col gap-1.5 pt-2 border-t border-gray-100 mt-2">
                             <select
                               id={`sel-hl-modal-${idx}`}
-                              defaultValue={plannedDayIdx ?? activeDayIdx}
+                              defaultValue={isPlanned ? plannedDayIdx : ''}
                               aria-label="Kies een dag"
                               className="w-full bg-gray-50 border border-gray-200 rounded-lg px-2 py-1.5 text-[11px] font-bold text-[#0B2735] outline-none"
                             >
+                              {!isPlanned && dagLijst.length > 0 && <option value="">Selecteer dag</option>}
                               {dagLijst.length === 0 && <option value="">Geen dagen</option>}
                               {dagLijst.map((d, i) => (
                                 <option key={i} value={i}>
@@ -2623,8 +2624,11 @@ export default function ReisDashboard({
                                 type="button"
                                 onClick={() => {
                                   const sel = document.getElementById(`sel-hl-modal-${idx}`) as HTMLSelectElement;
-                                  const targetDay = sel && sel.value !== '' ? Number(sel.value) : activeDayIdx;
-                                  addHighlightToDag(targetDay, hl);
+                                  if (!sel || sel.value === '') {
+                                    setToast('Selecteer eerst een dag');
+                                    return;
+                                  }
+                                  addHighlightToDag(Number(sel.value), hl);
                                 }}
                                 className="flex-1 bg-[#0B7A7B] hover:bg-teal-700 text-white text-[11px] font-extrabold px-3 py-1.5 rounded-lg cursor-pointer whitespace-nowrap shadow-xs"
                               >
