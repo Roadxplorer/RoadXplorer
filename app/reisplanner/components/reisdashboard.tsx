@@ -2035,8 +2035,8 @@ export default function ReisDashboard({
 
       {/* 3. MAIN CONTENT: ITINERARY, MAP AND TRIP ASSISTANT */}
       <div className={kaartTegenRanden
-        ? 'grid grid-cols-1 xl:grid-cols-[minmax(340px,1.1fr)_minmax(0,3fr)_minmax(250px,0.7fr)] gap-y-4 xl:gap-x-0 items-start'
-        : 'grid grid-cols-1 xl:grid-cols-[minmax(340px,1.3fr)_minmax(0,2.3fr)_minmax(250px,0.85fr)] gap-4 items-start'}>
+        ? 'grid grid-cols-1 xl:grid-cols-[minmax(340px,1fr)_minmax(0,2.5fr)_minmax(0,1fr)] gap-y-4 xl:gap-x-0 items-start'
+        : 'grid grid-cols-1 xl:grid-cols-[minmax(340px,1.3fr)_minmax(0,2.3fr)_minmax(300px,1fr)] gap-4 items-start'}>
         {/* LINKER KOLOM: DAGPLANNING TIMELINE - VERGROOT EN PROMINENTER */}
         <div className="space-y-4 order-1 xl:order-1">
           <div className="bg-[#092B38] rounded-xl border border-white/10 shadow-sm p-4">
