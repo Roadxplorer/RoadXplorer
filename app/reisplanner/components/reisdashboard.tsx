@@ -1622,13 +1622,13 @@ export default function ReisDashboard({
 
           <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-4">
           <div className="space-y-1.5 max-w-3xl">
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight break-words bg-gradient-to-r from-[#E9C16F] via-white to-[#8FE3DB] bg-clip-text text-transparent">
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-[1.05] text-white drop-shadow-md break-words">
               Mijn Reis
             </h1>
             <p className="text-sm sm:text-base font-bold text-white/95 drop-shadow-sm">
               Alles op één plek. Van droom tot avontuur.
             </p>
-            <p className="text-sm sm:text-base font-semibold text-white/85 drop-shadow-sm max-w-xl">
+            <p className="text-xs sm:text-sm font-medium text-white/85 drop-shadow-sm max-w-xl leading-snug">
               Hier vind je al je plannen, boekingen en inspiratie voor een onvergetelijke reis.
             </p>
           </div>
