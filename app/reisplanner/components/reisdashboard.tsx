@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
@@ -121,7 +121,7 @@ export default function ReisDashboard({
     (Array.isArray(profiel?.multiCountryLijst) && profiel.multiCountryLijst[0]) ||
     bestemming.split(',')[0].trim();
 
-  // Datumformattering (nl) — toont echte chatwizard-datums in "14 aug" / "5 sep 2026" stijl.
+  // Datumformattering (nl) â€” toont echte chatwizard-datums in "14 aug" / "5 sep 2026" stijl.
   const formatDatum = (iso?: string, metJaar = false): string => {
     if (!iso) return '';
     const maanden = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
@@ -132,8 +132,8 @@ export default function ReisDashboard({
     return metJaar ? `${dag} ${maand} ${d.getFullYear()}` : `${dag} ${maand}`;
   };
 
-  const startDatum = formatDatum(profiel?.startDatum) || '—';
-  const eindDatum = formatDatum(profiel?.eindDatum, true) || '—';
+  const startDatum = formatDatum(profiel?.startDatum) || 'â€”';
+  const eindDatum = formatDatum(profiel?.eindDatum, true) || 'â€”';
 
   const voertuigNaam = profiel?.voertuigLabelOverride
     ? profiel.voertuigLabelOverride
@@ -147,7 +147,7 @@ export default function ReisDashboard({
 
   const uitrustingNaam = profiel?.uitrustingPakket || 'Nog te bepalen';
 
-  // State — uitsluitend echte AI-data uit de planning. Geen vaste voorbeelddata:
+  // State â€” uitsluitend echte AI-data uit de planning. Geen vaste voorbeelddata:
   // ontbreekt de planning (nog), dan tonen we een laadscherm en blijft ReX
   // genereren tot er echte output is (zie het laad-/retry-effect hieronder).
   const [dagLijst, setDagLijst] = useState<any[]>(() => {
@@ -181,7 +181,7 @@ export default function ReisDashboard({
 
     (async () => {
       const used = new Set<string>();
-      // Reserveer bestaande echte foto's van dagen én hun highlights, zodat
+      // Reserveer bestaande echte foto's van dagen Ã©n hun highlights, zodat
       // dezelfde afbeelding niet op meerdere dagen terugkomt.
       dagLijst.forEach((dag) => {
         if (isEchteFoto(dag?.foto)) used.add(dag.foto);
@@ -198,7 +198,7 @@ export default function ReisDashboard({
         const highlightNamen = (Array.isArray(dag?.extraHighlights) ? dag.extraHighlights : [])
           .map((h: any) => String(h?.naam || h?.titel || '').trim());
         const kandidaten = [...highlightNamen, dag?.eindpunt, dag?.startpunt, dag?.titel]
-          .map((n) => String(n || '').split(/[(,/·–-]|→/)[0].trim())
+          .map((n) => String(n || '').split(/[(,/Â·â€“-]|â†’/)[0].trim())
           .filter((n) => n.length > 1);
 
         let gekozen: string | null = null;
@@ -222,7 +222,7 @@ export default function ReisDashboard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dagLijst]);
 
-  // Alle bezienswaardigheden op de bestemming — uitsluitend echte AI-data uit de
+  // Alle bezienswaardigheden op de bestemming â€” uitsluitend echte AI-data uit de
   // chatwizard/generatie. Geen hardcoded aannames (zoals Noorwegen): ontbreekt de
   // AI-lijst, dan starten we leeg en laat ReX hieronder live echte highlights ophalen.
   const [highlightsLijst, setHighlightsLijst] = useState<any[]>(() => {
@@ -299,7 +299,7 @@ export default function ReisDashboard({
   const [highlightEditIndex, setHighlightEditIndex] = useState<number | null>(null);
   const [highlightEditForm, setHighlightEditForm] = useState({ naam: '', categorie: '', beschrijving: '', regio: '' });
 
-  // Reservering van het gekozen voertuig (reiziger ↔ verhuurder)
+  // Reservering van het gekozen voertuig (reiziger â†” verhuurder)
   const [showReserveringModal, setShowReserveringModal] = useState(false);
   const [reizigerReserveringen, setReizigerReserveringen] = useState<Reservering[]>([]);
   const [huidigeUserId, setHuidigeUserId] = useState<string | null>(null);
@@ -503,7 +503,7 @@ export default function ReisDashboard({
   // is en ReX probeert opnieuw (met korte backoff) zodra de AI even niet werkt.
   const planPogingRef = React.useRef(0);
   useEffect(() => {
-    if (!autoGenereerPlanning || dagLijst.length > 0) return; // echte planning aanwezig → niets doen
+    if (!autoGenereerPlanning || dagLijst.length > 0) return; // echte planning aanwezig â†’ niets doen
     let geannuleerd = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -531,7 +531,7 @@ export default function ReisDashboard({
           return;
         }
       } catch {
-        // AI (nog) niet bereikbaar → hieronder opnieuw proberen
+        // AI (nog) niet bereikbaar â†’ hieronder opnieuw proberen
       }
       if (!geannuleerd) {
         planPogingRef.current += 1;
@@ -749,7 +749,7 @@ export default function ReisDashboard({
     return Math.round((checklistCompleted / checklist.length) * 100);
   }, [checklist, checklistCompleted]);
 
-  // "Reis gereed"-checks — uitsluitend op basis van echte data.
+  // "Reis gereed"-checks â€” uitsluitend op basis van echte data.
   const voertuigGeregeldCheck =
     heeftListingVoertuig || Boolean(voertuigNaam && voertuigNaam !== 'Nog te kiezen');
   const voertuigBoekStatus = reserveringStatus
@@ -798,7 +798,7 @@ export default function ReisDashboard({
     return items.slice(0, 3);
   }, [dagLijst, recenteToegevoegdeHighlights]);
 
-  // ⌘K / Ctrl+K command palette
+  // âŒ˜K / Ctrl+K command palette
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -822,7 +822,7 @@ export default function ReisDashboard({
   useEffect(() => {
     if (progressPercent >= 100 && !celebrateRef.current) {
       celebrateRef.current = true;
-      setToast('🎉 Je reis is compleet!');
+      setToast('ðŸŽ‰ Je reis is compleet!');
     } else if (progressPercent < 100) {
       celebrateRef.current = false;
     }
@@ -863,7 +863,7 @@ export default function ReisDashboard({
   };
 
   // Live AI-highlights bij openen: als de generatie (nog) geen echte
-  // bezienswaardigheden opleverde, haal ze direct via ReX op — nooit hardcoded.
+  // bezienswaardigheden opleverde, haal ze direct via ReX op â€” nooit hardcoded.
   // Wacht tot de planning geladen is, zodat we niet dubbel genereren.
   const highlightsAutoFetchRef = React.useRef(false);
   useEffect(() => {
@@ -995,7 +995,7 @@ export default function ReisDashboard({
 
   const handleRemoveDag = (index: number) => {
     if (dagLijst.length <= 1) {
-      setToast('Een reis moet minstens één dag hebben');
+      setToast('Een reis moet minstens Ã©Ã©n dag hebben');
       return;
     }
     if (typeof window !== 'undefined' && !window.confirm('Weet je zeker dat je deze dag wilt verwijderen?')) {
@@ -1147,7 +1147,7 @@ export default function ReisDashboard({
     }
     setShowTripEditModal(false);
     setRouteSaved(false);
-    setToast('Reisgegevens bijgewerkt en bewaard ✓');
+    setToast('Reisgegevens bijgewerkt en bewaard âœ“');
     // Bewust GEEN automatische hergeneratie: de opgeslagen planning en alle
     // handmatige aanpassingen blijven behouden. Opnieuw genereren kan de
     // reiziger zelf doen via de knop "Opnieuw genereren".
@@ -1200,7 +1200,7 @@ export default function ReisDashboard({
       } else {
         try { localStorage.setItem('roadxplorer_rex_reisplan', JSON.stringify(planData)); } catch {}
         setRouteSaved(true);
-        setToast(result.created ? 'Route opgeslagen in Supabase ✓' : 'Route bijgewerkt in Supabase ✓');
+        setToast(result.created ? 'Route opgeslagen in Supabase âœ“' : 'Route bijgewerkt in Supabase âœ“');
       }
     } catch (e: any) {
       setToast('Route lokaal bewaard');
@@ -1411,13 +1411,13 @@ export default function ReisDashboard({
   );
   const heroFotoSrc = heroAchtergrondFoto || heroFotoKandidaten.find((src) => !heroGefaald.has(src)) || heroFallback;
 
-  // Donker kaartenpalet (live reisdossier) — alleen kleuren, geen functionaliteit.
+  // Donker kaartenpalet (live reisdossier) â€” alleen kleuren, geen functionaliteit.
   const kKaart = donkereKaarten ? 'bg-white/5 border-white/10 backdrop-blur-sm' : 'bg-white border-gray-200/90';
   const kTitel = donkereKaarten ? 'text-white' : 'text-[#0B2735]';
   const kSub = donkereKaarten ? 'text-white/80' : 'text-gray-500';
   const kSub2 = donkereKaarten ? 'text-white/85' : 'text-gray-400';
 
-  // Geen echte AI-planning (nog) beschikbaar → laadscherm. We tonen nooit vaste
+  // Geen echte AI-planning (nog) beschikbaar â†’ laadscherm. We tonen nooit vaste
   // voorbeelddata; ReX blijft op de achtergrond genereren tot er echte output is.
   if (dagLijst.length === 0) {
     return (
@@ -1480,8 +1480,8 @@ export default function ReisDashboard({
             </h2>
             <p className="text-sm text-gray-500 font-medium max-w-md mx-auto">
               {autoGenereerPlanning
-                ? 'De AI stelt je dag-tot-dag route, campings en bezienswaardigheden samen. Soms duurt dit even — we blijven het automatisch opnieuw proberen tot je planning klaar is.'
-                : 'Er is nog geen AI-planning opgeslagen voor deze reis. Genereer er één met ReX — je opgeslagen gegevens en aanpassingen blijven behouden.'}
+                ? 'De AI stelt je dag-tot-dag route, campings en bezienswaardigheden samen. Soms duurt dit even â€” we blijven het automatisch opnieuw proberen tot je planning klaar is.'
+                : 'Er is nog geen AI-planning opgeslagen voor deze reis. Genereer er Ã©Ã©n met ReX â€” je opgeslagen gegevens en aanpassingen blijven behouden.'}
             </p>
           </div>
 
@@ -1492,7 +1492,7 @@ export default function ReisDashboard({
                 <span className="w-2 h-2 rounded-full bg-[#0B7A7B] animate-pulse" style={{ animationDelay: '150ms' }} />
                 <span className="w-2 h-2 rounded-full bg-[#0B7A7B] animate-pulse" style={{ animationDelay: '300ms' }} />
               </div>
-              <span>{planPoging > 0 ? `Opnieuw proberen… (poging ${planPoging})` : 'Verbinden met ReX…'}</span>
+              <span>{planPoging > 0 ? `Opnieuw proberenâ€¦ (poging ${planPoging})` : 'Verbinden met ReXâ€¦'}</span>
             </div>
           ) : (
             <button
@@ -1635,7 +1635,7 @@ export default function ReisDashboard({
         </div>
       )}
 
-      {/* 1. HERO + REISBRIEF IN ÉÉN KAART */}
+      {/* 1. HERO + REISBRIEF IN Ã‰Ã‰N KAART */}
       <div className={`-mt-5 shadow-xl border border-white/15 ${donkereKaarten ? '-ml-1' : ''}`}>
         <div className="relative min-h-[170px] sm:min-h-[220px] flex flex-col justify-between p-2 sm:p-2.5 text-white select-none bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923]">
           <img
@@ -1649,7 +1649,7 @@ export default function ReisDashboard({
           <div className="absolute inset-x-0 top-0 h-[calc(100%+2.5rem)] bg-gradient-to-r from-[#061923]/85 via-[#061923]/45 to-[#061923]/10" />
 
         <div className="relative z-10 flex flex-col gap-2 h-full justify-between">
-          {/* Breadcrumb + acties — direct onderdeel van de hero (geen aparte balk) */}
+          {/* Breadcrumb + acties â€” direct onderdeel van de hero (geen aparte balk) */}
           <div
             className="mt-1 flex items-center justify-between gap-3 flex-wrap print:hidden"
             data-html2canvas-ignore="true"
@@ -1660,7 +1660,7 @@ export default function ReisDashboard({
                 onClick={onBackToDossier}
                 className="flex items-center gap-1 text-[#8FE3DB] hover:text-white transition shrink-0 cursor-pointer"
               >
-                <span aria-hidden="true">←</span> Mijn reis
+                <span aria-hidden="true">â†</span> Mijn reis
               </button>
               <ChevronRight className="w-3 h-3 text-white/40 shrink-0" />
               <span className="text-white/90 truncate">Dashboard</span>
@@ -1677,7 +1677,7 @@ export default function ReisDashboard({
                     onClick={ongedaanMaken}
                     aria-label="Laatste ReX-wijziging ongedaan maken"
                     className="text-[11px] font-bold text-[#0B2735] bg-white/90 border border-white/40 hover:bg-white rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 transition cursor-pointer"
-                    title={`Ongedaan maken — laatste: ${geschiedenis[geschiedenis.length - 1]?.label}`}
+                    title={`Ongedaan maken â€” laatste: ${geschiedenis[geschiedenis.length - 1]?.label}`}
                   >
                     <RotateCcw className="w-3.5 h-3.5" /> Ongedaan maken
                   </button>
@@ -1690,7 +1690,7 @@ export default function ReisDashboard({
                   onClick={onUpgrade}
                   className="text-[11px] font-black text-[#0B2735] bg-[#D6A23A] hover:bg-[#c2902e] rounded-lg px-3 py-1.5 flex items-center gap-1 transition shadow-sm cursor-pointer whitespace-nowrap"
                 >
-                  <Sparkles className="w-3.5 h-3.5" /> Upgrade Premium €10
+                  <Sparkles className="w-3.5 h-3.5" /> Upgrade Premium â‚¬10
                 </button>
               )}
               {isPremium && (
@@ -1707,7 +1707,7 @@ export default function ReisDashboard({
               Mijn Reis
             </h1>
             <p className="text-sm sm:text-base font-bold text-white/95 drop-shadow-sm">
-              Alles op één plek. Van droom tot avontuur.
+              Alles op Ã©Ã©n plek. Van droom tot avontuur.
             </p>
             <p className="text-xs sm:text-sm font-medium text-white/85 drop-shadow-sm max-w-xl leading-snug">
               Hier vind je al je plannen, boekingen en inspiratie voor een onvergetelijke reis.
@@ -1775,7 +1775,7 @@ export default function ReisDashboard({
       </div>
       </div>
 
-      {/* Slimme aandachtspunten — net onder de hero */}
+      {/* Slimme aandachtspunten â€” net onder de hero */}
       {aandachtspunten.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50/70 px-3 py-2 print:hidden">
           <span className="text-[11px] font-black uppercase tracking-wider text-amber-800 flex items-center gap-1">
@@ -1788,13 +1788,13 @@ export default function ReisDashboard({
               onClick={a.run}
               className="text-[11px] font-bold text-amber-900 bg-white border border-amber-200 rounded-full px-2.5 py-1 hover:border-amber-400 transition cursor-pointer"
             >
-              {a.tekst} <span className="text-[#0B7A7B]">· {a.label}</span>
+              {a.tekst} <span className="text-[#0B7A7B]">Â· {a.label}</span>
             </button>
           ))}
         </div>
       )}
 
-      {/* Reisbrief — normaal website-onderdeel (geen hero) */}
+      {/* Reisbrief â€” normaal website-onderdeel (geen hero) */}
       <div className="relative z-10 -mt-2 -mb-1 lg:-mb-2 bg-[#092B38] rounded-xl border border-white/10 shadow-sm p-0.5 sm:p-1 text-white">
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2">
         <button
@@ -1818,7 +1818,7 @@ export default function ReisDashboard({
             </div>
             <span className="mt-1 block truncate text-sm font-black leading-tight text-white sm:text-base">{bestemming}</span>
             <p className="mt-0.5 truncate text-[10px] font-semibold text-white/55">
-              {startDatum} – {eindDatum}{totaalDagen ? ` · ${totaalDagen} dagen` : ''}
+              {startDatum} â€“ {eindDatum}{totaalDagen ? ` Â· ${totaalDagen} dagen` : ''}
             </p>
           </div>
         </button>
@@ -1996,7 +1996,7 @@ export default function ReisDashboard({
           <ul className="mt-1 space-y-0.5 text-[10px] font-semibold leading-tight">
             <li className="flex items-center gap-1 min-w-0">
               {voertuigGeregeldCheck ? <Check className="h-3 w-3 shrink-0 text-emerald-600" /> : <X className="h-3 w-3 shrink-0 text-gray-300" />}
-              <span className="truncate">Voertuig geregeld{voertuigBoekStatus ? ` · ${voertuigBoekStatus}` : ''}</span>
+              <span className="truncate">Voertuig geregeld{voertuigBoekStatus ? ` Â· ${voertuigBoekStatus}` : ''}</span>
             </li>
             <li className="flex items-center gap-1 min-w-0">
               {routeGeplandCheck ? <Check className="h-3 w-3 shrink-0 text-emerald-600" /> : <X className="h-3 w-3 shrink-0 text-gray-300" />}
@@ -2077,7 +2077,7 @@ export default function ReisDashboard({
                     <div
                       role="button"
                       tabIndex={0}
-                      aria-label={`Open ${dag.dagNr || `Dag ${idx + 1}`}: ${dag.titel || `${dag.startpunt} → ${dag.eindpunt}`}`}
+                      aria-label={`Open ${dag.dagNr || `Dag ${idx + 1}`}: ${dag.titel || `${dag.startpunt} â†’ ${dag.eindpunt}`}`}
                       onClick={() => {
                         setActiveDayIdx(idx);
                         setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: dagPremiumReeks[idx] || dagHighlightFoto(dag) || dagHighlightAssignatie[idx] || fotoOverrides[`dag-${idx}`] || dag.foto });
@@ -2089,7 +2089,7 @@ export default function ReisDashboard({
                           setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: dagPremiumReeks[idx] || dagHighlightFoto(dag) || dagHighlightAssignatie[idx] || fotoOverrides[`dag-${idx}`] || dag.foto });
                         }
                       }}
-                      className={`card-premium p-3 sm:p-4 rounded-xl border border-white/10 cursor-pointer flex items-center gap-3 sm:gap-4 touch-target focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1 bg-[#F8FAFB] shadow-sm transition ${
+                      className={`card-premium p-3 sm:p-4 rounded-xl border border-white cursor-pointer flex items-center gap-3 sm:gap-4 touch-target focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1 bg-white shadow-sm transition ${
                         isSelected
                           ? 'border-[#55D8CE] shadow-sm'
                           : 'border-gray-200 hover:border-[#0B7A7B]/40'
@@ -2115,16 +2115,16 @@ export default function ReisDashboard({
                           </p>
                           {dag.datum && (
                             <>
-                              <span className="text-[#0B2735]/40">•</span>
+                              <span className="text-[#0B2735]/40">â€¢</span>
                               <span className="text-[#0B2735]/60 font-medium truncate">{dag.datum}</span>
                             </>
                           )}
                         </div>
                         <p className="font-extrabold text-[12px] sm:text-[12px] text-[#0B2735] line-clamp-2 leading-snug break-words">
-                          {dag.titel || `${dag.startpunt} → ${dag.eindpunt}`}
+                          {dag.titel || `${dag.startpunt} â†’ ${dag.eindpunt}`}
                         </p>
                         <div className="flex items-center gap-2 text-[11px] sm:text-[12px] text-[#0B2735]/60 font-medium mt-1.5 flex-wrap">
-                          <span className="whitespace-nowrap">{dag.rijAfstandKm || 0} km • ± {dag.rijUren || 0}u</span>
+                          <span className="whitespace-nowrap">{dag.rijAfstandKm || 0} km â€¢ Â± {dag.rijUren || 0}u</span>
                           {extraCount > 0 && (
                             <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-900 font-bold px-2 py-0.5 rounded-full text-[11px]">
                               <Star className="w-3.5 h-3.5 fill-current" /> {extraCount}
@@ -2182,7 +2182,7 @@ export default function ReisDashboard({
                       </div>
                     </div>
                   ))}
-                  <p className="text-center text-[11px] text-gray-500 pt-1">ReX stelt je dagplanning samen…</p>
+                  <p className="text-center text-[11px] text-gray-500 pt-1">ReX stelt je dagplanning samenâ€¦</p>
                 </div>
               )}
             </div>
@@ -2235,7 +2235,7 @@ export default function ReisDashboard({
                   {profiel?.multiCountryLijst?.length ? ` in ${profiel.multiCountryLijst.join(', ')}` : ` in ${bestemming}`}
                 </p>
                 <p className={`text-[11px] ${kSub}`}>
-                  Bekijk ook niet-geplande highlights en voeg ze toe met één klik.
+                  Bekijk ook niet-geplande highlights en voeg ze toe met Ã©Ã©n klik.
                 </p>
               </div>
             </div>
@@ -2280,7 +2280,7 @@ export default function ReisDashboard({
               </div>
             </div>
 
-            {/* Inline ReX chat — standaard zichtbaar, dashboard blijft bruikbaar */}
+            {/* Inline ReX chat â€” standaard zichtbaar, dashboard blijft bruikbaar */}
             <RexChat
               variant="inline"
               profiel={{ ...profiel, dagPlanningsLijst: dagLijst }}
@@ -2288,7 +2288,7 @@ export default function ReisDashboard({
               suggesties={rexSuggesties}
             />
 
-            {/* Command palette (⌘K) */}
+            {/* Command palette (âŒ˜K) */}
             {showCommandPalette && (
               <div
                 className="fixed inset-0 z-[10000] bg-black/60 backdrop-blur-sm p-4 flex items-start justify-center print:hidden"
@@ -2301,7 +2301,7 @@ export default function ReisDashboard({
                       autoFocus
                       value={commandQuery}
                       onChange={(e) => setCommandQuery(e.target.value)}
-                      placeholder="Zoek een actie…"
+                      placeholder="Zoek een actieâ€¦"
                       className="flex-1 text-sm outline-none text-[#0B2735]"
                     />
                     <kbd className="bg-gray-100 rounded px-1.5 py-0.5 text-[10px] font-black text-gray-500">ESC</kbd>
@@ -2520,7 +2520,7 @@ export default function ReisDashboard({
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/20" />
             <div className="relative z-10 space-y-0.5">
               <p className="font-script text-base text-white/95 leading-tight drop-shadow-sm">
-                Elke kilometer<br />een herinnering ♡
+                Elke kilometer<br />een herinnering â™¡
               </p>
             </div>
             <div className="relative z-10 pt-2">
@@ -2547,7 +2547,7 @@ export default function ReisDashboard({
             <div className="p-5 bg-[#0E2931] text-white flex items-center justify-between shrink-0">
               <div>
                 <p className="text-[10px] uppercase font-extrabold tracking-wider text-[#D6A23A]">
-                  Bestemmingsgids • {bestemming}
+                  Bestemmingsgids â€¢ {bestemming}
                 </p>
                 <h3 className="text-xl font-black">
                   Alle bezienswaardigheden ({highlightsLijst.length})
@@ -2617,7 +2617,7 @@ export default function ReisDashboard({
                       highlightStatusFilter === 'beschikbaar' ? 'bg-[#0B7A7B] text-white' : 'hover:bg-gray-100 text-gray-600'
                     }`}
                   >
-                    ★ Nog niet in route
+                    â˜… Nog niet in route
                   </button>
                   <button
                     type="button"
@@ -2626,7 +2626,7 @@ export default function ReisDashboard({
                       highlightStatusFilter === 'in_route' ? 'bg-[#0B7A7B] text-white' : 'hover:bg-gray-100 text-gray-600'
                     }`}
                   >
-                    ✓ Al in route
+                    âœ“ Al in route
                   </button>
                 </div>
               </div>
@@ -2702,7 +2702,7 @@ export default function ReisDashboard({
                                 </span>
                               ) : (
                                 <span className="text-[10px] font-bold bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full">
-                                  ★ Voeg toe aan dag
+                                  â˜… Voeg toe aan dag
                                 </span>
                               )}
                             </div>
@@ -2728,7 +2728,7 @@ export default function ReisDashboard({
                               {dagLijst.length === 0 && <option value="">Geen dagen</option>}
                               {dagLijst.map((d, i) => (
                                 <option key={i} value={i}>
-                                  {d.dagNr || `Dag ${i + 1}`}{d.eindpunt ? ` · ${d.eindpunt}` : ''}
+                                  {d.dagNr || `Dag ${i + 1}`}{d.eindpunt ? ` Â· ${d.eindpunt}` : ''}
                                 </option>
                               ))}
                             </select>
@@ -2968,7 +2968,7 @@ export default function ReisDashboard({
                       <h4 className="font-extrabold text-sm">Automatische route-optimalisatie door ReX AI</h4>
                     </div>
                     <p className="text-xs text-teal-100 max-w-xl">
-                      ReX analyseert de geografische ligging van alle gekozen bezienswaardigheden, deelt ze in op de meest logische dagen in en herberekent reële afstanden en rijtijden.
+                      ReX analyseert de geografische ligging van alle gekozen bezienswaardigheden, deelt ze in op de meest logische dagen in en herberekent reÃ«le afstanden en rijtijden.
                     </p>
                   </div>
                   <button
@@ -3016,11 +3016,11 @@ export default function ReisDashboard({
                               {dag.dagNr || `Dag ${i + 1}`}
                             </span>
                             <h5 className="font-extrabold text-xs text-[#0B2735]">
-                              {dag.titel || `${dag.startpunt} → ${dag.eindpunt}`}
+                              {dag.titel || `${dag.startpunt} â†’ ${dag.eindpunt}`}
                             </h5>
                           </div>
                           <div className="flex items-center gap-2 text-xs font-bold">
-                            <span className="text-gray-400">{dag.rijAfstandKm || 0} km • ± {dag.rijUren || 0} uur</span>
+                            <span className="text-gray-400">{dag.rijAfstandKm || 0} km â€¢ Â± {dag.rijUren || 0} uur</span>
                             <button
                               type="button"
                               onClick={() => setShowDayEditModal(i)}
@@ -3058,7 +3058,7 @@ export default function ReisDashboard({
                                   key={hi}
                                   className="inline-flex items-center gap-1.5 bg-white border border-gray-200 text-gray-700 px-2 py-1 rounded-lg text-[11px] font-bold"
                                 >
-                                  <span>★ {h.naam || h.titel}</span>
+                                  <span>â˜… {h.naam || h.titel}</span>
                                   <button
                                     type="button"
                                     onClick={() => removeHighlightFromDag(i, hi)}
@@ -3127,7 +3127,7 @@ export default function ReisDashboard({
                   <Compass className="w-3.5 h-3.5" /> Volledige reisplanning
                 </p>
                 <h3 className="text-xl font-black">{bestemming}</h3>
-                <p className="text-xs text-gray-300">{dagLijst.length} dagen • {startDatum} - {eindDatum}</p>
+                <p className="text-xs text-gray-300">{dagLijst.length} dagen â€¢ {startDatum} - {eindDatum}</p>
               </div>
               <button 
                 type="button"
@@ -3148,10 +3148,10 @@ export default function ReisDashboard({
                     <div className="bg-[#0F2A33] text-white p-3.5 flex items-center justify-between gap-3">
                       <div>
                         <h4 className="font-black text-sm">{dag.dagNr || `Dag ${i + 1}`} - {dag.titel || 'Etappe'}</h4>
-                        <p className="text-xs text-teal-200">{dag.startpunt || '-'} &rarr; {dag.eindpunt || '-'} {dag.datum ? `• ${dag.datum}` : ''}</p>
+                        <p className="text-xs text-teal-200">{dag.startpunt || '-'} &rarr; {dag.eindpunt || '-'} {dag.datum ? `â€¢ ${dag.datum}` : ''}</p>
                       </div>
                       <span className="text-xs font-bold bg-white/10 px-2.5 py-1 rounded-full whitespace-nowrap">
-                        {dag.rijAfstandKm || 0} km • {dag.rijUren || 0} uur
+                        {dag.rijAfstandKm || 0} km â€¢ {dag.rijUren || 0} uur
                       </span>
                     </div>
                     <div className="p-4 space-y-2.5 text-xs text-[#0B2735]">
@@ -3177,7 +3177,7 @@ export default function ReisDashboard({
                                 wandeling.duur,
                                 typeof wandeling.afstandKm === 'number' ? `${wandeling.afstandKm} km` : null,
                                 wandeling.intensiteit,
-                              ].filter(Boolean).join(' • ');
+                              ].filter(Boolean).join(' â€¢ ');
                               return (
                                 <li key={`${wandeling.naam}-${wi}`} className="rounded-lg bg-white/80 border border-amber-100 p-2.5">
                                   <p className="font-bold text-xs text-[#0B2735]">{wandeling.naam}</p>
@@ -3214,7 +3214,7 @@ export default function ReisDashboard({
                           <ul className="space-y-2">
                             {extra.map((h: any, hi: number) => {
                               const wandelDuur = wandelingen[0]?.duur;
-                              const highlightTijd = h.tijdsduur || (wandelDuur ? `± ${wandelDuur}` : '± 1-2 uur');
+                              const highlightTijd = h.tijdsduur || (wandelDuur ? `Â± ${wandelDuur}` : 'Â± 1-2 uur');
                               return (
                                 <li key={hi} className="flex items-start gap-1.5 bg-gray-50 border border-gray-150 rounded-lg p-2">
                                   {h.foto && (
@@ -3232,7 +3232,7 @@ export default function ReisDashboard({
                                         <PremiumDashboardIcon icon={Clock} tone="gold" size="2xs" /> {highlightTijd}
                                       </span>
                                     </div>
-                                    {h.beschrijving && <span className="text-[9px] text-gray-600 leading-relaxed block mb-1">• {h.beschrijving}</span>}
+                                    {h.beschrijving && <span className="text-[9px] text-gray-600 leading-relaxed block mb-1">â€¢ {h.beschrijving}</span>}
                                     <span className="text-[8px] text-gray-400 italic block">{h.categorie || 'Bezienswaardigheid'}</span>
                                   </div>
                                 </li>
@@ -3582,7 +3582,7 @@ export default function ReisDashboard({
                 >
                   {dagLijst.map((d, i) => (
                     <option key={i} value={i}>
-                      {d.dagNr || `Dag ${i + 1}`}: {d.titel || `${d.startpunt || ''} → ${d.eindpunt || ''}`} {d.acsiCamping?.naam ? `• ${d.acsiCamping.naam}` : ''}
+                      {d.dagNr || `Dag ${i + 1}`}: {d.titel || `${d.startpunt || ''} â†’ ${d.eindpunt || ''}`} {d.acsiCamping?.naam ? `â€¢ ${d.acsiCamping.naam}` : ''}
                     </option>
                   ))}
                 </select>
@@ -3931,9 +3931,9 @@ export default function ReisDashboard({
                   <p className="text-[10px] text-gray-400 font-bold uppercase">Prijs per dag</p>
                   <p className="font-black text-[#0B2735]">
                     {(profiel as any)?.gekozenHuurVoertuig?.prijs != null
-                      ? `€ ${(profiel as any).gekozenHuurVoertuig.prijs}`
+                      ? `â‚¬ ${(profiel as any).gekozenHuurVoertuig.prijs}`
                       : (profiel as any)?.gekozenHuurVoertuig?.pricePerDay != null
-                      ? `€ ${(profiel as any).gekozenHuurVoertuig.pricePerDay}`
+                      ? `â‚¬ ${(profiel as any).gekozenHuurVoertuig.pricePerDay}`
                       : 'Nog te bepalen'}
                   </p>
                 </div>
@@ -4062,7 +4062,7 @@ export default function ReisDashboard({
                   <div className="flex items-start justify-between gap-4 text-xs">
                     <div className="space-y-1.5 flex-1">
                       <p className="font-semibold text-[#0B2735]">{voertuigNaam}</p>
-                      <p className="text-gray-500 line-clamp-2">Bevestigd • Ref: RX-{Math.floor(Math.random() * 9999).toString().padStart(4, '0')}</p>
+                      <p className="text-gray-500 line-clamp-2">Bevestigd â€¢ Ref: RX-{Math.floor(Math.random() * 9999).toString().padStart(4, '0')}</p>
                       <p className="text-[11px] text-gray-400">Huurperiode: {formatDatum(profiel?.startDatum)} - {formatDatum(profiel?.eindDatum)}</p>
                     </div>
                     <div className="flex flex-col items-end gap-2 min-w-[140px]">
@@ -4084,7 +4084,7 @@ export default function ReisDashboard({
                     </a>
                     <button onClick={() => alert(`Bevestigingsmail voor ${voertuigNaam} verzonden!`)}
                             className="text-xs font-bold bg-gray-100 text-gray-700 px-3 py-2 rounded-xl hover:bg-gray-200 transition-colors">
-                      E-mail Verzenden ✓
+                      E-mail Verzenden âœ“
                     </button>
                   </div>
                 </div>
@@ -4110,10 +4110,10 @@ export default function ReisDashboard({
                 <div className="p-5 space-y-3">
                   <div className="flex items-start justify-between gap-4 text-xs">
                     <div className="space-y-1.5 flex-1">
-                      <p className="font-semibold text-[#0B2735]">Hirtshals → Kristiansand</p>
-                      <p className="text-gray-500 line-clamp-2">Vrijdag 15 augustus 2026 • Vertrek: 13:30</p>
+                      <p className="font-semibold text-[#0B2735]">Hirtshals â†’ Kristiansand</p>
+                      <p className="text-gray-500 line-clamp-2">Vrijdag 15 augustus 2026 â€¢ Vertrek: 13:30</p>
                       <div className="flex items-center gap-2 text-[11px] text-gray-400">
-                        <Navigation className="w-3.5 h-3.5" /> Ruimterij C • Ref: FL-2026-{Math.floor(Math.random() * 9999).toString().padStart(4, '0')}
+                        <Navigation className="w-3.5 h-3.5" /> Ruimterij C â€¢ Ref: FL-2026-{Math.floor(Math.random() * 9999).toString().padStart(4, '0')}
                       </div>
                     </div>
                     <div className="flex flex-col items-end gap-2 min-w-[140px]">
@@ -4137,7 +4137,7 @@ export default function ReisDashboard({
                     </a>
                     <button onClick={() => alert(`Bevestigingsmail voor Fjord Line ferry verzonden!`)}
                             className="text-xs font-bold bg-gray-100 text-gray-700 px-3 py-2 rounded-xl hover:bg-gray-200 transition-colors">
-                      E-mail Verzenden ✓
+                      E-mail Verzenden âœ“
                     </button>
                   </div>
                 </div>
@@ -4160,7 +4160,7 @@ export default function ReisDashboard({
 
               {/* FOOTER - PREMIUM */}
               <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 text-[11px] text-gray-500 flex items-center justify-between">
-                <p>Bewaren • Reiskennisbank</p>
+                <p>Bewaren â€¢ Reiskennisbank</p>
                 <p className="flex items-center gap-1"><Shield className="w-3.5 h-3.5" /> Verzekerd</p>
               </div>
             </div>
@@ -4189,7 +4189,7 @@ export default function ReisDashboard({
 
             <div className="p-5 space-y-3 text-xs">
               <p className="text-gray-600">
-                Hier kun je straks tijdens en na de reis foto’s, dagverslagen en herinneringen uploaden.
+                Hier kun je straks tijdens en na de reis fotoâ€™s, dagverslagen en herinneringen uploaden.
               </p>
               <div className="border-2 border-dashed border-gray-200 rounded-2xl p-6 text-center space-y-2">
                 <Camera className="w-8 h-8 text-gray-400 mx-auto" />
@@ -4203,3 +4203,4 @@ export default function ReisDashboard({
     </div>
   );
 }
+

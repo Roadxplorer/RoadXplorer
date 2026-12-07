@@ -209,8 +209,8 @@ function WeatherCard({
 
   if (variant === 'daily') {
     const kKaart = donker ? 'bg-white/5 border-white/10 backdrop-blur-sm' : 'bg-white border-gray-200/90';
-    const kTitel = donker ? 'text-white' : 'text-[#0B2735]';
-    const kSub = donker ? 'text-white/60' : 'text-gray-500';
+    const kTitel = 'text-[#0B2735]';
+    const kSub = 'text-gray-600';
     const kLaden = donker ? 'bg-white/5 border-white/10 backdrop-blur-sm' : 'bg-white border-gray-200';
     if (loading) {
       return (
@@ -298,7 +298,7 @@ function WeatherCard({
               : `Een betrouwbare verwachting is beschikbaar tot ${laatsteVoorspelling ? formatDate(laatsteVoorspelling) : '16 dagen vooruit'}. Kom dichter bij vertrek terug.`}
           </p>
         )}
-        <p className={`text-right text-[9px] ${donker ? 'text-white/50' : 'text-gray-400'}`}>Weerdata: Open-Meteo</p>
+        <p className="text-right text-[9px] text-gray-400">Weerdata: Open-Meteo</p>
       </div>
     );
   }
