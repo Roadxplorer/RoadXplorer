@@ -123,11 +123,13 @@ export default function AccountSidebar({ role }: AccountSidebarProps) {
 
   return (
     <aside
-      className={`hidden shrink-0 flex-col justify-between border-r border-white/10 bg-navy text-white transition-[width] duration-200 lg:flex ${
+      className={`relative hidden shrink-0 flex-col justify-between overflow-hidden border-r border-white/10 bg-gradient-to-b from-[#0C2C3A] via-[#0A2230] to-[#061923] text-white transition-[width] duration-200 lg:flex ${
         collapsed ? 'w-[76px]' : 'w-52'
       }`}
     >
-      <div>
+      <div aria-hidden="true" className="pointer-events-none absolute -top-20 left-1/2 h-44 w-44 -translate-x-1/2 rounded-full bg-[#0B7A7B]/25 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute bottom-24 left-1/2 h-40 w-40 -translate-x-1/2 rounded-full bg-[#D6A23A]/10 blur-3xl" />
+      <div className="relative z-10">
         <div className={`min-h-[92px] border-b border-white/10 ${collapsed ? 'p-3' : 'p-5'}`}>
           <div className={`flex items-center ${collapsed ? 'justify-center' : 'space-x-3'}`}>
             <div
@@ -185,7 +187,7 @@ export default function AccountSidebar({ role }: AccountSidebarProps) {
               Modus selecteren
             </span>
           )}
-          <div className={`flex items-center rounded-2xl border border-white/10 bg-slate-950 p-1.5 text-[11px] ${collapsed ? 'flex flex-col gap-1' : ''}`}>
+          <div className={`flex items-center rounded-2xl border border-white/10 bg-black/25 p-1.5 text-[11px] shadow-inner backdrop-blur-sm ${collapsed ? 'flex flex-col gap-1' : ''}`}>
             {(['reiziger', 'verhuurder'] as const).map((targetRole) => {
               const isActive = role === targetRole;
               const label = targetRole === 'reiziger' ? 'Reiziger' : 'Verhuurder';
@@ -244,7 +246,7 @@ export default function AccountSidebar({ role }: AccountSidebarProps) {
       </div>
 
       {!collapsed && (
-        <div className="space-y-3 border-t border-white/10 bg-slate-950/50 p-4">
+        <div className="relative z-10 space-y-3 border-t border-white/10 bg-black/20 p-4">
           <p className="font-handwriting text-xs tracking-wide text-teal">
             {role === 'verhuurder' ? 'Deel je passie, verdien onderweg ♡' : 'Plan je reis, ontdek meer ♡'}
           </p>
