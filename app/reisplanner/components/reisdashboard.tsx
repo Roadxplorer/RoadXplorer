@@ -1311,7 +1311,7 @@ export default function ReisDashboard({
     activeDay?.foto ||
     dagLijst.find((dag) => dag.foto)?.foto ||
     highlightsLijst.find((highlight) => highlight.foto)?.foto ||
-    'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1920&q=80';
+    'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=2560&q=90';
   const heroFotoKandidaten = [destinationImage, heroFallback].filter(
     (src): src is string => typeof src === 'string' && src.length > 0
   );

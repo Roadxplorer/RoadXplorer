@@ -80,7 +80,7 @@ async function fetchMetTimeout(url: string, ms = 5000): Promise<Response | null>
 }
 
 // Wikipedia REST summary: levert vaak de mooiste, meest representatieve afbeelding.
-async function wikipediaSummaryFoto(query: string, lang: string): Promise<string | null> {
+async function wikipediaSummaryFoto(query: string, lang: string, breedte = 1280): Promise<string | null> {
   const res = await fetchMetTimeout(
     `https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`
   );
@@ -90,7 +90,7 @@ async function wikipediaSummaryFoto(query: string, lang: string): Promise<string
     if (data?.type === 'disambiguation') return null;
     const thumb = data?.thumbnail?.source as string | undefined;
     const original = data?.originalimage?.source as string | undefined;
-    if (thumb) return vergrootWikimediaThumb(thumb);
+    if (thumb) return vergrootWikimediaThumb(thumb, breedte);
     return original && !/\.svg/i.test(original) ? original : null;
   } catch {
     return null;
@@ -98,7 +98,7 @@ async function wikipediaSummaryFoto(query: string, lang: string): Promise<string
 }
 
 // MediaWiki search: vindt ook afbeeldingen voor namen die geen directe samenvatting hebben.
-async function wikipediaSearchFoto(query: string, lang: string): Promise<string | null> {
+async function wikipediaSearchFoto(query: string, lang: string, breedte = 1280): Promise<string | null> {
   const params = new URLSearchParams({
     action: 'query',
     format: 'json',
@@ -109,7 +109,7 @@ async function wikipediaSearchFoto(query: string, lang: string): Promise<string 
     gsrnamespace: '0',
     prop: 'pageimages',
     piprop: 'original|thumbnail',
-    pithumbsize: '1280',
+    pithumbsize: String(breedte),
   });
   const res = await fetchMetTimeout(`https://${lang}.wikipedia.org/w/api.php?${params.toString()}`);
   if (!res || !res.ok) return null;
@@ -120,15 +120,15 @@ async function wikipediaSearchFoto(query: string, lang: string): Promise<string 
     const eerste = Object.values(pages)[0];
     const thumb = eerste?.thumbnail?.source;
     const original = eerste?.original?.source;
-    const src = thumb ? vergrootWikimediaThumb(thumb) : (original || null);
+    const src = thumb ? vergrootWikimediaThumb(thumb, breedte) : (original || null);
     return src && !/\.svg/i.test(src) ? src : null;
   } catch {
     return null;
   }
 }
 
-export async function fetchDestinationImage(destination: string): Promise<string | null> {
-  return fetchPlaceImage(destination);
+export async function fetchDestinationImage(destination: string, breedte = 1920): Promise<string | null> {
+  return fetchPlaceImage(destination, breedte);
 }
 
 // Cache voor plaats-/landmark-foto's (per locatienaam), zodat elke locatie
@@ -136,11 +136,11 @@ export async function fetchDestinationImage(destination: string): Promise<string
 const PLAATS_FOTO_CACHE = new Map<string, string | null>();
 
 /** Zoekt een echte, scherpe foto van een plaats, streek of bezienswaardigheid. */
-export async function fetchPlaceImage(place: string): Promise<string | null> {
+export async function fetchPlaceImage(place: string, breedte = 1280): Promise<string | null> {
   const naam = (place || '').trim();
   if (naam.length < 2) return null;
 
-  const key = naam.toLowerCase();
+  const key = `${naam.toLowerCase()}|${breedte}`;
   if (PLAATS_FOTO_CACHE.has(key)) return PLAATS_FOTO_CACHE.get(key)!;
 
   const mapped = LANDMARK_BY_DESTINATION[naam];
@@ -151,7 +151,7 @@ export async function fetchPlaceImage(place: string): Promise<string | null> {
   // 1) Directe Wikipedia-samenvatting (nl eerst, dan en).
   for (const lang of ['nl', 'en']) {
     for (const v of varianten) {
-      const foto = await wikipediaSummaryFoto(v, lang);
+      const foto = await wikipediaSummaryFoto(v, lang, breedte);
       if (foto) { gevonden = foto; break; }
     }
     if (gevonden) break;
@@ -161,7 +161,7 @@ export async function fetchPlaceImage(place: string): Promise<string | null> {
   if (!gevonden) {
     for (const lang of ['nl', 'en']) {
       for (const v of varianten) {
-        const foto = await wikipediaSearchFoto(v, lang);
+        const foto = await wikipediaSearchFoto(v, lang, breedte);
         if (foto) { gevonden = foto; break; }
       }
       if (gevonden) break;
