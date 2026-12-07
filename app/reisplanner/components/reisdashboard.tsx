@@ -1995,13 +1995,13 @@ export default function ReisDashboard({
                       aria-label={`Open ${dag.dagNr || `Dag ${idx + 1}`}: ${dag.titel || `${dag.startpunt} → ${dag.eindpunt}`}`}
                       onClick={() => {
                         setActiveDayIdx(idx);
-                        setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: dagHighlightFoto(dag) || fotoOverrides[`dag-${idx}`] || dag.foto || dagAnyHighlightFoto(dag) });
+                        setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: dagHighlightFoto(dag) || dagAnyHighlightFoto(dag) || fotoOverrides[`dag-${idx}`] || dag.foto });
                       }}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
                           setActiveDayIdx(idx);
-                          setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: dagHighlightFoto(dag) || fotoOverrides[`dag-${idx}`] || dag.foto || dagAnyHighlightFoto(dag) });
+                          setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: dagHighlightFoto(dag) || dagAnyHighlightFoto(dag) || fotoOverrides[`dag-${idx}`] || dag.foto });
                         }
                       }}
                       className={`card-premium p-3 sm:p-4 rounded-xl border cursor-pointer flex items-center gap-3 sm:gap-4 touch-target focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1 ${
@@ -2011,12 +2011,17 @@ export default function ReisDashboard({
                       }`}
                     >
                       <img
-                        src={dagHighlightFoto(dag) || fotoOverrides[`dag-${idx}`] || dag.foto || dagAnyHighlightFoto(dag) || destinationImage || fallbackImage(dag.titel || dag.eindpunt || `dag-${idx + 1}`, 200, 200)}
+                        src={dagHighlightFoto(dag) || dagAnyHighlightFoto(dag) || fotoOverrides[`dag-${idx}`] || dag.foto || destinationImage || fallbackImage(dag.titel || dag.eindpunt || `dag-${idx + 1}`, 400, 400)}
                         alt={dag.titel || `Dag ${idx + 1}`}
                         loading="lazy"
                         decoding="async"
                         className="w-11 h-11 sm:w-14 sm:h-14 rounded-lg object-cover shrink-0 border border-black/5 shadow-sm bg-gray-100"
-                        onError={(e) => { (e.target as HTMLImageElement).src = '/homepage background.webp'; }}
+                        onError={(e) => {
+                          const img = e.currentTarget;
+                          if (img.dataset.fallback) return;
+                          img.dataset.fallback = '1';
+                          img.src = destinationImage || fallbackImage(dag.titel || dag.eindpunt || `dag-${idx + 1}`, 400, 400);
+                        }}
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1 min-w-0 text-[11px] leading-tight">
