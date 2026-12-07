@@ -185,12 +185,12 @@ export default function AccountSidebar({ role }: AccountSidebarProps) {
               Modus selecteren
             </span>
           )}
-          <div className={`flex items-center rounded-2xl border border-white/10 bg-slate-950 p-1 text-xs ${collapsed ? 'flex flex-col gap-1' : ''}`}>
+          <div className={`flex items-center rounded-2xl border border-white/10 bg-slate-950 p-1.5 text-[11px] ${collapsed ? 'flex flex-col gap-1' : ''}`}>
             {(['reiziger', 'verhuurder'] as const).map((targetRole) => {
               const isActive = role === targetRole;
               const label = targetRole === 'reiziger' ? 'Reiziger' : 'Verhuurder';
-              const icoon = targetRole === 'reiziger' ? <Compass className="h-4 w-4" /> : <Caravan className="h-4 w-4" />;
-              const className = `flex-1 rounded-2xl py-2 text-center font-bold transition flex items-center justify-center gap-1.5 ${
+              const icoon = targetRole === 'reiziger' ? <Compass className="h-4 w-4 shrink-0" /> : <Caravan className="h-4 w-4 shrink-0" />;
+              const className = `flex-1 rounded-2xl py-2.5 px-2 text-center font-bold transition flex items-center justify-center gap-1 min-w-0 ${
                 isActive
                   ? targetRole === 'reiziger'
                     ? 'bg-gradient-to-br from-[#55D8CE] to-[#0B7A7B] text-white shadow-lg shadow-[#0B7A7B]/30'
@@ -200,7 +200,7 @@ export default function AccountSidebar({ role }: AccountSidebarProps) {
 
               return isActive ? (
                 <span key={targetRole} aria-current="page" className={className} title={label}>
-                  {collapsed ? icoon : <>{icoon}<span>{label}</span></>}
+                  {collapsed ? icoon : <>{icoon}<span className="truncate">{label}</span></>}
                 </span>
               ) : (
                 <Link
@@ -209,7 +209,7 @@ export default function AccountSidebar({ role }: AccountSidebarProps) {
                   className={className}
                   title={label}
                 >
-                  {collapsed ? icoon : <>{icoon}<span>{label}</span></>}
+                  {collapsed ? icoon : <>{icoon}<span className="truncate">{label}</span></>}
                 </Link>
               );
             })}
