@@ -2439,7 +2439,9 @@ export default function ReisDashboard({
                 className="w-full bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-extrabold text-[10px] py-1.5 px-2 rounded-lg shadow-sm transition flex items-center justify-center gap-1 cursor-pointer"
               >
                 <span>Start reisverhaal</span>
-                <PremiumDashboardIcon icon={ArrowRight} tone="ink" size="xs" />
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-br from-[#0B2735] to-[#0B4455] text-[#E9C16F] shadow-sm ring-1 ring-white/10">
+                  <Sparkles className="h-3 w-3" />
+                </span>
               </button>
             </div>
           </div>
