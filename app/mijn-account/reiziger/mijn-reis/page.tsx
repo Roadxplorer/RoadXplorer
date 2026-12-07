@@ -535,6 +535,8 @@ export default function MijnReisPage() {
         onDeleteTrip={selectedTrip ? () => handleDeleteTrip(selectedTrip) : undefined}
         isPremium={isPremium}
         tripsCount={trips.length}
+        heroAchtergrondFoto="/homepage background.webp"
+        kaartTegenRanden
       />
 
       <DagDetailModal

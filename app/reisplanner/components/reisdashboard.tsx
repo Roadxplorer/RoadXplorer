@@ -78,6 +78,10 @@ interface ReisDashboardProps {
   tripsCount?: number;
   /** Alleen in de wizard: automatisch genereren wanneer er nog geen planning is. */
   autoGenereerPlanning?: boolean;
+  /** Vaste hero-achtergrond (bv. /homepage background.webp in Mijn reis). */
+  heroAchtergrondFoto?: string;
+  /** Vergroot de kaartkolom zodat die tegen de zijkaarten aan valt (Mijn reis). */
+  kaartTegenRanden?: boolean;
 }
 
 function clone<T>(v: T): T {
@@ -103,6 +107,8 @@ export default function ReisDashboard({
   isPremium = false,
   tripsCount = 0,
   autoGenereerPlanning = true,
+  heroAchtergrondFoto,
+  kaartTegenRanden = false,
 }: ReisDashboardProps) {
   const router = useRouter();
 
@@ -1400,7 +1406,7 @@ export default function ReisDashboard({
   const heroFotoKandidaten = [heroHighResFoto, bestemmingsHighlightFoto, destinationImage, heroFallback].filter(
     (src): src is string => typeof src === 'string' && src.length > 0
   );
-  const heroFotoSrc = heroFotoKandidaten.find((src) => !heroGefaald.has(src)) || heroFallback;
+  const heroFotoSrc = heroAchtergrondFoto || heroFotoKandidaten.find((src) => !heroGefaald.has(src)) || heroFallback;
 
   // Geen echte AI-planning (nog) beschikbaar → laadscherm. We tonen nooit vaste
   // voorbeelddata; ReX blijft op de achtergrond genereren tot er echte output is.
@@ -2018,7 +2024,9 @@ export default function ReisDashboard({
         </div>
 
       {/* 3. MAIN CONTENT: ITINERARY, MAP AND TRIP ASSISTANT */}
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(340px,1.3fr)_minmax(0,2.3fr)_minmax(250px,0.85fr)] gap-4 items-start">
+      <div className={kaartTegenRanden
+        ? 'grid grid-cols-1 xl:grid-cols-[minmax(340px,1.1fr)_minmax(0,3fr)_minmax(250px,0.7fr)] gap-y-4 xl:gap-x-0 items-start'
+        : 'grid grid-cols-1 xl:grid-cols-[minmax(340px,1.3fr)_minmax(0,2.3fr)_minmax(250px,0.85fr)] gap-4 items-start'}>
         {/* LINKER KOLOM: DAGPLANNING TIMELINE - VERGROOT EN PROMINENTER */}
         <div className="space-y-4 order-1 xl:order-1">
           <div className="bg-[#092B38] rounded-xl border border-white/10 shadow-sm p-4">
