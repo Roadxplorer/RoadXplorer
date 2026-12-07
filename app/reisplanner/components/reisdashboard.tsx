@@ -2091,7 +2091,7 @@ export default function ReisDashboard({
                       }}
                       className={`card-premium p-3 sm:p-4 rounded-xl border border-white cursor-pointer flex items-center gap-3 sm:gap-4 touch-target focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1 bg-white shadow-sm transition ${
                         isSelected
-                          ? 'border-[#55D8CE] shadow-sm'
+                          ? 'border-white shadow-sm'
                           : 'border-gray-200 hover:border-[#0B7A7B]/40'
                       }`}
                     >
