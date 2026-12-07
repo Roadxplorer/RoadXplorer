@@ -1551,7 +1551,7 @@ export default function ReisDashboard({
         <div className="relative z-10 flex flex-col gap-2">
           {/* Breadcrumb + acties — direct onderdeel van de hero (geen aparte balk) */}
           <div
-            className="flex items-center justify-between gap-3 flex-wrap print:hidden"
+            className="mt-1 flex items-center justify-between gap-3 flex-wrap print:hidden"
             data-html2canvas-ignore="true"
           >
             <nav aria-label="Kruimelpad" className="flex items-center gap-1.5 text-[11px] font-bold text-white/70 min-w-0">
