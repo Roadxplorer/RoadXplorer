@@ -800,10 +800,11 @@ export default function InteractieveKaart({
         )
         .join('');
       const highlightImg = h.raw?.foto || fallbackImage(h.naam, 400, 375);
+      const highlightFallback = fallbackImage(h.naam, 400, 375);
       el.innerHTML = `
         <div style="font-family: inherit; font-size:12px;">
           <div style="display:flex; gap:10px; align-items:flex-start; margin-bottom:8px;">
-            <img src="${highlightImg}" style="width:80px; height:75px; object-fit:cover; border-radius:10px; shrink-0; box-shadow:0 1px 3px rgba(0,0,0,0.1);" alt="${esc(h.naam)}" />
+            <img src="${highlightImg}" onerror="this.onerror=null;this.src='${highlightFallback}'" style="width:80px; height:75px; object-fit:cover; border-radius:10px; shrink-0; box-shadow:0 1px 3px rgba(0,0,0,0.1);" alt="${esc(h.naam)}" />
             <div style="flex:1; min-width:0;">
               <div style="font-weight:800; font-size:13px; color:#0B2735; line-height:1.2;">${esc(h.naam)}</div>
               <div style="font-size:10px; font-weight:700; color:#0B7A7B; margin-top:2px;">${esc(h.raw?.categorie || 'Bezienswaardigheid')}</div>
