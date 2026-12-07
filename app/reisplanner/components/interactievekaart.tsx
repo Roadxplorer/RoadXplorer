@@ -719,14 +719,13 @@ export default function InteractieveKaart({
     // Start / camping / dag-eindpunt / bestemming
     stopsResolved.forEach((s) => {
       if (!s.pos) return;
+      // Bestemming krijgt geen marker op de kaart (wel gebruikt voor de route).
+      if (s.kind === 'dest') return;
       let icon;
       let popup = '';
       if (s.kind === 'start') {
         icon = startMarker();
         popup = `<b style="color:#0B2735">Start:</b> ${esc(s.label)}`;
-      } else if (s.kind === 'dest') {
-        icon = destMarker();
-        popup = `<b style="color:#0B2735">Bestemming:</b> ${esc(s.label)}`;
       } else if (s.kind === 'camping') {
         icon = campingMarker();
         const camping = (s.raw && typeof s.raw === 'object') ? s.raw : {};
@@ -765,7 +764,10 @@ export default function InteractieveKaart({
             </div>
           </div>`;
       } else {
-        icon = dayMarker(s.dayIdx ?? 0);
+        const isLaatsteDag = (s.dayIdx ?? -1) === dagLijst.length - 1;
+        icon = isLaatsteDag
+          ? premiumMarker('#0B7A7B', markerIcons.home, 32, '#F4F6F7')
+          : dayMarker(s.dayIdx ?? 0);
         popup = `<b style="color:#0B2735">${esc(dayLabels[s.dayIdx ?? 0])}</b><br><span style="color:#4B5563;font-size:11px;">${esc(s.label)}</span>`;
       }
       const m = L.marker(s.pos, { icon }).addTo(group).bindPopup(popup).bindTooltip(esc(s.label), { direction: 'top', offset: [0, -12] });
@@ -971,7 +973,7 @@ export default function InteractieveKaart({
 
         {/* Top Left: gecombineerde balk (kaartstijl + legenda) */}
         <div className="absolute top-3 left-3 z-[400] w-[248px] max-w-[70vw] pointer-events-auto">
-          <div className="bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-gray-200 text-[11px] font-bold text-[#0B2735] overflow-hidden">
+            <div className="bg-white/85 backdrop-blur-md rounded-2xl shadow-lg border border-gray-200 text-[11px] font-bold text-[#0B2735] overflow-hidden">
             <div className="flex items-center justify-between gap-2 p-1.5">
               <div className="flex items-center bg-gray-100/80 rounded-lg p-0.5">
                 {(['kaart', 'satellite'] as const).map((stijl) => (
@@ -1305,8 +1307,8 @@ export default function InteractieveKaart({
         </div>
 
         {/* Legenda — Premium */}
-        <aside className="bg-gradient-to-b from-[#0E2931]/95 to-[#0B2735]/95 border border-white/15 rounded-2xl text-xs max-h-[460px] overflow-y-auto font-sans shadow-xl">
-          <div className="px-4 py-3 border-b border-white/10 flex items-center gap-2 sticky top-0 bg-[#0E2931]/95 backdrop-blur z-10">
+        <aside className="bg-gradient-to-b from-[#0E2931]/85 to-[#0B2735]/85 border border-white/15 rounded-2xl text-xs max-h-[460px] overflow-y-auto font-sans shadow-xl">
+          <div className="px-4 py-3 border-b border-white/10 flex items-center gap-2 sticky top-0 bg-[#0E2931]/85 backdrop-blur z-10">
             <span className="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center text-[#D6A23A]">
               <Layers className="w-4 h-4" />
             </span>
