@@ -6,7 +6,6 @@ import { supabase } from '@/lib/supabase';
 import { saveReisplan } from '@/lib/reisplannen';
 import {
   MapPin,
-  Calendar,
   Car,
   Tent,
   Backpack,
@@ -1700,16 +1699,31 @@ export default function ReisDashboard({
           variant="light"
         />
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2">
-        <ReisbriefStatKaart
-          icon={Calendar}
-          label="Reisperiode"
-          value={`${startDatum} – ${eindDatum}`}
-          detail={totaalDagen ? `${totaalDagen} dagen` : 'Duur nog te bepalen'}
+        <button
+          type="button"
           onClick={openTripEditModal}
-          ariaLabel="Reisperiode aanpassen"
-          compact
-          variant="light"
-        />
+          aria-label="Reisperiode aanpassen"
+          title="Reisperiode aanpassen"
+          className="group relative min-w-0 overflow-hidden rounded-2xl border border-gray-200/70 text-left transition hover:border-[#A2D0D8] min-h-[62px] px-2.5 py-2 cursor-pointer"
+        >
+          <img
+            src={destinationImage || heroFotoSrc}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0B2735]/90 via-[#0B2735]/50 to-[#0B2735]/15" />
+          <div className="relative z-10">
+            <div className="flex items-center gap-1.5 text-white/80">
+              <MapPin className="h-4 w-4 shrink-0 text-[#E9C16F]" />
+              <span className="truncate text-[10px] font-extrabold uppercase tracking-[0.08em] sm:text-[11px]">Reis naar</span>
+            </div>
+            <span className="mt-1 block truncate text-sm font-black leading-tight text-white sm:text-base">{bestemming}</span>
+            <p className="mt-0.5 truncate text-[10px] font-semibold text-white/85">
+              {startDatum} – {eindDatum}{totaalDagen ? ` · ${totaalDagen} dagen` : ''}
+            </p>
+          </div>
+        </button>
 
         {heeftListingVoertuig ? (
         <div
