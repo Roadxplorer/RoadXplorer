@@ -1966,22 +1966,22 @@ export default function ReisDashboard({
           </ul>
         </button>
         </div>
-        {dagenTotVertrek !== null && dagenTotVertrek >= 0 && (
-          <div className="flex justify-start mt-0.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#E9C16F] to-[#D6A637] px-2.5 py-0.5 text-[10px] font-black text-[#0B2735] shadow-sm">
+        <div className="mt-0.5 flex items-center justify-between gap-2">
+          {dagenTotVertrek !== null && dagenTotVertrek >= 0 && (
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-r from-[#E9C16F] to-[#D6A637] px-2.5 py-0.5 text-[10px] font-black text-[#0B2735] shadow-sm">
               <Clock className="h-3 w-3" />
               {dagenTotVertrek === 0 ? 'Vertrek vandaag!' : `Nog ${dagenTotVertrek} ${dagenTotVertrek === 1 ? 'dag' : 'dagen'} tot vertrek`}
             </span>
+          )}
+          <div className="min-w-0 flex-1">
+            <ReisbriefVoortgang
+              detail={`${progressPercent}% van je reis compleet`}
+              waarde={progressPercent}
+              onEdit={openTripEditModal}
+              compact
+              variant="light"
+            />
           </div>
-        )}
-        <div className="mt-0.5">
-          <ReisbriefVoortgang
-            detail={`${progressPercent}% van je reis compleet`}
-            waarde={progressPercent}
-            onEdit={openTripEditModal}
-            compact
-            variant="light"
-          />
         </div>
         </div>
 
