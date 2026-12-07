@@ -2089,10 +2089,10 @@ export default function ReisDashboard({
                           setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: dagPremiumReeks[idx] || dagHighlightFoto(dag) || dagHighlightAssignatie[idx] || fotoOverrides[`dag-${idx}`] || dag.foto });
                         }
                       }}
-                      className={`card-premium p-3 sm:p-4 rounded-xl border cursor-pointer flex items-center gap-3 sm:gap-4 touch-target focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1 ${
+                      className={`card-premium p-3 sm:p-4 rounded-xl border border-white/10 cursor-pointer flex items-center gap-3 sm:gap-4 touch-target focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1 bg-[#F8FAFB] shadow-sm transition ${
                         isSelected
-                          ? 'bg-[#0B4455]/70 border-[#55D8CE] shadow-sm'
-                          : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 hover:border-[#55D8CE]/50 hover:shadow-md'
+                          ? 'border-[#55D8CE] shadow-sm'
+                          : 'border-gray-200 hover:border-[#0B7A7B]/40'
                       }`}
                     >
                       <img
@@ -2110,20 +2110,20 @@ export default function ReisDashboard({
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1 min-w-0 text-[11px] leading-tight">
-                          <p className="font-extrabold text-white whitespace-nowrap">
+                          <p className="font-extrabold text-[#0B2735] whitespace-nowrap">
                             {dag.dagNr || `Dag ${idx + 1}`}
                           </p>
                           {dag.datum && (
                             <>
-                              <span className="text-white/40">•</span>
-                              <span className="text-white/70 font-medium truncate">{dag.datum}</span>
+                              <span className="text-[#0B2735]/40">•</span>
+                              <span className="text-[#0B2735]/60 font-medium truncate">{dag.datum}</span>
                             </>
                           )}
                         </div>
-                        <p className="font-extrabold text-[12px] sm:text-[12px] text-white line-clamp-2 leading-snug break-words">
+                        <p className="font-extrabold text-[12px] sm:text-[12px] text-[#0B2735] line-clamp-2 leading-snug break-words">
                           {dag.titel || `${dag.startpunt} → ${dag.eindpunt}`}
                         </p>
-                        <div className="flex items-center gap-2 text-[11px] sm:text-[12px] text-white/70 font-medium mt-1.5 flex-wrap">
+                        <div className="flex items-center gap-2 text-[11px] sm:text-[12px] text-[#0B2735]/60 font-medium mt-1.5 flex-wrap">
                           <span className="whitespace-nowrap">{dag.rijAfstandKm || 0} km • ± {dag.rijUren || 0}u</span>
                           {extraCount > 0 && (
                             <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-900 font-bold px-2 py-0.5 rounded-full text-[11px]">
@@ -2268,15 +2268,15 @@ export default function ReisDashboard({
           {/* Card 1: ReX (AI Travel Assistant) */}
           <div className={`rounded-xl border ${kKaart} shadow-xs p-4 space-y-3`}>
             <div className="flex items-center gap-3">
-              <PremiumDashboardIcon icon={Bot} tone="teal" size="md" />
+              <img src="/chat-avatar.jpg" alt="ReX" className="w-10 h-10 rounded-2xl object-cover border border-[#0B7A7B]/30 shadow-sm" />
               <div>
                 <div className="flex items-center gap-1.5">
-                  <h4 className={`font-black text-sm ${kTitel}`}>ReX</h4>
+                  <h4 className="font-black text-sm text-[#0B2735]">ReX</h4>
                   <span className="inline-flex items-center gap-1 text-[9px] font-bold bg-emerald-100 text-emerald-800 px-1.5 py-0.2 rounded-full">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> Online
                   </span>
                 </div>
-                <p className={`text-[11px] font-medium ${kSub2}`}>Jouw AI Reisassistent</p>
+                <p className="text-[11px] font-medium text-gray-600">Jouw AI Reisassistent</p>
               </div>
             </div>
 
@@ -2391,8 +2391,8 @@ export default function ReisDashboard({
           <div className={`rounded-xl border ${kKaart} shadow-xs p-4 space-y-2`}>
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h4 className={`font-extrabold text-sm ${kTitel}`}>Notities</h4>
-                <p className={`text-[10px] font-medium ${kSub2}`}>Persoonlijke notities voor je reis.</p>
+                <h4 className="font-extrabold text-sm text-[#0B2735]">Notities</h4>
+                <p className="text-[10px] font-medium text-gray-600">Persoonlijke notities voor je reis.</p>
               </div>
               <button
                 type="button"
@@ -2428,9 +2428,9 @@ export default function ReisDashboard({
               className="w-full h-20 rounded-xl object-cover mb-2 group-hover:scale-[1.02] transition" loading="lazy" decoding="async"
             />
             <div>
-              <p className={`font-extrabold text-xs ${kTitel} truncate`}>Mijn voertuig</p>
-              <p className={`text-[10px] ${kSub} truncate`}>{voertuigNaam}</p>
-              <p className={`text-[9px] ${kSub2}`}>{startDatum} - {eindDatum.split(' ')[0]}</p>
+              <p className="font-extrabold text-xs text-[#0B2735] truncate">Mijn voertuig</p>
+              <p className="text-[10px] text-gray-600 truncate">{voertuigNaam}</p>
+              <p className="text-[9px] text-gray-500">{startDatum} - {eindDatum.split(' ')[0]}</p>
             </div>
             <div className="flex justify-end pt-1">
               <PremiumDashboardIcon icon={ArrowRight} tone="teal" size="xs" />
@@ -2439,7 +2439,7 @@ export default function ReisDashboard({
 
           <div 
             onClick={() => setShowCampingsModal(true)}
-            className={`card-premium rounded-2xl border ${kKaart} shadow-xs overflow-hidden flex flex-col justify-between p-2.5 hover:shadow-md cursor-pointer group focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1`}
+            className="card-premium rounded-2xl border border-white bg-white shadow-xs overflow-hidden flex flex-col justify-between p-2.5 hover:shadow-md cursor-pointer group focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1"
           >
             <img
               src="https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=400&q=80"
@@ -2447,8 +2447,8 @@ export default function ReisDashboard({
               className="w-full h-20 rounded-xl object-cover mb-2 group-hover:scale-[1.02] transition" loading="lazy" decoding="async"
             />
             <div>
-              <p className={`font-extrabold text-xs ${kTitel} truncate`}>Mijn campings ({campingsCount})</p>
-              <p className={`text-[10px] ${kSub} truncate`}>Bekijk en beheer</p>
+              <p className="font-extrabold text-xs text-[#0B2735] truncate">Mijn campings ({campingsCount})</p>
+              <p className="text-[10px] text-gray-600 truncate">Bekijk en beheer</p>
             </div>
             <div className="flex justify-end pt-1">
               <PremiumDashboardIcon icon={ArrowRight} tone="teal" size="xs" />
@@ -2465,8 +2465,8 @@ export default function ReisDashboard({
               className="w-full h-20 rounded-xl object-cover mb-2 group-hover:scale-[1.02] transition" loading="lazy" decoding="async"
             />
             <div>
-              <p className={`font-extrabold text-xs ${kTitel} truncate`}>Mijn uitrusting</p>
-              <p className={`text-[10px] ${kSub} truncate`}>{uitrustingNaam}</p>
+              <p className="font-extrabold text-xs text-[#0B2735] truncate">Mijn uitrusting</p>
+              <p className="text-[10px] text-gray-600 truncate">{uitrustingNaam}</p>
             </div>
             <div className="flex justify-end pt-1">
               <PremiumDashboardIcon icon={ArrowRight} tone="teal" size="xs" />
@@ -2483,8 +2483,8 @@ export default function ReisDashboard({
               className="w-full h-20 rounded-xl object-cover mb-2 group-hover:scale-[1.02] transition" loading="lazy" decoding="async"
             />
             <div>
-              <p className={`font-extrabold text-xs ${kTitel} truncate`}>Mijn boekingen</p>
-              <p className={`text-[10px] ${kSub} truncate`}>Alles op een rij</p>
+              <p className="font-extrabold text-xs text-[#0B2735] truncate">Mijn boekingen</p>
+              <p className="text-[10px] text-gray-600 truncate">Alles op een rij</p>
             </div>
             <div className="flex justify-end pt-1">
               <PremiumDashboardIcon icon={ArrowRight} tone="teal" size="xs" />
@@ -2501,8 +2501,8 @@ export default function ReisDashboard({
               className="w-full h-20 rounded-xl object-cover mb-2 group-hover:scale-[1.02] transition" loading="lazy" decoding="async"
             />
             <div>
-              <p className={`font-extrabold text-xs ${kTitel} truncate`}>Mijn reisverhaal</p>
-              <p className={`text-[10px] ${kSub} truncate`}>Documenteer je reis</p>
+              <p className="font-extrabold text-xs text-[#0B2735] truncate">Mijn reisverhaal</p>
+              <p className="text-[10px] text-gray-600 truncate">Documenteer je reis</p>
             </div>
             <div className="flex justify-end pt-1">
               <PremiumDashboardIcon icon={ArrowRight} tone="teal" size="xs" />
