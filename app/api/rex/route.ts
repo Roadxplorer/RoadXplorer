@@ -684,6 +684,54 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
         return { ...dag, wandeling: concreteWandelingen.length > 0 ? concreteWandelingen : null };
       });
 
+      // Garandeer minimaal 10 concrete wandelingen over de hele reis: zo niet, vraag aanvullende trails op.
+      const telWandelingen = (dagen: any[]) =>
+        dagen.reduce((n, d) => n + getConcreteWandelingen(d?.wandeling).length, 0);
+      if (telWandelingen(dagenMetWandelingen as any[]) < 10) {
+        try {
+          const dagNamen = (dagenMetWandelingen as any[])
+            .map((d, i) => `${i + 1}. ${d?.titel || d?.eindpunt || `Dag ${i + 1}`}`)
+            .join('\n');
+          const extraPrompt = `Je bent ReX, routeplanner. De onderstaande reis heeft te weinig concrete wandelroutes. Voeg per dag bestaande, benoemde wandelroutes/trails toe die écht bij die dag/regio horen.
+dagen:
+${dagNamen}
+
+Geef exact deze JSON: { "dagen": [ { "dagIndex": 0, "wandeling": [ { "naam": "Echte trailnaam", "startpunt": "Trailhead/parkeerplaats", "beschrijving": "Korte routeomschrijving", "afstandKm": 8, "wandeltijd": "2 uur", "intensiteit": "Matig" } ] } ] }
+Verzin niets; gebruik bestaande routes. Lever MINIMAAL ${Math.max(10 - telWandelingen(dagenMetWandelingen as any[]), 1)} extra concrete wandelroutes in totaal, verdeeld over de dagen.`;
+          const data2 = await vraagGeminiMetFallback(apiKey, {
+            contents: [{ parts: [{ text: extraPrompt }] }],
+            generationConfig: { temperature: 0.6, responseMimeType: 'application/json', maxOutputTokens: 16384 },
+          });
+          const text2 = data2?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+          const m2 = text2.match(/\{[\s\S]*\}/);
+          if (m2) {
+            const extra = parseJSONSafe(m2[0]);
+            const perDag: Record<number, any[]> = {};
+            (extra?.dagen || []).forEach((d: any) => {
+              const idx = Number(d?.dagIndex);
+              if (!Number.isInteger(idx)) return;
+              const routes = getConcreteWandelingen(d?.wandeling);
+              if (routes.length) perDag[idx] = [...(perDag[idx] || []), ...routes];
+            });
+            Object.entries(perDag).forEach(([idxStr, routes]) => {
+              const i = Number(idxStr);
+              const dag = (dagenMetWandelingen as any[])[i];
+              if (!dag) return;
+              const samengevoegd = getConcreteWandelingen(dag.wandeling);
+              routes.forEach((r: any) => {
+                const naam = String(r?.naam || '').toLowerCase();
+                if (naam && !samengevoegd.some((b: any) => String(b?.naam || '').toLowerCase() === naam)) {
+                  samengevoegd.push(r);
+                }
+              });
+              (dagenMetWandelingen as any[])[i] = { ...dag, wandeling: samengevoegd };
+            });
+          }
+        } catch {
+          // Stil falen: de bestaande wandelingen blijven staan.
+        }
+      }
+
       const dagenMetCoordinaten = await verrijkCampingCoordinaten(dagenMetWandelingen);
       const [dagen, highlights] = await Promise.all([
         verrijkDagenMetFoto(dagenMetCoordinaten),
