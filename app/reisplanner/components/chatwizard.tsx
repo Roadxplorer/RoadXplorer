@@ -1572,10 +1572,10 @@ export default function ChatWizard({
                       classNames={{
                         root: 'rdp',
                         month: 'space-y-2',
-                        months: 'flex flex-row gap-4',
-                        month_caption: 'flex items-center justify-between py-1',
+                        months: 'relative flex flex-row gap-4',
+                        month_caption: 'flex items-center justify-between py-1 pr-20',
                         caption_label: 'font-bold text-sm text-[#0B2735]',
-                        nav: 'flex items-center gap-1',
+                        nav: 'absolute top-0 right-0 z-10 flex items-center gap-1',
                         button_previous: 'p-1.5 rounded-lg hover:bg-gray-100 text-[#0B7A7B] transition',
                         button_next: 'p-1.5 rounded-lg hover:bg-gray-100 text-[#0B7A7B] transition',
                         weeks: 'flex flex-col gap-1.5',
