@@ -32,7 +32,7 @@ export function ReisbriefStatKaart({
       aria-label={ariaLabel || (detail ? `${detail} aanpassen` : label)}
       className={`group relative min-w-0 overflow-hidden rounded-2xl border text-left transition ${
         isLight
-          ? 'border-gray-200 bg-gray-50/70 hover:border-[#A2D0D8] hover:bg-gray-100/80'
+          ? 'border-gray-200/70 bg-gray-50/40 hover:border-[#A2D0D8] hover:bg-gray-100/70'
           : 'border-white/10 bg-white/[0.07] hover:border-[#55D8CE]/50 hover:bg-white/[0.12]'
       } ${compact ? 'min-h-[62px] px-2.5 py-2' : 'min-h-[76px] px-3 py-3'}`}
     >
@@ -60,7 +60,7 @@ export function ReisbriefVoortgang({
   compact = false,
   variant = 'dark',
 }: {
-  label: string;
+  label?: string;
   detail?: string;
   waarde: number;
   onEdit?: () => void;
@@ -73,10 +73,17 @@ export function ReisbriefVoortgang({
   return (
     <div className={`flex items-center justify-between gap-3 ${compact ? 'mb-2' : 'mb-3'}`}>
       <div>
-        <p className={`text-[11px] font-extrabold uppercase tracking-[0.14em] sm:text-xs ${isLight ? 'text-[#9C7A1E]' : 'text-[#E9C16F]'}`}>{label}</p>
-        {detail ? <p className={`mt-0.5 font-semibold ${isLight ? 'text-gray-500' : 'text-white/70'} ${compact ? 'text-[11px] sm:text-xs' : 'text-xs sm:text-sm'}`}>{detail}</p> : null}
+        {label ? (
+          <p className={`text-[11px] font-extrabold uppercase tracking-[0.14em] sm:text-xs ${isLight ? 'text-[#9C7A1E]' : 'text-[#E9C16F]'}`}>{label}</p>
+        ) : null}
+        {!isLight && detail ? (
+          <p className={`mt-0.5 font-semibold text-white/70 ${compact ? 'text-[11px] sm:text-xs' : 'text-xs sm:text-sm'}`}>{detail}</p>
+        ) : null}
       </div>
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+        {isLight && detail ? (
+          <span className="whitespace-nowrap text-[11px] font-semibold text-gray-500 sm:text-xs">{detail}</span>
+        ) : null}
         <div className={`overflow-hidden rounded-full ${isLight ? 'bg-gray-200' : 'bg-white/15'} ${compact ? 'h-1.5 w-10 sm:w-16' : 'h-1.5 w-12 sm:w-20'}`}>
           <div
             className="h-full rounded-full bg-gradient-to-r from-[#55D8CE] to-[#D6A637] transition-all duration-500"

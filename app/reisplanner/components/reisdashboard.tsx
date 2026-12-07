@@ -1507,13 +1507,13 @@ export default function ReisDashboard({
       <div className="overflow-hidden shadow-xl border border-white/15">
         <div className="relative min-h-[88px] sm:min-h-[104px] flex flex-col justify-between p-2 sm:p-2.5 text-white select-none bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923]">
           <img
-            src={heroImage}
+            src={destinationImage || heroImage}
             alt={bestemming}
             className="absolute inset-0 h-full w-full object-cover"
             style={{ objectPosition: 'center 42%' }}
             onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#061923]/90 via-[#061923]/55 to-[#061923]/25" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#061923]/85 via-[#061923]/45 to-[#061923]/10" />
 
         <div className="relative z-10 flex flex-col gap-2">
           {/* Dashboard knopjes — verplaatst vanuit de sticky sub-header */}
@@ -1588,39 +1588,21 @@ export default function ReisDashboard({
 
           <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-4">
           <div className="space-y-1.5 max-w-3xl">
-            <span className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#E9C16F] block drop-shadow-sm">Jouw roadtrip</span>
             <h1 className="text-base sm:text-lg lg:text-xl font-black tracking-tight drop-shadow-md break-words">
-              {bestemming !== 'Nog te kiezen' ? `Roadtrip naar ${bestemming}` : 'Jouw volgende roadtrip'}
+              Mijn Reis
             </h1>
             <p className="text-xs sm:text-sm font-bold text-white/95 drop-shadow-sm">
-              {vertrek !== 'Nog te kiezen' && bestemming !== 'Nog te kiezen'
-                ? `${vertrek} → ${bestemming}`
-                : 'Jouw route, etappes en reisdetails op één plek.'}
+              Alles op één plek. Van droom tot avontuur.
             </p>
-            <div className="flex flex-wrap gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-sm">
-                <Calendar className="h-3.5 w-3.5" />
-                {startDatum !== '—' || eindDatum !== '—' ? `${startDatum} – ${eindDatum}` : 'Datums nog te bepalen'}
+            <p className="text-xs sm:text-sm font-semibold text-white/85 drop-shadow-sm max-w-xl">
+              Hier vind je al je plannen, boekingen en inspiratie voor een onvergetelijke reis.
+            </p>
+            {dagenTotVertrek !== null && dagenTotVertrek >= 0 && (
+              <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#E9C16F] to-[#D6A637] px-3 py-1 text-[10px] font-black text-[#0B2735] shadow-md shadow-[#D6A637]/30">
+                <Clock className="h-3.5 w-3.5" />
+                {dagenTotVertrek === 0 ? 'Vertrek vandaag!' : `Nog ${dagenTotVertrek} ${dagenTotVertrek === 1 ? 'dag' : 'dagen'} tot vertrek`}
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-sm">
-                <Compass className="h-3.5 w-3.5" />
-                {totaalDagen ? `${totaalDagen} dagen` : `${dagLijst.length} etappes`}
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowVoertuigModal(true)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-sm hover:bg-white/25 transition cursor-pointer"
-              >
-                <Car className="h-3.5 w-3.5" />
-                {voertuigNaam}
-              </button>
-              {dagenTotVertrek !== null && dagenTotVertrek >= 0 && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D6A23A]/40 bg-[#D6A23A]/20 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-sm">
-                  <Clock className="h-3.5 w-3.5 text-[#D6A23A]" />
-                  {dagenTotVertrek === 0 ? 'Vertrek vandaag!' : `Nog ${dagenTotVertrek} ${dagenTotVertrek === 1 ? 'dag' : 'dagen'} tot vertrek`}
-                </span>
-              )}
-            </div>
+            )}
           </div>
 
           <div className="flex flex-col sm:items-end gap-2.5">
@@ -1686,7 +1668,6 @@ export default function ReisDashboard({
         {/* Reisbrief — onderdeel van dezelfde kaart als de hero */}
         <div className="bg-white p-3 sm:p-4 text-[#0B2735] border-t border-gray-200/70">
         <ReisbriefVoortgang
-          label="Jullie reisbrief"
           detail={`${progressPercent}% van je reis compleet`}
           waarde={progressPercent}
           onEdit={openTripEditModal}
@@ -1706,7 +1687,7 @@ export default function ReisDashboard({
         />
 
         {heeftListingVoertuig ? (
-        <div className="rounded-2xl border border-gray-200 bg-gray-50/70 px-2.5 py-2 text-[#0B2735] min-w-0 flex flex-col justify-between">
+        <div className="rounded-2xl border border-gray-200/70 bg-gray-50/40 px-2.5 py-2 text-[#0B2735] min-w-0 flex flex-col justify-between">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-gray-500">
               <Car className="h-4 w-4 shrink-0 text-[#0B7A7B]" />
