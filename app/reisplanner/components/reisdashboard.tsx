@@ -1818,12 +1818,14 @@ export default function ReisDashboard({
           </div>
         </div>
         ) : (
-          <button
-            type="button"
+          <div
+            role="button"
+            tabIndex={0}
             onClick={() => setShowVoertuigModal(true)}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowVoertuigModal(true); } }}
             aria-label="Voertuig bekijken"
             title="Voertuig bekijken"
-            className="group flex items-center min-w-0 rounded-xl border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[54px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
+            className="group flex items-center min-w-0 rounded-xl border border-gray-200/60 bg-gray-50/30 text-[#0B2735] min-h-[54px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
           >
             <img
               src={voertuigFoto}
@@ -1839,7 +1841,23 @@ export default function ReisDashboard({
               <span className="mt-1 block truncate text-sm font-black leading-tight sm:text-base">{voertuigNaam}</span>
               <p className="mt-0.5 truncate text-[10px] font-semibold text-gray-400">Van {startDatum}</p>
             </div>
-          </button>
+            <div className="flex flex-col items-center gap-1 py-2 pr-2">
+              <div className="relative group/btn">
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); naarAnderVoertuig(); }}
+                  title="Ander voertuig kiezen"
+                  aria-label="Ander voertuig kiezen"
+                  className="h-7 w-7 shrink-0 rounded-lg bg-gradient-to-br from-[#0B2735] to-[#0B4455] hover:from-[#123f4f] hover:to-[#0B5566] text-[#E9C16F] border border-white/10 shadow-md shadow-[#0B2735]/25 flex items-center justify-center transition cursor-pointer"
+                >
+                  <Search className="w-4 h-4" />
+                </button>
+                <span className="pointer-events-none absolute right-full top-1/2 z-20 mr-2 -translate-y-1/2 whitespace-nowrap rounded-md bg-[#0B2735] px-2 py-1 text-[10px] font-bold text-white opacity-0 shadow-lg transition group-hover/btn:opacity-100">
+                  Ander voertuig kiezen
+                </span>
+              </div>
+            </div>
+          </div>
         )}
 
         <button
