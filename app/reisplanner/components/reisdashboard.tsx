@@ -1701,7 +1701,7 @@ export default function ReisDashboard({
       )}
 
       {/* Reisbrief — normaal website-onderdeel (geen hero) */}
-      <div className="relative z-10 bg-white rounded-xl border border-gray-200/90 shadow-sm p-3 sm:p-4 text-[#0B2735]">
+      <div className="relative z-10 bg-white rounded-xl border border-gray-200/90 shadow-sm p-2 sm:p-3 text-[#0B2735]">
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2">
         <button
           type="button"
@@ -1713,7 +1713,7 @@ export default function ReisDashboard({
           <img
             src={destinationImage || heroFotoSrc}
             alt=""
-            className="h-12 w-12 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-[0.5cm]"
+            className="h-14 w-14 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-[0.5cm]"
             onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
           />
           <div className="min-w-0 flex-1 px-2.5 py-2">
@@ -1740,7 +1740,7 @@ export default function ReisDashboard({
           <img
             src={voertuigFoto}
             alt=""
-            className="h-12 w-12 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-[0.5cm]"
+            className="h-14 w-14 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-[0.5cm]"
             onError={(e) => { (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=200&q=80'; }}
           />
           <div className="min-w-0 flex-1 px-2.5 py-2">
@@ -1809,7 +1809,7 @@ export default function ReisDashboard({
             <img
               src={voertuigFoto}
               alt=""
-              className="h-12 w-12 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-[0.5cm]"
+              className="h-14 w-14 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-[0.5cm]"
               onError={(e) => { (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=200&q=80'; }}
             />
             <div className="min-w-0 flex-1 px-2.5 py-2">
@@ -1833,7 +1833,7 @@ export default function ReisDashboard({
           <img
             src="https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=200&q=80"
             alt=""
-            className="h-12 w-12 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-[0.5cm]"
+            className="h-14 w-14 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-[0.5cm]"
             onError={(e) => { (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=200&q=80'; }}
           />
           <div className="min-w-0 flex-1 px-2.5 py-2">
@@ -1856,7 +1856,7 @@ export default function ReisDashboard({
           <img
             src="https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=200&q=80"
             alt=""
-            className="h-12 w-12 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-[0.5cm]"
+            className="h-14 w-14 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-[0.5cm]"
             onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
           />
           <div className="min-w-0 flex-1 px-2.5 py-2">
