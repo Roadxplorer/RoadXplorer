@@ -1759,6 +1759,7 @@ export default function ReisDashboard({
           className="group flex items-center min-w-0 rounded-xl border border-gray-200/60 bg-gray-50/30 text-left transition hover:border-[#A2D0D8] hover:bg-gray-100/60 min-h-[48px] cursor-pointer"
         >
           <img
+            key={heroFotoSrc}
             src={heroFotoSrc}
             alt=""
             className="h-16 w-16 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-[0.5cm]"
