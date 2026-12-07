@@ -1536,7 +1536,7 @@ export default function ReisDashboard({
       )}
 
       {/* 1. HERO + REISBRIEF IN ÉÉN KAART */}
-      <div className="overflow-hidden shadow-xl border border-white/15">
+      <div className="-mt-5 overflow-hidden shadow-xl border border-white/15">
         <div className="relative min-h-[88px] sm:min-h-[104px] flex flex-col justify-between p-2 sm:p-2.5 text-white select-none bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923]">
           <img
             key={heroFotoSrc}
@@ -1702,13 +1702,6 @@ export default function ReisDashboard({
 
       {/* Reisbrief — normaal website-onderdeel (geen hero) */}
       <div className="bg-white rounded-3xl border border-gray-200/90 shadow-sm p-3 sm:p-4 text-[#0B2735]">
-        <ReisbriefVoortgang
-          detail={`${progressPercent}% van je reis compleet`}
-          waarde={progressPercent}
-          onEdit={openTripEditModal}
-          compact
-          variant="light"
-        />
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2">
         <button
           type="button"
@@ -1893,6 +1886,15 @@ export default function ReisDashboard({
             </li>
           </ul>
         </button>
+        </div>
+        <div className="mt-3">
+          <ReisbriefVoortgang
+            detail={`${progressPercent}% van je reis compleet`}
+            waarde={progressPercent}
+            onEdit={openTripEditModal}
+            compact
+            variant="light"
+          />
         </div>
         </div>
 
