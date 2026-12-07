@@ -148,6 +148,8 @@ export default function ReisDashboard({
     : 0;
 
   const [destinationImage, setDestinationImage] = useState<string | null>(null);
+  // Bronnen die niet konden laden; de hero kiest dan de volgende kandidaat.
+  const [heroGefaald, setHeroGefaald] = useState<Set<string>>(() => new Set());
 
   // Aangevulde dag-/highlight-afbeeldingen voor dagen zonder (passende) foto.
   const [fotoOverrides, setFotoOverrides] = useState<Record<string, string>>({});
@@ -1278,12 +1280,17 @@ export default function ReisDashboard({
       cancelled = true;
     };
   }, [destinationImageQuery]);
-  const heroImage =
-    destinationImage ||
+  // Hero-achtergrond: gebruik de bestemmingsfoto, met een werkende fallback
+  // (dag-, highlight- of standaardfoto) zodra een bron niet laadt.
+  const heroFallback =
     activeDay?.foto ||
     dagLijst.find((dag) => dag.foto)?.foto ||
     highlightsLijst.find((highlight) => highlight.foto)?.foto ||
     'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1920&q=80';
+  const heroFotoKandidaten = [destinationImage, heroFallback].filter(
+    (src): src is string => typeof src === 'string' && src.length > 0
+  );
+  const heroFotoSrc = heroFotoKandidaten.find((src) => !heroGefaald.has(src)) || heroFallback;
 
   // Geen echte AI-planning (nog) beschikbaar → laadscherm. We tonen nooit vaste
   // voorbeelddata; ReX blijft op de achtergrond genereren tot er echte output is.
@@ -1507,11 +1514,12 @@ export default function ReisDashboard({
       <div className="overflow-hidden shadow-xl border border-white/15">
         <div className="relative min-h-[88px] sm:min-h-[104px] flex flex-col justify-between p-2 sm:p-2.5 text-white select-none bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923]">
           <img
-            src={destinationImage || heroImage}
+            key={heroFotoSrc}
+            src={heroFotoSrc}
             alt={bestemming}
             className="absolute inset-0 h-full w-full object-cover"
             style={{ objectPosition: 'center 42%' }}
-            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+            onError={() => setHeroGefaald((prev) => new Set(prev).add(heroFotoSrc))}
           />
           <div className="absolute inset-0 bg-gradient-to-r from-[#061923]/85 via-[#061923]/45 to-[#061923]/10" />
 
