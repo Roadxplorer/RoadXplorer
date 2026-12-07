@@ -846,7 +846,7 @@ export default function ReisplannerPage() {
         </>
       ) : (
         /* CHATWIZARD WEERGAVE - Mobile full screen, desktop grid with sidebar */
-        <div className="max-w-[1800px] 2xl:max-w-full mx-auto px-2 sm:px-4 lg:px-6 mt-4 pb-safe">
+        <div className="w-full px-2 sm:px-4 lg:px-6 mt-4 pb-safe">
           <ChatWizard
             berichten={berichten}
             setBerichten={setBerichten}
