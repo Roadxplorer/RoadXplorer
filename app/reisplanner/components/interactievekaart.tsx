@@ -735,7 +735,7 @@ export default function InteractieveKaart({
         const campingPlaats = camping.plaats || camping.regio || dag.eindpunt || '';
         const kenmerk = String(camping.kenmerk || '').trim();
         const nachten = dag.aantalNachten;
-        const campingFoto = dag.foto || camping.foto || fallbackImage(campingNaam, 400, 260);
+        const campingFoto = camping.foto || 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=800&q=85';
         const kenmerkChips = kenmerk
           ? kenmerk
               .split(/•|\||,/)
@@ -752,7 +752,7 @@ export default function InteractieveKaart({
           ? `<a href="${esc(camping.affiliateUrl)}" target="_blank" rel="noreferrer" style="display:inline-block;background:#0B7A7B;color:#fff;font-weight:800;font-size:11px;padding:6px 10px;border-radius:8px;text-decoration:none;">Bekijk camping ↗</a>`
           : '';
         popup = `<div style="font-family:inherit;font-size:12px;min-width:230px;max-width:275px;">
-            <img src="${esc(campingFoto)}" alt="${esc(campingNaam)}" style="width:100%;height:108px;object-fit:cover;border-radius:10px;margin-bottom:8px;" />
+            <img src="${esc(campingFoto)}" alt="${esc(campingNaam)}" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=800&q=85'" style="width:100%;height:108px;object-fit:cover;border-radius:10px;margin-bottom:8px;" />
             <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:0.05em;color:#0B7A7B;">
               ${esc(dayLabels[s.dayIdx ?? 0] || 'Overnachting')}${typeof nachten === 'number' ? ` · ${nachten} ${nachten === 1 ? 'nacht' : 'nachten'}` : ''}
             </div>
@@ -878,9 +878,9 @@ export default function InteractieveKaart({
         ? `<a href="https://www.google.com/search?q=${encodeURIComponent('veerboot boeken ' + v.naam + ' ' + (v.plaats || ''))}" target="_blank" rel="noreferrer" style="display:inline-block;margin-top:6px;margin-right:12px;background:#0891B2;color:#fff;font-weight:800;font-size:11px;padding:5px 9px;border-radius:8px;">Boek online ↗</a>`
         : '';
       const isKamperen = v.type === 'camping' || v.type === 'camperplaats';
-      const kampeerFoto = isKamperen ? fallbackImage(v.naam, 400, 240) : '';
+      const kampeerFoto = isKamperen ? 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=800&q=85' : '';
       const popup = `<div style="font-family:inherit;font-size:12px;min-width:210px;max-width:270px;">
-          ${isKamperen ? `<img src="${esc(kampeerFoto)}" alt="${esc(v.naam)}" style="width:100%;height:96px;object-fit:cover;border-radius:10px;margin-bottom:7px;" />` : ''}
+          ${isKamperen ? `<img src="${esc(kampeerFoto)}" alt="${esc(v.naam)}" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=800&q=85'" style="width:100%;height:96px;object-fit:cover;border-radius:10px;margin-bottom:7px;" />` : ''}
           <b style="color:#0B2735;font-size:13px;">${esc(v.naam)}</b>
           <div style="color:${kleur};font-weight:800;font-size:10px;text-transform:uppercase;letter-spacing:0.04em;margin-top:1px;">${label}${v.gratis ? ' · Gratis' : ''}</div>
           ${v.plaats ? `<div style="color:#4B5563;font-size:11px;margin-top:2px;">📍 ${esc(v.plaats)}</div>` : ''}

@@ -648,6 +648,30 @@ export default function ReisDashboard({
     return null;
   };
 
+  // Unieke highlight-foto per dag: elke dag krijgt een andere highlight-foto die
+  // zoveel mogelijk bij de highlights van die dag past (zonder dubbele foto's).
+  const dagHighlightAssignatie = useMemo(() => {
+    const gebruikt = new Set<string>();
+    const metFoto = (highlightsLijst || [])
+      .map((hl: any) => {
+        const naam = String(hl?.naam || hl?.titel || '').toLowerCase().trim();
+        const foto = highlightFotoOverrides[naam] || (typeof hl?.foto === 'string' && /^https?:\/\//.test(hl.foto) && !/1506744038136|picsum/i.test(hl.foto) ? hl.foto : null);
+        return { naam, foto };
+      })
+      .filter((x: any) => x.foto && x.naam);
+    return dagLijst.map((dag: any) => {
+      const tekst = `${dag?.titel || ''} ${dag?.beschrijving || ''} ${dag?.startpunt || ''} ${dag?.eindpunt || ''}`.toLowerCase();
+      let gekozen = metFoto.find((x: any) => !gebruikt.has(x.foto) && tekst.includes(x.naam));
+      if (!gekozen) gekozen = metFoto.find((x: any) => !gebruikt.has(x.foto));
+      if (!gekozen) gekozen = metFoto[0];
+      if (gekozen?.foto) {
+        gebruikt.add(gekozen.foto);
+        return gekozen.foto as string;
+      }
+      return null;
+    });
+  }, [dagLijst, highlightsLijst, highlightFotoOverrides]);
+
   const campingsCount = useMemo(() => {
     return dagLijst.filter((d, i) => i < dagLijst.length - 1 && (d.acsiCamping || d.camping || d.overnachting)).length || 8;
   }, [dagLijst]);
@@ -1714,15 +1738,7 @@ export default function ReisDashboard({
       )}
 
       {/* Reisbrief — normaal website-onderdeel (geen hero) */}
-      <div className="relative z-10 -mt-1 -mb-1 lg:-mb-2 bg-white rounded-xl border border-gray-200/90 shadow-sm p-1.5 sm:p-2 text-[#0B2735]">
-        {dagenTotVertrek !== null && dagenTotVertrek >= 0 && (
-          <div className="flex justify-end mb-1">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#E9C16F] to-[#D6A637] px-3 py-1 text-[10px] font-black text-[#0B2735] shadow-sm">
-              <Clock className="h-3.5 w-3.5" />
-              {dagenTotVertrek === 0 ? 'Vertrek vandaag!' : `Nog ${dagenTotVertrek} ${dagenTotVertrek === 1 ? 'dag' : 'dagen'} tot vertrek`}
-            </span>
-          </div>
-        )}
+      <div className="relative z-10 -mt-2 -mb-1 lg:-mb-2 bg-white rounded-xl border border-gray-200/90 shadow-sm p-1 sm:p-1.5 text-[#0B2735]">
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2">
         <button
           type="button"
@@ -1939,7 +1955,7 @@ export default function ReisDashboard({
           </ul>
         </button>
         </div>
-        <div className="mt-2">
+        <div className="mt-1">
           <ReisbriefVoortgang
             detail={`${progressPercent}% van je reis compleet`}
             waarde={progressPercent}
@@ -1948,6 +1964,14 @@ export default function ReisDashboard({
             variant="light"
           />
         </div>
+        {dagenTotVertrek !== null && dagenTotVertrek >= 0 && (
+          <div className="flex justify-start mt-1">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#E9C16F] to-[#D6A637] px-3 py-1 text-[10px] font-black text-[#0B2735] shadow-sm">
+              <Clock className="h-3.5 w-3.5" />
+              {dagenTotVertrek === 0 ? 'Vertrek vandaag!' : `Nog ${dagenTotVertrek} ${dagenTotVertrek === 1 ? 'dag' : 'dagen'} tot vertrek`}
+            </span>
+          </div>
+        )}
         </div>
 
       {/* 3. MAIN CONTENT: ITINERARY, MAP AND TRIP ASSISTANT */}
@@ -1995,13 +2019,13 @@ export default function ReisDashboard({
                       aria-label={`Open ${dag.dagNr || `Dag ${idx + 1}`}: ${dag.titel || `${dag.startpunt} → ${dag.eindpunt}`}`}
                       onClick={() => {
                         setActiveDayIdx(idx);
-                        setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: dagHighlightFoto(dag) || dagAnyHighlightFoto(dag) || fotoOverrides[`dag-${idx}`] || dag.foto });
+                        setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: dagHighlightFoto(dag) || dagHighlightAssignatie[idx] || fotoOverrides[`dag-${idx}`] || dag.foto });
                       }}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
                           setActiveDayIdx(idx);
-                          setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: dagHighlightFoto(dag) || dagAnyHighlightFoto(dag) || fotoOverrides[`dag-${idx}`] || dag.foto });
+                          setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: dagHighlightFoto(dag) || dagHighlightAssignatie[idx] || fotoOverrides[`dag-${idx}`] || dag.foto });
                         }
                       }}
                       className={`card-premium p-3 sm:p-4 rounded-xl border cursor-pointer flex items-center gap-3 sm:gap-4 touch-target focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1 ${
@@ -2011,7 +2035,7 @@ export default function ReisDashboard({
                       }`}
                     >
                       <img
-                        src={dagHighlightFoto(dag) || dagAnyHighlightFoto(dag) || fotoOverrides[`dag-${idx}`] || dag.foto || destinationImage || fallbackImage(dag.titel || dag.eindpunt || `dag-${idx + 1}`, 400, 400)}
+                        src={dagHighlightFoto(dag) || dagHighlightAssignatie[idx] || fotoOverrides[`dag-${idx}`] || dag.foto || destinationImage || fallbackImage(dag.titel || dag.eindpunt || `dag-${idx + 1}`, 400, 400)}
                         alt={dag.titel || `Dag ${idx + 1}`}
                         loading="lazy"
                         decoding="async"
