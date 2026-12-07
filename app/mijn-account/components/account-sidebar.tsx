@@ -189,7 +189,7 @@ export default function AccountSidebar({ role }: AccountSidebarProps) {
               Modus selecteren
             </span>
           )}
-          <div className={`flex items-center flex-col gap-1 rounded-2xl border border-white/10 bg-black/25 p-1.5 text-[11px] shadow-inner backdrop-blur-sm ${collapsed ? '' : ''}`}>
+          <div className={`flex items-center flex-col gap-1.5 rounded-2xl bg-black/30 p-1 text-[11px] shadow-inner backdrop-blur-sm border-none`}>
             {(['reiziger', 'verhuurder'] as const).map((targetRole) => {
               const isActive = role === targetRole;
               const label = targetRole === 'reiziger' ? 'Reiziger' : 'Verhuurder';
@@ -197,9 +197,9 @@ export default function AccountSidebar({ role }: AccountSidebarProps) {
               const className = `flex-1 rounded-2xl py-2.5 px-2 text-center font-bold transition flex items-center justify-center gap-1 min-w-0 ${
                 isActive
                   ? targetRole === 'reiziger'
-                    ? 'bg-gradient-to-br from-[#55D8CE] to-[#0B7A7B] text-white shadow-lg shadow-[#0B7A7B]/30'
-                    : 'bg-gradient-to-br from-[#E9C16F] to-[#D6A637] text-[#0B2735] shadow-lg shadow-[#D6A637]/30'
-                  : 'bg-white/5 text-gray-400 hover:bg-white/10 hover:text-white'
+                    ? 'bg-gradient-to-br from-[#55D8CE] to-[#0B7A7B] text-white shadow-xl shadow-[#0B7A7B]/50'
+                    : 'bg-gradient-to-br from-[#E9C16F] to-[#D6A637] text-[#0B2735] shadow-xl shadow-[#D6A637]/50'
+                  : 'bg-white/6 text-gray-400 hover:bg-white/10 hover:text-white'
               }`;
 
               return isActive ? (
