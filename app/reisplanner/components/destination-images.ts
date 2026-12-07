@@ -47,8 +47,9 @@ const LANDMARK_BY_DESTINATION: Record<string, string> = {
   Nepal: 'Mount Everest',
 };
 
-// Wikimedia thumbnails bevatten "/NNNpx-". We vragen een grotere, scherpe versie op.
-function vergrootWikimediaThumb(url: string, breedte = 1600): string {
+// Wikimedia staat alleen een vaste set miniatuurbreedtes toe (o.a. 1280/1920);
+// andere waarden (zoals 1600) geven een 400. Vraag daarom een toegestane, ruime versie.
+function vergrootWikimediaThumb(url: string, breedte = 1280): string {
   if (!/\/thumb\//.test(url)) return url;
   return url.replace(/\/(\d{2,4})px-/, `/${breedte}px-`);
 }
@@ -108,7 +109,7 @@ async function wikipediaSearchFoto(query: string, lang: string): Promise<string 
     gsrnamespace: '0',
     prop: 'pageimages',
     piprop: 'original|thumbnail',
-    pithumbsize: '1600',
+    pithumbsize: '1280',
   });
   const res = await fetchMetTimeout(`https://${lang}.wikipedia.org/w/api.php?${params.toString()}`);
   if (!res || !res.ok) return null;

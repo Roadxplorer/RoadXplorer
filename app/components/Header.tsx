@@ -228,7 +228,13 @@ function HeaderContent() {
           {/* Actieknoppen rechts (Alleen zichtbaar op PC >= 1280px) */}
           <div className="hidden xl:flex items-center gap-1.5 2xl:gap-2 text-sm whitespace-nowrap shrink-0">
             <div className="flex items-center gap-1.5 2xl:gap-2 text-navy text-base 2xl:pr-2 2xl:border-r 2xl:border-gray-200">
-              <button title="Zoeken" className="hover:text-gold transition touch-target p-1.5 tap-highlight-none"><Search className="w-5 h-5" /></button>
+              <button
+                title="Zoeken"
+                onClick={() => window.dispatchEvent(new Event('open-command-palette'))}
+                className="hover:text-gold transition touch-target p-1.5 tap-highlight-none cursor-pointer"
+              >
+                <Search className="w-5 h-5" />
+              </button>
               <button
                 title="Favorieten"
                 onClick={() => alert('Je hebt nog geen favorieten opgeslagen.')}

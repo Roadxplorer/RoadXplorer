@@ -724,8 +724,14 @@ export default function ReisDashboard({
       }
       if (e.key === 'Escape') setShowCommandPalette(false);
     };
+    // "Snel zoeken" vanuit de header-zoekknop.
+    const onOpenPalette = () => setShowCommandPalette(true);
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('open-command-palette', onOpenPalette);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('open-command-palette', onOpenPalette);
+    };
   }, []);
 
   // Voortgang vieren bij 100%
@@ -1524,9 +1530,9 @@ export default function ReisDashboard({
           <div className="absolute inset-0 bg-gradient-to-r from-[#061923]/85 via-[#061923]/45 to-[#061923]/10" />
 
         <div className="relative z-10 flex flex-col gap-2">
-          {/* Dashboard knopjes — verplaatst vanuit de sticky sub-header */}
+          {/* Breadcrumb + acties — direct onderdeel van de hero (geen aparte balk) */}
           <div
-            className="flex items-center justify-between gap-3 flex-wrap rounded-xl bg-white/10 backdrop-blur-md border border-white/15 px-2.5 py-1.5 print:hidden"
+            className="flex items-center justify-between gap-3 flex-wrap print:hidden"
             data-html2canvas-ignore="true"
           >
             <nav aria-label="Kruimelpad" className="flex items-center gap-1.5 text-[11px] font-bold text-white/70 min-w-0">
@@ -1542,15 +1548,6 @@ export default function ReisDashboard({
             </nav>
 
             <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
-              <button
-                type="button"
-                onClick={() => setShowCommandPalette(true)}
-                className="hidden md:flex items-center gap-1.5 text-[10px] font-bold text-[#0B2735] bg-white/90 border border-white/40 rounded-lg px-2 py-1.5 hover:bg-white transition cursor-pointer"
-                title="Snel zoeken naar acties"
-              >
-                <Search className="w-3.5 h-3.5" /> Snel zoeken
-                <kbd className="bg-gray-100 rounded px-1 text-[9px] font-black">⌘K</kbd>
-              </button>
               {geschiedenis.length > 0 && (
                 <div className="flex items-center gap-1.5">
                   <span className="hidden lg:inline text-[10px] font-bold text-white/70 whitespace-nowrap">
@@ -1672,9 +1669,29 @@ export default function ReisDashboard({
           </div>
         </div>
       </div>
+      </div>
 
-        {/* Reisbrief — onderdeel van dezelfde kaart als de hero */}
-        <div className="bg-white p-3 sm:p-4 text-[#0B2735] border-t border-gray-200/70">
+      {/* Slimme aandachtspunten — net onder de hero */}
+      {aandachtspunten.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50/70 px-3 py-2 print:hidden">
+          <span className="text-[11px] font-black uppercase tracking-wider text-amber-800 flex items-center gap-1">
+            <Lightbulb className="w-3.5 h-3.5" /> Aandacht
+          </span>
+          {aandachtspunten.map((a, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={a.run}
+              className="text-[11px] font-bold text-amber-900 bg-white border border-amber-200 rounded-full px-2.5 py-1 hover:border-amber-400 transition cursor-pointer"
+            >
+              {a.tekst} <span className="text-[#0B7A7B]">· {a.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Reisbrief — normaal website-onderdeel (geen hero) */}
+      <div className="bg-white rounded-3xl border border-gray-200/90 shadow-sm p-3 sm:p-4 text-[#0B2735]">
         <ReisbriefVoortgang
           detail={`${progressPercent}% van je reis compleet`}
           waarde={progressPercent}
@@ -1784,26 +1801,6 @@ export default function ReisDashboard({
         />
         </div>
         </div>
-      </div>
-
-      {/* Slimme aandachtspunten — net onder de hero */}
-      {aandachtspunten.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50/70 px-3 py-2 print:hidden">
-          <span className="text-[11px] font-black uppercase tracking-wider text-amber-800 flex items-center gap-1">
-            <Lightbulb className="w-3.5 h-3.5" /> Aandacht
-          </span>
-          {aandachtspunten.map((a, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={a.run}
-              className="text-[11px] font-bold text-amber-900 bg-white border border-amber-200 rounded-full px-2.5 py-1 hover:border-amber-400 transition cursor-pointer"
-            >
-              {a.tekst} <span className="text-[#0B7A7B]">· {a.label}</span>
-            </button>
-          ))}
-        </div>
-      )}
 
       {/* 3. MAIN CONTENT: ITINERARY, MAP AND TRIP ASSISTANT */}
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(340px,1.3fr)_minmax(0,2.3fr)_minmax(250px,0.85fr)] gap-4 items-start">
