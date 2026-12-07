@@ -1708,12 +1708,12 @@ export default function ReisDashboard({
           onClick={openTripEditModal}
           aria-label="Reisperiode aanpassen"
           title="Reisperiode aanpassen"
-          className="group flex items-center min-w-0 overflow-hidden rounded-lg border border-gray-200/60 bg-gray-50/30 text-left transition hover:border-[#A2D0D8] hover:bg-gray-100/60 min-h-[62px] cursor-pointer"
+          className="group flex items-center min-w-0 rounded-lg border border-gray-200/60 bg-gray-50/30 text-left transition hover:border-[#A2D0D8] hover:bg-gray-100/60 min-h-[62px] cursor-pointer"
         >
           <img
             src={destinationImage || heroFotoSrc}
             alt=""
-            className="h-12 w-12 shrink-0 object-cover"
+            className="h-14 w-14 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 -ml-2 -my-1"
             onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
           />
           <div className="min-w-0 flex-1 px-2.5 py-2">
@@ -1735,12 +1735,12 @@ export default function ReisDashboard({
           onClick={() => setShowVoertuigModal(true)}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowVoertuigModal(true); } }}
           title="Voertuig bekijken"
-          className="group flex items-center min-w-0 overflow-hidden rounded-lg border border-gray-200/60 bg-gray-50/30 text-[#0B2735] min-h-[62px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
+          className="group flex items-center min-w-0 rounded-lg border border-gray-200/60 bg-gray-50/30 text-[#0B2735] min-h-[62px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
         >
           <img
             src={voertuigFoto}
             alt=""
-            className="h-12 w-12 shrink-0 object-cover"
+            className="h-14 w-14 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 -ml-2 -my-1"
             onError={(e) => { (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=200&q=80'; }}
           />
           <div className="min-w-0 flex-1 px-2.5 py-2 flex flex-col justify-between">
@@ -1791,12 +1791,12 @@ export default function ReisDashboard({
             onClick={() => setShowVoertuigModal(true)}
             aria-label="Voertuig bekijken"
             title="Voertuig bekijken"
-            className="group flex items-center min-w-0 overflow-hidden rounded-lg border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[62px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
+            className="group flex items-center min-w-0 rounded-lg border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[62px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
           >
             <img
               src={voertuigFoto}
               alt=""
-              className="h-12 w-12 shrink-0 object-cover"
+              className="h-14 w-14 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 -ml-2 -my-1"
               onError={(e) => { (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=200&q=80'; }}
             />
             <div className="min-w-0 flex-1 px-2.5 py-2">
@@ -1815,12 +1815,12 @@ export default function ReisDashboard({
           onClick={() => setShowCampingsModal(true)}
           aria-label="Campings bekijken"
           title="Campings bekijken"
-          className="group flex items-center min-w-0 overflow-hidden rounded-lg border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[62px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
+          className="group flex items-center min-w-0 rounded-lg border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[62px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
         >
           <img
             src="https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=200&q=80"
             alt=""
-            className="h-12 w-12 shrink-0 object-cover"
+            className="h-14 w-14 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 -ml-2 -my-1"
             onError={(e) => { (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=200&q=80'; }}
           />
           <div className="min-w-0 flex-1 px-2.5 py-2">
@@ -1838,12 +1838,12 @@ export default function ReisDashboard({
           onClick={() => setShowUitrustingModal(true)}
           aria-label="Uitrusting bekijken"
           title="Uitrusting bekijken"
-          className="group flex items-center min-w-0 overflow-hidden rounded-lg border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[62px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
+          className="group flex items-center min-w-0 rounded-lg border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[62px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
         >
           <img
             src="https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=200&q=80"
             alt=""
-            className="h-12 w-12 shrink-0 object-cover"
+            className="h-14 w-14 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 -ml-2 -my-1"
             onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
           />
           <div className="min-w-0 flex-1 px-2.5 py-2">
@@ -1861,7 +1861,7 @@ export default function ReisDashboard({
           onClick={() => setShowChecklistModal(true)}
           aria-label="Checklist bekijken"
           title="Checklist bekijken"
-          className="group min-w-0 overflow-hidden rounded-lg border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[62px] px-2.5 py-2 cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
+          className="group min-w-0 rounded-lg border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[62px] px-2.5 py-2 cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
         >
           <div className="flex items-center gap-1.5 text-gray-500">
             <Check className="h-4 w-4 shrink-0 text-[#0B7A7B]" />
