@@ -210,15 +210,74 @@ export async function fetchPlaceImage(place: string, breedte = 1280): Promise<st
   return gevonden;
 }
 
+// Curated premium beelden (hoge resolutie) per thema, zodat een dag altijd een
+// passende, professionele afbeelding krijgt i.p.v. een willekeurige placeholder.
+const PREMIUM_BEELDEN: Record<string, string[]> = {
+  bergen: [
+    'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=1600&q=85',
+    'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1600&q=85',
+    'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1600&q=85',
+  ],
+  fjord: [
+    'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1600&q=85',
+    'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=1600&q=85',
+    'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1600&q=85',
+  ],
+  bos: [
+    'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1600&q=85',
+    'https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=1600&q=85',
+    'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=1600&q=85',
+  ],
+  meer: [
+    'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1600&q=85',
+    'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=1600&q=85',
+    'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1600&q=85',
+  ],
+  stad: [
+    'https://images.unsplash.com/photo-1449824913935-59a10b8d2000?auto=format&fit=crop&w=1600&q=85',
+    'https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?auto=format&fit=crop&w=1600&q=85',
+    'https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=1600&q=85',
+  ],
+  camping: [
+    'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=1600&q=85',
+    'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=1600&q=85',
+    'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=1600&q=85',
+  ],
+  natuur: [
+    'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1600&q=85',
+    'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=1600&q=85',
+    'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1600&q=85',
+  ],
+};
+
+function hashSeed(seed: string): number {
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  return h;
+}
+
+// Leid een thema af uit de tekst van een dag (berg, fjord, zee, bos, meer, stad...).
+export function premiumThema(tekst: string): string {
+  const t = (tekst || '').toLowerCase();
+  if (/fjord|kust|zee|strand|eiland|baai/.test(t)) return 'fjord';
+  if (/berg|pas|top|gletsjer|hoogte|alpen/.test(t)) return 'bergen';
+  if (/bos|woud|natuurpark|vallei/.test(t)) return 'bos';
+  if (/meer|plas|rivier|waterval/.test(t)) return 'meer';
+  if (/stad|city|dorp|markt|centrum|kerk|kasteel/.test(t)) return 'stad';
+  if (/camping|camperplaats|overnacht|stellplatz/.test(t)) return 'camping';
+  return 'natuur';
+}
+
+// Premium afbeelding op basis van tekst/thema (deterministisch, hoge resolutie).
+export function premiumBeeld(seed: string, thema?: string): string {
+  const lijst = PREMIUM_BEELDEN[thema || premiumThema(seed)] || PREMIUM_BEELDEN.natuur;
+  return lijst[hashSeed(seed || 'roadxplorer') % lijst.length];
+}
+
 /**
- * Laatste redmiddel wanneer er écht geen echte foto bestaat: een unieke,
- * naam-gebaseerde foto zodat afbeeldingen nooit allemaal hetzelfde zijn.
+ * Laatste redmiddel wanneer er écht geen echte foto bestaat: een premium,
+ * themagerelateerd beeld (hoge resolutie) i.p.v. een willekeurige placeholder.
  */
-export function fallbackImage(name: string, w = 800, h = 600): string {
-  const slug = (name || 'reis')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 40) || 'reis';
-  return `https://picsum.photos/seed/roadxplorer-${slug}/${w}/${h}`;
+export function fallbackImage(name: string, _w = 800, _h = 600): string {
+  return premiumBeeld(name);
 }
