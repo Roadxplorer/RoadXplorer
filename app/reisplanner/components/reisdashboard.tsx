@@ -2406,7 +2406,7 @@ export default function ReisDashboard({
 
             <div 
               onClick={() => setShowNotesModal(true)}
-              className="bg-[#F8FAFB] border border-gray-150 rounded-2xl p-3 text-[11px] text-gray-700 whitespace-pre-line leading-relaxed font-medium cursor-pointer hover:bg-gray-50 transition"
+              className="bg-[#F8FAFB] border border-gray-200 rounded-2xl p-3 text-[11px] text-[#0B2735] font-black whitespace-pre-line leading-relaxed cursor-pointer hover:bg-gray-100 transition"
               title="Klik om notities te bewerken"
             >
               {notitiesTekst}
