@@ -59,6 +59,7 @@ export function ReisbriefVoortgang({
   editLabel = 'Bewerken',
   compact = false,
   variant = 'dark',
+  detailOpRechts = false,
 }: {
   label?: string;
   detail?: string;
@@ -67,6 +68,7 @@ export function ReisbriefVoortgang({
   editLabel?: string;
   compact?: boolean;
   variant?: 'dark' | 'light';
+  detailOpRechts?: boolean;
 }) {
   const pct = Math.max(0, Math.min(100, Number.isFinite(waarde) ? waarde : 0));
   const isLight = variant === 'light';
@@ -76,13 +78,13 @@ export function ReisbriefVoortgang({
         {label ? (
           <p className={`text-[11px] font-extrabold uppercase tracking-[0.14em] sm:text-xs ${isLight ? 'text-[#9C7A1E]' : 'text-[#E9C16F]'}`}>{label}</p>
         ) : null}
-        {!isLight && detail ? (
+        {!isLight && detail && !detailOpRechts ? (
           <p className={`mt-0.5 font-semibold text-white/70 ${compact ? 'text-[11px] sm:text-xs' : 'text-xs sm:text-sm'}`}>{detail}</p>
         ) : null}
       </div>
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-        {isLight && detail ? (
-          <span className="whitespace-nowrap text-[11px] font-semibold text-gray-500 sm:text-xs">{detail}</span>
+        {detail && (isLight || detailOpRechts) ? (
+          <span className={`whitespace-nowrap font-semibold ${compact ? 'text-[11px] sm:text-xs' : 'text-xs sm:text-sm'} ${isLight ? 'text-gray-500' : 'text-white/70'}`}>{detail}</span>
         ) : null}
         <div className={`overflow-hidden rounded-full ${isLight ? 'bg-gray-200' : 'bg-white/15'} ${compact ? 'h-1.5 w-10 sm:w-16' : 'h-1.5 w-12 sm:w-20'}`}>
           <div

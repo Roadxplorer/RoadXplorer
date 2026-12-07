@@ -1636,7 +1636,7 @@ export default function ReisDashboard({
       )}
 
       {/* 1. HERO + REISBRIEF IN ÉÉN KAART */}
-      <div className="-mt-5 shadow-xl border border-white/15">
+      <div className={`-mt-5 shadow-xl border border-white/15 ${donkereKaarten ? '-ml-1' : ''}`}>
         <div className="relative min-h-[130px] sm:min-h-[170px] flex flex-col justify-between p-2 sm:p-2.5 text-white select-none bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923]">
           <img
             key={heroFotoSrc}
@@ -2027,6 +2027,7 @@ export default function ReisDashboard({
               onEdit={openTripEditModal}
               compact
               variant="dark"
+              detailOpRechts={donkereKaarten}
             />
           </div>
         </div>
@@ -2225,7 +2226,7 @@ export default function ReisDashboard({
           />
 
           {/* ONDER DE KAART: SNELLE BALK VOOR BEZIENSWAARDIGHEDEN OP BESTEMMING */}
-          <div className={`rounded-xl border ${kKaart} shadow-xs p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3`}>
+          <div className={`rounded-xl border ${donkereKaarten ? 'bg-[#092B38] border-white/10' : kKaart} shadow-xs p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3`}>
             <div className="flex items-center gap-2.5">
               <PremiumDashboardIcon icon={Star} tone="gold" size="sm" />
               <div>

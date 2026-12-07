@@ -123,17 +123,19 @@ export default function AccountSidebar({ role }: AccountSidebarProps) {
 
   return (
     <aside
-      className={`relative hidden shrink-0 flex-col justify-between overflow-hidden border-r border-white/10 bg-gradient-to-b from-[#0C2C3A] via-[#0A2230] to-[#061923] text-white transition-[width] duration-200 lg:flex ${
+      className={`relative hidden shrink-0 flex-col justify-between overflow-hidden border-r border-white/10 bg-gradient-to-b from-[#0E3546] via-[#0A2432] to-[#061923] text-white transition-[width] duration-200 lg:flex ${
         collapsed ? 'w-[76px]' : 'w-52'
       }`}
     >
-      <div aria-hidden="true" className="pointer-events-none absolute -top-20 left-1/2 h-44 w-44 -translate-x-1/2 rounded-full bg-[#0B7A7B]/25 blur-3xl" />
-      <div aria-hidden="true" className="pointer-events-none absolute bottom-24 left-1/2 h-40 w-40 -translate-x-1/2 rounded-full bg-[#D6A23A]/10 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#E9C16F]/60 to-transparent" />
+      <div aria-hidden="true" className="pointer-events-none absolute -top-24 left-1/2 h-48 w-48 -translate-x-1/2 rounded-full bg-[#0B7A7B]/30 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute -bottom-16 left-1/2 h-44 w-44 -translate-x-1/2 rounded-full bg-[#D6A23A]/20 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute right-[-2.5rem] top-1/3 h-32 w-32 rounded-full bg-[#E9C16F]/10 blur-3xl" />
       <div className="relative z-10">
         <div className={`min-h-[92px] border-b border-white/10 ${collapsed ? 'p-3' : 'p-5'}`}>
           <div className={`flex items-center ${collapsed ? 'justify-center' : 'space-x-3'}`}>
             <div
-              className="h-10 w-10 shrink-0 rounded-full border border-teal bg-cover bg-center"
+              className="h-10 w-10 shrink-0 rounded-full border border-[#D6A23A]/60 bg-cover bg-center"
               style={{ backgroundImage: "url('/homepage background.webp')" }}
             />
             {!collapsed && (
