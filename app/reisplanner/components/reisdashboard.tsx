@@ -49,7 +49,7 @@ import InteractieveKaart from './interactievekaart';
 import RexChat from './rexchat';
 import { DailyWeatherForecastCard } from './weatherwidget';
 import { fetchDestinationImage, fetchPlaceImage, fallbackImage } from './destination-images';
-import { ReisbriefStatKaart, ReisbriefVoortgang } from './reisbrief-stat';
+import { ReisbriefVoortgang } from './reisbrief-stat';
 import PremiumDashboardIcon from './premium-dashboard-icon';
 import { getConcreteWandelingen } from '../wandelingen';
 import { parseReisvoorzieningen, type Reisvoorziening } from '../reisvoorzieningen';
@@ -685,7 +685,23 @@ export default function ReisDashboard({
     return Math.round((checklistCompleted / checklist.length) * 100);
   }, [checklist, checklistCompleted]);
 
-  const openActionPoints = useMemo(() => checklist.filter((c) => !c.completed).length, [checklist]);
+  // "Reis gereed"-checks — uitsluitend op basis van echte data.
+  const voertuigGeregeldCheck =
+    heeftListingVoertuig || Boolean(voertuigNaam && voertuigNaam !== 'Nog te kiezen');
+  const voertuigBoekStatus = reserveringStatus
+    ? reserveringKnopLabel
+    : heeftListingVoertuig
+    ? 'Niet geboekt'
+    : '';
+  const routeGeplandCheck = dagLijst.length > 0;
+  const campingsGeselecteerdCheck =
+    kampeerSuggesties.length > 0 ||
+    dagLijst.some(
+      (d, i) =>
+        i < dagLijst.length - 1 &&
+        Boolean(d.acsiCamping?.naam || d.camping?.naam || d.overnachting?.naam)
+    );
+  const uitrustingGeregeldCheck = Boolean(profiel?.uitrustingPakket);
 
   // Dagen tot vertrek (persoonlijke header)
   const dagenTotVertrek = useMemo(() => {
@@ -1847,17 +1863,36 @@ export default function ReisDashboard({
           </div>
         </button>
 
-        <ReisbriefStatKaart
-          icon={Check}
-          label="Reis gereed"
-          value={`${progressPercent}%`}
-          detail={openActionPoints > 0 ? `Nog ${openActionPoints} actiepunten` : 'Alles in orde'}
-          accent="gold"
+        <button
+          type="button"
           onClick={() => setShowChecklistModal(true)}
-          ariaLabel="Checklist bekijken"
-          compact
-          variant="light"
-        />
+          aria-label="Checklist bekijken"
+          title="Checklist bekijken"
+          className="group min-w-0 overflow-hidden rounded-2xl border border-gray-200/70 bg-gray-50/40 text-left text-[#0B2735] min-h-[62px] px-2.5 py-2 cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/70"
+        >
+          <div className="flex items-center gap-1.5 text-gray-500">
+            <Check className="h-4 w-4 shrink-0 text-[#0B7A7B]" />
+            <span className="truncate text-[10px] font-extrabold uppercase tracking-[0.08em] sm:text-[11px]">Reis gereed</span>
+          </div>
+          <ul className="mt-1 space-y-0.5 text-[10px] font-semibold leading-tight">
+            <li className="flex items-center gap-1 min-w-0">
+              {voertuigGeregeldCheck ? <Check className="h-3 w-3 shrink-0 text-emerald-600" /> : <X className="h-3 w-3 shrink-0 text-gray-300" />}
+              <span className="truncate">Voertuig geregeld{voertuigBoekStatus ? ` · ${voertuigBoekStatus}` : ''}</span>
+            </li>
+            <li className="flex items-center gap-1 min-w-0">
+              {routeGeplandCheck ? <Check className="h-3 w-3 shrink-0 text-emerald-600" /> : <X className="h-3 w-3 shrink-0 text-gray-300" />}
+              <span className="truncate">Route gepland</span>
+            </li>
+            <li className="flex items-center gap-1 min-w-0">
+              {campingsGeselecteerdCheck ? <Check className="h-3 w-3 shrink-0 text-emerald-600" /> : <X className="h-3 w-3 shrink-0 text-gray-300" />}
+              <span className="truncate">Campings geselecteerd</span>
+            </li>
+            <li className="flex items-center gap-1 min-w-0">
+              {uitrustingGeregeldCheck ? <Check className="h-3 w-3 shrink-0 text-emerald-600" /> : <X className="h-3 w-3 shrink-0 text-gray-300" />}
+              <span className="truncate">Uitrusting geregeld</span>
+            </li>
+          </ul>
+        </button>
         </div>
         </div>
 
