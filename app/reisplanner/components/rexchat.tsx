@@ -142,13 +142,14 @@ export default function RexChat({ profiel, onApply, variant = 'inline', open = t
         e.preventDefault();
         verstuur(invoer);
       }}
-      className="p-2.5 flex items-center gap-2 bg-white border-t border-gray-100 shrink-0"
+      className="p-2 flex items-center gap-2 bg-white border-t border-gray-100 shrink-0"
     >
       <input
         value={invoer}
         onChange={(e) => setInvoer(e.target.value)}
         placeholder="Typ je bericht…"
-        className="flex-1 bg-gray-100 border border-transparent focus:border-[#0B7A7B] focus:bg-white rounded-lg px-3 py-1.5 text-[9px] outline-none transition"
+        style={{ fontSize: '11px' }}
+        className="flex-1 min-w-0 bg-gray-100 border border-transparent focus:border-[#0B7A7B] focus:bg-white rounded-lg px-2.5 py-1.5 outline-none transition"
       />
       <button
         type="submit"
