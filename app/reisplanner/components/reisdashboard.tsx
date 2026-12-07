@@ -1720,7 +1720,7 @@ export default function ReisDashboard({
       )}
 
       {/* Reisbrief — normaal website-onderdeel (geen hero) */}
-      <div className="relative z-10 bg-white rounded-xl border border-gray-200/90 shadow-sm p-2 sm:p-3 text-[#0B2735]">
+      <div className="relative z-10 -mb-1 lg:-mb-2 bg-white rounded-xl border border-gray-200/90 shadow-sm p-1.5 sm:p-2 text-[#0B2735]">
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2">
         <button
           type="button"
@@ -1919,7 +1919,7 @@ export default function ReisDashboard({
           </ul>
         </button>
         </div>
-        <div className="mt-3">
+        <div className="mt-2">
           <ReisbriefVoortgang
             detail={`${progressPercent}% van je reis compleet`}
             waarde={progressPercent}
