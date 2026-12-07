@@ -1708,7 +1708,7 @@ export default function ReisDashboard({
           onClick={openTripEditModal}
           aria-label="Reisperiode aanpassen"
           title="Reisperiode aanpassen"
-          className="group flex min-w-0 overflow-hidden rounded-lg border border-gray-200/60 bg-gray-50/30 text-left transition hover:border-[#A2D0D8] hover:bg-gray-100/60 min-h-[62px] cursor-pointer"
+          className="group flex items-center min-w-0 overflow-hidden rounded-lg border border-gray-200/60 bg-gray-50/30 text-left transition hover:border-[#A2D0D8] hover:bg-gray-100/60 min-h-[62px] cursor-pointer"
         >
           <img
             src={destinationImage || heroFotoSrc}
@@ -1735,7 +1735,7 @@ export default function ReisDashboard({
           onClick={() => setShowVoertuigModal(true)}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowVoertuigModal(true); } }}
           title="Voertuig bekijken"
-          className="group flex min-w-0 overflow-hidden rounded-lg border border-gray-200/60 bg-gray-50/30 text-[#0B2735] min-h-[62px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
+          className="group flex items-center min-w-0 overflow-hidden rounded-lg border border-gray-200/60 bg-gray-50/30 text-[#0B2735] min-h-[62px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
         >
           <img
             src={voertuigFoto}
@@ -1791,7 +1791,7 @@ export default function ReisDashboard({
             onClick={() => setShowVoertuigModal(true)}
             aria-label="Voertuig bekijken"
             title="Voertuig bekijken"
-            className="group flex min-w-0 overflow-hidden rounded-lg border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[62px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
+            className="group flex items-center min-w-0 overflow-hidden rounded-lg border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[62px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
           >
             <img
               src={voertuigFoto}
@@ -1815,7 +1815,7 @@ export default function ReisDashboard({
           onClick={() => setShowCampingsModal(true)}
           aria-label="Campings bekijken"
           title="Campings bekijken"
-          className="group flex min-w-0 overflow-hidden rounded-lg border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[62px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
+          className="group flex items-center min-w-0 overflow-hidden rounded-lg border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[62px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
         >
           <img
             src="https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=200&q=80"
@@ -1838,7 +1838,7 @@ export default function ReisDashboard({
           onClick={() => setShowUitrustingModal(true)}
           aria-label="Uitrusting bekijken"
           title="Uitrusting bekijken"
-          className="group flex min-w-0 overflow-hidden rounded-lg border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[62px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
+          className="group flex items-center min-w-0 overflow-hidden rounded-lg border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[62px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
         >
           <img
             src="https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=200&q=80"
