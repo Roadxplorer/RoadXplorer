@@ -1323,7 +1323,7 @@ export default function ReisDashboard({
     return (
       <div className="relative w-full">
         <div className="w-full max-w-2xl mx-auto mt-10 px-4" id="pdf-export-area">
-        <div className="bg-white rounded-3xl border border-gray-200/90 shadow-sm p-8 sm:p-12 flex flex-col items-center text-center space-y-6">
+        <div className="bg-white rounded-xl border border-gray-200/90 shadow-sm p-8 sm:p-12 flex flex-col items-center text-center space-y-6">
           {/* ANIMATIE: camper op kronkelende weg */}
           <div className="relative w-full sm:w-64 h-64 sm:h-72 flex items-center justify-center overflow-hidden mx-auto">
             <svg
@@ -1701,14 +1701,14 @@ export default function ReisDashboard({
       )}
 
       {/* Reisbrief — normaal website-onderdeel (geen hero) */}
-      <div className="relative z-10 bg-white rounded-3xl border border-gray-200/90 shadow-sm p-3 sm:p-4 text-[#0B2735]">
+      <div className="relative z-10 bg-white rounded-xl border border-gray-200/90 shadow-sm p-3 sm:p-4 text-[#0B2735]">
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2">
         <button
           type="button"
           onClick={openTripEditModal}
           aria-label="Reisperiode aanpassen"
           title="Reisperiode aanpassen"
-          className="group flex items-center min-w-0 rounded-lg border border-gray-200/60 bg-gray-50/30 text-left transition hover:border-[#A2D0D8] hover:bg-gray-100/60 min-h-[54px] cursor-pointer"
+          className="group flex items-center min-w-0 rounded-xl border border-gray-200/60 bg-gray-50/30 text-left transition hover:border-[#A2D0D8] hover:bg-gray-100/60 min-h-[54px] cursor-pointer"
         >
           <img
             src={destinationImage || heroFotoSrc}
@@ -1735,7 +1735,7 @@ export default function ReisDashboard({
           onClick={() => setShowVoertuigModal(true)}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowVoertuigModal(true); } }}
           title="Voertuig bekijken"
-          className="group flex items-center min-w-0 rounded-lg border border-gray-200/60 bg-gray-50/30 text-[#0B2735] min-h-[54px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
+          className="group flex items-center min-w-0 rounded-xl border border-gray-200/60 bg-gray-50/30 text-[#0B2735] min-h-[54px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
         >
           <img
             src={voertuigFoto}
@@ -1804,7 +1804,7 @@ export default function ReisDashboard({
             onClick={() => setShowVoertuigModal(true)}
             aria-label="Voertuig bekijken"
             title="Voertuig bekijken"
-            className="group flex items-center min-w-0 rounded-lg border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[54px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
+            className="group flex items-center min-w-0 rounded-xl border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[54px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
           >
             <img
               src={voertuigFoto}
@@ -1828,7 +1828,7 @@ export default function ReisDashboard({
           onClick={() => setShowCampingsModal(true)}
           aria-label="Campings bekijken"
           title="Campings bekijken"
-          className="group flex items-center min-w-0 rounded-lg border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[54px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
+          className="group flex items-center min-w-0 rounded-xl border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[54px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
         >
           <img
             src="https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=200&q=80"
@@ -1851,7 +1851,7 @@ export default function ReisDashboard({
           onClick={() => setShowUitrustingModal(true)}
           aria-label="Uitrusting bekijken"
           title="Uitrusting bekijken"
-          className="group flex items-center min-w-0 rounded-lg border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[54px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
+          className="group flex items-center min-w-0 rounded-xl border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[54px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
         >
           <img
             src="https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=200&q=80"
@@ -1874,7 +1874,7 @@ export default function ReisDashboard({
           onClick={() => setShowChecklistModal(true)}
           aria-label="Checklist bekijken"
           title="Checklist bekijken"
-          className="group min-w-0 rounded-lg border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[62px] px-2.5 py-2 cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
+          className="group min-w-0 rounded-xl border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[62px] px-2.5 py-2 cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
         >
           <div className="flex items-center gap-1.5 text-gray-500">
             <Check className="h-4 w-4 shrink-0 text-[#0B7A7B]" />
@@ -1915,7 +1915,7 @@ export default function ReisDashboard({
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(340px,1.3fr)_minmax(0,2.3fr)_minmax(250px,0.85fr)] gap-4 items-start">
         {/* LINKER KOLOM: DAGPLANNING TIMELINE - VERGROOT EN PROMINENTER */}
         <div className="space-y-4 order-1 xl:order-1">
-          <div className="bg-white rounded-3xl border border-gray-200/90 shadow-sm p-4">
+          <div className="bg-white rounded-xl border border-gray-200/90 shadow-sm p-4">
             <div className="flex flex-col gap-3 mb-4 pb-3 border-b border-gray-100 xl:flex-row xl:items-center xl:justify-between">
               <div>
                 <h3 className="font-extrabold text-xs text-[#0B2735]">Dagplanning</h3>
@@ -1965,7 +1965,7 @@ export default function ReisDashboard({
                           setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: dagHighlightFoto(dag) || fotoOverrides[`dag-${idx}`] || dag.foto });
                         }
                       }}
-                      className={`card-premium p-3 sm:p-4 rounded-lg border cursor-pointer flex items-center gap-3 sm:gap-4 touch-target focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1 ${
+                      className={`card-premium p-3 sm:p-4 rounded-xl border cursor-pointer flex items-center gap-3 sm:gap-4 touch-target focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1 ${
                         isSelected
                           ? 'bg-[#EBF5F6] border-[#A2D0D8] shadow-sm'
                           : 'bg-white hover:bg-gray-50/80 border-gray-200 hover:border-[#A2D0D8] hover:shadow-md'
@@ -2137,7 +2137,7 @@ export default function ReisDashboard({
         <div className="space-y-3 order-2 xl:order-3">
           
           {/* Card 1: ReX (AI Travel Assistant) */}
-          <div className="bg-white rounded-3xl border border-gray-200/90 shadow-xs p-4 space-y-3">
+          <div className="bg-white rounded-xl border border-gray-200/90 shadow-xs p-4 space-y-3">
             <div className="flex items-center gap-3">
               <PremiumDashboardIcon icon={Bot} tone="teal" size="md" />
               <div>
@@ -2258,7 +2258,7 @@ export default function ReisDashboard({
           />
 
           {/* Card 3: Notities */}
-          <div className="bg-white rounded-3xl border border-gray-200/90 shadow-xs p-4 space-y-2">
+          <div className="bg-white rounded-xl border border-gray-200/90 shadow-xs p-4 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h4 className="font-extrabold text-sm text-[#0B2735]">Notities</h4>
@@ -2411,7 +2411,7 @@ export default function ReisDashboard({
       {/* ============================================================== */}
       {showHighlightModal && (
         <div className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md p-3 sm:p-6 overflow-y-auto print:hidden" data-html2canvas-ignore="true">
-          <div className="bg-white rounded-3xl max-w-4xl w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden flex flex-col max-h-[90vh]">
+          <div className="bg-white rounded-xl max-w-4xl w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden flex flex-col max-h-[90vh]">
             <div className="p-5 bg-[#0E2931] text-white flex items-center justify-between shrink-0">
               <div>
                 <p className="text-[10px] uppercase font-extrabold tracking-wider text-[#D6A23A]">
@@ -2722,7 +2722,7 @@ export default function ReisDashboard({
       {/* ============================================================== */}
       {showHighlightEditModal && (
         <div className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md p-3 sm:p-6 overflow-y-auto print:hidden" data-html2canvas-ignore="true">
-          <div className="bg-white rounded-3xl max-w-lg w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
+          <div className="bg-white rounded-xl max-w-lg w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
             <div className="p-5 bg-[#0E2931] text-white flex items-center justify-between">
               <div>
                 <p className="text-[10px] uppercase font-extrabold tracking-wider text-[#D6A23A]">Bezienswaardigheid</p>
@@ -2800,7 +2800,7 @@ export default function ReisDashboard({
       {/* ============================================================== */}
       {showRouteModal && (
         <div className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md p-3 sm:p-6 overflow-y-auto print:hidden" data-html2canvas-ignore="true">
-          <div className="bg-white rounded-3xl max-w-3xl w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden flex flex-col max-h-[90vh]">
+          <div className="bg-white rounded-xl max-w-3xl w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden flex flex-col max-h-[90vh]">
             <div className="p-5 bg-[#0E2931] text-white flex items-center justify-between shrink-0">
               <div>
                 <p className="text-[10px] uppercase font-extrabold tracking-wider text-[#D6A23A] flex items-center gap-1">
@@ -2984,7 +2984,7 @@ export default function ReisDashboard({
       {/* ============================================================== */}
       {showFullPlanning && (
         <div className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md p-3 sm:p-6 overflow-y-auto print:hidden" data-html2canvas-ignore="true">
-          <div className="bg-white rounded-3xl max-w-5xl w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden flex flex-col max-h-[92vh]">
+          <div className="bg-white rounded-xl max-w-5xl w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden flex flex-col max-h-[92vh]">
             <div className="p-5 bg-[#0E2931] text-white flex items-center justify-between shrink-0">
               <div>
                 <p className="text-[10px] uppercase font-extrabold tracking-wider text-[#D6A23A] flex items-center gap-1">
@@ -3137,7 +3137,7 @@ export default function ReisDashboard({
       {/* ============================================================== */}
       {showDayEditModal !== null && dagLijst[showDayEditModal] && (
         <div className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md p-3 sm:p-6 overflow-y-auto print:hidden" data-html2canvas-ignore="true">
-          <div className="bg-white rounded-3xl max-w-2xl w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
+          <div className="bg-white rounded-xl max-w-2xl w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
             <div className="p-5 bg-[#0E2931] text-white flex items-center justify-between">
               <div>
                 <p className="text-[10px] uppercase font-extrabold tracking-wider text-[#D6A23A]">Etappe bewerken</p>
@@ -3303,7 +3303,7 @@ export default function ReisDashboard({
       {/* ============================================================== */}
       {showTripEditModal && (
         <div className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md p-3 sm:p-6 overflow-y-auto print:hidden" data-html2canvas-ignore="true">
-          <div className="bg-white rounded-3xl max-w-lg w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
+          <div className="bg-white rounded-xl max-w-lg w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
             <div className="p-5 bg-[#0E2931] text-white flex items-center justify-between">
               <div>
                 <p className="text-[10px] uppercase font-extrabold tracking-wider text-[#D6A23A]">Reis aanpassen</p>
@@ -3416,7 +3416,7 @@ export default function ReisDashboard({
       {/* ============================================================== */}
       {showCampingsModal && (
         <div className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md p-3 sm:p-6 overflow-y-auto print:hidden" data-html2canvas-ignore="true">
-          <div className="bg-white rounded-3xl max-w-2xl w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
+          <div className="bg-white rounded-xl max-w-2xl w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
             <div className="p-5 bg-[#0E2931] text-white flex items-center justify-between">
               <div>
                 <p className="text-[10px] uppercase font-extrabold tracking-wider text-[#D6A23A]">ACSI & Partner campings</p>
@@ -3578,7 +3578,7 @@ export default function ReisDashboard({
       {/* ============================================================== */}
       {showChecklistModal && (
         <div className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md p-3 sm:p-6 overflow-y-auto print:hidden" data-html2canvas-ignore="true">
-          <div className="bg-white rounded-3xl max-w-lg w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
+          <div className="bg-white rounded-xl max-w-lg w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
             <div className="p-5 bg-[#0E2931] text-white flex items-center justify-between">
               <div>
                 <p className="text-[10px] uppercase font-extrabold tracking-wider text-[#D6A23A]">Reisvoorbereiding</p>
@@ -3632,7 +3632,7 @@ export default function ReisDashboard({
       {/* ============================================================== */}
       {showNotesModal && (
         <div className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md p-3 sm:p-6 overflow-y-auto print:hidden" data-html2canvas-ignore="true">
-          <div className="bg-white rounded-3xl max-w-lg w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
+          <div className="bg-white rounded-xl max-w-lg w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
             <div className="p-5 bg-[#0E2931] text-white flex items-center justify-between">
               <div>
                 <p className="text-[10px] uppercase font-extrabold tracking-wider text-[#D6A23A]">Persoonlijke notities</p>
@@ -3678,7 +3678,7 @@ export default function ReisDashboard({
       {/* ============================================================== */}
       {showRexAanbevelingenModal && (
         <div className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md p-3 sm:p-6 overflow-y-auto print:hidden" data-html2canvas-ignore="true">
-          <div className="bg-white rounded-3xl max-w-lg w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
+          <div className="bg-white rounded-xl max-w-lg w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
             <div className="p-5 bg-[#0E2931] text-white flex items-center justify-between">
               <div>
                 <p className="text-[10px] uppercase font-extrabold tracking-wider text-[#D6A23A]">ReX Aanbevelingen</p>
@@ -3740,7 +3740,7 @@ export default function ReisDashboard({
       {/* ============================================================== */}
       {showVoertuigModal && (
         <div className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md p-3 sm:p-6 overflow-y-auto print:hidden" data-html2canvas-ignore="true">
-          <div className="bg-white rounded-3xl max-w-lg w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
+          <div className="bg-white rounded-xl max-w-lg w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
             <div className="p-5 bg-[#0E2931] text-white flex items-center justify-between">
               <div>
                 <p className="text-[10px] uppercase font-extrabold tracking-wider text-[#D6A23A]">Voertuig details</p>
@@ -3842,7 +3842,7 @@ export default function ReisDashboard({
       {/* ============================================================== */}
       {showUitrustingModal && (
         <div className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md p-3 sm:p-6 overflow-y-auto print:hidden" data-html2canvas-ignore="true">
-          <div className="bg-white rounded-3xl max-w-lg w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
+          <div className="bg-white rounded-xl max-w-lg w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
             <div className="p-5 bg-[#0E2931] text-white flex items-center justify-between">
               <div>
                 <p className="text-[10px] uppercase font-extrabold tracking-wider text-[#D6A23A]">Uitrusting</p>
@@ -3881,7 +3881,7 @@ export default function ReisDashboard({
       {/* ============================================================== */}
       {showBoekingenModal && (
         <div className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md p-3 sm:p-6 overflow-y-auto print:hidden" data-html2canvas-ignore="true">
-          <div className="bg-gradient-to-b from-white via-white to-slate-50 rounded-3xl max-w-lg w-full mx-auto shadow-2xl border border-gray-200/90 overflow-hidden">
+          <div className="bg-gradient-to-b from-white via-white to-slate-50 rounded-xl max-w-lg w-full mx-auto shadow-2xl border border-gray-200/90 overflow-hidden">
             {/* PREMIUM HEADER */}
             <div className="p-6 bg-gradient-to-r from-[#0E2931] via-[#0B2735] to-[#0E2931] text-white relative overflow-hidden">
               <div className="absolute top-0 right-0 w-32 h-32 bg-[#D6A23A]/20 rounded-full blur-3xl -mr-16 -mt-16" />
@@ -4036,7 +4036,7 @@ export default function ReisDashboard({
       {/* ============================================================== */}
       {showVerhaalModal && (
         <div className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md p-3 sm:p-6 overflow-y-auto print:hidden" data-html2canvas-ignore="true">
-          <div className="bg-white rounded-3xl max-w-lg w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
+          <div className="bg-white rounded-xl max-w-lg w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
             <div className="p-5 bg-[#0E2931] text-white flex items-center justify-between">
               <div>
                 <p className="text-[10px] uppercase font-extrabold tracking-wider text-[#D6A23A]">Reisdagboek</p>
