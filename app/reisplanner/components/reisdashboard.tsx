@@ -2021,16 +2021,16 @@ export default function ReisDashboard({
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(340px,1.3fr)_minmax(0,2.3fr)_minmax(250px,0.85fr)] gap-4 items-start">
         {/* LINKER KOLOM: DAGPLANNING TIMELINE - VERGROOT EN PROMINENTER */}
         <div className="space-y-4 order-1 xl:order-1">
-          <div className="bg-white rounded-xl border border-gray-200/90 shadow-sm p-4">
-            <div className="flex flex-col gap-3 mb-4 pb-3 border-b border-gray-100 xl:flex-row xl:items-center xl:justify-between">
+          <div className="bg-[#092B38] rounded-xl border border-white/10 shadow-sm p-4">
+            <div className="flex flex-col gap-3 mb-4 pb-3 border-b border-white/10 xl:flex-row xl:items-center xl:justify-between">
               <div>
-                <h3 className="font-extrabold text-xs text-[#0B2735]">Dagplanning</h3>
-                <p className="text-[9px] text-gray-400">{dagLijst.length} etappes</p>
+                <h3 className="font-extrabold text-xs text-white">Dagplanning</h3>
+                <p className="text-[9px] text-white/55">{dagLijst.length} etappes</p>
               </div>
               <button
                 type="button"
                 onClick={handleAddDag}
-                className="text-[11px] font-bold text-[#0B7A7B] bg-white hover:bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5 flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap"
+                className="text-[11px] font-bold text-[#55D8CE] bg-white/10 hover:bg-white/20 border border-white/15 rounded-lg px-3 py-1.5 flex items-center justify-center gap-1 cursor-pointer transition whitespace-nowrap"
               >
                 <PremiumDashboardIcon icon={Plus} tone="teal" size="xs" />
                 <span>Dag toevoegen</span>
@@ -2038,7 +2038,7 @@ export default function ReisDashboard({
             </div>
             {/* Timeline lijst - VERGROOT */}
             <div
-              className="relative pl-8 space-y-3 before:absolute before:left-2 before:top-3 before:bottom-3 before:w-[3px] before:bg-gray-200 max-h-[700px] overflow-y-auto pr-2 scroll-smooth-touch no-scrollbar"
+              className="relative pl-8 space-y-3 before:absolute before:left-2 before:top-3 before:bottom-3 before:w-[3px] before:bg-white/15 max-h-[700px] overflow-y-auto pr-2 scroll-smooth-touch no-scrollbar"
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
             >
@@ -2052,7 +2052,7 @@ export default function ReisDashboard({
                       className={`absolute -left-8 top-4 w-5 h-5 rounded-full border-3 transition-all ${
                         isSelected 
                           ? 'bg-[#0B7A7B] border-white ring-3 ring-[#0B7A7B]' 
-                          : 'bg-white border-gray-300 group-hover:border-gray-500'
+                          : 'bg-[#0B4455] border-white/40 group-hover:border-white/70'
                       }`}
                     />
   
@@ -2073,8 +2073,8 @@ export default function ReisDashboard({
                       }}
                       className={`card-premium p-3 sm:p-4 rounded-xl border cursor-pointer flex items-center gap-3 sm:gap-4 touch-target focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1 ${
                         isSelected
-                          ? 'bg-[#EBF5F6] border-[#A2D0D8] shadow-sm'
-                          : 'bg-white hover:bg-gray-50/80 border-gray-200 hover:border-[#A2D0D8] hover:shadow-md'
+                          ? 'bg-[#0B4455]/70 border-[#55D8CE] shadow-sm'
+                          : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 hover:border-[#55D8CE]/50 hover:shadow-md'
                       }`}
                     >
                       <img
@@ -2092,20 +2092,20 @@ export default function ReisDashboard({
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1 min-w-0 text-[11px] leading-tight">
-                          <p className="font-extrabold text-[#0B2735] whitespace-nowrap">
+                          <p className="font-extrabold text-white whitespace-nowrap">
                             {dag.dagNr || `Dag ${idx + 1}`}
                           </p>
                           {dag.datum && (
                             <>
-                              <span className="text-gray-300">•</span>
-                              <span className="text-gray-500 font-medium truncate">{dag.datum}</span>
+                              <span className="text-white/40">•</span>
+                              <span className="text-white/70 font-medium truncate">{dag.datum}</span>
                             </>
                           )}
                         </div>
-                        <p className="font-extrabold text-[12px] sm:text-[12px] text-[#0B2735] line-clamp-2 leading-snug break-words">
+                        <p className="font-extrabold text-[12px] sm:text-[12px] text-white line-clamp-2 leading-snug break-words">
                           {dag.titel || `${dag.startpunt} → ${dag.eindpunt}`}
                         </p>
-                        <div className="flex items-center gap-2 text-[11px] sm:text-[12px] text-gray-500 font-medium mt-1.5 flex-wrap">
+                        <div className="flex items-center gap-2 text-[11px] sm:text-[12px] text-white/70 font-medium mt-1.5 flex-wrap">
                           <span className="whitespace-nowrap">{dag.rijAfstandKm || 0} km • ± {dag.rijUren || 0}u</span>
                           {extraCount > 0 && (
                             <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-900 font-bold px-2 py-0.5 rounded-full text-[11px]">
@@ -2114,7 +2114,7 @@ export default function ReisDashboard({
                           )}
                         </div>
                         {eersteWandeling && (
-                          <p className="mt-2 flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-teal-800">
+                          <p className="mt-2 flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-[#55D8CE]">
                             <Footprints className="w-3.5 h-3.5 shrink-0" />
                             <span className="truncate">{eersteWandeling.naam}</span>
                           </p>
@@ -2129,7 +2129,7 @@ export default function ReisDashboard({
                             setShowDayEditModal(idx);
                           }}
                           aria-label={`Bewerk ${dag.dagNr || `Dag ${idx + 1}`}`}
-                          className="p-2 text-gray-400 hover:text-[#0B7A7B] rounded-lg transition cursor-pointer print:hidden touch-target focus-visible:ring-2 focus-visible:ring-[#0B7A7B]"
+                          className="p-2 text-white/60 hover:text-[#55D8CE] rounded-lg transition cursor-pointer print:hidden touch-target focus-visible:ring-2 focus-visible:ring-[#0B7A7B]"
                           title="Bewerk dag"
                         >
                           <PremiumDashboardIcon icon={Edit3} tone="teal" size="xs" />
@@ -2141,7 +2141,7 @@ export default function ReisDashboard({
                             handleRemoveDag(idx);
                           }}
                           aria-label={`Verwijder ${dag.dagNr || `Dag ${idx + 1}`}`}
-                          className="p-2 text-gray-400 hover:text-rose-600 rounded-lg transition cursor-pointer print:hidden touch-target focus-visible:ring-2 focus-visible:ring-rose-500"
+                          className="p-2 text-white/60 hover:text-rose-400 rounded-lg transition cursor-pointer print:hidden touch-target focus-visible:ring-2 focus-visible:ring-rose-500"
                           title="Dag verwijderen"
                         >
                           <Trash2 className="w-4 h-4" />
