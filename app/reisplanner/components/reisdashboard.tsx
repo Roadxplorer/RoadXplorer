@@ -1768,14 +1768,14 @@ export default function ReisDashboard({
       )}
 
       {/* Reisbrief — normaal website-onderdeel (geen hero) */}
-      <div className="relative z-10 -mt-2 -mb-1 lg:-mb-2 bg-white rounded-xl border border-gray-200/90 shadow-sm p-0.5 sm:p-1 text-[#0B2735]">
+      <div className="relative z-10 -mt-2 -mb-1 lg:-mb-2 bg-[#092B38] rounded-xl border border-white/10 shadow-sm p-0.5 sm:p-1 text-white">
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2">
         <button
           type="button"
           onClick={openTripEditModal}
           aria-label="Reisperiode aanpassen"
           title="Reisperiode aanpassen"
-          className="group flex items-center min-w-0 rounded-xl border border-gray-200/60 bg-gray-50/30 text-left transition hover:border-[#A2D0D8] hover:bg-gray-100/60 min-h-[48px] cursor-pointer"
+          className="group flex items-center min-w-0 rounded-xl border border-gray-200/60 bg-white/70 text-left transition hover:border-[#A2D0D8] hover:bg-white/85 min-h-[48px] cursor-pointer"
         >
           <img
             key={heroFotoSrc}
@@ -1803,7 +1803,7 @@ export default function ReisDashboard({
           onClick={() => setShowVoertuigModal(true)}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowVoertuigModal(true); } }}
           title="Voertuig bekijken"
-          className="group flex items-center min-w-0 rounded-xl border border-gray-200/60 bg-gray-50/30 text-[#0B2735] min-h-[48px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
+          className="group flex items-center min-w-0 rounded-xl border border-gray-200/60 bg-white/70 text-[#0B2735] min-h-[48px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-white/85"
         >
           <img
             src={voertuigFoto}
@@ -1874,7 +1874,7 @@ export default function ReisDashboard({
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowVoertuigModal(true); } }}
             aria-label="Voertuig bekijken"
             title="Voertuig bekijken"
-            className="group flex items-center min-w-0 rounded-xl border border-gray-200/60 bg-gray-50/30 text-[#0B2735] min-h-[48px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
+            className="group flex items-center min-w-0 rounded-xl border border-gray-200/60 bg-white/70 text-[#0B2735] min-h-[48px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-white/85"
           >
             <img
               src={voertuigFoto}
@@ -1914,7 +1914,7 @@ export default function ReisDashboard({
           onClick={() => setShowCampingsModal(true)}
           aria-label="Campings bekijken"
           title="Campings bekijken"
-          className="group flex items-center min-w-0 rounded-xl border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[48px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
+          className="group flex items-center min-w-0 rounded-xl border border-gray-200/60 bg-white/70 text-left text-[#0B2735] min-h-[48px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-white/85"
         >
           <img
             src="https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=200&q=80"
@@ -1937,7 +1937,7 @@ export default function ReisDashboard({
           onClick={() => setShowUitrustingModal(true)}
           aria-label="Uitrusting bekijken"
           title="Uitrusting bekijken"
-          className="group flex items-center min-w-0 rounded-xl border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[48px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
+          className="group flex items-center min-w-0 rounded-xl border border-gray-200/60 bg-white/70 text-left text-[#0B2735] min-h-[48px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-white/85"
         >
           <img
             src="https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=200&q=80"
@@ -1960,7 +1960,7 @@ export default function ReisDashboard({
           onClick={() => setShowChecklistModal(true)}
           aria-label="Checklist bekijken"
           title="Checklist bekijken"
-          className="group min-w-0 rounded-xl border border-gray-200/60 bg-gray-50/30 text-left text-[#0B2735] min-h-[62px] px-2.5 py-2 cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/60"
+          className="group min-w-0 rounded-xl border border-gray-200/60 bg-white/70 text-left text-[#0B2735] min-h-[62px] px-2.5 py-2 cursor-pointer transition hover:border-[#A2D0D8] hover:bg-white/85"
         >
           <div className="flex items-center gap-1.5 text-gray-500">
             <Check className="h-4 w-4 shrink-0 text-[#0B7A7B]" />
@@ -1999,7 +1999,7 @@ export default function ReisDashboard({
               waarde={progressPercent}
               onEdit={openTripEditModal}
               compact
-              variant="light"
+              variant="dark"
             />
           </div>
         </div>
