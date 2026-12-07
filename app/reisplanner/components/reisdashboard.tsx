@@ -48,7 +48,7 @@ import {
 import InteractieveKaart from './interactievekaart';
 import RexChat from './rexchat';
 import { DailyWeatherForecastCard } from './weatherwidget';
-import { fetchDestinationImage, fetchPlaceImage, fallbackImage } from './destination-images';
+import { fetchDestinationImage, fetchPlaceImage, fetchHeroImage, fallbackImage } from './destination-images';
 import { ReisbriefVoortgang } from './reisbrief-stat';
 import PremiumDashboardIcon from './premium-dashboard-icon';
 import { getConcreteWandelingen } from '../wandelingen';
@@ -1360,7 +1360,7 @@ export default function ReisDashboard({
         if (actief) setHeroHighResFoto(null);
         return;
       }
-      const src = await fetchPlaceImage(naam, 1920);
+      const src = (await fetchHeroImage(naam)) || (await fetchHeroImage(bestemming || destinationImageQuery));
       if (actief) setHeroHighResFoto(src);
     })();
     return () => {

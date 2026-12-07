@@ -131,6 +131,44 @@ export async function fetchDestinationImage(destination: string, breedte = 1920)
   return fetchPlaceImage(destination, breedte);
 }
 
+// Hero-afbeelding: geef de originele (volledige resolutie) afbeelding terug i.p.v.
+// een geschaalde thumbnail, zodat de hero scherp blijft op grote schermen.
+async function wikipediaSummaryOrigineel(query: string, lang: string): Promise<string | null> {
+  const res = await fetchMetTimeout(
+    `https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`
+  );
+  if (!res || !res.ok) return null;
+  try {
+    const data = await res.json();
+    if (data?.type === 'disambiguation') return null;
+    const original = data?.originalimage?.source as string | undefined;
+    if (original && !/\.svg/i.test(original)) return original;
+    const thumb = data?.thumbnail?.source as string | undefined;
+    return thumb ? vergrootWikimediaThumb(thumb, 1920) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchHeroImage(place: string): Promise<string | null> {
+  const naam = (place || '').trim();
+  if (naam.length < 2) return null;
+  const key = `hero|${naam.toLowerCase()}`;
+  if (PLAATS_FOTO_CACHE.has(key)) return PLAATS_FOTO_CACHE.get(key)!;
+  const mapped = LANDMARK_BY_DESTINATION[naam];
+  const varianten = normaliseerNamen(naam, mapped);
+  let gevonden: string | null = null;
+  for (const lang of ['nl', 'en']) {
+    for (const v of varianten) {
+      const foto = await wikipediaSummaryOrigineel(v, lang);
+      if (foto) { gevonden = foto; break; }
+    }
+    if (gevonden) break;
+  }
+  PLAATS_FOTO_CACHE.set(key, gevonden);
+  return gevonden;
+}
+
 // Cache voor plaats-/landmark-foto's (per locatienaam), zodat elke locatie
 // maar één keer wordt opgezocht. Gebruikt voor dag- en highlight-afbeeldingen.
 const PLAATS_FOTO_CACHE = new Map<string, string | null>();
