@@ -189,7 +189,7 @@ export default function AccountSidebar({ role }: AccountSidebarProps) {
               Modus selecteren
             </span>
           )}
-          <div className={`flex items-center flex-col gap-1.5 rounded-2xl bg-black/30 p-1 text-[11px] shadow-inner backdrop-blur-sm border-none`}>
+          <div className="flex flex-col gap-1.5">
             {(['reiziger', 'verhuurder'] as const).map((targetRole) => {
               const isActive = role === targetRole;
               const label = targetRole === 'reiziger' ? 'Reiziger' : 'Verhuurder';
