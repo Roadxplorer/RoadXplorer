@@ -1573,15 +1573,6 @@ export default function ReisDashboard({
                   <Sparkles className="w-3.5 h-3.5" /> Upgrade Premium €10
                 </button>
               )}
-              {!isPremium && tripsCount < 3 && (
-                <button
-                  type="button"
-                  onClick={() => router.push('/reisplanner')}
-                  className="text-[11px] font-black text-white bg-[#0B7A7B] hover:bg-teal-700 rounded-lg px-3 py-1.5 flex items-center gap-1 transition shadow-sm cursor-pointer whitespace-nowrap"
-                >
-                  <Plus className="w-3.5 h-3.5" /> Nieuwe reis
-                </button>
-              )}
               {isPremium && (
                 <span className="text-[11px] font-black text-emerald-800 bg-emerald-100 rounded-lg px-2.5 py-1.5 whitespace-nowrap">
                   Premium actief
@@ -1659,7 +1650,7 @@ export default function ReisDashboard({
                   className="bg-white/20 hover:bg-white/35 text-white font-black text-xs px-3.5 py-2 rounded-xl backdrop-blur-md border border-white/30 transition flex items-center gap-1.5 shadow-sm cursor-pointer"
                   title="Deze reis verwijderen"
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <PremiumDashboardIcon icon={Trash2} tone="glass" size="xs" />
                   <span className="hidden md:inline">Verwijderen</span>
                 </button>
               )}
