@@ -1684,13 +1684,14 @@ export default function ReisDashboard({
       </div>
 
         {/* Reisbrief — onderdeel van dezelfde kaart als de hero */}
-        <div className="bg-[#092B38] p-3 sm:p-4 text-white border-t border-white/10">
+        <div className="bg-white p-3 sm:p-4 text-[#0B2735] border-t border-gray-200/70">
         <ReisbriefVoortgang
           label="Jullie reisbrief"
           detail={`${progressPercent}% van je reis compleet`}
           waarde={progressPercent}
           onEdit={openTripEditModal}
           compact
+          variant="light"
         />
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2">
         <ReisbriefStatKaart
@@ -1701,17 +1702,18 @@ export default function ReisDashboard({
           onClick={openTripEditModal}
           ariaLabel="Reisperiode aanpassen"
           compact
+          variant="light"
         />
 
         {heeftListingVoertuig ? (
-        <div className="rounded-2xl border border-white/10 bg-white/[0.07] px-2.5 py-2 text-white min-w-0 flex flex-col justify-between">
+        <div className="rounded-2xl border border-gray-200 bg-gray-50/70 px-2.5 py-2 text-[#0B2735] min-w-0 flex flex-col justify-between">
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-white/70">
-              <Car className="h-4 w-4 shrink-0 text-[#55D8CE]" />
+            <div className="flex items-center gap-1.5 text-gray-500">
+              <Car className="h-4 w-4 shrink-0 text-[#0B7A7B]" />
               <span className="truncate text-[10px] font-extrabold uppercase tracking-[0.08em] sm:text-[11px]">Voertuig</span>
             </div>
             <span className="mt-1 block truncate text-sm font-black leading-tight sm:text-base">{voertuigNaam}</span>
-            <p className="mt-0.5 truncate text-[10px] font-semibold text-white/55">
+            <p className="mt-0.5 truncate text-[10px] font-semibold text-gray-400">
               {reserveringStatus ? `Status: ${reserveringStatus}` : `Van ${startDatum}`}
             </p>
           </div>
@@ -1721,7 +1723,7 @@ export default function ReisDashboard({
               onClick={naarAnderVoertuig}
               title="Ander voertuig kiezen"
               aria-label="Ander voertuig kiezen"
-              className="h-8 w-8 shrink-0 rounded-xl border border-white/15 bg-white/[0.08] hover:bg-white/[0.18] flex items-center justify-center text-[#55D8CE] transition cursor-pointer"
+              className="h-8 w-8 shrink-0 rounded-xl border border-gray-200 bg-white hover:bg-gray-100 flex items-center justify-center text-[#0B7A7B] transition cursor-pointer"
             >
               <Search className="w-4 h-4" />
             </button>
@@ -1739,7 +1741,7 @@ export default function ReisDashboard({
               onClick={verwijderVoertuigUitReis}
               title="Voertuig uit de reis halen"
               aria-label="Voertuig uit de reis halen"
-              className="h-8 w-8 shrink-0 rounded-xl border border-rose-400/30 bg-rose-500/[0.15] hover:bg-rose-500/30 flex items-center justify-center text-rose-200 transition cursor-pointer"
+              className="h-8 w-8 shrink-0 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 flex items-center justify-center text-rose-500 transition cursor-pointer"
             >
               <Trash2 className="w-4 h-4" />
             </button>
@@ -1754,6 +1756,7 @@ export default function ReisDashboard({
             onClick={() => setShowVoertuigModal(true)}
             ariaLabel="Voertuig bekijken"
             compact
+            variant="light"
           />
         )}
 
@@ -1765,6 +1768,7 @@ export default function ReisDashboard({
           onClick={() => setShowCampingsModal(true)}
           ariaLabel="Campings bekijken"
           compact
+          variant="light"
         />
 
         <ReisbriefStatKaart
@@ -1775,6 +1779,7 @@ export default function ReisDashboard({
           onClick={() => setShowUitrustingModal(true)}
           ariaLabel="Uitrusting bekijken"
           compact
+          variant="light"
         />
 
         <ReisbriefStatKaart
@@ -1786,6 +1791,7 @@ export default function ReisDashboard({
           onClick={() => setShowChecklistModal(true)}
           ariaLabel="Checklist bekijken"
           compact
+          variant="light"
         />
         </div>
         </div>
