@@ -1648,7 +1648,7 @@ export default function ReisDashboard({
           />
           <div className="absolute inset-x-0 top-0 h-[calc(100%+2.5rem)] bg-gradient-to-r from-[#061923]/85 via-[#061923]/45 to-[#061923]/10" />
 
-        <div className="relative z-10 flex flex-col gap-2">
+        <div className="relative z-10 flex flex-col gap-2 h-full justify-between">
           {/* Breadcrumb + acties — direct onderdeel van de hero (geen aparte balk) */}
           <div
             className="mt-1 flex items-center justify-between gap-3 flex-wrap print:hidden"
@@ -1701,7 +1701,7 @@ export default function ReisDashboard({
             </div>
           </div>
 
-          <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-4">
+          <div className="flex flex-col gap-4">
           <div className="space-y-1.5 max-w-3xl">
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-[1.05] text-white drop-shadow-md break-words">
               Mijn Reis
@@ -1712,6 +1712,7 @@ export default function ReisDashboard({
             <p className="text-xs sm:text-sm font-medium text-white/85 drop-shadow-sm max-w-xl leading-snug">
               Hier vind je al je plannen, boekingen en inspiratie voor een onvergetelijke reis.
             </p>
+          </div>
           </div>
 
           <div className="flex flex-col sm:items-end gap-2.5">
@@ -1769,7 +1770,6 @@ export default function ReisDashboard({
                 </button>
               )}
             </div>
-          </div>
           </div>
         </div>
       </div>
