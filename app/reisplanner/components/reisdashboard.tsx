@@ -132,6 +132,10 @@ export default function ReisDashboard({
     ? getGekozenVoertuigLabel()
     : profiel?.gekozenHuurVoertuig?.title || profiel?.autoMerkModel || 'Nog te kiezen';
 
+  const voertuigFoto =
+    (profiel as any)?.gekozenHuurVoertuig?.foto ||
+    'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=200&q=80';
+
   const uitrustingNaam = profiel?.uitrustingPakket || 'Nog te bepalen';
 
   // State — uitsluitend echte AI-data uit de planning. Geen vaste voorbeelddata:
@@ -1722,82 +1726,126 @@ export default function ReisDashboard({
           onClick={() => setShowVoertuigModal(true)}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowVoertuigModal(true); } }}
           title="Voertuig bekijken"
-          className="rounded-2xl border border-gray-200/70 bg-gray-50/40 px-2.5 py-2 text-[#0B2735] min-w-0 flex flex-col justify-between cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/70"
+          className="group flex min-w-0 overflow-hidden rounded-2xl border border-gray-200/70 bg-gray-50/40 text-[#0B2735] min-h-[62px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/70"
         >
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-gray-500">
-              <Car className="h-4 w-4 shrink-0 text-[#0B7A7B]" />
-              <span className="truncate text-[10px] font-extrabold uppercase tracking-[0.08em] sm:text-[11px]">Voertuig</span>
+          <img
+            src={voertuigFoto}
+            alt=""
+            className="w-14 shrink-0 object-cover"
+            onError={(e) => { (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=200&q=80'; }}
+          />
+          <div className="min-w-0 flex-1 px-2.5 py-2 flex flex-col justify-between">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-gray-500">
+                <Car className="h-4 w-4 shrink-0 text-[#0B7A7B]" />
+                <span className="truncate text-[10px] font-extrabold uppercase tracking-[0.08em] sm:text-[11px]">Voertuig</span>
+              </div>
+              <span className="mt-1 block truncate text-sm font-black leading-tight sm:text-base">{voertuigNaam}</span>
+              <p className="mt-0.5 truncate text-[10px] font-semibold text-gray-400">
+                {reserveringStatus ? `Status: ${reserveringStatus}` : `Van ${startDatum}`}
+              </p>
             </div>
-            <span className="mt-1 block truncate text-sm font-black leading-tight sm:text-base">{voertuigNaam}</span>
-            <p className="mt-0.5 truncate text-[10px] font-semibold text-gray-400">
-              {reserveringStatus ? `Status: ${reserveringStatus}` : `Van ${startDatum}`}
-            </p>
-          </div>
-          <div className="mt-1.5 flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); naarAnderVoertuig(); }}
-              title="Ander voertuig kiezen"
-              aria-label="Ander voertuig kiezen"
-              className="h-8 w-8 shrink-0 rounded-xl border border-gray-200 bg-white hover:bg-gray-100 flex items-center justify-center text-[#0B7A7B] transition cursor-pointer"
-            >
-              <Search className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); openReservering(); }}
-              title="Voertuig reserveren of status bekijken"
-              className="h-8 flex-1 min-w-0 rounded-xl bg-gradient-to-br from-[#E9C16F] to-[#D6A637] hover:from-[#f0cd86] hover:to-[#c99a2b] flex items-center justify-center gap-1.5 px-2 text-[#0B2735] font-extrabold text-[10px] uppercase tracking-wide shadow-md shadow-[#D6A637]/20 transition cursor-pointer"
-            >
-              <CalendarRange className="w-4 h-4 shrink-0" />
-              <span className="truncate">{reserveringKnopLabel}</span>
-            </button>
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); verwijderVoertuigUitReis(); }}
-              title="Voertuig uit de reis halen"
-              aria-label="Voertuig uit de reis halen"
-              className="h-8 w-8 shrink-0 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 flex items-center justify-center text-rose-500 transition cursor-pointer"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
+            <div className="mt-1.5 flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); naarAnderVoertuig(); }}
+                title="Ander voertuig kiezen"
+                aria-label="Ander voertuig kiezen"
+                className="h-8 w-8 shrink-0 rounded-xl border border-gray-200 bg-white hover:bg-gray-100 flex items-center justify-center text-[#0B7A7B] transition cursor-pointer"
+              >
+                <Search className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); openReservering(); }}
+                title="Voertuig reserveren of status bekijken"
+                className="h-8 flex-1 min-w-0 rounded-xl bg-gradient-to-br from-[#E9C16F] to-[#D6A637] hover:from-[#f0cd86] hover:to-[#c99a2b] flex items-center justify-center gap-1.5 px-2 text-[#0B2735] font-extrabold text-[10px] uppercase tracking-wide shadow-md shadow-[#D6A637]/20 transition cursor-pointer"
+              >
+                <CalendarRange className="w-4 h-4 shrink-0" />
+                <span className="truncate">{reserveringKnopLabel}</span>
+              </button>
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); verwijderVoertuigUitReis(); }}
+                title="Voertuig uit de reis halen"
+                aria-label="Voertuig uit de reis halen"
+                className="h-8 w-8 shrink-0 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 flex items-center justify-center text-rose-500 transition cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
           </div>
         </div>
         ) : (
-          <ReisbriefStatKaart
-            icon={Car}
-            label="Voertuig"
-            value={voertuigNaam}
-            detail={`Van ${startDatum}`}
+          <button
+            type="button"
             onClick={() => setShowVoertuigModal(true)}
-            ariaLabel="Voertuig bekijken"
-            compact
-            variant="light"
-          />
+            aria-label="Voertuig bekijken"
+            title="Voertuig bekijken"
+            className="group flex min-w-0 overflow-hidden rounded-2xl border border-gray-200/70 bg-gray-50/40 text-left text-[#0B2735] min-h-[62px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/70"
+          >
+            <img
+              src={voertuigFoto}
+              alt=""
+              className="w-14 shrink-0 object-cover"
+              onError={(e) => { (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=200&q=80'; }}
+            />
+            <div className="min-w-0 flex-1 px-2.5 py-2">
+              <div className="flex items-center gap-1.5 text-gray-500">
+                <Car className="h-4 w-4 shrink-0 text-[#0B7A7B]" />
+                <span className="truncate text-[10px] font-extrabold uppercase tracking-[0.08em] sm:text-[11px]">Voertuig</span>
+              </div>
+              <span className="mt-1 block truncate text-sm font-black leading-tight sm:text-base">{voertuigNaam}</span>
+              <p className="mt-0.5 truncate text-[10px] font-semibold text-gray-400">Van {startDatum}</p>
+            </div>
+          </button>
         )}
 
-        <ReisbriefStatKaart
-          icon={Tent}
-          label="Campings"
-          value={`${campingsCount} campings`}
-          detail="Geselecteerd"
+        <button
+          type="button"
           onClick={() => setShowCampingsModal(true)}
-          ariaLabel="Campings bekijken"
-          compact
-          variant="light"
-        />
+          aria-label="Campings bekijken"
+          title="Campings bekijken"
+          className="group flex min-w-0 overflow-hidden rounded-2xl border border-gray-200/70 bg-gray-50/40 text-left text-[#0B2735] min-h-[62px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/70"
+        >
+          <img
+            src="https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=200&q=80"
+            alt=""
+            className="w-14 shrink-0 object-cover"
+            onError={(e) => { (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=200&q=80'; }}
+          />
+          <div className="min-w-0 flex-1 px-2.5 py-2">
+            <div className="flex items-center gap-1.5 text-gray-500">
+              <Tent className="h-4 w-4 shrink-0 text-[#0B7A7B]" />
+              <span className="truncate text-[10px] font-extrabold uppercase tracking-[0.08em] sm:text-[11px]">Campings</span>
+            </div>
+            <span className="mt-1 block truncate text-sm font-black leading-tight sm:text-base">{campingsCount} campings</span>
+            <p className="mt-0.5 truncate text-[10px] font-semibold text-gray-400">Geselecteerd</p>
+          </div>
+        </button>
 
-        <ReisbriefStatKaart
-          icon={Backpack}
-          label="Uitrusting"
-          value={uitrustingNaam}
-          detail="Gereserveerd"
+        <button
+          type="button"
           onClick={() => setShowUitrustingModal(true)}
-          ariaLabel="Uitrusting bekijken"
-          compact
-          variant="light"
-        />
+          aria-label="Uitrusting bekijken"
+          title="Uitrusting bekijken"
+          className="group flex min-w-0 overflow-hidden rounded-2xl border border-gray-200/70 bg-gray-50/40 text-left text-[#0B2735] min-h-[62px] cursor-pointer transition hover:border-[#A2D0D8] hover:bg-gray-100/70"
+        >
+          <img
+            src="https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=200&q=80"
+            alt=""
+            className="w-14 shrink-0 object-cover"
+            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+          />
+          <div className="min-w-0 flex-1 px-2.5 py-2">
+            <div className="flex items-center gap-1.5 text-gray-500">
+              <Backpack className="h-4 w-4 shrink-0 text-[#0B7A7B]" />
+              <span className="truncate text-[10px] font-extrabold uppercase tracking-[0.08em] sm:text-[11px]">Uitrusting</span>
+            </div>
+            <span className="mt-1 block truncate text-sm font-black leading-tight sm:text-base">{uitrustingNaam}</span>
+            <p className="mt-0.5 truncate text-[10px] font-semibold text-gray-400">Gereserveerd</p>
+          </div>
+        </button>
 
         <ReisbriefStatKaart
           icon={Check}
