@@ -1972,7 +1972,7 @@ export default function ReisDashboard({
           onClick={() => setShowChecklistModal(true)}
           aria-label="Checklist bekijken"
           title="Checklist bekijken"
-          className="group min-w-0 rounded-xl border border-white/10 bg-white/[0.06] text-left text-[#0B2735] min-h-[62px] px-2.5 py-2 cursor-pointer transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12]"
+          className="group min-w-0 rounded-xl border border-white/10 bg-white/[0.06] text-left text-white min-h-[62px] px-2.5 py-2 cursor-pointer transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12]"
         >
           <div className="flex items-center gap-1.5 text-white/70">
             <Check className="h-4 w-4 shrink-0 text-[#0B7A7B]" />
