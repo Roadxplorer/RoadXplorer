@@ -1743,18 +1743,18 @@ export default function ReisDashboard({
             className="h-14 w-14 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 -ml-2 -my-1"
             onError={(e) => { (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=200&q=80'; }}
           />
-          <div className="min-w-0 flex-1 px-2.5 py-2 flex flex-col justify-between">
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-gray-500">
-                <Car className="h-4 w-4 shrink-0 text-[#0B7A7B]" />
-                <span className="truncate text-[10px] font-extrabold uppercase tracking-[0.08em] sm:text-[11px]">Voertuig</span>
-              </div>
-              <span className="mt-1 block truncate text-sm font-black leading-tight sm:text-base">{voertuigNaam}</span>
-              <p className="mt-0.5 truncate text-[10px] font-semibold text-gray-400">
-                {reserveringStatus ? `Status: ${reserveringStatus}` : `Van ${startDatum}`}
-              </p>
+          <div className="min-w-0 flex-1 px-2.5 py-2">
+            <div className="flex items-center gap-1.5 text-gray-500">
+              <Car className="h-4 w-4 shrink-0 text-[#0B7A7B]" />
+              <span className="truncate text-[10px] font-extrabold uppercase tracking-[0.08em] sm:text-[11px]">Voertuig</span>
             </div>
-            <div className="mt-1.5 flex items-center gap-1.5">
+            <span className="mt-1 block truncate text-sm font-black leading-tight sm:text-base">{voertuigNaam}</span>
+            <p className="mt-0.5 truncate text-[10px] font-semibold text-gray-400">
+              {reserveringStatus ? `Status: ${reserveringStatus}` : `Van ${startDatum}`}
+            </p>
+          </div>
+          <div className="flex flex-col items-center gap-1 py-2 pr-2">
+            <div className="relative group/btn">
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); naarAnderVoertuig(); }}
@@ -1764,15 +1764,25 @@ export default function ReisDashboard({
               >
                 <Search className="w-4 h-4" />
               </button>
+              <span className="pointer-events-none absolute right-full top-1/2 z-20 mr-2 -translate-y-1/2 whitespace-nowrap rounded-md bg-[#0B2735] px-2 py-1 text-[10px] font-bold text-white opacity-0 shadow-lg transition group-hover/btn:opacity-100">
+                Ander voertuig kiezen
+              </span>
+            </div>
+            <div className="relative group/btn">
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); openReservering(); }}
                 title="Voertuig reserveren of status bekijken"
-                className="h-8 flex-1 min-w-0 rounded-xl bg-gradient-to-br from-[#E9C16F] to-[#D6A637] hover:from-[#f0cd86] hover:to-[#c99a2b] flex items-center justify-center gap-1.5 px-2 text-[#0B2735] font-extrabold text-[10px] uppercase tracking-wide shadow-md shadow-[#D6A637]/20 transition cursor-pointer"
+                aria-label="Voertuig reserveren of status bekijken"
+                className="h-8 w-8 shrink-0 rounded-xl bg-gradient-to-br from-[#E9C16F] to-[#D6A637] hover:from-[#f0cd86] hover:to-[#c99a2b] flex items-center justify-center text-[#0B2735] shadow-md shadow-[#D6A637]/20 transition cursor-pointer"
               >
                 <CalendarRange className="w-4 h-4 shrink-0" />
-                <span className="truncate">{reserveringKnopLabel}</span>
               </button>
+              <span className="pointer-events-none absolute right-full top-1/2 z-20 mr-2 -translate-y-1/2 whitespace-nowrap rounded-md bg-[#0B2735] px-2 py-1 text-[10px] font-bold text-white opacity-0 shadow-lg transition group-hover/btn:opacity-100">
+                {reserveringKnopLabel}
+              </span>
+            </div>
+            <div className="relative group/btn">
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); verwijderVoertuigUitReis(); }}
@@ -1782,6 +1792,9 @@ export default function ReisDashboard({
               >
                 <Trash2 className="w-4 h-4" />
               </button>
+              <span className="pointer-events-none absolute right-full top-1/2 z-20 mr-2 -translate-y-1/2 whitespace-nowrap rounded-md bg-[#0B2735] px-2 py-1 text-[10px] font-bold text-white opacity-0 shadow-lg transition group-hover/btn:opacity-100">
+                Voertuig uit de reis halen
+              </span>
             </div>
           </div>
         </div>
