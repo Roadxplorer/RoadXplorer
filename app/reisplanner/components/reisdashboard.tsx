@@ -1738,7 +1738,15 @@ export default function ReisDashboard({
       )}
 
       {/* Reisbrief — normaal website-onderdeel (geen hero) */}
-      <div className="relative z-10 -mt-2 -mb-1 lg:-mb-2 bg-white rounded-xl border border-gray-200/90 shadow-sm p-1 sm:p-1.5 text-[#0B2735]">
+      <div className="relative z-10 -mt-2 -mb-1 lg:-mb-2 bg-white rounded-xl border border-gray-200/90 shadow-sm p-0.5 sm:p-1 text-[#0B2735]">
+        {dagenTotVertrek !== null && dagenTotVertrek >= 0 && (
+          <div className="flex justify-start mb-0.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#E9C16F] to-[#D6A637] px-2.5 py-0.5 text-[10px] font-black text-[#0B2735] shadow-sm">
+              <Clock className="h-3 w-3" />
+              {dagenTotVertrek === 0 ? 'Vertrek vandaag!' : `Nog ${dagenTotVertrek} ${dagenTotVertrek === 1 ? 'dag' : 'dagen'} tot vertrek`}
+            </span>
+          </div>
+        )}
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2">
         <button
           type="button"
@@ -1955,7 +1963,7 @@ export default function ReisDashboard({
           </ul>
         </button>
         </div>
-        <div className="mt-1">
+        <div className="mt-0.5">
           <ReisbriefVoortgang
             detail={`${progressPercent}% van je reis compleet`}
             waarde={progressPercent}
@@ -1964,14 +1972,6 @@ export default function ReisDashboard({
             variant="light"
           />
         </div>
-        {dagenTotVertrek !== null && dagenTotVertrek >= 0 && (
-          <div className="flex justify-start mt-1">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#E9C16F] to-[#D6A637] px-3 py-1 text-[10px] font-black text-[#0B2735] shadow-sm">
-              <Clock className="h-3.5 w-3.5" />
-              {dagenTotVertrek === 0 ? 'Vertrek vandaag!' : `Nog ${dagenTotVertrek} ${dagenTotVertrek === 1 ? 'dag' : 'dagen'} tot vertrek`}
-            </span>
-          </div>
-        )}
         </div>
 
       {/* 3. MAIN CONTENT: ITINERARY, MAP AND TRIP ASSISTANT */}
