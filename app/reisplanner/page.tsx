@@ -825,7 +825,7 @@ export default function ReisplannerPage() {
             </div>
           </div>
           )}
-          <div className="w-full px-3 sm:px-5 lg:px-8 mt-4 pb-safe">
+          <div className="w-full mt-4 pb-safe">
             <ReisDashboard
             profiel={profiel}
             setProfiel={setProfiel}
