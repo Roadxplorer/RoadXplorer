@@ -1348,6 +1348,17 @@ export default function ReisDashboard({
       cancelled = true;
     };
   }, [destinationImageQuery]);
+  // Premium bestemmingsfoto: gebruik een echte highlight-foto (die de reis typeert)
+  // i.p.v. een willekeurige Wikipedia-afbeelding van de bestemming.
+  const bestemmingsHighlightFoto = useMemo(() => {
+    const metFoto = (highlightsLijst || [])
+      .map((hl: any) => {
+        const naam = String(hl?.naam || hl?.titel || '').toLowerCase().trim();
+        return highlightFotoOverrides[naam] || (typeof hl?.foto === 'string' && /^https?:\/\//.test(hl.foto) && !/1506744038136|picsum/i.test(hl.foto) ? hl.foto : null);
+      })
+      .filter(Boolean);
+    return (metFoto[0] as string) || null;
+  }, [highlightsLijst, highlightFotoOverrides]);
   // Hero-achtergrond: gebruik de bestemmingsfoto, met een werkende fallback
   // (dag-, highlight- of standaardfoto) zodra een bron niet laadt.
   const heroFallback =
@@ -1355,7 +1366,7 @@ export default function ReisDashboard({
     dagLijst.find((dag) => dag.foto)?.foto ||
     highlightsLijst.find((highlight) => highlight.foto)?.foto ||
     'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=2560&q=90';
-  const heroFotoKandidaten = [destinationImage, heroFallback].filter(
+  const heroFotoKandidaten = [bestemmingsHighlightFoto, destinationImage, heroFallback].filter(
     (src): src is string => typeof src === 'string' && src.length > 0
   );
   const heroFotoSrc = heroFotoKandidaten.find((src) => !heroGefaald.has(src)) || heroFallback;
