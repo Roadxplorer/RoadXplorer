@@ -123,7 +123,7 @@ export default function AccountSidebar({ role }: AccountSidebarProps) {
 
   return (
     <aside
-      className={`relative hidden shrink-0 flex-col justify-between overflow-hidden border-r border-white/10 bg-gradient-to-b from-[#0E3546] via-[#0A2432] to-[#061923] text-white transition-[width] duration-200 lg:flex ${
+      className={`relative hidden shrink-0 flex-col justify-between overflow-hidden border border-[#D6A23A]/60 bg-gradient-to-b from-[#0E3546] via-[#0A2432] to-[#061923] text-white transition-[width] duration-200 lg:flex ${
         collapsed ? 'w-[76px]' : 'w-52'
       }`}
     >
@@ -189,7 +189,7 @@ export default function AccountSidebar({ role }: AccountSidebarProps) {
               Modus selecteren
             </span>
           )}
-          <div className={`flex items-center rounded-2xl border border-[#D6A23A]/50 bg-gradient-to-r from-black/25 via-[#D6A23A]/20 to-black/25 p-1.5 text-[11px] shadow-inner backdrop-blur-sm ${collapsed ? 'flex flex-col gap-1' : ''}`}>
+          <div className={`flex items-center rounded-2xl border border-white/10 bg-black/25 p-1.5 text-[11px] shadow-inner backdrop-blur-sm ${collapsed ? 'flex flex-col gap-1' : ''}`}>
             {(['reiziger', 'verhuurder'] as const).map((targetRole) => {
               const isActive = role === targetRole;
               const label = targetRole === 'reiziger' ? 'Reiziger' : 'Verhuurder';

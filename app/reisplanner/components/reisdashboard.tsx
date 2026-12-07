@@ -1414,8 +1414,8 @@ export default function ReisDashboard({
   // Donker kaartenpalet (live reisdossier) — alleen kleuren, geen functionaliteit.
   const kKaart = donkereKaarten ? 'bg-white/5 border-white/10 backdrop-blur-sm' : 'bg-white border-gray-200/90';
   const kTitel = donkereKaarten ? 'text-white' : 'text-[#0B2735]';
-  const kSub = donkereKaarten ? 'text-white/60' : 'text-gray-500';
-  const kSub2 = donkereKaarten ? 'text-white/50' : 'text-gray-400';
+  const kSub = donkereKaarten ? 'text-white/80' : 'text-gray-500';
+  const kSub2 = donkereKaarten ? 'text-white/85' : 'text-gray-400';
 
   // Geen echte AI-planning (nog) beschikbaar → laadscherm. We tonen nooit vaste
   // voorbeelddata; ReX blijft op de achtergrond genereren tot er echte output is.
@@ -1637,7 +1637,7 @@ export default function ReisDashboard({
 
       {/* 1. HERO + REISBRIEF IN ÉÉN KAART */}
       <div className={`-mt-5 shadow-xl border border-white/15 ${donkereKaarten ? '-ml-1' : ''}`}>
-        <div className="relative min-h-[130px] sm:min-h-[170px] flex flex-col justify-between p-2 sm:p-2.5 text-white select-none bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923]">
+        <div className="relative min-h-[170px] sm:min-h-[220px] flex flex-col justify-between p-2 sm:p-2.5 text-white select-none bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923]">
           <img
             key={heroFotoSrc}
             src={heroFotoSrc}
