@@ -1695,22 +1695,21 @@ export default function ReisDashboard({
           onClick={openTripEditModal}
           aria-label="Reisperiode aanpassen"
           title="Reisperiode aanpassen"
-          className="group relative min-w-0 overflow-hidden rounded-2xl border border-gray-200/70 text-left transition hover:border-[#A2D0D8] min-h-[62px] px-2.5 py-2 cursor-pointer"
+          className="group flex min-w-0 overflow-hidden rounded-2xl border border-gray-200/70 bg-gray-50/40 text-left transition hover:border-[#A2D0D8] hover:bg-gray-100/70 min-h-[62px] cursor-pointer"
         >
           <img
             src={destinationImage || heroFotoSrc}
             alt=""
-            className="absolute inset-0 h-full w-full object-cover"
+            className="w-14 shrink-0 object-cover"
             onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0B2735]/90 via-[#0B2735]/50 to-[#0B2735]/15" />
-          <div className="relative z-10">
-            <div className="flex items-center gap-1.5 text-white/80">
-              <MapPin className="h-4 w-4 shrink-0 text-[#E9C16F]" />
+          <div className="min-w-0 flex-1 px-2.5 py-2">
+            <div className="flex items-center gap-1.5 text-gray-500">
+              <MapPin className="h-4 w-4 shrink-0 text-[#0B7A7B]" />
               <span className="truncate text-[10px] font-extrabold uppercase tracking-[0.08em] sm:text-[11px]">Reis naar</span>
             </div>
-            <span className="mt-1 block truncate text-sm font-black leading-tight text-white sm:text-base">{bestemming}</span>
-            <p className="mt-0.5 truncate text-[10px] font-semibold text-white/85">
+            <span className="mt-1 block truncate text-sm font-black leading-tight text-[#0B2735] sm:text-base">{bestemming}</span>
+            <p className="mt-0.5 truncate text-[10px] font-semibold text-gray-400">
               {startDatum} – {eindDatum}{totaalDagen ? ` · ${totaalDagen} dagen` : ''}
             </p>
           </div>
