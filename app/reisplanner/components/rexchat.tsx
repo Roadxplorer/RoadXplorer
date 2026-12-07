@@ -171,7 +171,7 @@ export default function RexChat({ profiel, onApply, variant = 'inline', open = t
             <div className="h-full w-1/3 bg-[#0B7A7B] animate-[progress_1.2s_ease-in-out_infinite]" />
           </div>
         )}
-        <div className="max-h-[60vh] min-h-[350px] flex flex-col">{berichtenBlok}</div>
+        <div className="max-h-[50vh] min-h-[300px] flex flex-col">{berichtenBlok}</div>
         {suggestiesBlok}
         {invoerBlok}
       </div>
