@@ -315,13 +315,10 @@ export default function ChatWizard({
   const [matchDetailVoertuig, setMatchDetailVoertuig] = useState<any>(null);
   const [voertuigPaginering, setVoertuigPaginering] = useState({ sleutel: '', limiet: 5 });
   const [camperType, setCamperType] = useState<string | null>(profiel.camperType || null);
-  const closeCamperTypeModal = () => setShowCamperTypeModal(false);
   const selectCamperType = (t: string) => {
     setProfiel((p: any) => ({ ...p, camperType: t }));
     setCamperType(t);
-    setShowCamperTypeModal(false);
   };
-  const [showCamperTypeModal, setShowCamperTypeModal] = useState(false);
   const [introVoltooid, setIntroVoltooid] = useState(false);
   const [toasts, setToasts] = useState<Array<{id: number; message: string; type: 'error' | 'info' | 'success'}>>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -1165,7 +1162,7 @@ rexReactie,
     } else if (optie === 'huur_caravan') {
       rexReactie = `Goed gekozen! Een huurcaravan geeft jullie de vrijheid om de auto los te laten op de camping. Ik zoek modellen die geschikt zijn voor jullie groep van ${aantal} personen:`;
     } else if (optie === 'eigen_camper') {
-      rexReactie = `Jullie eigen camper — kies het camper type (buscamper, Alkoof, Half integraal of integraal) zodat ik rekening houd met de grootte bij de route en campings.`;
+      rexReactie = `Jullie eigen camper.`;
     } else if (optie === 'eigen_caravan') {
       rexReactie = `Eigen caravan, dat geeft veel vrijheid! Vul de specificaties in zodat ik rekening houd met de juiste routes en campings:`;
     } else if (optie === 'huur_auto') {
@@ -2313,36 +2310,21 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     {profiel.voertuigType === 'eigen_camper' && (
                       <div className="col-span-full">
-                        <label className="block text-[10px] font-bold text-gray-500 uppercase mb-2">Camper type</label>
-                        {camperType ? (
-                          <p className="text-xs font-bold text-[#0B7A7B]">Gekozen: {camperType}</p>
-                        ) : (
-                          <button
-                            onClick={() => setShowCamperTypeModal(true)}
-                            className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold text-[#0B2735] hover:bg-gray-100 transition"
-                          >
-                            Selecteer camper type
-                          </button>
+                        <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Camper type</label>
+                        <select
+                          value={camperType || ''}
+                          onChange={(e) => selectCamperType(e.target.value)}
+                          className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold text-[#0B2735] outline-none"
+                        >
+                          <option value="">Selecteer camper type</option>
+                          <option value="buscamper">buscamper</option>
+                          <option value="Alkoof">Alkoof</option>
+                          <option value="Half integraal">Half integraal</option>
+                          <option value="integraal">integraal</option>
+                        </select>
+                        {camperType && (
+                          <p className="text-[10px] text-[#0B7A7B] font-bold mt-1">Gekozen: {camperType}</p>
                         )}
-                      </div>
-                    )}
-                    {showCamperTypeModal && (
-                      <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm" onClick={closeCamperTypeModal}>
-                        <div className="bg-white rounded-3xl p-5 max-w-md w-full shadow-2xl" onClick={(e) => e.stopPropagation()}>
-                          <h3 className="font-extrabold text-base text-[#0B2735] mb-3">Kies jouw camper type</h3>
-                          <div className="grid grid-cols-2 gap-2 mb-4">
-                            {['buscamper', 'Alkoof', 'Half integraal', 'integraal'].map((t) => (
-                              <button
-                                key={t}
-                                onClick={() => selectCamperType(t)}
-                                className={`border rounded-xl px-3 py-2.5 text-xs font-bold transition ${camperType === t ? 'bg-[#0B7A7B] text-white border-[#0B7A7B]' : 'bg-[#F4F6F7] text-[#0B2735] border-gray-200 hover:bg-[#0B7A7B]/10'}`}
-                              >
-                                {t}
-                              </button>
-                            ))}
-                          </div>
-                          <button onClick={closeCamperTypeModal} className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-2.5 rounded-xl text-xs">Sluiten</button>
-                        </div>
                       </div>
                     )}
                   </div>
