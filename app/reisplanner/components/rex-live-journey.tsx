@@ -199,6 +199,12 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
     Boolean(budgetLevel),
     Boolean(journey?.trip.vehicleLabel),
   ].filter(Boolean).length;
+  const mustHavesTags = (journey?.trip.mustHaves || []).map((wish: string, index: number) => ({
+    key: `wish-${index}`,
+    label: wish,
+    section: 'preferences' as const,
+    icon: Sparkles,
+  }));
   const voorkeurTags = [
     journey?.trip.vehicleLabel
       ? { key: 'vehicle', label: journey.trip.vehicleLabel, section: 'vehicle' as const, icon: Car }
@@ -214,12 +220,7 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
           icon: Tent,
         }
       : null,
-    ...(journey?.trip.mustHaves.slice(0, 2).map((wish, index) => ({
-      key: `wish-${index}`,
-      label: wish,
-      section: 'preferences' as const,
-      icon: Sparkles,
-    })) || []),
+    ...mustHavesTags,
     journey?.trip.vehiclePreferences
       ? { key: 'vehicle-preferences', label: journey.trip.vehiclePreferences, section: 'vehicle' as const, icon: Car }
       : null,
