@@ -9,7 +9,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import LiveReisOverzicht from './live-reis-overzicht';
 import type { JourneyData, JourneyEditSection, JourneyStop } from './rex-live-journey';
-import { fetchDestinationImage } from './destination-images';
+import { fetchDestinationImage, fallbackImage } from './destination-images';
 
 const ReXLiveJourney = dynamic(() => import('./rex-live-journey'), { ssr: false });
 import {
@@ -1337,7 +1337,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
   const STAP_CONTEXT: Record<string, { label: string; vraag: string }> = {
     gezelschap: { label: 'voertuigcapaciteit, campingtype, etappelengte', vraag: 'Met wie ga je op avontuur?' },
     datums: { label: 'Aantal etappes, haalbaarheid, seizoensadvies', vraag: 'Wanneer wil je vertrekken?' },
-    reisstijl: { label: 'Heenreis, voertuigtype en voertuig-opties', vraag: 'Kies je bestemming' },
+    reisstijl: { label: 'Bestemming en reistype', vraag: 'Kies je bestemming' },
     bestemming_sfeer: { label: 'routes, grensovergangen, regionale highlights', vraag: 'Welke bestemming trekt jullie?' },
     tempo_budget: { label: 'campings, dagafstanden, highlights per sfeer', vraag: 'Wat is jullie reistijl & budget?' },
     voertuig_keuze: { label: 'ReX matcht: campings op afmeting, routes op breedte & hoogte', vraag: 'Met welk voertuig gaan jullie?' },
@@ -1852,11 +1852,11 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                           }`}
                         >
                           <img
-                            src={countryImages[land.code] || IMAGE_MAP[land.code] || 'https://source.unsplash.com/600x400/?world,landscape'}
+                            src={countryImages[land.code] || fallbackImage(land.naam)}
                             alt={land.naam}
                             className="w-full h-44 object-cover"
                             loading="lazy"
-                            onError={(e) => { (e.target as HTMLImageElement).src = 'https://source.unsplash.com/600x400/?world,landscape'; }}
+                            onError={(e) => { (e.target as HTMLImageElement).src = fallbackImage(land.naam); }}
                           />
                           <div className="absolute inset-0 bg-black/45 group-hover:bg-black/35 transition-all duration-200"></div>
                           <div className="absolute bottom-0 left-0 right-0 p-3">
@@ -2383,7 +2383,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   {isPlanningGenereren ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin text-[#0B2735]" />
-                      <span>ReX berekent de complete route en highlights...</span>
+                      <span>ReX berekent je reisroute en verblijven...</span>
                     </>
                   ) : (
                     <span>Genereer complete AI-reisplanning &rarr;</span>
