@@ -1337,7 +1337,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
   const STAP_CONTEXT: Record<string, { label: string; vraag: string }> = {
     gezelschap: { label: 'voertuigcapaciteit, campingtype, etappelengte', vraag: 'Met wie ga je op avontuur?' },
     datums: { label: 'Aantal etappes, haalbaarheid, seizoensadvies', vraag: 'Wanneer wil je vertrekken?' },
-    reisstijl: { label: 'Heenreis, voertuigtype en voertuig-opties', vraag: 'Hoe reizen jullie naar de bestemming?' },
+    reisstijl: { label: 'Heenreis, voertuigtype en voertuig-opties', vraag: 'Kies je bestemming' },
     bestemming_sfeer: { label: 'routes, grensovergangen, regionale highlights', vraag: 'Welke bestemming trekt jullie?' },
     tempo_budget: { label: 'campings, dagafstanden, highlights per sfeer', vraag: 'Wat is jullie reistijl & budget?' },
     voertuig_keuze: { label: 'ReX matcht: campings op afmeting, routes op breedte & hoogte', vraag: 'Met welk voertuig gaan jullie?' },
@@ -1693,14 +1693,6 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                     {reisStijl === 'fly_drive' && <Check className="w-4 h-4 text-[#D6A23A] ml-auto" />}
                   </button>
                 </div>
-
-                <button 
-                  onClick={handleBevestigReisstijl}
-                  disabled={!reisStijl}
-                  className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer"
-                >
-                  Bevestig reisstijl &rarr;
-                </button>
               </div>
             )}
 
