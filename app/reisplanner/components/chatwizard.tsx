@@ -1127,7 +1127,7 @@ setProfiel((prev: any) => {
     reageerLokaal(
       `Heenreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag | Budget: ${budget}${sfeer.length ? ` | ${sfeerSamenvatting}` : ''}`,
 rexReactie,
-      isEigenVoertuig ? 'route_voorstellen' : 'voertuig_details'
+      'genereren_klaar'
     );
   };
 
@@ -1172,9 +1172,9 @@ rexReactie,
     }
     
     if (isFlyDriveHuur) {
-      reageerLokaal(label, rexReactie, 'tempo_budget');
+      reageerLokaal(label, rexReactie, 'voertuig_details');
     } else {
-      reageerLokaal(label, rexReactie, 'tempo_budget');
+      reageerLokaal(label, rexReactie, 'voertuig_details');
     }
   };
 
@@ -1200,7 +1200,7 @@ rexReactie,
     reageerLokaal(
       voertuig ? `${voertuig.title} geselecteerd (${voertuig.matchPct}% match)` : huurTerPlekke ? `Huurtherplekke: ${huurTerPlekke}` : 'Eigen voertuig ingesteld', 
       rexReactie, 
-      'genereren_klaar'
+      'tempo_budget'
     );
   };
 
@@ -1226,7 +1226,7 @@ rexReactie,
     reageerLokaal(
       optieNaam, 
       rexReactie,
-      'genereren_klaar'
+      'tempo_budget'
     );
   };
 
@@ -1282,8 +1282,8 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
     { id: 'reisstijl', nr: 2, label: 'Bestemming' },
     { id: 'datums', nr: 3, label: 'Datums' },
     { id: 'voertuig_keuze', nr: 4, label: 'Voertuigen' },
-    { id: 'tempo_budget', nr: 5, label: 'Sfeer & Tempo' },
-    { id: 'voertuig_details', nr: 6, label: 'AI Match' },
+    { id: 'voertuig_details', nr: 5, label: 'AI Match' },
+    { id: 'tempo_budget', nr: 6, label: 'Sfeer & Tempo' },
     { id: 'genereren_klaar', nr: 7, label: 'Klaar om te starten' },
   ];
 
