@@ -1885,14 +1885,9 @@ rexReactie,
                           />
                           <div className="absolute inset-0 bg-black/45 group-hover:bg-black/35 transition-all duration-200"></div>
                           <div className="absolute bottom-0 left-0 right-0 p-3">
-                            <div className="flex items-center gap-2">
-                              <img
-                                src={`https://flagcdn.com/w40/${land.code.toLowerCase()}.png`}
-                                alt={land.naam}
-                                className="w-5 h-5 object-cover rounded-sm border border-white/30 shrink-0"
-                              />
-                              <span className="text-sm font-bold text-white truncate">{land.naam}</span>
-                            </div>
+<div className="flex items-center gap-2">
+                               <span className="text-sm font-bold text-white truncate">{land.naam}</span>
+                             </div>
                           </div>
                           {isGekozen && (
                             <div className="absolute top-2 right-2 bg-[#10B981]/90 backdrop-blur-sm">
