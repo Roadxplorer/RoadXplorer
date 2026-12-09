@@ -1664,7 +1664,7 @@ rexReactie,
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
                     <MapPin className="w-5 h-5 text-[#0B7A7B]" /> Reisstijl kiezen
                   </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 3 van 9</span>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 2 van 8</span>
                 </div>
 
                 <p className="text-sm text-[#0B2735] leading-relaxed">
@@ -1728,7 +1728,7 @@ rexReactie,
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
                     <Globe className="w-5 h-5 text-[#0B7A7B]" /> Bestemming
                   </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 5 van 9</span>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 2 van 8</span>
                 </div>
 
                 {/* Vertrek vanaf input */}
@@ -1942,7 +1942,7 @@ rexReactie,
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
                     <Gauge className="w-5 h-5 text-[#0B7A7B]" /> 4. Sfeervoorkeur &amp; Reistempo
                   </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 4 van 9</span>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 4 van 8</span>
                 </div>
 
                 {/* Sfeer cards (Natuur vs Steden vs Kust vs Avontuur) */}
@@ -2132,7 +2132,7 @@ rexReactie,
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B7A7B]">
                     <Van className="w-5 h-5 text-[#0B7A7B]" /> 6. Kies jullie vervoermiddel
                   </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 6 van 9</span>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 5 van 8</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2363,7 +2363,7 @@ rexReactie,
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
                     <Route className="w-5 h-5 text-[#0B7A7B]" /> 8. Kies jullie favoriete Route-Stijl
                   </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 8 van 9</span>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 7 van 8</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
