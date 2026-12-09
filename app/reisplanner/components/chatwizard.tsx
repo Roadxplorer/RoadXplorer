@@ -322,7 +322,7 @@ export default function ChatWizard({
   // Populaire landen worden dynamisch bepaald door de meest opgeslagen
   // bestemmingen (fallback: vaste selectie zolang er te weinig data is).
   const [populaireLanden, setPopulaireLanden] = useState<string[]>(POPULAIRE_LANDEN);
-  const [countryImages, setCountryImages] = useState<Record<string, string>>({});
+  const [seizoenAdvies, setSeizoenAdvies] = useState<string | null>(null);
   const [reisverslag, setReisverslag] = useState<string[]>([]);
   const isHuurCamperOfCaravan = profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan';
   const huurVoertuigVoorkeurVeld = isHuurCamperOfCaravan && reisStijl !== 'fly_drive' ? (
@@ -1247,7 +1247,14 @@ rexReactie,
     profiel.hoogteMeter,
     profiel.maxAfstandVerhuurder,
   ]);
-  const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleutel
+  useEffect(() => {
+    if (!profiel.startDatum) { setSeizoenAdvies(null); return; }
+    const bestemming = profiel.bestemming || displayBestemming || 'de bestemming';
+    fetch('/api/seizoen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bestemming, startDatum: profiel.startDatum, eindDatum: profiel.eindDatum }) })
+      .then((r) => r.json())
+      .then((d) => setSeizoenAdvies(d.advice))
+      .catch(() => setSeizoenAdvies(null));
+  }, [profiel.startDatum, profiel.eindDatum, profiel.bestemming, displayBestemming]);
     ? voertuigPaginering.limiet
     : 5;
 
@@ -1637,12 +1644,7 @@ rexReactie,
                     <div>
                       <p className="text-xs font-extrabold text-amber-900">Seizoenswaarschuwing</p>
                       <p className="text-[11px] text-amber-800">
-                        {(() => {
-                          const m = new Date(profiel.startDatum).getMonth() + 1;
-                          if (m === 12 || m <= 2) return 'Winterperiode: reken op kou, kortere dagen en mogelijke sneeuw op de route.';
-                          if (m >= 6 && m <= 8) return 'Hoogseizoen: drukker op campings en hogere prijzen; boek tijdig.';
-                          return 'Overgangsseizoen: wisselvallig weer mogelijk; neem laagjes mee.';
-                        })()}
+                        {seizoenAdvies || 'Seizoensadvies wordt geladen...'}
                       </p>
                     </div>
                   </div>
