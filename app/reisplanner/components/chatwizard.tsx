@@ -888,13 +888,13 @@ export default function ChatWizard({
     const nachten = profiel.totaalNachten || 0;
     let rexReactie = '';
     if (nachten >= 21) {
-      rexReactie = `${nachten} nachten — dat is genoeg voor een lange reis. Kies eerst hoe jullie reizen: zelf rijden of vliegen en ter plaatse reizen.`;
+      rexReactie = `${nachten} nachten — dat is genoeg voor een lange reis. Kies nu jullie reistempo & budget.`;
     } else if (nachten >= 14) {
-      rexReactie = `${nachten} nachten — de perfecte lengte voor een diepgaande reis. Jullie kunnen comfortabel 2-3 regio's ontdekken. Kies eerst hoe jullie reizen: zelf rijden of vliegen en ter plaatse reizen.`;
+      rexReactie = `${nachten} nachten — de perfecte lengte voor een diepgaande reis. Jullie kunnen comfortabel 2-3 regio's ontdekken. Kies nu jullie reistempo & budget.`;
     } else if (nachten >= 7) {
-      rexReactie = `${nachten} nachten — compact maar volwaardig. Ik plan een focusroute met de beste highlights in één regio. Kies eerst hoe jullie reizen: zelf rijden of vliegen en ter plaatse reizen.`;
+      rexReactie = `${nachten} nachten — compact maar volwaardig. Ik plan een focusroute met de beste highlights in één regio. Kies nu jullie reistempo & budget.`;
     } else {
-      rexReactie = `${nachten} nachten — een heerlijk kort uitje! Ik houd de etappes kort en de highlights dichtbij. Kies eerst hoe jullie reizen: zelf rijden of vliegen en ter plaatse reizen.`;
+      rexReactie = `${nachten} nachten — een heerlijk kort uitje! Ik houd de etappes kort en de highlights dichtbij. Kies nu jullie reistempo & budget.`;
     }
     reageerLokaal(
       `Van ${profiel.startDatum} t/m ${profiel.eindDatum} (${nachten} nachten)`, 
@@ -1121,9 +1121,9 @@ setStap('bestemming_sfeer');
     if (interesseSamenvatting) rexReactie += `, met nadruk op ${interesseSamenvatting}`;
     if (profiel.specifiekeWensen?.trim()) rexReactie += `. En ik heb jullie must-sees genoteerd — die komen zeker terug in de planning`;
     if (reisStijl === 'fly_drive') {
-      rexReactie += `. Kies nu je bestemming:`;
+      rexReactie += `. Kies nu jullie voertuig:`;;
     } else {
-      rexReactie += `. Kies nu je bestemming:`;
+      rexReactie += `. Kies nu jullie voertuig:`;;
     }
     
     reageerLokaal(
