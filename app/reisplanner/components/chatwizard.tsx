@@ -918,7 +918,7 @@ export default function ChatWizard({
       ? 'Vliegen & rijden gekozen! Jullie vliegen naar de bestemming en huren daar een voertuig. De rondreis start op locatie.'
       : `Rijvakantie gekozen! Jullie rijden zelf vanaf ${profiel.vertrekLocatie || 'huis'} naar de bestemming met het voertuig.`;
 
-    reageerLokaal(reisStijlLabel, rexReactie, 'bestemming_sfeer');
+setStap('bestemming_sfeer');
   };
 
   const toggleLand = (landNaam: string) => {
