@@ -1194,7 +1194,7 @@ rexReactie,
     } else if (huurTerPlekke) {
       rexReactie = `Goed gekozen${naam}! Jullie huren een ${huurTerPlekke} ter plekke bij ${bestemming}. Ik heb deze informatie opgeslagen en stel nu 4 unieke route-stijlen voor jullie samen. Kies de stijl die het beste bij jullie past:`;
     } else {
-      rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen en houd rekening met het camper type bij de route. Welke route-stijl spreekt jullie aan?`;
+      rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen en houd rekening met het camper type bij de route. Welke reis-stijl spreekt jullie aan?`;
     }
     
     reageerLokaal(
