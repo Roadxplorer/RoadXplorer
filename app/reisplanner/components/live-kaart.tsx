@@ -186,7 +186,7 @@ function MovingCamper({ routeCoords }: { routeCoords: [number, number][] }) {
         const averageLatitude = ((a[0] + b[0]) / 2) * Math.PI / 180;
         const east = (b[1] - a[1]) * Math.cos(averageLatitude);
         const north = -(b[0] - a[0]);
-        camperElement.style.transform = `rotate(${Math.atan2(north, east) * 180 / Math.PI}deg)`;
+        camperElement.style.transform = `rotate(${-Math.atan2(north, east) * 180 / Math.PI}deg)`;
       }
     }, 40);
     return () => {
