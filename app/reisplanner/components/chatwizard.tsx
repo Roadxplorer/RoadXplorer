@@ -1065,10 +1065,10 @@ setProfiel((prev: any) => {
     let rexTekst = '';
     
     if (isMulti) {
-      rexTekst = `Wat een ambitieuze rondreis door ${gekozenBestemming}! Ik stippel een aaneengesloten corridor uit met logische grensovergangen en de mooiste doorgaande routes. Met welk voertuig wil je graag reizen?`;
+      rexTekst = `Wat een ambitieuze rondreis door ${gekozenBestemming}! Ik stippel een aaneengesloten corridor uit met logische grensovergangen en de mooiste doorgaande routes. Kies jullie reisdata of geef aan dat die flexibel zijn.`;
     } else {
       const insight = destinationInsights[gekozenBestemming] || `${gekozenBestemming} staat op mijn lijst als top bestemming. Ik ken er de mooiste routes en verborgen campingplekken.`;
-      rexTekst = `${insight} Met welk voertuig wil je graag reizen?`;
+      rexTekst = `${insight} Kies jullie reisdata of geef aan dat die flexibel zijn.`;
     }
 
     const vertrekLabel = reisStijl === 'fly_drive'
