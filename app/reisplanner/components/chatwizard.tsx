@@ -323,7 +323,6 @@ export default function ChatWizard({
   // bestemmingen (fallback: vaste selectie zolang er te weinig data is).
   const [populaireLanden, setPopulaireLanden] = useState<string[]>(POPULAIRE_LANDEN);
   const [countryImages, setCountryImages] = useState<Record<string, string>>({});
-const [seizoenAdvies, setSeizoenAdvies] = useState<string | null>(null);
   const [reisverslag, setReisverslag] = useState<string[]>([]);
   const isHuurCamperOfCaravan = profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan';
   const huurVoertuigVoorkeurVeld = isHuurCamperOfCaravan && reisStijl !== 'fly_drive' ? (
@@ -1248,14 +1247,7 @@ rexReactie,
     profiel.hoogteMeter,
     profiel.maxAfstandVerhuurder,
   ]);
-  useEffect(() => {
-    if (!profiel.startDatum) { setSeizoenAdvies(null); return; }
-    const bestemming = profiel.bestemming || displayBestemming || 'de bestemming';
-    fetch('/api/seizoen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bestemming, startDatum: profiel.startDatum, eindDatum: profiel.eindDatum }) })
-      .then((r) => r.json())
-      .then((d) => setSeizoenAdvies(d.advice))
-      .catch(() => setSeizoenAdvies(null));
-  }, [profiel.startDatum, profiel.eindDatum, profiel.bestemming, displayBestemming]);
+
 const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleutel
     ? voertuigPaginering.limiet
     : 5;
@@ -1635,19 +1627,6 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                     <div>
                       <p className="text-xs font-extrabold text-[#0B2735]">{profiel.datumsFlexibel ? 'Circa ' : ''}{profiel.totaalNachten} nachten — {profiel.totaalNachten >= 14 ? 'een volwaardige rondreis!' : profiel.totaalNachten >= 7 ? 'een mooie vakantielengte.' : 'compact en krachtig.'}</p>
                       <p className="text-[11px] text-[#0B7A7B] font-medium">ReX plant ca. {Math.max(Math.round(profiel.totaalNachten * 0.75), 3)} etappes voor deze reisduur.</p>
-                    </div>
-                  </div>
-                )}
-
-{/* Seizoenswaarschuwing (live, nog niet bevestigd) */}
-                {profiel.startDatum && (
-                  <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 flex items-start gap-3">
-                    <span className="text-amber-600 text-sm">⚠️</span>
-                    <div>
-                      <p className="text-xs font-extrabold text-amber-900">Seizoenswaarschuwing</p>
-                      <p className="text-[11px] text-amber-800">
-                        {seizoenAdvies || 'Seizoensadvies wordt geladen...'}
-                      </p>
                     </div>
                   </div>
                 )}
