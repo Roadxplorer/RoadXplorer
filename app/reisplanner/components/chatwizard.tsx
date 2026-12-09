@@ -322,7 +322,8 @@ export default function ChatWizard({
   // Populaire landen worden dynamisch bepaald door de meest opgeslagen
   // bestemmingen (fallback: vaste selectie zolang er te weinig data is).
   const [populaireLanden, setPopulaireLanden] = useState<string[]>(POPULAIRE_LANDEN);
-  const [seizoenAdvies, setSeizoenAdvies] = useState<string | null>(null);
+  const [countryImages, setCountryImages] = useState<Record<string, string>>({});
+const [seizoenAdvies, setSeizoenAdvies] = useState<string | null>(null);
   const [reisverslag, setReisverslag] = useState<string[]>([]);
   const isHuurCamperOfCaravan = profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan';
   const huurVoertuigVoorkeurVeld = isHuurCamperOfCaravan && reisStijl !== 'fly_drive' ? (
@@ -1255,6 +1256,7 @@ rexReactie,
       .then((d) => setSeizoenAdvies(d.advice))
       .catch(() => setSeizoenAdvies(null));
   }, [profiel.startDatum, profiel.eindDatum, profiel.bestemming, displayBestemming]);
+const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleutel
     ? voertuigPaginering.limiet
     : 5;
 
