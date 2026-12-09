@@ -856,7 +856,7 @@ const [seizoenAdvies, setSeizoenAdvies] = useState<string | null>(null);
     reageerLokaal(
       `${gezelschap}: ${profiel.aantalPersonen || 2} volw.${profiel.aantalKinderen ? `, ${profiel.aantalKinderen} kind.` : ''}${profiel.huisdierenMee ? ' 🐾' : ''}`,
       rexReactie,
-      'datums'
+      'reisstijl'
     );
   };
 
@@ -870,7 +870,7 @@ const [seizoenAdvies, setSeizoenAdvies] = useState<string | null>(null);
       reageerLokaal(
         `Flexibele data (circa ${nachten} nachten)`,
         `Geen probleem, de exacte data kunnen later. Ik houd voorlopig rekening met ongeveer ${nachten} nachten en plan daarop de route.`,
-        'reisstijl'
+        'voertuig_keuze'
       );
       return;
     }
@@ -899,8 +899,8 @@ const [seizoenAdvies, setSeizoenAdvies] = useState<string | null>(null);
     }
     reageerLokaal(
       `Van ${profiel.startDatum} t/m ${profiel.eindDatum} (${nachten} nachten)`, 
-      rexReactie,
-      'reisstijl'
+rexReactie,
+      'route_voorstellen'
     );
   };
 
@@ -1082,7 +1082,7 @@ setProfiel((prev: any) => {
     reageerLokaal(
       gesprekstitel,
       rexTekst, 
-      'tempo_budget'
+      'datums'
     );
   };
 
@@ -1278,10 +1278,10 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
   // Stepper stappen indicator
   const STAPPEN_LIJST = [
     { id: 'gezelschap', nr: 1, label: 'Gezelschap' },
-    { id: 'datums', nr: 2, label: 'Datums' },
-    { id: 'reisstijl', nr: 3, label: 'Reisstijl & Bestemming' },
-    { id: 'tempo_budget', nr: 4, label: 'Stijl & Budget' },
-    { id: 'voertuig_keuze', nr: 5, label: 'Vervoer' },
+    { id: 'reisstijl', nr: 2, label: 'Bestemming' },
+    { id: 'datums', nr: 3, label: 'Datums' },
+    { id: 'voertuig_keuze', nr: 4, label: 'Voertuigen' },
+    { id: 'tempo_budget', nr: 5, label: 'Sfeer & Tempo' },
     { id: 'voertuig_details', nr: 6, label: 'AI Match' },
     { id: 'route_voorstellen', nr: 7, label: 'Route-stijl' },
     { id: 'genereren_klaar', nr: 8, label: 'Klaar om te starten' },
