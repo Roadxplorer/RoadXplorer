@@ -1639,6 +1639,24 @@ rexReactie,
                   </div>
                 )}
 
+{/* Seizoenswaarschuwing (live, nog niet bevestigd) */}
+                {profiel.startDatum && (
+                  <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 flex items-start gap-3">
+                    <span className="text-amber-600 text-sm">⚠️</span>
+                    <div>
+                      <p className="text-xs font-extrabold text-amber-900">Seizoenswaarschuwing</p>
+                      <p className="text-[11px] text-amber-800">
+                        {(() => {
+                          const m = new Date(profiel.startDatum).getMonth() + 1;
+                          if (m === 12 || m <= 2) return 'Winterperiode: reken op kou, kortere dagen en mogelijke sneeuw op de route.';
+                          if (m >= 6 && m <= 8) return 'Hoogseizoen: drukker op campings en hogere prijzen; boek tijdig.';
+                          return 'Overgangsseizoen: wisselvallig weer mogelijk; neem laagjes mee.';
+                        })()}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
                 <button 
                   onClick={handleBevestigDatums} 
                   className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer"
@@ -2273,26 +2291,8 @@ rexReactie,
                                 </div>
                               </Link>
 
-                              <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
-{/* Seizoenswaarschuwing (live, nog niet bevestigd) */}
-                {profiel.startDatum && (
-                  <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 flex items-start gap-3">
-                    <span className="text-amber-600 text-sm">⚠️</span>
-                    <div>
-                      <p className="text-xs font-extrabold text-amber-900">Seizoenswaarschuwing</p>
-                      <p className="text-[11px] text-amber-800">
-                        {(() => {
-                          const m = new Date(profiel.startDatum).getMonth() + 1;
-                          if (m === 12 || m <= 2) return 'Winterperiode: reken op kou, kortere dagen en mogelijke sneeuw op de route.';
-                          if (m >= 6 && m <= 8) return 'Hoogseizoen: drukker op campings en hogere prijzen; boek tijdig.';
-                          return 'Overgangsseizoen: wisselvallig weer mogelijk; neem laagjes mee.';
-                        })()}
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                <button
+                               <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
+                                 <button
                                   type="button"
                                   onClick={() => setMatchDetailVoertuig(v)}
                                   className="flex-1 sm:flex-none justify-center px-2 sm:px-3 py-2.5 rounded-xl text-[9px] sm:text-[10px] font-bold text-[#0B7A7B] border border-[#0B7A7B]/40 hover:bg-[#0B7A7B]/10 transition cursor-pointer flex items-center gap-1 whitespace-nowrap"
