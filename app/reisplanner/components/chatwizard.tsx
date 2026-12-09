@@ -1068,7 +1068,7 @@ setProfiel((prev: any) => {
       rexTekst = `Wat een ambitieuze rondreis door ${gekozenBestemming}! Ik stippel een aaneengesloten corridor uit met logische grensovergangen en de mooiste doorgaande routes. Kies jullie reisdata of geef aan dat die flexibel zijn.`;
     } else {
       const insight = destinationInsights[gekozenBestemming] || `${gekozenBestemming} staat op mijn lijst als top bestemming. Ik ken er de mooiste routes en verborgen campingplekken.`;
-      rexTekst = `${insight} Kies nu jullie reistempo & budget.`;
+      rexTekst = `${insight} Kies jullie reisdata of geef aan dat die flexibel zijn.`;
     }
 
     const vertrekLabel = reisStijl === 'fly_drive'
