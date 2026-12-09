@@ -856,7 +856,7 @@ const [seizoenAdvies, setSeizoenAdvies] = useState<string | null>(null);
     reageerLokaal(
       `${gezelschap}: ${profiel.aantalPersonen || 2} volw.${profiel.aantalKinderen ? `, ${profiel.aantalKinderen} kind.` : ''}${profiel.huisdierenMee ? ' 🐾' : ''}`,
       rexReactie,
-      'reisstijl'
+      'datums'
     );
   };
 
@@ -870,7 +870,7 @@ const [seizoenAdvies, setSeizoenAdvies] = useState<string | null>(null);
       reageerLokaal(
         `Flexibele data (circa ${nachten} nachten)`,
         `Geen probleem, de exacte data kunnen later. Ik houd voorlopig rekening met ongeveer ${nachten} nachten en plan daarop de route.`,
-        'tempo_budget'
+        'reisstijl'
       );
       return;
     }
@@ -900,7 +900,7 @@ const [seizoenAdvies, setSeizoenAdvies] = useState<string | null>(null);
     reageerLokaal(
       `Van ${profiel.startDatum} t/m ${profiel.eindDatum} (${nachten} nachten)`, 
       rexReactie,
-      'tempo_budget'
+      'reisstijl'
     );
   };
 
@@ -1066,10 +1066,10 @@ setProfiel((prev: any) => {
     let rexTekst = '';
     
     if (isMulti) {
-      rexTekst = `Wat een ambitieuze rondreis door ${gekozenBestemming}! Ik stippel een aaneengesloten corridor uit met logische grensovergangen en de mooiste doorgaande routes. Kies jullie reisdata of geef aan dat die flexibel zijn.`;
+      rexTekst = `Wat een ambitieuze rondreis door ${gekozenBestemming}! Ik stippel een aaneengesloten corridor uit met logische grensovergangen en de mooiste doorgaande routes. Kies nu jullie reistempo & budget.`;
     } else {
       const insight = destinationInsights[gekozenBestemming] || `${gekozenBestemming} staat op mijn lijst als top bestemming. Ik ken er de mooiste routes en verborgen campingplekken.`;
-      rexTekst = `${insight} Kies jullie reisdata of geef aan dat die flexibel zijn.`;
+      rexTekst = `${insight} Kies nu jullie reistempo & budget.`;
     }
 
     const vertrekLabel = reisStijl === 'fly_drive'
@@ -1082,7 +1082,7 @@ setProfiel((prev: any) => {
     reageerLokaal(
       gesprekstitel,
       rexTekst, 
-      'datums'
+      'tempo_budget'
     );
   };
 
@@ -1278,8 +1278,8 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
   // Stepper stappen indicator
   const STAPPEN_LIJST = [
     { id: 'gezelschap', nr: 1, label: 'Gezelschap' },
-    { id: 'reisstijl', nr: 2, label: 'Reisstijl & Bestemming' },
-    { id: 'datums', nr: 3, label: 'Datums' },
+    { id: 'datums', nr: 2, label: 'Datums' },
+    { id: 'reisstijl', nr: 3, label: 'Reisstijl & Bestemming' },
     { id: 'tempo_budget', nr: 4, label: 'Stijl & Budget' },
     { id: 'voertuig_keuze', nr: 5, label: 'Vervoer' },
     { id: 'voertuig_details', nr: 6, label: 'AI Match' },
@@ -1639,6 +1639,19 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   </div>
                 )}
 
+{/* Seizoenswaarschuwing (live, nog niet bevestigd) */}
+                {profiel.startDatum && (
+                  <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 flex items-start gap-3">
+                    <span className="text-amber-600 text-sm">⚠️</span>
+                    <div>
+                      <p className="text-xs font-extrabold text-amber-900">Seizoenswaarschuwing</p>
+                      <p className="text-[11px] text-amber-800">
+                        {seizoenAdvies || 'Seizoensadvies wordt geladen...'}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
                 <button 
                   onClick={handleBevestigDatums} 
                   className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer"
@@ -1655,7 +1668,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
                     <MapPin className="w-5 h-5 text-[#0B7A7B]" /> Reisstijl kiezen
                   </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 2 van 8</span>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 3 van 8</span>
                 </div>
 
                 <p className="text-sm text-[#0B2735] leading-relaxed">
@@ -1719,7 +1732,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
                     <Globe className="w-5 h-5 text-[#0B7A7B]" /> Bestemming
                   </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 2 van 8</span>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 3 van 8</span>
                 </div>
 
                 {/* Vertrek vanaf input */}
@@ -2639,7 +2652,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   </span>
                 </div>
               </div>
-              <button onClick={() => { setReturnToStap('overzicht_afronding'); setStap('bestemming_sfeer'); }} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0 group-hover:text-[#0B4455] transition">Wijzig</button>
+              <button onClick={() => { setReturnToStap('overzicht_afronding'); setStap('reisstijl'); }} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0 group-hover:text-[#0B4455] transition">Wijzig</button>
             </div>
 
             {/* 4. Vervoermiddel */}
