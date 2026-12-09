@@ -1647,7 +1647,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
                     <MapPin className="w-5 h-5 text-[#0B7A7B]" /> Reisstijl kiezen
                   </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 3 van 8</span>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 2 van 8</span>
                 </div>
 
                 <p className="text-sm text-[#0B2735] leading-relaxed">
@@ -1711,7 +1711,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
                     <Globe className="w-5 h-5 text-[#0B7A7B]" /> Bestemming
                   </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 3 van 8</span>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 2 van 8</span>
                 </div>
 
                 {/* Vertrek vanaf input */}
@@ -1925,7 +1925,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
                     <Gauge className="w-5 h-5 text-[#0B7A7B]" /> 4. Sfeervoorkeur &amp; Reistempo
                   </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 4 van 8</span>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 5 van 8</span>
                 </div>
 
                 {/* Sfeer cards (Natuur vs Steden vs Kust vs Avontuur) */}
@@ -2113,9 +2113,9 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B7A7B]">
-                    <Van className="w-5 h-5 text-[#0B7A7B]" /> 6. Kies jullie vervoermiddel
+                    <Van className="w-5 h-5 text-[#0B7A7B]" /> Kies jullie vervoermiddel
                   </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 5 van 8</span>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 4 van 8</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
