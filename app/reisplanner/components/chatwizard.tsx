@@ -843,7 +843,7 @@ export default function ChatWizard({
     // Contextual ReX response based on group type
     let rexReactie = '';
     if (gezelschap === 'Gezin' && profiel.aantalKinderen > 0) {
-      rexReactie = `Perfect! Een gezin met ${profiel.aantalKinderen} kind${profiel.aantalKinderen > 1 ? 'eren' : ''} — ik selecteer (bij voorkeur) kindvriendelijke campings met zwemplassen, korte etappes en genoeg avontuur voor iedereen. Kies jullie reisdata of geef aan dat die flexibel zijn.`;
+      rexReactie = `Perfect! Een gezin met ${profiel.aantalKinderen} kind${profiel.aantalKinderen > 1 ? 'eren' : ''} — ik selecteer (bij voorkeur) kindvriendelijke campings met zwemplassen, korte etappes en genoeg avontuur voor iedereen. Kies eerst hoe jullie reizen: zelf rijden of vliegen en ter plaatse reizen.`;
     } else if (gezelschap === 'Solo') {
       rexReactie = `Lekker! Solo op pad — dan heb je alle vrijheid. Ik zoek de meest avontuurlijke routes en solo-vriendelijke campings voor je uit. Kies je reisdata of geef aan dat die flexibel zijn.`;
     } else if (gezelschap === 'Persoonlijk' && profiel.voorWie) {
