@@ -904,21 +904,13 @@ export default function ChatWizard({
   };
 
   const handleBevestigReisstijl = () => {
-    setProfiel((prev: any) => {
+setProfiel((prev: any) => {
       const updates: any = { ...prev, reisStijl };
       if (reisStijl === 'fly_drive') {
         updates.vertrekLocatie = '';
       }
       return updates;
     });
-
-    const isFly = reisStijl === 'fly_drive';
-    const reisStijlLabel = isFly ? '✈️ Fly & Drive — vliegen en huur ter plekke' : '🚐 Rijvakantie — zelf rijden vanaf huis';
-    const rexReactie = isFly
-      ? 'Vliegen & rijden gekozen! Jullie vliegen naar de bestemming en huren daar een voertuig. De rondreis start op locatie.'
-      : `Rijvakantie gekozen! Jullie rijden zelf vanaf ${profiel.vertrekLocatie || 'huis'} naar de bestemming met het voertuig.`;
-
-setStap('bestemming_sfeer');
   };
 
   const toggleLand = (landNaam: string) => {
@@ -1277,14 +1269,13 @@ rexReactie,
   // Stepper stappen indicator
   const STAPPEN_LIJST = [
     { id: 'gezelschap', nr: 1, label: 'Gezelschap' },
-    { id: 'reisstijl', nr: 2, label: 'Reisstijl' },
-    { id: 'bestemming_sfeer', nr: 3, label: 'Bestemming' },
-    { id: 'datums', nr: 4, label: 'Datums' },
-    { id: 'tempo_budget', nr: 5, label: 'Stijl & Budget' },
-    { id: 'voertuig_keuze', nr: 6, label: 'Vervoer' },
-    { id: 'voertuig_details', nr: 7, label: 'AI Match' },
-    { id: 'route_voorstellen', nr: 8, label: 'Route-stijl' },
-    { id: 'genereren_klaar', nr: 9, label: 'Klaar om te starten' },
+    { id: 'reisstijl', nr: 2, label: 'Reisstijl & Bestemming' },
+    { id: 'datums', nr: 3, label: 'Datums' },
+    { id: 'tempo_budget', nr: 4, label: 'Stijl & Budget' },
+    { id: 'voertuig_keuze', nr: 5, label: 'Vervoer' },
+    { id: 'voertuig_details', nr: 6, label: 'AI Match' },
+    { id: 'route_voorstellen', nr: 7, label: 'Route-stijl' },
+    { id: 'genereren_klaar', nr: 8, label: 'Klaar om te starten' },
   ];
 
   // AI insight that updates live as selections change
@@ -1731,7 +1722,7 @@ rexReactie,
             )}
 
             {/* 5. BESTEMMING & MEERDERE LANDEN (MULTI-COUNTRY) */}
-            {stap === 'bestemming_sfeer' && (
+            {stap === 'reisstijl' && (
               <div className="space-y-6">
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
