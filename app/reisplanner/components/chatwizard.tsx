@@ -900,7 +900,7 @@ const [seizoenAdvies, setSeizoenAdvies] = useState<string | null>(null);
     reageerLokaal(
       `Van ${profiel.startDatum} t/m ${profiel.eindDatum} (${nachten} nachten)`, 
       rexReactie,
-      'reisstijl'
+      'tempo_budget'
     );
   };
 
