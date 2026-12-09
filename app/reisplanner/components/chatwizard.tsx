@@ -1024,7 +1024,7 @@ setProfiel((prev: any) => {
       'Noorwegen': 'Noorwegen is een reisparadijs — fjorden, watervallen en de middernachtzon. Ik ken honderden off-the-beaten-path campings langs de fjorden.',
       'Italië': 'Italië heeft alles: dolce vita, Dolomieten, kust én cultuur. Ik plan slimme routes die de touristentrap omzeilen.',
       'Frankrijk': 'Frankrijk is zo groot en divers — ik focus op de regio die het best bij jullie sfeer past.',
-      'Spanje': 'Spanje heeft de langste reis-seizoen van Europa. Ik zoek de rustiger plekken buiten de massamassa.',
+      'Spanje': 'Spanje heeft het langste reisseizoen van Europa. Ik zoek de rustigere plekken buiten de massa.',
       'Kroatië': 'Kroatië heeft de mooiste kustlijn van de Adriatische Zee. Ik plan de route langs de beste baaitjes en eilanden.',
       'Zwitserland': 'Zwitserland is spectaculair maar vereist planning — hoogtebeperkingen, smalle pasroutes. Ik hou dit voor jou bij.',
       'Canada': 'Canada is het ultieme Fly & Drive land — eindeloze bossen, meren en de Rockies. Je vliegt naar de bestemming en huurt ter plekke een voertuig.',
