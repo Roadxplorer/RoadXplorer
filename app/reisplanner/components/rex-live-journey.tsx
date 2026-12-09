@@ -230,8 +230,8 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
       ? { key: 'route-style', label: journey.trip.routeStyle, section: 'routeStyle' as const, icon: Route }
       : null,
   ].filter((tag): tag is NonNullable<typeof tag> => tag !== null);
-  const zichtbareVoorkeurTags = voorkeurTags.slice(0, 4);
-  const verborgenVoorkeuren = voorkeurTags.length - zichtbareVoorkeurTags.length;
+  const zichtbareVoorkeurTags = voorkeurTags;
+  const verborgenVoorkeuren = 0;
   const stats = [
     {
       id: 'nights',

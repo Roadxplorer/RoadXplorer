@@ -1126,10 +1126,11 @@ setProfiel((prev: any) => {
       rexReactie += `. Kies nu jullie voertuig:`;
     }
     
+    const isEigenVoertuig = profiel.voertuigType === 'eigen_camper' || profiel.voertuigType === 'eigen_caravan';
     reageerLokaal(
       `Heenreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag | Budget: ${budget}${sfeer.length ? ` | ${sfeerSamenvatting}` : ''}`,
 rexReactie,
-      'voertuig_details'
+      isEigenVoertuig ? 'route_voorstellen' : 'voertuig_details'
     );
   };
 
@@ -1181,6 +1182,10 @@ rexReactie,
   };
 
   const handleBevestigVoertuigDetails = () => {
+    if (profiel.voertuigType === 'eigen_camper' && !profiel.camperType) {
+      showToast('Selecteer eerst je camper type (buscamper, Alkoof, Half integraal of integraal).');
+      return;
+    }
     const naam = gebruikersNaam ? ` ${gebruikersNaam}` : '';
     const voertuig = profiel.gekozenHuurVoertuig;
     const huurTerPlekke = profiel.huurVoertuigTerPlekke;
