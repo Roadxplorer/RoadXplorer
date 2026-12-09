@@ -868,7 +868,7 @@ export default function ChatWizard({
       }
       reageerLokaal(
         `Flexibele data (circa ${nachten} nachten)`,
-        `Geen probleem, de exacte data kunnen later. Ik houd voorlopig rekening met ongeveer ${nachten} nachten en plan daarop de route.`,
+        `Geen probleem, de exacte data kunnen later. Ik houd voorlopig rekening met ongeveer ${nachten} nachten en plan daarop de route. Kies jullie voertuig.`,
         'voertuig_keuze'
       );
       return;
@@ -888,18 +888,18 @@ export default function ChatWizard({
     const nachten = profiel.totaalNachten || 0;
     let rexReactie = '';
     if (nachten >= 21) {
-      rexReactie = `${nachten} nachten — dat is genoeg voor een lange reis. Kies nu jullie reistempo & budget.`;
+      rexReactie = `${nachten} nachten — dat is genoeg voor een lange reis. Kies jullie voertuig:`;
     } else if (nachten >= 14) {
-      rexReactie = `${nachten} nachten — de perfecte lengte voor een diepgaande reis. Jullie kunnen comfortabel 2-3 regio's ontdekken. Kies nu jullie reistempo & budget.`;
+      rexReactie = `${nachten} nachten — de perfecte lengte voor een diepgaande reis. Jullie kunnen comfortabel 2-3 regio's ontdekken. Kies jullie voertuig:`;
     } else if (nachten >= 7) {
-      rexReactie = `${nachten} nachten — compact maar volwaardig. Ik plan een focusroute met de beste highlights in één regio. Kies nu jullie reistempo & budget.`;
+      rexReactie = `${nachten} nachten — compact maar volwaardig. Ik plan een focusroute met de beste highlights in één regio. Kies jullie voertuig:`;
     } else {
-      rexReactie = `${nachten} nachten — een heerlijk kort uitje! Ik houd de etappes kort en de highlights dichtbij. Kies nu jullie reistempo & budget.`;
+      rexReactie = `${nachten} nachten — een heerlijk kort uitje! Ik houd de etappes kort en de highlights dichtbij. Kies jullie voertuig:`;
     }
     reageerLokaal(
-      `Van ${profiel.startDatum} t/m ${profiel.eindDatum} (${nachten} nachten)`, 
-rexReactie,
-      'route_voorstellen'
+`Van ${profiel.startDatum} t/m ${profiel.eindDatum} (${nachten} nachten)`, 
+      rexReactie,
+      'voertuig_keuze'
     );
   };
 
@@ -1065,7 +1065,7 @@ setProfiel((prev: any) => {
     let rexTekst = '';
     
     if (isMulti) {
-      rexTekst = `Wat een ambitieuze rondreis door ${gekozenBestemming}! Ik stippel een aaneengesloten corridor uit met logische grensovergangen en de mooiste doorgaande routes. Kies nu jullie reistempo & budget.`;
+      rexTekst = `Wat een ambitieuze rondreis door ${gekozenBestemming}! Ik stippel een aaneengesloten corridor uit met logische grensovergangen en de mooiste doorgaande routes. Kies jullie reisdata of geef aan dat die flexibel zijn.`;
     } else {
       const insight = destinationInsights[gekozenBestemming] || `${gekozenBestemming} staat op mijn lijst als top bestemming. Ik ken er de mooiste routes en verborgen campingplekken.`;
       rexTekst = `${insight} Kies nu jullie reistempo & budget.`;
@@ -1113,15 +1113,15 @@ setProfiel((prev: any) => {
     if (interesseSamenvatting) rexReactie += `, met nadruk op ${interesseSamenvatting}`;
     if (profiel.specifiekeWensen?.trim()) rexReactie += `. En ik heb jullie must-sees genoteerd — die komen zeker terug in de planning`;
     if (reisStijl === 'fly_drive') {
-      rexReactie += `. Kies nu jullie voertuig:`;;
+      rexReactie += `. Kies nu jullie voertuig:`;
     } else {
-      rexReactie += `. Kies nu jullie voertuig:`;;
+      rexReactie += `. Kies nu jullie voertuig:`;
     }
     
     reageerLokaal(
       `Heenreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag | Budget: ${budget}${sfeer.length ? ` | ${sfeerSamenvatting}` : ''}`,
 rexReactie,
-      'voertuig_keuze'
+      'voertuig_details'
     );
   };
 
@@ -1166,9 +1166,9 @@ rexReactie,
     }
     
     if (isFlyDriveHuur) {
-      reageerLokaal(label, rexReactie, 'route_voorstellen');
+      reageerLokaal(label, rexReactie, 'tempo_budget');
     } else {
-      reageerLokaal(label, rexReactie, 'voertuig_details');
+      reageerLokaal(label, rexReactie, 'tempo_budget');
     }
   };
 
