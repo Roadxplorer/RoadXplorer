@@ -212,52 +212,52 @@ const REGIO_LABELS: Record<string, string> = {
 const POPULAIRE_LANDEN = ['Noorwegen', 'Frankrijk', 'Italië', 'Spanje', 'Oostenrijk', 'Duitsland', 'Zwitserland', 'Kroatië', 'Zweden', 'Denemarken', 'Portugal', 'Canada', 'Verenigde Staten', 'Australië', 'Nieuw-Zeeland', 'Zuid-Afrika', 'Thailand', 'Japan', 'IJsland', 'Ierland'];
 
 const IMAGE_MAP: Record<string, string> = {
-  NO: 'https://source.unsplash.com/600x400/?,landscape',
-  FR: 'https://source.unsplash.com/600x400/?,landscape',
-  IT: 'https://source.unsplash.com/600x400/?,landscape',
-  ES: 'https://source.unsplash.com/600x400/?,landscape',
-  AT: 'https://source.unsplash.com/600x400/?,landscape',
-  DE: 'https://source.unsplash.com/600x400/?,landscape',
-  CH: 'https://source.unsplash.com/600x400/?,landscape',
-  HR: 'https://source.unsplash.com/600x400/?,landscape',
-  SE: 'https://source.unsplash.com/600x400/?,landscape',
-  DK: 'https://source.unsplash.com/600x400/?,landscape',
-  PT: 'https://source.unsplash.com/600x400/?,landscape',
-  BE: 'https://source.unsplash.com/600x400/?,landscape',
-  FI: 'https://source.unsplash.com/600x400/?,landscape',
-  IS: 'https://source.unsplash.com/600x400/?,landscape',
-  IE: 'https://source.unsplash.com/600x400/?,landscape',
-  PL: 'https://source.unsplash.com/600x400/?,landscape',
-  CZ: 'https://source.unsplash.com/600x400/?,landscape',
-  HU: 'https://source.unsplash.com/600x400/?,landscape',
-  GR: 'https://source.unsplash.com/600x400/?,landscape',
-  TR: 'https://source.unsplash.com/600x400/?,landscape',
-  CA: 'https://source.unsplash.com/600x400/?,landscape',
-  US: 'https://source.unsplash.com/600x400/?,landscape',
-  BR: 'https://source.unsplash.com/600x400/?,landscape',
-  AR: 'https://source.unsplash.com/600x400/?,landscape',
-  CL: 'https://source.unsplash.com/600x400/?,landscape',
-  PE: 'https://source.unsplash.com/600x400/?,landscape',
-  CO: 'https://source.unsplash.com/600x400/?,landscape',
-  EC: 'https://source.unsplash.com/600x400/?,landscape',
-  AU: 'https://source.unsplash.com/600x400/?,landscape',
-  NZ: 'https://source.unsplash.com/600x400/?,landscape',
-  ZA: 'https://source.unsplash.com/600x400/?,landscape',
-  NA: 'https://source.unsplash.com/600x400/?,landscape',
-  MA: 'https://source.unsplash.com/600x400/?,landscape',
-  EG: 'https://source.unsplash.com/600x400/?,landscape',
-  KE: 'https://source.unsplash.com/600x400/?,landscape',
-  TZ: 'https://source.unsplash.com/600x400/?,landscape',
-  BW: 'https://source.unsplash.com/600x400/?,landscape',
-  MW: 'https://source.unsplash.com/600x400/?,landscape',
-  TH: 'https://source.unsplash.com/600x400/?,landscape',
-  JP: 'https://source.unsplash.com/600x400/?,landscape',
-  IN: 'https://source.unsplash.com/600x400/?,landscape',
-  VN: 'https://source.unsplash.com/600x400/?,landscape',
-  ID: 'https://source.unsplash.com/600x400/?,landscape',
-  MY: 'https://source.unsplash.com/600x400/?,landscape',
-  LK: 'https://source.unsplash.com/600x400/?,landscape',
-  NP: 'https://source.unsplash.com/600x400/?,landscape',
+  NO: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  FR: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=600&q=85',
+  IT: 'https://images.unsplash.com/photo-1515542622106-78bda8ba045b?auto=format&fit=crop&w=600&q=85',
+  ES: 'https://images.unsplash.com/photo-1529967922718-a19c7b7a162b?auto=format&fit=crop&w=600&q=85',
+  AT: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  DE: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=600&q=85',
+  CH: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  HR: 'https://images.unsplash.com/photo-1516483638261-f4dbaf036963?auto=format&fit=crop&w=600&q=85',
+  SE: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  DK: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  PT: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=600&q=85',
+  BE: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=600&q=85',
+  FI: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  IS: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  IE: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=600&q=85',
+  PL: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  CZ: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  HU: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  GR: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  TR: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  CA: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  US: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=600&q=85',
+  BR: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  AR: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  CL: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  PE: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  CO: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  EC: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  AU: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  NZ: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  ZA: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  NA: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  MA: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  EG: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  KE: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  TZ: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  BW: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  MW: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  TH: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  JP: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  IN: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  VN: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  ID: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  MY: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  LK: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  NP: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
 };
 
 const SFEER_OPTIES = [
@@ -1200,7 +1200,7 @@ rexReactie,
     reageerLokaal(
       voertuig ? `${voertuig.title} geselecteerd (${voertuig.matchPct}% match)` : huurTerPlekke ? `Huurtherplekke: ${huurTerPlekke}` : 'Eigen voertuig ingesteld', 
       rexReactie, 
-      'route_voorstellen'
+      'genereren_klaar'
     );
   };
 
@@ -1273,7 +1273,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
         profiel.maxRijUrenHeenreis && profiel.budgetNiveau ? 1 : 0,
         profiel.gekozenRouteOptie ? 1 : 0,
         profiel.specifiekeWensen?.trim() ? 1 : 0,
-      ].reduce((a, b) => a + b, 0) / 7 * 100
+      ].reduce((a, b) => a + b, 0) / 6 * 100
     );
 
   // Stepper stappen indicator
@@ -1284,8 +1284,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
     { id: 'voertuig_keuze', nr: 4, label: 'Voertuigen' },
     { id: 'tempo_budget', nr: 5, label: 'Sfeer & Tempo' },
     { id: 'voertuig_details', nr: 6, label: 'AI Match' },
-    { id: 'route_voorstellen', nr: 7, label: 'Route-stijl' },
-    { id: 'genereren_klaar', nr: 8, label: 'Klaar om te starten' },
+    { id: 'genereren_klaar', nr: 7, label: 'Klaar om te starten' },
   ];
 
   // AI insight that updates live as selections change
@@ -1656,7 +1655,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
                     <MapPin className="w-5 h-5 text-[#0B7A7B]" /> Reisstijl kiezen
                   </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 2 van 8</span>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 2 van 7</span>
                 </div>
 
                 <p className="text-sm text-[#0B2735] leading-relaxed">
@@ -1712,7 +1711,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
                     <Globe className="w-5 h-5 text-[#0B7A7B]" /> Bestemming
                   </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 2 van 8</span>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 2 van 7</span>
                 </div>
 
                 {/* Vertrek vanaf input */}
@@ -1924,9 +1923,9 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
-                    <Gauge className="w-5 h-5 text-[#0B7A7B]" /> 4. Sfeervoorkeur &amp; Reistempo
+                    <Gauge className="w-5 h-5 text-[#0B7A7B]" /> 5. Sfeervoorkeur &amp; Reistempo
                   </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 5 van 8</span>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 5 van 7</span>
                 </div>
 
                 {/* Sfeer cards (Natuur vs Steden vs Kust vs Avontuur) */}
@@ -2116,7 +2115,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B7A7B]">
                     <Van className="w-5 h-5 text-[#0B7A7B]" /> Kies jullie vervoermiddel
                   </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 4 van 8</span>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 4 van 7</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2339,42 +2338,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
               </div>
             )}
 
-            {/* 7. ROUTE VOORSTELLEN */}
-            {stap === 'route_voorstellen' && (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
-                    <Route className="w-5 h-5 text-[#0B7A7B]" /> 8. Kies jullie favoriete Route-Stijl
-                  </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 7 van 8</span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {[
-                    { naam: 'De Comfortabele / Directe Route', desc: 'Minimale stijgingen, brede hoofdwegen, ontspannen rijden met caravan of grote camper.' },
-                    { naam: 'De Natuur & Scenic Route', desc: 'Binnendoorroutes langs adembenemende landschappen, fjorden, meren en natuurparken.' },
-                    { naam: 'De Kindvriendelijke / Thematische Route', desc: 'Korte rijafstanden, veel afwisseling, zwemmeertjes en kindvriendelijke stopovers.' },
-                    { naam: 'De Ontdekkers-Route', desc: 'Alternatieve routes langs minder bekende pareltjes, authentieke dorpen en lokale bezienswaardigheden.' }
-                  ].map((opt) => (
-                    <button 
-                      key={opt.naam} 
-                      type="button" 
-                      onClick={() => handleKiesRouteOptie(opt.naam)}
-                      className={`p-4 rounded-2xl border text-left transition cursor-pointer ${
-                        profiel.gekozenRouteOptie === opt.naam 
-                          ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-md' 
-                          : 'bg-[#F4F6F7] text-[#0B2735] hover:border-[#0B7A7B]'
-                      }`}
-                    >
-                      <p className="font-extrabold text-xs">{opt.naam}</p>
-                      <p className={`text-[11px] mt-1 ${profiel.gekozenRouteOptie === opt.naam ? 'text-gray-300' : 'text-gray-500'}`}>{opt.desc}</p>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* 8. KLAAR VOOR REALTIME GENERATIE */}
+            {/* 7. KLAAR VOOR REALTIME GENERATIE */}
             {stap === 'genereren_klaar' && (
               <div className="space-y-4">
                 <h3 className="font-extrabold text-base text-[#0B2735] flex items-center gap-2">
@@ -2598,7 +2562,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
               <button onClick={() => { setReturnToStap('overzicht_afronding'); setStap('gezelschap'); }} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0 group-hover:text-[#0B4455] transition">Wijzig</button>
             </div>
 
-            {/* 2. Reisperiode */}
+            {/* 3. Datums */}
             <div className="bg-[#F8FAFB] p-3.5 rounded-2xl flex items-center justify-between border border-gray-200/60 group">
               <div className="flex items-center gap-3">
                 <div className="w-7 h-7 rounded-xl bg-[#0B7A7B]/10 flex items-center justify-center">
@@ -2618,7 +2582,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
               <button onClick={() => { setReturnToStap('overzicht_afronding'); setStap('datums'); }} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0 group-hover:text-[#0B4455] transition">Wijzig</button>
             </div>
 
-            {/* 3. Bestemming & Landen */}
+            {/* 2. Bestemming & Landen */}
             <div className="bg-[#F8FAFB] p-3.5 rounded-2xl flex items-center justify-between border border-gray-200/60 group">
               <div className="flex items-center gap-3">
                 <div className="w-7 h-7 rounded-xl bg-[#0B7A7B]/10 flex items-center justify-center">
