@@ -1639,19 +1639,6 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   </div>
                 )}
 
-{/* Seizoenswaarschuwing (live, nog niet bevestigd) */}
-                {profiel.startDatum && (
-                  <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 flex items-start gap-3">
-                    <span className="text-amber-600 text-sm">⚠️</span>
-                    <div>
-                      <p className="text-xs font-extrabold text-amber-900">Seizoenswaarschuwing</p>
-                      <p className="text-[11px] text-amber-800">
-                        {seizoenAdvies || 'Seizoensadvies wordt geladen...'}
-                      </p>
-                    </div>
-                  </div>
-                )}
-
                 <button 
                   onClick={handleBevestigDatums} 
                   className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer"
