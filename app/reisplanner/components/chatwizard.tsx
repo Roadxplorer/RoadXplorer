@@ -855,7 +855,7 @@ export default function ChatWizard({
     reageerLokaal(
       `${gezelschap}: ${profiel.aantalPersonen || 2} volw.${profiel.aantalKinderen ? `, ${profiel.aantalKinderen} kind.` : ''}${profiel.huisdierenMee ? ' 🐾' : ''}`,
       rexReactie,
-      'datums'
+      'reisstijl'
     );
   };
 
@@ -869,7 +869,7 @@ export default function ChatWizard({
       reageerLokaal(
         `Flexibele data (circa ${nachten} nachten)`,
         `Geen probleem, de exacte data kunnen later. Ik houd voorlopig rekening met ongeveer ${nachten} nachten en plan daarop de route.`,
-        'reisstijl'
+        'tempo_budget'
       );
       return;
     }
@@ -918,7 +918,7 @@ export default function ChatWizard({
       ? 'Vliegen & rijden gekozen! Jullie vliegen naar de bestemming en huren daar een voertuig. De rondreis start op locatie.'
       : `Rijvakantie gekozen! Jullie rijden zelf vanaf ${profiel.vertrekLocatie || 'huis'} naar de bestemming met het voertuig.`;
 
-    reageerLokaal(reisStijlLabel, rexReactie, 'tempo_budget');
+    reageerLokaal(reisStijlLabel, rexReactie, 'bestemming_sfeer');
   };
 
   const toggleLand = (landNaam: string) => {
@@ -1089,7 +1089,7 @@ export default function ChatWizard({
     reageerLokaal(
       gesprekstitel,
       rexTekst, 
-      'voertuig_keuze'
+      'datums'
     );
   };
 
@@ -1128,8 +1128,8 @@ export default function ChatWizard({
     
     reageerLokaal(
       `Heenreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag | Budget: ${budget}${sfeer.length ? ` | ${sfeerSamenvatting}` : ''}`,
-      rexReactie,
-      'bestemming_sfeer'
+rexReactie,
+      'voertuig_keuze'
     );
   };
 
@@ -1277,10 +1277,10 @@ export default function ChatWizard({
   // Stepper stappen indicator
   const STAPPEN_LIJST = [
     { id: 'gezelschap', nr: 1, label: 'Gezelschap' },
-    { id: 'datums', nr: 2, label: 'Datums' },
-    { id: 'reisstijl', nr: 3, label: 'Reisstijl' },
-    { id: 'tempo_budget', nr: 4, label: 'Stijl & Budget' },
-    { id: 'bestemming_sfeer', nr: 5, label: 'Bestemming' },
+    { id: 'reisstijl', nr: 2, label: 'Reisstijl' },
+    { id: 'bestemming_sfeer', nr: 3, label: 'Bestemming' },
+    { id: 'datums', nr: 4, label: 'Datums' },
+    { id: 'tempo_budget', nr: 5, label: 'Stijl & Budget' },
     { id: 'voertuig_keuze', nr: 6, label: 'Vervoer' },
     { id: 'voertuig_details', nr: 7, label: 'AI Match' },
     { id: 'route_voorstellen', nr: 8, label: 'Route-stijl' },
