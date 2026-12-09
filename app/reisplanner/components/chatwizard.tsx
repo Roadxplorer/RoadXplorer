@@ -314,6 +314,14 @@ export default function ChatWizard({
   const [pendingVoertuig, setPendingVoertuig] = useState<any>(null);
   const [matchDetailVoertuig, setMatchDetailVoertuig] = useState<any>(null);
   const [voertuigPaginering, setVoertuigPaginering] = useState({ sleutel: '', limiet: 5 });
+  const [camperType, setCamperType] = useState<string | null>(profiel.camperType || null);
+  const closeCamperTypeModal = () => setShowCamperTypeModal(false);
+  const selectCamperType = (t: string) => {
+    setProfiel((p: any) => ({ ...p, camperType: t }));
+    setCamperType(t);
+    setShowCamperTypeModal(false);
+  };
+  const [showCamperTypeModal, setShowCamperTypeModal] = useState(false);
   const [introVoltooid, setIntroVoltooid] = useState(false);
   const [toasts, setToasts] = useState<Array<{id: number; message: string; type: 'error' | 'info' | 'success'}>>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -1156,7 +1164,7 @@ rexReactie,
     } else if (optie === 'huur_caravan') {
       rexReactie = `Goed gekozen! Een huurcaravan geeft jullie de vrijheid om de auto los te laten op de camping. Ik zoek modellen die geschikt zijn voor jullie groep van ${aantal} personen:`;
     } else if (optie === 'eigen_camper') {
-      rexReactie = `Jullie eigen camper — dan weet jullie precies wat je hebt. Vul de afmetingen in zodat ik routes kan plannen die passen voor jullie camper (bruggen, bergpassen, parkeerplekken):`;
+      rexReactie = `Jullie eigen camper — kies het camper type (buscamper, Alkoof, Half integraal of integraal) zodat ik rekening houd met de grootte bij de route en campings.`;
     } else if (optie === 'eigen_caravan') {
       rexReactie = `Eigen caravan, dat geeft veel vrijheid! Vul de specificaties in zodat ik rekening houd met de juiste routes en campings:`;
     } else if (optie === 'huur_auto') {
@@ -1184,7 +1192,7 @@ rexReactie,
     } else if (huurTerPlekke) {
       rexReactie = `Goed gekozen${naam}! Jullie huren een ${huurTerPlekke} ter plekke bij ${bestemming}. Ik heb deze informatie opgeslagen en stel nu 4 unieke route-stijlen voor jullie samen. Kies de stijl die het beste bij jullie past:`;
     } else {
-      rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen. Op basis hiervan filter ik routes die passen voor jullie afmetingen. Welke route-stijl spreekt jullie aan?`;
+      rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen en houd rekening met het camper type bij de route. Welke route-stijl spreekt jullie aan?`;
     }
     
     reageerLokaal(
@@ -1243,8 +1251,7 @@ rexReactie,
     profiel.multiCountryLijst,
     profiel.bestemming,
     profiel.gekozenRouteOptie,
-    profiel.lengteMeter,
-    profiel.hoogteMeter,
+    profiel.camperType,
     profiel.maxAfstandVerhuurder,
   ]);
 
@@ -1340,8 +1347,8 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
     reisstijl: { label: 'Bestemming en reistype', vraag: 'Kies je bestemming' },
     bestemming_sfeer: { label: 'routes, grensovergangen, regionale highlights', vraag: 'Welke bestemming trekt jullie?' },
     tempo_budget: { label: 'campings, dagafstanden, highlights per sfeer', vraag: 'Wat is jullie reistijl & budget?' },
-    voertuig_keuze: { label: 'ReX matcht: campings op afmeting, routes op breedte & hoogte', vraag: 'Met welk voertuig gaan jullie?' },
-    voertuig_details: { label: 'ReX analyseert: capaciteit, afmetingen, match met route', vraag: 'Kies het meest passende voertuig' },
+    voertuig_keuze: { label: 'ReX matcht: campings op voertuigtype, routes op toegankelijkheid', vraag: 'Met welk voertuig gaan jullie?' },
+    voertuig_details: { label: 'ReX analyseert: camper type, capaciteit en match met route', vraag: 'Kies het meest passende voertuig' },
     route_voorstellen: { label: 'ReX genereert: 4 routes op maat van jullie profiel', vraag: 'Welke reisstijl past bij jullie?' },
     genereren_klaar: { label: 'ReX is klaar: alle info is verwerkt, planning kan starten', vraag: 'Start jullie AI-reisplanning' },
   };
@@ -2299,26 +2306,40 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   </>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    <div>
-                      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Totale Lengte (meter)</label>
-                      <input 
-                        type="number" 
-                        step="0.1" 
-                        value={profiel.lengteMeter || 6.0} 
-                        onChange={(e) => setProfiel((p: any) => ({ ...p, lengteMeter: Number(e.target.value) }))} 
-                        className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 font-bold outline-none" 
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Hoogte (meter)</label>
-                      <input 
-                        type="number" 
-                        step="0.1" 
-                        value={profiel.hoogteMeter || 2.8} 
-                        onChange={(e) => setProfiel((p: any) => ({ ...p, hoogteMeter: Number(e.target.value) }))} 
-                        className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 font-bold outline-none" 
-                      />
-                    </div>
+                    {profiel.voertuigType === 'eigen_camper' && (
+                      <div className="col-span-full">
+                        <label className="block text-[10px] font-bold text-gray-500 uppercase mb-2">Camper type</label>
+                        {camperType ? (
+                          <p className="text-xs font-bold text-[#0B7A7B]">Gekozen: {camperType}</p>
+                        ) : (
+                          <button
+                            onClick={() => setShowCamperTypeModal(true)}
+                            className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold text-[#0B2735] hover:bg-gray-100 transition"
+                          >
+                            Selecteer camper type
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {showCamperTypeModal && (
+                      <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm" onClick={closeCamperTypeModal}>
+                        <div className="bg-white rounded-3xl p-5 max-w-md w-full shadow-2xl" onClick={(e) => e.stopPropagation()}>
+                          <h3 className="font-extrabold text-base text-[#0B2735] mb-3">Kies jouw camper type</h3>
+                          <div className="grid grid-cols-2 gap-2 mb-4">
+                            {['buscamper', 'Alkoof', 'Half integraal', 'integraal'].map((t) => (
+                              <button
+                                key={t}
+                                onClick={() => selectCamperType(t)}
+                                className={`border rounded-xl px-3 py-2.5 text-xs font-bold transition ${camperType === t ? 'bg-[#0B7A7B] text-white border-[#0B7A7B]' : 'bg-[#F4F6F7] text-[#0B2735] border-gray-200 hover:bg-[#0B7A7B]/10'}`}
+                              >
+                                {t}
+                              </button>
+                            ))}
+                          </div>
+                          <button onClick={closeCamperTypeModal} className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-2.5 rounded-xl text-xs">Sluiten</button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
