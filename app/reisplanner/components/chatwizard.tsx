@@ -9,7 +9,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import LiveReisOverzicht from './live-reis-overzicht';
 import type { JourneyData, JourneyEditSection, JourneyStop } from './rex-live-journey';
-import { fetchDestinationImage, fallbackImage } from './destination-images';
+import { fetchDestinationImage, fallbackImage, IMAGE_MAP } from './destination-images';
 
 const ReXLiveJourney = dynamic(() => import('./rex-live-journey'), { ssr: false });
 import {
@@ -211,54 +211,6 @@ const REGIO_LABELS: Record<string, string> = {
 
 const POPULAIRE_LANDEN = ['Noorwegen', 'Frankrijk', 'Italië', 'Spanje', 'Oostenrijk', 'Duitsland', 'Zwitserland', 'Kroatië', 'Zweden', 'Denemarken', 'Portugal', 'Canada', 'Verenigde Staten', 'Australië', 'Nieuw-Zeeland', 'Zuid-Afrika', 'Thailand', 'Japan', 'IJsland', 'Ierland'];
 
-const IMAGE_MAP: Record<string, string> = {
-  NO: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  FR: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=600&q=85',
-  IT: 'https://images.unsplash.com/photo-1515542622106-78bda8ba045b?auto=format&fit=crop&w=600&q=85',
-  ES: 'https://images.unsplash.com/photo-1529967922718-a19c7b7a162b?auto=format&fit=crop&w=600&q=85',
-  AT: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  DE: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=600&q=85',
-  CH: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  HR: 'https://images.unsplash.com/photo-1516483638261-f4dbaf036963?auto=format&fit=crop&w=600&q=85',
-  SE: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  DK: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  PT: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=600&q=85',
-  BE: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=600&q=85',
-  FI: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  IS: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  IE: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=600&q=85',
-  PL: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  CZ: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  HU: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  GR: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  TR: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  CA: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  US: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=600&q=85',
-  BR: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  AR: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  CL: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  PE: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  CO: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  EC: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  AU: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  NZ: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  ZA: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  NA: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  MA: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  EG: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  KE: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  TZ: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  BW: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  MW: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  TH: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  JP: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  IN: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  VN: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  ID: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  MY: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  LK: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-  NP: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
-};
 
 const SFEER_OPTIES = [
   { id: 'Natuur & Rust', label: 'Natuur & Rust', icoon: TreePine, desc: 'Bergen, bossen, meren en vrije natuur' },
@@ -490,7 +442,7 @@ export default function ChatWizard({
     const routeEndName = isFlyDrive ? eindpuntQuery || destination : destination;
     const imageCountry = WORLD_DESTINATIONS.find((country) => country.naam === selectedDestination)
       || WORLD_DESTINATIONS.find((country) => country.naam === profiel.multiCountryLijst?.[0]);
-    const destinationImage = imageCountry ? IMAGE_MAP[imageCountry.code] || countryImages[imageCountry.code] || fallbackImage(imageCountry.naam) : undefined;
+    const destinationImage = imageCountry ? countryImages[imageCountry.code] || IMAGE_MAP[imageCountry.code] || fallbackImage(imageCountry.naam) : undefined;
     const travelers = profiel.gezelschap === 'Solo'
       ? 1
       : profiel.gezelschap === 'Stel'
@@ -693,11 +645,11 @@ export default function ChatWizard({
     };
   }, []);
 
-  // Fetch landafbeeldingen van Wikipedia REST API (Wikimedia Commons)
+  // Fetch all destination images on mount (Wikipedia landmarks: nature/city specific)
   useEffect(() => {
     let cancelled = false;
-    const fetchImages = async () => {
-      const missing = filteredDestinations.filter((d) => !countryImages[d.code]);
+    const fetchAllImages = async () => {
+      const missing = WORLD_DESTINATIONS.filter((d) => !countryImages[d.code]);
       if (missing.length === 0) return;
       const results = await Promise.all(
         missing.map(async (land) => {
@@ -712,9 +664,9 @@ export default function ChatWizard({
         setCountryImages((prev) => ({ ...prev, ...newImages }));
       }
     };
-    fetchImages();
+    fetchAllImages();
     return () => { cancelled = true; };
-  }, [filteredDestinations]);
+  }, []);
 
   const showToast = (message: string, type: 'error' | 'info' | 'success' = 'error') => {
     const id = Date.now();
@@ -1175,7 +1127,7 @@ rexReactie,
     if (isEigenVoertuig) {
       voegBerichtToe('gebruiker', label);
       setReisverslag((prev) => [...prev, label].slice(-6));
-      setStap('genereren_klaar');
+      setStap('tempo_budget');
       return;
     }
     reageerLokaal(label, rexReactie, isFlyDriveHuur ? 'tempo_budget' : 'voertuig_details');
@@ -1859,7 +1811,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                           }`}
                         >
                           <img
-                            src={IMAGE_MAP[land.code] || countryImages[land.code] || fallbackImage(land.naam)}
+                            src={countryImages[land.code] || IMAGE_MAP[land.code] || fallbackImage(land.naam)}
                             alt={land.naam}
                             className="w-full h-44 object-cover"
                             loading="lazy"
