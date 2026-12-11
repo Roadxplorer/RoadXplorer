@@ -1104,11 +1104,7 @@ setProfiel((prev: any) => {
     let rexReactie = `Helder! Ik heb jullie profiel goed begrepen: ${sfeerSamenvatting}, ${budget}-budget, max ${rijLokaal}u rijden per dag op locatie`;
     if (interesseSamenvatting) rexReactie += `, met nadruk op ${interesseSamenvatting}`;
     if (profiel.specifiekeWensen?.trim()) rexReactie += `. En ik heb jullie must-sees genoteerd — die komen zeker terug in de planning`;
-    if (reisStijl === 'fly_drive') {
-      rexReactie += `. Kies nu jullie voertuig:`;
-    } else {
-      rexReactie += `. Kies nu jullie voertuig:`;
-    }
+    rexReactie += `. Alle informatie is nu beschikbaar om je reis te genereren.`;
     
     const isEigenVoertuig = profiel.voertuigType === 'eigen_camper' || profiel.voertuigType === 'eigen_caravan';
     reageerLokaal(

@@ -4,7 +4,8 @@ import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import { Search, Heart, User, X, Lock, Mail, LogOut, Menu, MapPin, MessageSquare, Settings, Home } from 'lucide-react';
+import { getUserPlan, PLAN_INFO, type UserPlan } from '@/lib/plan';
+import { Search, Heart, User, X, Lock, Mail, LogOut, Menu, MapPin, MessageSquare, Settings, Home, Crown, Ticket } from 'lucide-react';
 
 type AuthMode = 'signin' | 'signup';
 
@@ -25,6 +26,7 @@ function HeaderContent() {
   const router = useRouter();
 
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [plan, setPlan] = useState<UserPlan>('basis');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Auth modal (inloggen + registreren)
@@ -43,11 +45,19 @@ function HeaderContent() {
     async function checkUser() {
       const { data: { session } } = await supabase.auth.getSession();
       setIsLoggedIn(!!session);
+      if (session) {
+        // Versste metadata ophalen (bv. net door de Stripe-webhook gezet).
+        const { data: { user } } = await supabase.auth.getUser();
+        setPlan(getUserPlan(user ?? session.user));
+      } else {
+        setPlan('basis');
+      }
     }
     checkUser();
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setIsLoggedIn(!!session);
+      setPlan(getUserPlan(session?.user ?? null));
     });
 
     return () => subscription.unsubscribe();
@@ -137,6 +147,7 @@ function HeaderContent() {
 
       if (data.session) {
         setIsLoggedIn(true);
+        setPlan(getUserPlan(data.session.user));
         closeAuthModal();
         if (redirectToRexAfterAuth) {
           setRedirectToRexAfterAuth(false);
@@ -160,6 +171,7 @@ function HeaderContent() {
 
       if (data.session) {
         setIsLoggedIn(true);
+        setPlan(getUserPlan(data.session.user));
         closeAuthModal();
         if (redirectToRexAfterAuth) {
           setRedirectToRexAfterAuth(false);
@@ -172,6 +184,7 @@ function HeaderContent() {
   const handleLogout = async () => {
     await supabase.auth.signOut();
     setIsLoggedIn(false);
+    setPlan('basis');
   };
 
   // Stijl voor menu-links (actief = vet + gouden streep)
@@ -179,6 +192,18 @@ function HeaderContent() {
     pathname === href
       ? 'text-navy font-bold border-b-2 border-gold pb-1'
       : 'text-gray-600 hover:text-navy transition pb-1';
+
+  // Tier-pill in de Mijn-accountknop (alleen zichtbaar als ingelogd)
+  const planPill = (
+    <span
+      title={PLAN_INFO[plan].tooltip}
+      className={`inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-full ${PLAN_INFO[plan].pillClass}`}
+    >
+      {plan === 'premium' && <Crown className="w-3 h-3" aria-hidden />}
+      {plan === 'trippass' && <Ticket className="w-3 h-3" aria-hidden />}
+      {PLAN_INFO[plan].label}
+    </span>
+  );
 
   const isReisplanner = pathname === '/reisplanner';
   const isVoertuigen = pathname === '/voertuigen' || pathname.startsWith('/voertuigen/');
@@ -248,10 +273,12 @@ function HeaderContent() {
               <div className="flex items-center space-x-2">
                 <Link
                   href="/mijn-account"
+                  aria-label={`Mijn account (${PLAN_INFO[plan].label})`}
                   className="flex items-center space-x-1 px-4 py-2.5 rounded-full border border-gray-300 text-navy text-xs font-semibold hover:border-navy transition bg-gray-50 shadow-sm touch-target tap-highlight-none"
                 >
                   <User className="w-4 h-4" />
                   <span className="hidden sm:inline">Mijn account</span>
+                  {planPill}
                 </Link>
                 <button
                   onClick={handleLogout}
@@ -356,10 +383,12 @@ function HeaderContent() {
                 <>
                   <Link
                     href="/mijn-account"
+                    aria-label={`Mijn account (${PLAN_INFO[plan].label})`}
                     className="flex items-center justify-center space-x-2 py-3.5 rounded-xl border border-gray-300 text-navy text-xs font-bold bg-gray-50 shadow-sm touch-target tap-highlight-none"
                   >
                     <User className="w-4 h-4" />
                     <span>Mijn account</span>
+                    {planPill}
                   </Link>
                   <button
                     onClick={() => { handleLogout(); setMobileMenuOpen(false); }}
@@ -431,11 +460,18 @@ function HeaderContent() {
           {isLoggedIn ? (
             <Link 
               href="/mijn-account" 
-              className={`flex flex-col items-center justify-center py-2.5 px-2 touch-target tap-highlight-none transition-colors ${
+              className={`relative flex flex-col items-center justify-center py-2.5 px-2 touch-target tap-highlight-none transition-colors ${
                 isAccount ? 'text-gold' : 'text-gray-400'
               }`}
-              aria-label="Account"
+              aria-label={`Account (${PLAN_INFO[plan].label})`}
             >
+              {PLAN_INFO[plan].dotClass && (
+                <span
+                  aria-hidden
+                  title={PLAN_INFO[plan].tooltip}
+                  className={`absolute top-1.5 right-3 w-2 h-2 rounded-full ring-2 ring-white ${PLAN_INFO[plan].dotClass}`}
+                />
+              )}
               <User className={`w-5 h-5 ${isAccount ? 'fill-current' : ''}`} />
               <span className="text-[10px] font-semibold mt-0.5">Account</span>
             </Link>
