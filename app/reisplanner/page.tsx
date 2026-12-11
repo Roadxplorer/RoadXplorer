@@ -969,7 +969,7 @@ export default function ReisplannerPage() {
             />
           </div>
         )
-      ) : !ingelogdeUser ? (
+      ) : !ingelogdeUser && stap === 'intro' ? (
         /* ENTREE-SCHERM: geen account — kies persoonlijk (gratis) of gedeeld (€3) */
         <div className="max-w-xl mx-auto px-4 py-10 sm:py-16 animate-in fade-in zoom-in-95 duration-200">
           <div className="bg-white rounded-3xl p-6 sm:p-10 shadow-xl border border-gray-100 text-center space-y-6">
