@@ -80,6 +80,7 @@ interface ReisProfiel {
   tolwegenVoorkeur?: string;
   specifiekeInteresses?: string[];
   maxAfstandVerhuurder?: number;
+  camperType?: string;
 }
 
 export default function ReisplannerPage() {
