@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import {
   Users, Sparkles, Tent, Star, Route, Calendar, Check, MapPin,
 } from 'lucide-react';
+import { IMAGE_MAP, getDestinationImage, fallbackImage } from './destination-images';
 
 const LiveKaart = dynamic(() => import('./live-kaart'), { ssr: false });
 
@@ -107,7 +108,8 @@ export default function LiveReisOverzicht({ profiel, displayVertrek, displayBest
     { label: 'Reisplan klaar', klaar: isklaar, icon: Check },
   ];
 
-  const flagUrl = landCode ? `https://flagcdn.com/w80/${landCode.toLowerCase()}.png` : '';
+  // Gebruik unieke natuur/stedelijke landmark foto ipv vlag
+  const destImage = getDestinationImage(bestemming) || (landCode ? IMAGE_MAP[landCode] : null) || fallbackImage(bestemming);
 
   return (
     <div className="relative overflow-hidden rounded-3xl border border-gray-200/90 bg-[#0B2735] shadow-lg">
@@ -136,7 +138,7 @@ export default function LiveReisOverzicht({ profiel, displayVertrek, displayBest
         ))}
         <div className="absolute bottom-0 left-0 right-0 p-4">
           <div className="flex items-center gap-2 mb-1">
-            {flagUrl && <img src={flagUrl} alt="" className="w-6 h-4 object-cover rounded-sm shadow" />}
+            {destImage && <img src={destImage} alt="" className="w-6 h-4 object-cover rounded-sm shadow" />}
             <span className="text-[9px] font-extrabold uppercase tracking-widest text-emerald-300 flex items-center gap-1"><Sparkles className="w-2.5 h-2.5" />Jouw Reis Overzicht</span>
           </div>
           <h2 className="text-white font-black text-2xl leading-tight drop-shadow-lg lo-dest-title">

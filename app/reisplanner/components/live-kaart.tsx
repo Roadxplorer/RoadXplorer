@@ -21,7 +21,7 @@ interface LiveKaartProps {
 
 const MAP_MARKER_SVG = {
   home: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 10 8.5-7 8.5 7"/><path d="M5.5 9v11h13V9"/><path d="M9.5 20v-6h5v6"/></svg>',
-  flag: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 5c5-3 9 3 14 0v9c-5 3-9-3-14 0"/></svg>',
+  destination: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="m12 2.8 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.5 6.3-.9L12 2.8Z"/></svg>',
   star: '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="m12 2.8 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.5 6.3-.9L12 2.8Z"/></svg>',
 };
 
@@ -233,7 +233,7 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
             position={s.coords}
             icon={premiumMarker(
               s.isDestination ? '#D6A637' : '#0B7A7B',
-              s.isDestination ? MAP_MARKER_SVG.flag : String(s.i + 1),
+              s.isDestination ? MAP_MARKER_SVG.destination : String(s.i + 1),
               s.isDestination ? 36 : 32,
               s.isDestination ? '#0B2735' : '#fff'
             )}
