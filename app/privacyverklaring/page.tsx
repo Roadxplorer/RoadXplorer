@@ -10,7 +10,7 @@ export default function PrivacyPage() {
     <main className="max-w-3xl mx-auto px-4 py-12">
       <h1 className="text-3xl font-bold mb-8">Privacyverklaring</h1>
       <p className="mb-6 text-muted-foreground">
-        Laatst bijgewerkt: {new Date().toLocaleDateString('nl-NL', { year: 'numeric', month: 'long', day: 'numeric' })}
+        Laatst bijgewerkt: 11 december 2026
       </p>
 
       <section className="mb-8">
