@@ -1,7 +1,22 @@
 import { NextResponse, NextRequest } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { createHash } from 'crypto';
 
-// GET /api/reisplannen/share/[token] — lees gedeelde reisplan (geen login vereist)
+// Helper: hash token voor opslag
+function hashToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+// Helper: genereer veilige token (24 bytes = 48 hex chars)
+function generateSecureToken(): string {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+}
+
+const TOKEN_EXPIRY_DAYS = 30;
+
+// GET /api/reisplannen/share/[token] — lees gedeelde reisplan (geen login vereist, maar betaald-check)
 // POST /api/reisplannen/share/[token] — werk gedeeld reisplan bij (enkel als betaald)
 export async function GET(request: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -11,17 +26,34 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
     return NextResponse.json({ success: false, fout: 'Server configuratie ontbreekt.' }, { status: 500 });
   }
 
+  // Valideer token formaat (alleen hex, 48 chars)
+  if (!/^[a-f0-9]{48}$/i.test(token)) {
+    return NextResponse.json({ success: false, fout: 'Ongeldig token formaat.' }, { status: 400 });
+  }
+
+  const tokenHash = hashToken(token);
+
   try {
     const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
     const { data, error } = await admin
       .from('reisplannen')
-      .select('id, bestemming, plan_data, share_paid')
-      .eq('share_token', token)
+      .select('id, bestemming, plan_data, share_paid, share_token_hash, share_expires_at')
+      .eq('share_token_hash', tokenHash)
       .maybeSingle();
 
     if (error || !data) {
       return NextResponse.json({ success: false, fout: 'Reis niet gevonden.' }, { status: 404 });
+    }
+
+    // Check vervaldatum
+    if (data.share_expires_at && new Date(data.share_expires_at) < new Date()) {
+      return NextResponse.json({ success: false, fout: 'Deel-link verlopen.' }, { status: 410 });
+    }
+
+    // Server-side betaald-check
+    if (!data.share_paid) {
+      return NextResponse.json({ success: false, fout: 'Deze reis is niet betaald voor delen.' }, { status: 403 });
     }
 
     return NextResponse.json({
@@ -43,14 +75,20 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ success: false, fout: 'Server configuratie ontbreekt.' }, { status: 500 });
   }
 
+  if (!/^[a-f0-9]{48}$/i.test(token)) {
+    return NextResponse.json({ success: false, fout: 'Ongeldig token formaat.' }, { status: 400 });
+  }
+
+  const tokenHash = hashToken(token);
+
   try {
     const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
-    // Check of de token betaald is
+    // Check of de token betaald is en niet verlopen
     const { data: bestaand, error: checkError } = await admin
       .from('reisplannen')
-      .select('id, share_paid')
-      .eq('share_token', token)
+      .select('id, share_paid, share_expires_at')
+      .eq('share_token_hash', tokenHash)
       .maybeSingle();
 
     if (checkError || !bestaand) {
@@ -59,6 +97,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     if (!bestaand.share_paid) {
       return NextResponse.json({ success: false, fout: 'Deze reis is niet betaald voor delen.' }, { status: 403 });
+    }
+
+    if (bestaand.share_expires_at && new Date(bestaand.share_expires_at) < new Date()) {
+      return NextResponse.json({ success: false, fout: 'Deel-link verlopen.' }, { status: 410 });
     }
 
     const body = await request.json();

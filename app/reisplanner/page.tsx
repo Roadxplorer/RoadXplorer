@@ -11,6 +11,7 @@ import DagDetailModal from './components/dagdetailmodal';
 import ChatWizard from './components/chatwizard';
 import ReisDashboard from './components/reisdashboard';
 import InteractieveKaart from './components/interactievekaart';
+import { PrivacyConsentBanner } from './components/PrivacyConsentBanner';
 import type { Reisvoorziening } from './reisvoorzieningen';
 
 type Stap =
@@ -81,6 +82,8 @@ interface ReisProfiel {
   specifiekeInteresses?: string[];
   maxAfstandVerhuurder?: number;
   camperType?: string;
+  shareToken?: string;
+  sharePaid?: boolean;
 }
 
 export default function ReisplannerPage() {
@@ -339,9 +342,33 @@ export default function ReisplannerPage() {
   }, [sharedTokenFromUrl, isSharedMode, isLoadingShared]);
 
   // Houd de lokale reisplan-kopie bij en sla op in Supabase (of via share-API in shared mode).
+  // Alleen minimale, niet-PII data in localStorage (geen username, wensen, notities, etc.)
   useEffect(() => {
     if (typeof window !== 'undefined' && profiel.bestemming) {
-      localStorage.setItem('roadxplorer_rex_reisplan', JSON.stringify(profiel));
+      const minimalPlanData = {
+        bestemming: profiel.bestemming,
+        vertrekLocatie: profiel.vertrekLocatie,
+        aankomstLocatie: profiel.aankomstLocatie,
+        startDatum: profiel.startDatum,
+        eindDatum: profiel.eindDatum,
+        totaalNachten: profiel.totaalNachten,
+        dagPlanningsLijst: profiel.dagPlanningsLijst,
+        interessanteBezienswaardighedenKaart: profiel.interessanteBezienswaardighedenKaart,
+        reisvoorzieningen: profiel.reisvoorzieningen,
+        multiCountryLijst: profiel.multiCountryLijst,
+        gekozenRouteOptie: profiel.gekozenRouteOptie,
+        sfeer: profiel.sfeer,
+        voertuigType: profiel.voertuigType,
+        gekozenHuurVoertuig: profiel.gekozenHuurVoertuig,
+        aantalPersonen: profiel.aantalPersonen,
+        aantalKinderen: profiel.aantalKinderen,
+        huisdierenMee: profiel.huisdierenMee,
+        budgetNiveau: profiel.budgetNiveau,
+        reisId: profiel.reisId,
+        shareToken: profiel.shareToken,
+        sharePaid: profiel.sharePaid,
+      };
+      localStorage.setItem('roadxplorer_rex_reisplan', JSON.stringify(minimalPlanData));
     }
     const isShared = isSharedMode && Boolean(sharedToken);
     if (!profiel.bestemming || !Array.isArray(profiel.dagPlanningsLijst) || profiel.dagPlanningsLijst.length === 0) return;
@@ -356,10 +383,34 @@ export default function ReisplannerPage() {
       try {
         if (isShared) {
           // In shared mode: schrijf wijzigingen via de share-API (geen login vereist).
+          // Alleen minimale data doorsturen.
+          const minimalPlanData = {
+            bestemming: profiel.bestemming,
+            vertrekLocatie: profiel.vertrekLocatie,
+            aankomstLocatie: profiel.aankomstLocatie,
+            startDatum: profiel.startDatum,
+            eindDatum: profiel.eindDatum,
+            totaalNachten: profiel.totaalNachten,
+            dagPlanningsLijst: profiel.dagPlanningsLijst,
+            interessanteBezienswaardighedenKaart: profiel.interessanteBezienswaardighedenKaart,
+            reisvoorzieningen: profiel.reisvoorzieningen,
+            multiCountryLijst: profiel.multiCountryLijst,
+            gekozenRouteOptie: profiel.gekozenRouteOptie,
+            sfeer: profiel.sfeer,
+            voertuigType: profiel.voertuigType,
+            gekozenHuurVoertuig: profiel.gekozenHuurVoertuig,
+            aantalPersonen: profiel.aantalPersonen,
+            aantalKinderen: profiel.aantalKinderen,
+            huisdierenMee: profiel.huisdierenMee,
+            budgetNiveau: profiel.budgetNiveau,
+            reisId: profiel.reisId,
+            shareToken: profiel.shareToken,
+            sharePaid: profiel.sharePaid,
+          };
           const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken!)}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ plan_data: profiel }),
+            body: JSON.stringify({ plan_data: minimalPlanData }),
           });
           if (!res.ok) {
             console.warn('Shared autosave mislukt:', res.status);
@@ -461,16 +512,7 @@ export default function ReisplannerPage() {
     setStap('gezelschap');
   };
 
-  // Genereer een 8-cijferige unieke share-token.
-  const genereerShareToken = (): string => {
-    for (let i = 0; i < 100; i++) {
-      const t = Math.floor(10000000 + Math.random() * 90000000).toString();
-      if (/^\d{8}$/.test(t)) return t;
-    }
-    return Math.floor(10000000 + Math.random() * 90000000).toString();
-  };
-
-  // Start het delen van de reis: genereer token, bewaar plan met shareToken (via service-role, geen login vereist), start Stripe-betaling (€3).
+  // Start het delen van de reis: roep server-side API aan die token genereert, plan opslaat en Stripe Checkout start.
   const initieerShareBetaling = async () => {
     if (!profiel.bestemming) {
       setSharePayError('Vul eerst je bestemming in voordat je kunt delen.');
@@ -479,59 +521,27 @@ export default function ReisplannerPage() {
     setIsSharePaying(true);
     setSharePayError(null);
     try {
-      const token = genereerShareToken();
-      const planData = { ...profiel, shareToken: token, sharePaid: false };
+      // Alleen de noodzakelijke data doorsturen (geen PII zoals username, wensen, etc.)
+      const planDataToShare = {
+        bestemming: profiel.bestemming,
+        vertrekLocatie: profiel.vertrekLocatie,
+        aankomstLocatie: profiel.aankomstLocatie,
+        startDatum: profiel.startDatum,
+        eindDatum: profiel.eindDatum,
+        totaalNachten: profiel.totaalNachten,
+        dagPlanningsLijst: profiel.dagPlanningsLijst,
+        interessanteBezienswaardighedenKaart: profiel.interessanteBezienswaardighedenKaart,
+        reisvoorzieningen: profiel.reisvoorzieningen,
+        multiCountryLijst: profiel.multiCountryLijst,
+        gekozenRouteOptie: profiel.gekozenRouteOptie,
+      };
 
-      // Maak een share-record aan via de Supabase service-role API (werkt ook zonder ingelogde gebruiker).
-      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-      if (!supabaseUrl || !serviceKey) {
-        setSharePayError('Server configuratie ontbreekt.');
-        setIsSharePaying(false);
-        return;
-      }
-
-      const now = new Date().toISOString();
-      const insertRes = await fetch(`${supabaseUrl}/rest/v1/reisplannen`, {
-        method: 'POST',
-        headers: {
-          apikey: serviceKey,
-          Authorization: `Bearer ${serviceKey}`,
-          'Content-Type': 'application/json',
-          Prefer: 'return=representation',
-        },
-        body: JSON.stringify({
-          user_id: ingelogdeUser?.id || null,
-          bestemming: profiel.bestemming,
-          plan_data: planData,
-          share_token: token,
-          share_paid: false,
-          created_at: now,
-          updated_at: now,
-        }),
-      });
-
-      if (!insertRes.ok) {
-        const errText = await insertRes.text();
-        setSharePayError(`Kon reis niet opslaan: ${errText.slice(0, 200)}`);
-        setIsSharePaying(false);
-        return;
-      }
-
-      const inserted = await insertRes.json();
-      const insertedRow = Array.isArray(inserted) ? inserted[0] : inserted;
-      if (insertedRow?.id && profiel.reisId !== insertedRow.id) {
-        setProfiel((prev) => ({ ...prev, reisId: insertedRow.id }));
-      }
-
-      // Start Stripe-betaling voor delen.
       const payRes = await fetch('/api/reisplannen/share-pay', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          plan_data: planData,
+          plan_data: planDataToShare,
           bestemming: profiel.bestemming,
-          share_token: token,
           email: ingelogdeUser?.email || '',
         }),
       });
@@ -1195,6 +1205,8 @@ export default function ReisplannerPage() {
           </div>
         </div>
       )}
+
+      <PrivacyConsentBanner />
 
     </div>
   );

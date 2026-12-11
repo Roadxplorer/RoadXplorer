@@ -32,7 +32,6 @@ function HeaderContent() {
   // Auth modal (inloggen + registreren)
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState<AuthMode>('signin');
-  const [redirectToRexAfterAuth, setRedirectToRexAfterAuth] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -69,11 +68,6 @@ function HeaderContent() {
   }, [pathname]);
 
   const handleOpenReisplanner = () => {
-    if (!isLoggedIn) {
-      setRedirectToRexAfterAuth(true);
-      openAuthModal('signin');
-      return;
-    }
     router.push('/reisplanner');
   };
 
@@ -149,10 +143,7 @@ function HeaderContent() {
         setIsLoggedIn(true);
         setPlan(getUserPlan(data.session.user));
         closeAuthModal();
-        if (redirectToRexAfterAuth) {
-          setRedirectToRexAfterAuth(false);
-          router.push('/reisplanner');
-        }
+        router.push('/reisplanner');
       } else {
         setAuthSuccess('✨ Account aangemaakt! Check je e-mail en bevestig je adres om in te loggen.');
       }
@@ -173,10 +164,7 @@ function HeaderContent() {
         setIsLoggedIn(true);
         setPlan(getUserPlan(data.session.user));
         closeAuthModal();
-        if (redirectToRexAfterAuth) {
-          setRedirectToRexAfterAuth(false);
-          router.push('/reisplanner');
-        }
+        router.push('/reisplanner');
       }
     }
   };

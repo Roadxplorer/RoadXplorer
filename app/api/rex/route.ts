@@ -1,12 +1,32 @@
 import { NextResponse } from 'next/server';
 import { getConcreteWandelingen } from '../../reisplanner/wandelingen';
 import { parseReisvoorzieningen } from '../../reisplanner/reisvoorzieningen';
+import { createClient } from '@supabase/supabase-js';
 
 export const maxDuration = 300;
 
+// Rate limiting: in-memory store (voor productie: Redis/Upstash)
+const RATE_LIMIT_WINDOW = 60 * 1000; // 1 minuut
+const RATE_LIMIT_MAX = 30; // max 30 requests per minuut per gebruiker
+const rateLimitStore = new Map<string, { count: number; windowStart: number }>();
+
+function checkRateLimit(userId: string): { allowed: boolean; remaining: number; resetAt: number } {
+  const now = Date.now();
+  const record = rateLimitStore.get(userId);
+  if (!record || now - record.windowStart > RATE_LIMIT_WINDOW) {
+    rateLimitStore.set(userId, { count: 1, windowStart: now });
+    return { allowed: true, remaining: RATE_LIMIT_MAX - 1, resetAt: now + RATE_LIMIT_WINDOW };
+  }
+  if (record.count >= RATE_LIMIT_MAX) {
+    return { allowed: false, remaining: 0, resetAt: record.windowStart + RATE_LIMIT_WINDOW };
+  }
+  record.count++;
+  return { allowed: true, remaining: RATE_LIMIT_MAX - record.count, resetAt: record.windowStart + RATE_LIMIT_WINDOW };
+}
+
 // Haversine formula voor afstand tussen twee coordinaten (in km)
 function calculateDistance(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  const R = 6371; // Straal van de aarde in km
+  const R = 6371;
   const dLat = (lat2 - lat1) * Math.PI / 180;
   const dLng = (lng2 - lng1) * Math.PI / 180;
   const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
@@ -14,6 +34,24 @@ function calculateDistance(lat1: number, lng1: number, lat2: number, lng2: numbe
             Math.sin(dLng / 2) * Math.sin(dLng / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return R * c;
+}
+
+function createSupabaseServer() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+  return createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+async function getUserFromRequest(request: Request): Promise<{ userId: string | null }> {
+  const supabase = createSupabaseServer();
+  const authHeader = request.headers.get('authorization');
+  if (!authHeader?.startsWith('Bearer ')) {
+    return { userId: null };
+  }
+  const token = authHeader.slice(7);
+  const { data: { user }, error } = await supabase.auth.getUser(token);
+  if (error || !user) return { userId: null };
+  return { userId: user.id };
 }
 
 async function vraagGeminiMetFallback(apiKey: string, payload: any) {
@@ -319,6 +357,17 @@ async function verrijkDagenMetFoto(dagLijst: any[]): Promise<any[]> {
 }
 
 export async function POST(request: Request) {
+  // Rate limiting (authenticatie optioneel; anonieme gebruikers delen één bucket)
+  const authResult = await getUserFromRequest(request);
+  const rateLimitKey = authResult.userId ?? 'anon';
+  const rateLimit = checkRateLimit(rateLimitKey);
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      { success: false, fout: 'Te veel verzoeken. Probeer later opnieuw.' },
+      { status: 429, headers: { 'Retry-After': String(Math.ceil((rateLimit.resetAt - Date.now()) / 1000)) } }
+    );
+  }
+
   try {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
@@ -484,50 +533,84 @@ Laat 'dagAanpassingen' leeg en 'dagVolgorde' leeg ([]) als er geen wijziging nod
     }
 
     if (actie === 'genereer_plan') {
-      const aantalDagen = Number(profiel?.totaalNachten) || 7;
-      const routeStijl = profiel?.gekozenRouteOptie || 'De Natuur & Scenic Route';
+      // Sanitize profiel: alleen velden die nodig zijn voor routeplanning, geen PII
+      const p = profiel || {};
+      const sanitizedProfiel = {
+        totaalNachten: p.totaalNachten,
+        gekozenRouteOptie: p.gekozenRouteOptie,
+        vertrekLocatie: p.vertrekLocatie,
+        aankomstLocatie: p.aankomstLocatie,
+        bestemming: p.bestemming,
+        multiCountryLijst: p.multiCountryLijst,
+        reisStijl: p.reisStijl,
+        voertuigType: p.voertuigType,
+        gekozenHuurVoertuig: p.gekozenHuurVoertuig ? {
+          title: p.gekozenHuurVoertuig.title,
+          lengte: p.gekozenHuurVoertuig.lengte,
+        } : undefined,
+        lengteMeter: p.lengteMeter,
+        hoogteMeter: p.hoogteMeter,
+        aantalPersonen: p.aantalPersonen,
+        aantalKinderen: p.aantalKinderen,
+        huisdierenMee: p.huisdierenMee,
+        sfeer: p.sfeer,
+        camperErvaring: p.camperErvaring,
+        reisritme: p.reisritme,
+        campingVoorkeur: p.campingVoorkeur,
+        tolwegenVoorkeur: p.tolwegenVoorkeur,
+        specifiekeInteresses: p.specifiekeInteresses,
+        budgetNiveau: p.budgetNiveau,
+        maxRijUrenHeenreis: p.maxRijUrenHeenreis,
+        maxRijUrenOpBestemming: p.maxRijUrenOpBestemming,
+      };
+      // NB: bewust NIET meegenomen: username, voorWie, specifiekeWensen, voertuigEigenVoorkeuren, notities,
+      // autoMerkModel, maxTrekgewichtKg, gewichtKg, milieuklasse, dagPlanningsLijst, vertrekLat, vertrekLng,
+      // aankomstLocatie (alleen als apart veld), shareToken, etc.
+
+      const aantalDagen = Number(sanitizedProfiel?.totaalNachten) || 7;
+      const routeStijl = sanitizedProfiel?.gekozenRouteOptie || 'De Natuur & Scenic Route';
       
-      const vertrek = profiel?.vertrekLocatie || 'Nederland (Utrecht)';
-      const aankomst = profiel?.aankomstLocatie || profiel?.bestemming || 'Noorwegen';
-      const bestemming = profiel?.bestemming || 'Noorwegen';
-      const landen = Array.isArray(profiel?.multiCountryLijst) && profiel.multiCountryLijst.length > 0
-        ? profiel.multiCountryLijst.join(', ')
+      const vertrek = sanitizedProfiel?.vertrekLocatie || 'Nederland (Utrecht)';
+      const aankomst = sanitizedProfiel?.aankomstLocatie || sanitizedProfiel?.bestemming || 'Noorwegen';
+      const bestemming = sanitizedProfiel?.bestemming || 'Noorwegen';
+      const landen = Array.isArray(sanitizedProfiel?.multiCountryLijst) && sanitizedProfiel.multiCountryLijst.length > 0
+        ? sanitizedProfiel.multiCountryLijst.join(', ')
         : bestemming;
-      const isMultiCountry = (profiel?.multiCountryLijst?.length > 1) || landen.includes(',') || landen.includes('&');
-      const isFlyDrive = profiel?.reisStijl === 'fly_drive' || profiel?.voertuigType === 'fly_drive';
+      const isMultiCountry = (sanitizedProfiel?.multiCountryLijst?.length > 1) || landen.includes(',') || landen.includes('&');
+      const isFlyDrive = sanitizedProfiel?.reisStijl === 'fly_drive' || sanitizedProfiel?.voertuigType === 'fly_drive';
       const introRegio = isFlyDrive
         ? `van ${vertrek} naar ${aankomst} via ${landen} (Fly & Drive: huur een voertuig ter plekke, start de rondreis bij ${vertrek} en eindig bij ${aankomst})`
         : `van ${vertrek} naar ${landen}`;
 
-      const sfeer = Array.isArray(profiel?.sfeer) ? profiel.sfeer.join(', ') : (profiel?.sfeer || 'Natuur & Vrijheid');
+      const sfeer = Array.isArray(sanitizedProfiel?.sfeer) ? sanitizedProfiel.sfeer.join(', ') : (sanitizedProfiel?.sfeer || 'Natuur & Vrijheid');
       const isSteden = sfeer.toLowerCase().includes('stad') || sfeer.toLowerCase().includes('cultuur');
       const isNatuur = sfeer.toLowerCase().includes('natuur') || sfeer.toLowerCase().includes('off-grid') || sfeer.toLowerCase().includes('hike');
 
-      const voertuigType = profiel?.voertuigType || 'Camper';
-      const huurTitel = profiel?.gekozenHuurVoertuig?.title || '';
-      const voertuigLengte = profiel?.gekozenHuurVoertuig?.lengte || profiel?.lengteMeter || 6.0;
-      const voertuigHoogte = profiel?.hoogteMeter || 2.8;
+      const voertuigType = sanitizedProfiel?.voertuigType || 'Camper';
+      const huurTitel = sanitizedProfiel?.gekozenHuurVoertuig?.title || '';
+      const voertuigLengte = sanitizedProfiel?.gekozenHuurVoertuig?.lengte || sanitizedProfiel?.lengteMeter || 6.0;
+      const voertuigHoogte = sanitizedProfiel?.hoogteMeter || 2.8;
       const isCaravan = voertuigType.includes('caravan');
-      const totaalReizigers = (Number(profiel?.aantalPersonen) || 2) + (Number(profiel?.aantalKinderen) || 0);
+      const totaalReizigers = (Number(sanitizedProfiel?.aantalPersonen) || 2) + (Number(sanitizedProfiel?.aantalKinderen) || 0);
 
-      const maxRijHeen = profiel?.maxRijUrenHeenreis || 6;
-      const maxRijLokaal = profiel?.maxRijUrenOpBestemming || 2.5;
+      const maxRijHeen = sanitizedProfiel?.maxRijUrenHeenreis || 6;
+      const maxRijLokaal = sanitizedProfiel?.maxRijUrenOpBestemming || 2.5;
 
       const voertuigBeschrijving = huurTitel 
         ? `${huurTitel} (Lengte ca. ${voertuigLengte}m, geschikt voor ${totaalReizigers} personen)`
         : `${isCaravan ? 'Caravan achter auto' : 'Camper'} (Lengte: ${voertuigLengte}m, Hoogte: ${voertuigHoogte}m, ${totaalReizigers} pers.)`;
 
-      const camperErvaring = profiel?.camperErvaring || 'Ervaren';
-      const reisritme = profiel?.reisritme || 'Evenwichtig tempo (afwisselend reizen en rustdagen)';
-      const campingVoorkeur = profiel?.campingVoorkeur || 'Kwaliteitscampings met goede faciliteiten';
-      const tolwegenVoorkeur = profiel?.tolwegenVoorkeur || 'Snelste en meest comfortabele route';
-      const interesses = Array.isArray(profiel?.specifiekeInteresses) && profiel.specifiekeInteresses.length > 0
-        ? profiel.specifiekeInteresses.join(', ')
+      const camperErvaring = sanitizedProfiel?.camperErvaring || 'Ervaren';
+      const reisritme = sanitizedProfiel?.reisritme || 'Evenwichtig tempo (afwisselend reizen en rustdagen)';
+      const campingVoorkeur = sanitizedProfiel?.campingVoorkeur || 'Kwaliteitscampings met goede faciliteiten';
+      const tolwegenVoorkeur = sanitizedProfiel?.tolwegenVoorkeur || 'Snelste en meest comfortabele route';
+      const interesses = Array.isArray(sanitizedProfiel?.specifiekeInteresses) && sanitizedProfiel.specifiekeInteresses.length > 0
+        ? sanitizedProfiel.specifiekeInteresses.join(', ')
         : 'Panoramische natuur, lokale cultuur & ontspannen kamperen';
-      const specifiekeWensen = (profiel?.specifiekeWensen || '').toString().trim() || 'Geen extra specifieke wensen opgegeven';
+      // specifiekeWensen bewust NIET meegenomen - privacy
 
       const prompt = `Je bent ReX, de exclusieve AI-roadtrip-expert en gecertificeerd route-architect van RoadXplorer.
-Genereer een ultra-realistische, zeer gedetailleerde en complete dag-tot-dag camper reisplanning van exact ${aantalDagen} dagen ${introRegio} voor ${profiel.username || 'de reiziger'}.
+Genereer een ultra-realistische, zeer gedetailleerde en complete dag-tot-dag camper reisplanning van exact ${aantalDagen} dagen ${introRegio} voor de reiziger.
 
 BELANGRIJK: NIETS VERZINNEN. ALLE PLAATSNAMEN, WEGEN, BEZIENSWAARDIGHEDEN, WANDELROUTES EN CAMPINGS MOETEN ECHT BESTAAN IN DE WERKELIJKHEID MET REËLE AFSTANDEN EN (ZO GOED MOGELIJK) REËLE COÖRDINATEN.
 
@@ -539,7 +622,6 @@ GEKOZEN ROUTESTIJL & SFEER:
 - Stijl: ${routeStijl}
 - Sfeervoorkeuren: ${sfeer}
 - Interesses van het gezelschap: ${interesses}
-- Specifieke wensen/must-sees van de reiziger: ${specifiekeWensen}
 - Camper-ervaring: ${camperErvaring} ${camperErvaring.toLowerCase().includes('beginner') ? '(LET OP: Reiziger is beginner met camper/caravan! Vermijd krappe haarspeldbochten, extreem steile passen en kies campings met ruime inrij-plaatsen).' : '(Ervaren bestuurder: panoramische bergpassen en binnendoorroutes zijn welkom).'}
 - Gewenst reisritme: ${reisritme} ${reisritme.toLowerCase().includes('rustig') ? '(LET OP: Rustig tempo gewenst! Plan waar logisch 2 opeenvolgende nachten op dezelfde camping zodat een dag een rustige lokale verkenningsdag wordt met weinig kilometers).' : ''}
 - Campingvoorkeur: ${campingVoorkeur}
@@ -548,36 +630,35 @@ ${isSteden ? '- De reiziger heeft voorkeur voor steden/cultuur: kies overnachtin
 ${isNatuur ? '- De reiziger houdt van natuur en off-grid: kies campings aan meren, rivieren, bergen en panoramische natuurparken. **Belangrijk: plan per dag minimaal TWEE actieve wandelingen/natuurwandelingen met realistische wandeltijden (bijv. 1.5-3 uur per wandeling), niet alleen korte stops.**' : ''}
 
 REISGEZELSCHAP & VOERTUIG:
-- Reizigers: ${profiel.gezelschap || 'Gezin / Stel'} (${totaalReizigers} personen ${profiel.aantalKinderen ? `inclusief ${profiel.aantalKinderen} kinderen` : ''})
-- Huisdieren: ${profiel.huisdierenMee ? 'Ja (alle geselecteerde campings MOETEN honden/huisdieren toelaten)' : 'Nee'}
+- Reizigers: ${totaalReizigers} personen ${sanitizedProfiel?.aantalKinderen ? `inclusief ${sanitizedProfiel.aantalKinderen} kinderen` : ''}
+- Huisdieren: ${sanitizedProfiel?.huisdierenMee ? 'Ja (alle geselecteerde campings MOETEN honden/huisdieren toelaten)' : 'Nee'}
 - Vervoermiddel: ${voertuigBeschrijving}
 - Max rij-uren per dag tijdens doorreis/heenreis: ${isFlyDrive ? 'Geen — vliegtuig & Drive, start direct op bestemming' : `maximaal ${maxRijHeen} uur`}.
 - Max rij-uren per dag op bestemming: maximaal ${maxRijLokaal} uur.
-- Budgetniveau: ${profiel.budgetNiveau || 'Comfort'}
+- Budgetniveau: ${sanitizedProfiel?.budgetNiveau || 'Comfort'}
 
 STRIKTE EISEN VOOR RIJKE OUTPUT:
 1. Exact ${aantalDagen} opeenvolgende dagen in "dagPlanningsLijst". Dag 1 start in ${isFlyDrive ? aankomst : vertrek}. Eindpunt is ${isFlyDrive ? vertrek : landen}.
 2. Reële afstanden in kilometers en reële camper-reistijden in uren (campers rijden gemiddeld 75-90 km/u op hoofdwegen).
 3. Echte campings ${isFlyDrive ? 'en camperparken ter plekke' : '(liefst ACSI of bekende campings)'} met bestaande namen. ELKE dag krijgt een camping, BEHALVE de laatste dag (dan rijd je naar huis, geen camping nodig). Geef per camping de ECHTE plaats/regio en ECHTE GPS-coördinaten (lat/lng). Verzin NOOIT een campingnaam of coördinaat: gebruik uitsluitend bestaande, verifieerbare campings. Weet je de coördinaten niet 100% zeker, laat lat/lng dan weg (de locatie wordt dan opgezocht) — maar verzin nooit een locatie.
 4. Echte, herkenbare wandelroutes met de officiële trailnaam, een concreet trailhead/startpunt (parkeerplaats of nabijgelegen dorp), reële afstand (km), wandeltijd en intensiteit. Gebruik geen generieke namen zoals "Natuurwandeling" of "Alternatieve wandeling" en verzin geen routes.
-5. Verwerk de specifieke wensen/must-sees van de reiziger expliciet in de juiste dag(en) en in de highlights.
-6. PER DAG: voeg in "extraHighlights" minimaal 2 tot 4 concrete, ECHTE bezienswaardigheden/stops/viewpoints toe die bij die dag/etappe horen (naam + korte beschrijving + categorie). Voeg per highlight een realistische "bezoektijd" (bijv. "30 min", "1 uur", "1.5 uur") toe die aangeeft hoeveel tijd een camperreiziger daar realistisch spendeert.
-7. PER DAG: voeg 3 tot 4 "wandeling" objecten toe (dus meerdere opties per dag). Elke route heeft een bestaande, specifieke naam, startpunt, korte routeomschrijving, afstand in km, duur in uren/minuten, intensiteit en wandeltijd. Kies routes die daadwerkelijk bij de plaats/regio van die dag liggen. Als je geen concrete route kunt noemen, laat die wandeling weg in plaats van een naam of afstand te verzinnen. Varieer tussen eenvoudige en uitdagende routes. **BELANGRIJK: genereer over de HELE reis MINIMAAL 20 concrete wandelroutes in totaal (verdeel ze over de dagen; 3-4 per dag waar mogelijk). Het totale aantal wandelingen in de response mag nooit onder de 20 komen.**
-8. In "interessanteBezienswaardighedenKaart": genereer minimaal 20 (liefst 20-30) ECHTE highlights/sights langs de hele route met ECHTE GPS lat en lng coördinaten, verspreid over alle dagen/regio's. Vul "aanbevolenDag" in (dagnummer). STRICT: alle highlights MOETEN liggen in het land(en) dat de reiziger heeft gekozen (${landen}). Geen enkele highlight buiten de gekozen bestemming/landen. Verifieer dat elke GPS-coördinaat binnen de grenzen van de gekozen land(en) valt.
-9. Maak beschrijvingen concreet en nuttig (waarom bijzonder, wat te doen/zien), niet vaag.
-10. Ochtendactiviteit en middagactiviteit moeten gebaseerd zijn op WAARHEID en bestaande locaties/plaatsen. Verzin geen fictieve activiteiten, routes of bestemmingen. Elke activiteit moet een reële, bestaande locatie zijn die in het gekozen land/regio ligt.
+5. PER DAG: voeg in "extraHighlights" minimaal 2 tot 4 concrete, ECHTE bezienswaardigheden/stops/viewpoints toe die bij die dag/etappe horen (naam + korte beschrijving + categorie). Voeg per highlight een realistische "bezoektijd" (bijv. "30 min", "1 uur", "1.5 uur") toe die aangeeft hoeveel tijd een camperreiziger daar realistisch spendeert.
+6. PER DAG: voeg 3 tot 4 "wandeling" objecten toe (dus meerdere opties per dag). Elke route heeft een bestaande, specifieke naam, startpunt, korte routeomschrijving, afstand in km, duur in uren/minuten, intensiteit en wandeltijd. Kies routes die daadwerkelijk bij de plaats/regio van die dag liggen. Als je geen concrete route kunt noemen, laat die wandeling weg in plaats van een naam of afstand te verzinnen. Varieer tussen eenvoudige en uitdagende routes. **BELANGRIJK: genereer over de HELE reis MINIMAAL 20 concrete wandelroutes in totaal (verdeel ze over de dagen; 3-4 per dag waar mogelijk). Het totale aantal wandelingen in de response mag nooit onder de 20 komen.**
+7. In "interessanteBezienswaardighedenKaart": genereer minimaal 20 (liefst 20-30) ECHTE highlights/sights langs de hele route met ECHTE GPS lat en lng coördinaten, verspreid over alle dagen/regio's. Vul "aanbevolenDag" in (dagnummer). STRICT: alle highlights MOETEN liggen in het land(en) dat de reiziger heeft gekozen (${landen}). Geen enkele highlight buiten de gekozen bestemming/landen. Verifieer dat elke GPS-coördinaat binnen de grenzen van de gekozen land(en) valt.
+8. Maak beschrijvingen concreet en nuttig (waarom bijzonder, wat te doen/zien), niet vaag.
+9. Ochtendactiviteit en middagactiviteit moeten gebaseerd zijn op WAARHEID en bestaande locaties/plaatsen. Verzin geen fictieve activiteiten, routes of bestemmingen. Elke activiteit moet een reële, bestaande locatie zijn die in het gekozen land/regio ligt.
 10. MATCH SCORE BEREKENING (per voertuig in "intelligenteVoertuigen"): Baseer de matchPct (0-100) op de reisinput:
-     - Aantal personen: voertuig moet comfortabel passen bij ${totaalReizigers} personen (te klein = lagere score).
-     - Stedentrip vs natuur: grote campers (>7m) krijgen lagere score bij stad/cultuur routes; compacte voertuigen hoger.
-     - Natuur & off-grid: voertuigen met zonnepaneel/offgrid krijgen hogere score bij natuur & avontuur sfeer.
-     - Comfortniveau: premium voertuigen hoger bij comfortbudget, eenvoudigere bij laag budget.
-     - Voertuig moet realistisch rijbaar zijn op de geplande route (bergpassen, smalle wegen, campings).
- 11. Genereer in "reisvoorzieningen" ruim voldoende praktische, BESTAANDE stops: per rijdag 2-3 tankstations (bij lange etappes > 300 km 3), per overnachting 1-2 supermarkten, meerdere ECHTE campings per regio (méér dan alleen de geplande overnachting), MEERDERE (2-3) echte gratis/goedkope camperplaatsen/aires/Stellplätze per overnachting/regio (zet "gratis": true als gratis) en ferryverbindingen alleen als de route écht een overtocht gebruikt. Gebruik herkenbare namen en echte plaatsnamen met reële coördinaten, aanbevolenDag en korte, feitelijke uitleg. Verzin niets; laat onzekere stops weg.
+      - Aantal personen: voertuig moet comfortabel passen bij ${totaalReizigers} personen (te klein = lagere score).
+      - Stedentrip vs natuur: grote campers (>7m) krijgen lagere score bij stad/cultuur routes; compacte voertuigen hoger.
+      - Natuur & off-grid: voertuigen met zonnepaneel/offgrid krijgen hogere score bij natuur & avontuur sfeer.
+      - Comfortniveau: premium voertuigen hoger bij comfortbudget, eenvoudigere bij laag budget.
+      - Voertuig moet realistisch rijbaar zijn op de geplande route (bergpassen, smalle wegen, campings).
+11. Genereer in "reisvoorzieningen" ruim voldoende praktische, BESTAANDE stops: per rijdag 2-3 tankstations (bij lange etappes > 300 km 3), per overnachting 1-2 supermarkten, meerdere ECHTE campings per regio (méér dan alleen de geplande overnachting), MEERDERE (2-3) echte gratis/goedkope camperplaatsen/aires/Stellplätze per overnachting/regio (zet "gratis": true als gratis) en ferryverbindingen alleen als de route écht een overtocht gebruikt. Gebruik herkenbare namen en echte plaatsnamen met reële coördinaten, aanbevolenDag en korte, feitelijke uitleg. Verzin niets; laat onzekere stops weg.
 12. De LAATSTE dag van de reis is de TERUGREIS. Geef voor die laatste dag GEEN acsiCamping/overnachting en GEEN camping in "reisvoorzieningen" (wel tankstations/highlights indien van toepassing). De reis eindigt op de terugreis.
 
 Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
 {
-  "persoonlijkeFeedback": "Inspirerend, warm en deskundig advies van ReX aan ${profiel.username || 'de reiziger'} over de route door ${landen}, specifiek afgestemd op jullie ${voertuigBeschrijving}, wensen en interesses.",
+  "persoonlijkeFeedback": "Inspirerend, warm en deskundig advies van ReX over de route door ${landen}, specifiek afgestemd op jullie ${voertuigBeschrijving}, wensen en interesses.",
   "dagPlanningsLijst": [
     {
       "dagNr": "Dag 1",

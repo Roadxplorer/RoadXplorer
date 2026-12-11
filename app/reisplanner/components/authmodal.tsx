@@ -53,11 +53,22 @@ export default function AuthModal({
               <span className="inline-block bg-[#0B7A7B]/10 text-[#0B7A7B] text-[10px] font-extrabold uppercase tracking-wider px-3 py-1 rounded-full">
                 RoadXplorer ReX AI Reisplanner
               </span>
-              <h2 className="text-xl font-extrabold text-[#0B2735]">Log in om je AI-reis te starten</h2>
-              <p className="text-xs text-gray-500">Zodat al je gegenereerde dagen, routes en ACSI boekingen veilig worden opgeslagen.</p>
+              <h2 className="text-xl font-extrabold text-[#0B2735]">Start met ReX</h2>
+              <p className="text-xs text-gray-500">
+                Inloggen is optioneel. Je kunt direct een reis plannen zonder account. Een account is alleen nodig om je reis op te slaan.
+              </p>
             </div>
 
-            <div className="flex bg-[#F4F6F7] p-1 rounded-2xl text-xs font-bold">
+            <button
+              type="button"
+              onClick={startGesprek}
+              className="w-full py-3.5 px-6 rounded-2xl bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-extrabold text-sm shadow-md transition flex items-center justify-center gap-2"
+            >
+              <ArrowRight className="w-4 h-4" />
+              <span>Doorgaan zonder inloggen</span>
+            </button>
+
+            <div className="flex bg-[#F4F6F7] p-1 rounded-2xl text-xs font-bold mt-4">
               <button type="button" onClick={() => setAuthModus('login')} className={`flex-1 py-2 rounded-xl transition ${authModus === 'login' ? 'bg-white text-[#0B2735] shadow-sm' : 'text-gray-500'}`}>Inloggen</button>
               <button type="button" onClick={() => setAuthModus('register')} className={`flex-1 py-2 rounded-xl transition ${authModus === 'register' ? 'bg-white text-[#0B2735] shadow-sm' : 'text-gray-500'}`}>Registreren</button>
             </div>
