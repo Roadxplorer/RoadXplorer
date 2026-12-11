@@ -210,7 +210,27 @@ export async function fetchPlaceImage(place: string, breedte = 1280): Promise<st
   return gevonden;
 }
 
-// Curated premium beelden (hoge resolutie) per thema, zodat een dag altijd een
+// Mapping van landnaam naar code (voor IMAGE_MAP lookup)
+const DESTINATION_CODE_MAP: Record<string, string> = {
+  'Noorwegen': 'NO', 'Frankrijk': 'FR', 'Italië': 'IT', 'Spanje': 'ES',
+  'Oostenrijk': 'AT', 'Duitsland': 'DE', 'Zwitserland': 'CH', 'Kroatië': 'HR',
+  'Zweden': 'SE', 'Denemarken': 'DK', 'Portugal': 'PT', 'België': 'BE',
+  'Finland': 'FI', 'IJsland': 'IS', 'Ierland': 'IE', 'Polen': 'PL',
+  'Tsjechië': 'CZ', 'Hongarije': 'HU', 'Griekenland': 'GR', 'Turkije': 'TR',
+  'Canada': 'CA', 'Verenigde Staten': 'US', 'Brazilië': 'BR', 'Argentinië': 'AR',
+  'Chili': 'CL', 'Peru': 'PE', 'Colombia': 'CO', 'Ecuador': 'EC',
+  'Australië': 'AU', 'Nieuw-Zeeland': 'NZ', 'Zuid-Afrika': 'ZA', 'Namibië': 'NA',
+  'Marokko': 'MA', 'Egypte': 'EG', 'Kenia': 'KE', 'Tanzania': 'TZ',
+  'Botswana': 'BW', 'Malawi': 'MW', 'Thailand': 'TH', 'Japan': 'JP',
+  'India': 'IN', 'Vietnam': 'VN', 'Indonesië': 'ID', 'Maleisië': 'MY',
+  'Sri Lanka': 'LK', 'Nepal': 'NP',
+};
+
+export function getDestinationImage(naam: string): string | null {
+  const code = DESTINATION_CODE_MAP[naam.trim()];
+  if (code && IMAGE_MAP[code]) return IMAGE_MAP[code];
+  return null;
+}
 // passende, professionele afbeelding krijgt i.p.v. een willekeurige placeholder.
 const PREMIUM_BEELDEN: Record<string, string[]> = {
   bergen: [
@@ -298,3 +318,52 @@ export function premiumUniekeReeks(seeds: string[]): string[] {
 export function fallbackImage(name: string, _w = 800, _h = 600): string {
   return premiumBeeld(name);
 }
+
+export const IMAGE_MAP: Record<string, string> = {
+  NO: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  FR: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=600&q=85',
+  IT: 'https://images.unsplash.com/photo-1515542622106-78bda8ba045b?auto=format&fit=crop&w=600&q=85',
+  ES: 'https://images.unsplash.com/photo-1529967922718-a19c7b7a162b?auto=format&fit=crop&w=600&q=85',
+  AT: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  DE: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=600&q=85',
+  CH: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  HR: 'https://images.unsplash.com/photo-1516483638261-f4dbaf036963?auto=format&fit=crop&w=600&q=85',
+  SE: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  DK: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  PT: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=600&q=85',
+  BE: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=600&q=85',
+  FI: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  IS: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  IE: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=600&q=85',
+  PL: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  CZ: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  HU: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  GR: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  TR: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  CA: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  US: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=600&q=85',
+  BR: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  AR: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  CL: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  PE: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  CO: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  EC: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  AU: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  NZ: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  ZA: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  NA: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  MA: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  EG: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  KE: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  TZ: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  BW: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  MW: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  TH: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  JP: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  IN: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  VN: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  ID: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  MY: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  LK: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  NP: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+};

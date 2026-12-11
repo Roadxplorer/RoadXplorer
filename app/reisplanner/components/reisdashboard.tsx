@@ -48,7 +48,7 @@ import {
 import InteractieveKaart from './interactievekaart';
 import RexChat from './rexchat';
 import { DailyWeatherForecastCard } from './weatherwidget';
-import { fetchDestinationImage, fetchPlaceImage, fetchHeroImage, fallbackImage, premiumUniekeReeks } from './destination-images';
+import { fetchDestinationImage, fetchPlaceImage, fetchHeroImage, fallbackImage, premiumUniekeReeks, IMAGE_MAP, getDestinationImage } from './destination-images';
 import { ReisbriefVoortgang } from './reisbrief-stat';
 import PremiumDashboardIcon from './premium-dashboard-icon';
 import { getConcreteWandelingen } from '../wandelingen';
@@ -1406,7 +1406,8 @@ export default function ReisDashboard({
     dagLijst.find((dag) => dag.foto)?.foto ||
     highlightsLijst.find((highlight) => highlight.foto)?.foto ||
     'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=2560&q=90';
-  const heroFotoKandidaten = [heroHighResFoto, bestemmingsHighlightFoto, destinationImage, heroFallback].filter(
+  const chatwizardFoto = getDestinationImage(bestemming);
+  const heroFotoKandidaten = [chatwizardFoto, heroHighResFoto, bestemmingsHighlightFoto, destinationImage, heroFallback].filter(
     (src): src is string => typeof src === 'string' && src.length > 0
   );
   const heroFotoSrc = heroAchtergrondFoto || heroFotoKandidaten.find((src) => !heroGefaald.has(src)) || heroFallback;
