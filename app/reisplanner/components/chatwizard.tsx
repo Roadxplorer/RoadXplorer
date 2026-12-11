@@ -281,6 +281,39 @@ export default function ChatWizard({
   const [populaireLanden, setPopulaireLanden] = useState<string[]>(POPULAIRE_LANDEN);
   const [countryImages, setCountryImages] = useState<Record<string, string>>({});
   const [reisverslag, setReisverslag] = useState<string[]>([]);
+  const [seizoenOpgehaald, setSeizoenOpgehaald] = useState<{ sleutel: string; landen: Array<{ landCode: string; landNaam: string; blokken: Array<{ label: string; waarschuwing: string; startMaand: number | null; eindMaand: number | null }> }> }>({ sleutel: '', landen: [] });
+
+  // Sleutel van de huidige combinatie land(en) + reisdata; de opgehaalde
+  // waarschuwingen horen alleen bij deze sleutel (anders niets tonen).
+  const seizoenLandNamen: string[] = Array.isArray(profiel.multiCountryLijst) && profiel.multiCountryLijst.length > 0
+    ? profiel.multiCountryLijst
+    : (profiel.bestemming ? String(profiel.bestemming).split(',').map((n: string) => n.trim()).filter(Boolean) : []);
+  const seizoenSleutel = `${[...new Set(seizoenLandNamen.map((naam: string) => WORLD_DESTINATIONS.find((d) => d.naam === naam)?.code).filter((c): c is string => Boolean(c)))].join(',')}|${profiel.startDatum || ''}|${profiel.eindDatum || ''}`;
+
+  // Seizoenswaarschuwingen uit de database ophalen zodra land én reisdata bekend zijn.
+  useEffect(() => {
+    if (profiel.datumsFlexibel || !profiel.startDatum || !profiel.eindDatum) return;
+    const [codesDeel, startDeel, eindDeel] = seizoenSleutel.split('|');
+    const codes = codesDeel.split(',').filter(Boolean);
+    if (codes.length === 0 || !startDeel || !eindDeel) return;
+    const sleutel = seizoenSleutel;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      fetch(`/api/seizoen?landen=${codes.join(',')}&start=${startDeel}&eind=${eindDeel}`, { signal: controller.signal })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          const alleLanden = Array.isArray(data?.landen) ? data.landen : [];
+          const landen = alleLanden.filter((l: { blokken?: unknown }) => Array.isArray(l.blokken) && l.blokken.length > 0);
+          setSeizoenOpgehaald({ sleutel, landen });
+        })
+        .catch(() => undefined);
+    }, 400);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [seizoenSleutel, profiel.datumsFlexibel, profiel.startDatum, profiel.eindDatum]);
+
   const isHuurCamperOfCaravan = profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan';
   const huurVoertuigVoorkeurVeld = isHuurCamperOfCaravan && reisStijl !== 'fly_drive' ? (
     <div className="space-y-3 bg-[#F8FAFB] p-4 rounded-2xl border border-gray-200">
@@ -1127,7 +1160,7 @@ rexReactie,
     if (isEigenVoertuig) {
       voegBerichtToe('gebruiker', label);
       setReisverslag((prev) => [...prev, label].slice(-6));
-      setStap('tempo_budget');
+      setStap(optie === 'eigen_camper' ? 'voertuig_details' : 'tempo_budget');
       return;
     }
     reageerLokaal(label, rexReactie, isFlyDriveHuur ? 'tempo_budget' : 'voertuig_details');
@@ -1304,6 +1337,29 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
     voertuig_details: { label: 'ReX analyseert: camper type, capaciteit en match met route', vraag: 'Kies het meest passende voertuig' },
     genereren_klaar: { label: 'ReX is klaar: alle info is verwerkt, planning kan starten', vraag: 'Start jullie AI-reisplanning' },
   };
+
+  const seizoenWaarschuwingen = seizoenOpgehaald.sleutel === seizoenSleutel ? seizoenOpgehaald.landen : [];
+
+  // Seizoenswaarschuwingen (tekst komt letterlijk uit de database, zie /api/seizoen)
+  const seizoenKaarten = seizoenWaarschuwingen.length === 0 ? null : (
+    <div className="space-y-3">
+      {seizoenWaarschuwingen.map((land) => (
+        <div key={land.landCode} className="bg-[#FFF8E6] border border-[#D6A23A]/50 rounded-2xl px-4 py-3">
+          <p className="flex items-center gap-2 text-xs font-extrabold text-[#0B2735]">
+            <AlertTriangle className="w-4 h-4 text-[#D6A23A] shrink-0" />
+            Seizoenswaarschuwing {land.landNaam}
+          </p>
+          <div className="space-y-2 mt-2">
+            {land.blokken.map((blok, i) => (
+              <p key={`${land.landCode}-${i}`} className="text-[11px] leading-relaxed text-gray-700">
+                <span className="font-extrabold text-[#0B2735]">{blok.label}:</span> {blok.waarschuwing}
+              </p>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 
   return (
     <div 
@@ -1590,6 +1646,8 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   </div>
                 )}
 
+                {seizoenKaarten}
+
                 <button 
                   onClick={handleBevestigDatums} 
                   className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer"
@@ -1859,6 +1917,8 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                     </p>
                   )}
                 </div>
+
+                {seizoenKaarten}
 
                 <button
                   onClick={handleBevestigBestemming}
@@ -2167,7 +2227,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                             ? 'bg-amber-100 text-amber-800 border-amber-300' 
                             : 'bg-rose-100 text-rose-800 border-rose-300';
 
-                          return (
+  return (
                             <div 
                               key={v.id} 
                               className={`p-3.5 rounded-2xl border transition flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${
