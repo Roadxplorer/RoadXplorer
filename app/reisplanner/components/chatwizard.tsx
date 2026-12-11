@@ -1860,7 +1860,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                           }`}
                         >
                           <img
-                            src={countryImages[land.code] || fallbackImage(land.naam)}
+                            src={IMAGE_MAP[land.code] || countryImages[land.code] || fallbackImage(land.naam)}
                             alt={land.naam}
                             className="w-full h-44 object-cover"
                             loading="lazy"
