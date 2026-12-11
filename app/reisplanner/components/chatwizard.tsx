@@ -594,7 +594,9 @@ export default function ChatWizard({
         startDate: profiel.startDatum || null,
         endDate: profiel.eindDatum || null,
         datesFlexible: Boolean(profiel.datumsFlexibel),
-        vehicleLabel: profiel.gekozenHuurVoertuig?.title || vehicleLabels[profiel.voertuigType] || null,
+        vehicleLabel: profiel.gekozenHuurVoertuig?.title
+          || (profiel.voertuigType === 'eigen_camper' ? `Eigen camper - ${profiel.camperType || 'camper'}` : vehicleLabels[profiel.voertuigType])
+          || null,
         comfortLevel: profiel.verwachtLuxeNiveau || null,
         vehiclePreferences: profiel.voertuigEigenVoorkeuren?.trim() || null,
         campingIncluded: typeof profiel.campingOvernachtingen === 'boolean' ? profiel.campingOvernachtingen : null,

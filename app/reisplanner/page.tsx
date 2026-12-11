@@ -559,7 +559,7 @@ export default function ReisplannerPage() {
 
   const getGekozenVoertuigLabel = () => {
     if (profiel.gekozenHuurVoertuig?.title) return profiel.gekozenHuurVoertuig.title;
-    if (profiel.voertuigType === 'eigen_camper') return `Eigen camper (${profiel.camperType || 'camper'}, ${profiel.lengteMeter}m)`;
+    if (profiel.voertuigType === 'eigen_camper') return `Eigen camper - ${profiel.camperType || 'camper'}`;
     if (profiel.voertuigType === 'eigen_caravan') return `Eigen caravan (${profiel.autoMerkModel || 'Auto'})`;
     return 'Nog te kiezen';
   };
