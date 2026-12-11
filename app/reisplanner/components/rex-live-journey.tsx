@@ -475,7 +475,7 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
           )}
 
           <div className="mt-2 flex items-center justify-between border-t border-white/10 pt-2">
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-white/60"><Sparkles className="h-3.5 w-3.5 text-[#E9C16F]" />Samengesteld met ReX AI</span>
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-white/60"><Sparkles className="h-3.5 w-3.5 text-[#E9C16F]" />Samengesteld met ReX AI (ReX AI kan fouten maken)</span>
             <span className="text-sm font-semibold leading-none text-[#E9C16F]" style={{ fontFamily: 'var(--font-caveat), cursive' }}>Your journey, alive.</span>
           </div>
         </div>
