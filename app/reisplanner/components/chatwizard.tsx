@@ -631,9 +631,9 @@ export default function ChatWizard({
       dates: 'datums',
       travelers: 'gezelschap',
       pace: 'tempo_budget',
-      vehicle: reisStijl === 'fly_drive' ? 'route_voorstellen' : 'voertuig_details',
+      vehicle: reisStijl === 'fly_drive' ? 'genereren_klaar' : 'voertuig_details',
       preferences: 'tempo_budget',
-      routeStyle: 'route_voorstellen',
+      routeStyle: 'genereren_klaar',
     }[section];
     setReturnToStap('overzicht_afronding');
     setStap(targetStep);
@@ -1171,11 +1171,14 @@ rexReactie,
       rexReactie = `Fly & Drive gekozen! Jullie vliegen naar ${bestemming} en huren daar een voertuig. Geen lange heenreis — de rondreis start op locatie. Ik stel nu een route op die past bij ${aantal} personen:`;
     }
     
-    if (isFlyDriveHuur) {
-      reageerLokaal(label, rexReactie, 'voertuig_details');
-    } else {
-      reageerLokaal(label, rexReactie, 'voertuig_details');
+    const isEigenVoertuig = optie === 'eigen_camper' || optie === 'eigen_caravan' || optie === 'eigen_auto';
+    if (isEigenVoertuig) {
+      voegBerichtToe('gebruiker', label);
+      setReisverslag((prev) => [...prev, label].slice(-6));
+      setStap('genereren_klaar');
+      return;
     }
+    reageerLokaal(label, rexReactie, isFlyDriveHuur ? 'tempo_budget' : 'voertuig_details');
   };
 
   const handleBevestigVoertuigDetails = () => {
@@ -1329,9 +1332,6 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
       if (voertuig) return `✓ ${voertuig.title} geselecteerd (${voertuig.matchPct}% match). Ik pas routes aan op de afmetingen.`;
       return 'Ik bereken real-time welk voertuig het best past bij jouw reisprofiel en gezelschap.';
     }
-    if (stap === 'route_voorstellen') {
-      return 'De route-stijl is de DNA van je reis — dit bepaalt de mix van snelwegen, bergpassen en verborgen weggetjes.';
-    }
     if (stap === 'genereren_klaar') {
       const bestemming = displayBestemming || profiel.bestemming || '';
       const isEuropa = (profiel.multiCountryLijst || []).some((l: string) => WORLD_DESTINATIONS.some((d) => d.naam === l && d.regio === 'Europa'));
@@ -1350,7 +1350,6 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
     tempo_budget: { label: 'campings, dagafstanden, highlights per sfeer', vraag: 'Wat is jullie reistijl & budget?' },
     voertuig_keuze: { label: 'ReX matcht: campings op voertuigtype, routes op toegankelijkheid', vraag: 'Met welk voertuig gaan jullie?' },
     voertuig_details: { label: 'ReX analyseert: camper type, capaciteit en match met route', vraag: 'Kies het meest passende voertuig' },
-    route_voorstellen: { label: 'ReX genereert: 4 routes op maat van jullie profiel', vraag: 'Welke reisstijl past bij jullie?' },
     genereren_klaar: { label: 'ReX is klaar: alle info is verwerkt, planning kan starten', vraag: 'Start jullie AI-reisplanning' },
   };
 
@@ -2655,7 +2654,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                     <span className="font-extrabold text-[#0B2735] text-xs font-sans">{profiel.gekozenRouteOptie}</span>
                   </div>
                 </div>
-                <button onClick={() => { setReturnToStap('overzicht_afronding'); setStap('route_voorstellen'); }} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0 group-hover:text-[#0B4455] transition">Wijzig</button>
+                <button onClick={() => { setReturnToStap('overzicht_afronding'); setStap('genereren_klaar'); }} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0 group-hover:text-[#0B4455] transition">Wijzig</button>
               </div>
             )}
 
