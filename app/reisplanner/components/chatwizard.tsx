@@ -269,7 +269,7 @@ const SFEER_OPTIES = [
 
 const INTERESSE_OPTIES = [
   'Watervallen', 'Uitzichtpunten', 'Meren & fjorden', 'Wandelen & trails',
-  'Historische steden', 'Musea & cultuur', 'Lokale eten & drinken', 'Kindvriendelijke stops',
+  'Historische steden', 'Musea & cultuur', 'Lokaal eten & drinken', 'Kindvriendelijke stops',
   'Wildlife & natuur', 'Stranden', 'Rustdagen op camping', 'Fotogenieke plekken',
 ];
 
@@ -490,7 +490,7 @@ export default function ChatWizard({
     const routeEndName = isFlyDrive ? eindpuntQuery || destination : destination;
     const imageCountry = WORLD_DESTINATIONS.find((country) => country.naam === selectedDestination)
       || WORLD_DESTINATIONS.find((country) => country.naam === profiel.multiCountryLijst?.[0]);
-    const destinationImage = imageCountry ? countryImages[imageCountry.code] || undefined : undefined;
+    const destinationImage = imageCountry ? IMAGE_MAP[imageCountry.code] || countryImages[imageCountry.code] || fallbackImage(imageCountry.naam) : undefined;
     const travelers = profiel.gezelschap === 'Solo'
       ? 1
       : profiel.gezelschap === 'Stel'
