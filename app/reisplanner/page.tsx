@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { saveReisplan, generateReisId } from '@/lib/reisplannen';
-import { Sparkles, Lock, MessageSquare, Map, Plus, ArrowRight, CheckCircle2, Loader2, User } from 'lucide-react';
+import { Sparkles, Lock, MessageSquare, Map, Plus, ArrowRight, CheckCircle2, Loader2, User, Copy, Phone, CreditCard, RefreshCw } from 'lucide-react';
 
 import AuthModal from './components/authmodal';
 import DagDetailModal from './components/dagdetailmodal';
@@ -104,6 +104,41 @@ export default function ReisplannerPage() {
 
   const [actieveDagDetail, setActieveDagDetail] = useState<any | null>(null);
   const [premiumLimitReached, setPremiumLimitReached] = useState(false);
+
+  // Gedeelde reis (zonder account, betaald via €3)
+  const sharedTokenFromUrl = (() => {
+    if (typeof window === 'undefined') return '';
+    const params = new URLSearchParams(window.location.search);
+    return params.get('t') || params.get('token') || '';
+  })();
+
+  // Token-formaat validatie (berekend tijdens render, geen setState in effect).
+  const tokenFormatError = sharedTokenFromUrl && (sharedTokenFromUrl.length !== 8 || !/^\d+$/.test(sharedTokenFromUrl))
+    ? 'Ongeldige token (moet 8 cijfers zijn).'
+    : null;
+  const [sharedToken, setSharedToken] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const params = new URLSearchParams(window.location.search);
+    const betaald = params.get('betaald');
+    const token = params.get('token') || '';
+    return (betaald === '1' && token) ? token : null;
+  });
+  const [sharedPlanData, setSharedPlanData] = useState<any>(null);
+  const [isLoadingShared, setIsLoadingShared] = useState(false);
+  const [shareError, setShareError] = useState<string | null>(null);
+  const [isSharePaying, setIsSharePaying] = useState(false);
+  const [sharePayError, setSharePayError] = useState<string | null>(null);
+  const [showShareModal, setShowShareModal] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const params = new URLSearchParams(window.location.search);
+    return params.get('betaald') === '1' && Boolean(params.get('token'));
+  });
+  const [tokenInput, setTokenInput] = useState('');
+  const [isSharedMode, setIsSharedMode] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const params = new URLSearchParams(window.location.search);
+    return params.get('betaald') === '1' && Boolean(params.get('token'));
+  });
 
   const handleUpgradePremium = async () => {
     try {
@@ -251,30 +286,92 @@ export default function ReisplannerPage() {
     return () => subscription.unsubscribe();
   }, []);
 
-  // Houd de lokale reisplan-kopie bij en sla op in Supabase zodra er een
-    // volledige dagplanning is. Debounced (2s) zodat dezelfde reis niet
-    // meerdere keren wordt opgeslagen.
-    useEffect(() => {
-      if (typeof window !== 'undefined' && profiel.bestemming) {
-        localStorage.setItem('roadxplorer_rex_reisplan', JSON.stringify(profiel));
+  // Laad een gedeelde reis via ?t=<token> (geen login vereist).
+  useEffect(() => {
+    if (!sharedTokenFromUrl || isSharedMode || isLoadingShared) return;
+    if (tokenFormatError) {
+      return;
+    }
+
+    let active = true;
+    const laadGedeeldeReis = async () => {
+      setIsLoadingShared(true);
+      setShareError(null);
+      try {
+        const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedTokenFromUrl)}`);
+        if (!res.ok) {
+          if (res.status === 404) {
+            setShareError('Reis met deze token niet gevonden.');
+          } else if (res.status === 403) {
+            setShareError('Deze reis is nog niet betaald voor delen.');
+          } else {
+            setShareError('Kon gedeelde reis niet laden.');
+          }
+          setIsLoadingShared(false);
+          return;
+        }
+        const data = await res.json();
+        if (!active) return;
+        if (!data.success) {
+          setShareError(data.fout || 'Kon gedeelde reis niet laden.');
+          setIsLoadingShared(false);
+          return;
+        }
+        setSharedPlanData(data.plan_data || {});
+        setSharedToken(sharedTokenFromUrl);
+        setIsSharedMode(true);
+        if (data.plan_data) {
+          setProfiel((prev) => ({ ...prev, ...data.plan_data, reisId: sharedTokenFromUrl }));
+        }
+        setStap('gezelschap');
+      } catch (e: any) {
+        if (!active) return;
+        setShareError(e.message || 'Fout bij laden gedeelde reis.');
+      } finally {
+        if (active) setIsLoadingShared(false);
       }
-      if (!ingelogdeUser?.id || !profiel.bestemming || !Array.isArray(profiel.dagPlanningsLijst) || profiel.dagPlanningsLijst.length === 0) return;
+    };
 
-      let timeoutId: ReturnType<typeof setTimeout>;
-      let saveInProgress = false;
+    laadGedeeldeReis();
+    return () => {
+      active = false;
+    };
+  }, [sharedTokenFromUrl, isSharedMode, isLoadingShared]);
 
-      const slaOpInSupabase = async () => {
-        if (saveInProgress) return;
-        saveInProgress = true;
-        try {
+  // Houd de lokale reisplan-kopie bij en sla op in Supabase (of via share-API in shared mode).
+  useEffect(() => {
+    if (typeof window !== 'undefined' && profiel.bestemming) {
+      localStorage.setItem('roadxplorer_rex_reisplan', JSON.stringify(profiel));
+    }
+    const isShared = isSharedMode && Boolean(sharedToken);
+    if (!profiel.bestemming || !Array.isArray(profiel.dagPlanningsLijst) || profiel.dagPlanningsLijst.length === 0) return;
+    if (!isShared && !ingelogdeUser?.id) return;
+
+    let timeoutId: ReturnType<typeof setTimeout>;
+    let saveInProgress = false;
+
+    const slaOp = async () => {
+      if (saveInProgress) return;
+      saveInProgress = true;
+      try {
+        if (isShared) {
+          // In shared mode: schrijf wijzigingen via de share-API (geen login vereist).
+          const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken!)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ plan_data: profiel }),
+          });
+          if (!res.ok) {
+            console.warn('Shared autosave mislukt:', res.status);
+          }
+        } else {
           const premium = Boolean(ingelogdeUser?.user_metadata?.is_premium === true);
           const result = await saveReisplan({
             userId: ingelogdeUser.id,
             planData: profiel,
             bestemming: profiel.bestemming,
-            isPremium: Boolean(ingelogdeUser?.user_metadata?.is_premium === true),
+            isPremium: premium,
           });
-
           if (result.blocked) {
             setPremiumLimitReached(true);
             return;
@@ -285,26 +382,27 @@ export default function ReisplannerPage() {
           if (result.reisId && profiel.reisId !== result.reisId) {
             setProfiel((prev) => ({ ...prev, reisId: result.reisId }));
           }
-        } catch (e) {
-          console.warn('Supabase autosave mislukt:', e);
-        } finally {
-          saveInProgress = false;
         }
-      };
+      } catch (e) {
+        console.warn('Autosave mislukt:', e);
+      } finally {
+        saveInProgress = false;
+      }
+    };
 
-      const scheduleSave = () => {
-        if (timeoutId) clearTimeout(timeoutId);
-        timeoutId = setTimeout(() => {
-          slaOpInSupabase();
-        }, 2000); // 2 seconden debounce
-      };
+    const scheduleSave = () => {
+      if (timeoutId) clearTimeout(timeoutId);
+      timeoutId = setTimeout(() => {
+        slaOp();
+      }, 2000); // 2 seconden debounce
+    };
 
-      scheduleSave();
+    scheduleSave();
 
-      return () => {
-        if (timeoutId) clearTimeout(timeoutId);
-      };
-    }, [profiel, ingelogdeUser]);
+    return () => {
+      if (timeoutId) clearTimeout(timeoutId);
+    };
+  }, [profiel, ingelogdeUser, isSharedMode, sharedToken]);
 
   useEffect(() => {
     if (!profiel.datumsFlexibel && profiel.startDatum && profiel.eindDatum) {
@@ -362,6 +460,109 @@ export default function ReisplannerPage() {
     setShowIntroPopup(false);
     setStap('gezelschap');
   };
+
+  // Genereer een 8-cijferige unieke share-token.
+  const genereerShareToken = (): string => {
+    for (let i = 0; i < 100; i++) {
+      const t = Math.floor(10000000 + Math.random() * 90000000).toString();
+      if (/^\d{8}$/.test(t)) return t;
+    }
+    return Math.floor(10000000 + Math.random() * 90000000).toString();
+  };
+
+  // Start het delen van de reis: genereer token, bewaar plan met shareToken (via service-role, geen login vereist), start Stripe-betaling (€3).
+  const initieerShareBetaling = async () => {
+    if (!profiel.bestemming) {
+      setSharePayError('Vul eerst je bestemming in voordat je kunt delen.');
+      return;
+    }
+    setIsSharePaying(true);
+    setSharePayError(null);
+    try {
+      const token = genereerShareToken();
+      const planData = { ...profiel, shareToken: token, sharePaid: false };
+
+      // Maak een share-record aan via de Supabase service-role API (werkt ook zonder ingelogde gebruiker).
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+      if (!supabaseUrl || !serviceKey) {
+        setSharePayError('Server configuratie ontbreekt.');
+        setIsSharePaying(false);
+        return;
+      }
+
+      const now = new Date().toISOString();
+      const insertRes = await fetch(`${supabaseUrl}/rest/v1/reisplannen`, {
+        method: 'POST',
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          'Content-Type': 'application/json',
+          Prefer: 'return=representation',
+        },
+        body: JSON.stringify({
+          user_id: ingelogdeUser?.id || null,
+          bestemming: profiel.bestemming,
+          plan_data: planData,
+          share_token: token,
+          share_paid: false,
+          created_at: now,
+          updated_at: now,
+        }),
+      });
+
+      if (!insertRes.ok) {
+        const errText = await insertRes.text();
+        setSharePayError(`Kon reis niet opslaan: ${errText.slice(0, 200)}`);
+        setIsSharePaying(false);
+        return;
+      }
+
+      const inserted = await insertRes.json();
+      const insertedRow = Array.isArray(inserted) ? inserted[0] : inserted;
+      if (insertedRow?.id && profiel.reisId !== insertedRow.id) {
+        setProfiel((prev) => ({ ...prev, reisId: insertedRow.id }));
+      }
+
+      // Start Stripe-betaling voor delen.
+      const payRes = await fetch('/api/reisplannen/share-pay', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          plan_data: planData,
+          bestemming: profiel.bestemming,
+          share_token: token,
+          email: ingelogdeUser?.email || '',
+        }),
+      });
+      const payData = await payRes.json();
+      if (!payData.success || !payData.url) {
+        setSharePayError(payData.fout || 'Betalingssessie kon niet worden aangemaakt.');
+        setIsSharePaying(false);
+        return;
+      }
+
+      // Redirect naar Stripe Checkout.
+      if (typeof window !== 'undefined') {
+        window.location.href = payData.url;
+      }
+    } catch (e: any) {
+      setSharePayError(e.message || 'Fout bij starten delen.');
+      setIsSharePaying(false);
+    }
+  };
+
+  // Behandelt succesvolle terugkeer van Stripe (?betaald=1&token=...).
+  // sharedToken/isSharedMode/showShareModal worden al via useState-initializer gezet;
+  // dit effect werkt alleen de profiel en URL bij.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (sharedToken && isSharedMode) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setProfiel((prev) => ({ ...prev, shareToken: sharedToken }));
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }, [sharedToken, isSharedMode]);
 
   const [intelligenteVoertuigen, setIntelligenteVoertuigen] = useState<any[]>([]);
   const [matchScoresLaden, setMatchScoresLaden] = useState(false);
@@ -666,6 +867,18 @@ export default function ReisplannerPage() {
               </button>
             )}
 
+            {ingelogdeUser && heeftBestaandPlan && !isSharedMode && (
+              <button
+                type="button"
+                onClick={() => { setShowShareModal(true); setSharePayError(null); }}
+                className="px-3.5 py-1.5 rounded-xl text-xs font-black transition flex items-center gap-1.5 cursor-pointer bg-[#0B2735] text-white shadow-sm"
+                title="Deel deze reis met reisgenoten"
+              >
+                <CreditCard className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Deel reis (€3)</span>
+              </button>
+            )}
+
             <Link 
               href="/" 
               className="text-xs font-medium text-gray-300 hover:text-white underline px-2 py-1 transition"
@@ -682,8 +895,72 @@ export default function ReisplannerPage() {
           <div className="w-12 h-12 border-4 border-[#0B7A7B] border-t-transparent rounded-full animate-spin mx-auto" />
           <p className="text-xs font-bold text-gray-500">ReX AI Reisplanner initialiseren...</p>
         </div>
+      ) : isSharedMode ? (
+        /* GEGEDEELDE REIS (via ?t=<token>) — geen login vereist */
+        isDashboardView ? (
+          <>
+            {premiumLimitReached && (
+              <div className="w-full px-3 sm:px-5 lg:px-8 mt-4 mb-6">
+                <div className="bg-[#FDF2E8] border border-[#D6A23A] rounded-3xl p-6 text-center">
+                  <div className="text-[#9C4A04] font-black text-lg mb-2">⭐ Premium-account vereist</div>
+                  <p className="text-[#0B2735] text-sm mb-4">
+                    Je hebt het maximum van 3 opgeslagen reizen bereikt. Upgrade naar Premium om onbeperkt reizen te bewaren.
+                  </p>
+                  <button
+                    onClick={handleUpgradePremium}
+                    className="bg-[#0B2735] hover:bg-[#0B4455] text-white font-bold py-2 px-6 rounded-xl text-sm transition mb-2 block mx-auto"
+                  >
+                    ⭐ Upgrade naar Premium – eenmalig €10,00
+                  </button>
+                  <button
+                    onClick={() => setPremiumLimitReached(false)}
+                    className="bg-[#0B2735] hover:bg-[#0B4455] text-white font-bold py-2 px-6 rounded-xl text-sm transition"
+                  >
+                    Sluit
+                  </button>
+                </div>
+              </div>
+            )}
+            <div className="w-full mt-4 pb-safe">
+              <ReisDashboard
+                profiel={profiel}
+                setProfiel={setProfiel}
+                setStap={setStap}
+                displayVertrek={displayVertrek}
+                displayBestemming={displayBestemming}
+                getGekozenVoertuigLabel={getGekozenVoertuigLabel}
+                voegDagToe={voegDagToe}
+                verwijderDag={verwijderDag}
+                setActieveDagDetail={setActieveDagDetail}
+                genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
+                onUpdateDag={handleUpdateDag}
+                onOpenAuth={() => setShowIntroPopup(true)}
+              />
+            </div>
+            </>
+        ) : (
+          <div className="w-full px-2 sm:px-4 lg:px-6 mt-4 pb-safe">
+            <ChatWizard
+              berichten={berichten}
+              setBerichten={setBerichten}
+              rexTypt={rexTypt}
+              setRexTypt={setRexTypt}
+              stap={stap}
+              setStap={setStap}
+              returnToStap={returnToStap}
+              setReturnToStap={setReturnToStap}
+              profiel={profiel}
+              setProfiel={setProfiel}
+              voertuigenLaden={matchScoresLaden}
+              intelligenteVoertuigen={intelligenteVoertuigen}
+              genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
+              displayVertrek={displayVertrek}
+              displayBestemming={displayBestemming}
+            />
+          </div>
+        )
       ) : !ingelogdeUser ? (
-        /* AUTH GATE: CHATWIZARD KAN ALLEEN GESTART WORDEN ALS INLOGD */
+        /* ENTREE-SCHERM: geen account — kies persoonlijk (gratis) of gedeeld (€3) */
         <div className="max-w-xl mx-auto px-4 py-10 sm:py-16 animate-in fade-in zoom-in-95 duration-200">
           <div className="bg-white rounded-3xl p-6 sm:p-10 shadow-xl border border-gray-100 text-center space-y-6">
             <div className="w-20 h-20 rounded-3xl bg-white flex items-center justify-center mx-auto shadow-lg ring-4 ring-[#D6A23A]/30 overflow-hidden">
@@ -692,112 +969,62 @@ export default function ReisplannerPage() {
 
             <div className="space-y-2">
               <span className="inline-flex items-center gap-1.5 bg-[#0B7A7B]/10 text-[#0B7A7B] text-xs font-extrabold uppercase tracking-wider px-3.5 py-1 rounded-full">
-                <Lock className="w-3 h-3" /> Inloggen vereist voor ReX ChatWizard
+                RoadXplorer ReX AI Reisplanner
               </span>
               <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0B2735]">
-                Log in om de ChatWizard te starten
+                Start jouw camperreis
               </h2>
               <p className="text-xs sm:text-sm text-gray-600 leading-relaxed max-w-md mx-auto">
-                Om samen met AI-assistent <strong className="text-[#0B2735]">ReX</strong> jouw gepersonaliseerde roadtrip samen te stellen, routes te genereren en campings op te slaan, moet je ingelogd zijn.
+                Stel samen met ReX je roadtrip samen. Persoonlijk gebruik is gratis. Wil je de reis met reisgenoten delen? Dat kost eenmalig €3,00.
               </p>
             </div>
 
-            <div className="flex bg-[#F4F6F7] p-1.5 rounded-2xl text-xs font-bold">
+            <div className="space-y-3">
               <button
                 type="button"
-                onClick={() => { setAuthModus('login'); setAuthFout(''); }}
-                className={`flex-1 py-2.5 rounded-xl transition cursor-pointer ${
-                  authModus === 'login' ? 'bg-white text-[#0B2735] shadow-sm' : 'text-gray-500 hover:text-gray-800'
-                }`}
+                onClick={startGesprek}
+                className="w-full py-4 px-6 rounded-2xl bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black text-sm shadow-md transition flex items-center justify-center gap-2"
               >
-                Inloggen
+                <Plus className="w-4 h-4" />
+                <span>Start persoonlijke reis (gratis)</span>
               </button>
+
               <button
                 type="button"
-                onClick={() => { setAuthModus('register'); setAuthFout(''); }}
-                className={`flex-1 py-2.5 rounded-xl transition cursor-pointer ${
-                  authModus === 'register' ? 'bg-white text-[#0B2735] shadow-sm' : 'text-gray-500 hover:text-gray-800'
-                }`}
+                onClick={() => { setShowShareModal(true); setSharePayError(null); }}
+                className="w-full py-4 px-6 rounded-2xl bg-[#0B2735] hover:bg-[#0B4455] text-white font-black text-sm shadow-md transition flex items-center justify-center gap-2"
               >
-                Account aanmaken
+                <CreditCard className="w-4 h-4" />
+                <span>Maak een gedeelde reis (€3,00)</span>
               </button>
-            </div>
 
-            <form onSubmit={handleAuth} className="space-y-3.5 text-left">
-              {authModus === 'register' && (
-                <div>
-                  <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Jouw naam / voornaam</label>
-                  <input
-                    type="text"
-                    required
-                    value={voornaam}
-                    onChange={(e) => setVoornaam(e.target.value)}
-                    placeholder="Bijv. Sander of Familie de Vries"
-                    className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-xs font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B] transition"
-                  />
-                </div>
-              )}
-
-              <div>
-                <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">E-mailadres</label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="naam@voorbeeld.nl"
-                  className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-xs font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B] transition"
-                />
+              <div className="pt-3 border-t border-gray-100 flex items-center justify-center gap-4 text-[11px] text-gray-500 font-medium">
+                <span className="flex items-center gap-1">
+                  <Lock className="w-3.5 h-3.5 text-gray-400" />
+                  <span>Of log in voor extra opties</span>
+                </span>
               </div>
 
-              <div>
-                <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Wachtwoord</label>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={wachtwoord}
-                  onChange={(e) => setWachtwoord(e.target.value)}
-                  placeholder="Minimaal 6 tekens"
-                  className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-xs font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B] transition"
-                />
+              <div className="flex bg-[#F4F6F7] p-1.5 rounded-2xl text-xs font-bold mt-2">
+                <button
+                  type="button"
+                  onClick={() => { setAuthModus('login'); setAuthFout(''); }}
+                  className={`flex-1 py-2.5 rounded-xl transition cursor-pointer ${
+                    authModus === 'login' ? 'bg-white text-[#0B2735] shadow-sm' : 'text-gray-500 hover:text-gray-800'
+                  }`}
+                >
+                  Inloggen
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setAuthModus('register'); setAuthFout(''); }}
+                  className={`flex-1 py-2.5 rounded-xl transition cursor-pointer ${
+                    authModus === 'register' ? 'bg-white text-[#0B2735] shadow-sm' : 'text-gray-500 hover:text-gray-800'
+                  }`}
+                >
+                  Account aanmaken
+                </button>
               </div>
-
-              {authFout && (
-                <p className="text-xs text-red-600 bg-red-50 p-3 rounded-2xl font-semibold border border-red-100">
-                  ⚠️ {authFout}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                disabled={authBezig}
-                className="w-full py-4 px-6 rounded-2xl bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black text-sm shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                {authBezig ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Even verifiëren...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>{authModus === 'login' ? 'Inloggen & Start ChatWizard' : 'Account aanmaken & Start ChatWizard'}</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                )}
-              </button>
-            </form>
-
-            <div className="pt-2 border-t border-gray-100 flex items-center justify-center gap-4 text-[11px] text-gray-500 font-medium">
-              <span className="flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Veilig opgeslagen
-              </span>
-              <span className="flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> ACSI Campings
-              </span>
-              <span className="flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> 100% Gratis
-              </span>
             </div>
           </div>
         </div>
@@ -863,6 +1090,109 @@ export default function ReisplannerPage() {
             displayVertrek={displayVertrek}
             displayBestemming={displayBestemming}
           />
+        </div>
+      )}
+
+      {/* SHARE MODAL — toon 8-cijferige token na succesvolle betaling */}
+      {showShareModal && (
+        <div className="fixed inset-0 z-[9999] bg-[#0B2735]/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-8 shadow-2xl border border-gray-100 text-center space-y-6">
+            <div className="w-16 h-16 rounded-full bg-[#0B7A7B]/10 text-[#0B7A7B] flex items-center justify-center text-4xl mx-auto">
+              <CreditCard className="w-8 h-8" />
+            </div>
+
+            <div className="space-y-2">
+              <span className="inline-flex items-center gap-1.5 bg-[#D6A23A]/10 text-[#9C4A04] text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full">
+                Gedeelde reis klaar
+              </span>
+              <h3 className="text-xl font-extrabold text-[#0B2735]">Je reis is klaar om te delen</h3>
+              <p className="text-sm text-gray-600">
+                Deel deze 8-cijferige code met je reisgenoten. Zij kunnen deze invullen op de website om jouw reis te bekijken én aan te vullen.
+              </p>
+            </div>
+
+            <div className="bg-[#F4F6F7] rounded-2xl p-4 border border-gray-200">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-[10px] font-bold text-gray-500 uppercase">Je deelcode</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (sharedToken) {
+                      navigator.clipboard.writeText(sharedToken).then(() => {
+                        setSharePayError(null);
+                      });
+                    }
+                  }}
+                  className="text-[10px] text-[#0B7A7B] font-bold hover:underline"
+                >
+                  Kopieer
+                </button>
+              </div>
+              <div className="flex justify-center">
+                <span className="text-3xl font-black letter-spacing-tight text-[#0B2735] tracking-[0.1em] font-mono">
+                  {sharedToken}
+                </span>
+              </div>
+              <p className="text-[10px] text-gray-400 mt-2">Deel via WhatsApp, e-mail of sms</p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  if (sharedToken && typeof window !== 'undefined') {
+                    const text = `Bekijk en vul onze camperreis in met code ${sharedToken}`;
+                    const url = `${window.location.origin}/reisplanner?t=${sharedToken}`;
+                    const waUrl = `https://wa.me/?text=${encodeURIComponent(text + ' ' + url)}`;
+                    window.open(waUrl, '_blank');
+                  }
+                }}
+                className="flex-1 py-3 rounded-2xl bg-[#25D366] hover:bg-[#1eb755] text-white font-bold text-sm transition flex items-center justify-center gap-2"
+              >
+                <Phone className="w-4 h-4" />
+                <span>Delen via WhatsApp</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowShareModal(false)}
+                className="flex-1 py-3 rounded-2xl bg-gray-100 hover:bg-gray-200 text-[#0B2735] font-bold text-sm transition"
+              >
+                Sluiten
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TOKEN INPUT — voor reisgenoten om een gedeelde reis te openen */}
+      {!ingelogdeUser && !isSharedMode && !authLoading && sharedTokenFromUrl === '' && (
+        <div className="fixed bottom-6 right-6 z-50">
+          <div className="bg-white rounded-2xl shadow-xl border border-gray-200 p-4 w-full max-w-xs">
+            <h3 className="text-sm font-extrabold text-[#0B2735] mb-2">Heeft je een deelcode?</h3>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                maxLength={8}
+                value={tokenInput}
+                onChange={(e) => setTokenInput(e.target.value.replace(/\D/g, ''))}
+                placeholder="12345678"
+                className="flex-1 bg-[#F4F6F7] border border-gray-200 rounded-xl px-3 py-2.5 text-xs font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B] font-mono tracking-widest text-center"
+              />
+              <button
+                type="button"
+                disabled={tokenInput.length !== 8}
+                onClick={() => {
+                  if (typeof window !== 'undefined') {
+                    window.location.href = `/reisplanner?t=${tokenInput}`;
+                  }
+                }}
+                className="px-4 py-2.5 rounded-xl bg-[#0B2735] hover:bg-[#0B4455] text-white text-xs font-bold transition disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Open
+              </button>
+            </div>
+            <p className="text-[10px] text-gray-500 mt-2">Vul de 8-cijferige code in die de reiseigenaar deelde.</p>
+          </div>
         </div>
       )}
 

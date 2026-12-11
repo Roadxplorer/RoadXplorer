@@ -63,6 +63,8 @@ async function doeSave({
   reisId,
   limit,
   isPremium,
+  shareToken,
+  sharePaid,
 }: {
   userId: string;
   planData: object;
@@ -70,9 +72,16 @@ async function doeSave({
   reisId: string;
   limit: number;
   isPremium: boolean;
+  shareToken?: string;
+  sharePaid?: boolean;
 }): Promise<SaveReisplanResult> {
   const input = (planData || {}) as ReisPlan;
-  const plan: ReisPlan = { ...input, reisId };
+  const plan: ReisPlan = {
+    ...input,
+    reisId,
+    ...(shareToken ? { shareToken } : {}),
+    ...(sharePaid !== undefined ? { sharePaid } : {}),
+  };
   const titel = bestemming || input.bestemming || 'Mijn reis';
   const now = new Date().toISOString();
 
@@ -131,15 +140,19 @@ export async function saveReisplan({
   bestemming,
   limit = MAX_FREE_TRIPS,
   isPremium = false,
+  shareToken,
+  sharePaid,
 }: {
   userId: string;
   planData: object;
   bestemming?: string;
   limit?: number;
   isPremium?: boolean;
+  shareToken?: string;
+  sharePaid?: boolean;
 }): Promise<SaveReisplanResult> {
   const input = (planData || {}) as ReisPlan;
   const reisId: string = input.reisId || generateReisId();
   const key = `${userId}:${reisId}`;
-  return metSaveSlot(key, () => doeSave({ userId, planData, bestemming, reisId, limit, isPremium }));
+  return metSaveSlot(key, () => doeSave({ userId, planData, bestemming, reisId, limit, isPremium, shareToken, sharePaid }));
 }

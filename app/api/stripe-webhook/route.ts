@@ -34,28 +34,69 @@ export async function POST(request: NextRequest) {
 
     if (event.type === 'checkout.session.completed') {
       const session = event.data.object as Stripe.Checkout.Session;
-      const userId = session.metadata?.user_id || session.client_reference_id;
+      const metadata = session.metadata || {};
+      const product = metadata.product;
 
-      if (userId && session.payment_status === 'paid') {
+      if (session.payment_status === 'paid') {
         const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 
-        // Gebruik service-role key om user_metadata via auth admin API bij te werken.
-        const res = await fetch(`${supabaseUrl}/auth/v1/admin/users/${userId}`, {
-          method: 'PUT',
-          headers: {
-            Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ user_metadata: { is_premium: true } }),
-        });
-
-        if (!res.ok) {
-          const errText = await res.text();
-          console.error('Premium update mislukt:', errText);
-          return NextResponse.json({ success: false, fout: 'Premium-update mislukt' }, { status: 500 });
+        // Premium-upgrade: zet is_premium=true + plan='premium' in user_metadata.
+        // Eerst bestaande metadata ophalen en mergen, zodat velden als full_name behouden blijven.
+        if (product === 'roadxplorer_premium') {
+          const userId = metadata.user_id || session.client_reference_id;
+          if (userId) {
+            const adminHeaders = {
+              Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
+              'Content-Type': 'application/json',
+            };
+            let bestaandeMeta: Record<string, unknown> = {};
+            const getRes = await fetch(`${supabaseUrl}/auth/v1/admin/users/${userId}`, { headers: adminHeaders });
+            if (getRes.ok) {
+              const bestaandeUser = await getRes.json();
+              bestaandeMeta = bestaandeUser.user_metadata ?? {};
+            }
+            const res = await fetch(`${supabaseUrl}/auth/v1/admin/users/${userId}`, {
+              method: 'PUT',
+              headers: adminHeaders,
+              body: JSON.stringify({
+                user_metadata: { ...bestaandeMeta, is_premium: true, plan: 'premium' },
+              }),
+            });
+            if (!res.ok) {
+              const errText = await res.text();
+              console.error('Premium update mislukt:', errText);
+            } else {
+              console.log(`Gebruiker ${userId} is nu Premium.`);
+            }
+          }
         }
 
-        console.log(`Gebruiker ${userId} is nu Premium.`);
+        // Reis delen (nieuwe logica): zet share_paid=true op de reisplannen-rij met matchende share_token.
+        if (product === 'reis_delen') {
+          const shareToken = metadata.share_token || session.client_reference_id;
+          if (shareToken) {
+            try {
+              const res = await fetch(`${supabaseUrl}/rest/v1/reisplannen?share_token=eq.${encodeURIComponent(shareToken)}`, {
+                method: 'PATCH',
+                headers: {
+                  apikey: process.env.SUPABASE_SERVICE_ROLE_KEY!,
+                  Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
+                  'Content-Type': 'application/json',
+                  Prefer: 'return=minimal',
+                },
+                body: JSON.stringify({ share_paid: true, updated_at: new Date().toISOString() }),
+              });
+              if (!res.ok) {
+                const errText = await res.text();
+                console.error('Share-paid update mislukt:', errText);
+              } else {
+                console.log(`Share-token ${shareToken} is nu betaald.`);
+              }
+            } catch (e) {
+              console.error('Share-paid update fout:', e);
+            }
+          }
+        }
       }
     }
 
