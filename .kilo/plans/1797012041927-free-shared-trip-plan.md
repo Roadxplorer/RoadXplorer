@@ -39,6 +39,14 @@ Client (`app/reisplanner/page.tsx`):
 - Deel-autosave (POST `/api/reisplannen/share/<token>`) blijft ongewijzigd.
 - Privacyverklaring: "Gedeelde reizen (betaald)" → "Gedeelde reizen" (gratis, 30 dagen).
 
+## Cleanup UI (nieuwe eisen uit opmerking)
+
+In `app/reisplanner/page.tsx` (share modal, ~regel 1108-1175) en `initieerShareBetaling`:
+- Verwijder de `isSharePaying` state en de spinner ("Token genereren...") in de modal.
+- Verwijder de debug-rij in de modal ("Token: ..." of "Geen token (nog)").
+- Verwijder de console.log statements (initieerShareBetaling en na token-receptie).
+- De modal toont uitsluitend: token (als `sharedToken` is gezet) of de foutmelding (`sharePayError`).
+
 ## Geen DB-migratie nodig
 
 `share_token_hash`, `share_expires_at`, `share_paid` kolommen bestaan al (20261211_reisplannen_share_token_secure.sql). Er wordt niets nieuw toegevoegd; `share_paid: true` bij insert.
@@ -47,7 +55,8 @@ Client (`app/reisplanner/page.tsx`):
 
 - Bestaande records met `share_paid: false` (van vroeger): de GET/POST betaald-check wordt verwijderd, dus die records worden nu ook toegankelijk — in lijn met "gratis".
 - De token-generatie: 8-cijferig (10000000-99999999); kans op duplicaat is verwaarloosbaar voor dit gebruik.
-- `sharePayError`/`isSharePaying` state: de knoppen kunnen direct de async API aanroepen; isSharePaying kan nog gebruikt worden voor een "Token genereren..." toestand.
+- `isSharePaying` state: **verwijder** - er is geen "betaald"-status meer. Klik op de knop → API call → modal toont direct de deelcode (of een foutmelding). Geen spinner/loading state in de modal.
+- Debug-logging (console.log in `initieerShareBetaling` en na token-receptie) en de debug-rij in de modal ("Token: ..." of "Geen token (nog)") worden **verwijderd**; de modal toont alleen de token of de foutmelding.
 
 ## Validatie
 
