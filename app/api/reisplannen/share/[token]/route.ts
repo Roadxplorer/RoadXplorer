@@ -39,6 +39,119 @@ async function zoekRij(admin: any, tokenHash: string, kolommen: string) {
   return null;
 }
 
+// Server-eigen keys in plan_data: nooit door de client meesturen/overschrijven.
+const SERVER_KEYS = new Set(['_activity', '_lastChange', '_shareExpiresAt', 'shareToken', 'sharePaid', 'reisId']);
+
+// Leesbare labels voor de activiteitendiff ("wat is er aangepast").
+const FIELD_LABELS: Record<string, string> = {
+  bestemming: 'Bestemming',
+  vertrekLocatie: 'Vertrekplek',
+  aankomstLocatie: 'Aankomstplek',
+  startDatum: 'Startdatum',
+  eindDatum: 'Einddatum',
+  totaalNachten: 'Reisduur',
+  datumsFlexibel: 'Flexibele data',
+  gezelschap: 'Gezelschap',
+  voorWie: 'Voor wie',
+  aantalPersonen: 'Aantal personen',
+  aantalKinderen: 'Aantal kinderen',
+  huisdierenMee: 'Huisdieren',
+  sfeer: 'Sfeer',
+  specifiekeWensen: 'Wensen',
+  specifiekeInteresses: 'Interesses',
+  budgetNiveau: 'Budget',
+  voertuigType: 'Voertuigtype',
+  gekozenHuurVoertuig: 'Voertuig',
+  gekozenRouteOptie: 'Route',
+  multiCountryLijst: 'Landen',
+  camperErvaring: 'Camperervaring',
+  reisritme: 'Reisritme',
+  campingVoorkeur: 'Campingvoorkeur',
+  tolwegenVoorkeur: 'Tolwegenvoorkeur',
+  maxRijUrenHeenreis: 'Max rijuren heenreis',
+  maxRijUrenOpBestemming: 'Max rijuren ter plekke',
+  autoMerkModel: 'Auto',
+  lengteMeter: 'Voertuiglengte',
+  hoogteMeter: 'Voertuighoogte',
+  gewichtKg: 'Voertuiggewicht',
+  notities: 'Notities',
+  interessanteBezienswaardighedenKaart: 'Bezienswaardigheden',
+  reisvoorzieningen: 'Reisvoorzieningen',
+};
+
+function sanitizeEditedBy(value: any): string {
+  const s = typeof value === 'string' ? value.trim().slice(0, 40) : '';
+  return s || 'Reisgenoot';
+}
+
+// Verwijder server-eigen keys uit een plan_data-object.
+function schoonPlan(plan: any): Record<string, any> {
+  const out: Record<string, any> = {};
+  if (!plan || typeof plan !== 'object') return out;
+  for (const [k, v] of Object.entries(plan)) {
+    if (!SERVER_KEYS.has(k)) out[k] = v;
+  }
+  return out;
+}
+
+// Canonieke serialisatie (objectkeys gesorteerd): Postgres jsonb bewaart de
+// sleutelvolgorde niet, dus plain JSON.stringify geeft vals-positieve diffs.
+function canonical(value: any): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
+  if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
+  const keys = Object.keys(value).sort();
+  return '{' + keys.map((k) => JSON.stringify(k) + ':' + canonical(value[k])).join(',') + '}';
+}
+
+// Veldniveau-diff tussen oud en nieuw plan_data → leesbare wijzigingenlabels.
+function diffPlanData(oudPlan: any, nieuwPlan: any): string[] {
+  const oud = schoonPlan(oudPlan);
+  const nieuw = schoonPlan(nieuwPlan);
+  const changes: string[] = [];
+
+  const keys = new Set([...Object.keys(oud), ...Object.keys(nieuw)]);
+  for (const k of keys) {
+    if (k === 'dagPlanningsLijst') continue;
+    if (canonical(oud[k]) !== canonical(nieuw[k])) {
+      changes.push(FIELD_LABELS[k] || k);
+    }
+  }
+
+  const oudDagen = Array.isArray(oud.dagPlanningsLijst) ? oud.dagPlanningsLijst : [];
+  const nieuwDagen = Array.isArray(nieuw.dagPlanningsLijst) ? nieuw.dagPlanningsLijst : [];
+  if (oudDagen.length !== nieuwDagen.length) {
+    changes.push(`Dagplanning: ${oudDagen.length} → ${nieuwDagen.length} dagen`);
+  } else if (canonical(oudDagen) !== canonical(nieuwDagen)) {
+    changes.push('Dagplanning aangepast');
+  }
+
+  return changes;
+}
+
+// Bouw het op te slaan plan_data: clientdata geschoond + behoud token/vervaldatum
+// + nieuwe _lastChange/_activity op basis van de server-side diff.
+function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string) {
+  const oud = oudPlan || {};
+  const stored: Record<string, any> = { ...schoonPlan(nieuwPlan), sharePaid: true };
+
+  if (oud.shareToken) stored.shareToken = oud.shareToken;
+  if (oud._shareExpiresAt) stored._shareExpiresAt = oud._shareExpiresAt;
+  else if (nieuwPlan && typeof nieuwPlan === 'object' && nieuwPlan._shareExpiresAt) stored._shareExpiresAt = nieuwPlan._shareExpiresAt;
+
+  const changes = diffPlanData(oud, nieuwPlan);
+  if (changes.length > 0) {
+    const lastChange = { by: editedBy, at: new Date().toISOString(), changes };
+    stored._lastChange = lastChange;
+    const oudActivity = Array.isArray(oud._activity) ? oud._activity : [];
+    stored._activity = [lastChange, ...oudActivity].slice(0, 25);
+  } else {
+    if (oud._lastChange) stored._lastChange = oud._lastChange;
+    if (Array.isArray(oud._activity)) stored._activity = oud._activity;
+  }
+
+  return stored;
+}
+
 // GET /api/reisplannen/share/[token] — lees gedeelde reisplan (geen login vereist, gratis)
 // POST /api/reisplannen/share/[token] — werk gedeeld reisplan bij (gratis, geen betalingscheck)
 export async function GET(request: Request, { params }: { params: Promise<{ token: string }> }) {
@@ -117,16 +230,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         }
 
         const body = await request.json();
-        const { plan_data } = body || {};
+        const { plan_data, editedBy } = body || {};
         if (!plan_data || typeof plan_data !== 'object') {
           return NextResponse.json({ success: false, fout: 'plan_data is verplicht.' }, { status: 400 });
         }
 
-        // Behoud token + vervaldatum uit de bestaande rij
-        const oud = bestaand.plan_data || {};
-        const mergedPlan = { ...plan_data, sharePaid: true };
-        if (oud._shareExpiresAt) mergedPlan._shareExpiresAt = oud._shareExpiresAt;
-        if (oud.shareToken) mergedPlan.shareToken = oud.shareToken;
+        // Server-side diff voor activiteitendossier (behoud token + vervaldatum uit de bestaande rij)
+        const mergedPlan = bouwOpgeslagenPlan(bestaand.plan_data || {}, plan_data, sanitizeEditedBy(editedBy));
 
         const now = new Date().toISOString();
         const { error } = await admin
@@ -156,11 +266,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   const body = await request.json();
-  const { plan_data } = body || {};
+  const { plan_data, editedBy } = body || {};
   if (!plan_data || typeof plan_data !== 'object') {
     return NextResponse.json({ success: false, fout: 'plan_data is verplicht.' }, { status: 400 });
   }
 
-  devShareStore.set(tokenHash, { ...devData, plan_data: { ...plan_data, _shareExpiresAt: devData.expiresAt } });
+  const opgeslagen = bouwOpgeslagenPlan(devData.plan_data || {}, plan_data, sanitizeEditedBy(editedBy));
+  if (!opgeslagen._shareExpiresAt) opgeslagen._shareExpiresAt = devData.expiresAt;
+  devShareStore.set(tokenHash, { ...devData, plan_data: opgeslagen });
   return NextResponse.json({ success: true });
 }

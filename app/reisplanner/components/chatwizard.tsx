@@ -69,6 +69,7 @@ interface ChatWizardProps {
   displayVertrek: string;
   displayBestemming: string;
   onDeelReis?: () => void;
+  skipIntro?: boolean;
 }
 
 type CoordinateValue = number | string;
@@ -258,6 +259,7 @@ export default function ChatWizard({
   displayVertrek,
   displayBestemming,
   onDeelReis,
+  skipIntro,
 }: ChatWizardProps) {
   const chatEindeRef = useRef<HTMLDivElement>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
@@ -274,7 +276,8 @@ export default function ChatWizard({
     setProfiel((p: any) => ({ ...p, camperType: t }));
     setCamperType(t);
   };
-  const [introVoltooid, setIntroVoltooid] = useState(false);
+  const [introVoltooid, setIntroVoltooid] = useState(!!skipIntro);
+  useEffect(() => { if (skipIntro) setIntroVoltooid(true); }, [skipIntro]);
   const [toasts, setToasts] = useState<Array<{id: number; message: string; type: 'error' | 'info' | 'success'}>>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('populair');
@@ -778,7 +781,7 @@ export default function ChatWizard({
   }, []);
 
   useEffect(() => {
-    if (stap === 'gezelschap' && berichten.length === 0 && !rexTypt) {
+    if (!skipIntro && stap === 'gezelschap' && berichten.length === 0 && !rexTypt) {
       setIntroVoltooid(false);
       const introNaam = profiel.voorWie && profiel.voorWie.trim() !== ''
         ? profiel.voorWie

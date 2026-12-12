@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, Suspense } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { saveReisplan, generateReisId } from '@/lib/reisplannen';
@@ -87,6 +87,74 @@ interface ReisProfiel {
   sharePaid?: boolean;
 }
 
+// Payload voor gedeelde reizen: volledige profiel minus username en server-keys
+// (_activity/_lastChange zijn eigendom van de server-side diff).
+function gedeeldePayload(p: any): Record<string, any> {
+  const out: Record<string, any> = { ...(p || {}) };
+  delete out.username;
+  delete out._activity;
+  delete out._lastChange;
+  return out;
+}
+
+// Canonieke serialisatie (objectkeys gesorteerd) voor sync-vergelijkingen:
+// Postgres jsonb bewaart de sleutelvolgorde niet.
+function canoniekStringify(value: any): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
+  if (Array.isArray(value)) return '[' + value.map(canoniekStringify).join(',') + ']';
+  const keys = Object.keys(value).sort();
+  return '{' + keys.map((k) => JSON.stringify(k) + ':' + canoniekStringify(value[k])).join(',') + '}';
+}
+
+// Weergavenaam per deelcode (sessionStorage, geen account nodig).
+function getShareNaam(token: string | null): string {
+  if (!token || typeof window === 'undefined') return '';
+  try {
+    return window.sessionStorage.getItem(`rx_share_naam_${token}`) || '';
+  } catch {
+    return '';
+  }
+}
+
+function setShareNaam(token: string | null, naam: string) {
+  if (!token || typeof window === 'undefined') return;
+  try {
+    const key = `rx_share_naam_${token}`;
+    const trimmed = naam.trim().slice(0, 40);
+    if (trimmed) window.sessionStorage.setItem(key, trimmed);
+    else window.sessionStorage.removeItem(key);
+  } catch {
+    // sessionStorage niet beschikbaar — naam blijft anoniem ('Reisgenoot')
+  }
+}
+
+// "zojuist" / "5 min geleden" / "2 uur geleden" / datum
+function relatieveTijd(iso: string | undefined): string {
+  if (!iso) return '';
+  const toen = new Date(iso).getTime();
+  if (Number.isNaN(toen)) return '';
+  const diffMs = Date.now() - toen;
+  const minuten = Math.floor(diffMs / 60000);
+  if (minuten < 1) return 'zojuist';
+  if (minuten < 60) return `${minuten} min geleden`;
+  const uren = Math.floor(minuten / 60);
+  if (uren < 24) return uren === 1 ? '1 uur geleden' : `${uren} uur geleden`;
+  const dagen = Math.floor(uren / 24);
+  if (dagen < 7) return dagen === 1 ? '1 dag geleden' : `${dagen} dagen geleden`;
+  return new Date(iso).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' });
+}
+
+// Eerste onvolledige wizardstap o.b.v. een (gedeeld) profiel.
+function eersteOnvolledigeStap(p: any): Stap {
+  if (!p?.gezelschap) return 'gezelschap';
+  if (!p.datumsFlexibel && !(p.startDatum && p.eindDatum) && !(p.totaalNachten > 0)) return 'datums';
+  if (!(typeof p.bestemming === 'string' && p.bestemming.trim()) && !(Array.isArray(p.multiCountryLijst) && p.multiCountryLijst.length > 0)) return 'bestemming_sfeer';
+  if (!p.budgetNiveau) return 'tempo_budget';
+  if (!p.voertuigType) return 'voertuig_keuze';
+  if (Array.isArray(p.dagPlanningsLijst) && p.dagPlanningsLijst.length > 0) return 'overzicht_afronding';
+  return 'gezelschap';
+}
+
 export default function ReisplannerPage() {
   const [ingelogdeUser, setIngelogdeUser] = useState<any>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -143,6 +211,12 @@ export default function ReisplannerPage() {
     const params = new URLSearchParams(window.location.search);
     return params.get('betaald') === '1' && Boolean(params.get('token'));
   });
+  // Samengeplande reis: naamvraag, activiteitenweergave en sync-tracking
+  const [showNaamModal, setShowNaamModal] = useState(false);
+  const [naamInput, setNaamInput] = useState('');
+  const [showActiviteit, setShowActiviteit] = useState(false);
+  const lastSyncedRef = useRef<string>('');
+  const seededVoorTokenRef = useRef<string>('');
 
   const handleUpgradePremium = async () => {
     try {
@@ -220,17 +294,20 @@ export default function ReisplannerPage() {
           let naam = user.user_metadata?.full_name || user.email?.split('@')[0] || 'Reiziger';
           if (naam.toLowerCase() === 'rx') naam = 'Reiziger';
 
-          // /reisplanner is ALTIJD een verse start van de ReX-chatwizard.
-          // Het eerder opgeslagen reisplan (reisdashboard) wordt NIET hier geladen,
-          // maar uitsluitend getoond via Mijn Account -> Reiziger -> Mijn Reis.
-          setProfiel({ ...DEFAULT_PROFIEL, username: naam, reisId: generateReisId() });
-          setStap('gezelschap');
-
-          // /reisplanner is ALTIJD een verse start van de ReX-chatwizard.
-          localStorage.removeItem('roadxplorer_rex_reisplan');
+          if (sharedTokenFromUrl) {
+            // Gedeelde reis via ?t= wordt door de loader geladen — niet resetten
+            setProfiel((prev) => ({ ...prev, username: naam }));
+          } else {
+            // /reisplanner is ALTIJD een verse start van de ReX-chatwizard.
+            // Het eerder opgeslagen reisplan (reisdashboard) wordt NIET hier geladen,
+            // maar uitsluitend getoond via Mijn Account -> Reiziger -> Mijn Reis.
+            setProfiel({ ...DEFAULT_PROFIEL, username: naam, reisId: generateReisId() });
+            setStap('gezelschap');
+            localStorage.removeItem('roadxplorer_rex_reisplan');
+          }
         } else {
           setIngelogdeUser(null);
-          setStap('intro');
+          if (!sharedTokenFromUrl) setStap('intro');
         }
 
         const { data: voertuigenData, error } = await supabase
@@ -283,7 +360,7 @@ export default function ReisplannerPage() {
         setStap((prev) => (prev === 'intro' ? 'gezelschap' : prev));
       } else {
         setIngelogdeUser(null);
-        setStap('intro');
+        if (!sharedTokenFromUrl) setStap('intro');
       }
     });
 
@@ -324,10 +401,42 @@ export default function ReisplannerPage() {
         setSharedPlanData(data.plan_data || {});
         setSharedToken(sharedTokenFromUrl);
         setIsSharedMode(true);
+        // Sync-baseline vastleggen vóór de profiel-update, zodat de autosave
+        // de ongewijzigde initiële snapshot niet direct terugschrijft.
+        lastSyncedRef.current = canoniekStringify(gedeeldePayload(data.plan_data || {}));
+        const doelProfiel: any = { ...DEFAULT_PROFIEL, ...(data.plan_data || {}), reisId: sharedTokenFromUrl };
         if (data.plan_data) {
           setProfiel((prev) => ({ ...prev, ...data.plan_data, reisId: sharedTokenFromUrl }));
         }
-        setStap('gezelschap');
+        setStap(eersteOnvolledigeStap(doelProfiel));
+        // Welkomstbericht seeden (éénmalig per token) als het plan al inhoud heeft
+        if (seededVoorTokenRef.current !== sharedTokenFromUrl) {
+          seededVoorTokenRef.current = sharedTokenFromUrl;
+          const heeftInhoud = (typeof doelProfiel.bestemming === 'string' && doelProfiel.bestemming.trim())
+            || (Array.isArray(doelProfiel.dagPlanningsLijst) && doelProfiel.dagPlanningsLijst.length > 0);
+          if (heeftInhoud) {
+            const bestemmingTekst = Array.isArray(doelProfiel.multiCountryLijst) && doelProfiel.multiCountryLijst.length > 0
+              ? doelProfiel.multiCountryLijst.join(', ')
+              : doelProfiel.bestemming;
+            const dagenTekst = Array.isArray(doelProfiel.dagPlanningsLijst) && doelProfiel.dagPlanningsLijst.length > 0
+              ? ` Er staan al ${doelProfiel.dagPlanningsLijst.length} dagen in de planning.`
+              : '';
+            const wijzigingTekst = data.plan_data?._lastChange
+              ? ` Laatste wijziging door ${data.plan_data._lastChange.by}: ${data.plan_data._lastChange.changes.join(', ')}.`
+              : '';
+            setBerichten([{
+              id: `gedeeld-${sharedTokenFromUrl}`,
+              afzender: 'rex',
+              tekst: `Je plant samen aan deze reis naar ${bestemmingTekst}.${dagenTekst}${wijzigingTekst} Wijzigingen worden automatisch gedeeld met je reisgenoten.`,
+              tijdstip: new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }),
+            }]);
+          }
+        }
+        // Naamvraag éénmalig tonen als er nog geen naam voor deze code is opgeslagen
+        if (!getShareNaam(sharedTokenFromUrl)) {
+          setNaamInput('');
+          setShowNaamModal(true);
+        }
       } catch (e: any) {
         if (!active) return;
         setShareError(e.message || 'Fout bij laden gedeelde reis.');
@@ -341,6 +450,65 @@ export default function ReisplannerPage() {
       active = false;
     };
   }, [sharedTokenFromUrl, isSharedMode, isLoadingShared]);
+
+  // Haal de laatste stand van de gedeelde reis op en merge alleen de velden
+  // die server-side zijn veranderd t.o.v. onze laatste sync (lokale
+  // ongesynchroniseerde bewerkingen blijven behouden).
+  const verversGedeeldeReis = useCallback(async () => {
+    if (!sharedToken || !isSharedMode) return;
+    try {
+      const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data.success || !data.plan_data) return;
+
+      const nieuwPlan = data.plan_data;
+      const nieuwPayload = gedeeldePayload(nieuwPlan);
+      const nieuwSerialized = canoniekStringify(nieuwPayload);
+
+      setSharedPlanData(nieuwPlan);
+
+      if (nieuwSerialized === lastSyncedRef.current) {
+        // Geen inhoudelijke wijziging — alleen activiteitsinfo bijwerken
+        setProfiel((prev) => ({ ...prev, _lastChange: nieuwPlan._lastChange, _activity: nieuwPlan._activity } as any));
+        return;
+      }
+
+      let oudObj: Record<string, any> = {};
+      try {
+        oudObj = JSON.parse(lastSyncedRef.current || '{}');
+      } catch {
+        oudObj = {};
+      }
+      lastSyncedRef.current = nieuwSerialized;
+      setProfiel((prev) => {
+        const merged: any = { ...prev };
+        for (const k of Object.keys(nieuwPayload)) {
+          if (canoniekStringify(nieuwPayload[k]) !== canoniekStringify(oudObj[k])) {
+            merged[k] = nieuwPayload[k];
+          }
+        }
+        merged._lastChange = nieuwPlan._lastChange;
+        merged._activity = nieuwPlan._activity;
+        return merged;
+      });
+    } catch (e) {
+      console.warn('Ververs gedeelde reis mislukt:', e);
+    }
+  }, [sharedToken, isSharedMode]);
+
+  // Wijzigingen van reisgenoten ophalen zodra dit tabblad weer actief wordt
+  useEffect(() => {
+    if (!isSharedMode || !sharedToken) return;
+    const handleFocus = () => { void verversGedeeldeReis(); };
+    const handleVisibility = () => { if (document.visibilityState === 'visible') void verversGedeeldeReis(); };
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [isSharedMode, sharedToken, verversGedeeldeReis]);
 
   // Houd de lokale reisplan-kopie bij en sla op in Supabase (of via share-API in shared mode).
   // Alleen minimale, niet-PII data in localStorage (geen username, wensen, notities, etc.)
@@ -372,8 +540,37 @@ export default function ReisplannerPage() {
       localStorage.setItem('roadxplorer_rex_reisplan', JSON.stringify(minimalPlanData));
     }
     const isShared = isSharedMode && Boolean(sharedToken);
+
+    if (isShared) {
+      // Gedeelde modus: alle wizardstappen opslaan (ook vóór een dagplanning),
+      // maar alleen als de payload afwijkt van de laatst gesynchroniseerde stand.
+      const payload = gedeeldePayload(profiel);
+      const serialized = canoniekStringify(payload);
+      if (serialized === lastSyncedRef.current) return;
+
+      let timeoutIdShared: ReturnType<typeof setTimeout>;
+      const slaOpShared = async () => {
+        try {
+          const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken!)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ plan_data: payload, editedBy: getShareNaam(sharedToken) || undefined }),
+          });
+          if (res.ok) {
+            lastSyncedRef.current = serialized;
+          } else {
+            console.warn('Shared autosave mislukt:', res.status);
+          }
+        } catch (e) {
+          console.warn('Shared autosave mislukt:', e);
+        }
+      };
+      timeoutIdShared = setTimeout(slaOpShared, 2000); // 2 seconden debounce
+      return () => clearTimeout(timeoutIdShared);
+    }
+
     if (!profiel.bestemming || !Array.isArray(profiel.dagPlanningsLijst) || profiel.dagPlanningsLijst.length === 0) return;
-    if (!isShared && !ingelogdeUser?.id) return;
+    if (!ingelogdeUser?.id) return;
 
     let timeoutId: ReturnType<typeof setTimeout>;
     let saveInProgress = false;
@@ -382,58 +579,22 @@ export default function ReisplannerPage() {
       if (saveInProgress) return;
       saveInProgress = true;
       try {
-        if (isShared) {
-          // In shared mode: schrijf wijzigingen via de share-API (geen login vereist).
-          // Alleen minimale data doorsturen.
-          const minimalPlanData = {
-            bestemming: profiel.bestemming,
-            vertrekLocatie: profiel.vertrekLocatie,
-            aankomstLocatie: profiel.aankomstLocatie,
-            startDatum: profiel.startDatum,
-            eindDatum: profiel.eindDatum,
-            totaalNachten: profiel.totaalNachten,
-            dagPlanningsLijst: profiel.dagPlanningsLijst,
-            interessanteBezienswaardighedenKaart: profiel.interessanteBezienswaardighedenKaart,
-            reisvoorzieningen: profiel.reisvoorzieningen,
-            multiCountryLijst: profiel.multiCountryLijst,
-            gekozenRouteOptie: profiel.gekozenRouteOptie,
-            sfeer: profiel.sfeer,
-            voertuigType: profiel.voertuigType,
-            gekozenHuurVoertuig: profiel.gekozenHuurVoertuig,
-            aantalPersonen: profiel.aantalPersonen,
-            aantalKinderen: profiel.aantalKinderen,
-            huisdierenMee: profiel.huisdierenMee,
-            budgetNiveau: profiel.budgetNiveau,
-            reisId: profiel.reisId,
-            shareToken: profiel.shareToken,
-            sharePaid: profiel.sharePaid,
-          };
-          const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken!)}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ plan_data: minimalPlanData }),
-          });
-          if (!res.ok) {
-            console.warn('Shared autosave mislukt:', res.status);
-          }
-        } else {
-          const premium = getUserPlan(ingelogdeUser ?? null) === 'xplorer-pro';
-          const result = await saveReisplan({
-            userId: ingelogdeUser.id,
-            planData: profiel,
-            bestemming: profiel.bestemming,
-            isPremium: premium,
-          });
-          if (result.blocked) {
-            setPremiumLimitReached(true);
-            return;
-          }
-          if (result.error) {
-            console.warn('Supabase autosave mislukt:', result.error);
-          }
-          if (result.reisId && profiel.reisId !== result.reisId) {
-            setProfiel((prev) => ({ ...prev, reisId: result.reisId }));
-          }
+        const premium = getUserPlan(ingelogdeUser ?? null) === 'xplorer-pro';
+        const result = await saveReisplan({
+          userId: ingelogdeUser.id,
+          planData: profiel,
+          bestemming: profiel.bestemming,
+          isPremium: premium,
+        });
+        if (result.blocked) {
+          setPremiumLimitReached(true);
+          return;
+        }
+        if (result.error) {
+          console.warn('Supabase autosave mislukt:', result.error);
+        }
+        if (result.reisId && profiel.reisId !== result.reisId) {
+          setProfiel((prev) => ({ ...prev, reisId: result.reisId }));
         }
       } catch (e) {
         console.warn('Autosave mislukt:', e);
@@ -522,20 +683,8 @@ export default function ReisplannerPage() {
     try {
       const bestemmingVoorShare = profiel.bestemming?.trim() || 'Gedeelde reis';
 
-      // Alleen de noodzakelijke data doorsturen (geen PII zoals username, wensen, etc.)
-      const planDataToShare = {
-        bestemming: bestemmingVoorShare,
-        vertrekLocatie: profiel.vertrekLocatie,
-        aankomstLocatie: profiel.aankomstLocatie,
-        startDatum: profiel.startDatum,
-        eindDatum: profiel.eindDatum,
-        totaalNachten: profiel.totaalNachten,
-        dagPlanningsLijst: profiel.dagPlanningsLijst,
-        interessanteBezienswaardighedenKaart: profiel.interessanteBezienswaardighedenKaart,
-        reisvoorzieningen: profiel.reisvoorzieningen,
-        multiCountryLijst: profiel.multiCountryLijst,
-        gekozenRouteOptie: profiel.gekozenRouteOptie,
-      };
+      // Volledige gedeelde payload (minus username/server-keys), zelfde set als de autosave
+      const planDataToShare = { ...gedeeldePayload(profiel), bestemming: bestemmingVoorShare };
 
       const payRes = await fetch('/api/reisplannen/share-pay', {
         method: 'POST',
@@ -783,6 +932,72 @@ export default function ReisplannerPage() {
   const isDashboardView = stap === 'overzicht_afronding';
   const heeftBestaandPlan = Array.isArray(profiel.dagPlanningsLijst) && profiel.dagPlanningsLijst.length > 0;
 
+  // Banner in gedeelde modus: wie paste wat aan + activiteitenlijst
+  const sharedLastChange = (profiel as any)._lastChange || sharedPlanData?._lastChange || null;
+  const sharedActiviteit: any[] = (profiel as any)._activity || sharedPlanData?._activity || [];
+  const eigenNaam = getShareNaam(sharedToken);
+  const sharedBanner = isSharedMode ? (
+    <div className="w-full px-3 sm:px-5 lg:px-8 mt-4">
+      <div className="bg-white rounded-2xl border border-[#0B7A7B]/30 shadow-sm px-4 py-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p className="text-xs font-bold text-[#0B2735] flex-1 min-w-[220px]">
+            Je plant samen
+            {sharedLastChange ? (
+              <>
+                {' '}• Laatst aangepast door{' '}
+                <span className="text-[#0B7A7B]">
+                  {eigenNaam && sharedLastChange.by === eigenNaam ? 'jou' : (sharedLastChange.by || 'Reisgenoot')}
+                </span>
+                {' '}• {relatieveTijd(sharedLastChange.at)}
+                {Array.isArray(sharedLastChange.changes) && sharedLastChange.changes.length > 0 ? `: ${sharedLastChange.changes.join(', ')}` : ''}
+              </>
+            ) : (
+              <> • Nog geen wijzigingen door reisgenoten</>
+            )}
+          </p>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => { void verversGedeeldeReis(); }}
+              className="text-[11px] font-black bg-gray-100 hover:bg-gray-200 text-[#0B2735] px-3 py-1.5 rounded-lg transition cursor-pointer"
+            >
+              Ververs
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowActiviteit((v) => !v)}
+              className="text-[11px] font-black bg-gray-100 hover:bg-gray-200 text-[#0B2735] px-3 py-1.5 rounded-lg transition cursor-pointer"
+            >
+              Activiteit ({sharedActiviteit.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => { setNaamInput(eigenNaam); setShowNaamModal(true); }}
+              className="text-[11px] font-black bg-[#0B7A7B]/10 hover:bg-[#0B7A7B]/20 text-[#0B7A7B] px-3 py-1.5 rounded-lg transition cursor-pointer"
+            >
+              Naam: {eigenNaam || 'instellen'}
+            </button>
+          </div>
+        </div>
+        {showActiviteit && (
+          <div className="mt-3 pt-3 border-t border-gray-100 space-y-1.5 max-h-48 overflow-y-auto">
+            {sharedActiviteit.length === 0 ? (
+              <p className="text-[11px] text-gray-400">Nog geen activiteit.</p>
+            ) : (
+              sharedActiviteit.map((act: any, i: number) => (
+                <p key={i} className="text-[11px] text-gray-600">
+                  <span className="font-bold text-[#0B2735]">{act.by || 'Reisgenoot'}</span>
+                  {act.at ? ` • ${relatieveTijd(act.at)} (${new Date(act.at).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })})` : ''}
+                  {Array.isArray(act.changes) && act.changes.length > 0 ? `: ${act.changes.join(', ')}` : ''}
+                </p>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  ) : null;
+
   return (
     <div className="min-h-screen bg-[#F4F6F7] text-[#0B2735] font-sans pb-safe print:bg-white print:pb-0 relative">
       
@@ -904,6 +1119,23 @@ export default function ReisplannerPage() {
         </div>
       </div>
 
+      {/* FOUTMELDING GEDEELDE REIS — verkeerde/verlopen code of laadprobleem */}
+      {(tokenFormatError || shareError) && (
+        <div className="w-full px-3 sm:px-5 lg:px-8 mt-4">
+          <div className="bg-red-50 border border-red-200 text-red-700 rounded-2xl px-4 py-3 text-sm font-bold">
+            {tokenFormatError || shareError}
+          </div>
+        </div>
+      )}
+      {isLoadingShared && (
+        <div className="w-full px-3 sm:px-5 lg:px-8 mt-4">
+          <div className="flex items-center gap-2 text-sm font-bold text-gray-500">
+            <span className="w-4 h-4 border-2 border-[#0B7A7B] border-t-transparent rounded-full animate-spin" />
+            Gedeelde reis laden…
+          </div>
+        </div>
+      )}
+
       {/* BODY CONTENT */}
       {authLoading ? (
         <div className="max-w-md mx-auto py-24 text-center space-y-3">
@@ -912,7 +1144,9 @@ export default function ReisplannerPage() {
         </div>
       ) : isSharedMode ? (
         /* GEGEDEELDE REIS (via ?t=<token>) — geen login vereist */
-        isDashboardView ? (
+        <>
+        {sharedBanner}
+        {isDashboardView ? (
           <>
             {premiumLimitReached && (
               <div className="w-full px-3 sm:px-5 lg:px-8 mt-4 mb-6">
@@ -971,9 +1205,11 @@ export default function ReisplannerPage() {
               genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
               displayVertrek={displayVertrek}
               displayBestemming={displayBestemming}
+              skipIntro={Boolean(profiel.bestemming || (Array.isArray(profiel.dagPlanningsLijst) && profiel.dagPlanningsLijst.length > 0))}
             />
           </div>
-        )
+        )}
+        </>
       ) : !ingelogdeUser && stap === 'intro' ? (
         /* ENTREE-SCHERM: geen account — kies persoonlijk (gratis) of gedeeld (gratis) */
         <div className="max-w-xl mx-auto px-4 py-10 sm:py-16 animate-in fade-in zoom-in-95 duration-200">
@@ -1185,8 +1421,46 @@ export default function ReisplannerPage() {
         </div>
       )}
 
+      {/* NAAM MODAL — eenmalig vragen hoe je heet, zodat reisgenoten je wijzigingen herkennen */}
+      {showNaamModal && (
+        <div className="fixed inset-0 z-[10000] bg-[#0B2735]/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-gray-100 text-center space-y-4">
+            <h3 className="text-lg font-extrabold text-[#0B2735]">Hoe heet je?</h3>
+            <p className="text-xs text-gray-500 leading-relaxed">
+              Je naam verschijnt bij je wijzigingen in de activiteitenlijst, zodat je reisgenoten zien wie wat aanpaste. Optioneel — zonder naam sta je als &lsquo;Reisgenoot&rsquo;.
+            </p>
+            <input
+              type="text"
+              maxLength={40}
+              value={naamInput}
+              onChange={(e) => setNaamInput(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { setShareNaam(sharedToken, naamInput); setShowNaamModal(false); } }}
+              placeholder="Bijv. Sanne"
+              autoFocus
+              className="w-full bg-[#F4F6F7] border border-gray-200 rounded-xl px-3 py-2.5 text-sm font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B]"
+            />
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setShowNaamModal(false)}
+                className="flex-1 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-[#0B2735] font-bold text-sm transition cursor-pointer"
+              >
+                Overslaan
+              </button>
+              <button
+                type="button"
+                onClick={() => { setShareNaam(sharedToken, naamInput); setShowNaamModal(false); }}
+                className="flex-1 py-2.5 rounded-xl bg-[#0B2735] hover:bg-[#0B4455] text-white font-bold text-sm transition cursor-pointer"
+              >
+                Opslaan
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* TOKEN INPUT — voor reisgenoten om een gedeelde reis te openen */}
-      {!ingelogdeUser && !isSharedMode && !authLoading && sharedTokenFromUrl === '' && (
+      {!isSharedMode && !authLoading && sharedTokenFromUrl === '' && (
         <div className="fixed bottom-6 right-6 z-50">
           <div className="bg-white rounded-2xl shadow-xl border border-gray-200 p-4 w-full max-w-xs">
             <h3 className="text-sm font-extrabold text-[#0B2735] mb-2">Heb je een deelcode?</h3>

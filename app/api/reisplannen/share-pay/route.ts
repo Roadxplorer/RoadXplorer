@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
     const expiresAt = new Date(Date.now() + TOKEN_EXPIRY_DAYS * 24 * 60 * 60 * 1000).toISOString();
     // Vervaldatum ook in plan_data bewaren zodat lookup werkt op schema's
     // zonder share_expires_at-kolom.
-    const storedPlanData = { ...plan_data, bestemming: bestemmingResolved, shareToken, sharePaid: true, _shareExpiresAt: expiresAt };
+    const storedPlanData = { ...plan_data, bestemming: bestemmingResolved, shareToken, sharePaid: true, _shareExpiresAt: expiresAt, _activity: [] as any[] };
 
     // Maak share-record aan in Supabase (via service-role, werkt zonder login)
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
