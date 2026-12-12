@@ -12,7 +12,7 @@ import DagDetailModal from './components/dagdetailmodal';
 import ChatWizard from './components/chatwizard';
 import ReisDashboard from './components/reisdashboard';
 import InteractieveKaart from './components/interactievekaart';
-import { PrivacyConsentBanner } from './components/PrivacyConsentBanner';
+import { PrivacyConsentBanner, hasAIConsent } from './components/PrivacyConsentBanner';
 import type { Reisvoorziening } from './reisvoorzieningen';
 
 type Stap =
@@ -98,6 +98,7 @@ export default function ReisplannerPage() {
   const [authBezig, setAuthBezig] = useState(false);
 
   const [showIntroPopup, setShowIntroPopup] = useState(false);
+  const [privacyPopupShown, setPrivacyPopupShown] = useState(false);
   const [stap, setStap] = useState<Stap>('intro');
   const [returnToStap, setReturnToStap] = useState<Stap>('overzicht_afronding');
   const [berichten, setBerichten] = useState<ChatBericht[]>([]);
@@ -515,13 +516,16 @@ export default function ReisplannerPage() {
 
   // Start het delen van de reis: roep server-side API aan die token genereert en plan opslaat (gratis).
   const initieerShareBetaling = async () => {
-    if (!profiel.bestemming) {
-      setSharePayError('Vul eerst je bestemming in voordat je kunt delen.');
-      return;
-    }
     setIsSharePaying(true);
     setSharePayError(null);
     try {
+      if (!profiel.bestemming) {
+        setSharePayError('Vul eerst je bestemming in voordat je kunt delen.');
+        setIsSharePaying(false);
+        setShowShareModal(true);
+        return;
+      }
+
       // Alleen de noodzakelijke data doorsturen (geen PII zoals username, wensen, etc.)
       const planDataToShare = {
         bestemming: profiel.bestemming,
@@ -549,6 +553,7 @@ export default function ReisplannerPage() {
       if (!payData.success || !payData.token) {
         setSharePayError(payData.fout || 'Kon deeltoken niet aanmaken.');
         setIsSharePaying(false);
+        setShowShareModal(true);
         return;
       }
 
@@ -561,6 +566,7 @@ export default function ReisplannerPage() {
     } catch (e: any) {
       setSharePayError(e.message || 'Fout bij starten delen.');
       setIsSharePaying(false);
+      setShowShareModal(true);
     }
   };
 
