@@ -12,6 +12,9 @@ function generateSecureToken(): string {
 
 const TOKEN_EXPIRY_DAYS = 30;
 
+// In-memory fallback voor development zonder Supabase
+const devShareStore = new Map<string, { plan_data: any; bestemming: string; expiresAt: string }>();
+
 // POST /api/reisplannen/share-pay
 // Maakt een gratis gedeelde reis aan met een 8-cijferige token.
 // Vereist geen login/account.
@@ -33,8 +36,12 @@ export async function POST(request: NextRequest) {
     // Maak share-record aan in Supabase (via service-role, werkt zonder login)
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    
     if (!supabaseUrl || !serviceKey) {
-      return NextResponse.json({ success: false, fout: 'Server configuratie ontbreekt.' }, { status: 500 });
+      // Development fallback: bewaar in memory
+      console.warn('Supabase niet geconfigureerd - gebruik in-memory fallback voor share token');
+      devShareStore.set(tokenHash, { plan_data: { ...plan_data, shareToken, sharePaid: true }, bestemming, expiresAt });
+      return NextResponse.json({ success: true, token: shareToken, dev: true });
     }
 
     const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
