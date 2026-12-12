@@ -9,7 +9,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import LiveReisOverzicht from './live-reis-overzicht';
 import type { JourneyData, JourneyEditSection, JourneyStop } from './rex-live-journey';
-import { fetchDestinationImage, fallbackImage, IMAGE_MAP } from './destination-images';
+import { fetchDestinationImage, fallbackImage, IMAGE_MAP, getDestinationUnsplashFallback } from './destination-images';
 
 const ReXLiveJourney = dynamic(() => import('./rex-live-journey'), { ssr: false });
 import {
@@ -475,7 +475,7 @@ export default function ChatWizard({
     const routeEndName = isFlyDrive ? eindpuntQuery || destination : destination;
     const imageCountry = WORLD_DESTINATIONS.find((country) => country.naam === selectedDestination)
       || WORLD_DESTINATIONS.find((country) => country.naam === profiel.multiCountryLijst?.[0]);
-    const destinationImage = imageCountry ? countryImages[imageCountry.code] || IMAGE_MAP[imageCountry.code] || fallbackImage(imageCountry.naam) : undefined;
+    const destinationImage = imageCountry ? countryImages[imageCountry.code] || IMAGE_MAP[imageCountry.code] || getDestinationUnsplashFallback(imageCountry.naam) || fallbackImage(imageCountry.naam) : undefined;
     const travelers = profiel.gezelschap === 'Solo'
       ? 1
       : profiel.gezelschap === 'Stel'
@@ -1867,11 +1867,11 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                           }`}
                         >
                           <img
-                            src={countryImages[land.code] || IMAGE_MAP[land.code] || fallbackImage(land.naam)}
+                            src={countryImages[land.code] || IMAGE_MAP[land.code] || getDestinationUnsplashFallback(land.naam) || fallbackImage(land.naam)}
                             alt={land.naam}
                             className="w-full h-44 object-cover"
                             loading="lazy"
-                            onError={(e) => { (e.target as HTMLImageElement).src = fallbackImage(land.naam); }}
+                            onError={(e) => { (e.target as HTMLImageElement).src = getDestinationUnsplashFallback(land.naam) || fallbackImage(land.naam); }}
                           />
                           <div className="absolute inset-0 bg-black/45 group-hover:bg-black/35 transition-all duration-200"></div>
                           <div className="absolute bottom-0 left-0 right-0 p-3">
