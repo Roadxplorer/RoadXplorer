@@ -520,15 +520,11 @@ export default function ReisplannerPage() {
   // Start het delen van de reis: roep server-side API aan die token genereert en plan opslaat (gratis).
   const initieerShareBetaling = async () => {
     try {
-      if (!profiel.bestemming) {
-        setSharePayError('Vul eerst je bestemming in voordat je kunt delen.');
-        setShowShareModal(true);
-        return;
-      }
+      const bestemmingVoorShare = profiel.bestemming?.trim() || 'Gedeelde reis';
 
       // Alleen de noodzakelijke data doorsturen (geen PII zoals username, wensen, etc.)
       const planDataToShare = {
-        bestemming: profiel.bestemming,
+        bestemming: bestemmingVoorShare,
         vertrekLocatie: profiel.vertrekLocatie,
         aankomstLocatie: profiel.aankomstLocatie,
         startDatum: profiel.startDatum,
@@ -546,7 +542,7 @@ export default function ReisplannerPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           plan_data: planDataToShare,
-          bestemming: profiel.bestemming,
+          bestemming: bestemmingVoorShare,
         }),
       });
       const payData = await payRes.json();

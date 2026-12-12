@@ -18,15 +18,21 @@ const devShareStore = new Map<string, { plan_data: any; bestemming: string; expi
 // POST /api/reisplannen/share-pay
 // Maakt een gratis gedeelde reis aan met een 8-cijferige token.
 // Vereist geen login/account.
-// Body: { plan_data, bestemming }
+// Body: { plan_data, bestemming? }
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const { plan_data, bestemming } = body || {};
 
-    if (!plan_data || !bestemming) {
-      return NextResponse.json({ success: false, fout: 'plan_data en bestemming zijn verplicht.' }, { status: 400 });
+    if (!plan_data || typeof plan_data !== 'object') {
+      return NextResponse.json({ success: false, fout: 'plan_data is verplicht.' }, { status: 400 });
     }
+
+    const bestemmingResolved = (typeof bestemming === 'string' && bestemming.trim())
+      ? bestemming.trim()
+      : (typeof plan_data.bestemming === 'string' && plan_data.bestemming.trim())
+        ? plan_data.bestemming.trim()
+        : 'Gedeelde reis';
 
     // Genereer 8-cijferige token en hash
     const shareToken = generateSecureToken();
@@ -40,7 +46,7 @@ export async function POST(request: NextRequest) {
     if (!supabaseUrl || !serviceKey) {
       // Development fallback: bewaar in memory
       console.warn('Supabase niet geconfigureerd - gebruik in-memory fallback voor share token');
-      devShareStore.set(tokenHash, { plan_data: { ...plan_data, shareToken, sharePaid: true }, bestemming, expiresAt });
+      devShareStore.set(tokenHash, { plan_data: { ...plan_data, shareToken, sharePaid: true }, bestemming: bestemmingResolved, expiresAt });
       return NextResponse.json({ success: true, token: shareToken, dev: true });
     }
 
@@ -51,7 +57,7 @@ export async function POST(request: NextRequest) {
       .from('reisplannen')
       .insert({
         user_id: null,
-        bestemming,
+        bestemming: bestemmingResolved,
         plan_data: { ...plan_data, shareToken, sharePaid: true },
         share_token_hash: tokenHash,
         share_paid: true,
