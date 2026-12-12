@@ -131,7 +131,6 @@ export default function ReisplannerPage() {
   const [sharedPlanData, setSharedPlanData] = useState<any>(null);
   const [isLoadingShared, setIsLoadingShared] = useState(false);
   const [shareError, setShareError] = useState<string | null>(null);
-  const [isSharePaying, setIsSharePaying] = useState(false);
   const [sharePayError, setSharePayError] = useState<string | null>(null);
   const [showShareModal, setShowShareModal] = useState(() => {
     if (typeof window === 'undefined') return false;
@@ -520,13 +519,9 @@ export default function ReisplannerPage() {
 
   // Start het delen van de reis: roep server-side API aan die token genereert en plan opslaat (gratis).
   const initieerShareBetaling = async () => {
-    console.log('initieerShareBetaling called, bestemming:', profiel.bestemming);
-    setIsSharePaying(true);
-    setSharePayError(null);
     try {
       if (!profiel.bestemming) {
         setSharePayError('Vul eerst je bestemming in voordat je kunt delen.');
-        setIsSharePaying(false);
         setShowShareModal(true);
         return;
       }
@@ -557,21 +552,17 @@ export default function ReisplannerPage() {
       const payData = await payRes.json();
       if (!payData.success || !payData.token) {
         setSharePayError(payData.fout || 'Kon deeltoken niet aanmaken.');
-        setIsSharePaying(false);
         setShowShareModal(true);
         return;
       }
 
       // Token ontvangen: toon modal met token (geen Stripe redirect meer).
       if (typeof window !== 'undefined') {
-        console.log('Share token received:', payData.token);
-        setIsSharePaying(false);
         setSharedToken(payData.token);
         setShowShareModal(true);
       }
     } catch (e: any) {
       setSharePayError(e.message || 'Fout bij starten delen.');
-      setIsSharePaying(false);
       setShowShareModal(true);
     }
   };
@@ -1156,21 +1147,11 @@ export default function ReisplannerPage() {
                   Kopieer
                 </button>
               </div>
-              {isSharePaying && (
-                <div className="mb-3 flex items-center justify-center gap-2 text-sm text-gray-600">
-                  <div className="w-4 h-4 border-2 border-[#0B7A7B] border-t-transparent rounded-full animate-spin" />
-                  <span>Token genereren...</span>
-                </div>
-              )}
               {sharePayError && (
                 <div className="mb-3 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs text-left">
                   {sharePayError}
                 </div>
               )}
-              {/* Debug: toon token status */}
-              <div className="mb-3 p-2 bg-gray-50 border border-gray-200 rounded text-xs text-gray-600 font-mono">
-                {sharedToken ? `Token: ${sharedToken}` : 'Geen token (nog)'}
-              </div>
               <div className="flex justify-center">
                 <span className="text-3xl font-black letter-spacing-tight text-[#0B2735] tracking-[0.1em] font-mono">
                   {sharedToken}
