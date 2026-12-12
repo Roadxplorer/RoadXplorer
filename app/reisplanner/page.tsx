@@ -1104,6 +1104,7 @@ export default function ReisplannerPage() {
             genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
             displayVertrek={displayVertrek}
             displayBestemming={displayBestemming}
+            onDeelReis={() => { setSharePayError(null); initieerShareBetaling(); }}
           />
         </div>
       )}

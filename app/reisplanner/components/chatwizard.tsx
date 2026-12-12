@@ -49,6 +49,7 @@ import {
   Map,
   Heart,
   Shield,
+  Share2,
 } from 'lucide-react';
 
 interface ChatWizardProps {
@@ -67,6 +68,7 @@ interface ChatWizardProps {
   genereerVolledigeDagPlanning: () => Promise<void>;
   displayVertrek: string;
   displayBestemming: string;
+  onDeelReis?: () => void;
 }
 
 type CoordinateValue = number | string;
@@ -255,6 +257,7 @@ export default function ChatWizard({
   genereerVolledigeDagPlanning,
   displayVertrek,
   displayBestemming,
+  onDeelReis,
 }: ChatWizardProps) {
   const chatEindeRef = useRef<HTMLDivElement>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
@@ -1370,7 +1373,25 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
 
       {/* LINKER KOLOM: CHAT EN INTERACTIEVE WIZARD (6 COLS) */}
       <div className={isPlanningGenereren ? 'hidden' : 'lg:col-span-5 flex flex-col space-y-5 print:hidden min-h-0 h-[calc(100vh-var(--safe-top)-var(--safe-bottom)-60px)] lg:h-auto'}>
-        
+
+        {/* DEELCODE — samen plannen met reisgenoten (gratis, geen account/betaling) */}
+        {onDeelReis && (
+          <div className="bg-white/80 backdrop-blur-xl rounded-3xl border border-white/60 shadow-[0_8px_40px_-12px_rgba(11,122,123,0.25)] px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-extrabold text-[#0B2735]">Samen plannen?</p>
+              <p className="text-[11px] text-gray-500 truncate">Deel je reis met een deelcode — gratis, zonder account.</p>
+            </div>
+            <button
+              type="button"
+              onClick={onDeelReis}
+              className="shrink-0 flex items-center gap-1.5 bg-[#0B2735] hover:bg-[#0B4455] text-white text-xs font-black px-3.5 py-2.5 rounded-xl transition cursor-pointer"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              Deelcode
+            </button>
+          </div>
+        )}
+
         {/* CHAT BERICHTEN VENSTER */}
         <div ref={chatContainerRef} className="relative bg-white/80 backdrop-blur-xl rounded-3xl border border-white/60 shadow-[0_8px_40px_-12px_rgba(11,122,123,0.25)] p-4 sm:p-5 space-y-3 flex-1 min-h-0 h-full lg:max-h-[380px] overflow-y-auto overscroll-contain">
           <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-white/40 via-transparent to-transparent pointer-events-none" />

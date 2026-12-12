@@ -7,16 +7,37 @@ function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
-const TOKEN_EXPIRY_DAYS = 30;
-
 // In-memory fallback voor development zonder Supabase (gedeeld met share-pay route)
-// Note: in production with serverless functions, dit werkt niet cross-instance. 
-// Voor dev is het prima; productie heeft Supabase.
-let devShareStore: Map<string, { plan_data: any; bestemming: string; expiresAt: string }>;
-if (typeof globalThis !== 'undefined' && !(globalThis as any).__devShareStore) {
-  (globalThis as any).__devShareStore = new Map();
+type DevShareEntry = { plan_data: any; bestemming: string; expiresAt: string };
+const globalStore = globalThis as any;
+if (!globalStore.__devShareStore) globalStore.__devShareStore = new Map<string, DevShareEntry>();
+const devShareStore: Map<string, DevShareEntry> = globalStore.__devShareStore;
+
+// Vervaldatum kan in de kolom share_expires_at staan (secure-schema) of in
+// plan_data._shareExpiresAt (legacy-schema zonder secure-migratie).
+function isVerlopen(rij: any): boolean {
+  const exp = rij?.share_expires_at || rij?.plan_data?._shareExpiresAt || null;
+  return !!exp && new Date(exp) < new Date();
 }
-devShareStore = (globalThis as any).__devShareStore;
+
+// Zoek rij eerst via beveiligde kolom (share_token_hash), daarna via legacy-kolom (share_token).
+async function zoekRij(admin: any, tokenHash: string, kolommen: string) {
+  const secure = await admin
+    .from('reisplannen')
+    .select(`${kolommen},share_expires_at`)
+    .eq('share_token_hash', tokenHash)
+    .maybeSingle();
+  if (!secure.error && secure.data) return secure.data;
+
+  const legacy = await admin
+    .from('reisplannen')
+    .select(kolommen)
+    .eq('share_token', tokenHash)
+    .maybeSingle();
+  if (!legacy.error && legacy.data) return legacy.data;
+
+  return null;
+}
 
 // GET /api/reisplannen/share/[token] — lees gedeelde reisplan (geen login vereist, gratis)
 // POST /api/reisplannen/share/[token] — werk gedeeld reisplan bij (gratis, geen betalingscheck)
@@ -37,16 +58,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
     try {
       const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
-      const { data, error } = await admin
-        .from('reisplannen')
-        .select('id, bestemming, plan_data, share_token_hash, share_expires_at')
-        .eq('share_token_hash', tokenHash)
-        .maybeSingle();
-
-      if (error || !data) {
-        // Fallback naar in-memory store
-      } else {
-        if (data.share_expires_at && new Date(data.share_expires_at) < new Date()) {
+      const data = await zoekRij(admin, tokenHash, 'id, bestemming, plan_data');
+      if (data) {
+        if (isVerlopen(data)) {
           return NextResponse.json({ success: false, fout: 'Deel-link verlopen.' }, { status: 410 });
         }
         return NextResponse.json({
@@ -96,16 +110,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     try {
       const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
-      const { data: bestaand, error: checkError } = await admin
-        .from('reisplannen')
-        .select('id, share_expires_at')
-        .eq('share_token_hash', tokenHash)
-        .maybeSingle();
-
-      if (checkError || !bestaand) {
-        // Fallback naar in-memory
-      } else {
-        if (bestaand.share_expires_at && new Date(bestaand.share_expires_at) < new Date()) {
+      const bestaand = await zoekRij(admin, tokenHash, 'id, plan_data');
+      if (bestaand) {
+        if (isVerlopen(bestaand)) {
           return NextResponse.json({ success: false, fout: 'Deel-link verlopen.' }, { status: 410 });
         }
 
@@ -115,10 +122,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           return NextResponse.json({ success: false, fout: 'plan_data is verplicht.' }, { status: 400 });
         }
 
+        // Behoud token + vervaldatum uit de bestaande rij
+        const oud = bestaand.plan_data || {};
+        const mergedPlan = { ...plan_data, sharePaid: true };
+        if (oud._shareExpiresAt) mergedPlan._shareExpiresAt = oud._shareExpiresAt;
+        if (oud.shareToken) mergedPlan.shareToken = oud.shareToken;
+
         const now = new Date().toISOString();
         const { error } = await admin
           .from('reisplannen')
-          .update({ plan_data, updated_at: now })
+          .update({ plan_data: mergedPlan, updated_at: now })
           .eq('id', bestaand.id);
 
         if (error) {
@@ -148,6 +161,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ success: false, fout: 'plan_data is verplicht.' }, { status: 400 });
   }
 
-  devShareStore.set(tokenHash, { ...devData, plan_data });
+  devShareStore.set(tokenHash, { ...devData, plan_data: { ...plan_data, _shareExpiresAt: devData.expiresAt } });
   return NextResponse.json({ success: true });
 }
