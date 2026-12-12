@@ -511,11 +511,16 @@ export default function ReisplannerPage() {
 
   const startGesprek = () => {
     setShowIntroPopup(false);
+    if (!hasAIConsent()) {
+      setPrivacyPopupShown(true);
+      return;
+    }
     setStap('gezelschap');
   };
 
   // Start het delen van de reis: roep server-side API aan die token genereert en plan opslaat (gratis).
   const initieerShareBetaling = async () => {
+    console.log('initieerShareBetaling called, bestemming:', profiel.bestemming);
     setIsSharePaying(true);
     setSharePayError(null);
     try {
@@ -559,6 +564,7 @@ export default function ReisplannerPage() {
 
       // Token ontvangen: toon modal met token (geen Stripe redirect meer).
       if (typeof window !== 'undefined') {
+        console.log('Share token received:', payData.token);
         setIsSharePaying(false);
         setSharedToken(payData.token);
         setShowShareModal(true);
@@ -672,6 +678,10 @@ export default function ReisplannerPage() {
   }, []);
 
   const genereerVolledigeDagPlanning = async (): Promise<void> => {
+    if (!hasAIConsent()) {
+      setPrivacyPopupShown(true);
+      return;
+    }
     // Blijf plannen genereren tot er echte AI-output is. We vallen nooit terug op
     // vaste voorbeelddata en stoppen niet bij een (tijdelijke) AI-fout: de wizard
     // blijft laden en probeert opnieuw met een korte backoff tot de planning klaar is.
@@ -1146,11 +1156,21 @@ export default function ReisplannerPage() {
                   Kopieer
                 </button>
               </div>
+              {isSharePaying && (
+                <div className="mb-3 flex items-center justify-center gap-2 text-sm text-gray-600">
+                  <div className="w-4 h-4 border-2 border-[#0B7A7B] border-t-transparent rounded-full animate-spin" />
+                  <span>Token genereren...</span>
+                </div>
+              )}
               {sharePayError && (
                 <div className="mb-3 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs text-left">
                   {sharePayError}
                 </div>
               )}
+              {/* Debug: toon token status */}
+              <div className="mb-3 p-2 bg-gray-50 border border-gray-200 rounded text-xs text-gray-600 font-mono">
+                {sharedToken ? `Token: ${sharedToken}` : 'Geen token (nog)'}
+              </div>
               <div className="flex justify-center">
                 <span className="text-3xl font-black letter-spacing-tight text-[#0B2735] tracking-[0.1em] font-mono">
                   {sharedToken}
@@ -1219,7 +1239,13 @@ export default function ReisplannerPage() {
         </div>
       )}
 
-      <PrivacyConsentBanner />
+      <PrivacyConsentBanner
+        forceShow={privacyPopupShown}
+        onConsentChange={(given) => {
+          setPrivacyPopupShown(false);
+          if (given) setStap('gezelschap');
+        }}
+      />
 
     </div>
   );
