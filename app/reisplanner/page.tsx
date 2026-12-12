@@ -109,7 +109,7 @@ export default function ReisplannerPage() {
   const [actieveDagDetail, setActieveDagDetail] = useState<any | null>(null);
   const [premiumLimitReached, setPremiumLimitReached] = useState(false);
 
-  // Gedeelde reis (zonder account, betaald via €3)
+  // Gedeelde reis (zonder account, gratis)
   const sharedTokenFromUrl = (() => {
     if (typeof window === 'undefined') return '';
     const params = new URLSearchParams(window.location.search);
@@ -513,7 +513,7 @@ export default function ReisplannerPage() {
     setStap('gezelschap');
   };
 
-  // Start het delen van de reis: roep server-side API aan die token genereert, plan opslaat en Stripe Checkout start.
+  // Start het delen van de reis: roep server-side API aan die token genereert en plan opslaat (gratis).
   const initieerShareBetaling = async () => {
     if (!profiel.bestemming) {
       setSharePayError('Vul eerst je bestemming in voordat je kunt delen.');
@@ -543,19 +543,19 @@ export default function ReisplannerPage() {
         body: JSON.stringify({
           plan_data: planDataToShare,
           bestemming: profiel.bestemming,
-          email: ingelogdeUser?.email || '',
         }),
       });
       const payData = await payRes.json();
-      if (!payData.success || !payData.url) {
-        setSharePayError(payData.fout || 'Betalingssessie kon niet worden aangemaakt.');
+      if (!payData.success || !payData.token) {
+        setSharePayError(payData.fout || 'Kon deeltoken niet aanmaken.');
         setIsSharePaying(false);
         return;
       }
 
-      // Redirect naar Stripe Checkout.
+      // Token ontvangen: toon modal met token (geen Stripe redirect meer).
       if (typeof window !== 'undefined') {
-        window.location.href = payData.url;
+        setSharedToken(payData.token);
+        setShowShareModal(true);
       }
     } catch (e: any) {
       setSharePayError(e.message || 'Fout bij starten delen.');
@@ -881,12 +881,12 @@ export default function ReisplannerPage() {
             {ingelogdeUser && heeftBestaandPlan && !isSharedMode && (
               <button
                 type="button"
-                onClick={() => { setShowShareModal(true); setSharePayError(null); }}
+                onClick={() => { initieerShareBetaling(); setSharePayError(null); }}
                 className="px-3.5 py-1.5 rounded-xl text-xs font-black transition flex items-center gap-1.5 cursor-pointer bg-[#0B2735] text-white shadow-sm"
                 title="Deel deze reis met reisgenoten"
               >
                 <CreditCard className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Deel reis (€3)</span>
+                <span className="hidden sm:inline">Deel reis (gratis)</span>
               </button>
             )}
 
@@ -971,7 +971,7 @@ export default function ReisplannerPage() {
           </div>
         )
       ) : !ingelogdeUser && stap === 'intro' ? (
-        /* ENTREE-SCHERM: geen account — kies persoonlijk (gratis) of gedeeld (€3) */
+        /* ENTREE-SCHERM: geen account — kies persoonlijk (gratis) of gedeeld (gratis) */
         <div className="max-w-xl mx-auto px-4 py-10 sm:py-16 animate-in fade-in zoom-in-95 duration-200">
           <div className="bg-white rounded-3xl p-6 sm:p-10 shadow-xl border border-gray-100 text-center space-y-6">
             <div className="w-20 h-20 rounded-3xl bg-white flex items-center justify-center mx-auto shadow-lg ring-4 ring-[#D6A23A]/30 overflow-hidden">
@@ -986,7 +986,7 @@ export default function ReisplannerPage() {
                 Start jouw camperreis
               </h2>
               <p className="text-xs sm:text-sm text-gray-600 leading-relaxed max-w-md mx-auto">
-                Stel samen met ReX je roadtrip samen. Persoonlijk gebruik is gratis. Wil je de reis met reisgenoten delen? Dat kost eenmalig €3,00.
+                Stel samen met ReX je roadtrip samen. Persoonlijk gebruik is gratis. Wil je de reis met reisgenoten delen? Dat is gratis.
               </p>
             </div>
 
@@ -1002,11 +1002,11 @@ export default function ReisplannerPage() {
 
               <button
                 type="button"
-                onClick={() => { setShowShareModal(true); setSharePayError(null); }}
+                onClick={() => { initieerShareBetaling(); setSharePayError(null); }}
                 className="w-full py-4 px-6 rounded-2xl bg-[#0B2735] hover:bg-[#0B4455] text-white font-black text-sm shadow-md transition flex items-center justify-center gap-2"
               >
                 <CreditCard className="w-4 h-4" />
-                <span>Maak een gedeelde reis (€3,00)</span>
+                <span>Maak een gedeelde reis (gratis)</span>
               </button>
 
               <div className="pt-3 border-t border-gray-100 flex items-center justify-center gap-4 text-[11px] text-gray-500 font-medium">

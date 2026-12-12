@@ -70,33 +70,6 @@ export async function POST(request: NextRequest) {
             }
           }
         }
-
-        // Reis delen (nieuwe logica): zet share_paid=true op de reisplannen-rij met matchende share_token.
-        if (product === 'reis_delen') {
-          const shareToken = metadata.share_token || session.client_reference_id;
-          if (shareToken) {
-            try {
-              const res = await fetch(`${supabaseUrl}/rest/v1/reisplannen?share_token=eq.${encodeURIComponent(shareToken)}`, {
-                method: 'PATCH',
-                headers: {
-                  apikey: process.env.SUPABASE_SERVICE_ROLE_KEY!,
-                  Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
-                  'Content-Type': 'application/json',
-                  Prefer: 'return=minimal',
-                },
-                body: JSON.stringify({ share_paid: true, updated_at: new Date().toISOString() }),
-              });
-              if (!res.ok) {
-                const errText = await res.text();
-                console.error('Share-paid update mislukt:', errText);
-              } else {
-                console.log(`Share-token ${shareToken} is nu betaald.`);
-              }
-            } catch (e) {
-              console.error('Share-paid update fout:', e);
-            }
-          }
-        }
       }
     }
 
