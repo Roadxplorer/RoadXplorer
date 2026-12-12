@@ -517,6 +517,13 @@ export default function ReisplannerPage() {
   const registreerAanwezigheid = useCallback(async (startRequested: boolean, beginNu: boolean) => {
     if (!sharedToken || !isSharedMode) return;
     const naam = getShareNaam(sharedToken);
+    // Zonder weergavenaam kan de server je niet als deelnemer tellen;
+    // vraag dan eerst om je naam (terugkeren naar de lobbyknoppen daarna).
+    if (!naam) {
+      setNaamInput('');
+      setShowNaamModal(true);
+      return;
+    }
     try {
       const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
         method: 'POST',
@@ -535,6 +542,7 @@ export default function ReisplannerPage() {
       }
       const data = await res.json();
       if (data.success && data.plan_data) {
+        setSharedPlanData(data.plan_data);
         setSharedParticipants(data.plan_data._participants || []);
         const sessionStarted = Boolean(data.plan_data._session?.startedAt);
         setSharedGestart(sessionStarted);
@@ -557,16 +565,19 @@ export default function ReisplannerPage() {
   // wizard en wordt de lobby weggeschreven.
   useEffect(() => {
     if (!isSharedMode || !sharedPlanData || !sharedToken) return;
-    const started = Boolean(sharedPlanData._session?.startedAt);
-    if (!started) return;
-    if (gateOpenTokenRef.current === sharedToken) return;
-    gateOpenTokenRef.current = sharedToken;
-    setSharedGestart(true);
+    // Lobby-state spiegelt de serverstand, zodat de deelnemerslijst ook
+    // bijwerkt als een reisgenoot start (via verversGedeeldeReis/polling).
+    setSharedParticipants(Array.isArray(sharedPlanData._participants) ? sharedPlanData._participants : []);
     const naam = getShareNaam(sharedToken);
     const mij = Array.isArray(sharedPlanData._participants)
       ? sharedPlanData._participants.find((p: any) => p.name === naam)
       : undefined;
     setMijnGestart(Boolean(mij?.startedAt));
+    const started = Boolean(sharedPlanData._session?.startedAt);
+    setSharedGestart(started);
+    if (!started) return;
+    if (gateOpenTokenRef.current === sharedToken) return;
+    gateOpenTokenRef.current = sharedToken;
     setStap(eersteOnvolledigeStap(profiel));
   }, [sharedToken, sharedPlanData, isSharedMode, profiel]);
 
@@ -582,6 +593,14 @@ export default function ReisplannerPage() {
       document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [isSharedMode, sharedToken, verversGedeeldeReis]);
+
+  // In de lobby pollen: zo verschijnen startende reisgenoten en opent de
+  // gate automatisch, zonder dat dit tabblad de focus hoeft te krijgen.
+  useEffect(() => {
+    if (!isSharedMode || !sharedToken || sharedGestart) return;
+    const interval = setInterval(() => { void verversGedeeldeReis(); }, 3000);
+    return () => clearInterval(interval);
+  }, [isSharedMode, sharedToken, sharedGestart, verversGedeeldeReis]);
 
   // Houd de lokale reisplan-kopie bij en sla op in Supabase (of via share-API in shared mode).
   // Alleen minimale, niet-PII data in localStorage (geen username, wensen, notities, etc.)
@@ -1237,12 +1256,15 @@ export default function ReisplannerPage() {
         /* GEGEDEELDE REIS (via ?t=<token>) — geen login vereist */
         <>
         {sharedBanner}
-        {!sharedGestart && (
-          <div className="w-full px-2 sm:px-4 lg:px-6 mt-4 pb-safe">
-            <div className="bg-white rounded-2xl border border-[#0B7A7B]/30 shadow-sm px-4 py-6 mb-6">
-              <h3 className="text-xl font-bold text-[#0B2735] mb-4">Samen beginnen</h3>
-              <p className="text-[#0B2735]/80 mb-6">
-                Wacht tot minimaal 2 deelnemers hebben gestart, of druk op onderstaande knop om direct te beginnen.
+        {!sharedGestart ? (
+          <div className="w-full px-2 sm:px-4 lg:px-6 mt-6 pb-safe">
+            <div className="max-w-xl mx-auto bg-white rounded-3xl border border-[#0B7A7B]/30 shadow-md px-5 py-7 sm:px-8 mb-6">
+              <h3 className="text-2xl font-extrabold text-[#0B2735] mb-2 text-center">Samen beginnen</h3>
+              <p className="text-sm text-[#0B2735]/80 mb-1 text-center">
+                De reis gaat open zodra <strong>2 deelnemers</strong> hebben gestart. Druk op start en wacht op je reisgenoot — of begin direct alleen.
+              </p>
+              <p className="text-xs font-bold text-[#0B7A7B] mb-5 text-center">
+                {sharedParticipants.filter((p: any) => p.startedAt).length} van 2 gestart
               </p>
               {/* Deelnemer-lijst */}
               {sharedParticipants.map((deelnemer: any, i: number) => (
@@ -1252,8 +1274,10 @@ export default function ReisplannerPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="font-medium text-[#0B2735]">{deelnemer.name || 'Onbekend'}</p>
-                    {deelnemer.startedAt && (
-                      <p className="text-xs text-[#0B7A7B]">• Gestart {relatieveTijd(deelnemer.startedAt)} geleden</p>
+                    {deelnemer.startedAt ? (
+                      <p className="text-xs text-[#0B7A7B] font-bold">✓ Gestart {relatieveTijd(deelnemer.startedAt)}</p>
+                    ) : (
+                      <p className="text-xs text-gray-400">Nog niet gestart</p>
                     )}
                   </div>
                 </div>
@@ -1262,33 +1286,33 @@ export default function ReisplannerPage() {
                 <p className="text-xs text-[#0B2735]/80">Nog geen deelnemers</p>
               )}
               {/* Actie-knoppen */}
-              <div className="mt-4 flex gap-3 flex-wrap">
+              <div className="mt-5 flex flex-col gap-2.5">
                 <button
                   type="button"
-                  onClick={() => registreerAanwezigheid(false, false)}
-                  className="flex-1 py-2.5 rounded-xl bg-[#0B7A7B] hover:bg-[#0B4455] text-white font-bold text-sm transition cursor-pointer"
-                >
-                  Ik ben er ook
-                </button>
-                <button
-                  type="button"
+                  disabled={mijnGestart}
                   onClick={() => registreerAanwezigheid(true, false)}
-                  className="flex-1 py-2.5 rounded-xl bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-bold text-sm transition cursor-pointer"
+                  className="w-full py-3 rounded-2xl bg-[#0B7A7B] hover:bg-[#0B4455] disabled:opacity-60 text-white font-black text-sm transition cursor-pointer disabled:cursor-default"
                 >
-                  Toch beginnen (1 deelnemer)
+                  {mijnGestart ? '✓ Gestart — wachten op reisgenoot…' : 'Ik ben klaar — start'}
                 </button>
                 <button
                   type="button"
                   onClick={() => registreerAanwezigheid(true, true)}
-                  className="flex-1 py-2.5 rounded-xl bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-bold text-sm transition cursor-pointer"
+                  className="w-full py-3 rounded-2xl bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black text-sm transition cursor-pointer"
                 >
-                  Toch beginnen (beginNu)
+                  Toch beginnen
+                </button>
+                <button
+                  type="button"
+                  onClick={() => registreerAanwezigheid(false, false)}
+                  className="text-[11px] font-bold text-[#0B7A7B] hover:underline cursor-pointer py-1"
+                >
+                  Alleen aangeven dat ik er ben
                 </button>
               </div>
             </div>
           </div>
-        )}
-        {isDashboardView ? (
+        ) : isDashboardView ? (
           <>
             {premiumLimitReached && (
               <div className="w-full px-3 sm:px-5 lg:px-8 mt-4 mb-6">
