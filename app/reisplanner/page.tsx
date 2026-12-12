@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { saveReisplan, generateReisId } from '@/lib/reisplannen';
+import { getUserPlan } from '@/lib/plan';
 import { Sparkles, Lock, MessageSquare, Map, Plus, ArrowRight, CheckCircle2, Loader2, User, Copy, Phone, CreditCard, RefreshCw } from 'lucide-react';
 
 import AuthModal from './components/authmodal';
@@ -416,7 +417,7 @@ export default function ReisplannerPage() {
             console.warn('Shared autosave mislukt:', res.status);
           }
         } else {
-          const premium = Boolean(ingelogdeUser?.user_metadata?.is_premium === true);
+          const premium = getUserPlan(ingelogdeUser ?? null) === 'xplorer-pro';
           const result = await saveReisplan({
             userId: ingelogdeUser.id,
             planData: profiel,
@@ -1178,7 +1179,7 @@ export default function ReisplannerPage() {
       {!ingelogdeUser && !isSharedMode && !authLoading && sharedTokenFromUrl === '' && (
         <div className="fixed bottom-6 right-6 z-50">
           <div className="bg-white rounded-2xl shadow-xl border border-gray-200 p-4 w-full max-w-xs">
-            <h3 className="text-sm font-extrabold text-[#0B2735] mb-2">Heeft je een deelcode?</h3>
+            <h3 className="text-sm font-extrabold text-[#0B2735] mb-2">Heb je een deelcode?</h3>
             <div className="flex gap-2">
               <input
                 type="text"

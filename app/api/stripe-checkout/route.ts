@@ -1,6 +1,7 @@
 import { NextResponse, NextRequest } from 'next/server';
 import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
+import { getUserPlan } from '@/lib/plan';
 
 export const maxDuration = 60;
 
@@ -13,7 +14,7 @@ function getStripe(): Stripe {
   });
 }
 
-// Eenmalige Premium-upgrade: €10 voor onbeperkt opgeslagen reizen.
+// Eenmalige Xplorer pro-upgrade: €10 voor onbeperkt opgeslagen reizen.
 export async function POST(request: NextRequest) {
   try {
     const stripe = getStripe();
@@ -43,9 +44,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, fout: 'Niet ingelogd.' }, { status: 401 });
     }
 
-    // Alleen als nog niet premium
-    if (user.user_metadata?.is_premium === true) {
-      return NextResponse.json({ success: false, fout: 'Je hebt al een Premium-account.' }, { status: 400 });
+    // Alleen als nog niet Xplorer pro
+    if (getUserPlan(user) === 'xplorer-pro') {
+      return NextResponse.json({ success: false, fout: 'Je hebt al een Xplorer pro-account.' }, { status: 400 });
     }
 
     const origin = request.headers.get('origin') || 'http://localhost:3000';
@@ -69,7 +70,7 @@ export async function POST(request: NextRequest) {
       customer_email: user.email,
       metadata: {
         user_id: user.id,
-        product: 'roadxplorer_premium',
+        product: 'roadxplorer_pro',
       },
       // iDEAL (Nederland) + Wero (Europa) + creditcard via Stripe Dashboard instellingen
       // Schakel iDEAL/Wero in via Stripe Dashboard → Developers → Payment methods

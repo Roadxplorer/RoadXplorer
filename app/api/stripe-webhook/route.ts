@@ -12,7 +12,7 @@ function getStripe(): Stripe {
   });
 }
 
-// Webhook: bij succesvolle Premium-betaling zet is_premium=true in user_metadata.
+// Webhook: bij succesvolle Xplorer pro-betaling zet plan='xplorer-pro' in user_metadata.
 export async function POST(request: NextRequest) {
   try {
     if (!process.env.STRIPE_WEBHOOK_SECRET || !process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
@@ -40,9 +40,9 @@ export async function POST(request: NextRequest) {
       if (session.payment_status === 'paid') {
         const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 
-        // Premium-upgrade: zet is_premium=true + plan='premium' in user_metadata.
+        // Xplorer pro-upgrade: zet plan='xplorer-pro' in user_metadata.
         // Eerst bestaande metadata ophalen en mergen, zodat velden als full_name behouden blijven.
-        if (product === 'roadxplorer_premium') {
+        if (product === 'roadxplorer_pro') {
           const userId = metadata.user_id || session.client_reference_id;
           if (userId) {
             const adminHeaders = {
@@ -59,14 +59,14 @@ export async function POST(request: NextRequest) {
               method: 'PUT',
               headers: adminHeaders,
               body: JSON.stringify({
-                user_metadata: { ...bestaandeMeta, is_premium: true, plan: 'premium' },
+                user_metadata: { ...bestaandeMeta, plan: 'xplorer-pro' },
               }),
             });
             if (!res.ok) {
               const errText = await res.text();
               console.error('Premium update mislukt:', errText);
             } else {
-              console.log(`Gebruiker ${userId} is nu Premium.`);
+              console.log(`Gebruiker ${userId} is nu Xplorer pro.`);
             }
           }
         }

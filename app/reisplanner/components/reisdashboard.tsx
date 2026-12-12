@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { saveReisplan } from '@/lib/reisplannen';
+import { getUserPlan } from '@/lib/plan';
 import {
   MapPin,
   Car,
@@ -1177,7 +1178,7 @@ export default function ReisDashboard({
         return;
       }
 
-      const isPremium = Boolean(user.user_metadata?.is_premium === true);
+      const isPremium = getUserPlan(user) === 'xplorer-pro';
 
       // Sla de reis op onder een stabiele reisId: dezelfde reis wordt
       // bijgewerkt i.p.v. telkens een nieuw duplicaat toe te voegen.
@@ -1189,7 +1190,7 @@ export default function ReisDashboard({
       });
 
       if (result.blocked) {
-        setToast('Maximum van 3 reizen bereikt. Upgrade naar Premium om meer reizen te bewaren.');
+        setToast('Maximum van 3 reizen bereikt. Upgrade naar Xplorer pro om meer reizen te bewaren.');
         setSavingRoute(false);
         return;
       }

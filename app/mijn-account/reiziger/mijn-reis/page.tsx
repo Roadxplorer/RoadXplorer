@@ -7,6 +7,7 @@ import DagDetailModal from '@/app/reisplanner/components/dagdetailmodal';
 import type { Reisvoorziening } from '@/app/reisplanner/reisvoorzieningen';
 import { fetchHeroImage } from '@/app/reisplanner/components/destination-images';
 import { supabase } from '@/lib/supabase';
+import { getUserPlan } from '@/lib/plan';
 import { Compass, MapPin, Plus, ArrowRight, Clock, Trash2, Calendar } from 'lucide-react';
 
 // Fallback profiel als er nog geen reis is
@@ -71,7 +72,7 @@ export default function MijnReisPage() {
         setLaden(true);
         const { data: { session } } = await supabase.auth.getSession();
         if (!active) return;
-        setIsPremium(Boolean(session?.user?.user_metadata?.is_premium === true));
+        setIsPremium(getUserPlan(session?.user ?? null) === 'xplorer-pro');
 
         if (!session?.user?.id) {
           setLaden(false);
@@ -428,12 +429,12 @@ export default function MijnReisPage() {
           </div>
           {trips.length >= 3 ? (
               <div className="bg-gradient-to-br from-[#10B981]/10 to-[#0B7A7B]/10 border border-[#D6A23A]/30 rounded-xl p-3 shadow-sm max-w-sm mx-auto text-center">
-              <div className="text-[#D6A23A] font-black text-xs mb-1">⭐ Premium-account vereist</div>
+              <div className="text-[#D6A23A] font-black text-xs mb-1">⭐ Xplorer pro vereist</div>
               <p className="text-[#0B2735]/80 text-xs mb-2 font-bold leading-tight">
-                Maximaal 3 reizen bereikt. Upgrade naar Premium voor onbeperkt opslaan.
+                Maximaal 3 reizen bereikt. Upgrade naar Xplorer pro voor onbeperkt opslaan.
               </p>
               {isPremium ? (
-                <p className="text-[#0B2735]/80 text-xs mb-1 font-bold">Je account is Premium.</p>
+                <p className="text-[#0B2735]/80 text-xs mb-1 font-bold">Je account is Xplorer pro.</p>
               ) : (
                 <button
                   onClick={handleUpgradePremium}

@@ -26,7 +26,7 @@ function HeaderContent() {
   const router = useRouter();
 
   const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [plan, setPlan] = useState<UserPlan>('basis');
+  const [plan, setPlan] = useState<UserPlan>('xplorer');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Auth modal (inloggen + registreren)
@@ -49,7 +49,7 @@ function HeaderContent() {
         const { data: { user } } = await supabase.auth.getUser();
         setPlan(getUserPlan(user ?? session.user));
       } else {
-        setPlan('basis');
+        setPlan('xplorer');
       }
     }
     checkUser();
@@ -172,7 +172,7 @@ function HeaderContent() {
   const handleLogout = async () => {
     await supabase.auth.signOut();
     setIsLoggedIn(false);
-    setPlan('basis');
+    setPlan('xplorer');
   };
 
   // Stijl voor menu-links (actief = vet + gouden streep)
@@ -187,8 +187,8 @@ function HeaderContent() {
       title={PLAN_INFO[plan].tooltip}
       className={`inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-full ${PLAN_INFO[plan].pillClass}`}
     >
-      {plan === 'premium' && <Crown className="w-3 h-3" aria-hidden />}
-      {plan === 'trippass' && <Ticket className="w-3 h-3" aria-hidden />}
+      {plan === 'xplorer-pro' && <Crown className="w-3 h-3" aria-hidden />}
+      {plan === 'xplorer-journey' && <Ticket className="w-3 h-3" aria-hidden />}
       {PLAN_INFO[plan].label}
     </span>
   );

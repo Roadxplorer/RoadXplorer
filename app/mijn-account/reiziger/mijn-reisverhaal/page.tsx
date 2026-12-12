@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
+import { getUserPlan } from '@/lib/plan';
 import { fetchHeroImage } from '@/app/reisplanner/components/destination-images';
 import {
   BookOpen, Plus, Camera, MapPin, Calendar, Star, Heart, Share2,
@@ -47,7 +48,7 @@ export default function MijnReisverhaalPage() {
   useEffect(() => {
     (async () => {
       const { data: { session } } = await supabase.auth.getSession();
-      setIsPremium(Boolean(session?.user?.user_metadata?.is_premium === true));
+      setIsPremium(getUserPlan(session?.user ?? null) === 'xplorer-pro');
       setLaden(false);
     })();
   }, []);
