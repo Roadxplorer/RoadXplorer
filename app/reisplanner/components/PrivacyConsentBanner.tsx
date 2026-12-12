@@ -5,7 +5,12 @@ import { X, AlertCircle } from 'lucide-react';
 
 const CONSENT_KEY = 'roadxplorer_privacy_consent';
 
-export function PrivacyConsentBanner() {
+interface PrivacyConsentBannerProps {
+  forceShow?: boolean;
+  onConsentChange?: (given: boolean) => void;
+}
+
+export function PrivacyConsentBanner({ forceShow = false, onConsentChange }: PrivacyConsentBannerProps) {
   const [show, setShow] = useState(false);
   const [consentGiven, setConsentGiven] = useState(false);
 
@@ -34,6 +39,7 @@ export function PrivacyConsentBanner() {
     localStorage.setItem(CONSENT_KEY, JSON.stringify(consent));
     setConsentGiven(true);
     setShow(false);
+    onConsentChange?.(true);
   };
 
   const reject = () => {
@@ -46,9 +52,12 @@ export function PrivacyConsentBanner() {
     localStorage.setItem(CONSENT_KEY, JSON.stringify(consent));
     setConsentGiven(false);
     setShow(false);
+    onConsentChange?.(false);
   };
 
-  if (!show || consentGiven) return null;
+  const shouldShow = forceShow || (show && !consentGiven);
+
+  if (!shouldShow) return null;
 
   return (
     <div
