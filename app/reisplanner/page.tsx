@@ -218,6 +218,7 @@ export default function ReisplannerPage() {
   const lastSyncedRef = useRef<string>('');
   const seededVoorTokenRef = useRef<string>('');
   const gateOpenTokenRef = useRef<string>('');
+  const sharedLoadTokenRef = useRef<string>('');
   // Lobby/startscherm state (§ lobby): wizard gaat pas open zodra de
   // server-side gate (_session.startedAt) geopend is (≥2 gestart of beginNu).
   const [sharedGestart, setSharedGestart] = useState(false);
@@ -374,13 +375,16 @@ export default function ReisplannerPage() {
   }, []);
 
   // Laad een gedeelde reis via ?t=<token> (geen login vereist).
+  // LET OP: isLoadingShared/isSharedMode horen NIET in de deps/guard — de
+  // loader zet die states zelf tijdens het laden; dan draait de cleanup
+  // (active=false) de async loader om zeep (eeuwige laadspinner op traag netwerk).
   useEffect(() => {
-    if (!sharedTokenFromUrl || isSharedMode || isLoadingShared) return;
-    if (tokenFormatError) {
-      return;
-    }
+    if (!sharedTokenFromUrl || tokenFormatError) return;
+    if (sharedLoadTokenRef.current === sharedTokenFromUrl) return;
+    sharedLoadTokenRef.current = sharedTokenFromUrl;
 
     let active = true;
+    let finished = false;
     const laadGedeeldeReis = async () => {
       setIsLoadingShared(true);
       setShareError(null);
@@ -455,6 +459,7 @@ export default function ReisplannerPage() {
         if (!active) return;
         setShareError(e.message || 'Fout bij laden gedeelde reis.');
       } finally {
+        finished = true;
         if (active) setIsLoadingShared(false);
       }
     };
@@ -462,8 +467,12 @@ export default function ReisplannerPage() {
     laadGedeeldeReis();
     return () => {
       active = false;
+      // Afgebroken lading (bijv. StrictMode-remount) mag een nieuwe poging niet blokkeren
+      if (!finished && sharedLoadTokenRef.current === sharedTokenFromUrl) {
+        sharedLoadTokenRef.current = '';
+      }
     };
-  }, [sharedTokenFromUrl, isSharedMode, isLoadingShared]);
+  }, [sharedTokenFromUrl, tokenFormatError]);
 
   // Haal de laatste stand van de gedeelde reis op en merge alleen de velden
   // die server-side zijn veranderd t.o.v. onze laatste sync (lokale
@@ -1367,6 +1376,11 @@ export default function ReisplannerPage() {
           </>
         )}
         </>
+      ) : isLoadingShared && sharedTokenFromUrl ? (
+        <div className="max-w-md mx-auto py-24 text-center space-y-3">
+          <div className="w-12 h-12 border-4 border-[#0B7A7B] border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-xs font-bold text-gray-500">Gedeelde reis laden…</p>
+        </div>
       ) : !ingelogdeUser && stap === 'intro' ? (
         /* ENTREE-SCHERM: geen account — kies persoonlijk (gratis) of gedeeld (gratis) */
         <div className="max-w-xl mx-auto px-4 py-10 sm:py-16 animate-in fade-in zoom-in-95 duration-200">
