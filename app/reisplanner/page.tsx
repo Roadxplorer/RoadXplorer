@@ -217,6 +217,12 @@ export default function ReisplannerPage() {
   const [showActiviteit, setShowActiviteit] = useState(false);
   const lastSyncedRef = useRef<string>('');
   const seededVoorTokenRef = useRef<string>('');
+  const gateOpenTokenRef = useRef<string>('');
+  // Lobby/startscherm state (§ lobby): wizard gaat pas open zodra de
+  // server-side gate (_session.startedAt) geopend is (≥2 gestart of beginNu).
+  const [sharedGestart, setSharedGestart] = useState(false);
+  const [sharedParticipants, setSharedParticipants] = useState<any[]>([]);
+  const [mijnGestart, setMijnGestart] = useState(false);
 
   const handleUpgradePremium = async () => {
     try {
@@ -408,7 +414,15 @@ export default function ReisplannerPage() {
         if (data.plan_data) {
           setProfiel((prev) => ({ ...prev, ...data.plan_data, reisId: sharedTokenFromUrl }));
         }
-        setStap(eersteOnvolledigeStap(doelProfiel));
+        // Lobby-state initialiseren uit het gedeelde plan. De wizard-stap
+        // wordt pas gezet zodra de gate open is (zie gate-effect hieronder).
+        setSharedGestart(Boolean(data.plan_data?._session?.startedAt));
+        setSharedParticipants(Array.isArray(data.plan_data?._participants) ? data.plan_data._participants : []);
+        const eigenNaamInit = getShareNaam(sharedTokenFromUrl);
+        if (eigenNaamInit) {
+          const mij = (Array.isArray(data.plan_data?._participants) ? data.plan_data._participants : []).find((p: any) => p.name === eigenNaamInit);
+          setMijnGestart(Boolean(mij?.startedAt));
+        }
         // Welkomstbericht seeden (éénmalig per token) als het plan al inhoud heeft
         if (seededVoorTokenRef.current !== sharedTokenFromUrl) {
           seededVoorTokenRef.current = sharedTokenFromUrl;
@@ -497,6 +511,65 @@ export default function ReisplannerPage() {
     }
   }, [sharedToken, isSharedMode]);
 
+  // Schrijft aanwezigheid/startvoorkeur van de huidige gebruiker naar de
+  // gedeelde reis (server-side mergePresence). Geregistreerd via de
+  // lobby-knoppen; er wordt niets aan de planinhoud gewijzigd.
+  const registreerAanwezigheid = useCallback(async (startRequested: boolean, beginNu: boolean) => {
+    if (!sharedToken || !isSharedMode) return;
+    const naam = getShareNaam(sharedToken);
+    try {
+      const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          presenceOnly: true,
+          participant: naam,
+          startRequested,
+          beginNu,
+          editedBy: naam || undefined,
+        }),
+      });
+      if (!res.ok) {
+        console.warn('Registreer aanwezigheid mislukt:', res.status);
+        return;
+      }
+      const data = await res.json();
+      if (data.success && data.plan_data) {
+        setSharedParticipants(data.plan_data._participants || []);
+        const sessionStarted = Boolean(data.plan_data._session?.startedAt);
+        setSharedGestart(sessionStarted);
+        if (sessionStarted && gateOpenTokenRef.current !== sharedToken) {
+          gateOpenTokenRef.current = sharedToken;
+          setStap(eersteOnvolledigeStap(profiel));
+        }
+        if (naam) {
+          const mij = (data.plan_data._participants || []).find((p: any) => p.name === naam);
+          setMijnGestart(Boolean(mij?.startedAt));
+        }
+      }
+    } catch (e) {
+      console.warn('Registreer aanwezigheid mislukt:', e);
+    }
+  }, [sharedToken, isSharedMode, profiel]);
+
+  // Gate-open effect: zodra de server-side gate (_session.startedAt) geopend
+  // is (≥2 deelnemers gestart of iemand drukte op Toch beginnen), opent de
+  // wizard en wordt de lobby weggeschreven.
+  useEffect(() => {
+    if (!isSharedMode || !sharedPlanData || !sharedToken) return;
+    const started = Boolean(sharedPlanData._session?.startedAt);
+    if (!started) return;
+    if (gateOpenTokenRef.current === sharedToken) return;
+    gateOpenTokenRef.current = sharedToken;
+    setSharedGestart(true);
+    const naam = getShareNaam(sharedToken);
+    const mij = Array.isArray(sharedPlanData._participants)
+      ? sharedPlanData._participants.find((p: any) => p.name === naam)
+      : undefined;
+    setMijnGestart(Boolean(mij?.startedAt));
+    setStap(eersteOnvolledigeStap(profiel));
+  }, [sharedToken, sharedPlanData, isSharedMode, profiel]);
+
   // Wijzigingen van reisgenoten ophalen zodra dit tabblad weer actief wordt
   useEffect(() => {
     if (!isSharedMode || !sharedToken) return;
@@ -554,7 +627,14 @@ export default function ReisplannerPage() {
           const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken!)}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ plan_data: payload, editedBy: getShareNaam(sharedToken) || undefined }),
+            body: JSON.stringify({
+              plan_data: payload,
+              editedBy: getShareNaam(sharedToken) || undefined,
+              participant: getShareNaam(sharedToken),
+              startRequested: false,
+              beginNu: false,
+              presenceOnly: false,
+            }),
           });
           if (res.ok) {
             lastSyncedRef.current = serialized;
@@ -976,8 +1056,19 @@ export default function ReisplannerPage() {
               className="text-[11px] font-black bg-[#0B7A7B]/10 hover:bg-[#0B7A7B]/20 text-[#0B7A7B] px-3 py-1.5 rounded-lg transition cursor-pointer"
             >
               Naam: {eigenNaam || 'instellen'}
-            </button>
-          </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (sharedToken && typeof window !== 'undefined') {
+                      window.location.href = `/reisplanner?t=${sharedToken}`;
+                    }
+                  }}
+                  className="text-[10px] text-[#0B7A7B] font-bold hover:underline"
+                >
+                  Open startscherm
+                </button>
+              </div>
         </div>
         {showActiviteit && (
           <div className="mt-3 pt-3 border-t border-gray-100 space-y-1.5 max-h-48 overflow-y-auto">
@@ -1142,10 +1233,61 @@ export default function ReisplannerPage() {
           <div className="w-12 h-12 border-4 border-[#0B7A7B] border-t-transparent rounded-full animate-spin mx-auto" />
           <p className="text-xs font-bold text-gray-500">ReX AI Reisplanner initialiseren...</p>
         </div>
-      ) : isSharedMode ? (
+) : isSharedMode ? (
         /* GEGEDEELDE REIS (via ?t=<token>) — geen login vereist */
         <>
         {sharedBanner}
+        {!sharedGestart && (
+          <div className="w-full px-2 sm:px-4 lg:px-6 mt-4 pb-safe">
+            <div className="bg-white rounded-2xl border border-[#0B7A7B]/30 shadow-sm px-4 py-6 mb-6">
+              <h3 className="text-xl font-bold text-[#0B2735] mb-4">Samen beginnen</h3>
+              <p className="text-[#0B2735]/80 mb-6">
+                Wacht tot minimaal 2 deelnemers hebben gestart, of druk op onderstaande knop om direct te beginnen.
+              </p>
+              {/* Deelnemer-lijst */}
+              {sharedParticipants.map((deelnemer: any, i: number) => (
+                <div key={i} className="flex items-center gap-3 mb-3 px-3 py-2 rounded-lg border-b border-[#E2E8E8]">
+                  <div className="w-8 h-8 rounded-full bg-[#0B7A7B] text-white flex items-center justify-center text-xs font-bold">
+                    {deelnemer.name?.charAt(0) || '?' }
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-[#0B2735]">{deelnemer.name || 'Onbekend'}</p>
+                    {deelnemer.startedAt && (
+                      <p className="text-xs text-[#0B7A7B]">• Gestart {relatieveTijd(deelnemer.startedAt)} geleden</p>
+                    )}
+                  </div>
+                </div>
+              ))}
+              {sharedParticipants.length === 0 && (
+                <p className="text-xs text-[#0B2735]/80">Nog geen deelnemers</p>
+              )}
+              {/* Actie-knoppen */}
+              <div className="mt-4 flex gap-3 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => registreerAanwezigheid(false, false)}
+                  className="flex-1 py-2.5 rounded-xl bg-[#0B7A7B] hover:bg-[#0B4455] text-white font-bold text-sm transition cursor-pointer"
+                >
+                  Ik ben er ook
+                </button>
+                <button
+                  type="button"
+                  onClick={() => registreerAanwezigheid(true, false)}
+                  className="flex-1 py-2.5 rounded-xl bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-bold text-sm transition cursor-pointer"
+                >
+                  Toch beginnen (1 deelnemer)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => registreerAanwezigheid(true, true)}
+                  className="flex-1 py-2.5 rounded-xl bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-bold text-sm transition cursor-pointer"
+                >
+                  Toch beginnen (beginNu)
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
         {isDashboardView ? (
           <>
             {premiumLimitReached && (
@@ -1186,28 +1328,30 @@ export default function ReisplannerPage() {
                 onOpenAuth={() => setShowIntroPopup(true)}
               />
             </div>
-            </>
+          </>
         ) : (
-          <div className="w-full px-2 sm:px-4 lg:px-6 mt-4 pb-safe">
-            <ChatWizard
-              berichten={berichten}
-              setBerichten={setBerichten}
-              rexTypt={rexTypt}
-              setRexTypt={setRexTypt}
-              stap={stap}
-              setStap={setStap}
-              returnToStap={returnToStap}
-              setReturnToStap={setReturnToStap}
-              profiel={profiel}
-              setProfiel={setProfiel}
-              voertuigenLaden={matchScoresLaden}
-              intelligenteVoertuigen={intelligenteVoertuigen}
-              genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
-              displayVertrek={displayVertrek}
-              displayBestemming={displayBestemming}
-              skipIntro={Boolean(profiel.bestemming || (Array.isArray(profiel.dagPlanningsLijst) && profiel.dagPlanningsLijst.length > 0))}
-            />
-          </div>
+          <>
+            <div className="w-full px-2 sm:px-4 lg:px-6 mt-4 pb-safe">
+              <ChatWizard
+                berichten={berichten}
+                setBerichten={setBerichten}
+                rexTypt={rexTypt}
+                setRexTypt={setRexTypt}
+                stap={stap}
+                setStap={setStap}
+                returnToStap={returnToStap}
+                setReturnToStap={setReturnToStap}
+                profiel={profiel}
+                setProfiel={setProfiel}
+                voertuigenLaden={matchScoresLaden}
+                intelligenteVoertuigen={intelligenteVoertuigen}
+                genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
+                displayVertrek={displayVertrek}
+                displayBestemming={displayBestemming}
+                skipIntro={Boolean(profiel.bestemming || (Array.isArray(profiel.dagPlanningsLijst) && profiel.dagPlanningsLijst.length > 0))}
+              />
+            </div>
+          </>
         )}
         </>
       ) : !ingelogdeUser && stap === 'intro' ? (

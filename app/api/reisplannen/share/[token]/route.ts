@@ -40,7 +40,7 @@ async function zoekRij(admin: any, tokenHash: string, kolommen: string) {
 }
 
 // Server-eigen keys in plan_data: nooit door de client meesturen/overschrijven.
-const SERVER_KEYS = new Set(['_activity', '_lastChange', '_shareExpiresAt', 'shareToken', 'sharePaid', 'reisId']);
+const SERVER_KEYS = new Set(['_activity', '_lastChange', '_shareExpiresAt', 'shareToken', 'sharePaid', 'reisId', '_participants', '_session']);
 
 // Leesbare labels voor de activiteitendiff ("wat is er aangepast").
 const FIELD_LABELS: Record<string, string> = {
@@ -130,7 +130,7 @@ function diffPlanData(oudPlan: any, nieuwPlan: any): string[] {
 
 // Bouw het op te slaan plan_data: clientdata geschoond + behoud token/vervaldatum
 // + nieuwe _lastChange/_activity op basis van de server-side diff.
-function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string) {
+function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, presenceOpts?: { participant?: string | null; startRequested?: boolean; beginNu?: boolean }) {
   const oud = oudPlan || {};
   const stored: Record<string, any> = { ...schoonPlan(nieuwPlan), sharePaid: true };
 
@@ -149,7 +149,41 @@ function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string) {
     if (Array.isArray(oud._activity)) stored._activity = oud._activity;
   }
 
+  // Aanwezigheid/startstatus server-side mergen (nooit op basis van clientlijsten)
+  const pres = mergePresence(oud, presenceOpts?.participant ?? null, !!presenceOpts?.startRequested, !!presenceOpts?.beginNu);
+  stored._participants = pres.participants;
+  stored._session = pres.session;
+
   return stored;
+}
+
+// Aanwezigheidslijst + gezamenlijke startstatus samenvoegen.
+// Gate-regel: zodra ≥2 deelnemers gestart zijn (of iemand expliciet begint) → _session.startedAt.
+function mergePresence(oudPlan: any, participantNaam: string | null, startRequested: boolean, beginNu: boolean) {
+  const oud = oudPlan || {};
+  const now = new Date().toISOString();
+  const cutoff = Date.now() - 30 * 60000;
+
+  let participants: any[] = (Array.isArray(oud._participants) ? oud._participants : []).map((p: any) => ({ ...p }));
+  // Verouderde, nooit-gestarte entries opruimen (gestarte deelnemers blijven staan)
+  participants = participants.filter((p: any) => p.startedAt || p.name === participantNaam || (p.lastSeenAt && new Date(p.lastSeenAt).getTime() > cutoff));
+
+  if (participantNaam) {
+    const idx = participants.findIndex((p: any) => p.name === participantNaam);
+    if (idx >= 0) {
+      participants[idx].lastSeenAt = now;
+      if (startRequested && !participants[idx].startedAt) participants[idx].startedAt = now;
+    } else {
+      participants.push({ name: participantNaam, startedAt: startRequested ? now : null, lastSeenAt: now });
+    }
+  }
+  participants = participants.slice(0, 10);
+
+  const startedCount = participants.filter((p: any) => p.startedAt).length;
+  let sessionStartedAt: string | null = oud._session?.startedAt || null;
+  if (!sessionStartedAt && (beginNu || startedCount >= 2)) sessionStartedAt = now;
+
+  return { participants, session: { startedAt: sessionStartedAt } };
 }
 
 // GET /api/reisplannen/share/[token] — lees gedeelde reisplan (geen login vereist, gratis)
@@ -230,13 +264,23 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         }
 
         const body = await request.json();
-        const { plan_data, editedBy } = body || {};
-        if (!plan_data || typeof plan_data !== 'object') {
-          return NextResponse.json({ success: false, fout: 'plan_data is verplicht.' }, { status: 400 });
-        }
+        const { plan_data, editedBy, participant, startRequested, beginNu, presenceOnly } = body || {};
+        const participantNaam = participant ? sanitizeEditedBy(participant) : null;
 
-        // Server-side diff voor activiteitendossier (behoud token + vervaldatum uit de bestaande rij)
-        const mergedPlan = bouwOpgeslagenPlan(bestaand.plan_data || {}, plan_data, sanitizeEditedBy(editedBy));
+        let mergedPlan: Record<string, any>;
+        if (presenceOnly === true) {
+          // Alleen aanwezigheid/startstatus bijwerken; planinhoud onaangeroerd laten
+          const pres = mergePresence(bestaand.plan_data || {}, participantNaam, !!startRequested, !!beginNu);
+          mergedPlan = { ...(bestaand.plan_data || {}), _participants: pres.participants, _session: pres.session };
+        } else {
+          if (!plan_data || typeof plan_data !== 'object') {
+            return NextResponse.json({ success: false, fout: 'plan_data is verplicht.' }, { status: 400 });
+          }
+          // Server-side diff voor activiteitendossier (behoud token + vervaldatum uit de bestaande rij)
+          mergedPlan = bouwOpgeslagenPlan(bestaand.plan_data || {}, plan_data, sanitizeEditedBy(editedBy), {
+            participant: participantNaam, startRequested: !!startRequested, beginNu: !!beginNu,
+          });
+        }
 
         const now = new Date().toISOString();
         const { error } = await admin
@@ -248,7 +292,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           return NextResponse.json({ success: false, fout: error.message }, { status: 500 });
         }
 
-        return NextResponse.json({ success: true });
+        return NextResponse.json({ success: true, plan_data: mergedPlan });
       }
     } catch (e) {
       console.error('Share POST Supabase error:', e);
@@ -266,13 +310,22 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   const body = await request.json();
-  const { plan_data, editedBy } = body || {};
-  if (!plan_data || typeof plan_data !== 'object') {
-    return NextResponse.json({ success: false, fout: 'plan_data is verplicht.' }, { status: 400 });
-  }
+  const { plan_data, editedBy, participant, startRequested, beginNu, presenceOnly } = body || {};
+  const participantNaam = participant ? sanitizeEditedBy(participant) : null;
 
-  const opgeslagen = bouwOpgeslagenPlan(devData.plan_data || {}, plan_data, sanitizeEditedBy(editedBy));
-  if (!opgeslagen._shareExpiresAt) opgeslagen._shareExpiresAt = devData.expiresAt;
+  let opgeslagen: Record<string, any>;
+  if (presenceOnly === true) {
+    const pres = mergePresence(devData.plan_data || {}, participantNaam, !!startRequested, !!beginNu);
+    opgeslagen = { ...(devData.plan_data || {}), _participants: pres.participants, _session: pres.session };
+  } else {
+    if (!plan_data || typeof plan_data !== 'object') {
+      return NextResponse.json({ success: false, fout: 'plan_data is verplicht.' }, { status: 400 });
+    }
+    opgeslagen = bouwOpgeslagenPlan(devData.plan_data || {}, plan_data, sanitizeEditedBy(editedBy), {
+      participant: participantNaam, startRequested: !!startRequested, beginNu: !!beginNu,
+    });
+    if (!opgeslagen._shareExpiresAt) opgeslagen._shareExpiresAt = devData.expiresAt;
+  }
   devShareStore.set(tokenHash, { ...devData, plan_data: opgeslagen });
-  return NextResponse.json({ success: true });
+  return NextResponse.json({ success: true, plan_data: opgeslagen });
 }
