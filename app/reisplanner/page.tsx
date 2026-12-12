@@ -1075,19 +1075,8 @@ export default function ReisplannerPage() {
               className="text-[11px] font-black bg-[#0B7A7B]/10 hover:bg-[#0B7A7B]/20 text-[#0B7A7B] px-3 py-1.5 rounded-lg transition cursor-pointer"
             >
               Naam: {eigenNaam || 'instellen'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (sharedToken && typeof window !== 'undefined') {
-                      window.location.href = `/reisplanner?t=${sharedToken}`;
-                    }
-                  }}
-                  className="text-[10px] text-[#0B7A7B] font-bold hover:underline"
-                >
-                  Open startscherm
-                </button>
-              </div>
+            </button>
+          </div>
         </div>
         {showActiviteit && (
           <div className="mt-3 pt-3 border-t border-gray-100 space-y-1.5 max-h-48 overflow-y-auto">
@@ -1576,6 +1565,18 @@ export default function ReisplannerPage() {
               >
                 <Phone className="w-4 h-4" />
                 <span>Delen via WhatsApp</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (sharedToken && typeof window !== 'undefined') {
+                    setShowShareModal(false);
+                    window.location.href = `/reisplanner?t=${sharedToken}`;
+                  }
+                }}
+                className="flex-1 py-3 rounded-2xl bg-[#0B7A7B] hover:bg-[#0B4455] text-white font-bold text-sm transition"
+              >
+                Open startscherm (lobby)
               </button>
               <button
                 type="button"
