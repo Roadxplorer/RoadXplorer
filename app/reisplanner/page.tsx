@@ -554,6 +554,7 @@ export default function ReisplannerPage() {
 
       // Token ontvangen: toon modal met token (geen Stripe redirect meer).
       if (typeof window !== 'undefined') {
+        setIsSharePaying(false);
         setSharedToken(payData.token);
         setShowShareModal(true);
       }
@@ -1139,6 +1140,11 @@ export default function ReisplannerPage() {
                   Kopieer
                 </button>
               </div>
+              {sharePayError && (
+                <div className="mb-3 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs text-left">
+                  {sharePayError}
+                </div>
+              )}
               <div className="flex justify-center">
                 <span className="text-3xl font-black letter-spacing-tight text-[#0B2735] tracking-[0.1em] font-mono">
                   {sharedToken}
