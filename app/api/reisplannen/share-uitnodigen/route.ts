@@ -71,7 +71,7 @@ const RATE_LIMIT_MS = 60_000;
 // SMTP_USER (volledig mailboxadres), SMTP_PASS (mailboxwachtwoord),
 // SMTP_FROM (standaard SMTP_USER; mag ook `"Naam <adres>"` zijn).
 function smtpConfig() {
-  const user = process.env.SMTP_USER || '';
+  const user = (process.env.SMTP_USER || '').trim().toLowerCase();
   const pass = process.env.SMTP_PASS || '';
   if (!user || !pass) return null;
   const port = Number.parseInt(process.env.SMTP_PORT || '587', 10) || 587;
