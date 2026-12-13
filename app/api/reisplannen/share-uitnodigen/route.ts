@@ -202,9 +202,7 @@ export async function POST(request: NextRequest) {
 
   const codeGroep = `${token.slice(0, 4)} ${token.slice(4)}`;
   const titelHtml = 'Je bent uitgenodigd voor een gedeelde reis';
-  const introHtml = bestemming
-    ? `Onze reis naar ${escapeHtml(bestemming)} staat klaar om samen verder te plannen.`
-    : 'Je reisgenoten hebben een camperreis voor je klaargezet. Bekijk ’m en vul samen verder aan.';
+  const introHtml = 'De reis staat klaar om samen verder te plannen.';
   const vervalHtml = expiresRaw
     ? `<p style="margin:18px 0 0;text-align:center;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#5b6b6b;">Let op: deze link is geldig tot <strong>${escapeHtml(new Date(expiresRaw).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }))}</strong>.</p>`
     : '';
