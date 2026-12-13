@@ -185,9 +185,10 @@ export async function POST(request: NextRequest) {
 
   const origin = new URL(request.url).origin;
   const link = `${origin}/reisplanner?t=${token}`;
-  const onderwerp = bestemming
-    ? `Uitnodiging: onze reis naar ${bestemming} — RoadXplorer`
-    : 'Uitnodiging: onze camperreis op RoadXplorer';
+  const onderwerpBestemming = bestemming.trim();
+  const onderwerp = onderwerpBestemming
+    ? `Uitnodiging: onze reis naar ${onderwerpBestemming} — RoadXplorer`
+    : 'Je bent uitgenodigd voor een gedeelde reis — RoadXplorer';
   const vervalTekst = expiresRaw
     ? ` De link is geldig tot ${new Date(expiresRaw).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })}.`
     : '';
