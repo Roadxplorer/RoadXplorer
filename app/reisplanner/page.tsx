@@ -239,6 +239,49 @@ export default function ReisplannerPage() {
     }
     openWhatsAppDeel();
   };
+  const [toonMailPaneel, setToonMailPaneel] = useState(false);
+  const [mailInvoer, setMailInvoer] = useState('');
+  const [mailBezig, setMailBezig] = useState(false);
+  const [mailMelding, setMailMelding] = useState<{ type: 'ok' | 'fout'; tekst: string } | null>(null);
+  const verstuurUitnodigingen = async () => {
+    if (!sharedToken || mailBezig) return;
+    const adressen = [...new Set(mailInvoer.split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean))];
+    if (adressen.length === 0) {
+      setMailMelding({ type: 'fout', tekst: 'Vul minimaal één e-mailadres in.' });
+      return;
+    }
+    if (adressen.length > 5) {
+      setMailMelding({ type: 'fout', tekst: 'Maximaal 5 adressen per uitnodiging.' });
+      return;
+    }
+    setMailBezig(true);
+    setMailMelding(null);
+    try {
+      const res = await fetch('/api/reisplannen/share-uitnodigen', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: sharedToken, emails: adressen }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.fout || 'Versturen is mislukt. Probeer het later opnieuw of deel de code handmatig.');
+      }
+      setMailMelding({
+        type: 'ok',
+        tekst: data.mislukt > 0
+          ? `Uitnodiging verstuurd naar ${data.verzonden} adres(sen); ${data.mislukt} mislukt.`
+          : `Uitnodiging verstuurd naar ${data.verzonden} adres(sen).`,
+      });
+      setMailInvoer('');
+    } catch (e) {
+      setMailMelding({
+        type: 'fout',
+        tekst: e instanceof Error ? e.message : 'Versturen is mislukt. Probeer het later opnieuw of deel de code handmatig.',
+      });
+    } finally {
+      setMailBezig(false);
+    }
+  };
   const [isSharedMode, setIsSharedMode] = useState(() => {
     if (typeof window === 'undefined') return false;
     const params = new URLSearchParams(window.location.search);
@@ -1615,7 +1658,7 @@ export default function ReisplannerPage() {
                   {sharedToken ? `${sharedToken.slice(0, 4)} ${sharedToken.slice(4)}` : ''}
                 </span>
               </div>
-              <p className="text-[10px] text-gray-400 mt-2">Deel via WhatsApp, e-mail of sms</p>
+              <p className="text-[10px] text-gray-400 mt-2">Deel via WhatsApp of e-mail, of kopieer de code hierboven</p>
               <div className="flex flex-wrap justify-center gap-2 mt-3">
                 <button
                   type="button"
@@ -1635,23 +1678,50 @@ export default function ReisplannerPage() {
                   <Phone className="w-3.5 h-3.5 text-[#0B7A7B]" />
                   WhatsApp
                 </button>
-                <a
-                  href={sharedToken ? `mailto:?subject=${encodeURIComponent('Onze camperreis')}&body=${encodeURIComponent(deelTekst + ' ' + deelLink)}` : undefined}
-                  aria-disabled={!sharedToken}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-gray-200 text-[11px] font-bold text-[#0B2735] hover:bg-gray-50 transition ${!sharedToken ? 'opacity-50 pointer-events-none' : ''}`}
+                <button
+                  type="button"
+                  disabled={!sharedToken}
+                  onClick={() => setToonMailPaneel((t) => !t)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-gray-200 text-[11px] font-bold text-[#0B2735] hover:bg-gray-50 transition disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Mail className="w-3.5 h-3.5 text-[#0B7A7B]" />
-                  E-mail
-                </a>
-                <a
-                  href={sharedToken ? `sms:?&body=${encodeURIComponent(deelTekst + ' ' + deelLink)}` : undefined}
-                  aria-disabled={!sharedToken}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-gray-200 text-[11px] font-bold text-[#0B2735] hover:bg-gray-50 transition ${!sharedToken ? 'opacity-50 pointer-events-none' : ''}`}
-                >
-                  <MessageSquare className="w-3.5 h-3.5 text-[#0B7A7B]" />
-                  sms
-                </a>
+                  Uitnodigen per e-mail
+                </button>
               </div>
+
+              {toonMailPaneel && (
+                <div className="mt-4 pt-3 border-t border-gray-200 text-left space-y-2">
+                  <label htmlFor="deel-mail-invoer" className="text-xs font-bold text-[#0B2735]">
+                    E-mailadres(sen) van je reisgenoten
+                  </label>
+                  <input
+                    id="deel-mail-invoer"
+                    type="text"
+                    inputMode="email"
+                    value={mailInvoer}
+                    onChange={(e) => setMailInvoer(e.target.value)}
+                    placeholder="naam@voorbeeld.nl, naam2@voorbeeld.nl"
+                    disabled={mailBezig}
+                    className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-xs font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B] disabled:opacity-50"
+                  />
+                  <p className="text-[10px] text-gray-400">
+                    Maximaal 5 adressen, gescheiden door komma&apos;s. Je code en link staan in de uitnodiging.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={!sharedToken || mailBezig || !mailInvoer.trim()}
+                    onClick={verstuurUitnodigingen}
+                    className="w-full py-2.5 rounded-xl bg-[#0B7A7B] hover:bg-[#0B4455] text-white text-xs font-black transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {mailBezig ? 'Versturen…' : 'Verstuur uitnodiging'}
+                  </button>
+                  {mailMelding && (
+                    <p className={`text-[11px] font-bold rounded-xl px-3 py-2 ${mailMelding.type === 'ok' ? 'bg-[#0B7A7B]/10 text-[#0B7A7B]' : 'bg-red-50 text-red-700'}`}>
+                      {mailMelding.tekst}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="space-y-3">
