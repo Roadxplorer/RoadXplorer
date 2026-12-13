@@ -6,6 +6,8 @@ import nodemailer from 'nodemailer';
 // POST /api/reisplannen/share-uitnodigen — verstuur deelcode-uitnodiging per e-mail (server-side via SMTP, MijnHost-mailbox).
 // E-mailadressen worden niet opgeslagen of gelogd; alleen aantallen/status worden bijgehouden.
 
+export const maxDuration = 60;
+
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
@@ -81,6 +83,9 @@ function smtpConfig() {
       port,
       secure: port === 465,
       auth: { user, pass },
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
     }),
     from,
   };
@@ -197,20 +202,30 @@ export async function POST(request: NextRequest) {
 
   let verzonden = 0;
   let mislukt = 0;
+  let foutCode = '';
   for (const email of emails) {
     try {
       await smtp.transporter.sendMail({ from: smtp.from, to: email, subject: onderwerp, text, html });
       verzonden += 1;
     } catch (e) {
       mislukt += 1;
-      console.error('Share-uitnodigen SMTP error:', e instanceof Error ? e.message : 'onbekende fout');
+      const err = e as { code?: string; responseCode?: number; message?: string };
+      const code = err.responseCode ? String(err.responseCode) : (err.code || 'onbekend');
+      if (!foutCode) foutCode = code;
+      console.error('Share-uitnodigen SMTP error:', code, err.message);
     }
   }
   smtp.transporter.close();
 
   if (verzonden === 0) {
     return NextResponse.json(
-      { success: false, verzonden: 0, mislukt, fout: 'Versturen is mislukt. Probeer het later opnieuw of deel de code handmatig.' },
+      {
+        success: false,
+        verzonden: 0,
+        mislukt,
+        foutCode,
+        fout: `Versturen is mislukt (code ${foutCode}). Probeer het later opnieuw of deel de code handmatig.`,
+      },
       { status: 502 }
     );
   }
