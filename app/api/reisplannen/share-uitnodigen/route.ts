@@ -79,7 +79,7 @@ function smtpConfig() {
   const from = fromEnv.includes('<') ? fromEnv : `RoadXplorer <${fromEnv}>`;
   const host = (process.env.SMTP_HOST || 'smtp.mijnhost.nl').trim();
   const passHash6 = createHash('sha256').update(pass).digest('hex').slice(0, 6);
-  const diag = `[v4 requireTLS=${port !== 465} auth=login] host=${host} port=${port} user=${user} len=${pass.length} hash=${passHash6}`;
+  const diag = `[v5 requireTLS=${port !== 465} auth=LOGIN] host=${host} port=${port} user=${user} len=${pass.length} hash=${passHash6}`;
   console.log('[share-uitnodigen] smtp', { host, port, secure: port === 465, user, passLen: pass.length, passHash6 });
   return {
     transporter: nodemailer.createTransport({
@@ -87,7 +87,7 @@ function smtpConfig() {
       port,
       secure: port === 465,
       requireTLS: port !== 465,
-      auth: { user, pass, authType: 'login' },
+      auth: { user, pass, method: 'LOGIN' },
       connectionTimeout: 10_000,
       greetingTimeout: 10_000,
       socketTimeout: 15_000,
