@@ -79,7 +79,7 @@ function smtpConfig() {
   const from = fromEnv.includes('<') ? fromEnv : `RoadXplorer <${fromEnv}>`;
   const host = (process.env.SMTP_HOST || 'smtp.mijnhost.nl').trim();
   const passHash6 = createHash('sha256').update(pass).digest('hex').slice(0, 6);
-  const diag = `host=${host} port=${port} user=${user} len=${pass.length} hash=${passHash6}`;
+  const diag = `[v3 requireTLS=${port !== 465}] host=${host} port=${port} user=${user} len=${pass.length} hash=${passHash6}`;
   console.log('[share-uitnodigen] smtp', { host, port, secure: port === 465, user, passLen: pass.length, passHash6 });
   return {
     transporter: nodemailer.createTransport({
