@@ -278,6 +278,7 @@ export default function ReisplannerPage() {
           : `Uitnodiging verstuurd naar ${data.verzonden} adres(sen).`,
       });
       setMailInvoer(Array(5).fill(''));
+      setToonMailPaneel(false);
     } catch (e) {
       setMailMelding({
         type: 'fout',
