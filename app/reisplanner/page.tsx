@@ -240,18 +240,23 @@ export default function ReisplannerPage() {
     openWhatsAppDeel();
   };
   const [toonMailPaneel, setToonMailPaneel] = useState(false);
-  const [mailInvoer, setMailInvoer] = useState('');
+  const [mailInvoer, setMailInvoer] = useState<string[]>(Array(5).fill(''));
   const [mailBezig, setMailBezig] = useState(false);
   const [mailMelding, setMailMelding] = useState<{ type: 'ok' | 'fout'; tekst: string } | null>(null);
   const verstuurUitnodigingen = async () => {
     if (!sharedToken || mailBezig) return;
-    const adressen = [...new Set(mailInvoer.split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean))];
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const adressen = [...new Set(mailInvoer.map((e) => e.trim().toLowerCase()).filter(Boolean))];
     if (adressen.length === 0) {
       setMailMelding({ type: 'fout', tekst: 'Vul minimaal één e-mailadres in.' });
       return;
     }
     if (adressen.length > 5) {
       setMailMelding({ type: 'fout', tekst: 'Maximaal 5 adressen per uitnodiging.' });
+      return;
+    }
+    if (!adressen.every((e) => emailRegex.test(e))) {
+      setMailMelding({ type: 'fout', tekst: 'Vul geldige e-mailadressen in.' });
       return;
     }
     setMailBezig(true);
@@ -272,7 +277,7 @@ export default function ReisplannerPage() {
           ? `Uitnodiging verstuurd naar ${data.verzonden} adres(sen); ${data.mislukt} mislukt.`
           : `Uitnodiging verstuurd naar ${data.verzonden} adres(sen).`,
       });
-      setMailInvoer('');
+      setMailInvoer(Array(5).fill(''));
     } catch (e) {
       setMailMelding({
         type: 'fout',
@@ -1694,22 +1699,28 @@ export default function ReisplannerPage() {
                   <label htmlFor="deel-mail-invoer" className="text-xs font-bold text-[#0B2735]">
                     E-mailadres(sen) van je reisgenoten
                   </label>
-                  <input
-                    id="deel-mail-invoer"
-                    type="text"
-                    inputMode="email"
-                    value={mailInvoer}
-                    onChange={(e) => setMailInvoer(e.target.value)}
-                    placeholder="naam@voorbeeld.nl, naam2@voorbeeld.nl"
-                    disabled={mailBezig}
-                    className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-xs font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B] disabled:opacity-50"
-                  />
+                  {mailInvoer.map((email, i) => (
+                    <input
+                      key={i}
+                      id={`deel-mail-invoer-${i}`}
+                      type="email"
+                      value={email}
+                      onChange={(e) => {
+                        const next = [...mailInvoer];
+                        next[i] = e.target.value;
+                        setMailInvoer(next);
+                      }}
+                      placeholder={`E-mailadres ${i + 1}`}
+                      disabled={mailBezig}
+                      className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-xs font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B] disabled:opacity-50"
+                    />
+                  ))}
                   <p className="text-[10px] text-gray-400">
-                    Maximaal 5 adressen, gescheiden door komma&apos;s. Je code en link staan in de uitnodiging.
+                    Maximaal 5 adressen, één per invoerveld. Je code en link staan in de uitnodiging.
                   </p>
                   <button
                     type="button"
-                    disabled={!sharedToken || mailBezig || !mailInvoer.trim()}
+                    disabled={!sharedToken || mailBezig || !mailInvoer.some((e) => e.trim())}
                     onClick={verstuurUitnodigingen}
                     className="w-full py-2.5 rounded-xl bg-[#0B7A7B] hover:bg-[#0B4455] text-white text-xs font-black transition disabled:opacity-50 disabled:cursor-not-allowed"
                   >
@@ -1745,7 +1756,7 @@ export default function ReisplannerPage() {
                   }}
                   className="py-3 rounded-2xl bg-[#0B7A7B] hover:bg-[#0B4455] text-white font-bold text-sm transition"
                 >
-                  Open startscherm (lobby)
+                  Ga naar de lobby
                 </button>
                 <button
                   type="button"
