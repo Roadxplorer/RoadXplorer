@@ -1,9 +1,8 @@
 import { NextResponse, NextRequest } from 'next/server';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { createHash } from 'crypto';
-import nodemailer from 'nodemailer';
 
-// POST /api/reisplannen/share-uitnodigen — verstuur deelcode-uitnodiging per e-mail (server-side via SMTP, MijnHost-mailbox).
+// POST /api/reisplannen/share-uitnodigen — verstuur deelcode-uitnodiging per e-mail (server-side via Resend-API).
 // E-mailadressen worden niet opgeslagen of gelogd; alleen aantallen/status worden bijgehouden.
 
 export const maxDuration = 60;
@@ -66,35 +65,39 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_ONTVANGERS = 5;
 const RATE_LIMIT_MS = 60_000;
 
-// SMTP-configuratie uit env (standaard MijnHost). Inloggegevens alleen via server-env.
-// SMTP_HOST (standaard smtp.mijnhost.nl), SMTP_PORT (587=STARTTLS, 465=TLS),
-// SMTP_USER (volledig mailboxadres), SMTP_PASS (mailboxwachtwoord),
-// SMTP_FROM (standaard SMTP_USER; mag ook `"Naam <adres>"` zijn).
-function smtpConfig() {
-  const user = (process.env.SMTP_USER || '').trim().toLowerCase();
-  const pass = (process.env.SMTP_PASS || '').trim();
-  if (!user || !pass) return null;
-  const port = Number.parseInt(process.env.SMTP_PORT || '587', 10) || 587;
-  const fromEnv = process.env.SMTP_FROM || user;
-  const from = fromEnv.includes('<') ? fromEnv : `RoadXplorer <${fromEnv}>`;
-  const host = (process.env.SMTP_HOST || 'smtp.mijnhost.nl').trim();
-  const passHash6 = createHash('sha256').update(pass).digest('hex').slice(0, 6);
-  const diag = `[v5 requireTLS=${port !== 465} auth=LOGIN] host=${host} port=${port} user=${user} len=${pass.length} hash=${passHash6}`;
-  console.log('[share-uitnodigen] smtp', { host, port, secure: port === 465, user, passLen: pass.length, passHash6 });
-  return {
-    transporter: nodemailer.createTransport({
-      host,
-      port,
-      secure: port === 465,
-      requireTLS: port !== 465,
-      auth: { user, pass, method: 'LOGIN' },
-      connectionTimeout: 10_000,
-      greetingTimeout: 10_000,
-      socketTimeout: 15_000,
-    }),
-    from,
-    diag,
-  };
+// Resend-configuratie uit env (strikt server-only, nooit NEXT_PUBLIC_).
+// RESEND_API_KEY (verplicht), RESEND_FROM (optioneel; standaard afzender op
+// het geverifieerde subdomein send.roadxplorer.com).
+function resendConfig() {
+  const apiKey = (process.env.RESEND_API_KEY || '').trim();
+  if (!apiKey) return null;
+  const fromEnv = (process.env.RESEND_FROM || '').trim();
+  const from = fromEnv || 'RoadXplorer <noreply@send.roadxplorer.com>';
+  const keyHash6 = createHash('sha256').update(apiKey).digest('hex').slice(0, 6);
+  const diag = `[resend-v6] from=${from} keyLen=${apiKey.length} hash=${keyHash6}`;
+  console.log('[share-uitnodigen] resend', { from, keyLen: apiKey.length, keyHash6 });
+  return { apiKey, from, diag };
+}
+
+async function verstuurViaResend(
+  cfg: { apiKey: string; from: string },
+  naar: string,
+  onderwerp: string,
+  text: string,
+  html: string
+): Promise<void> {
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${cfg.apiKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: cfg.from, to: [naar], subject: onderwerp, text, html }),
+  });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => null)) as { name?: string; message?: string } | null;
+    const detail = [data?.name, data?.message].filter(Boolean).join(': ') || res.statusText;
+    const err = new Error(detail) as Error & { responseCode?: number };
+    err.responseCode = res.status;
+    throw err;
+  }
 }
 
 export async function POST(request: NextRequest) {
@@ -165,8 +168,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, fout: 'Reis niet gevonden.' }, { status: 404 });
   }
 
-  const smtp = smtpConfig();
-  if (!smtp) {
+  const resend = resendConfig();
+  if (!resend) {
     return NextResponse.json(
       { success: false, fout: 'E-mail versturen is nog niet beschikbaar. Deel de code handmatig.' },
       { status: 503 }
@@ -211,17 +214,16 @@ export async function POST(request: NextRequest) {
   let foutCode = '';
   for (const email of emails) {
     try {
-      await smtp.transporter.sendMail({ from: smtp.from, to: email, subject: onderwerp, text, html });
+      await verstuurViaResend(resend, email, onderwerp, text, html);
       verzonden += 1;
     } catch (e) {
       mislukt += 1;
       const err = e as { code?: string; responseCode?: number; message?: string };
       const code = err.responseCode ? String(err.responseCode) : (err.code || 'onbekend');
       if (!foutCode) foutCode = code;
-      console.error('Share-uitnodigen SMTP error:', code, err.message);
+      console.error('Share-uitnodigen Resend error:', code, err.message);
     }
   }
-  smtp.transporter.close();
 
   if (verzonden === 0) {
     return NextResponse.json(
@@ -230,7 +232,7 @@ export async function POST(request: NextRequest) {
         verzonden: 0,
         mislukt,
         foutCode,
-        fout: `Versturen is mislukt (code ${foutCode}). [diag ${smtp.diag}] Deel de code handmatig.`,
+        fout: `Versturen is mislukt (code ${foutCode}). [diag ${resend.diag}] Deel de code handmatig.`,
       },
       { status: 502 }
     );
