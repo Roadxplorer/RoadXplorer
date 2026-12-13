@@ -73,10 +73,7 @@ function resendConfig() {
   if (!apiKey) return null;
   const fromEnv = (process.env.RESEND_FROM || '').trim();
   const from = fromEnv || 'RoadXplorer <noreply@send.roadxplorer.com>';
-  const keyHash6 = createHash('sha256').update(apiKey).digest('hex').slice(0, 6);
-  const diag = `[resend-v6] from=${from} keyLen=${apiKey.length} hash=${keyHash6}`;
-  console.log('[share-uitnodigen] resend', { from, keyLen: apiKey.length, keyHash6 });
-  return { apiKey, from, diag };
+  return { apiKey, from };
 }
 
 async function verstuurViaResend(
@@ -203,11 +200,54 @@ export async function POST(request: NextRequest) {
     vervalTekst,
   ].join('\n');
 
-  const html = [
-    `<p>Bekijk en vul onze camperreis in met code <strong>${escapeHtml(token)}</strong></p>`,
-    `<p><a href="${escapeHtml(link)}">Open de gedeelde reis</a></p>`,
-    `<p>Code: ${escapeHtml(token)}${vervalTekst ? escapeHtml(vervalTekst) : ''}</p>`,
-  ].join('\n');
+  const codeGroep = `${token.slice(0, 4)} ${token.slice(4)}`;
+  const titelHtml = bestemming
+    ? `Je bent uitgenodigd voor onze reis naar ${escapeHtml(bestemming)}`
+    : 'Je bent uitgenodigd voor onze camperreis';
+  const vervalHtml = expiresRaw
+    ? `<p style="margin:16px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#5b6b6b;">Let op: deze link is geldig tot <strong>${escapeHtml(new Date(expiresRaw).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }))}</strong>.</p>`
+    : '';
+
+  const html = `<!doctype html>
+<html lang="nl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background-color:#eef3f3;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#eef3f3;padding:24px 12px;">
+    <tr><td align="center">
+      <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:560px;max-width:100%;background-color:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #dce6e6;">
+        <tr><td style="background-color:#0B7A7B;padding:22px 28px;">
+          <div style="font-family:Arial,Helvetica,sans-serif;font-size:22px;font-weight:bold;color:#ffffff;letter-spacing:.5px;">RoadXplorer</div>
+          <div style="font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#cde8e8;margin-top:2px;">Camperreizen op maat</div>
+        </td></tr>
+        <tr><td style="padding:28px;">
+          <h1 style="margin:0 0 10px;font-family:Arial,Helvetica,sans-serif;font-size:21px;line-height:1.3;color:#123332;">${titelHtml}</h1>
+          <p style="margin:0 0 20px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#33504e;">Bekijk en vul samen met ons deze reis in. Gebruik daarvoor je persoonlijke deelcode of de knop hieronder.</p>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+            <tr><td align="center" style="background-color:#e6f2f2;border:2px dashed #0B7A7B;border-radius:12px;padding:16px 12px;">
+              <div style="font-family:Arial,Helvetica,sans-serif;font-size:11px;letter-spacing:2px;color:#0B7A7B;font-weight:bold;">JE DEELCODE</div>
+              <div style="font-family:'Courier New',Courier,monospace;font-size:30px;font-weight:bold;letter-spacing:6px;color:#123332;margin-top:6px;">${escapeHtml(codeGroep)}</div>
+            </td></tr>
+          </table>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:24px;">
+            <tr><td align="center">
+              <table role="presentation" cellpadding="0" cellspacing="0">
+                <tr><td align="center" bgcolor="#0B7A7B" style="border-radius:10px;">
+                  <a href="${escapeHtml(link)}" target="_blank" style="display:inline-block;padding:14px 30px;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:10px;">Open de gedeelde reis</a>
+                </td></tr>
+              </table>
+            </td></tr>
+          </table>
+          <p style="margin:20px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#5b6b6b;">Werkt de knop niet? Kopieer deze link:<br><a href="${escapeHtml(link)}" style="color:#0B7A7B;word-break:break-all;">${escapeHtml(link)}</a></p>
+          ${vervalHtml}
+        </td></tr>
+        <tr><td style="padding:18px 28px;border-top:1px solid #dce6e6;background-color:#f7fafa;">
+          <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.5;color:#7a8b8b;">Je ontvangt deze mail omdat iemand je heeft uitgenodigd voor een gedeelde reis op RoadXplorer. Deel je code alleen met je reisgenoten.</p>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
 
   let verzonden = 0;
   let mislukt = 0;
@@ -232,7 +272,7 @@ export async function POST(request: NextRequest) {
         verzonden: 0,
         mislukt,
         foutCode,
-        fout: `Versturen is mislukt (code ${foutCode}). [diag ${resend.diag}] Deel de code handmatig.`,
+        fout: `Versturen is mislukt (code ${foutCode}). Probeer het later opnieuw of deel de code handmatig.`,
       },
       { status: 502 }
     );
