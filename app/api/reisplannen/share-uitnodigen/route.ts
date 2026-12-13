@@ -77,9 +77,19 @@ function smtpConfig() {
   const port = Number.parseInt(process.env.SMTP_PORT || '587', 10) || 587;
   const fromEnv = process.env.SMTP_FROM || user;
   const from = fromEnv.includes('<') ? fromEnv : `RoadXplorer <${fromEnv}>`;
+  const host = (process.env.SMTP_HOST || 'smtp.mijnhost.nl').trim();
+  // Tijdelijke diagnostiek: alleen lengte/hash-prefix, nooit wachtwoord of adressen.
+  console.log('[share-uitnodigen] smtp', {
+    host,
+    port,
+    secure: port === 465,
+    user,
+    passLen: pass.length,
+    passHash6: createHash('sha256').update(pass).digest('hex').slice(0, 6),
+  });
   return {
     transporter: nodemailer.createTransport({
-      host: process.env.SMTP_HOST || 'smtp.mijnhost.nl',
+      host,
       port,
       secure: port === 465,
       auth: { user, pass },
