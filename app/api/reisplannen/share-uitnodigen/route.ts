@@ -201,47 +201,49 @@ export async function POST(request: NextRequest) {
   ].join('\n');
 
   const codeGroep = `${token.slice(0, 4)} ${token.slice(4)}`;
-  const titelHtml = bestemming
-    ? `Je bent uitgenodigd voor onze reis naar ${escapeHtml(bestemming)}`
-    : 'Je bent uitgenodigd voor onze camperreis';
+  const titelHtml = 'Je bent uitgenodigd voor een gedeelde reis';
+  const introHtml = bestemming
+    ? `Onze reis naar ${escapeHtml(bestemming)} staat klaar om samen verder te plannen.`
+    : 'Je reisgenoten hebben een camperreis voor je klaargezet. Bekijk ’m en vul samen verder aan.';
   const vervalHtml = expiresRaw
-    ? `<p style="margin:16px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#5b6b6b;">Let op: deze link is geldig tot <strong>${escapeHtml(new Date(expiresRaw).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }))}</strong>.</p>`
+    ? `<p style="margin:18px 0 0;text-align:center;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#5b6b6b;">Let op: deze link is geldig tot <strong>${escapeHtml(new Date(expiresRaw).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }))}</strong>.</p>`
     : '';
 
   const html = `<!doctype html>
 <html lang="nl">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;padding:0;background-color:#eef3f3;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#eef3f3;padding:24px 12px;">
+<body style="margin:0;padding:0;background-color:#F3EFE8;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#F3EFE8;padding:32px 12px;">
     <tr><td align="center">
-      <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:560px;max-width:100%;background-color:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #dce6e6;">
-        <tr><td style="background-color:#0B7A7B;padding:22px 28px;">
-          <div style="font-family:Arial,Helvetica,sans-serif;font-size:22px;font-weight:bold;color:#ffffff;letter-spacing:.5px;">RoadXplorer</div>
-          <div style="font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#cde8e8;margin-top:2px;">Camperreizen op maat</div>
+      <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:560px;max-width:100%;background-color:#ffffff;border-radius:20px;overflow:hidden;border:1px solid #E0D8C3;box-shadow:0 12px 32px rgba(12,59,61,.10);">
+        <tr><td align="center" style="background-color:#0C3B3D;padding:36px 28px 32px;">
+          <div style="font-family:Georgia,'Times New Roman',serif;font-size:21px;color:#ffffff;letter-spacing:5px;text-transform:uppercase;">RoadXplorer</div>
+          <div style="width:48px;height:2px;background-color:#C9A86A;margin:16px auto 0;"></div>
         </td></tr>
-        <tr><td style="padding:28px;">
-          <h1 style="margin:0 0 10px;font-family:Arial,Helvetica,sans-serif;font-size:21px;line-height:1.3;color:#123332;">${titelHtml}</h1>
-          <p style="margin:0 0 20px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#33504e;">Bekijk en vul samen met ons deze reis in. Gebruik daarvoor je persoonlijke deelcode of de knop hieronder.</p>
+        <tr><td align="center" style="padding:40px 40px 36px;">
+          <h1 style="margin:0 0 12px;font-family:Georgia,'Times New Roman',serif;font-weight:normal;font-size:25px;line-height:1.35;color:#123332;">${titelHtml}</h1>
+          <p style="margin:0 auto 28px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.65;color:#4a5d5c;max-width:440px;">${introHtml} Gebruik je persoonlijke deelcode of de knop hieronder.</p>
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-            <tr><td align="center" style="background-color:#e6f2f2;border:2px dashed #0B7A7B;border-radius:12px;padding:16px 12px;">
-              <div style="font-family:Arial,Helvetica,sans-serif;font-size:11px;letter-spacing:2px;color:#0B7A7B;font-weight:bold;">JE DEELCODE</div>
-              <div style="font-family:'Courier New',Courier,monospace;font-size:30px;font-weight:bold;letter-spacing:6px;color:#123332;margin-top:6px;">${escapeHtml(codeGroep)}</div>
+            <tr><td align="center" style="background-color:#FAF6EC;border:2px dashed #C9A86A;border-radius:14px;padding:20px 12px;">
+              <div style="font-family:Arial,Helvetica,sans-serif;font-size:11px;letter-spacing:3px;color:#9A7F4C;font-weight:bold;">JE DEELCODE</div>
+              <div style="font-family:'Courier New',Courier,monospace;font-size:32px;font-weight:bold;letter-spacing:6px;color:#123332;margin-top:8px;">${escapeHtml(codeGroep)}</div>
             </td></tr>
           </table>
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:24px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:30px;">
             <tr><td align="center">
               <table role="presentation" cellpadding="0" cellspacing="0">
-                <tr><td align="center" bgcolor="#0B7A7B" style="border-radius:10px;">
-                  <a href="${escapeHtml(link)}" target="_blank" style="display:inline-block;padding:14px 30px;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:10px;">Open de gedeelde reis</a>
+                <tr><td align="center" bgcolor="#0C3B3D" style="border-radius:999px;">
+                  <a href="${escapeHtml(link)}" target="_blank" style="display:inline-block;padding:16px 38px;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:#ffffff;text-decoration:none;border-radius:999px;">Open de gedeelde reis</a>
                 </td></tr>
               </table>
             </td></tr>
           </table>
-          <p style="margin:20px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#5b6b6b;">Werkt de knop niet? Kopieer deze link:<br><a href="${escapeHtml(link)}" style="color:#0B7A7B;word-break:break-all;">${escapeHtml(link)}</a></p>
+          <p style="margin:22px 0 0;text-align:center;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#5b6b6b;">Werkt de knop niet? Kopieer deze link:<br><a href="${escapeHtml(link)}" style="color:#0C3B3D;text-decoration:underline;word-break:break-all;">${escapeHtml(link)}</a></p>
           ${vervalHtml}
         </td></tr>
-        <tr><td style="padding:18px 28px;border-top:1px solid #dce6e6;background-color:#f7fafa;">
-          <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.5;color:#7a8b8b;">Je ontvangt deze mail omdat iemand je heeft uitgenodigd voor een gedeelde reis op RoadXplorer. Deel je code alleen met je reisgenoten.</p>
+        <tr><td align="center" style="padding:26px 36px 32px;border-top:1px solid #E7DEC9;background-color:#FAF8F2;">
+          <div style="font-family:Georgia,'Times New Roman',serif;font-size:13px;letter-spacing:3px;text-transform:uppercase;color:#0C3B3D;">RoadXplorer</div>
+          <p style="margin:10px auto 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#8a8171;max-width:420px;">Je ontvangt deze mail omdat iemand je heeft uitgenodigd voor een gedeelde reis. Deel je code alleen met je reisgenoten.</p>
         </td></tr>
       </table>
     </td></tr>
