@@ -661,7 +661,7 @@ export default function ReisplannerPage() {
     // bijwerkt als een reisgenoot start (via verversGedeeldeReis/polling).
     const deelnemers = Array.isArray(sharedPlanData._participants) ? sharedPlanData._participants : [];
     setSharedParticipants(deelnemers);
-    setDeelnemerStappen(Object.fromEntries(deelnemers.map((p: any) => [p.name, p.stap || '']).filter(([n]) => n)));
+    setDeelnemerStappen(Object.fromEntries(deelnemers.map((p: any) => [p.name, p.stap || '']).filter(([n]: [string, string]) => n)));
     const naam = getShareNaam(sharedToken);
     const mij = Array.isArray(sharedPlanData._participants)
       ? sharedPlanData._participants.find((p: any) => p.name === naam)
@@ -680,7 +680,7 @@ export default function ReisplannerPage() {
   useEffect(() => {
     if (!isSharedMode || !sharedPlanData) return;
     const deelnemers = Array.isArray(sharedPlanData._participants) ? sharedPlanData._participants : [];
-    setDeelnemerStappen(Object.fromEntries(deelnemers.map((p: any) => [p.name, p.stap || '']).filter(([n]) => n)));
+    setDeelnemerStappen(Object.fromEntries(deelnemers.map((p: any) => [p.name, p.stap || '']).filter(([n]: [string, string]) => n)));
   }, [isSharedMode, sharedPlanData]);
 
   // Wijzigingen van reisgenoten ophalen zodra dit tabblad weer actief wordt
