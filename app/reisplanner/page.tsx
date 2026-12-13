@@ -689,7 +689,7 @@ export default function ReisplannerPage() {
   // gate automatisch, zonder dat dit tabblad de focus hoeft te krijgen.
   useEffect(() => {
     if (!isSharedMode || !sharedToken || sharedGestart) return;
-    const interval = setInterval(() => { void verversGedeeldeReis(); }, 3000);
+    const interval = setInterval(() => { void verversGedeeldeReis(); }, 1000);
     return () => clearInterval(interval);
   }, [isSharedMode, sharedToken, sharedGestart, verversGedeeldeReis]);
 
@@ -1346,6 +1346,15 @@ export default function ReisplannerPage() {
               <p className="text-xs font-bold text-[#0B7A7B] mb-5 text-center">
                 {sharedParticipants.filter((p: any) => p.startedAt).length} van {Math.max(1, sharedParticipants.length)} gestart
               </p>
+              {sharedParticipants.filter((p: any) => p.startedAt).length > 0 && (
+                <p className="text-xs font-bold text-[#0B7A7B] mb-2 text-center">
+                  Bezig met plannen:{' '}
+                  {sharedParticipants
+                    .filter((p: any) => p.startedAt)
+                    .map((p: any) => p.name || 'Onbekend')
+                    .join(', ')}
+                </p>
+              )}
               {/* Deelnemer-lijst */}
               {sharedParticipants.map((deelnemer: any, i: number) => (
                 <div key={i} className="flex items-center gap-3 mb-3 px-3 py-2 rounded-lg border-b border-[#E2E8E8]">
