@@ -130,7 +130,7 @@ function diffPlanData(oudPlan: any, nieuwPlan: any): string[] {
 
 // Bouw het op te slaan plan_data: clientdata geschoond + behoud token/vervaldatum
 // + nieuwe _lastChange/_activity op basis van de server-side diff.
-function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, presenceOpts?: { participant?: string | null; startRequested?: boolean; beginNu?: boolean }) {
+function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, presenceOpts?: { participant?: string | null; startRequested?: boolean; beginNu?: boolean; stap?: string | null }) {
   const oud = oudPlan || {};
   const stored: Record<string, any> = { ...schoonPlan(nieuwPlan), sharePaid: true };
 
@@ -150,7 +150,7 @@ function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, pres
   }
 
   // Aanwezigheid/startstatus server-side mergen (nooit op basis van clientlijsten)
-  const pres = mergePresence(oud, presenceOpts?.participant ?? null, !!presenceOpts?.startRequested, !!presenceOpts?.beginNu);
+  const pres = mergePresence(oud, presenceOpts?.participant ?? null, !!presenceOpts?.startRequested, !!presenceOpts?.beginNu, presenceOpts?.stap ?? null);
   stored._participants = pres.participants;
   stored._session = pres.session;
 
@@ -159,7 +159,7 @@ function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, pres
 
 // Aanwezigheidslijst + gezamenlijke startstatus samenvoegen.
 // Gate-regel: zodra alle geregistreerde deelnemers gestart zijn → _session.startedAt.
-function mergePresence(oudPlan: any, participantNaam: string | null, startRequested: boolean, beginNu: boolean) {
+function mergePresence(oudPlan: any, participantNaam: string | null, startRequested: boolean, beginNu: boolean, stap: string | null) {
   const oud = oudPlan || {};
   const now = new Date().toISOString();
   const cutoff = Date.now() - 30 * 60000;
@@ -172,9 +172,10 @@ function mergePresence(oudPlan: any, participantNaam: string | null, startReques
     const idx = participants.findIndex((p: any) => p.name === participantNaam);
     if (idx >= 0) {
       participants[idx].lastSeenAt = now;
+      if (stap) participants[idx].stap = stap;
       if (startRequested && !participants[idx].startedAt) participants[idx].startedAt = now;
     } else {
-      participants.push({ name: participantNaam, startedAt: startRequested ? now : null, lastSeenAt: now });
+      participants.push({ name: participantNaam, startedAt: startRequested ? now : null, lastSeenAt: now, ...(stap ? { stap } : {}) });
     }
   }
   participants = participants.slice(0, 10);
@@ -265,13 +266,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         }
 
         const body = await request.json();
-        const { plan_data, editedBy, participant, startRequested, beginNu, presenceOnly } = body || {};
+        const { plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap } = body || {};
         const participantNaam = participant ? sanitizeEditedBy(participant) : null;
 
         let mergedPlan: Record<string, any>;
         if (presenceOnly === true) {
           // Alleen aanwezigheid/startstatus bijwerken; planinhoud onaangeroerd laten
-          const pres = mergePresence(bestaand.plan_data || {}, participantNaam, !!startRequested, !!beginNu);
+          const pres = mergePresence(bestaand.plan_data || {}, participantNaam, !!startRequested, !!beginNu, stap || null);
           mergedPlan = { ...(bestaand.plan_data || {}), _participants: pres.participants, _session: pres.session };
         } else {
           if (!plan_data || typeof plan_data !== 'object') {
@@ -279,7 +280,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           }
           // Server-side diff voor activiteitendossier (behoud token + vervaldatum uit de bestaande rij)
           mergedPlan = bouwOpgeslagenPlan(bestaand.plan_data || {}, plan_data, sanitizeEditedBy(editedBy), {
-            participant: participantNaam, startRequested: !!startRequested, beginNu: !!beginNu,
+            participant: participantNaam, startRequested: !!startRequested, beginNu: !!beginNu, stap: stap || null,
           });
         }
 
@@ -311,19 +312,19 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   const body = await request.json();
-  const { plan_data, editedBy, participant, startRequested, beginNu, presenceOnly } = body || {};
+  const { plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap } = body || {};
   const participantNaam = participant ? sanitizeEditedBy(participant) : null;
 
   let opgeslagen: Record<string, any>;
   if (presenceOnly === true) {
-    const pres = mergePresence(devData.plan_data || {}, participantNaam, !!startRequested, !!beginNu);
+    const pres = mergePresence(devData.plan_data || {}, participantNaam, !!startRequested, !!beginNu, stap || null);
     opgeslagen = { ...(devData.plan_data || {}), _participants: pres.participants, _session: pres.session };
   } else {
     if (!plan_data || typeof plan_data !== 'object') {
       return NextResponse.json({ success: false, fout: 'plan_data is verplicht.' }, { status: 400 });
     }
     opgeslagen = bouwOpgeslagenPlan(devData.plan_data || {}, plan_data, sanitizeEditedBy(editedBy), {
-      participant: participantNaam, startRequested: !!startRequested, beginNu: !!beginNu,
+      participant: participantNaam, startRequested: !!startRequested, beginNu: !!beginNu, stap: stap || null,
     });
     if (!opgeslagen._shareExpiresAt) opgeslagen._shareExpiresAt = devData.expiresAt;
   }

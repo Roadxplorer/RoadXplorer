@@ -305,6 +305,7 @@ export default function ReisplannerPage() {
   // server-side gate (_session.startedAt) geopend is (≥2 gestart of beginNu).
   const [sharedGestart, setSharedGestart] = useState(false);
   const [sharedParticipants, setSharedParticipants] = useState<any[]>([]);
+  const [deelnemerStappen, setDeelnemerStappen] = useState<Record<string, string>>({});
   const [mijnGestart, setMijnGestart] = useState(false);
 
   const handleUpgradePremium = async () => {
@@ -658,7 +659,9 @@ export default function ReisplannerPage() {
     if (!isSharedMode || !sharedPlanData || !sharedToken) return;
     // Lobby-state spiegelt de serverstand, zodat de deelnemerslijst ook
     // bijwerkt als een reisgenoot start (via verversGedeeldeReis/polling).
-    setSharedParticipants(Array.isArray(sharedPlanData._participants) ? sharedPlanData._participants : []);
+    const deelnemers = Array.isArray(sharedPlanData._participants) ? sharedPlanData._participants : [];
+    setSharedParticipants(deelnemers);
+    setDeelnemerStappen(Object.fromEntries(deelnemers.map((p: any) => [p.name, p.stap || '']).filter(([n]) => n)));
     const naam = getShareNaam(sharedToken);
     const mij = Array.isArray(sharedPlanData._participants)
       ? sharedPlanData._participants.find((p: any) => p.name === naam)
@@ -672,6 +675,14 @@ export default function ReisplannerPage() {
     setStap(eersteOnvolledigeStap(profiel));
   }, [sharedToken, sharedPlanData, isSharedMode, profiel]);
 
+  // Deelnemer-stappen afleiden uit de gesyncde deelnemerslijst, zodat de
+  // dashboard/lobby live kan tonen bij welke stap elke reisgenoot zit.
+  useEffect(() => {
+    if (!isSharedMode || !sharedPlanData) return;
+    const deelnemers = Array.isArray(sharedPlanData._participants) ? sharedPlanData._participants : [];
+    setDeelnemerStappen(Object.fromEntries(deelnemers.map((p: any) => [p.name, p.stap || '']).filter(([n]) => n)));
+  }, [isSharedMode, sharedPlanData]);
+
   // Wijzigingen van reisgenoten ophalen zodra dit tabblad weer actief wordt
   useEffect(() => {
     if (!isSharedMode || !sharedToken) return;
@@ -684,6 +695,23 @@ export default function ReisplannerPage() {
       document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [isSharedMode, sharedToken, verversGedeeldeReis]);
+
+  // Stap van de huidige deelnemer naar de server syncen, zodat reisgenoten
+  // live kunnen zien bij welke stap iemand zit.
+  useEffect(() => {
+    if (!isSharedMode || !sharedToken) return;
+    const naam = getShareNaam(sharedToken);
+    if (!naam || !stap) return;
+    let timer: ReturnType<typeof setTimeout>;
+    timer = setTimeout(() => {
+      void fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ presenceOnly: true, participant: naam, startRequested: false, beginNu: false, stap }),
+      }).catch(() => {});
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [isSharedMode, sharedToken, stap]);
 
   // In de lobby pollen: zo verschijnen startende reisgenoten en opent de
   // gate automatisch, zonder dat dit tabblad de focus hoeft te krijgen.
@@ -1145,6 +1173,28 @@ export default function ReisplannerPage() {
               <> • Nog geen wijzigingen door reisgenoten</>
             )}
           </p>
+          {Object.entries(deelnemerStappen).length > 0 && (
+            <p className="text-[10px] text-[#0B7A7B] font-bold flex-1 min-w-[220px]">
+              {' '}
+              {Object.entries(deelnemerStappen)
+                .map(([naam, stapNaam]) => {
+                  const label = {
+                    intro: 'start',
+                    gezelschap: 'gezelschap',
+                    datums: 'datums',
+                    bestemming_sfeer: 'bestemming & sfeer',
+                    tempo_budget: 'tempo & budget',
+                    voertuig_keuze: 'voertuig',
+                    voertuig_details: 'voertuig details',
+                    route_voorstellen: 'route',
+                    overzicht_afronding: 'afronding',
+                  }[stapNaam] || stapNaam;
+                  const isJouw = naam === eigenNaam;
+                  return `${isJouw ? 'jou' : naam}: ${label}`;
+                })
+                .join('  •  ')}
+            </p>
+          )}
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
