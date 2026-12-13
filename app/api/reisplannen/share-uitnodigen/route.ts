@@ -72,7 +72,7 @@ const RATE_LIMIT_MS = 60_000;
 // SMTP_FROM (standaard SMTP_USER; mag ook `"Naam <adres>"` zijn).
 function smtpConfig() {
   const user = (process.env.SMTP_USER || '').trim().toLowerCase();
-  const pass = process.env.SMTP_PASS || '';
+  const pass = (process.env.SMTP_PASS || '').trim();
   if (!user || !pass) return null;
   const port = Number.parseInt(process.env.SMTP_PORT || '587', 10) || 587;
   const fromEnv = process.env.SMTP_FROM || user;
