@@ -1758,13 +1758,13 @@ export default function ReisplannerPage() {
         </div>
       )}
 
-      {/* NAAM MODAL — eenmalig vragen hoe je heet, zodat reisgenoten je wijzigingen herkennen */}
+      {/* NAAM MODAL — eenmalig vragen wat je naam is, zodat reisgenoten je wijzigingen herkennen */}
       {showNaamModal && (
         <div className="fixed inset-0 z-[10000] bg-[#0B2735]/80 backdrop-blur-md flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-gray-100 text-center space-y-4">
-            <h3 className="text-lg font-extrabold text-[#0B2735]">Hoe heet je?</h3>
+            <h3 className="text-lg font-extrabold text-[#0B2735]">Wat is je naam?</h3>
             <p className="text-xs text-gray-500 leading-relaxed">
-              Je naam verschijnt bij je wijzigingen in de activiteitenlijst, zodat je reisgenoten zien wie wat aanpaste. Optioneel — zonder naam sta je als &lsquo;Reisgenoot&rsquo;.
+              Je naam verschijnt bij je wijzigingen in de activiteitenlijst, zodat je reisgenoten zien wie wat aanpaste. Optioneel — zonder naam sta je als 'Reisgenoot'.
             </p>
             <input
               type="text"
