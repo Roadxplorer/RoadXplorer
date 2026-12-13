@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { saveReisplan, generateReisId } from '@/lib/reisplannen';
 import { getUserPlan } from '@/lib/plan';
-import { Sparkles, Lock, MessageSquare, Map, Plus, ArrowRight, CheckCircle2, Loader2, User, Copy, Phone, CreditCard, RefreshCw } from 'lucide-react';
+import { Sparkles, Lock, MessageSquare, Map, Plus, ArrowRight, CheckCircle2, Loader2, User, Copy, Phone, CreditCard, RefreshCw, Share2, Mail, Link2 } from 'lucide-react';
 
 import AuthModal from './components/authmodal';
 import DagDetailModal from './components/dagdetailmodal';
@@ -209,6 +209,35 @@ export default function ReisplannerPage() {
   const openDeelcode = () => {
     if (tokenInput.length !== 8 || typeof window === 'undefined') return;
     window.location.href = `/reisplanner?t=${tokenInput}`;
+  };
+  const [gekopieerd, setGekopieerd] = useState<'code' | 'link' | null>(null);
+  const deelLink = sharedToken && typeof window !== 'undefined' ? `${window.location.origin}/reisplanner?t=${sharedToken}` : '';
+  const deelTekst = sharedToken ? `Bekijk en vul onze camperreis in met code ${sharedToken}` : '';
+  const kopieerDeel = async (soort: 'code' | 'link') => {
+    const waarde = soort === 'code' ? sharedToken : deelLink;
+    if (!waarde) return;
+    try {
+      await navigator.clipboard.writeText(waarde);
+      setSharePayError(null);
+      setGekopieerd(soort);
+      window.setTimeout(() => setGekopieerd(null), 2000);
+    } catch {}
+  };
+  const openWhatsAppDeel = () => {
+    if (!sharedToken || typeof window === 'undefined') return;
+    window.open(`https://wa.me/?text=${encodeURIComponent(deelTekst + ' ' + deelLink)}`, '_blank');
+  };
+  const handleNativeDelen = async () => {
+    if (!sharedToken || typeof window === 'undefined') return;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'Onze camperreis', text: deelTekst, url: deelLink });
+        return;
+      } catch (e) {
+        if (e instanceof DOMException && e.name === 'AbortError') return;
+      }
+    }
+    openWhatsAppDeel();
   };
   const [isSharedMode, setIsSharedMode] = useState(() => {
     if (typeof window === 'undefined') return false;
@@ -1548,18 +1577,15 @@ export default function ReisplannerPage() {
         </div>
       )}
 
-      {/* SHARE MODAL — toon 8-cijferige token na succesvolle betaling */}
+      {/* SHARE MODAL — toon 8-cijferige deelcode om te delen met reisgenoten */}
       {showShareModal && (
         <div className="fixed inset-0 z-[9999] bg-[#0B2735]/80 backdrop-blur-md flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-md w-full p-8 shadow-2xl border border-gray-100 text-center space-y-6">
-            <div className="w-16 h-16 rounded-full bg-[#0B7A7B]/10 text-[#0B7A7B] flex items-center justify-center text-4xl mx-auto">
-              <CreditCard className="w-8 h-8" />
+            <div className="w-16 h-16 rounded-full bg-[#0B7A7B]/10 text-[#0B7A7B] flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-8 h-8" />
             </div>
 
             <div className="space-y-2">
-              <span className="inline-flex items-center gap-1.5 bg-[#D6A23A]/10 text-[#9C4A04] text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full">
-                Gedeelde reis klaar
-              </span>
               <h3 className="text-xl font-extrabold text-[#0B2735]">Je reis is klaar om te delen</h3>
               <p className="text-sm text-gray-600">
                 Deel deze 8-cijferige code met je reisgenoten. Zij kunnen deze invullen op de website om jouw reis te bekijken én aan te vullen.
@@ -1571,16 +1597,12 @@ export default function ReisplannerPage() {
                 <span className="text-[10px] font-bold text-gray-500 uppercase">Je deelcode</span>
                 <button
                   type="button"
-                  onClick={() => {
-                    if (sharedToken) {
-                      navigator.clipboard.writeText(sharedToken).then(() => {
-                        setSharePayError(null);
-                      });
-                    }
-                  }}
-                  className="text-[10px] text-[#0B7A7B] font-bold hover:underline"
+                  disabled={!sharedToken}
+                  onClick={() => kopieerDeel('code')}
+                  className="inline-flex items-center gap-1 text-[10px] text-[#0B7A7B] font-bold hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Kopieer
+                  {gekopieerd === 'code' ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  {gekopieerd === 'code' ? 'Gekopieerd' : 'Kopieer code'}
                 </button>
               </div>
               {sharePayError && (
@@ -1589,48 +1611,80 @@ export default function ReisplannerPage() {
                 </div>
               )}
               <div className="flex justify-center">
-                <span className="text-3xl font-black letter-spacing-tight text-[#0B2735] tracking-[0.1em] font-mono">
-                  {sharedToken}
+                <span className="text-3xl font-black text-[#0B2735] tracking-[0.15em] font-mono">
+                  {sharedToken ? `${sharedToken.slice(0, 4)} ${sharedToken.slice(4)}` : ''}
                 </span>
               </div>
               <p className="text-[10px] text-gray-400 mt-2">Deel via WhatsApp, e-mail of sms</p>
+              <div className="flex flex-wrap justify-center gap-2 mt-3">
+                <button
+                  type="button"
+                  disabled={!sharedToken}
+                  onClick={() => kopieerDeel('link')}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-gray-200 text-[11px] font-bold text-[#0B2735] hover:bg-gray-50 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {gekopieerd === 'link' ? <CheckCircle2 className="w-3.5 h-3.5 text-[#0B7A7B]" /> : <Link2 className="w-3.5 h-3.5 text-[#0B7A7B]" />}
+                  {gekopieerd === 'link' ? 'Gekopieerd' : 'Kopieer link'}
+                </button>
+                <button
+                  type="button"
+                  disabled={!sharedToken}
+                  onClick={openWhatsAppDeel}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-gray-200 text-[11px] font-bold text-[#0B2735] hover:bg-gray-50 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <Phone className="w-3.5 h-3.5 text-[#0B7A7B]" />
+                  WhatsApp
+                </button>
+                <a
+                  href={sharedToken ? `mailto:?subject=${encodeURIComponent('Onze camperreis')}&body=${encodeURIComponent(deelTekst + ' ' + deelLink)}` : undefined}
+                  aria-disabled={!sharedToken}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-gray-200 text-[11px] font-bold text-[#0B2735] hover:bg-gray-50 transition ${!sharedToken ? 'opacity-50 pointer-events-none' : ''}`}
+                >
+                  <Mail className="w-3.5 h-3.5 text-[#0B7A7B]" />
+                  E-mail
+                </a>
+                <a
+                  href={sharedToken ? `sms:?&body=${encodeURIComponent(deelTekst + ' ' + deelLink)}` : undefined}
+                  aria-disabled={!sharedToken}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-gray-200 text-[11px] font-bold text-[#0B2735] hover:bg-gray-50 transition ${!sharedToken ? 'opacity-50 pointer-events-none' : ''}`}
+                >
+                  <MessageSquare className="w-3.5 h-3.5 text-[#0B7A7B]" />
+                  sms
+                </a>
+              </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-3">
+            <div className="space-y-3">
               <button
                 type="button"
-                onClick={() => {
-                  if (sharedToken && typeof window !== 'undefined') {
-                    const text = `Bekijk en vul onze camperreis in met code ${sharedToken}`;
-                    const url = `${window.location.origin}/reisplanner?t=${sharedToken}`;
-                    const waUrl = `https://wa.me/?text=${encodeURIComponent(text + ' ' + url)}`;
-                    window.open(waUrl, '_blank');
-                  }
-                }}
-                className="flex-1 py-3 rounded-2xl bg-[#25D366] hover:bg-[#1eb755] text-white font-bold text-sm transition flex items-center justify-center gap-2"
+                disabled={!sharedToken}
+                onClick={handleNativeDelen}
+                className="w-full py-3.5 rounded-2xl bg-[#0B2735] hover:bg-[#0B4455] text-white font-black text-sm shadow-md transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <Phone className="w-4 h-4" />
-                <span>Delen via WhatsApp</span>
+                <Share2 className="w-4 h-4" />
+                <span>Deel deze reis</span>
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (sharedToken && typeof window !== 'undefined') {
-                    setShowShareModal(false);
-                    window.location.href = `/reisplanner?t=${sharedToken}`;
-                  }
-                }}
-                className="flex-1 py-3 rounded-2xl bg-[#0B7A7B] hover:bg-[#0B4455] text-white font-bold text-sm transition"
-              >
-                Open startscherm (lobby)
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowShareModal(false)}
-                className="flex-1 py-3 rounded-2xl bg-gray-100 hover:bg-gray-200 text-[#0B2735] font-bold text-sm transition"
-              >
-                Sluiten
-              </button>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (sharedToken && typeof window !== 'undefined') {
+                      setShowShareModal(false);
+                      window.location.href = `/reisplanner?t=${sharedToken}`;
+                    }
+                  }}
+                  className="py-3 rounded-2xl bg-[#0B7A7B] hover:bg-[#0B4455] text-white font-bold text-sm transition"
+                >
+                  Open startscherm (lobby)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowShareModal(false)}
+                  className="py-3 rounded-2xl bg-gray-100 hover:bg-gray-200 text-[#0B2735] font-bold text-sm transition"
+                >
+                  Sluiten
+                </button>
+              </div>
             </div>
           </div>
         </div>
