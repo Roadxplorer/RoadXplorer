@@ -1394,10 +1394,10 @@ export default function ReisplannerPage() {
                 RoadXplorer ReX AI Reisplanner
               </span>
               <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0B2735]">
-                Start jouw camperreis
+                Jouw roadtrip begint hier
               </h2>
               <p className="text-xs sm:text-sm text-gray-600 leading-relaxed max-w-md mx-auto">
-                Stel samen met ReX je roadtrip samen. Persoonlijk gebruik is gratis. Wil je de reis met reisgenoten delen? Dat is gratis.
+                Stel met ReX een reis op maat samen. Ga alleen op pad of plan en deel samen met je reisgenoten.
               </p>
             </div>
 
@@ -1408,7 +1408,7 @@ export default function ReisplannerPage() {
                 className="w-full py-4 px-6 rounded-2xl bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black text-sm shadow-md transition flex items-center justify-center gap-2"
               >
                 <Plus className="w-4 h-4" />
-                <span>Start persoonlijke reis (gratis)</span>
+                <span>Plan voor jezelf</span>
               </button>
 
               <button
@@ -1417,7 +1417,7 @@ export default function ReisplannerPage() {
                 className="w-full py-4 px-6 rounded-2xl bg-[#0B2735] hover:bg-[#0B4455] text-white font-black text-sm shadow-md transition flex items-center justify-center gap-2"
               >
                 <CreditCard className="w-4 h-4" />
-                <span>Maak een gedeelde reis (gratis)</span>
+                <span>Plan samen met anderen</span>
               </button>
 
               <div className="pt-3 border-t border-gray-100 flex items-center justify-center gap-4 text-[11px] text-gray-500 font-medium">
