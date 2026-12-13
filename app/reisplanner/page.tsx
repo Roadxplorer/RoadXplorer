@@ -1341,7 +1341,7 @@ export default function ReisplannerPage() {
             <div className="max-w-xl mx-auto bg-white rounded-3xl border border-[#0B7A7B]/30 shadow-md px-5 py-7 sm:px-8 mb-6">
               <h3 className="text-2xl font-extrabold text-[#0B2735] mb-2 text-center">Samen beginnen</h3>
               <p className="text-sm text-[#0B2735]/80 mb-1 text-center">
-                De reis gaat open zodra <strong>2 deelnemers</strong> hebben gestart. Druk op start en wacht op je reisgenoot — of begin direct alleen.
+                De reis gaat open zodra alle deelnemers hebben gestart. Druk op start en wacht op je reisgenoten.
               </p>
               <p className="text-xs font-bold text-[#0B7A7B] mb-5 text-center">
                 {sharedParticipants.filter((p: any) => p.startedAt).length} van {Math.max(1, sharedParticipants.length)} gestart
