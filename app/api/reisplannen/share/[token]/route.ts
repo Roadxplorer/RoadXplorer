@@ -158,7 +158,7 @@ function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, pres
 }
 
 // Aanwezigheidslijst + gezamenlijke startstatus samenvoegen.
-// Gate-regel: zodra ≥2 deelnemers gestart zijn (of iemand expliciet begint) → _session.startedAt.
+// Gate-regel: zodra alle geregistreerde deelnemers gestart zijn → _session.startedAt.
 function mergePresence(oudPlan: any, participantNaam: string | null, startRequested: boolean, beginNu: boolean) {
   const oud = oudPlan || {};
   const now = new Date().toISOString();
@@ -180,8 +180,9 @@ function mergePresence(oudPlan: any, participantNaam: string | null, startReques
   participants = participants.slice(0, 10);
 
   const startedCount = participants.filter((p: any) => p.startedAt).length;
+  const totaalCount = participants.length;
   let sessionStartedAt: string | null = oud._session?.startedAt || null;
-  if (!sessionStartedAt && (beginNu || startedCount >= 2)) sessionStartedAt = now;
+  if (!sessionStartedAt && totaalCount > 0 && startedCount === totaalCount) sessionStartedAt = now;
 
   return { participants, session: { startedAt: sessionStartedAt } };
 }

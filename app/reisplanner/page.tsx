@@ -278,7 +278,7 @@ export default function ReisplannerPage() {
           : `Uitnodiging verstuurd naar ${data.verzonden} adres(sen).`,
       });
       setMailInvoer(Array(5).fill(''));
-      setToonMailPaneel(false);
+      setTimeout(() => setToonMailPaneel(false), 3000);
     } catch (e) {
       setMailMelding({
         type: 'fout',
@@ -1103,14 +1103,14 @@ export default function ReisplannerPage() {
     });
   };
 
-  const displayVertrek = profiel.vertrekLocatie.trim() || 'Nog te kiezen';
+  const displayVertrek = profiel.vertrekLocatie.trim() || '';
   // De API genereert de route op basis van multiCountryLijst zodra die gevuld is
   // (landen hebben voorrang op de vrije tekst). De titel in chatwizard/dashboard
   // moet datzelfde tonen, anders lijkt de gekozen bestemming "niet overgenomen".
   const displayBestemming =
     (Array.isArray(profiel.multiCountryLijst) && profiel.multiCountryLijst.length > 0
       ? profiel.multiCountryLijst.join(', ')
-      : profiel.bestemming.trim()) || 'Nog te kiezen';
+      : profiel.bestemming.trim()) || '';
 
   const getGekozenVoertuigLabel = () => {
     if (profiel.gekozenHuurVoertuig?.title) return profiel.gekozenHuurVoertuig.title;
@@ -1225,7 +1225,7 @@ export default function ReisplannerPage() {
             <div>
               <div className="flex items-center flex-wrap gap-2">
                 <h1 className="text-base sm:text-lg md:text-xl font-extrabold tracking-tight">
-                  ReX AI Reisplanner {profiel.bestemming ? `— ${displayVertrek} naar ${displayBestemming}` : ''}
+                  ReX AI Reisplanner {profiel.bestemming && profiel.vertrekLocatie ? `— ${displayVertrek} naar ${displayBestemming}` : ''}
                 </h1>
                 <span className="bg-[#D6A23A] text-[#0B2735] text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full flex items-center gap-1">
                   <Sparkles className="w-3 h-3" /> AI-Driven
@@ -1344,7 +1344,7 @@ export default function ReisplannerPage() {
                 De reis gaat open zodra <strong>2 deelnemers</strong> hebben gestart. Druk op start en wacht op je reisgenoot — of begin direct alleen.
               </p>
               <p className="text-xs font-bold text-[#0B7A7B] mb-5 text-center">
-                {sharedParticipants.filter((p: any) => p.startedAt).length} van 2 gestart
+                {sharedParticipants.filter((p: any) => p.startedAt).length} van {Math.max(1, sharedParticipants.length)} gestart
               </p>
               {/* Deelnemer-lijst */}
               {sharedParticipants.map((deelnemer: any, i: number) => (
@@ -1373,21 +1373,7 @@ export default function ReisplannerPage() {
                   onClick={() => registreerAanwezigheid(true, false)}
                   className="w-full py-3 rounded-2xl bg-[#0B7A7B] hover:bg-[#0B4455] disabled:opacity-60 text-white font-black text-sm transition cursor-pointer disabled:cursor-default"
                 >
-                  {mijnGestart ? '✓ Gestart — wachten op reisgenoot…' : 'Ik ben klaar — start'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => registreerAanwezigheid(true, true)}
-                  className="w-full py-3 rounded-2xl bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black text-sm transition cursor-pointer"
-                >
-                  Toch beginnen
-                </button>
-                <button
-                  type="button"
-                  onClick={() => registreerAanwezigheid(false, false)}
-                  className="text-[11px] font-bold text-[#0B7A7B] hover:underline cursor-pointer py-1"
-                >
-                  Alleen aangeven dat ik er ben
+                  {mijnGestart ? '✓ Gestart — wachten op reisgenoten…' : 'Ik ben klaar — start'}
                 </button>
               </div>
             </div>
@@ -1629,7 +1615,7 @@ export default function ReisplannerPage() {
       {/* SHARE MODAL — toon 8-cijferige deelcode om te delen met reisgenoten */}
       {showShareModal && (
         <div className="fixed inset-0 z-[9999] bg-[#0B2735]/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-8 shadow-2xl border border-gray-100 text-center space-y-6">
+            <div className="bg-white rounded-3xl max-w-md w-full p-8 max-h-[90vh] overflow-y-auto shadow-2xl border border-gray-100 text-center space-y-6">
             <div className="w-16 h-16 rounded-full bg-[#0B7A7B]/10 text-[#0B7A7B] flex items-center justify-center mx-auto">
               <CheckCircle2 className="w-8 h-8" />
             </div>
