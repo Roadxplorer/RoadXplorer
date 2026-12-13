@@ -78,15 +78,9 @@ function smtpConfig() {
   const fromEnv = process.env.SMTP_FROM || user;
   const from = fromEnv.includes('<') ? fromEnv : `RoadXplorer <${fromEnv}>`;
   const host = (process.env.SMTP_HOST || 'smtp.mijnhost.nl').trim();
-  // Tijdelijke diagnostiek: alleen lengte/hash-prefix, nooit wachtwoord of adressen.
-  console.log('[share-uitnodigen] smtp', {
-    host,
-    port,
-    secure: port === 465,
-    user,
-    passLen: pass.length,
-    passHash6: createHash('sha256').update(pass).digest('hex').slice(0, 6),
-  });
+  const passHash6 = createHash('sha256').update(pass).digest('hex').slice(0, 6);
+  const diag = `host=${host} port=${port} user=${user} len=${pass.length} hash=${passHash6}`;
+  console.log('[share-uitnodigen] smtp', { host, port, secure: port === 465, user, passLen: pass.length, passHash6 });
   return {
     transporter: nodemailer.createTransport({
       host,
@@ -98,6 +92,7 @@ function smtpConfig() {
       socketTimeout: 15_000,
     }),
     from,
+    diag,
   };
 }
 
@@ -234,7 +229,7 @@ export async function POST(request: NextRequest) {
         verzonden: 0,
         mislukt,
         foutCode,
-        fout: `Versturen is mislukt (code ${foutCode}). Probeer het later opnieuw of deel de code handmatig.`,
+        fout: `Versturen is mislukt (code ${foutCode}). [diag ${smtp.diag}] Deel de code handmatig.`,
       },
       { status: 502 }
     );
