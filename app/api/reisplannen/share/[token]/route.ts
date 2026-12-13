@@ -165,8 +165,9 @@ function mergePresence(oudPlan: any, participantNaam: string | null, startReques
   const cutoff = Date.now() - 30 * 60000;
 
   let participants: any[] = (Array.isArray(oud._participants) ? oud._participants : []).map((p: any) => ({ ...p }));
-  // Verouderde, nooit-gestarte entries opruimen (gestarte deelnemers blijven staan)
-  participants = participants.filter((p: any) => p.startedAt || p.name === participantNaam || (p.lastSeenAt && new Date(p.lastSeenAt).getTime() > cutoff));
+  // Alleen anonieme deelnemers (zonder naam) opruimen na 30 min inactiviteit.
+  // Genamde deelnemers in de lobby blijven staan, ook als ze nog niet gestart zijn.
+  participants = participants.filter((p: any) => p.name || p.startedAt || (p.lastSeenAt && new Date(p.lastSeenAt).getTime() > cutoff));
 
   if (participantNaam) {
     const idx = participants.findIndex((p: any) => p.name === participantNaam);
