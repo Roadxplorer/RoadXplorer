@@ -1424,6 +1424,30 @@ export default function ReisplannerPage() {
                 <span>Plan samen met anderen</span>
               </button>
 
+              <div>
+                <p className="text-xs font-bold text-[#0B2735] mb-2">Heb je al een deelcode? Voer die dan hier in.</p>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={8}
+                    value={tokenInput}
+                    onChange={(e) => setTokenInput(e.target.value.replace(/\D/g, ''))}
+                    onKeyDown={(e) => { if (e.key === 'Enter') openDeelcode(); }}
+                    placeholder="12345678"
+                    className="flex-1 min-w-0 bg-[#F4F6F7] border border-gray-200 rounded-xl px-3 py-2.5 text-xs font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B] font-mono tracking-widest text-center"
+                  />
+                  <button
+                    type="button"
+                    disabled={tokenInput.length !== 8}
+                    onClick={openDeelcode}
+                    className="px-4 py-2.5 rounded-xl bg-[#0B2735] hover:bg-[#0B4455] text-white text-xs font-bold transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Open
+                  </button>
+                </div>
+              </div>
+
               <div className="pt-3 border-t border-gray-100 flex items-center justify-center gap-4 text-[11px] text-gray-500 font-medium">
                 <span className="flex items-center gap-1">
                   <Lock className="w-3.5 h-3.5 text-gray-400" />
@@ -1450,30 +1474,6 @@ export default function ReisplannerPage() {
                 >
                   Account aanmaken
                 </button>
-              </div>
-
-              <div className="pt-3 border-t border-gray-100">
-                <p className="text-xs font-bold text-[#0B2735] mb-2">Heb je al een deelcode? Voer die dan hier in.</p>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={8}
-                    value={tokenInput}
-                    onChange={(e) => setTokenInput(e.target.value.replace(/\D/g, ''))}
-                    onKeyDown={(e) => { if (e.key === 'Enter') openDeelcode(); }}
-                    placeholder="12345678"
-                    className="flex-1 min-w-0 bg-[#F4F6F7] border border-gray-200 rounded-xl px-3 py-2.5 text-xs font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B] font-mono tracking-widest text-center"
-                  />
-                  <button
-                    type="button"
-                    disabled={tokenInput.length !== 8}
-                    onClick={openDeelcode}
-                    className="px-4 py-2.5 rounded-xl bg-[#0B2735] hover:bg-[#0B4455] text-white text-xs font-bold transition disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    Open
-                  </button>
-                </div>
               </div>
             </div>
           </div>
