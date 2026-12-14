@@ -1540,8 +1540,8 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   </div>
                 )}
 
-                {/* Aantal volwassenen en kinderen (verborgen voor Solo en Stel) */}
-                {profiel.gezelschap !== 'Solo' && profiel.gezelschap !== 'Stel' && (
+                {/* Aantal volwassenen en kinderen (altijd zichtbaar, voor Solo/Stel met defaults) */}
+                {profiel.gezelschap && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                     <div className="bg-[#F4F6F7] p-3.5 rounded-2xl border border-gray-200">
                       <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Aantal volwassenen</label>
@@ -1549,7 +1549,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                         type="number" 
                         min={1} 
                         max={8} 
-                        value={profiel.aantalPersonen || 2} 
+                        value={profiel.gezelschap === 'Solo' ? 1 : profiel.gezelschap === 'Stel' ? 2 : (profiel.aantalPersonen || 2)} 
                         onChange={(e) => setProfiel((p: any) => ({ ...p, aantalPersonen: Number(e.target.value) || 1 }))} 
                         className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735] outline-none" 
                         style={{ fontSize: '12px' }}

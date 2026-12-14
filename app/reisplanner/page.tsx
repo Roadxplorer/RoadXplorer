@@ -1303,8 +1303,6 @@ export default function ReisplannerPage() {
             />
             Je plant samen{liveVerbonden ? ' · live' : ''}
             {shareRole === 'view' ? ' · alleen bekijken' : ''}
-            {shareRole !== 'view' && sharedOpslagStatus === 'bezig' ? ' · opslaan…' : ''}
-            {shareRole !== 'view' && sharedOpslagStatus === 'opgeslagen' ? ' · opgeslagen ✓' : ''}
             {sharedLastChange ? (
               <>
                 {' '}• Laatst aangepast door{' '}
@@ -1643,6 +1641,7 @@ export default function ReisplannerPage() {
                 displayVertrek={displayVertrek}
                 displayBestemming={displayBestemming}
                 introTekst={gedeeldeIntroTekst}
+                skipIntro={true}
               />
             </div>
           </>
