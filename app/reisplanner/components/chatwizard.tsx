@@ -290,6 +290,7 @@ export default function ChatWizard({
   };
   const [introVoltooid, setIntroVoltooid] = useState(!!skipIntro);
   useEffect(() => { if (skipIntro) setIntroVoltooid(true); }, [skipIntro]);
+  const introGespeeldRef = useRef(false);
   const [toasts, setToasts] = useState<Array<{id: number; message: string; type: 'error' | 'info' | 'success'}>>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('populair');
@@ -793,18 +794,22 @@ export default function ChatWizard({
   }, []);
 
   useEffect(() => {
-    if (!skipIntro && stap === 'gezelschap' && berichten.length === 0 && !rexTypt) {
-      setIntroVoltooid(false);
-      const introNaam = profiel.voorWie && profiel.voorWie.trim() !== ''
-        ? profiel.voorWie
-        : (profiel.username && profiel.username.trim() !== '' ? profiel.username : '');
-      const naam = introNaam ? `, ${introNaam}` : '';
-      startTypeAnimatie(
-        introTekst || `Hoi${naam}! 👋 Ik ben ReX — de AI die jouw perfecte roadtrip samenstelt. Ik analyseer jouw wensen, combineer duizenden campings en routes, en maak een plan dat écht bij jullie past. Laten we beginnen: met wie ga je op avontuur?`,
-        undefined,
-        true
-      );
+    if (skipIntro || stap !== 'gezelschap' || rexTypt) return;
+    const introNaam = profiel.voorWie && profiel.voorWie.trim() !== ''
+      ? profiel.voorWie
+      : (profiel.username && profiel.username.trim() !== '' ? profiel.username : '');
+    const naam = introNaam ? `, ${introNaam}` : '';
+    const tekst = introTekst || `Hoi${naam}! 👋 Ik ben ReX — de AI die jouw perfecte roadtrip samenstelt. Ik analyseer jouw wensen, combineer duizenden campings en routes, en maak een plan dat écht bij jullie past. Laten we beginnen: met wie ga je op avontuur?`;
+    // Intro één keer spelen, ook als er al berichten zijn (bijv. vooraf
+    // ingevuld deelchat-/samenwerkingsbericht in gedeelde modus). Voorkom
+    // dubbele playback bij remounts door de tekst in berichten te zoeken.
+    if (introGespeeldRef.current || berichten.some((m: any) => m.tekst === tekst || m.tekst.startsWith(tekst.slice(0, 60)))) {
+      setIntroVoltooid(true);
+      return;
     }
+    introGespeeldRef.current = true;
+    setIntroVoltooid(false);
+    startTypeAnimatie(tekst, undefined, true);
   }, [stap]);
 
   const voegBerichtToe = (afzender: 'rex' | 'gebruiker', tekst: string) => {

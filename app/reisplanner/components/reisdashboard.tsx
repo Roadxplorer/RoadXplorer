@@ -1296,7 +1296,7 @@ export default function ReisDashboard({
     const url = typeof window !== 'undefined' ? window.location.href : '';
     try {
       if (navigator.share) {
-        await navigator.share({ title: `Mijn reis naar ${bestemming}`, text: 'Bekijk mijn camperreisplanning', url });
+        await navigator.share({ title: `Mijn reis naar ${bestemming}`, text: 'Bekijk mijn reisplanning', url });
       } else if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(url);
         setToast('Link gekopieerd naar klembord!');

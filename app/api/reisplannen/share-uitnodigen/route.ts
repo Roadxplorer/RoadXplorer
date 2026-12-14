@@ -194,7 +194,7 @@ export async function POST(request: NextRequest) {
     : '';
 
   const text = [
-    `Bekijk en vul onze camperreis in met code ${token}`,
+    `Bekijk en vul onze reis in met code ${token}`,
     '',
     `Open de reis: ${link}`,
     `Code: ${token}`,

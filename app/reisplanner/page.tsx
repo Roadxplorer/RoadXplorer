@@ -217,10 +217,10 @@ export default function ReisplannerPage() {
   const deelLink = sharedToken && typeof window !== 'undefined' ? `${window.location.origin}/reisplanner?t=${sharedToken}` : '';
   const deelcodeWeergave = sharedToken ? `${sharedToken.slice(0, 4)} ${sharedToken.slice(4)}` : '';
   const deelTekst = sharedToken
-    ? `Samen je camperreis plannen\n\nPlan live samen verder aan deze reis via RoadXplorer.\n\nDeelcode: ${deelcodeWeergave}\n\nOpen de link hieronder of vul de code in op de website. Wijzigingen verschijnen direct bij iedereen.`
+    ? `Samen je reis plannen\n\nPlan live samen verder aan deze reis via RoadXplorer.\n\nDeelcode: ${deelcodeWeergave}\n\nOpen de link hieronder of vul de code in op de website.`
     : '';
   const whatsappDeelTekst = deelTekst
-    .replace('Samen je camperreis plannen', '*Samen je camperreis plannen*')
+    .replace('Samen je reis plannen', '*Samen je reis plannen*')
     .replace('Deelcode:', '*Deelcode:*');
   const kopieerDeel = async (soort: 'code' | 'link') => {
     const waarde = soort === 'code' ? sharedToken : deelLink;
@@ -240,7 +240,7 @@ export default function ReisplannerPage() {
     if (!sharedToken || typeof window === 'undefined') return;
     if (navigator.share) {
       try {
-        await navigator.share({ title: 'RoadXplorer · Samen je camperreis plannen', text: deelTekst, url: deelLink });
+        await navigator.share({ title: 'RoadXplorer · Samen je reis plannen', text: deelTekst, url: deelLink });
         return;
       } catch (e) {
         if (e instanceof DOMException && e.name === 'AbortError') return;
@@ -1336,13 +1336,16 @@ export default function ReisplannerPage() {
   // context over de gedeelde reis (bestemming, dagen, laatste wijziging).
   const gedeeldeIntroTekst = (() => {
     const dagenAantal = Array.isArray(profiel.dagPlanningsLijst) ? profiel.dagPlanningsLijst.length : 0;
+    const camperOfCaravanGekozen = Boolean(profiel.voertuigType);
     const delen: string[] = [
-      `Hoi${eigenNaam ? `, ${eigenNaam}` : ''}! 👋 Ik ben ReX — de AI die jullie perfecte roadtrip samenstelt. Ik analyseer jullie wensen, combineer duizenden campings en routes, en maak een plan dat écht bij jullie past.`,
+      camperOfCaravanGekozen
+        ? `Hoi${eigenNaam ? `, ${eigenNaam}` : ''}! 👋 Ik ben ReX — de AI die jullie perfecte camperreis samenstelt. Ik analyseer jullie wensen, combineer duizenden campings en routes, en maak een plan dat écht bij jullie past.`
+        : `Hoi${eigenNaam ? `, ${eigenNaam}` : ''}! 👋 Ik ben ReX — de AI die jullie perfecte reis samenstelt. Ik analyseer jullie wensen, combineer routes en fijne verblijven, en maak een plan dat écht bij jullie past.`,
     ];
     if (displayBestemming) {
       delen.push(`Jullie plannen samen aan deze reis naar ${displayBestemming}.${dagenAantal > 0 ? ` Er staan al ${dagenAantal} dagen in de planning.` : ''}`);
     } else {
-      delen.push('Jullie plannen samen — wijzigingen van elkaar verschijnen direct in beeld.');
+      delen.push('Jullie plannen samen aan deze reis.');
     }
     if (sharedLastChange?.by && Array.isArray(sharedLastChange.changes) && sharedLastChange.changes.length > 0) {
       delen.push(`Laatste wijziging door ${sharedLastChange.by}: ${sharedLastChange.changes.join(', ')}.`);
@@ -1699,7 +1702,6 @@ export default function ReisplannerPage() {
                 displayVertrek={displayVertrek}
                 displayBestemming={displayBestemming}
                 introTekst={gedeeldeIntroTekst}
-                skipIntro={true}
               />
             </div>
           </>
@@ -1889,7 +1891,7 @@ export default function ReisplannerPage() {
             <div className="space-y-2">
               <h3 className="text-xl font-extrabold text-[#0B2735]">Je reis is klaar om te delen</h3>
               <p className="text-sm text-gray-600">
-                Deel deze 8-cijferige code met je reisgenoten. Zij kunnen deze invullen op de website om jouw reis te bekijken én aan te vullen. Wijzigingen verschijnen bij elkaar direct in beeld — samen live plannen.
+                Deel deze 8-cijferige code met je reisgenoten. Zij kunnen deze invullen op de website om jouw reis te bekijken én aan te vullen.
               </p>
             </div>
 
