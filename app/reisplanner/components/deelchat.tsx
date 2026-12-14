@@ -141,11 +141,11 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
         onClick={() => setOpen((v) => !v)}
         aria-label={open ? 'Chat sluiten' : 'Chat met reisgenoten openen'}
         aria-expanded={open}
-        className="fixed right-3 sm:right-4 bottom-4 sm:bottom-5 z-[70] w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-[#0B2735] hover:bg-[#0B4455] text-white shadow-2xl border border-white/20 flex items-center justify-center transition cursor-pointer"
+        className={`fixed right-3 sm:right-4 bottom-4 sm:bottom-5 z-[70] w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-[#D6A23A] hover:bg-[#C2902E] text-[#0B2735] shadow-2xl border border-white/40 flex items-center justify-center transition cursor-pointer ${!open && ongelezen > 0 ? 'animate-pulse' : ''}`}
       >
         {open ? <X className="w-6 h-6" /> : <MessageCircle className="w-6 h-6" />}
         {!open && ongelezen > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center shadow">
+          <span className="absolute -top-1.5 -right-1.5 min-w-[24px] h-6 px-1.5 rounded-full bg-red-500 text-white text-[11px] font-black flex items-center justify-center shadow-lg border-2 border-white animate-bounce">
             {ongelezen > 9 ? '9+' : ongelezen}
           </span>
         )}
