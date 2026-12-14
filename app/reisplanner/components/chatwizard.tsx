@@ -278,6 +278,8 @@ export default function ChatWizard({
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const [gebezigdeTekst, setGebezigdeTekst] = useState('');
   const [isPlanningGenereren, setIsPlanningGenereren] = useState(false);
+  const [bestemmingBezig, setBestemmingBezig] = useState(false);
+  const bestemmingBezigRef = useRef(false);
   const [reisStijl, setReisStijl] = useState<'rijvakantie' | 'fly_drive'>(profiel.reisStijl || 'rijvakantie');
   const [showMatchWarning, setShowMatchWarning] = useState(false);
   const [pendingVoertuig, setPendingVoertuig] = useState<any>(null);
@@ -995,6 +997,13 @@ setProfiel((prev: any) => {
       }
     }
     
+    // Dubbelklik-guard: de geocode-awaits hieronder kunnen seconden duren;
+    // zonder guard zou elke extra klik de handler opnieuw draaien en het
+    // gesprek met dubbele berichten vullen.
+    if (bestemmingBezigRef.current) return;
+    bestemmingBezigRef.current = true;
+    setBestemmingBezig(true);
+    try {
     // Geocode vertrekLocatie naar lat/lng voor afstand filtering
     const vertrekCoords = await geocodeLocatie(profiel.vertrekLocatie)
       || await geocodeLocatie(profiel.vertrekLocatie, true);
@@ -1113,6 +1122,12 @@ setProfiel((prev: any) => {
       rexTekst, 
       'datums'
     );
+    } catch {
+      // Bevestiging mislukt (bijv. geocoding): gebruiker kan opnieuw bevestigen.
+    } finally {
+      bestemmingBezigRef.current = false;
+      setBestemmingBezig(false);
+    }
   };
 
   const handleBevestigTempoBudget = () => {
@@ -1255,6 +1270,7 @@ rexReactie,
   };
 
   const handleStartGeneratie = async () => {
+    if (isPlanningGenereren) return;
     setIsPlanningGenereren(true);
     try {
       await genereerVolledigeDagPlanning();
@@ -2005,9 +2021,10 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
 
                 <button
                   onClick={handleBevestigBestemming}
-                  className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer"
+                  disabled={bestemmingBezig}
+                  className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  Bevestig bestemming &rarr;
+                  {bestemmingBezig ? 'Bezig met zoeken…' : <>Bevestig bestemming &rarr;</>}
                 </button>
               </div>
             )}

@@ -510,12 +510,17 @@ export default function ReisplannerPage() {
         setSharedToken(sharedTokenFromUrl);
         setIsSharedMode(true);
         setShareRole(data.share_role === 'view' ? 'view' : 'edit');
+        // Oude gedeelde plannen kunnen de placeholder 'Gedeelde reis' als
+        // bestemming bevatten; normaliseer naar leeg zodat het veld echt
+        // leeg is en de wizard naar een bestemming vraagt.
+        const planDataGenorm = { ...(data.plan_data || {}) };
+        if ((planDataGenorm as any).bestemming === 'Gedeelde reis') (planDataGenorm as any).bestemming = '';
         // Sync-baseline vastleggen vóór de profiel-update, zodat de autosave
         // de ongewijzigde initiële snapshot niet direct terugschrijft.
-        lastSyncedRef.current = canoniekStringify(gedeeldePayload(data.plan_data || {}));
-        const doelProfiel: any = { ...DEFAULT_PROFIEL, ...(data.plan_data || {}), reisId: sharedTokenFromUrl };
+        lastSyncedRef.current = canoniekStringify(gedeeldePayload(planDataGenorm));
+        const doelProfiel: any = { ...DEFAULT_PROFIEL, ...planDataGenorm, reisId: sharedTokenFromUrl };
         if (data.plan_data) {
-          setProfiel((prev) => ({ ...prev, ...data.plan_data, reisId: sharedTokenFromUrl }));
+          setProfiel((prev) => ({ ...prev, ...planDataGenorm, reisId: sharedTokenFromUrl }));
         }
         // Lobby-state initialiseren uit het gedeelde plan. De wizard-stap
         // wordt pas gezet zodra de gate open is (zie gate-effect hieronder).
@@ -617,6 +622,7 @@ export default function ReisplannerPage() {
   const mergeRemotePlan = useCallback((nieuwPlan: any) => {
     if (!nieuwPlan || typeof nieuwPlan !== 'object') return;
     const nieuwPayload = gedeeldePayload(nieuwPlan);
+    if (nieuwPayload.bestemming === 'Gedeelde reis') nieuwPayload.bestemming = '';
     const nieuwSerialized = canoniekStringify(nieuwPayload);
 
     // Alleen sharedPlanData bijwerken als _participants of _session echt veranderd zijn
@@ -1039,7 +1045,7 @@ export default function ReisplannerPage() {
   // Start het delen van de reis: roep server-side API aan die token genereert en plan opslaat (gratis).
   const initieerShareBetaling = async () => {
     try {
-      const bestemmingVoorShare = profiel.bestemming?.trim() || 'Gedeelde reis';
+      const bestemmingVoorShare = profiel.bestemming?.trim() || '';
 
       // Volledige gedeelde payload (minus username/server-keys), zelfde set als de autosave
       const planDataToShare = { ...gedeeldePayload(profiel), bestemming: bestemmingVoorShare };

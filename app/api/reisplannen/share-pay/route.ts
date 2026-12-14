@@ -34,11 +34,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, fout: 'plan_data is verplicht.' }, { status: 400 });
     }
 
-    const bestemmingResolved = (typeof bestemming === 'string' && bestemming.trim())
-      ? bestemming.trim()
-      : (typeof plan_data.bestemming === 'string' && plan_data.bestemming.trim())
-        ? plan_data.bestemming.trim()
-        : 'Gedeelde reis';
+    // Lege bestemming blijft leeg (geen placeholder in het plan); de oude
+    // placeholder 'Gedeelde reis' normaliseren we naar leeg.
+    const schoonBestemming = (v: unknown) => (typeof v === 'string' && v.trim() && v.trim() !== 'Gedeelde reis') ? v.trim() : '';
+    const bestemmingResolved = schoonBestemming(bestemming) || schoonBestemming(plan_data.bestemming);
 
     // Genereer 8-cijferige token en hash
     const shareToken = generateSecureToken();
