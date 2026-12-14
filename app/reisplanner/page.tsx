@@ -522,7 +522,10 @@ export default function ReisplannerPage() {
           seededVoorTokenRef.current = sharedTokenFromUrl;
           const heeftInhoud = (typeof doelProfiel.bestemming === 'string' && doelProfiel.bestemming.trim())
             || (Array.isArray(doelProfiel.dagPlanningsLijst) && doelProfiel.dagPlanningsLijst.length > 0);
-          if (heeftInhoud) {
+          // Direct contextbericht alleen als de wizard verderop in het proces
+          // opent; bij 'gezelschap' speelt de samengevoegde ReX-intro in de
+          // ChatWizard (incl. bestemming/dagen/laatste wijziging).
+          if (heeftInhoud && eersteOnvolledigeStap(doelProfiel) !== 'gezelschap') {
             const bestemmingTekst = Array.isArray(doelProfiel.multiCountryLijst) && doelProfiel.multiCountryLijst.length > 0
               ? doelProfiel.multiCountryLijst.join(', ')
               : doelProfiel.bestemming;
@@ -1202,6 +1205,24 @@ export default function ReisplannerPage() {
   const sharedLastChange = (profiel as any)._lastChange || sharedPlanData?._lastChange || null;
   const sharedActiviteit: any[] = (profiel as any)._activity || sharedPlanData?._activity || [];
   const eigenNaam = getShareNaam(sharedToken);
+  // Samengevoegde ReX-intro voor gedeelde reizen: de gewone introductie plus
+  // context over de gedeelde reis (bestemming, dagen, laatste wijziging).
+  const gedeeldeIntroTekst = (() => {
+    const dagenAantal = Array.isArray(profiel.dagPlanningsLijst) ? profiel.dagPlanningsLijst.length : 0;
+    const delen: string[] = [
+      `Hoi${eigenNaam ? `, ${eigenNaam}` : ''}! 👋 Ik ben ReX — de AI die jullie perfecte roadtrip samenstelt. Ik analyseer jullie wensen, combineer duizenden campings en routes, en maak een plan dat écht bij jullie past.`,
+    ];
+    if (displayBestemming) {
+      delen.push(`Jullie plannen samen aan deze reis naar ${displayBestemming}.${dagenAantal > 0 ? ` Er staan al ${dagenAantal} dagen in de planning.` : ''}`);
+    } else {
+      delen.push('Jullie plannen samen — wijzigingen van elkaar verschijnen direct in beeld.');
+    }
+    if (sharedLastChange?.by && Array.isArray(sharedLastChange.changes) && sharedLastChange.changes.length > 0) {
+      delen.push(`Laatste wijziging door ${sharedLastChange.by}: ${sharedLastChange.changes.join(', ')}.`);
+    }
+    delen.push('Laten we beginnen: met wie gaan jullie op avontuur?');
+    return delen.join(' ');
+  })();
   const sharedBanner = isSharedMode ? (
     <div className="w-full px-3 sm:px-5 lg:px-8 mt-4">
       <div className="bg-white rounded-2xl border border-[#0B7A7B]/30 shadow-sm px-4 py-3">
@@ -1550,7 +1571,7 @@ export default function ReisplannerPage() {
                 genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
                 displayVertrek={displayVertrek}
                 displayBestemming={displayBestemming}
-                skipIntro={Boolean(profiel.bestemming || (Array.isArray(profiel.dagPlanningsLijst) && profiel.dagPlanningsLijst.length > 0))}
+                introTekst={gedeeldeIntroTekst}
               />
             </div>
           </>

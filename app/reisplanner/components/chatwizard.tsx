@@ -74,6 +74,9 @@ interface ChatWizardProps {
   onDeelcodeOpen?: () => void;
   toonDeelcodeInvoer?: boolean;
   skipIntro?: boolean;
+  // Samengevoegde introtekst die de standaard-ReX-intro vervangt
+  // (bijv. bij samen plannen: ReX-intro + context over de gedeelde reis).
+  introTekst?: string;
 }
 
 type CoordinateValue = number | string;
@@ -268,6 +271,7 @@ export default function ChatWizard({
   onDeelcodeOpen,
   toonDeelcodeInvoer,
   skipIntro,
+  introTekst,
 }: ChatWizardProps) {
   const chatEindeRef = useRef<HTMLDivElement>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
@@ -795,7 +799,11 @@ export default function ChatWizard({
         ? profiel.voorWie
         : (profiel.username && profiel.username.trim() !== '' ? profiel.username : '');
       const naam = introNaam ? `, ${introNaam}` : '';
-      startTypeAnimatie(`Hoi${naam}! 👋 Ik ben ReX — de AI die jouw perfecte roadtrip samenstelt. Ik analyseer jouw wensen, combineer duizenden campings en routes, en maak een plan dat écht bij jullie past. Laten we beginnen: met wie ga je op avontuur?`, undefined, true);
+      startTypeAnimatie(
+        introTekst || `Hoi${naam}! 👋 Ik ben ReX — de AI die jouw perfecte roadtrip samenstelt. Ik analyseer jouw wensen, combineer duizenden campings en routes, en maak een plan dat écht bij jullie past. Laten we beginnen: met wie ga je op avontuur?`,
+        undefined,
+        true
+      );
     }
   }, [stap]);
 
