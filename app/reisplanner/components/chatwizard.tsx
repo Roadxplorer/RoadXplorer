@@ -74,9 +74,19 @@ interface ChatWizardProps {
   onDeelcodeOpen?: () => void;
   toonDeelcodeInvoer?: boolean;
   skipIntro?: boolean;
-  // Samengevoegde introtekst die de standaard-ReX-intro vervangt
-  // (bijv. bij samen plannen: ReX-intro + context over de gedeelde reis).
   introTekst?: string;
+  /** Stap expliciet bevestigen naar server (alleen gedeelde modus). */
+  onBevestigStap?: (stapSleutel: string, profiel?: any) => void;
+  /** Mismatch van server bij stapbevestiging (non-blocking). */
+  stapMismatch?: any | null;
+  /** Generatiestatus uit gedeelde plan (_generation + quorum). */
+  generationInfo?: any | null;
+  /** Of we in gedeelde modus draaien. */
+  isSharedMode?: boolean;
+  /** Rol van de huidige deelnemer ('edit'|'view'). */
+  shareRole?: 'edit' | 'view';
+  /** Laatst-bevestigde-markeringen per stap uit het gedeelde plan (_stepConfirmations). */
+  stapBevestigingen?: any | null;
 }
 
 type CoordinateValue = number | string;
@@ -272,6 +282,12 @@ export default function ChatWizard({
   toonDeelcodeInvoer,
   skipIntro,
   introTekst,
+  onBevestigStap,
+  stapMismatch,
+  generationInfo,
+  isSharedMode,
+  shareRole,
+  stapBevestigingen,
 }: ChatWizardProps) {
   const chatEindeRef = useRef<HTMLDivElement>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
@@ -869,6 +885,7 @@ export default function ChatWizard({
       showToast('Voer het aantal volwassenen in.');
       return;
     }
+    if (isSharedMode && shareRole !== 'view' && onBevestigStap) onBevestigStap('gezelschap', profiel);
     const totaalPers = (profiel.aantalPersonen || 2) + (profiel.aantalKinderen || 0);
     const gezelschap = profiel.gezelschap || 'Stel';
     
@@ -898,6 +915,7 @@ export default function ChatWizard({
         showToast('Vul een geschatte reisduur van minimaal 1 nacht in.');
         return;
       }
+      if (isSharedMode && shareRole !== 'view' && onBevestigStap) onBevestigStap('datums', profiel);
       reageerLokaal(
         `Flexibele data (circa ${nachten} nachten)`,
         `Geen probleem, de exacte data kunnen later. Ik houd voorlopig rekening met ongeveer ${nachten} nachten en plan daarop de route. Kies jullie voertuig.`,
@@ -928,6 +946,7 @@ export default function ChatWizard({
     } else {
       rexReactie = `${nachten} nachten — een heerlijk kort uitje! Ik houd de etappes kort en de highlights dichtbij. Kies jullie voertuig:`;
     }
+    if (isSharedMode && shareRole !== 'view' && onBevestigStap) onBevestigStap('datums', profiel);
     reageerLokaal(
 `Van ${profiel.startDatum} t/m ${profiel.eindDatum} (${nachten} nachten)`, 
       rexReactie,
@@ -1117,6 +1136,16 @@ setProfiel((prev: any) => {
     const gesprekstitel = reisStijl === 'fly_drive'
       ? `Rondreis ${vertrekLabel} door ${gekozenBestemming}`
       : `Naar ${gekozenBestemming} vanuit ${vertrekLabel}`;
+    if (isSharedMode && shareRole !== 'view' && onBevestigStap) {
+      const volgendProfiel = {
+        ...profiel,
+        bestemming: profiel.bestemming && profiel.bestemming.trim().length > 0 ? profiel.bestemming : (profiel.multiCountryLijst?.length > 0 ? profiel.multiCountryLijst.join(', ') : landVanEindpunt || 'Noorwegen'),
+        reisStijl,
+        multiCountryLijst: landVanEindpunt ? [landVanEindpunt] : profiel.multiCountryLijst,
+        ...(vertrekCoords ? { vertrekLat: vertrekCoords.lat, vertrekLng: vertrekCoords.lng } : {}),
+      };
+      onBevestigStap('bestemming_sfeer', volgendProfiel);
+    }
     reageerLokaal(
       gesprekstitel,
       rexTekst, 
@@ -1160,6 +1189,7 @@ setProfiel((prev: any) => {
     rexReactie += `. Alle informatie is nu beschikbaar om je reis te genereren.`;
     
     const isEigenVoertuig = profiel.voertuigType === 'eigen_camper' || profiel.voertuigType === 'eigen_caravan';
+    if (isSharedMode && shareRole !== 'view' && onBevestigStap) onBevestigStap('tempo_budget', profiel);
     reageerLokaal(
       `Heenreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag | Budget: ${budget}${sfeer.length ? ` | ${sfeerSamenvatting}` : ''}`,
 rexReactie,
@@ -1178,6 +1208,17 @@ rexReactie,
       voertuigEigenVoorkeuren: isHuurCamperOfCaravan ? p.voertuigEigenVoorkeuren : '',
       huurVoertuigTerPlekke: isFlyDriveHuur ? label : p.huurVoertuigTerPlekke,
     }));
+    if (isSharedMode && shareRole !== 'view' && onBevestigStap) {
+      const volgendProfiel = {
+        ...profiel,
+        voertuigType: optie,
+        gekozenHuurVoertuig: undefined,
+        verwachtLuxeNiveau: isHuurCamperOfCaravan ? profiel.verwachtLuxeNiveau : '',
+        voertuigEigenVoorkeuren: isHuurCamperOfCaravan ? profiel.voertuigEigenVoorkeuren : '',
+        huurVoertuigTerPlekke: isFlyDriveHuur ? label : profiel.huurVoertuigTerPlekke,
+      };
+      onBevestigStap('voertuig_keuze', volgendProfiel);
+    }
     
     let rexReactie = '';
     const aantal = profiel.aantalPersonen + (profiel.aantalKinderen || 0);
@@ -1236,6 +1277,7 @@ rexReactie,
       rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen en houd rekening met het camper type bij de route. Welke reis-stijl spreekt jullie aan?`;
     }
     
+    if (isSharedMode && shareRole !== 'view' && onBevestigStap) onBevestigStap('voertuig_details', profiel);
     reageerLokaal(
       voertuig ? `${voertuig.title} geselecteerd (${voertuig.matchPct}% match)` : huurTerPlekke ? `Huurtherplekke: ${huurTerPlekke}` : 'Eigen voertuig ingesteld', 
       rexReactie, 
@@ -1245,6 +1287,9 @@ rexReactie,
 
   const handleKiesRouteOptie = (optieNaam: string) => {
     setProfiel((p: any) => ({ ...p, gekozenRouteOptie: optieNaam }));
+    if (isSharedMode && shareRole !== 'view' && onBevestigStap) {
+      onBevestigStap('route_voorstellen', { ...profiel, gekozenRouteOptie: optieNaam });
+    }
     
     const bestemming = profiel.bestemming || displayBestemming || 'je bestemming';
     const nachten = profiel.totaalNachten || 0;
@@ -1343,7 +1388,10 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
           : 'Kies ongeveer hoeveel nachten jullie weg willen; exacte reisdata kunnen later.';
       }
       if (!profiel.startDatum || !profiel.eindDatum) return 'Zodra ik de data weet, bereken ik hoeveel etappes en highlights er passen.';
-      const nachten = profiel.totaalNachten || 0;
+    if (isSharedMode && shareRole !== 'view' && onBevestigStap) {
+      onBevestigStap('datums', profiel);
+    }
+    const nachten = profiel.totaalNachten || 0;
       if (nachten >= 14) return `${nachten} nachten — perfect voor een echte rondreis. Ik kan meerdere regio’s of zelfs meerdere landen combineren in één logische route.`;
       if (nachten >= 7) return `${nachten} nachten — de ideale lengte voor een volwaardige reis.`;
       return `${nachten} nachten — compact maar waardevol. Ik plan de beste highlights dichtbij.`;
@@ -1529,6 +1577,27 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   <span className="w-3 h-3">←</span>
                   {returnToStap === 'genereren_klaar' ? 'Terug naar eindcontrole' : 'Terug naar overzicht'}
                 </button>
+              </div>
+            )}
+
+            {/* Gedeelde modus: mismatch-melding (non-blocking) + bevestigingschip per stap */}
+            {isSharedMode && stapMismatch && (
+              <div className="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-800 leading-snug">
+                <span className="font-extrabold">Let op — afwijkende informatie:</span>{' '}
+                {stapMismatch.by} heeft kort geleden{' '}
+                <span className="font-bold">{(stapMismatch.labels || []).join(', ') || 'enkele velden'}</span>{' '}
+                anders ingesteld. Jouw bevestiging staat nu bovenaan, maar controleer de waarden even samen.
+                {Array.isArray(stapMismatch.velden) && stapMismatch.velden.length > 0 && (
+                  <span className="block mt-1 text-[10px] text-amber-700">
+                    {stapMismatch.velden.map((v: any) => `${v.label}: van „${v.oud}” naar „${v.nieuw}”`).join(' · ')}
+                  </span>
+                )}
+              </div>
+            )}
+            {isSharedMode && stapBevestigingen?.[stap]?.by && (
+              <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B7A7B]">
+                <CheckCircle2 className="w-3 h-3" />
+                Laatst bevestigd door {stapBevestigingen[stap].by}
               </div>
             )}
             
@@ -2457,21 +2526,52 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                 </h3>
                 <p className="text-sm text-gray-600">Bekijk jullie reisbrief rechts. ReX gebruikt die om de route en etappes uit te werken.</p>
 
-                <button
-                  onClick={handleStartGeneratie}
-                  disabled={isPlanningGenereren}
-                  aria-busy={isPlanningGenereren}
-                  className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md flex items-center justify-center gap-2 cursor-pointer transition"
-                >
-                  {isPlanningGenereren ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin text-[#0B2735]" />
-                      <span>ReX berekent je reisroute en verblijven...</span>
-                    </>
-                  ) : (
-                    <span>Genereer complete AI-reisplanning &rarr;</span>
-                  )}
-                </button>
+                {isSharedMode && generationInfo && (
+                  <div className="rounded-xl bg-[#EEF9F9] border border-teal-200 px-3 py-2.5 space-y-1.5">
+                    <p className="text-[11px] font-extrabold text-[#0B2735]">Samen bevestigen om te genereren</p>
+                    {(generationInfo.requiredBy || []).map((naam: string) => {
+                      const heeftBevestigd = (generationInfo.confirmedBy || []).includes(naam);
+                      return (
+                        <div key={naam} className="flex items-center justify-between text-[11px]">
+                          <span className={heeftBevestigd ? 'text-[#0B2735] font-bold' : 'text-gray-500'}>{naam}</span>
+                          <span className={heeftBevestigd ? 'text-emerald-600 font-bold' : 'text-amber-600 font-bold'}>
+                            {heeftBevestigd ? '✓ bevestigd' : 'wacht op bevestiging'}
+                          </span>
+                        </div>
+                      );
+                    })}
+                    {generationInfo.status === 'generating' && generationInfo.claimedBy && (
+                      <p className="text-[11px] font-bold text-[#0B7A7B] flex items-center gap-1.5 pt-1">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        {generationInfo.claimedBy} genereert de route…
+                      </p>
+                    )}
+                    {generationInfo.alKlaar && (
+                      <p className="text-[11px] font-bold text-emerald-700 pt-1">Route is al gegenereerd voor deze versie.</p>
+                    )}
+                  </div>
+                )}
+
+                {!(isSharedMode && shareRole === 'view') && (
+                  <button
+                    onClick={handleStartGeneratie}
+                    disabled={isPlanningGenereren}
+                    aria-busy={isPlanningGenereren}
+                    className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md flex items-center justify-center gap-2 cursor-pointer transition"
+                  >
+                    {isPlanningGenereren ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin text-[#0B2735]" />
+                        <span>ReX berekent je reisroute en verblijven...</span>
+                      </>
+                    ) : (
+                      <span>Genereer complete AI-reisplanning &rarr;</span>
+                    )}
+                  </button>
+                )}
+                {isSharedMode && shareRole === 'view' && (
+                  <p className="text-[11px] text-gray-500 font-bold text-center">Genereren kan alleen door een medeplanner met bewerkingsrecht.</p>
+                )}
               </div>
             )}
 

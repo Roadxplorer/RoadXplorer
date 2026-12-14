@@ -79,6 +79,12 @@ interface ReisDashboardProps {
   tripsCount?: number;
   /** Alleen in de wizard: automatisch genereren wanneer er nog geen planning is. */
   autoGenereerPlanning?: boolean;
+  /** Generatiestatus in gedeelde modus (wie genereert, of de route al klaar is). */
+  generationInfo?: any | null;
+  /** Of we in gedeelde (multi-user) modus draaien — blokkeert auto-generatie. */
+  isSharedMode?: boolean;
+  /** Rol van de huidige deelnemer ('edit'|'view'). */
+  shareRole?: 'edit' | 'view';
   /** Vaste hero-achtergrond (bv. /homepage background.webp in Mijn reis). */
   heroAchtergrondFoto?: string;
   /** Vergroot de kaartkolom zodat die tegen de zijkaarten aan valt (Mijn reis). */
@@ -110,6 +116,9 @@ export default function ReisDashboard({
   isPremium = false,
   tripsCount = 0,
   autoGenereerPlanning = true,
+  generationInfo,
+  isSharedMode = false,
+  shareRole,
   heroAchtergrondFoto,
   kaartTegenRanden = false,
   donkereKaarten = false,
@@ -155,6 +164,20 @@ export default function ReisDashboard({
     const src = Array.isArray(profiel?.dagPlanningsLijst) ? profiel.dagPlanningsLijst : [];
     return clone(src);
   });
+
+  // Gedeelde modus: neem een door een reisgenoot (via de claimende tab)
+  // gegenereerde dagplanning direct over — deze tab deed de AI-call niet zelf
+  // en moet niet de lokale lege startstand blijven tonen.
+  useEffect(() => {
+    if (!isSharedMode) return;
+    const remote = Array.isArray(profiel?.dagPlanningsLijst) ? profiel.dagPlanningsLijst : null;
+    if (!remote || remote.length === 0) return;
+    if (JSON.stringify(remote) === JSON.stringify(dagLijst)) return;
+    setDagLijst(clone(remote));
+    if (Array.isArray(profiel?.interessanteBezienswaardighedenKaart)) {
+      setHighlightsLijst(clone(profiel.interessanteBezienswaardighedenKaart));
+    }
+  }, [isSharedMode, profiel?.dagPlanningsLijst, profiel?.interessanteBezienswaardighedenKaart, dagLijst]);
 
   const kilometers = Array.isArray(dagLijst)
     ? dagLijst.reduce((sum, d) => sum + (Number(d?.rijAfstandKm) || 0), 0)
@@ -504,7 +527,9 @@ export default function ReisDashboard({
   // is en ReX probeert opnieuw (met korte backoff) zodra de AI even niet werkt.
   const planPogingRef = React.useRef(0);
   useEffect(() => {
-    if (!autoGenereerPlanning || dagLijst.length > 0) return; // echte planning aanwezig → niets doen
+    // In gedeelde modus nooit zelf genereren: alleen de tab met de claim
+    // roept de AI aan (zie page.tsx genereerVolledigeDagPlanning).
+    if (!autoGenereerPlanning || isSharedMode || dagLijst.length > 0) return; // echte planning aanwezig → niets doen
     let geannuleerd = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -549,7 +574,7 @@ export default function ReisDashboard({
       if (timer) clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dagLijst.length, autoGenereerPlanning]);
+  }, [dagLijst.length, autoGenereerPlanning, isSharedMode]);
 
   // Berekening welke highlights al in welke dag van de planning zitten
   const highlightsPlanningStatus = useMemo(() => {
@@ -1500,10 +1525,13 @@ export default function ReisDashboard({
             <button
               type="button"
               onClick={genereerVolledigeDagPlanning}
-              disabled={!genereerVolledigeDagPlanning}
+              disabled={!genereerVolledigeDagPlanning || generationInfo?.status === 'generating' || shareRole === 'view'}
               className="inline-flex items-center gap-2 rounded-2xl bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black text-sm px-5 py-3 shadow-md transition disabled:opacity-50 cursor-pointer"
             >
-              <Sparkles className="w-4 h-4" /> Genereer planning met ReX
+              <Sparkles className="w-4 h-4" />
+              {generationInfo?.status === 'generating' && generationInfo.claimedBy
+                ? `${generationInfo.claimedBy} genereert de route…`
+                : 'Genereer planning met ReX'}
             </button>
           )}
         </div>
@@ -1613,11 +1641,11 @@ export default function ReisDashboard({
             <button
               type="button"
               onClick={genereerVolledigeDagPlanning}
-              disabled={aiLoadingHighlights || aiRecalculatingRoute}
+              disabled={aiLoadingHighlights || aiRecalculatingRoute || generationInfo?.status === 'generating' || shareRole === 'view'}
               className="bg-[#0B2735] hover:bg-[#0B4455] text-white font-black text-xs px-3.5 py-2 rounded-xl shadow-md transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <PremiumDashboardIcon icon={Compass} tone="glass" size="xs" />
-              <span>Volledige planning herberekenen</span>
+              <span>{generationInfo?.status === 'generating' && generationInfo.claimedBy ? `${generationInfo.claimedBy} genereert…` : 'Volledige planning herberekenen'}</span>
             </button>
             <button
               type="button"
@@ -3095,11 +3123,11 @@ export default function ReisDashboard({
                 <button
                   type="button"
                   onClick={genereerVolledigeDagPlanning}
-                  disabled={aiLoadingHighlights || aiRecalculatingRoute}
+                  disabled={aiLoadingHighlights || aiRecalculatingRoute || generationInfo?.status === 'generating' || shareRole === 'view'}
                   className="bg-[#0B2735] hover:bg-[#0B4455] text-white font-black text-xs px-4 py-2.5 rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 w-full sm:w-auto"
                 >
                   <Loader2 className="w-3.5 h-3.5" />
-                  <span>Volledige planning herberekenen</span>
+                  <span>{generationInfo?.status === 'generating' && generationInfo.claimedBy ? `${generationInfo.claimedBy} genereert…` : 'Volledige planning herberekenen'}</span>
                 </button>
               </div>
               <button

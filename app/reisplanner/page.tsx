@@ -90,13 +90,17 @@ interface ReisProfiel {
   sharePaid?: boolean;
 }
 
-// Payload voor gedeelde reizen: volledige profiel minus username en server-keys
-// (_activity/_lastChange zijn eigendom van de server-side diff).
+// Payload voor gedeelde reizen: volledige profiel minus username en
+// server-eigen keys (_activity/_lastChange/_participants/_session/_chat/
+// _generation/_stepConfirmations/_fieldConfirmations).
 function gedeeldePayload(p: any): Record<string, any> {
   const out: Record<string, any> = { ...(p || {}) };
   delete out.username;
   delete out._activity;
   delete out._lastChange;
+  for (const key of ['_shareExpiresAt', '_participants', '_session', '_chat', '_generation', '_stepConfirmations', '_fieldConfirmations']) {
+    delete out[key];
+  }
   return out;
 }
 
@@ -323,7 +327,11 @@ export default function ReisplannerPage() {
   const [sharedOpslagStatus, setSharedOpslagStatus] = useState<'idle' | 'bezig' | 'opgeslagen'>('idle');
   const [chatBerichten, setChatBerichten] = useState<DeelChatBericht[]>([]);
   const [externeMelding, setExterneMelding] = useState<DeelWaarschuwing | null>(null);
+  // Mismatch bij stapbevestiging (non-blocking; toont wat er afdwaas is).
+  const [stapMismatch, setStapMismatch] = useState<any>(null);
   const meldingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Ref: plan_data uit claim-response (als de claim slaagde, voor AI-input).
+  const claimPlanRef = useRef<any>(null);
 
   const handleUpgradePremium = async () => {
     try {
@@ -905,11 +913,19 @@ export default function ReisplannerPage() {
     }
     const isShared = isSharedMode && Boolean(sharedToken);
 
+    // Opslaan wordt onderdrukt tijdens het schrijven van een wizard-stap: in
+    // gedeelde modus wordt alleen opgeslagen via expliciete stap-bevestiging
+    // (ChatWizard → syncSharedProfielNaarServer). Het dashboard-overzicht
+    // ('overzicht_afronding') blijft direct live opslaan (buiten gedeelde modus
+    // ongewijzigd).
     if (isShared) {
       // Alleen-beheer: nooit inhoud opslaan (server weigert dit ook met 403).
       if (shareRole === 'view') return;
-      // Gedeelde modus: alle wizardstappen opslaan (ook vóór een dagplanning),
-      // maar alleen als de payload afwijkt van de laatst gesynchroniseerde stand.
+      // Gedeelde modus: tijdens wizardsteps (alleen 'overzicht_afronding' is
+      // het dashboard overzicht) geen autosave — alleen stap-bevestiging.
+      if (stap !== 'overzicht_afronding') return;
+      // Gedeelde modus: opslaan als de payload afwijkt van de laatst
+      // gesynchroniseerde stand.
       const payload = gedeeldePayload(profiel);
       const serialized = canoniekStringify(payload);
       if (serialized === lastSyncedRef.current) return;
@@ -993,7 +1009,7 @@ export default function ReisplannerPage() {
     return () => {
       if (timeoutId) clearTimeout(timeoutId);
     };
-  }, [profiel, ingelogdeUser, isSharedMode, sharedToken, shareRole]);
+  }, [profiel, ingelogdeUser, isSharedMode, sharedToken, shareRole, stap]);
 
   useEffect(() => {
     if (!profiel.datumsFlexibel && profiel.startDatum && profiel.eindDatum) {
@@ -1191,58 +1207,187 @@ export default function ReisplannerPage() {
     }
   }, []);
 
+  // Generatieacties (confirm/claim/heartbeat/complete/release) in gedeelde modus.
+  const genereerActie = useCallback(async (
+    actie: string,
+    generationId?: string | null,
+  ): Promise<{ ok: boolean; status: number; data: any }> => {
+    if (!sharedToken || !isSharedMode || shareRole === 'view') {
+      return { ok: false, status: 0, data: null };
+    }
+    const naam = getShareNaam(sharedToken) || 'Reisgenoot';
+    try {
+      const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          generationAction: actie,
+          generationId: generationId || undefined,
+          participant: naam,
+          editedBy: naam,
+          clientId: getClientId(),
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        return { ok: false, status: res.status, data };
+      }
+      if (data.plan_data) mergeRemotePlan(data.plan_data);
+      return { ok: true, status: res.status, data };
+    } catch (e) {
+      console.warn('Generatieactie mislukt:', actie, e);
+      return { ok: false, status: 0, data: null };
+    }
+  }, [sharedToken, isSharedMode, shareRole, mergeRemotePlan]);
+
   const genereerVolledigeDagPlanning = async (): Promise<void> => {
     if (!hasAIConsent()) {
       setPrivacyPopupShown(true);
       return;
     }
-    // Blijf plannen genereren tot er echte AI-output is. We vallen nooit terug op
-    // vaste voorbeelddata en stoppen niet bij een (tijdelijke) AI-fout: de wizard
-    // blijft laden en probeert opnieuw met een korte backoff tot de planning klaar is.
-    let poging = 0;
-    for (;;) {
-      poging += 1;
-      try {
-        const response = await fetch('/api/rex', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            actie: 'genereer_plan',
-            profiel,
-          }),
-        });
 
-        const responseText = await response.text();
-        let data: any;
-        try {
-          data = JSON.parse(responseText);
-        } catch {
-          throw new Error(`Serverfout (geen geldige JSON): ${responseText.slice(0, 150)}`);
-        }
+    const claimActief: { gedeeld: boolean; generationId: string | null; heartbeatTimer: ReturnType<typeof setInterval> | null; verloren: boolean } =
+      { gedeeld: false, generationId: null, heartbeatTimer: null, verloren: false };
+    const stopHartslag = () => {
+      if (claimActief.heartbeatTimer) clearInterval(claimActief.heartbeatTimer);
+      claimActief.heartbeatTimer = null;
+    };
 
-        if (
-          response.ok &&
-          data?.success &&
-          Array.isArray(data.dagPlanningsLijst) &&
-          data.dagPlanningsLijst.length > 0
-        ) {
-          setProfiel((prev) => ({
-            ...prev,
-            rexAdvies: data.persoonlijkeFeedback || '',
-            dagPlanningsLijst: data.dagPlanningsLijst,
-            interessanteBezienswaardighedenKaart: data.interessanteBezienswaardighedenKaart || [],
-            reisvoorzieningen: data.reisvoorzieningen || [],
-          }));
-          setStap('overzicht_afronding');
+    try {
+      if (isSharedMode && sharedToken && shareRole !== 'view') {
+        claimActief.gedeeld = true;
+
+        // 1) Eigen bevestiging registreren; de server berekent het quorum.
+        //    De huidige (nog niet gesynchroniseerde) profielstand eerst naar
+        //    de server schrijven, zodat de snapshot-hash klopt.
+        if (!getShareNaam(sharedToken)) {
+          setNaamInput('');
+          setShowNaamModal(true);
           return;
         }
-        console.warn(`ReX planning poging ${poging}: geen (geldige) planning ontvangen, opnieuw proberen...`);
-      } catch (e: any) {
-        console.error(`AI fetch error (poging ${poging}):`, e?.message || e);
+        await syncSharedProfielNaarServer('genereren_klaar', profiel).catch(() => false);
+        const conf = await genereerActie('confirm');
+        if (!conf.ok) {
+          console.warn('Confirmeren van generatie mislukt:', conf.data?.fout, conf.data?.foutCode);
+        }
+
+        // 2) Claim proberen. Alleen de claimende tab roept de AI aan.
+        const claim = await genereerActie('claim');
+        if (!claim.ok) {
+          const code = claim.data?.foutCode;
+          if (code === 'AL_BEZIG' || code === 'WACHT_OP_BEVESTIGING') {
+            // Nog niet aan de beurt: lokale UI laat via generationInfo zien
+            // wie er moet bevestigen / al bezig is.
+            return;
+          }
+          if (code === 'AL_KLAAR') {
+            await verversGedeeldeReis();
+            if (Array.isArray((sharedPlanData as any)?.dagPlanningsLijst) && sharedPlanData.dagPlanningsLijst.length > 0) {
+              setStap('overzicht_afronding');
+            }
+            return;
+          }
+          if (code === 'PROFIEL_GE_CHANGED' || code === 'VERSIE_CONFLICT') {
+            await verversGedeeldeReis();
+            return;
+          }
+          // Netwerkfout zonder code: niet claimen, niet de AI aanroepen.
+          console.warn('Claim mislukt zonder code:', claim.data?.fout);
+          return;
+        }
+        claimActief.generationId = claim.data?.generation?.generationId ?? claim.data?.plan_data?._generation?.generationId ?? null;
+        // Bevestigde serverstand (geschoond) als AI-input. De claim-response
+        // bevat de plan_data; als die ontbreekt, val terug op de lokale stand.
+        claimPlanRef.current = claim.data?.plan_data || null;
+
+        // 3) Hartslag elke 30s zolang de AI-call loopt (takeover na 90s stilte).
+        claimActief.heartbeatTimer = setInterval(async () => {
+          if (claimActief.verloren) return;
+          const hb = await genereerActie('heartbeat', claimActief.generationId);
+          if (!hb.ok && hb.data?.foutCode === 'GEEN_CLAIM') {
+            claimActief.verloren = true;
+            stopHartslag();
+          }
+        }, 30000);
       }
 
-      // Korte backoff (max ~12s) en probeer opnieuw.
-      await new Promise((resolve) => setTimeout(resolve, Math.min(3000 + poging * 1000, 12000)));
+      // AI-input: in gedeelde modus de bevestigde serverstand uit de claim-
+      // response (geschoond via gedeeldePayload), anders het lokale profiel.
+      let aiProfiel: any = profiel;
+      if (claimActief.gedeeld) {
+        const serverPlan = claimPlanRef.current;
+        if (serverPlan && typeof serverPlan === 'object') {
+          aiProfiel = gedeeldePayload(serverPlan);
+        }
+      }
+
+      // Blijf plannen genereren tot er echte AI-output is. We vallen nooit terug op
+      // vaste voorbeelddata en stoppen niet bij een (tijdelijke) AI-fout: de wizard
+      // blijft laden en probeert opnieuw met een korte backoff tot de planning klaar is.
+      let poging = 0;
+      for (;;) {
+        if (claimActief.verloren) {
+          // Hartslag verloren (claim is overgenomen): geen verdere AI-calls
+          // vanuit deze tab. De UI toont via generationInfo wie er genereert.
+          return;
+        }
+        poging += 1;
+        try {
+          const response = await fetch('/api/rex', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              actie: 'genereer_plan',
+              profiel: aiProfiel,
+            }),
+          });
+
+          const responseText = await response.text();
+          let data: any;
+          try {
+            data = JSON.parse(responseText);
+          } catch {
+            throw new Error(`Serverfout (geen geldige JSON): ${responseText.slice(0, 150)}`);
+          }
+
+          if (
+            response.ok &&
+            data?.success &&
+            Array.isArray(data.dagPlanningsLijst) &&
+            data.dagPlanningsLijst.length > 0
+          ) {
+            setProfiel((prev) => ({
+              ...prev,
+              rexAdvies: data.persoonlijkeFeedback || '',
+              dagPlanningsLijst: data.dagPlanningsLijst,
+              interessanteBezienswaardighedenKaart: data.interessanteBezienswaardighedenKaart || [],
+              reisvoorzieningen: data.reisvoorzieningen || [],
+            }));
+            setStap('overzicht_afronding');
+
+            if (claimActief.gedeeld && claimActief.generationId) {
+              const comp = await genereerActie('complete', claimActief.generationId);
+              if (comp.ok) {
+                stopHartslag();
+              }
+            }
+            return;
+          }
+          console.warn(`ReX planning poging ${poging}: geen (geldige) planning ontvangen, opnieuw proberen...`);
+        } catch (e: any) {
+          console.error(`AI fetch error (poging ${poging}):`, e?.message || e);
+        }
+
+        // Korte backoff (max ~12s) en probeer opnieuw.
+        await new Promise((resolve) => setTimeout(resolve, Math.min(3000 + poging * 1000, 12000)));
+      }
+    } finally {
+      stopHartslag();
+      if (claimActief.gedeeld && claimActief.generationId) {
+        // Claim vrijgeven bij verlaten zonder completion (fout/afbreken).
+        // 'complete' heeft de claim al als 'done' gemarkeerd; release is dan een no-op.
+        await genereerActie('release', claimActief.generationId).catch(() => null);
+      }
     }
   };
 
@@ -1311,6 +1456,46 @@ export default function ReisplannerPage() {
       throw e;
     }
   };
+
+  // Stuur het huidige profiel (optioneel met expliciete payload-overschrijving)
+  // naar de server met een stap-bevestiging. De UI toont eventuele mismatch.
+  const syncSharedProfielNaarServer = useCallback(async (stapSleutel: string, profielOverride?: any) => {
+    if (!sharedToken || !isSharedMode || shareRole === 'view') return true;
+    const naam = getShareNaam(sharedToken) || 'Reisgenoot';
+    const payload = gedeeldePayload(profielOverride ?? profiel);
+    if (!payload || typeof payload !== 'object') return false;
+    const serialized = canoniekStringify(payload);
+    if (serialized === lastSyncedRef.current) return true;
+    try {
+      const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          plan_data: payload,
+          editedBy: naam,
+          participant: naam,
+          stepConfirmation: stapSleutel,
+          clientId: getClientId(),
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        console.warn('Stapbevestiging mislukt:', res.status, data?.fout);
+        return false;
+      }
+      if (data.mismatch) {
+        setStapMismatch(data.mismatch);
+      } else {
+        setStapMismatch(null);
+      }
+      lastSyncedRef.current = serialized;
+      setSharedOpslagStatus('opgeslagen');
+      return true;
+    } catch (e) {
+      console.warn('Stapbevestiging mislukt:', e);
+      return false;
+    }
+  }, [sharedToken, isSharedMode, shareRole, profiel, canoniekStringify, lastSyncedRef, setStapMismatch, setSharedOpslagStatus]);
 
   const verwijderDag = (index: number) => {
     setProfiel((prev) => {
@@ -1416,6 +1601,32 @@ export default function ReisplannerPage() {
       </div>
     </div>
   ) : null;
+
+  // Generatiestatus uit het gedeelde plan (server-side _generation) met lokale
+  // quorum-berekening voor de wizard-UI (bevestigen / genereren / genomen claim).
+  const generationInfo = useMemo(() => {
+    const g = (sharedPlanData as any)?._generation;
+    if (!g) return null;
+    const deelnemers = Array.isArray(sharedPlanData._participants) ? sharedPlanData._participants : [];
+    const gestart = deelnemers
+      .filter((p: any) => p?.startedAt && typeof p.name === 'string' && p.name.trim())
+      .map((p: any) => p.name.trim());
+    const requiredBy = gestart.length > 0 ? gestart : [getShareNaam(sharedToken) || 'Reisgenoot'];
+    const confirmedBy = Array.isArray(g.confirmedBy) ? g.confirmedBy : [];
+    return {
+      status: g.status,
+      claimedBy: g.claimedBy,
+      generationId: g.generationId,
+      alKlaar: g.status === 'done',
+      requiredBy,
+      confirmedBy,
+      missingBy: requiredBy.filter((n: string) => !confirmedBy.includes(n)),
+      quorumComplete: requiredBy.length > 0 && requiredBy.every((n: string) => confirmedBy.includes(n)),
+    };
+  }, [sharedPlanData, sharedToken]);
+
+  // Bevestigingen per stap uit het gedeelde plan (server-side _stepConfirmations).
+  const stapBevestigingen = useMemo(() => (sharedPlanData as any)?._stepConfirmations ?? null, [sharedPlanData]);
 
   return (
     <div className="min-h-screen bg-[#F4F6F7] text-[#0B2735] font-sans pb-safe print:bg-white print:pb-0 relative">
@@ -1658,6 +1869,10 @@ export default function ReisplannerPage() {
                 genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
                 onUpdateDag={handleUpdateDag}
                 onOpenAuth={() => setShowIntroPopup(true)}
+                autoGenereerPlanning={false}
+                isSharedMode={isSharedMode}
+                shareRole={shareRole}
+                generationInfo={generationInfo}
               />
             </div>
           </>
@@ -1681,6 +1896,12 @@ export default function ReisplannerPage() {
                 displayVertrek={displayVertrek}
                 displayBestemming={displayBestemming}
                 introTekst={gedeeldeIntroTekst}
+                onBevestigStap={syncSharedProfielNaarServer}
+                stapMismatch={stapMismatch}
+                generationInfo={generationInfo}
+                isSharedMode={isSharedMode}
+                shareRole={shareRole}
+                stapBevestigingen={stapBevestigingen}
               />
             </div>
           </>

@@ -81,7 +81,42 @@ async function haalShareRol(admin: any, rijId: string): Promise<string> {
 }
 
 // Server-eigen keys in plan_data: nooit door de client meesturen/overschrijven.
-const SERVER_KEYS = new Set(['_activity', '_lastChange', '_shareExpiresAt', 'shareToken', 'sharePaid', 'reisId', '_participants', '_session', '_chat']);
+const SERVER_KEYS = new Set(['_activity', '_lastChange', '_shareExpiresAt', 'shareToken', 'sharePaid', 'reisId', '_participants', '_session', '_chat', '_generation', '_stepConfirmations', '_fieldConfirmations']);
+
+const GENERATION_STALE_MS = 90_000;
+const MISMATCH_WINDOW_MS = 60_000;
+
+const GENERATION_SNAPSHOT_FIELDS = [
+  'bestemming', 'vertrekLocatie', 'aankomstLocatie', 'locatiesZelfde', 'totaalNachten',
+  'startDatum', 'eindDatum', 'datumsFlexibel', 'gezelschap', 'voorWie', 'aantalPersonen',
+  'aantalKinderen', 'huisdierenMee', 'sfeer', 'specifiekeInteresses', 'budgetNiveau',
+  'reisritme', 'campingVoorkeur', 'tolwegenVoorkeur', 'maxRijUrenHeenreis',
+  'maxRijUrenOpBestemming', 'voertuigType', 'gekozenHuurVoertuig', 'gekozenRouteOptie',
+  'autoMerkModel', 'lengteMeter', 'hoogteMeter', 'gewichtKg', 'camperType', 'multiCountryLijst',
+  'reisStijl', 'maxAfstandVerhuurder', 'verwachtLuxeNiveau',
+] as const;
+
+const CORE_CONFIRM_FIELDS = [
+  'gezelschap', 'voorWie', 'aantalPersonen', 'aantalKinderen', 'huisdierenMee',
+  'startDatum', 'eindDatum', 'totaalNachten', 'datumsFlexibel',
+  'bestemming', 'vertrekLocatie', 'aankomstLocatie', 'locatiesZelfde', 'multiCountryLijst', 'reisStijl',
+  'sfeer', 'specifiekeInteresses', 'budgetNiveau', 'reisritme', 'campingVoorkeur',
+  'tolwegenVoorkeur', 'maxRijUrenHeenreis', 'maxRijUrenOpBestemming',
+  'voertuigType', 'gekozenHuurVoertuig', 'gekozenRouteOptie', 'autoMerkModel',
+  'lengteMeter', 'hoogteMeter', 'gewichtKg', 'camperType', 'maxAfstandVerhuurder', 'verwachtLuxeNiveau',
+] as const;
+
+const STEP_CONFIRMATION_FIELDS: Record<string, string[]> = {
+  gezelschap: ['gezelschap', 'voorWie', 'aantalPersonen', 'aantalKinderen', 'huisdierenMee'],
+  datums: ['startDatum', 'eindDatum', 'totaalNachten', 'datumsFlexibel'],
+  reisstijl: ['reisStijl', 'bestemming', 'vertrekLocatie', 'aankomstLocatie', 'locatiesZelfde', 'multiCountryLijst'],
+  bestemming_sfeer: ['reisStijl', 'bestemming', 'vertrekLocatie', 'aankomstLocatie', 'locatiesZelfde', 'multiCountryLijst'],
+  tempo_budget: ['sfeer', 'specifiekeInteresses', 'budgetNiveau', 'reisritme', 'campingVoorkeur', 'tolwegenVoorkeur', 'maxRijUrenHeenreis', 'maxRijUrenOpBestemming'],
+  voertuig_keuze: ['voertuigType', 'gekozenHuurVoertuig', 'camperType'],
+  voertuig_details: ['gekozenHuurVoertuig', 'verwachtLuxeNiveau', 'voertuigEigenVoorkeuren', 'camperType', 'maxAfstandVerhuurder', 'autoMerkModel', 'lengteMeter', 'hoogteMeter', 'gewichtKg'],
+  route_voorstellen: ['gekozenRouteOptie'],
+  genereren_klaar: [...GENERATION_SNAPSHOT_FIELDS],
+};
 
 // Leesbare labels voor de activiteitendiff ("wat is er aangepast").
 const FIELD_LABELS: Record<string, string> = {
@@ -118,6 +153,11 @@ const FIELD_LABELS: Record<string, string> = {
   notities: 'Notities',
   interessanteBezienswaardighedenKaart: 'Bezienswaardigheden',
   reisvoorzieningen: 'Reisvoorzieningen',
+  reisStijl: 'Reisstijl',
+  locatiesZelfde: 'Rondreis-start/eindpunt',
+  camperType: 'Campertype',
+  maxAfstandVerhuurder: 'Max. afstand verhuurder',
+  verwachtLuxeNiveau: 'Comfortniveau voertuig',
 };
 
 function sanitizeEditedBy(value: any): string {
@@ -149,6 +189,255 @@ function canonical(value: any): string {
   return '{' + keys.map((k) => JSON.stringify(k) + ':' + canonical(value[k])).join(',') + '}';
 }
 
+function gesorteerdeLijst(value: any): any {
+  return Array.isArray(value) ? [...value].sort((a, b) => String(a).localeCompare(String(b))) : value;
+}
+
+function generationSnapshotObject(plan: any): Record<string, any> {
+  const p = plan || {};
+  const out: Record<string, any> = {};
+  for (const veld of GENERATION_SNAPSHOT_FIELDS) {
+    if (veld === 'gekozenHuurVoertuig' && p.gekozenHuurVoertuig) {
+      const v = p.gekozenHuurVoertuig;
+      out[veld] = { id: v.id ?? null, title: v.title ?? null, lengte: v.lengte ?? null, hoogte: v.hoogte ?? null };
+    } else if (['sfeer', 'specifiekeInteresses', 'multiCountryLijst'].includes(veld)) {
+      out[veld] = gesorteerdeLijst(p[veld]);
+    } else {
+      out[veld] = p[veld];
+    }
+  }
+  return out;
+}
+
+function generationSnapshotHash(plan: any): string {
+  return createHash('sha256').update(canonical(generationSnapshotObject(plan))).digest('hex');
+}
+
+function legeGenerationState(plan: any) {
+  return {
+    status: 'idle',
+    confirmedBy: [] as string[],
+    snapshotHash: generationSnapshotHash(plan),
+    claimedBy: null as string | null,
+    claimedClientId: null as string | null,
+    claimedAt: null as string | null,
+    heartbeatAt: null as string | null,
+    generationId: null as string | null,
+    generatedAt: null as string | null,
+    staleSnapshot: false,
+  };
+}
+
+function normaliseerGenerationState(oudPlan: any, huidigPlan: any) {
+  const hash = generationSnapshotHash(huidigPlan);
+  const vorige = (oudPlan || {})._generation;
+  if (!vorige || typeof vorige !== 'object') return legeGenerationState(huidigPlan);
+
+  const basis = {
+    status: vorige.status === 'generating' || vorige.status === 'done' ? vorige.status : 'idle',
+    confirmedBy: Array.isArray(vorige.confirmedBy) ? [...new Set(vorige.confirmedBy.filter((n: any) => typeof n === 'string' && n.trim()))] : [],
+    snapshotHash: typeof vorige.snapshotHash === 'string' && vorige.snapshotHash ? vorige.snapshotHash : hash,
+    claimedBy: typeof vorige.claimedBy === 'string' ? vorige.claimedBy : null,
+    claimedAt: vorige.claimedAt || null,
+    heartbeatAt: vorige.heartbeatAt || null,
+    generationId: vorige.generationId || null,
+    generatedAt: vorige.generatedAt || null,
+    staleSnapshot: false,
+  };
+
+  // Een lopende generatie blijft van de claimende tab, ook als het profiel
+  // intussen is aangepast. De nieuwe stand wordt pas na afronding een nieuwe ronde.
+  if (basis.status === 'generating') {
+    return { ...basis, staleSnapshot: basis.snapshotHash !== hash };
+  }
+  if (basis.snapshotHash !== hash) return legeGenerationState(huidigPlan);
+  return basis;
+}
+
+function generationVereisteNamen(plan: any, fallbackNaam: string): string[] {
+  const deelnemers: any[] = Array.isArray(plan?._participants) ? plan._participants : [];
+  const gestart: string[] = deelnemers
+    .filter((p: any) => p?.startedAt && typeof p.name === 'string' && p.name.trim())
+    .map((p: any) => sanitizeEditedBy(p.name));
+  const vereisten = [...new Set(gestart)];
+  return vereisten.length > 0 ? vereisten : [sanitizeEditedBy(fallbackNaam)];
+}
+
+function generationQuorum(plan: any, generation: any, fallbackNaam: string) {
+  const requiredBy = generationVereisteNamen(plan, fallbackNaam);
+  const confirmedBy = Array.isArray(generation?.confirmedBy) ? generation.confirmedBy : [];
+  const missingBy = requiredBy.filter((naam) => !confirmedBy.includes(naam));
+  return { requiredBy, confirmedBy, missingBy, complete: missingBy.length === 0 };
+}
+
+function leesbareWaarde(veld: string, value: any): string {
+  if (value === null || value === undefined || value === '') return 'leeg';
+  if (typeof value === 'boolean') return value ? 'ja' : 'nee';
+  if (Array.isArray(value)) return value.length ? value.slice(0, 3).join(', ') : 'leeg';
+  if (veld === 'gekozenHuurVoertuig' && typeof value === 'object') return value.title || 'voertuig gekozen';
+  if (typeof value === 'object') return 'gekozen';
+  return String(value).slice(0, 120);
+}
+
+function detecteerMismatch(oudPlan: any, nieuwPlan: any, editedBy: string, stap?: string | null) {
+  const oud = oudPlan || {};
+  const nieuw = nieuwPlan || {};
+  const velden = (stap && STEP_CONFIRMATION_FIELDS[stap]) ? STEP_CONFIRMATION_FIELDS[stap] : [...CORE_CONFIRM_FIELDS];
+  const bevestigingen = (oud._fieldConfirmations && typeof oud._fieldConfirmations === 'object') ? oud._fieldConfirmations : {};
+  const nu = Date.now();
+  const botsingen: Array<{ veld: string; label: string; oud: string; nieuw: string }> = [];
+
+  for (const veld of velden) {
+    if (canonical(oud[veld]) === canonical(nieuw[veld])) continue;
+    const vorige = bevestigingen[veld];
+    if (!vorige || typeof vorige !== 'object') continue;
+    const door = sanitizeEditedBy(vorige.by);
+    if (!vorige.at || door === editedBy) continue;
+    if (nu - new Date(vorige.at).getTime() > MISMATCH_WINDOW_MS) continue;
+    if (canonical(vorige.value) === canonical(nieuw[veld])) continue;
+    botsingen.push({
+      veld,
+      label: FIELD_LABELS[veld] || veld,
+      oud: leesbareWaarde(veld, vorige.value),
+      nieuw: leesbareWaarde(veld, nieuw[veld]),
+    });
+  }
+
+  if (botsingen.length === 0) return null;
+  const eerste = botsingen[0];
+  const vorige = bevestigingen[eerste.veld];
+  return {
+    by: sanitizeEditedBy(vorige.by),
+    at: vorige.at,
+    stap: stap || null,
+    velden: botsingen,
+    labels: botsingen.map((b) => b.label),
+  };
+}
+
+function verwerkGenerationActie(oudPlanOrig: any, actie: string, participantNaam: string, generationId?: string | null) {
+  const oudPlan = oudPlanOrig || {};
+  const nu = new Date().toISOString();
+  const hash = generationSnapshotHash(oudPlan);
+  let generation = normaliseerGenerationState(oudPlan, oudPlan);
+  const quorum = () => generationQuorum(oudPlan, generation, participantNaam);
+  const resultaat = (ok: boolean, status: number, extra: Record<string, any> = {}) => {
+    const q = quorum();
+    return {
+      ok,
+      status,
+      plan: { ...oudPlan, _generation: generation },
+      generation,
+      requiredBy: q.requiredBy,
+      confirmedBy: q.confirmedBy,
+      missingBy: q.missingBy,
+      quorumComplete: generation.snapshotHash === hash ? q.complete : false,
+      ...extra,
+    };
+  };
+
+  if (actie === 'confirm') {
+    if (generation.status === 'generating') {
+      generation = {
+        ...generation,
+        confirmedBy: [...new Set([...generation.confirmedBy, participantNaam])],
+      };
+      return resultaat(true, 200);
+    }
+    if (generation.status === 'done' && generation.snapshotHash === hash) {
+      return resultaat(true, 200, { alKlaar: true });
+    }
+    generation = {
+      ...legeGenerationState(oudPlan),
+      confirmedBy: generation.snapshotHash === hash ? [...new Set([...generation.confirmedBy, participantNaam])] : [participantNaam],
+      snapshotHash: hash,
+    };
+    return resultaat(true, 200);
+  }
+
+  if (actie === 'claim') {
+    if (generation.snapshotHash !== hash) {
+      generation = legeGenerationState(oudPlan);
+      return resultaat(false, 409, { foutCode: 'PROFIEL_GE_CHANGED', fout: 'Het profiel is veranderd. Bevestig de generatie opnieuw.' });
+    }
+    if (generation.status === 'done') {
+      return resultaat(false, 409, { foutCode: 'AL_KLAAR', fout: 'De route voor deze profielstand is al gegenereerd.', alKlaar: true });
+    }
+    const q = quorum();
+    if (!q.complete) {
+      return resultaat(false, 409, {
+        foutCode: 'WACHT_OP_BEVESTIGING',
+        fout: q.missingBy.length > 0
+          ? `Wachten op bevestiging van ${q.missingBy.join(', ')}.`
+          : 'Nog niet iedereen heeft de generatie bevestigd.',
+      });
+    }
+    if (generation.status === 'generating') {
+      const zelfdeClaim = generation.claimedBy === participantNaam && (!generationId || generation.generationId === generationId);
+      if (zelfdeClaim) {
+        generation = { ...generation, heartbeatAt: nu };
+        return resultaat(true, 200);
+      }
+      const hartslagVers = generation.heartbeatAt && Date.now() - new Date(generation.heartbeatAt).getTime() < GENERATION_STALE_MS;
+      if (hartslagVers) {
+        return resultaat(false, 409, {
+          foutCode: 'AL_BEZIG',
+          fout: `${generation.claimedBy || 'Een reisgenoot'} genereert de route al.`,
+        });
+      }
+      // Geen hartslag meer: een andere bevestigde deelnemer neemt over.
+    }
+    generation = {
+      ...generation,
+      status: 'generating',
+      snapshotHash: hash,
+      claimedBy: participantNaam,
+      claimedAt: nu,
+      heartbeatAt: nu,
+      generationId: randomUUID(),
+      generatedAt: null,
+      staleSnapshot: false,
+    };
+    return resultaat(true, 200);
+  }
+
+  if (actie === 'heartbeat') {
+    if (generation.status === 'generating' && generation.claimedBy === participantNaam) {
+      generation = { ...generation, heartbeatAt: nu };
+      return resultaat(true, 200);
+    }
+    return resultaat(false, 409, { foutCode: 'GEEN_CLAIM', fout: 'Deze tab genereert de route niet meer.' });
+  }
+
+  if (actie === 'complete') {
+    const past = generation.status === 'generating'
+      && generation.claimedBy === participantNaam
+      && (!generationId || !generation.generationId || generation.generationId === generationId);
+    if (!past) return resultaat(false, 409, { foutCode: 'GEEN_CLAIM', fout: 'De generatieclaim hoort niet meer bij deze tab.' });
+    generation = { ...generation, status: 'done', generatedAt: nu, heartbeatAt: nu };
+    return resultaat(true, 200);
+  }
+
+  if (actie === 'release') {
+    const past = generation.status === 'generating'
+      && generation.claimedBy === participantNaam
+      && (!generationId || !generation.generationId || generation.generationId === generationId);
+    if (!past) return resultaat(false, 409, { foutCode: 'GEEN_CLAIM', fout: 'De generatieclaim hoort niet meer bij deze tab.' });
+    generation = {
+      ...generation,
+      status: 'idle',
+      claimedBy: null,
+      claimedAt: null,
+      heartbeatAt: null,
+      generationId: null,
+      generatedAt: null,
+    };
+    return resultaat(true, 200);
+  }
+
+  return resultaat(false, 400, { foutCode: 'ONBEKENDE_ACTIE', fout: 'Onbekende generatieactie.' });
+}
+
 // Veldniveau-diff tussen oud en nieuw plan_data → leesbare wijzigingenlabels.
 function diffPlanData(oudPlan: any, nieuwPlan: any): string[] {
   const oud = schoonPlan(oudPlan);
@@ -176,9 +465,10 @@ function diffPlanData(oudPlan: any, nieuwPlan: any): string[] {
 
 // Bouw het op te slaan plan_data: clientdata geschoond + behoud token/vervaldatum
 // + nieuwe _lastChange/_activity op basis van de server-side diff.
-function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, presenceOpts?: { participant?: string | null; startRequested?: boolean; beginNu?: boolean; stap?: string | null }) {
+function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, presenceOpts?: { participant?: string | null; startRequested?: boolean; beginNu?: boolean; stap?: string | null; stepConfirmation?: string | null }) {
   const oud = oudPlan || {};
   const stored: Record<string, any> = { ...schoonPlan(nieuwPlan), sharePaid: true };
+  const nu = new Date().toISOString();
 
   if (oud.shareToken) stored.shareToken = oud.shareToken;
   if (oud._shareExpiresAt) stored._shareExpiresAt = oud._shareExpiresAt;
@@ -186,7 +476,7 @@ function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, pres
 
   const changes = diffPlanData(oud, nieuwPlan);
   if (changes.length > 0) {
-    const lastChange = { by: editedBy, at: new Date().toISOString(), changes };
+    const lastChange = { by: editedBy, at: nu, changes };
     stored._lastChange = lastChange;
     const oudActivity = Array.isArray(oud._activity) ? oud._activity : [];
     stored._activity = [lastChange, ...oudActivity].slice(0, 25);
@@ -194,6 +484,30 @@ function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, pres
     if (oud._lastChange) stored._lastChange = oud._lastChange;
     if (Array.isArray(oud._activity)) stored._activity = oud._activity;
   }
+
+  // Veldbevestigingen server-side bijhouden voor mismatchdetectie + stapchips.
+  // Alleen kernvelden komen hierin; vrije tekst zoals specifieke wensen niet.
+  const oudBevestigingen = (oud._fieldConfirmations && typeof oud._fieldConfirmations === 'object') ? oud._fieldConfirmations : {};
+  const nieuweBevestigingen: Record<string, any> = { ...oudBevestigingen };
+  for (const veld of CORE_CONFIRM_FIELDS) {
+    if (canonical(oud[veld]) !== canonical(nieuwPlan?.[veld])) {
+      nieuweBevestigingen[veld] = { by: editedBy, at: nu, value: nieuwPlan?.[veld] };
+    }
+  }
+  stored._fieldConfirmations = nieuweBevestigingen;
+
+  const stapBevestigingen: Record<string, any> = (oud._stepConfirmations && typeof oud._stepConfirmations === 'object')
+    ? { ...oud._stepConfirmations }
+    : {};
+  const stapSleutel = typeof presenceOpts?.stepConfirmation === 'string' ? presenceOpts.stepConfirmation : null;
+  if (stapSleutel && STEP_CONFIRMATION_FIELDS[stapSleutel]) {
+    stapBevestigingen[stapSleutel] = { by: editedBy, at: nu };
+  }
+  stored._stepConfirmations = stapBevestigingen;
+
+  // Generatiestatus server-side normaliseren: een profielwijziging start een
+  // nieuwe bevestigingsronde, tenzij er al iemand aan het genereren is.
+  stored._generation = normaliseerGenerationState(oud, stored);
 
   // Chatgeschiedenis server-side behouden (nooit op basis van clientdata)
   if (Array.isArray(oud._chat)) stored._chat = oud._chat;
@@ -312,16 +626,24 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     try {
       const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
-      const bestaand = await zoekRij(admin, tokenHash, 'id, plan_data');
+      const bestaand = await zoekRij(admin, tokenHash, 'id, plan_data, updated_at');
       if (bestaand) {
         if (isVerlopen(bestaand)) {
           return NextResponse.json({ success: false, fout: 'Deel-link verlopen.' }, { status: 410 });
         }
 
         const body = await request.json();
-        const { plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap, clientId, chatBericht, chatId } = body || {};
+        const {
+          plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap, clientId,
+          chatBericht, chatId, stepConfirmation, generationAction, generationId,
+        } = body || {};
         const participantNaam = participant ? sanitizeEditedBy(participant) : null;
         const bronId = typeof clientId === 'string' && clientId.trim() ? clientId.trim().slice(0, 64) : null;
+        const generatieActie = typeof generationAction === 'string' ? generationAction : null;
+        const veiligeGenerationId = typeof generationId === 'string' && generationId.trim() ? generationId.trim().slice(0, 64) : null;
+        const veiligeStepConfirmation = typeof stepConfirmation === 'string' && STEP_CONFIRMATION_FIELDS[stepConfirmation]
+          ? stepConfirmation
+          : null;
 
         // Chatbericht van een reisgenoot: server-side aan de geschiedenis
         // toevoegen (nooit op basis van clientdata) en lichtgewicht
@@ -360,7 +682,99 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           );
         }
 
+        // Generatiequorum + server-lock: meerdere tabs mogen bevestigen, maar
+        // precies één tab krijgt de claim om de AI aan te roepen.
+        if (generatieActie) {
+          if (!['confirm', 'claim', 'heartbeat', 'complete', 'release'].includes(generatieActie)) {
+            return NextResponse.json({ success: false, foutCode: 'ONBEKENDE_ACTIE', fout: 'Onbekende generatieactie.' }, { status: 400 });
+          }
+          if (!participantNaam) {
+            return NextResponse.json({ success: false, foutCode: 'NAAM_NODIG', fout: 'Vul eerst je naam in om de generatie te bevestigen.' }, { status: 400 });
+          }
+
+          const resultaat = verwerkGenerationActie(bestaand.plan_data || {}, generatieActie, participantNaam, veiligeGenerationId);
+          const responsVelden = {
+            foutCode: (resultaat as any).foutCode,
+            fout: (resultaat as any).fout,
+            generation: resultaat.generation,
+            requiredBy: resultaat.requiredBy,
+            confirmedBy: resultaat.confirmedBy,
+            missingBy: resultaat.missingBy,
+            quorumComplete: resultaat.quorumComplete,
+            alKlaar: (resultaat as any).alKlaar === true,
+          };
+          if (!resultaat.ok) {
+            return NextResponse.json({ success: false, ...responsVelden }, { status: resultaat.status });
+          }
+
+          const presGen = mergePresence(resultaat.plan, participantNaam, false, false, typeof stap === 'string' ? stap : 'genereren_klaar');
+          const genPlan: Record<string, any> = {
+            ...resultaat.plan,
+            _participants: presGen.participants,
+            _session: presGen.session,
+          };
+          const nuGen = new Date().toISOString();
+          let updateGen = admin.from('reisplannen').update({ plan_data: genPlan, updated_at: nuGen }).eq('id', bestaand.id);
+          // Optimistische versiecheck: als een andere request de rij net heeft
+          // bijgewerkt, mag deze claim niet stilletjes over de nieuwe stand heen.
+          if ((bestaand as any).updated_at) updateGen = updateGen.eq('updated_at', (bestaand as any).updated_at);
+          const { data: bijgewerkRows, error: genFout } = await updateGen.select('id, plan_data, updated_at');
+          if (genFout) {
+            return NextResponse.json({ success: false, fout: genFout.message }, { status: 500 });
+          }
+          if ((bestaand as any).updated_at && (!bijgewerkRows || bijgewerkRows.length === 0)) {
+            const actuele = await zoekRij(admin, tokenHash, 'id, plan_data, updated_at');
+            const actueleGen = normaliseerGenerationState(actuele?.plan_data || {}, actuele?.plan_data || {});
+            const actueelQuorum = generationQuorum(actuele?.plan_data || {}, actueleGen, participantNaam);
+            return NextResponse.json({
+              success: false,
+              foutCode: 'VERSIE_CONFLICT',
+              fout: 'De reis is net door iemand anders bijgewerkt. Probeer het opnieuw.',
+              generation: actueleGen,
+              requiredBy: actueelQuorum.requiredBy,
+              confirmedBy: actueelQuorum.confirmedBy,
+              missingBy: actueelQuorum.missingBy,
+              quorumComplete: actueelQuorum.complete,
+            }, { status: 409 });
+          }
+
+          const opgeslagenGen = (bijgewerkRows && bijgewerkRows[0]?.plan_data) || genPlan;
+          const genLabel = generatieActie === 'confirm'
+            ? 'Generatie bevestigd'
+            : generatieActie === 'claim'
+              ? 'Generatie gestart'
+              : generatieActie === 'complete'
+                ? 'Route gegenereerd'
+                : generatieActie === 'release'
+                  ? 'Generatie vrijgegeven'
+                  : 'Generatie actief';
+          const genChanges = [`${genLabel} door ${participantNaam}`];
+          const genPastInBroadcast = JSON.stringify(opgeslagenGen).length <= 180000;
+          after(async () => {
+            await broadcastSharedUpdate(token, {
+              by: participantNaam,
+              at: nuGen,
+              changes: genChanges,
+              presenceOnly: false,
+              bronId,
+              generationAction: generatieActie,
+              ...(genPastInBroadcast ? { plan_data: opgeslagenGen } : {}),
+            });
+          });
+          return NextResponse.json({
+            success: true,
+            plan_data: opgeslagenGen,
+            generation: opgeslagenGen._generation || resultaat.generation,
+            requiredBy: resultaat.requiredBy,
+            confirmedBy: resultaat.confirmedBy,
+            missingBy: resultaat.missingBy,
+            quorumComplete: resultaat.quorumComplete,
+            alKlaar: (resultaat as any).alKlaar === true,
+          });
+        }
+
         let mergedPlan: Record<string, any>;
+        let mismatch: ReturnType<typeof detecteerMismatch> = null;
         if (presenceOnly === true) {
           // Alleen aanwezigheid/startstatus bijwerken; planinhoud onaangeroerd laten
           const pres = mergePresence(bestaand.plan_data || {}, participantNaam, !!startRequested, !!beginNu, stap || null);
@@ -369,9 +783,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           if (!plan_data || typeof plan_data !== 'object') {
             return NextResponse.json({ success: false, fout: 'plan_data is verplicht.' }, { status: 400 });
           }
+          const editorNaam = sanitizeEditedBy(editedBy);
+          if (veiligeStepConfirmation) {
+            mismatch = detecteerMismatch(bestaand.plan_data || {}, plan_data, editorNaam, veiligeStepConfirmation);
+          }
           // Server-side diff voor activiteitendossier (behoud token + vervaldatum uit de bestaande rij)
-          mergedPlan = bouwOpgeslagenPlan(bestaand.plan_data || {}, plan_data, sanitizeEditedBy(editedBy), {
+          mergedPlan = bouwOpgeslagenPlan(bestaand.plan_data || {}, plan_data, editorNaam, {
             participant: participantNaam, startRequested: !!startRequested, beginNu: !!beginNu, stap: stap || null,
+            stepConfirmation: veiligeStepConfirmation,
           });
         }
 
@@ -401,11 +820,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             changes: wijzigingen,
             presenceOnly: presenceOnly === true,
             bronId,
+            stepConfirmation: veiligeStepConfirmation,
             ...(planPastInBroadcast ? { plan_data: mergedPlan } : {}),
           });
         });
 
-        return NextResponse.json({ success: true, plan_data: mergedPlan });
+        return NextResponse.json({ success: true, plan_data: mergedPlan, mismatch });
       }
     } catch (e) {
       console.error('Share POST Supabase error:', e);
@@ -423,9 +843,17 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   const body = await request.json();
-  const { plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap, clientId, chatBericht, chatId } = body || {};
+  const {
+    plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap, clientId,
+    chatBericht, chatId, stepConfirmation, generationAction, generationId,
+  } = body || {};
   const participantNaam = participant ? sanitizeEditedBy(participant) : null;
   const bronId = typeof clientId === 'string' && clientId.trim() ? clientId.trim().slice(0, 64) : null;
+  const generatieActie = typeof generationAction === 'string' ? generationAction : null;
+  const veiligeGenerationId = typeof generationId === 'string' && generationId.trim() ? generationId.trim().slice(0, 64) : null;
+  const veiligeStepConfirmation = typeof stepConfirmation === 'string' && STEP_CONFIRMATION_FIELDS[stepConfirmation]
+    ? stepConfirmation
+    : null;
 
   // Chatbericht (dev-fallback): zelfde server-side append als de echte route.
   if (typeof chatBericht === 'string' && chatBericht.trim()) {
@@ -446,7 +874,68 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ success: true, chat: nieuweChatDev, bericht: berichtDev });
   }
 
+  if (generatieActie) {
+    if (!['confirm', 'claim', 'heartbeat', 'complete', 'release'].includes(generatieActie)) {
+      return NextResponse.json({ success: false, foutCode: 'ONBEKENDE_ACTIE', fout: 'Onbekende generatieactie.' }, { status: 400 });
+    }
+    if (!participantNaam) {
+      return NextResponse.json({ success: false, foutCode: 'NAAM_NODIG', fout: 'Vul eerst je naam in om de generatie te bevestigen.' }, { status: 400 });
+    }
+    const resultaatDev = verwerkGenerationActie(devData.plan_data || {}, generatieActie, participantNaam, veiligeGenerationId);
+    if (!resultaatDev.ok) {
+      return NextResponse.json({
+        success: false,
+        foutCode: (resultaatDev as any).foutCode,
+        fout: (resultaatDev as any).fout,
+        generation: resultaatDev.generation,
+        requiredBy: resultaatDev.requiredBy,
+        confirmedBy: resultaatDev.confirmedBy,
+        missingBy: resultaatDev.missingBy,
+        quorumComplete: resultaatDev.quorumComplete,
+        alKlaar: (resultaatDev as any).alKlaar === true,
+      }, { status: resultaatDev.status });
+    }
+    const presDev = mergePresence(resultaatDev.plan, participantNaam, false, false, typeof stap === 'string' ? stap : 'genereren_klaar');
+    const genPlanDev: Record<string, any> = {
+      ...resultaatDev.plan,
+      _participants: presDev.participants,
+      _session: presDev.session,
+    };
+    devShareStore.set(tokenHash, { ...devData, plan_data: genPlanDev });
+    const genLabelDev = generatieActie === 'confirm'
+      ? 'Generatie bevestigd'
+      : generatieActie === 'claim'
+        ? 'Generatie gestart'
+        : generatieActie === 'complete'
+          ? 'Route gegenereerd'
+          : generatieActie === 'release'
+            ? 'Generatie vrijgegeven'
+            : 'Generatie actief';
+    after(async () => {
+      await broadcastSharedUpdate(token, {
+        by: participantNaam,
+        at: new Date().toISOString(),
+        changes: [`${genLabelDev} door ${participantNaam}`],
+        presenceOnly: false,
+        bronId,
+        generationAction: generatieActie,
+        plan_data: genPlanDev,
+      });
+    });
+    return NextResponse.json({
+      success: true,
+      plan_data: genPlanDev,
+      generation: genPlanDev._generation || resultaatDev.generation,
+      requiredBy: resultaatDev.requiredBy,
+      confirmedBy: resultaatDev.confirmedBy,
+      missingBy: resultaatDev.missingBy,
+      quorumComplete: resultaatDev.quorumComplete,
+      alKlaar: (resultaatDev as any).alKlaar === true,
+    });
+  }
+
   let opgeslagen: Record<string, any>;
+  let mismatchDev: ReturnType<typeof detecteerMismatch> = null;
   if (presenceOnly === true) {
     const pres = mergePresence(devData.plan_data || {}, participantNaam, !!startRequested, !!beginNu, stap || null);
     opgeslagen = { ...(devData.plan_data || {}), _participants: pres.participants, _session: pres.session };
@@ -454,8 +943,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (!plan_data || typeof plan_data !== 'object') {
       return NextResponse.json({ success: false, fout: 'plan_data is verplicht.' }, { status: 400 });
     }
-    opgeslagen = bouwOpgeslagenPlan(devData.plan_data || {}, plan_data, sanitizeEditedBy(editedBy), {
+    const editorNaamDev = sanitizeEditedBy(editedBy);
+    if (veiligeStepConfirmation) {
+      mismatchDev = detecteerMismatch(devData.plan_data || {}, plan_data, editorNaamDev, veiligeStepConfirmation);
+    }
+    opgeslagen = bouwOpgeslagenPlan(devData.plan_data || {}, plan_data, editorNaamDev, {
       participant: participantNaam, startRequested: !!startRequested, beginNu: !!beginNu, stap: stap || null,
+      stepConfirmation: veiligeStepConfirmation,
     });
     if (!opgeslagen._shareExpiresAt) opgeslagen._shareExpiresAt = devData.expiresAt;
   }
@@ -476,5 +970,5 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     });
   });
 
-  return NextResponse.json({ success: true, plan_data: opgeslagen });
+  return NextResponse.json({ success: true, plan_data: opgeslagen, mismatch: mismatchDev });
 }
