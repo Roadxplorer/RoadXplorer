@@ -660,6 +660,15 @@ export default function ReisplannerPage() {
     }
   }, [sharedToken, isSharedMode, profiel]);
 
+  // Naam opslaan én direct als deelnemer registreren, zodat je meteen in de
+  // lobby zichtbaar bent voor je reisgenoten (apart starten blijft nodig
+  // om de gezamenlijke gate te openen).
+  const bevestigDeelNaam = useCallback(() => {
+    setShareNaam(sharedToken, naamInput);
+    setShowNaamModal(false);
+    void registreerAanwezigheid(false, false);
+  }, [registreerAanwezigheid, sharedToken, naamInput]);
+
   // Gate-open effect: zodra de server-side gate (_session.startedAt) geopend
   // is (≥2 deelnemers gestart of iemand drukte op Toch beginnen), opent de
   // wizard en wordt de lobby weggeschreven.
@@ -1874,7 +1883,7 @@ export default function ReisplannerPage() {
               maxLength={40}
               value={naamInput}
               onChange={(e) => setNaamInput(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') { setShareNaam(sharedToken, naamInput); setShowNaamModal(false); } }}
+              onKeyDown={(e) => { if (e.key === 'Enter') { bevestigDeelNaam(); } }}
               placeholder="Bijv. Sanne"
               autoFocus
               className="w-full bg-[#F4F6F7] border border-gray-200 rounded-xl px-3 py-2.5 text-sm font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B]"
@@ -1889,7 +1898,7 @@ export default function ReisplannerPage() {
               </button>
               <button
                 type="button"
-                onClick={() => { setShareNaam(sharedToken, naamInput); setShowNaamModal(false); }}
+                onClick={bevestigDeelNaam}
                 className="flex-1 py-2.5 rounded-xl bg-[#0B2735] hover:bg-[#0B4455] text-white font-bold text-sm transition cursor-pointer"
               >
                 Opslaan
