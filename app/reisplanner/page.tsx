@@ -1776,61 +1776,35 @@ export default function ReisplannerPage() {
         /* GEGEDEELDE REIS (via ?t=<token>) — geen login vereist */
         <>
         {sharedBanner}
-        {!sharedGestart ? (
-          <div className="w-full px-2 sm:px-4 lg:px-6 mt-6 pb-safe">
-            <div className="max-w-xl mx-auto bg-white rounded-3xl border border-[#0B7A7B]/30 shadow-md px-5 py-7 sm:px-8 mb-6">
-              <h3 className="text-2xl font-extrabold text-[#0B2735] mb-2 text-center">Samen beginnen</h3>
-              <p className="text-sm text-[#0B2735]/80 mb-1 text-center">
-                De reis gaat open zodra alle deelnemers hebben gestart. Druk op start en wacht op je reisgenoten.
-              </p>
-              <p className="text-xs font-bold text-[#0B7A7B] mb-5 text-center">
-                {sharedParticipants.filter((p: any) => p.startedAt).length} van {Math.max(1, sharedParticipants.length)} gestart
-              </p>
-              {sharedParticipants.filter((p: any) => p.startedAt).length > 0 && (
-                <p className="text-xs font-bold text-[#0B7A7B] mb-2 text-center">
-                  Bezig met plannen:{' '}
-                  {sharedParticipants
-                    .filter((p: any) => p.startedAt)
-                    .map((p: any) => p.name || 'Onbekend')
-                    .join(', ')}
-                </p>
-              )}
-              {/* Deelnemer-lijst */}
-              {sharedParticipants.map((deelnemer: any, i: number) => (
-                <div key={i} className="flex items-center gap-3 mb-3 px-3 py-2 rounded-lg border-b border-[#E2E8E8]">
-                  <div className="w-8 h-8 rounded-full bg-[#0B7A7B] text-white flex items-center justify-center text-xs font-bold">
-                    {deelnemer.name?.charAt(0) || '?' }
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-medium text-[#0B2735]">{deelnemer.name || 'Onbekend'}</p>
-                    {deelnemer.startedAt ? (
-                      <p className="text-xs text-[#0B7A7B] font-bold">✓ Gestart {relatieveTijd(deelnemer.startedAt)}</p>
-                    ) : (
-                      <p className="text-xs text-gray-400">Nog niet gestart</p>
-                    )}
-                  </div>
-                </div>
-              ))}
-              {sharedParticipants.length === 0 && (
-                <p className="text-xs text-[#0B2735]/80">Nog geen deelnemers</p>
-              )}
-              {/* Actie-knoppen */}
-              <div className="mt-5 flex flex-col gap-2.5">
-                <button
-                  type="button"
-                  disabled={mijnGestart || startBezig}
-                  aria-busy={startBezig}
-                  onClick={() => registreerAanwezigheid(true, false)}
-                  className="w-full py-3 rounded-2xl bg-[#0B7A7B] hover:bg-[#0B4455] disabled:opacity-60 text-white font-black text-sm transition cursor-pointer disabled:cursor-default"
-                >
-                  {startBezig ? 'Bezig met starten…' : mijnGestart ? '✓ Gestart — wachten op reisgenoten…' : 'Ik ben klaar — start'}
-                </button>
-                {startFout && (
-                  <p className="text-xs font-bold text-red-600 text-center" role="alert">{startFout}</p>
-                )}
-              </div>
+        {(mijnGestart || sharedGestart) && !isDashboardView ? (
+          <>
+            <div className="w-full px-2 sm:px-4 lg:px-6 mt-4 pb-safe">
+              <ChatWizard
+                berichten={berichten}
+                setBerichten={setBerichten}
+                rexTypt={rexTypt}
+                setRexTypt={setRexTypt}
+                stap={stap}
+                setStap={setStap}
+                returnToStap={returnToStap}
+                setReturnToStap={setReturnToStap}
+                profiel={profiel}
+                setProfiel={setProfiel}
+                voertuigenLaden={matchScoresLaden}
+                intelligenteVoertuigen={intelligenteVoertuigen}
+                genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
+                displayVertrek={displayVertrek}
+                displayBestemming={displayBestemming}
+                introTekst={gedeeldeIntroTekst}
+                onBevestigStap={syncSharedProfielNaarServer}
+                stapMismatch={stapMismatch}
+                generationInfo={generationInfo}
+                isSharedMode={isSharedMode}
+                shareRole={shareRole}
+                stapBevestigingen={stapBevestigingen}
+              />
             </div>
-          </div>
+          </>
         ) : isDashboardView ? (
           <>
             {premiumLimitReached && (
@@ -1878,31 +1852,59 @@ export default function ReisplannerPage() {
           </>
         ) : (
           <>
-            <div className="w-full px-2 sm:px-4 lg:px-6 mt-4 pb-safe" inert={shareRole === 'view'}>
-              <ChatWizard
-                berichten={berichten}
-                setBerichten={setBerichten}
-                rexTypt={rexTypt}
-                setRexTypt={setRexTypt}
-                stap={stap}
-                setStap={setStap}
-                returnToStap={returnToStap}
-                setReturnToStap={setReturnToStap}
-                profiel={profiel}
-                setProfiel={setProfiel}
-                voertuigenLaden={matchScoresLaden}
-                intelligenteVoertuigen={intelligenteVoertuigen}
-                genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
-                displayVertrek={displayVertrek}
-                displayBestemming={displayBestemming}
-                introTekst={gedeeldeIntroTekst}
-                onBevestigStap={syncSharedProfielNaarServer}
-                stapMismatch={stapMismatch}
-                generationInfo={generationInfo}
-                isSharedMode={isSharedMode}
-                shareRole={shareRole}
-                stapBevestigingen={stapBevestigingen}
-              />
+            <div className="w-full px-2 sm:px-4 lg:px-6 mt-6 pb-safe">
+              <div className="max-w-xl mx-auto bg-white rounded-3xl border border-[#0B7A7B]/30 shadow-md px-5 py-7 sm:px-8 mb-6">
+                <h3 className="text-2xl font-extrabold text-[#0B2735] mb-2 text-center">Samen beginnen</h3>
+                <p className="text-sm text-[#0B2735]/80 mb-1 text-center">
+                  De reis gaat open zodra alle deelnemers hebben gestart. Druk op start en wacht op je reisgenoten.
+                </p>
+                <p className="text-xs font-bold text-[#0B7A7B] mb-5 text-center">
+                  {sharedParticipants.filter((p: any) => p.startedAt).length} van {Math.max(1, sharedParticipants.length)} gestart
+                </p>
+                {sharedParticipants.filter((p: any) => p.startedAt).length > 0 && (
+                  <p className="text-xs font-bold text-[#0B7A7B] mb-2 text-center">
+                    Bezig met plannen:{' '}
+                    {sharedParticipants
+                      .filter((p: any) => p.startedAt)
+                      .map((p: any) => p.name || 'Onbekend')
+                      .join(', ')}
+                  </p>
+                )}
+                {/* Deelnemer-lijst */}
+                {sharedParticipants.map((deelnemer: any, i: number) => (
+                  <div key={i} className="flex items-center gap-3 mb-3 px-3 py-2 rounded-lg border-b border-[#E2E8E8]">
+                    <div className="w-8 h-8 rounded-full bg-[#0B7A7B] text-white flex items-center justify-center text-xs font-bold">
+                      {deelnemer.name?.charAt(0) || '?' }
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium text-[#0B2735]">{deelnemer.name || 'Onbekend'}</p>
+                      {deelnemer.startedAt ? (
+                        <p className="text-xs text-[#0B7A7B] font-bold">✓ Gestart {relatieveTijd(deelnemer.startedAt)}</p>
+                      ) : (
+                        <p className="text-xs text-gray-400">Nog niet gestart</p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+                {sharedParticipants.length === 0 && (
+                  <p className="text-xs text-[#0B2735]/80">Nog geen deelnemers</p>
+                )}
+                {/* Actie-knoppen */}
+                <div className="mt-5 flex flex-col gap-2.5">
+                  <button
+                    type="button"
+                    disabled={mijnGestart || startBezig}
+                    aria-busy={startBezig}
+                    onClick={() => registreerAanwezigheid(true, false)}
+                    className="w-full py-3 rounded-2xl bg-[#0B7A7B] hover:bg-[#0B4455] disabled:opacity-60 text-white font-black text-sm transition cursor-pointer disabled:cursor-default"
+                  >
+                    {startBezig ? 'Bezig met starten…' : mijnGestart ? '✓ Gestart — wachten op reisgenoten…' : 'Ik ben klaar — start'}
+                  </button>
+                  {startFout && (
+                    <p className="text-xs font-bold text-red-600 text-center" role="alert">{startFout}</p>
+                  )}
+                </div>
+              </div>
             </div>
           </>
         )}
