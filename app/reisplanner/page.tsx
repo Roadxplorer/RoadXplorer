@@ -591,7 +591,7 @@ export default function ReisplannerPage() {
         }
       }
       return Object.values(opId)
-        .sort((a, b) => String(a.at).localeCompare(String(b.at)))
+        .sort((a, b) => String(a.at).localeCompare(String(b.at)) || String(a.id).localeCompare(String(b.id)))
         .slice(-50);
     });
   }, []);
@@ -826,17 +826,14 @@ export default function ReisplannerPage() {
       },
       (status) => setLiveVerbonden(status === 'SUBSCRIBED'),
       (waarschuwing: DeelChatWaarschuwing) => {
-        setChatBerichten(prev => {
-          if (prev.some(m => m.id === waarschuwing.id)) return prev;
-          return [...prev, waarschuwing].sort((a, b) => String(a.at).localeCompare(String(b.at))).slice(-50);
-        });
+        syncChatBerichten([waarschuwing]);
       }
     );
     return () => {
       unsubscribe();
       setLiveVerbonden(false);
     };
-  }, [isSharedMode, sharedToken, verversGedeeldeReis, mergeRemotePlan]);
+  }, [isSharedMode, sharedToken, verversGedeeldeReis, mergeRemotePlan, syncChatBerichten]);
 
   // Timer voor de live-melding opruimen bij unmount
   useEffect(() => () => {
@@ -1237,16 +1234,48 @@ export default function ReisplannerPage() {
   };
 
   const verstuurChatBericht = async (tekst: string) => {
+    if (!sharedToken) throw new Error('Geen deelcode actief.');
     const clientId = getClientId();
-    await fetch(`/api/reisplannen/share/${sharedToken}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ 
-        chatBericht: tekst, 
-        editedBy: getShareNaam(sharedToken), 
-        clientId 
-      }),
-    });
+    const berichtId = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID()
+      : `client-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    const eigenNaam = getShareNaam(sharedToken) || 'Reisgenoot';
+    const schoneTekst = tekst.trim().slice(0, 500);
+    if (!schoneTekst) return;
+
+    // Direct lokaal tonen met dezelfde id als straks op de server: realtime,
+    // polling en de POST-response blijven zo één bericht (geen dubbele bubbles).
+    syncChatBerichten([{
+      id: berichtId,
+      by: eigenNaam,
+      tekst: schoneTekst,
+      at: new Date().toISOString(),
+    }]);
+
+    try {
+      const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chatBericht: schoneTekst,
+          chatId: berichtId,
+          editedBy: eigenNaam,
+          clientId,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.fout || 'Bericht verzenden mislukt.');
+      }
+      if (Array.isArray(data.chat)) {
+        syncChatBerichten(data.chat);
+      } else if (data.bericht) {
+        syncChatBerichten([data.bericht]);
+      }
+    } catch (e) {
+      setChatBerichten((prev) => prev.filter((m) => m.id !== berichtId));
+      throw e;
+    }
   };
 
   const verwijderDag = (index: number) => {

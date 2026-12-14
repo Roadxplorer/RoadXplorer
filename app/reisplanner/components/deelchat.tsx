@@ -7,7 +7,7 @@ import type { DeelChatBericht } from '@/lib/realtime-reisplannen';
 interface DeelChatProps {
   berichten: DeelChatBericht[];
   eigenNaam: string;
-  onVerstuur: (tekst: string) => void;
+  onVerstuur: (tekst: string) => void | Promise<void>;
   relatieveTijd: (iso?: string | null) => string;
 }
 
@@ -19,23 +19,35 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
   const [invoer, setInvoer] = useState('');
   // Id van het laatst gelezen bericht; bepaalt de ongelezen-teller.
   const [gelezenTot, setGelezenTot] = useState<string | null>(null);
+  const [verstuurBezig, setVerstuurBezig] = useState(false);
+  const verstuurBezigRef = useRef(false);
   const geinitRef = useRef(false);
   const lijstRef = useRef<HTMLDivElement>(null);
 
+  // Laatste verdedigingslinie tegen dubbele bubbles: één bericht per server-id.
+  const zichtbareBerichten = useMemo(() => {
+    const gezien = new Set<string>();
+    return berichten.filter((bericht) => {
+      if (!bericht.id || gezien.has(bericht.id)) return false;
+      gezien.add(bericht.id);
+      return true;
+    });
+  }, [berichten]);
+
   // Geschiedenis bij het laden als gelezen markeren (geen valse badge).
   useEffect(() => {
-    if (!geinitRef.current && berichten.length > 0) {
+    if (!geinitRef.current && zichtbareBerichten.length > 0) {
       geinitRef.current = true;
-      if (!open) setGelezenTot(berichten[berichten.length - 1].id);
+      if (!open) setGelezenTot(zichtbareBerichten[zichtbareBerichten.length - 1].id);
     }
-  }, [berichten, open]);
+  }, [zichtbareBerichten, open]);
 
   // Open paneel = alles gelezen; blijft meeschuiven bij nieuwe berichten.
   useEffect(() => {
-    if (open && berichten.length > 0) {
-      setGelezenTot(berichten[berichten.length - 1].id);
+    if (open && zichtbareBerichten.length > 0) {
+      setGelezenTot(zichtbareBerichten[zichtbareBerichten.length - 1].id);
     }
-  }, [open, berichten]);
+  }, [open, zichtbareBerichten]);
 
   // Automatisch naar beneden scrollen bij nieuwe berichten / openen.
   useEffect(() => {
@@ -46,21 +58,30 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
         container.scrollTop = container.scrollHeight;
       });
     }
-  }, [open, berichten]);
+  }, [open, zichtbareBerichten]);
 
   const ongelezen = useMemo(() => {
     if (open) return 0;
-    const idx = berichten.findIndex((b) => b.id === gelezenTot);
-    const nieuw = idx >= 0 ? berichten.slice(idx + 1) : berichten;
+    const idx = zichtbareBerichten.findIndex((b) => b.id === gelezenTot);
+    const nieuw = idx >= 0 ? zichtbareBerichten.slice(idx + 1) : zichtbareBerichten;
     return nieuw.filter((b) => !eigenNaam || b.by !== eigenNaam).length;
-  }, [berichten, gelezenTot, open, eigenNaam]);
+  }, [zichtbareBerichten, gelezenTot, open, eigenNaam]);
 
-  const verstuur = (e: React.FormEvent) => {
+  const verstuur = async (e: React.FormEvent) => {
     e.preventDefault();
     const tekst = invoer.trim();
-    if (!tekst) return;
-    onVerstuur(tekst);
-    setInvoer('');
+    if (!tekst || verstuurBezigRef.current) return;
+    verstuurBezigRef.current = true;
+    setVerstuurBezig(true);
+    try {
+      await onVerstuur(tekst);
+      setInvoer('');
+    } catch {
+      // Invoer blijft staan, zodat het bericht eenvoudig opnieuw kan worden verstuurd.
+    } finally {
+      verstuurBezigRef.current = false;
+      setVerstuurBezig(false);
+    }
   };
 
   return (
@@ -87,14 +108,14 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
           </div>
 
           <div ref={lijstRef} className="flex-1 overflow-y-auto px-3 py-3 space-y-2.5 bg-[#F4F6F7]">
-            {berichten.length === 0 ? (
+            {zichtbareBerichten.length === 0 ? (
               <p className="text-xs text-gray-500 text-center py-8">
                 Nog geen berichten.
                 <br />
                 Zeg hallo tegen je reisgenoten 👋
               </p>
             ) : (
-              berichten.map((bericht) => {
+              zichtbareBerichten.map((bericht) => {
                 const isEigen = Boolean(eigenNaam) && bericht.by === eigenNaam;
                 return (
                   <div key={bericht.id} className={`flex ${isEigen ? 'justify-end' : 'justify-start'}`}>
@@ -113,11 +134,12 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
             )}
           </div>
 
-          <form onSubmit={verstuur} className="shrink-0 border-t border-gray-100 px-3 py-2.5 flex items-center gap-2 bg-white">
+          <form onSubmit={(e) => { void verstuur(e); }} className="shrink-0 border-t border-gray-100 px-3 py-2.5 flex items-center gap-2 bg-white">
             <input
               type="text"
               value={invoer}
               onChange={(e) => setInvoer(e.target.value)}
+              disabled={verstuurBezig}
               maxLength={500}
               placeholder="Schrijf een bericht…"
               aria-label="Chatbericht"
@@ -125,7 +147,7 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
             />
             <button
               type="submit"
-              disabled={!invoer.trim()}
+              disabled={!invoer.trim() || verstuurBezig}
               aria-label="Verstuur bericht"
               className="shrink-0 w-10 h-10 rounded-xl bg-[#0B2735] hover:bg-[#0B4455] disabled:opacity-40 text-white flex items-center justify-center transition cursor-pointer disabled:cursor-not-allowed"
             >

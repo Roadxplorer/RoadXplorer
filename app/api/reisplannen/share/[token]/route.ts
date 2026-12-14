@@ -125,6 +125,11 @@ function sanitizeEditedBy(value: any): string {
   return s || 'Reisgenoot';
 }
 
+function veiligeChatId(value: any): string {
+  const id = typeof value === 'string' ? value.trim().slice(0, 64) : '';
+  return /^[A-Za-z0-9_-]+$/.test(id) ? id : randomUUID();
+}
+
 // Verwijder server-eigen keys uit een plan_data-object.
 function schoonPlan(plan: any): Record<string, any> {
   const out: Record<string, any> = {};
@@ -314,7 +319,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         }
 
         const body = await request.json();
-        const { plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap, clientId, chatBericht } = body || {};
+        const { plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap, clientId, chatBericht, chatId } = body || {};
         const participantNaam = participant ? sanitizeEditedBy(participant) : null;
         const bronId = typeof clientId === 'string' && clientId.trim() ? clientId.trim().slice(0, 64) : null;
 
@@ -324,7 +329,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         if (typeof chatBericht === 'string' && chatBericht.trim()) {
           const tekst = chatBericht.trim().slice(0, 500);
           const oudChat = Array.isArray((bestaand.plan_data || {})._chat) ? (bestaand.plan_data as any)._chat : [];
-          const bericht = { id: randomUUID(), by: sanitizeEditedBy(editedBy), tekst, at: new Date().toISOString() };
+          const berichtId = veiligeChatId(chatId);
+          const bestaandBericht = oudChat.find((m: any) => m?.id === berichtId);
+          if (bestaandBericht) {
+            return NextResponse.json({ success: true, chat: oudChat, bericht: bestaandBericht, duplicate: true });
+          }
+          const bericht = { id: berichtId, by: sanitizeEditedBy(editedBy), tekst, at: new Date().toISOString() };
           const nieuweChat = [...oudChat, bericht].slice(-50);
           const chatPlan = { ...(bestaand.plan_data || {}), _chat: nieuweChat };
           const { error: chatFout } = await admin
@@ -413,7 +423,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   const body = await request.json();
-  const { plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap, clientId, chatBericht } = body || {};
+  const { plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap, clientId, chatBericht, chatId } = body || {};
   const participantNaam = participant ? sanitizeEditedBy(participant) : null;
   const bronId = typeof clientId === 'string' && clientId.trim() ? clientId.trim().slice(0, 64) : null;
 
@@ -421,7 +431,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (typeof chatBericht === 'string' && chatBericht.trim()) {
     const tekst = chatBericht.trim().slice(0, 500);
     const oudChatDev = Array.isArray((devData.plan_data || {})._chat) ? (devData.plan_data as any)._chat : [];
-    const berichtDev = { id: randomUUID(), by: sanitizeEditedBy(editedBy), tekst, at: new Date().toISOString() };
+    const berichtIdDev = veiligeChatId(chatId);
+    const bestaandBerichtDev = oudChatDev.find((m: any) => m?.id === berichtIdDev);
+    if (bestaandBerichtDev) {
+      return NextResponse.json({ success: true, chat: oudChatDev, bericht: bestaandBerichtDev, duplicate: true });
+    }
+    const berichtDev = { id: berichtIdDev, by: sanitizeEditedBy(editedBy), tekst, at: new Date().toISOString() };
     const nieuweChatDev = [...oudChatDev, berichtDev].slice(-50);
     const chatPlanDev = { ...(devData.plan_data || {}), _chat: nieuweChatDev };
     devShareStore.set(tokenHash, { ...devData, plan_data: chatPlanDev });
