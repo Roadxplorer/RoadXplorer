@@ -794,7 +794,7 @@ export default function ChatWizard({
   }, []);
 
   useEffect(() => {
-    if (skipIntro || stap !== 'gezelschap' || rexTypt) return;
+    if (skipIntro || stap !== 'gezelschap') return;
     const introNaam = profiel.voorWie && profiel.voorWie.trim() !== ''
       ? profiel.voorWie
       : (profiel.username && profiel.username.trim() !== '' ? profiel.username : '');
@@ -807,7 +807,16 @@ export default function ChatWizard({
       setIntroVoltooid(true);
       return;
     }
+    if (!introTekst && rexTypt) return;
     introGespeeldRef.current = true;
+    if (introTekst) {
+      // Gedeelde modus: intro direct plaatsen i.p.v. typen. De typewriter
+      // (25ms/teken) kan in een achtergrondtab door interval-throttling
+      // minuten duren; het gezelschap-formulier blijft dan onzichtbaar.
+      voegBerichtToe('rex', tekst);
+      setIntroVoltooid(true);
+      return;
+    }
     setIntroVoltooid(false);
     startTypeAnimatie(tekst, undefined, true);
   }, [stap]);

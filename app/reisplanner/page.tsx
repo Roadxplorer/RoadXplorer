@@ -314,7 +314,6 @@ export default function ReisplannerPage() {
   // server-side gate (_session.startedAt) geopend is (≥2 gestart of beginNu).
   const [sharedGestart, setSharedGestart] = useState(false);
   const [sharedParticipants, setSharedParticipants] = useState<any[]>([]);
-  const [deelnemerStappen, setDeelnemerStappen] = useState<Record<string, string>>({});
   const [mijnGestart, setMijnGestart] = useState(false);
   // Live-status van de gedeelde reis (Supabase Realtime)
   const [shareRole, setShareRole] = useState<'edit' | 'view'>('edit');
@@ -587,6 +586,14 @@ export default function ReisplannerPage() {
       for (const m of prev) {
         if (m?.id) opId[m.id] = m as DeelChatBericht;
       }
+      // Bail-out: geen nieuwe/gewijzigde berichten → oude referentie houden
+      // (voorkomt een volledige her-render bij elke poll in lobby/wizard).
+      const heeftNieuw = nieuw.some((m: any) => {
+        if (!m?.id || typeof m.tekst !== 'string') return false;
+        const bestaand = opId[m.id];
+        return !bestaand || bestaand.tekst !== m.tekst;
+      });
+      if (!heeftNieuw) return prev;
       for (const m of nieuw) {
         if (m?.id && typeof m.tekst === 'string') {
           opId[m.id] = {
@@ -750,7 +757,6 @@ export default function ReisplannerPage() {
     // bijwerkt als een reisgenoot start (via verversGedeeldeReis/polling).
     const deelnemers = Array.isArray(sharedPlanData._participants) ? sharedPlanData._participants : [];
     setSharedParticipants(deelnemers);
-    setDeelnemerStappen(Object.fromEntries(deelnemers.map((p: any) => [p.name, p.stap || '']).filter(([n]: [string, string]) => n)));
     const naam = getShareNaam(sharedToken);
     const mij = Array.isArray(sharedPlanData._participants)
       ? sharedPlanData._participants.find((p: any) => p.name === naam)
@@ -764,14 +770,6 @@ export default function ReisplannerPage() {
     setStap(eersteOnvolledigeStap(profiel));
   }, [sharedToken, sharedPlanData, isSharedMode, profiel]);
 
-  // Deelnemer-stappen afleiden uit de gesyncde deelnemerslijst, zodat de
-  // dashboard/lobby live kan tonen bij welke stap elke reisgenoot zit.
-  useEffect(() => {
-    if (!isSharedMode || !sharedPlanData) return;
-    const deelnemers = Array.isArray(sharedPlanData._participants) ? sharedPlanData._participants : [];
-    setDeelnemerStappen(Object.fromEntries(deelnemers.map((p: any) => [p.name, p.stap || '']).filter(([n]: [string, string]) => n)));
-  }, [isSharedMode, sharedPlanData]);
-
   // Wijzigingen van reisgenoten ophalen zodra dit tabblad weer actief wordt
   useEffect(() => {
     if (!isSharedMode || !sharedToken) return;
@@ -784,23 +782,6 @@ export default function ReisplannerPage() {
       document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [isSharedMode, sharedToken, verversGedeeldeReis]);
-
-  // Stap van de huidige deelnemer naar de server syncen, zodat reisgenoten
-  // live kunnen zien bij welke stap iemand zit.
-  useEffect(() => {
-    if (!isSharedMode || !sharedToken) return;
-    const naam = getShareNaam(sharedToken);
-    if (!naam || !stap) return;
-    let timer: ReturnType<typeof setTimeout>;
-    timer = setTimeout(() => {
-      void fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ presenceOnly: true, participant: naam, startRequested: false, beginNu: false, stap, clientId: getClientId() }),
-      }).catch(() => {});
-    }, 1000);
-    return () => clearTimeout(timer);
-  }, [isSharedMode, sharedToken, stap]);
 
   // Polling als vangnet: in de lobby elke 3 seconden (gate opent automatisch),
   // daarna elke 10 seconden voor het geval een realtime-bericht verloren gaat.
@@ -1377,36 +1358,7 @@ export default function ReisplannerPage() {
               <> • Nog geen wijzigingen door reisgenoten</>
             )}
           </p>
-          {Object.entries(deelnemerStappen).length > 0 && (
-            <p className="text-[10px] text-[#0B7A7B] font-bold flex-1 min-w-[220px]">
-              {' '}
-              {Object.entries(deelnemerStappen)
-                .map(([naam, stapNaam]) => {
-                  const label = {
-                    intro: 'start',
-                    gezelschap: 'gezelschap',
-                    datums: 'datums',
-                    bestemming_sfeer: 'bestemming & sfeer',
-                    tempo_budget: 'tempo & budget',
-                    voertuig_keuze: 'voertuig',
-                    voertuig_details: 'voertuig details',
-                    route_voorstellen: 'route',
-                    overzicht_afronding: 'afronding',
-                  }[stapNaam] || stapNaam;
-                  const isJouw = naam === eigenNaam;
-                  return `${isJouw ? 'jou' : naam}: ${label}`;
-                })
-                .join('  •  ')}
-            </p>
-          )}
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => { void verversGedeeldeReis(); }}
-              className="text-[11px] font-black bg-gray-100 hover:bg-gray-200 text-[#0B2735] px-3 py-1.5 rounded-lg transition cursor-pointer"
-            >
-              Ververs
-            </button>
             <button
               type="button"
               onClick={() => setShowActiviteit((v) => !v)}
