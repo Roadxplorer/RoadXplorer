@@ -315,6 +315,8 @@ export default function ReisplannerPage() {
   const [sharedParticipants, setSharedParticipants] = useState<any[]>([]);
   const [mijnGestart, setMijnGestart] = useState(false);
   const [startBezig, setStartBezig] = useState(false);
+  const startBezigRef = useRef(false);
+  const [startFout, setStartFout] = useState('');
   // Live-status van de gedeelde reis (Supabase Realtime)
   const [shareRole, setShareRole] = useState<'edit' | 'view'>('edit');
   const [liveVerbonden, setLiveVerbonden] = useState(false);
@@ -712,6 +714,8 @@ export default function ReisplannerPage() {
       // Directe feedback bij de startknop: optimistisch als gestart tonen
       // tot de server reageert (bij fout draaien we dit terug).
       setStartBezig(true);
+      startBezigRef.current = true;
+      setStartFout('');
       setMijnGestart(true);
     }
     try {
@@ -731,7 +735,9 @@ export default function ReisplannerPage() {
         console.warn('Registreer aanwezigheid mislukt:', res.status);
         if (startRequested) {
           setStartBezig(false);
+          startBezigRef.current = false;
           setMijnGestart(false);
+          setStartFout('Starten lukte niet. Probeer het opnieuw.');
         }
         return;
       }
@@ -762,9 +768,15 @@ export default function ReisplannerPage() {
       }
     } catch (e) {
       console.warn('Registreer aanwezigheid mislukt:', e);
-      if (startRequested) setMijnGestart(false);
+      if (startRequested) {
+        setMijnGestart(false);
+        setStartFout('Starten lukte niet. Probeer het opnieuw.');
+      }
     }
-    if (startRequested) setStartBezig(false);
+    if (startRequested) {
+      setStartBezig(false);
+      startBezigRef.current = false;
+    }
   }, [sharedToken, isSharedMode, profiel]);
 
   // Naam opslaan én direct als deelnemer registreren, zodat je meteen in de
@@ -789,7 +801,9 @@ export default function ReisplannerPage() {
     const mij = Array.isArray(sharedPlanData._participants)
       ? sharedPlanData._participants.find((p: any) => p.name === naam)
       : undefined;
-    setMijnGestart(Boolean(mij?.startedAt));
+    // Terwijl mijn startverzoek nog loopt, de optimistische status niet
+    // terugdraaien op basis van een pollingstand van vóór dat verzoek.
+    setMijnGestart((prev) => (startBezigRef.current && prev ? prev : Boolean(mij?.startedAt)));
     const started = Boolean(sharedPlanData._session?.startedAt);
     setSharedGestart(started);
     if (!started) return;
@@ -1600,6 +1614,9 @@ export default function ReisplannerPage() {
                 >
                   {startBezig ? 'Bezig met starten…' : mijnGestart ? '✓ Gestart — wachten op reisgenoten…' : 'Ik ben klaar — start'}
                 </button>
+                {startFout && (
+                  <p className="text-xs font-bold text-red-600 text-center" role="alert">{startFout}</p>
+                )}
               </div>
             </div>
           </div>

@@ -171,6 +171,7 @@ function MovingCamper({ routeCoords }: { routeCoords: [number, number][] }) {
     let progress = 0;
     const maxProgress = routeCoords.length - 1;
     const progressStep = maxProgress * 0.0016;
+    let huidigeHoek = 0;
     const timer = setInterval(() => {
       if (!markerRef.current) return;
       progress += progressStep;
@@ -183,10 +184,18 @@ function MovingCamper({ routeCoords }: { routeCoords: [number, number][] }) {
       const lng = a[1] + (b[1] - a[1]) * t;
       markerRef.current.setLatLng([lat, lng]);
       if (camperElement) {
-        const averageLatitude = ((a[0] + b[0]) / 2) * Math.PI / 180;
-        const east = (b[1] - a[1]) * Math.cos(averageLatitude);
-        const north = -(b[0] - a[0]);
-        camperElement.style.transform = `rotate(${Math.atan2(-north, east) * 180 / Math.PI + 180}deg)`;
+        // De sprite wijst naar rechts (+x). In schermcoördinaten is
+        // x = oost en y = zuid (omgekeerd aan latitude), dus de rijhoek is
+        // atan2(zuid, oost): oost = 0 graden, zuid = 90, west = 180, noord = -90.
+        const gemiddeldeBreedte = ((a[0] + b[0]) / 2) * Math.PI / 180;
+        const oost = (b[1] - a[1]) * Math.cos(gemiddeldeBreedte);
+        const zuid = -(b[0] - a[0]);
+        const doelHoek = Math.atan2(zuid, oost) * 180 / Math.PI;
+        // Hoek continu bijhouden met genormaliseerd verschil ([-180, 180]):
+        // de camper draait altijd de kortste kant op en maakt nooit een looping.
+        const verschil = (((doelHoek - huidigeHoek) % 360) + 540) % 360 - 180;
+        huidigeHoek += verschil;
+        camperElement.style.transform = `rotate(${huidigeHoek}deg)`;
       }
     }, 40);
     return () => {
