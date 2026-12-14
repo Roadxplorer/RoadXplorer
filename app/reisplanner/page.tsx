@@ -805,11 +805,11 @@ export default function ReisplannerPage() {
     };
   }, [isSharedMode, sharedToken, verversGedeeldeReis]);
 
-  // Polling als vangnet: in de lobby elke 3 seconden (gate opent automatisch),
-  // daarna elke 10 seconden voor het geval een realtime-bericht verloren gaat.
+  // Polling als vangnet: in de lobby elke 2 seconden (gate opent automatisch),
+  // daarna elke 5 seconden voor het geval een realtime-bericht verloren gaat.
   useEffect(() => {
     if (!isSharedMode || !sharedToken) return;
-    const interval = setInterval(() => { void verversGedeeldeReis(); }, sharedGestart ? 10000 : 3000);
+    const interval = setInterval(() => { void verversGedeeldeReis(); }, sharedGestart ? 5000 : 2000);
     return () => clearInterval(interval);
   }, [isSharedMode, sharedToken, sharedGestart, verversGedeeldeReis]);
 
@@ -834,7 +834,11 @@ export default function ReisplannerPage() {
         if (meldingTimerRef.current) clearTimeout(meldingTimerRef.current);
         meldingTimerRef.current = setTimeout(() => setExterneMelding(null), 5000);
       },
-      (status) => setLiveVerbonden(status === 'SUBSCRIBED'),
+      (status) => {
+        setLiveVerbonden(status === 'SUBSCRIBED');
+        // Catch-up: events die vóór de verbinding vielen alsnog ophalen.
+        if (status === 'SUBSCRIBED') void verversGedeeldeReis();
+      },
       (waarschuwing: DeelChatWaarschuwing) => {
         syncChatBerichten([waarschuwing]);
       }
@@ -919,7 +923,7 @@ export default function ReisplannerPage() {
           setSharedOpslagStatus('idle');
         }
       };
-      timeoutIdShared = setTimeout(slaOpShared, 1000); // 1 seconde debounce: voelt live
+      timeoutIdShared = setTimeout(slaOpShared, 300); // 300ms debounce: voelt live
       return () => clearTimeout(timeoutIdShared);
     }
 

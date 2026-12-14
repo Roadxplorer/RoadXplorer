@@ -393,7 +393,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         const wijzigingen = Array.isArray((mergedPlan as any)._lastChange?.changes)
           ? (mergedPlan as any)._lastChange.changes
           : [];
-        const planPastInBroadcast = JSON.stringify(mergedPlan).length <= 100000;
+        const planPastInBroadcast = JSON.stringify(mergedPlan).length <= 180000;
         after(async () => {
           await broadcastSharedUpdate(token, {
             by: sanitizeEditedBy(editedBy),
@@ -464,7 +464,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const wijzigingenDev = Array.isArray((opgeslagen as any)._lastChange?.changes)
     ? (opgeslagen as any)._lastChange.changes
     : [];
-  const planPastInBroadcastDev = JSON.stringify(opgeslagen).length <= 100000;
+  const planPastInBroadcastDev = JSON.stringify(opgeslagen).length <= 180000;
   after(async () => {
     await broadcastSharedUpdate(token, {
       by: sanitizeEditedBy(editedBy),

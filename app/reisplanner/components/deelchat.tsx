@@ -23,6 +23,11 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
   const verstuurBezigRef = useRef(false);
   const geinitRef = useRef(false);
   const lijstRef = useRef<HTMLDivElement>(null);
+  // Popup voor nieuwe berichten van reisgenoten terwijl het paneel dicht is.
+  const [popupBericht, setPopupBericht] = useState<DeelChatBericht | null>(null);
+  const popupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bekendeIdsRef = useRef<Set<string>>(new Set());
+  const popupGeinitRef = useRef(false);
 
   // Laatste verdedigingslinie tegen dubbele bubbles: één bericht per server-id.
   const zichtbareBerichten = useMemo(() => {
@@ -66,6 +71,42 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
     const nieuw = idx >= 0 ? zichtbareBerichten.slice(idx + 1) : zichtbareBerichten;
     return nieuw.filter((b) => !eigenNaam || b.by !== eigenNaam).length;
   }, [zichtbareBerichten, gelezenTot, open, eigenNaam]);
+
+  // Popup tonen bij nieuwe berichten van anderen terwijl het paneel dicht is.
+  // De eerste batch (geschiedenis bij laden) vult alleen de bekende ids.
+  useEffect(() => {
+    if (!popupGeinitRef.current) {
+      if (zichtbareBerichten.length === 0) return;
+      popupGeinitRef.current = true;
+      zichtbareBerichten.forEach((b) => bekendeIdsRef.current.add(b.id));
+      return;
+    }
+    const nieuw = zichtbareBerichten.filter(
+      (b) => !bekendeIdsRef.current.has(b.id) && (!eigenNaam || b.by !== eigenNaam)
+    );
+    zichtbareBerichten.forEach((b) => bekendeIdsRef.current.add(b.id));
+    if (bekendeIdsRef.current.size > 200) {
+      bekendeIdsRef.current = new Set(zichtbareBerichten.map((b) => b.id));
+    }
+    if (!open && nieuw.length > 0) {
+      setPopupBericht(nieuw[nieuw.length - 1]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [zichtbareBerichten, eigenNaam]);
+
+  // Popup automatisch laten verdwijnen; openen van het paneel wist hem direct.
+  useEffect(() => {
+    if (popupTimerRef.current) clearTimeout(popupTimerRef.current);
+    if (!popupBericht) return;
+    popupTimerRef.current = setTimeout(() => setPopupBericht(null), 4500);
+    return () => {
+      if (popupTimerRef.current) clearTimeout(popupTimerRef.current);
+    };
+  }, [popupBericht]);
+
+  useEffect(() => {
+    if (open) setPopupBericht(null);
+  }, [open]);
 
   const verstuur = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -157,11 +198,41 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
         </div>
       )}
 
+      {/* Popup bij een nieuw bericht van een reisgenoot (paneel dicht) */}
+      {!open && popupBericht && (
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => { setPopupBericht(null); setOpen(true); }}
+          onKeyDown={(e) => { if (e.key === 'Enter') { setPopupBericht(null); setOpen(true); } }}
+          className="fixed right-3 sm:right-4 bottom-24 sm:bottom-28 z-[70] w-[min(85vw,320px)] text-left bg-white rounded-2xl shadow-2xl border border-[#0B7A7B]/25 px-3.5 py-3 flex items-start gap-2.5 animate-in slide-in-from-bottom-2 fade-in duration-200 cursor-pointer"
+          aria-label={`Nieuw bericht van ${popupBericht.by}, klik om te openen`}
+        >
+          <div className="w-8 h-8 rounded-full bg-[#0B7A7B] text-white flex items-center justify-center text-xs font-black shrink-0">
+            {popupBericht.by?.charAt(0) || '?'}
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-[10px] font-bold text-[#0B7A7B] leading-tight">Nieuw bericht van {popupBericht.by}</p>
+            <p className="text-xs text-[#0B2735] leading-snug line-clamp-2">{popupBericht.tekst}</p>
+          </div>
+          <span
+            role="button"
+            aria-label="Melding sluiten"
+            tabIndex={0}
+            onClick={(e) => { e.stopPropagation(); setPopupBericht(null); }}
+            onKeyDown={(e) => { e.stopPropagation(); setPopupBericht(null); }}
+            className="shrink-0 text-gray-400 hover:text-gray-600 p-0.5 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </span>
+        </div>
+      )}
+
       {/* Zwevende chatknop met ongelezen-teller */}
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        aria-label={open ? 'Chat sluiten' : 'Chat met reisgenoten openen'}
+        aria-label={open ? 'Chat sluiten' : ongelezen > 0 ? `Chat openen, ${ongelezen} ongelezen bericht${ongelezen === 1 ? '' : 'en'}` : 'Chat met reisgenoten openen'}
         aria-expanded={open}
         className={`fixed right-3 sm:right-4 bottom-4 sm:bottom-5 z-[70] w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-[#D6A23A] hover:bg-[#C2902E] text-[#0B2735] shadow-2xl border border-white/40 flex items-center justify-center transition cursor-pointer ${!open && ongelezen > 0 ? 'animate-pulse' : ''}`}
       >
