@@ -16,6 +16,9 @@ export type DeelWaarschuwing = {
   presenceOnly: boolean;
   // Tab-id van de afzender; eigen berichten worden genegeerd
   bronId: string | null;
+  // Volledige (kleine) planstand als de server die heeft meegestuurd:
+  // direct lokaal mergen, zonder extra GET nodig. null = zelf ophalen.
+  plan_data: Record<string, unknown> | null;
 };
 
 export function deelkanaalNaam(token: string): string {
@@ -61,6 +64,9 @@ export function abonneerOpDeelUpdates(
         changes: Array.isArray(payload.changes) ? payload.changes.filter((c: unknown) => typeof c === 'string') : [],
         presenceOnly: payload.presenceOnly === true,
         bronId: typeof payload.bronId === 'string' ? payload.bronId : null,
+        plan_data: payload.plan_data && typeof payload.plan_data === 'object' && !Array.isArray(payload.plan_data)
+          ? (payload.plan_data as Record<string, unknown>)
+          : null,
       });
     })
     .subscribe((status) => onStatus?.(status));

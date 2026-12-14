@@ -353,9 +353,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         // Direct iedereen met de code op de hoogte stellen (live update).
         // `after` garandeert dat de broadcast ook in serverless omgevingen
         // wordt verstuurd nadat de response al weg is.
+        // Bij een compact plan sturen we de volledige stand mee: reisgenoten
+        // mergen dan direct lokaal, zonder extra GET-roundtrip (vloeiender).
         const wijzigingen = Array.isArray((mergedPlan as any)._lastChange?.changes)
           ? (mergedPlan as any)._lastChange.changes
           : [];
+        const planPastInBroadcast = JSON.stringify(mergedPlan).length <= 100000;
         after(async () => {
           await broadcastSharedUpdate(token, {
             by: sanitizeEditedBy(editedBy),
@@ -363,6 +366,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             changes: wijzigingen,
             presenceOnly: presenceOnly === true,
             bronId,
+            ...(planPastInBroadcast ? { plan_data: mergedPlan } : {}),
           });
         });
 
@@ -406,6 +410,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const wijzigingenDev = Array.isArray((opgeslagen as any)._lastChange?.changes)
     ? (opgeslagen as any)._lastChange.changes
     : [];
+  const planPastInBroadcastDev = JSON.stringify(opgeslagen).length <= 100000;
   after(async () => {
     await broadcastSharedUpdate(token, {
       by: sanitizeEditedBy(editedBy),
@@ -413,6 +418,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       changes: wijzigingenDev,
       presenceOnly: presenceOnly === true,
       bronId,
+      ...(planPastInBroadcastDev ? { plan_data: opgeslagen } : {}),
     });
   });
 

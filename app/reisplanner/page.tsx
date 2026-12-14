@@ -311,6 +311,7 @@ export default function ReisplannerPage() {
   // Live-status van de gedeelde reis (Supabase Realtime)
   const [shareRole, setShareRole] = useState<'edit' | 'view'>('edit');
   const [liveVerbonden, setLiveVerbonden] = useState(false);
+  const [sharedOpslagStatus, setSharedOpslagStatus] = useState<'idle' | 'bezig' | 'opgeslagen'>('idle');
   const [externeMelding, setExterneMelding] = useState<DeelWaarschuwing | null>(null);
   const meldingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -567,9 +568,49 @@ export default function ReisplannerPage() {
     };
   }, [sharedTokenFromUrl, tokenFormatError]);
 
-  // Haal de laatste stand van de gedeelde reis op en merge alleen de velden
-  // die server-side zijn veranderd t.o.v. onze laatste sync (lokale
-  // ongesynchroniseerde bewerkingen blijven behouden).
+  // Merge een nieuwe serverstand in het lokale profiel: alleen velden die
+  // server-side veranderden én lokaal niet vuil zijn (eigen bewerking die
+  // nog niet is opgeslagen) worden overgenomen. Zo verschijnen wijzigingen
+  // van reisgenoten direct, zonder dat eigen typen wordt overschreven.
+  const mergeRemotePlan = useCallback((nieuwPlan: any) => {
+    if (!nieuwPlan || typeof nieuwPlan !== 'object') return;
+    const nieuwPayload = gedeeldePayload(nieuwPlan);
+    const nieuwSerialized = canoniekStringify(nieuwPayload);
+
+    setSharedPlanData(nieuwPlan);
+
+    if (nieuwSerialized === lastSyncedRef.current) {
+      // Geen inhoudelijke wijziging — alleen activiteitsinfo bijwerken
+      setProfiel((prev) => ({ ...prev, _lastChange: nieuwPlan._lastChange, _activity: nieuwPlan._activity } as any));
+      return;
+    }
+
+    let oudObj: Record<string, any> = {};
+    try {
+      oudObj = JSON.parse(lastSyncedRef.current || '{}');
+    } catch {
+      oudObj = {};
+    }
+    lastSyncedRef.current = nieuwSerialized;
+    setProfiel((prev) => {
+      const merged: any = { ...prev };
+      for (const k of Object.keys(nieuwPayload)) {
+        // Alleen server-side gewijzigde velden overnemen...
+        if (canoniekStringify(nieuwPayload[k]) === canoniekStringify(oudObj[k])) continue;
+        // ...en nooit een veld dat lokaal al is aangepast maar nog niet
+        // opgeslagen (vuil): eigen invoer behouden; de autosave stuurt die
+        // straks alsnog mee (bij gelijktijdig bewerken wint de laatste save).
+        if (canoniekStringify((prev as any)[k]) !== canoniekStringify(oudObj[k])) continue;
+        merged[k] = nieuwPayload[k];
+      }
+      merged._lastChange = nieuwPlan._lastChange;
+      merged._activity = nieuwPlan._activity;
+      return merged;
+    });
+  }, []);
+
+  // Haal de laatste stand van de gedeelde reis op (polling/focus en als
+  // vangnet als een realtime-bericht zonder payload binnenkomt).
   const verversGedeeldeReis = useCallback(async () => {
     if (!sharedToken || !isSharedMode) return;
     try {
@@ -577,41 +618,11 @@ export default function ReisplannerPage() {
       if (!res.ok) return;
       const data = await res.json();
       if (!data.success || !data.plan_data) return;
-
-      const nieuwPlan = data.plan_data;
-      const nieuwPayload = gedeeldePayload(nieuwPlan);
-      const nieuwSerialized = canoniekStringify(nieuwPayload);
-
-      setSharedPlanData(nieuwPlan);
-
-      if (nieuwSerialized === lastSyncedRef.current) {
-        // Geen inhoudelijke wijziging — alleen activiteitsinfo bijwerken
-        setProfiel((prev) => ({ ...prev, _lastChange: nieuwPlan._lastChange, _activity: nieuwPlan._activity } as any));
-        return;
-      }
-
-      let oudObj: Record<string, any> = {};
-      try {
-        oudObj = JSON.parse(lastSyncedRef.current || '{}');
-      } catch {
-        oudObj = {};
-      }
-      lastSyncedRef.current = nieuwSerialized;
-      setProfiel((prev) => {
-        const merged: any = { ...prev };
-        for (const k of Object.keys(nieuwPayload)) {
-          if (canoniekStringify(nieuwPayload[k]) !== canoniekStringify(oudObj[k])) {
-            merged[k] = nieuwPayload[k];
-          }
-        }
-        merged._lastChange = nieuwPlan._lastChange;
-        merged._activity = nieuwPlan._activity;
-        return merged;
-      });
+      mergeRemotePlan(data.plan_data);
     } catch (e) {
       console.warn('Ververs gedeelde reis mislukt:', e);
     }
-  }, [sharedToken, isSharedMode]);
+  }, [sharedToken, isSharedMode, mergeRemotePlan]);
 
   // Schrijft aanwezigheid/startvoorkeur van de huidige gebruiker naar de
   // gedeelde reis (server-side mergePresence). Geregistreerd via de
@@ -748,7 +759,13 @@ export default function ReisplannerPage() {
     const unsubscribe = abonneerOpDeelUpdates(
       sharedToken,
       (waarschuwing) => {
-        void verversGedeeldeReis();
+        // Plan direct meesturen → lokaal mergen (geen extra GET nodig).
+        // Zonder payload (te groot plan): zelf ophalen als vangnet.
+        if (waarschuwing.plan_data) {
+          mergeRemotePlan(waarschuwing.plan_data);
+        } else {
+          void verversGedeeldeReis();
+        }
         if (waarschuwing.presenceOnly) return;
         const eigenNaamLive = getShareNaam(sharedToken);
         if (eigenNaamLive && waarschuwing.by === eigenNaamLive) return;
@@ -762,7 +779,7 @@ export default function ReisplannerPage() {
       unsubscribe();
       setLiveVerbonden(false);
     };
-  }, [isSharedMode, sharedToken, verversGedeeldeReis]);
+  }, [isSharedMode, sharedToken, verversGedeeldeReis, mergeRemotePlan]);
 
   // Timer voor de live-melding opruimen bij unmount
   useEffect(() => () => {
@@ -811,6 +828,7 @@ export default function ReisplannerPage() {
 
       let timeoutIdShared: ReturnType<typeof setTimeout>;
       const slaOpShared = async () => {
+        setSharedOpslagStatus('bezig');
         try {
           const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken!)}`, {
             method: 'POST',
@@ -827,14 +845,17 @@ export default function ReisplannerPage() {
           });
           if (res.ok) {
             lastSyncedRef.current = serialized;
+            setSharedOpslagStatus('opgeslagen');
           } else {
             console.warn('Shared autosave mislukt:', res.status);
+            setSharedOpslagStatus('idle');
           }
         } catch (e) {
           console.warn('Shared autosave mislukt:', e);
+          setSharedOpslagStatus('idle');
         }
       };
-      timeoutIdShared = setTimeout(slaOpShared, 2000); // 2 seconden debounce
+      timeoutIdShared = setTimeout(slaOpShared, 1000); // 1 seconde debounce: voelt live
       return () => clearTimeout(timeoutIdShared);
     }
 
@@ -1234,6 +1255,8 @@ export default function ReisplannerPage() {
             />
             Je plant samen{liveVerbonden ? ' · live' : ''}
             {shareRole === 'view' ? ' · alleen bekijken' : ''}
+            {shareRole !== 'view' && sharedOpslagStatus === 'bezig' ? ' · opslaan…' : ''}
+            {shareRole !== 'view' && sharedOpslagStatus === 'opgeslagen' ? ' · opgeslagen ✓' : ''}
             {sharedLastChange ? (
               <>
                 {' '}• Laatst aangepast door{' '}
