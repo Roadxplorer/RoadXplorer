@@ -1946,23 +1946,12 @@ export default function ReisplannerPage() {
               <button
                 type="button"
                 disabled={!sharedToken}
-                onClick={openWhatsAppDeel}
-                className="w-full py-3.5 rounded-2xl bg-[#25D366] hover:bg-[#1DA851] text-white font-black text-sm shadow-md transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                onClick={handleNativeDelen}
+                className="w-full py-3.5 rounded-2xl bg-[#0B2735] hover:bg-[#0B4455] text-white font-black text-sm shadow-md transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <Phone className="w-4 h-4" />
-                <span>Deel via WhatsApp</span>
+                <Share2 className="w-4 h-4" />
+                <span>Deel deze reis</span>
               </button>
-              {typeof window !== 'undefined' && 'share' in navigator && (
-                <button
-                  type="button"
-                  disabled={!sharedToken}
-                  onClick={handleNativeDelen}
-                  className="w-full py-2.5 rounded-2xl bg-white border border-gray-200 text-[#0B2735] font-bold text-xs transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
-                >
-                  <Share2 className="w-3.5 h-3.5" />
-                  <span>Of via systeem delen…</span>
-                </button>
-              )}
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
