@@ -291,6 +291,10 @@ export default function ChatWizard({
   const [introVoltooid, setIntroVoltooid] = useState(!!skipIntro);
   useEffect(() => { if (skipIntro) setIntroVoltooid(true); }, [skipIntro]);
   const introGespeeldRef = useRef(false);
+  const typingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  useEffect(() => () => {
+    if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
+  }, []);
   const [toasts, setToasts] = useState<Array<{id: number; message: string; type: 'error' | 'info' | 'success'}>>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('populair');
@@ -807,16 +811,8 @@ export default function ChatWizard({
       setIntroVoltooid(true);
       return;
     }
-    if (!introTekst && rexTypt) return;
+    if (rexTypt) return;
     introGespeeldRef.current = true;
-    if (introTekst) {
-      // Gedeelde modus: intro direct plaatsen i.p.v. typen. De typewriter
-      // (25ms/teken) kan in een achtergrondtab door interval-throttling
-      // minuten duren; het gezelschap-formulier blijft dan onzichtbaar.
-      voegBerichtToe('rex', tekst);
-      setIntroVoltooid(true);
-      return;
-    }
     setIntroVoltooid(false);
     startTypeAnimatie(tekst, undefined, true);
   }, [stap]);
@@ -829,16 +825,21 @@ export default function ChatWizard({
   };
 
   const startTypeAnimatie = (volledigeTekst: string, volgendeStap?: string, isIntro?: boolean) => {
+    // Tijd-gebaseerd typen: duur schaalt met de lengte maar blijft begrensd,
+    // zodat ReX rustig typt en de volgende vraag/popup pas daarna verschijnt.
+    // In een achtergrondtab vertraagt interval-throttling alleen de tikken,
+    // niet de totale duur — het oude 25ms-per-teken model kon daar minuten duren.
+    if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
     setRexTypt(true);
     setGebezigdeTekst('');
-    let index = 0;
-
+    const duurMs = Math.min(3000, Math.max(700, volledigeTekst.length * 10));
+    const gestartOp = Date.now();
     const interval = setInterval(() => {
-      index += 1;
-      setGebezigdeTekst(volledigeTekst.slice(0, index));
-
-      if (index >= volledigeTekst.length) {
+      const voortgang = Math.min(1, (Date.now() - gestartOp) / duurMs);
+      setGebezigdeTekst(volledigeTekst.slice(0, Math.floor(voortgang * volledigeTekst.length)));
+      if (voortgang >= 1) {
         clearInterval(interval);
+        if (typingIntervalRef.current === interval) typingIntervalRef.current = null;
         setRexTypt(false);
         setGebezigdeTekst('');
         voegBerichtToe('rex', volledigeTekst);
@@ -847,7 +848,8 @@ export default function ChatWizard({
           setStap(volgendeStap);
         }
       }
-    }, 25);
+    }, 40);
+    typingIntervalRef.current = interval;
   };
 
   const reageerLokaal = (gebruikersTekst: string, rexAntwoord: string, volgendeStap?: string) => {
