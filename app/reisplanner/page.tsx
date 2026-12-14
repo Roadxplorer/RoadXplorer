@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback, useRef, Suspense } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { supabase } from '@/lib/supabase';
 import { saveReisplan, generateReisId } from '@/lib/reisplannen';
 import { abonneerOpDeelUpdates, getClientId, type DeelWaarschuwing, type DeelChatBericht, type DeelChatWaarschuwing } from '@/lib/realtime-reisplannen';
@@ -214,7 +215,13 @@ export default function ReisplannerPage() {
   };
   const [gekopieerd, setGekopieerd] = useState<'code' | 'link' | null>(null);
   const deelLink = sharedToken && typeof window !== 'undefined' ? `${window.location.origin}/reisplanner?t=${sharedToken}` : '';
-  const deelTekst = sharedToken ? `Bekijk en vul onze camperreis in met code ${sharedToken}` : '';
+  const deelcodeWeergave = sharedToken ? `${sharedToken.slice(0, 4)} ${sharedToken.slice(4)}` : '';
+  const deelTekst = sharedToken
+    ? `Samen je camperreis plannen\n\nPlan live samen verder aan deze reis via RoadXplorer.\n\nDeelcode: ${deelcodeWeergave}\n\nOpen de link hieronder of vul de code in op de website. Wijzigingen verschijnen direct bij iedereen.`
+    : '';
+  const whatsappDeelTekst = deelTekst
+    .replace('Samen je camperreis plannen', '*Samen je camperreis plannen*')
+    .replace('Deelcode:', '*Deelcode:*');
   const kopieerDeel = async (soort: 'code' | 'link') => {
     const waarde = soort === 'code' ? sharedToken : deelLink;
     if (!waarde) return;
@@ -227,13 +234,13 @@ export default function ReisplannerPage() {
   };
   const openWhatsAppDeel = () => {
     if (!sharedToken || typeof window === 'undefined') return;
-    window.open(`https://wa.me/?text=${encodeURIComponent(deelTekst + ' ' + deelLink)}`, '_blank');
+    window.open(`https://wa.me/?text=${encodeURIComponent(`${whatsappDeelTekst}\n\n${deelLink}`)}`, '_blank');
   };
   const handleNativeDelen = async () => {
     if (!sharedToken || typeof window === 'undefined') return;
     if (navigator.share) {
       try {
-        await navigator.share({ title: 'Onze camperreis', text: deelTekst, url: deelLink });
+        await navigator.share({ title: 'RoadXplorer · Samen je camperreis plannen', text: deelTekst, url: deelLink });
         return;
       } catch (e) {
         if (e instanceof DOMException && e.name === 'AbortError') return;
@@ -1870,9 +1877,14 @@ export default function ReisplannerPage() {
       {showShareModal && (
         <div className="fixed inset-0 z-[9999] bg-[#0B2735]/80 backdrop-blur-md flex items-center justify-center p-4">
             <div className="bg-white rounded-3xl max-w-md w-full p-8 max-h-[90vh] overflow-y-auto shadow-2xl border border-gray-100 text-center space-y-6">
-            <div className="w-16 h-16 rounded-full bg-[#0B7A7B]/10 text-[#0B7A7B] flex items-center justify-center mx-auto">
-              <CheckCircle2 className="w-8 h-8" />
-            </div>
+            <Image
+              src="/logo.png"
+              alt="RoadXplorer logo"
+              width={2047}
+              height={1228}
+              priority
+              className="h-16 w-auto mx-auto object-contain"
+            />
 
             <div className="space-y-2">
               <h3 className="text-xl font-extrabold text-[#0B2735]">Je reis is klaar om te delen</h3>
@@ -1901,7 +1913,7 @@ export default function ReisplannerPage() {
               )}
               <div className="flex justify-center">
                 <span className="text-3xl font-black text-[#0B2735] tracking-[0.15em] font-mono">
-                  {sharedToken ? `${sharedToken.slice(0, 4)} ${sharedToken.slice(4)}` : ''}
+                  {deelcodeWeergave}
                 </span>
               </div>
               <p className="text-[10px] text-gray-400 mt-2">Deel via WhatsApp of e-mail, of kopieer de code hierboven</p>
