@@ -305,7 +305,6 @@ export default function ReisplannerPage() {
   // Samengeplande reis: naamvraag, activiteitenweergave en sync-tracking
   const [showNaamModal, setShowNaamModal] = useState(false);
   const [naamInput, setNaamInput] = useState('');
-  const [showActiviteit, setShowActiviteit] = useState(false);
   const lastSyncedRef = useRef<string>('');
   const seededVoorTokenRef = useRef<string>('');
   const gateOpenTokenRef = useRef<string>('');
@@ -1311,7 +1310,6 @@ export default function ReisplannerPage() {
 
   // Banner in gedeelde modus: wie paste wat aan + activiteitenlijst
   const sharedLastChange = (profiel as any)._lastChange || sharedPlanData?._lastChange || null;
-  const sharedActiviteit: any[] = (profiel as any)._activity || sharedPlanData?._activity || [];
   const eigenNaam = getShareNaam(sharedToken);
   // Samengevoegde ReX-intro voor gedeelde reizen: de gewone introductie plus
   // context over de gedeelde reis (bestemming, dagen, laatste wijziging).
@@ -1361,13 +1359,6 @@ export default function ReisplannerPage() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setShowActiviteit((v) => !v)}
-              className="text-[11px] font-black bg-gray-100 hover:bg-gray-200 text-[#0B2735] px-3 py-1.5 rounded-lg transition cursor-pointer"
-            >
-              Activiteit ({sharedActiviteit.length})
-            </button>
-            <button
-              type="button"
               onClick={() => { setNaamInput(eigenNaam); setShowNaamModal(true); }}
               className="text-[11px] font-black bg-[#0B7A7B]/10 hover:bg-[#0B7A7B]/20 text-[#0B7A7B] px-3 py-1.5 rounded-lg transition cursor-pointer"
             >
@@ -1375,21 +1366,6 @@ export default function ReisplannerPage() {
             </button>
           </div>
         </div>
-        {showActiviteit && (
-          <div className="mt-3 pt-3 border-t border-gray-100 space-y-1.5 max-h-48 overflow-y-auto">
-            {sharedActiviteit.length === 0 ? (
-              <p className="text-[11px] text-gray-400">Nog geen activiteit.</p>
-            ) : (
-              sharedActiviteit.map((act: any, i: number) => (
-                <p key={i} className="text-[11px] text-gray-600">
-                  <span className="font-bold text-[#0B2735]">{act.by || 'Reisgenoot'}</span>
-                  {act.at ? ` • ${relatieveTijd(act.at)} (${new Date(act.at).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })})` : ''}
-                  {Array.isArray(act.changes) && act.changes.length > 0 ? `: ${act.changes.join(', ')}` : ''}
-                </p>
-              ))
-            )}
-          </div>
-        )}
       </div>
     </div>
   ) : null;
