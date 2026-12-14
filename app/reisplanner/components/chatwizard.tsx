@@ -75,10 +75,12 @@ interface ChatWizardProps {
   toonDeelcodeInvoer?: boolean;
   skipIntro?: boolean;
   introTekst?: string;
-  /** Stap expliciet bevestigen naar server (alleen gedeelde modus). */
-  onBevestigStap?: (stapSleutel: string, profiel?: any) => void;
-  /** Mismatch van server bij stapbevestiging (non-blocking). */
+  /** Stap bevestigen naar server; geeft een conflict (mismatch) terug of null. */
+  onBevestigStap?: (stapSleutel: string, profiel?: any) => Promise<any>;
+  /** Mismatch van server bij stapbevestiging (fallback-banner). */
   stapMismatch?: any | null;
+  /** Wis de mismatch-banner (na keuze in de conflict-popup). */
+  onClearStapMismatch?: () => void;
   /** Generatiestatus uit gedeelde plan (_generation + quorum). */
   generationInfo?: any | null;
   /** Of we in gedeelde modus draaien. */
@@ -284,6 +286,7 @@ export default function ChatWizard({
   introTekst,
   onBevestigStap,
   stapMismatch,
+  onClearStapMismatch,
   generationInfo,
   isSharedMode,
   shareRole,
@@ -876,6 +879,47 @@ export default function ChatWizard({
     startTypeAnimatie(rexAntwoord, volgendeStap);
   };
 
+  // Conflict-popup: wijkt mijn bevestiging af van de laatst bevestigde keuzes
+  // van een reisgenoot voor deze stap, dan moet ik eerst bewust kiezen —
+  // mijn keuzes behouden (en verdergaan) of hun keuzes overnemen (blijven en
+  // zelf opnieuw bevestigen). Zo overschrijven verschillende keuzes elkaar
+  // nooit geruisloos.
+  const [conflictData, setConflictData] = useState<any | null>(null);
+  const conflictHervatRef = useRef<(() => void) | null>(null);
+  const gaVerderNaBevestiging = async (stapSleutel: string, profielVoorServer: any, gaVerder: () => void) => {
+    if (isSharedMode && shareRole !== 'view' && onBevestigStap) {
+      const conflict = await onBevestigStap(stapSleutel, profielVoorServer).catch(() => null);
+      if (conflict) {
+        conflictHervatRef.current = gaVerder;
+        setConflictData(conflict);
+        return;
+      }
+    }
+    gaVerder();
+  };
+  const behoudMijnKeuzes = () => {
+    const hervat = conflictHervatRef.current;
+    setConflictData(null);
+    conflictHervatRef.current = null;
+    onClearStapMismatch?.();
+    hervat?.();
+  };
+  const neemOverVanAnder = () => {
+    const m = conflictData;
+    if (m && Array.isArray(m.velden)) {
+      const updates: Record<string, any> = {};
+      for (const v of m.velden) {
+        if (v && typeof v === 'object' && 'oudRuw' in v) updates[v.veld] = v.oudRuw;
+      }
+      if (Object.keys(updates).length > 0) setProfiel((p: any) => ({ ...p, ...updates }));
+    }
+    setConflictData(null);
+    conflictHervatRef.current = null;
+    onClearStapMismatch?.();
+    // Bewust niet verdergaan: de gebruiker bekijkt de overgenomen keuzes en
+    // bevestigt de stap zelf opnieuw.
+  };
+
   const handleBevestigGezelschap = () => {
     if (!profiel.gezelschap) {
       showToast('Kies eerst met wie je op avontuur gaat.');
@@ -885,7 +929,6 @@ export default function ChatWizard({
       showToast('Voer het aantal volwassenen in.');
       return;
     }
-    if (isSharedMode && shareRole !== 'view' && onBevestigStap) onBevestigStap('gezelschap', profiel);
     const totaalPers = (profiel.aantalPersonen || 2) + (profiel.aantalKinderen || 0);
     const gezelschap = profiel.gezelschap || 'Stel';
     
@@ -901,11 +944,11 @@ export default function ChatWizard({
       rexReactie = `Mooi! ${totaalPers} personen aan boord${profiel.huisdierenMee ? ' — inclusief huisdier(en) 🐾, ik zoek alleen huisdiervriendelijke overnachtingslocaties en activiteiten' : ''}. Welke periode hebben jullie in gedachten? Precieze data nog niet bekend? Je kunt ook flexibele data kiezen.`;
     }
     
-    reageerLokaal(
+    void gaVerderNaBevestiging('gezelschap', profiel, () => reageerLokaal(
       `${gezelschap}: ${profiel.aantalPersonen || 2} volw.${profiel.aantalKinderen ? `, ${profiel.aantalKinderen} kind.` : ''}${profiel.huisdierenMee ? ' 🐾' : ''}`,
       rexReactie,
       'reisstijl'
-    );
+    ));
   };
 
   const handleBevestigDatums = () => {
@@ -915,12 +958,11 @@ export default function ChatWizard({
         showToast('Vul een geschatte reisduur van minimaal 1 nacht in.');
         return;
       }
-      if (isSharedMode && shareRole !== 'view' && onBevestigStap) onBevestigStap('datums', profiel);
-      reageerLokaal(
+      void gaVerderNaBevestiging('datums', profiel, () => reageerLokaal(
         `Flexibele data (circa ${nachten} nachten)`,
         `Geen probleem, de exacte data kunnen later. Ik houd voorlopig rekening met ongeveer ${nachten} nachten en plan daarop de route. Kies jullie voertuig.`,
         'voertuig_keuze'
-      );
+      ));
       return;
     }
     if (!profiel.startDatum || !profiel.eindDatum) {
@@ -946,12 +988,11 @@ export default function ChatWizard({
     } else {
       rexReactie = `${nachten} nachten — een heerlijk kort uitje! Ik houd de etappes kort en de highlights dichtbij. Kies jullie voertuig:`;
     }
-    if (isSharedMode && shareRole !== 'view' && onBevestigStap) onBevestigStap('datums', profiel);
-    reageerLokaal(
-`Van ${profiel.startDatum} t/m ${profiel.eindDatum} (${nachten} nachten)`, 
+    void gaVerderNaBevestiging('datums', profiel, () => reageerLokaal(
+`Van ${profiel.startDatum} t/m ${profiel.eindDatum} (${nachten} nachten)`,
       rexReactie,
       'voertuig_keuze'
-    );
+    ));
   };
 
   const handleBevestigReisstijl = () => {
@@ -1136,21 +1177,18 @@ setProfiel((prev: any) => {
     const gesprekstitel = reisStijl === 'fly_drive'
       ? `Rondreis ${vertrekLabel} door ${gekozenBestemming}`
       : `Naar ${gekozenBestemming} vanuit ${vertrekLabel}`;
-    if (isSharedMode && shareRole !== 'view' && onBevestigStap) {
-      const volgendProfiel = {
-        ...profiel,
-        bestemming: profiel.bestemming && profiel.bestemming.trim().length > 0 ? profiel.bestemming : (profiel.multiCountryLijst?.length > 0 ? profiel.multiCountryLijst.join(', ') : landVanEindpunt || 'Noorwegen'),
-        reisStijl,
-        multiCountryLijst: landVanEindpunt ? [landVanEindpunt] : profiel.multiCountryLijst,
-        ...(vertrekCoords ? { vertrekLat: vertrekCoords.lat, vertrekLng: vertrekCoords.lng } : {}),
-      };
-      onBevestigStap('bestemming_sfeer', volgendProfiel);
-    }
-    reageerLokaal(
+    const volgendProfiel = {
+      ...profiel,
+      bestemming: profiel.bestemming && profiel.bestemming.trim().length > 0 ? profiel.bestemming : (profiel.multiCountryLijst?.length > 0 ? profiel.multiCountryLijst.join(', ') : landVanEindpunt || 'Noorwegen'),
+      reisStijl,
+      multiCountryLijst: landVanEindpunt ? [landVanEindpunt] : profiel.multiCountryLijst,
+      ...(vertrekCoords ? { vertrekLat: vertrekCoords.lat, vertrekLng: vertrekCoords.lng } : {}),
+    };
+    await gaVerderNaBevestiging('bestemming_sfeer', volgendProfiel, () => reageerLokaal(
       gesprekstitel,
-      rexTekst, 
+      rexTekst,
       'datums'
-    );
+    ));
     } catch {
       // Bevestiging mislukt (bijv. geocoding): gebruiker kan opnieuw bevestigen.
     } finally {
@@ -1189,12 +1227,11 @@ setProfiel((prev: any) => {
     rexReactie += `. Alle informatie is nu beschikbaar om je reis te genereren.`;
     
     const isEigenVoertuig = profiel.voertuigType === 'eigen_camper' || profiel.voertuigType === 'eigen_caravan';
-    if (isSharedMode && shareRole !== 'view' && onBevestigStap) onBevestigStap('tempo_budget', profiel);
-    reageerLokaal(
+    void gaVerderNaBevestiging('tempo_budget', profiel, () => reageerLokaal(
       `Heenreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag | Budget: ${budget}${sfeer.length ? ` | ${sfeerSamenvatting}` : ''}`,
 rexReactie,
       'genereren_klaar'
-    );
+    ));
   };
 
   const handleKiesVoertuig = (optie: string, label: string) => {
@@ -1208,18 +1245,6 @@ rexReactie,
       voertuigEigenVoorkeuren: isHuurCamperOfCaravan ? p.voertuigEigenVoorkeuren : '',
       huurVoertuigTerPlekke: isFlyDriveHuur ? label : p.huurVoertuigTerPlekke,
     }));
-    if (isSharedMode && shareRole !== 'view' && onBevestigStap) {
-      const volgendProfiel = {
-        ...profiel,
-        voertuigType: optie,
-        gekozenHuurVoertuig: undefined,
-        verwachtLuxeNiveau: isHuurCamperOfCaravan ? profiel.verwachtLuxeNiveau : '',
-        voertuigEigenVoorkeuren: isHuurCamperOfCaravan ? profiel.voertuigEigenVoorkeuren : '',
-        huurVoertuigTerPlekke: isFlyDriveHuur ? label : profiel.huurVoertuigTerPlekke,
-      };
-      onBevestigStap('voertuig_keuze', volgendProfiel);
-    }
-    
     let rexReactie = '';
     const aantal = profiel.aantalPersonen + (profiel.aantalKinderen || 0);
     const bestemming = profiel.bestemming || displayBestemming || 'de bestemming';
@@ -1249,13 +1274,23 @@ rexReactie,
     }
     
     const isEigenVoertuig = optie === 'eigen_camper' || optie === 'eigen_caravan' || optie === 'eigen_auto';
-    if (isEigenVoertuig) {
-      voegBerichtToe('gebruiker', label);
-      setReisverslag((prev) => [...prev, label].slice(-6));
-      setStap(optie === 'eigen_camper' ? 'voertuig_details' : 'tempo_budget');
-      return;
-    }
-    reageerLokaal(label, rexReactie, isFlyDriveHuur ? 'tempo_budget' : 'voertuig_details');
+    const volgendProfiel = {
+      ...profiel,
+      voertuigType: optie,
+      gekozenHuurVoertuig: undefined,
+      verwachtLuxeNiveau: isHuurCamperOfCaravan ? profiel.verwachtLuxeNiveau : '',
+      voertuigEigenVoorkeuren: isHuurCamperOfCaravan ? profiel.voertuigEigenVoorkeuren : '',
+      huurVoertuigTerPlekke: isFlyDriveHuur ? label : profiel.huurVoertuigTerPlekke,
+    };
+    void gaVerderNaBevestiging('voertuig_keuze', volgendProfiel, () => {
+      if (isEigenVoertuig) {
+        voegBerichtToe('gebruiker', label);
+        setReisverslag((prev) => [...prev, label].slice(-6));
+        setStap(optie === 'eigen_camper' ? 'voertuig_details' : 'tempo_budget');
+        return;
+      }
+      reageerLokaal(label, rexReactie, isFlyDriveHuur ? 'tempo_budget' : 'voertuig_details');
+    });
   };
 
   const handleBevestigVoertuigDetails = () => {
@@ -1277,19 +1312,15 @@ rexReactie,
       rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen en houd rekening met het camper type bij de route. Welke reis-stijl spreekt jullie aan?`;
     }
     
-    if (isSharedMode && shareRole !== 'view' && onBevestigStap) onBevestigStap('voertuig_details', profiel);
-    reageerLokaal(
-      voertuig ? `${voertuig.title} geselecteerd (${voertuig.matchPct}% match)` : huurTerPlekke ? `Huurtherplekke: ${huurTerPlekke}` : 'Eigen voertuig ingesteld', 
-      rexReactie, 
+    void gaVerderNaBevestiging('voertuig_details', profiel, () => reageerLokaal(
+      voertuig ? `${voertuig.title} geselecteerd (${voertuig.matchPct}% match)` : huurTerPlekke ? `Huurtherplekke: ${huurTerPlekke}` : 'Eigen voertuig ingesteld',
+      rexReactie,
       'tempo_budget'
-    );
+    ));
   };
 
   const handleKiesRouteOptie = (optieNaam: string) => {
     setProfiel((p: any) => ({ ...p, gekozenRouteOptie: optieNaam }));
-    if (isSharedMode && shareRole !== 'view' && onBevestigStap) {
-      onBevestigStap('route_voorstellen', { ...profiel, gekozenRouteOptie: optieNaam });
-    }
     
     const bestemming = profiel.bestemming || displayBestemming || 'je bestemming';
     const nachten = profiel.totaalNachten || 0;
@@ -1307,11 +1338,11 @@ rexReactie,
       rexReactie = `Avonturiers! De ontdekkers-route geeft jullie ${bestemming} zoals de locals het kennen — geen toeristentrap, maar authentieke dorpjes en geheime plekken. Ik plan ${aantalEtappes} etappes vol verrassingen. Start de generatie:`;
     }
     
-    reageerLokaal(
-      optieNaam, 
+    void gaVerderNaBevestiging('route_voorstellen', { ...profiel, gekozenRouteOptie: optieNaam }, () => reageerLokaal(
+      optieNaam,
       rexReactie,
       'tempo_budget'
-    );
+    ));
   };
 
   const handleStartGeneratie = async () => {
@@ -1388,9 +1419,6 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
           : 'Kies ongeveer hoeveel nachten jullie weg willen; exacte reisdata kunnen later.';
       }
       if (!profiel.startDatum || !profiel.eindDatum) return 'Zodra ik de data weet, bereken ik hoeveel etappes en highlights er passen.';
-    if (isSharedMode && shareRole !== 'view' && onBevestigStap) {
-      onBevestigStap('datums', profiel);
-    }
     const nachten = profiel.totaalNachten || 0;
       if (nachten >= 14) return `${nachten} nachten — perfect voor een echte rondreis. Ik kan meerdere regio’s of zelfs meerdere landen combineren in één logische route.`;
       if (nachten >= 7) return `${nachten} nachten — de ideale lengte voor een volwaardige reis.`;
@@ -1581,7 +1609,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
             )}
 
             {/* Gedeelde modus: mismatch-melding (non-blocking) + bevestigingschip per stap */}
-            {isSharedMode && stapMismatch && (
+            {isSharedMode && stapMismatch && !conflictData && (
               <div className="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-800 leading-snug">
                 <span className="font-extrabold">Let op — afwijkende informatie:</span>{' '}
                 {stapMismatch.by} heeft kort geleden{' '}
@@ -1601,6 +1629,50 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
               </div>
             )}
             
+            {/* Conflict-popup: jullie hebben verschillende keuzes bevestigd voor deze stap */}
+            {conflictData && (
+              <div className="fixed inset-0 z-[90] bg-[#0B2735]/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-3 sm:p-6">
+                <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden">
+                  <div className="bg-[#FFF8E6] border-b border-amber-200 px-5 py-4 flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-2xl bg-amber-400/20 flex items-center justify-center shrink-0">
+                      <AlertTriangle className="w-5 h-5 text-amber-600" />
+                    </div>
+                    <div>
+                      <h3 className="font-extrabold text-[#0B2735] text-base leading-snug">Jullie keuzes verschillen</h3>
+                      <p className="text-xs text-amber-900 leading-relaxed mt-0.5">
+                        {conflictData.by} had net andere keuzes bevestigd voor deze stap. Kies samen welke blijft staan — je gaat pas verder zodra je een keuze maakt.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="px-5 py-4 space-y-3 max-h-[45vh] overflow-y-auto">
+                    {(conflictData.velden || []).map((v: any) => (
+                      <div key={v.veld} className="rounded-2xl border border-gray-200 overflow-hidden">
+                        <p className="px-3.5 py-2 bg-[#F4F6F7] text-[11px] font-black uppercase tracking-wide text-[#0B2735]">{v.label}</p>
+                        <div className="grid grid-cols-2 text-xs">
+                          <div className="px-3.5 py-2.5 border-r border-gray-100">
+                            <p className="text-[10px] font-bold text-gray-400 uppercase">{conflictData.by}</p>
+                            <p className="font-bold text-[#0B2735] mt-0.5 break-words">{v.oud}</p>
+                          </div>
+                          <div className="px-3.5 py-2.5">
+                            <p className="text-[10px] font-bold text-gray-400 uppercase">Jij</p>
+                            <p className="font-bold text-[#0B7A7B] mt-0.5 break-words">{v.nieuw}</p>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="px-5 pb-5 flex flex-col gap-2">
+                    <button type="button" onClick={behoudMijnKeuzes} className="w-full rounded-2xl bg-[#0B7A7B] hover:bg-[#095E5F] text-white font-extrabold text-sm py-3 transition cursor-pointer">
+                      Behoud mijn keuzes en ga verder
+                    </button>
+                    <button type="button" onClick={neemOverVanAnder} className="w-full rounded-2xl bg-white border-2 border-[#0B7A7B]/40 hover:border-[#0B7A7B] text-[#0B7A7B] font-extrabold text-sm py-3 transition cursor-pointer">
+                      Gebruik keuzes van {conflictData.by}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* 1. GEZELSCHAP */}
             {stap === 'gezelschap' && (
               <div className="space-y-4">

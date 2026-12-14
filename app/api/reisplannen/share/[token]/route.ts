@@ -115,7 +115,6 @@ async function werkPlanBijMetVersieCheck(
 const SERVER_KEYS = new Set(['_activity', '_lastChange', '_shareExpiresAt', 'shareToken', 'sharePaid', 'reisId', '_participants', '_session', '_chat', '_generation', '_stepConfirmations', '_fieldConfirmations']);
 
 const GENERATION_STALE_MS = 90_000;
-const MISMATCH_WINDOW_MS = 60_000;
 
 const GENERATION_SNAPSHOT_FIELDS = [
   'bestemming', 'vertrekLocatie', 'aankomstLocatie', 'locatiesZelfde', 'totaalNachten',
@@ -311,26 +310,28 @@ function leesbareWaarde(veld: string, value: any): string {
 }
 
 function detecteerMismatch(oudPlan: any, nieuwPlan: any, editedBy: string, stap?: string | null) {
-  const oud = oudPlan || {};
   const nieuw = nieuwPlan || {};
   const velden = (stap && STEP_CONFIRMATION_FIELDS[stap]) ? STEP_CONFIRMATION_FIELDS[stap] : [...CORE_CONFIRM_FIELDS];
-  const bevestigingen = (oud._fieldConfirmations && typeof oud._fieldConfirmations === 'object') ? oud._fieldConfirmations : {};
-  const nu = Date.now();
-  const botsingen: Array<{ veld: string; label: string; oud: string; nieuw: string }> = [];
+  const bevestigingen = (oudPlan?._fieldConfirmations && typeof oudPlan._fieldConfirmations === 'object') ? oudPlan._fieldConfirmations : {};
+  const botsingen: Array<{ veld: string; label: string; oud: string; nieuw: string; oudRuw: any; nieuwRuw: any }> = [];
 
+  // Vergelijk met de laatst éxpliciet bevestigde waarde per veld (door een
+  // réisgenoot). Geen tijdvenster: zolang een reisgenoot een andere keuze
+  // heeft bevestigd, moet de bevestigende gebruiker dat bewust oplossen
+  // (conflict-popup) in plaats van geruisloos te overschrijven.
   for (const veld of velden) {
-    if (canonical(oud[veld]) === canonical(nieuw[veld])) continue;
     const vorige = bevestigingen[veld];
     if (!vorige || typeof vorige !== 'object') continue;
     const door = sanitizeEditedBy(vorige.by);
     if (!vorige.at || door === editedBy) continue;
-    if (nu - new Date(vorige.at).getTime() > MISMATCH_WINDOW_MS) continue;
     if (canonical(vorige.value) === canonical(nieuw[veld])) continue;
     botsingen.push({
       veld,
       label: FIELD_LABELS[veld] || veld,
       oud: leesbareWaarde(veld, vorige.value),
       nieuw: leesbareWaarde(veld, nieuw[veld]),
+      oudRuw: vorige.value,
+      nieuwRuw: nieuw[veld],
     });
   }
 
@@ -516,12 +517,16 @@ function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, pres
     if (Array.isArray(oud._activity)) stored._activity = oud._activity;
   }
 
-  // Veldbevestigingen server-side bijhouden voor mismatchdetectie + stapchips.
-  // Alleen kernvelden komen hierin; vrije tekst zoals specifieke wensen niet.
+  // Veldbevestigingen: alleen bij een expliciete stap-bevestiging bijwerken.
+  // Autosaves (live draft-sync) registreren bewust géén bevestigingen, zodat
+  // mismatch-detectie de laatst éxpliciet bevestigde keuzes van reisgenoten
+  // kan vergelijken met de nieuwe bevestiging. Bij een bevestiging worden
+  // alle kernvelden met de bevestigde waarden vastgelegd (ook als de live
+  // autosave ze al had opgeslagen).
   const oudBevestigingen = (oud._fieldConfirmations && typeof oud._fieldConfirmations === 'object') ? oud._fieldConfirmations : {};
   const nieuweBevestigingen: Record<string, any> = { ...oudBevestigingen };
-  for (const veld of CORE_CONFIRM_FIELDS) {
-    if (canonical(oud[veld]) !== canonical(nieuwPlan?.[veld])) {
+  if (presenceOpts?.stepConfirmation) {
+    for (const veld of CORE_CONFIRM_FIELDS) {
       nieuweBevestigingen[veld] = { by: editedBy, at: nu, value: nieuwPlan?.[veld] };
     }
   }

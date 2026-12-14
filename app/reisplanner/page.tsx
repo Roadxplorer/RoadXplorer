@@ -1508,12 +1508,15 @@ export default function ReisplannerPage() {
   };
 
   // Stuur het huidige profiel (optioneel met expliciete payload-overschrijving)
-  // naar de server met een stap-bevestiging. De UI toont eventuele mismatch.
-  const syncSharedProfielNaarServer = useCallback(async (stapSleutel: string, profielOverride?: any) => {
-    if (!sharedToken || !isSharedMode || shareRole === 'view') return true;
+  // naar de server met een stap-bevestiging. Geeft een mismatch-object terug
+  // als de bevestiging afwijkt van de laatst bevestigde keuzes van een
+  // reisgenoot (de ChatWizard toont dan een blokkerende conflict-popup),
+  // anders null.
+  const syncSharedProfielNaarServer = useCallback(async (stapSleutel: string, profielOverride?: any): Promise<any | null> => {
+    if (!sharedToken || !isSharedMode || shareRole === 'view') return null;
     const naam = getShareNaam(sharedToken) || 'Reisgenoot';
     const payload = gedeeldePayload(profielOverride ?? profiel);
-    if (!payload || typeof payload !== 'object') return false;
+    if (!payload || typeof payload !== 'object') return null;
     const serialized = canoniekStringify(payload);
     // Bewust géén vroegtijdige return als de payload al gesynced is: de
     // stap-bevestiging zelf moet altijd server-side worden geregistreerd
@@ -1534,7 +1537,7 @@ export default function ReisplannerPage() {
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.success) {
         console.warn('Stapbevestiging mislukt:', res.status, data?.fout);
-        return false;
+        return null;
       }
       if (data.mismatch) {
         setStapMismatch(data.mismatch);
@@ -1543,10 +1546,10 @@ export default function ReisplannerPage() {
       }
       lastSyncedRef.current = serialized;
       setSharedOpslagStatus('opgeslagen');
-      return true;
+      return data.mismatch ?? null;
     } catch (e) {
       console.warn('Stapbevestiging mislukt:', e);
-      return false;
+      return null;
     }
   }, [sharedToken, isSharedMode, shareRole, profiel, canoniekStringify, lastSyncedRef, setStapMismatch, setSharedOpslagStatus]);
 
@@ -1880,6 +1883,7 @@ export default function ReisplannerPage() {
                 introTekst={gedeeldeIntroTekst}
                 onBevestigStap={syncSharedProfielNaarServer}
                 stapMismatch={stapMismatch}
+                onClearStapMismatch={() => setStapMismatch(null)}
                 generationInfo={generationInfo}
                 isSharedMode={isSharedMode}
                 shareRole={shareRole}
