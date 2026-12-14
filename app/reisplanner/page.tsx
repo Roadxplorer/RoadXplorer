@@ -217,7 +217,7 @@ export default function ReisplannerPage() {
   const deelLink = sharedToken && typeof window !== 'undefined' ? `${window.location.origin}/reisplanner?t=${sharedToken}` : '';
   const deelcodeWeergave = sharedToken ? `${sharedToken.slice(0, 4)} ${sharedToken.slice(4)}` : '';
   const deelTekst = sharedToken
-    ? `Samen je reis plannen\n\nPlan live samen verder aan deze reis via RoadXplorer.\n\nDeelcode: ${deelcodeWeergave}\n\nOpen de link hieronder of vul de code in op de website.`
+    ? `Samen je reis plannen\nPlan live samen verder aan deze reis via RoadXplorer.\nDeelcode: ${deelcodeWeergave}\nOpen de link hieronder of vul de code in op de website.`
     : '';
   const whatsappDeelTekst = deelTekst
     .replace('Samen je reis plannen', '*Samen je reis plannen*')
@@ -234,7 +234,7 @@ export default function ReisplannerPage() {
   };
   const openWhatsAppDeel = () => {
     if (!sharedToken || typeof window === 'undefined') return;
-    window.open(`https://wa.me/?text=${encodeURIComponent(`${whatsappDeelTekst}\n\n${deelLink}`)}`, '_blank');
+    window.open(`https://wa.me/?text=${encodeURIComponent(`${whatsappDeelTekst}\n${deelLink}`)}`, '_blank');
   };
   const handleNativeDelen = async () => {
     if (!sharedToken || typeof window === 'undefined') return;
@@ -314,6 +314,7 @@ export default function ReisplannerPage() {
   const [sharedGestart, setSharedGestart] = useState(false);
   const [sharedParticipants, setSharedParticipants] = useState<any[]>([]);
   const [mijnGestart, setMijnGestart] = useState(false);
+  const [startBezig, setStartBezig] = useState(false);
   // Live-status van de gedeelde reis (Supabase Realtime)
   const [shareRole, setShareRole] = useState<'edit' | 'view'>('edit');
   const [liveVerbonden, setLiveVerbonden] = useState(false);
@@ -701,6 +702,12 @@ export default function ReisplannerPage() {
       setShowNaamModal(true);
       return;
     }
+    if (startRequested) {
+      // Directe feedback bij de startknop: optimistisch als gestart tonen
+      // tot de server reageert (bij fout draaien we dit terug).
+      setStartBezig(true);
+      setMijnGestart(true);
+    }
     try {
       const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
         method: 'POST',
@@ -716,12 +723,26 @@ export default function ReisplannerPage() {
       });
       if (!res.ok) {
         console.warn('Registreer aanwezigheid mislukt:', res.status);
+        if (startRequested) {
+          setStartBezig(false);
+          setMijnGestart(false);
+        }
         return;
       }
       const data = await res.json();
       if (data.success && data.plan_data) {
-        setSharedPlanData(data.plan_data);
-        setSharedParticipants(data.plan_data._participants || []);
+        // Alleen nieuwe referenties als de inhoud echt veranderd is —
+        // voorkomt een onnodige her-render van de lobby bij deze klik.
+        setSharedPlanData((prev: any) => {
+          if (!prev) return data.plan_data;
+          const zelfdeDeelnemers = canoniekStringify(prev._participants) === canoniekStringify(data.plan_data._participants);
+          const zelfdeSessie = canoniekStringify(prev._session) === canoniekStringify(data.plan_data._session);
+          return zelfdeDeelnemers && zelfdeSessie ? prev : data.plan_data;
+        });
+        setSharedParticipants((prev) => {
+          const volgende = data.plan_data._participants || [];
+          return canoniekStringify(prev) === canoniekStringify(volgende) ? prev : volgende;
+        });
         const sessionStarted = Boolean(data.plan_data._session?.startedAt);
         setSharedGestart(sessionStarted);
         if (sessionStarted && gateOpenTokenRef.current !== sharedToken) {
@@ -735,7 +756,9 @@ export default function ReisplannerPage() {
       }
     } catch (e) {
       console.warn('Registreer aanwezigheid mislukt:', e);
+      if (startRequested) setMijnGestart(false);
     }
+    if (startRequested) setStartBezig(false);
   }, [sharedToken, isSharedMode, profiel]);
 
   // Naam opslaan én direct als deelnemer registreren, zodat je meteen in de
@@ -755,7 +778,7 @@ export default function ReisplannerPage() {
     // Lobby-state spiegelt de serverstand, zodat de deelnemerslijst ook
     // bijwerkt als een reisgenoot start (via verversGedeeldeReis/polling).
     const deelnemers = Array.isArray(sharedPlanData._participants) ? sharedPlanData._participants : [];
-    setSharedParticipants(deelnemers);
+    setSharedParticipants((prev) => (canoniekStringify(prev) === canoniekStringify(deelnemers) ? prev : deelnemers));
     const naam = getShareNaam(sharedToken);
     const mij = Array.isArray(sharedPlanData._participants)
       ? sharedPlanData._participants.find((p: any) => p.name === naam)
@@ -1560,11 +1583,12 @@ export default function ReisplannerPage() {
               <div className="mt-5 flex flex-col gap-2.5">
                 <button
                   type="button"
-                  disabled={mijnGestart}
+                  disabled={mijnGestart || startBezig}
+                  aria-busy={startBezig}
                   onClick={() => registreerAanwezigheid(true, false)}
                   className="w-full py-3 rounded-2xl bg-[#0B7A7B] hover:bg-[#0B4455] disabled:opacity-60 text-white font-black text-sm transition cursor-pointer disabled:cursor-default"
                 >
-                  {mijnGestart ? '✓ Gestart — wachten op reisgenoten…' : 'Ik ben klaar — start'}
+                  {startBezig ? 'Bezig met starten…' : mijnGestart ? '✓ Gestart — wachten op reisgenoten…' : 'Ik ben klaar — start'}
                 </button>
               </div>
             </div>
@@ -1922,12 +1946,23 @@ export default function ReisplannerPage() {
               <button
                 type="button"
                 disabled={!sharedToken}
-                onClick={handleNativeDelen}
-                className="w-full py-3.5 rounded-2xl bg-[#0B2735] hover:bg-[#0B4455] text-white font-black text-sm shadow-md transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                onClick={openWhatsAppDeel}
+                className="w-full py-3.5 rounded-2xl bg-[#25D366] hover:bg-[#1DA851] text-white font-black text-sm shadow-md transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <Share2 className="w-4 h-4" />
-                <span>Deel deze reis</span>
+                <Phone className="w-4 h-4" />
+                <span>Deel via WhatsApp</span>
               </button>
+              {typeof window !== 'undefined' && 'share' in navigator && (
+                <button
+                  type="button"
+                  disabled={!sharedToken}
+                  onClick={handleNativeDelen}
+                  className="w-full py-2.5 rounded-2xl bg-white border border-gray-200 text-[#0B2735] font-bold text-xs transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>Of via systeem delen…</span>
+                </button>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
