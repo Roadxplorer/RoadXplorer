@@ -4,6 +4,8 @@ import { supabase } from '@/lib/supabase';
 // De API-route (/api/reisplannen/share/[token]) verstuurt na elke save een
 // 'plan_gewijzigd'-bericht op kanaal `reisplan:<token>`; alle openstaande
 // tabs van reisgenoten ontvangen dit direct en vernieuwen hun weergave.
+// Chatberichten van reisgenoten lopen via hetzelfde kanaal (event
+// 'chat_bericht') met alleen het bericht zelf — bewust lichtgewicht.
 
 export type DeelWaarschuwing = {
   // Wie de wijziging maakte (weergavenaam, of 'Reisgenoot')
@@ -19,6 +21,20 @@ export type DeelWaarschuwing = {
   // Volledige (kleine) planstand als de server die heeft meegestuurd:
   // direct lokaal mergen, zonder extra GET nodig. null = zelf ophalen.
   plan_data: Record<string, unknown> | null;
+};
+
+// Eén chatbericht van een reisgenoot (server-side opgeslagen in plan_data._chat).
+export type DeelChatBericht = {
+  id: string;
+  by: string;
+  tekst: string;
+  at: string;
+};
+
+// Live chatbericht van een andere tab/gebruiker, met afzender-tab-id erbij.
+export type DeelChatWaarschuwing = DeelChatBericht & {
+  // Tab-id van de afzender; eigen berichten worden genegeerd
+  bronId: string | null;
 };
 
 export function deelkanaalNaam(token: string): string {
@@ -51,7 +67,8 @@ export function getClientId(): string {
 export function abonneerOpDeelUpdates(
   token: string,
   onUpdate: (waarschuwing: DeelWaarschuwing) => void,
-  onStatus?: (status: string) => void
+  onStatus?: (status: string) => void,
+  onChatBerichten?: (waarschuwing: DeelChatWaarschuwing) => void
 ): () => void {
   const clientId = getClientId();
   const channel = supabase
@@ -67,6 +84,18 @@ export function abonneerOpDeelUpdates(
         plan_data: payload.plan_data && typeof payload.plan_data === 'object' && !Array.isArray(payload.plan_data)
           ? (payload.plan_data as Record<string, unknown>)
           : null,
+      });
+    })
+    .on('broadcast', { event: 'chat_bericht' }, ({ payload }) => {
+      if (!payload || payload.bronId === clientId || !onChatBerichten) return;
+      const bericht = payload.bericht;
+      if (!bericht || typeof bericht !== 'object' || typeof bericht.id !== 'string' || typeof bericht.tekst !== 'string') return;
+      onChatBerichten({
+        id: bericht.id,
+        by: typeof bericht.by === 'string' ? bericht.by : 'Reisgenoot',
+        tekst: bericht.tekst,
+        at: typeof bericht.at === 'string' ? bericht.at : new Date().toISOString(),
+        bronId: typeof payload.bronId === 'string' ? payload.bronId : null,
       });
     })
     .subscribe((status) => onStatus?.(status));

@@ -131,7 +131,7 @@ function setShareNaam(token: string | null, naam: string) {
 }
 
 // "zojuist" / "5 min geleden" / "2 uur geleden" / datum
-function relatieveTijd(iso: string | undefined): string {
+function relatieveTijd(iso?: string | null | undefined): string {
   if (!iso) return '';
   const toen = new Date(iso).getTime();
   if (Number.isNaN(toen)) return '';

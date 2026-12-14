@@ -1,6 +1,6 @@
 import { NextResponse, NextRequest, after } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { createHash } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 
 // Helper: hash token voor opslag
 function hashToken(token: string): string {
@@ -43,7 +43,7 @@ async function zoekRij(admin: any, tokenHash: string, kolommen: string) {
 // Verstuurd via de HTTP-API van Realtime (werkt in serverless functies,
 // zonder persistente socket). Mislukken mag de save nooit laten falen:
 // clients vallen terug op polling.
-async function broadcastSharedUpdate(token: string, payload: Record<string, any>): Promise<void> {
+async function broadcastSharedUpdate(token: string, payload: Record<string, any>, event = 'plan_gewijzigd'): Promise<void> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceKey) return;
@@ -56,7 +56,7 @@ async function broadcastSharedUpdate(token: string, payload: Record<string, any>
         Authorization: `Bearer ${serviceKey}`,
       },
       body: JSON.stringify({
-        messages: [{ topic: `reisplan:${token}`, event: 'plan_gewijzigd', payload }],
+        messages: [{ topic: `reisplan:${token}`, event, payload }],
       }),
     });
   } catch {
@@ -81,7 +81,7 @@ async function haalShareRol(admin: any, rijId: string): Promise<string> {
 }
 
 // Server-eigen keys in plan_data: nooit door de client meesturen/overschrijven.
-const SERVER_KEYS = new Set(['_activity', '_lastChange', '_shareExpiresAt', 'shareToken', 'sharePaid', 'reisId', '_participants', '_session']);
+const SERVER_KEYS = new Set(['_activity', '_lastChange', '_shareExpiresAt', 'shareToken', 'sharePaid', 'reisId', '_participants', '_session', '_chat']);
 
 // Leesbare labels voor de activiteitendiff ("wat is er aangepast").
 const FIELD_LABELS: Record<string, string> = {
@@ -189,6 +189,9 @@ function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, pres
     if (oud._lastChange) stored._lastChange = oud._lastChange;
     if (Array.isArray(oud._activity)) stored._activity = oud._activity;
   }
+
+  // Chatgeschiedenis server-side behouden (nooit op basis van clientdata)
+  if (Array.isArray(oud._chat)) stored._chat = oud._chat;
 
   // Aanwezigheid/startstatus server-side mergen (nooit op basis van clientlijsten)
   const pres = mergePresence(oud, presenceOpts?.participant ?? null, !!presenceOpts?.startRequested, !!presenceOpts?.beginNu, presenceOpts?.stap ?? null);
@@ -311,9 +314,31 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         }
 
         const body = await request.json();
-        const { plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap, clientId } = body || {};
+        const { plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap, clientId, chatBericht } = body || {};
         const participantNaam = participant ? sanitizeEditedBy(participant) : null;
         const bronId = typeof clientId === 'string' && clientId.trim() ? clientId.trim().slice(0, 64) : null;
+
+        // Chatbericht van een reisgenoot: server-side aan de geschiedenis
+        // toevoegen (nooit op basis van clientdata) en lichtgewicht
+        // broadcasten. Mag ook in 'view'-modus (meekijken + reageren).
+        if (typeof chatBericht === 'string' && chatBericht.trim()) {
+          const tekst = chatBericht.trim().slice(0, 500);
+          const oudChat = Array.isArray((bestaand.plan_data || {})._chat) ? (bestaand.plan_data as any)._chat : [];
+          const bericht = { id: randomUUID(), by: sanitizeEditedBy(editedBy), tekst, at: new Date().toISOString() };
+          const nieuweChat = [...oudChat, bericht].slice(-50);
+          const chatPlan = { ...(bestaand.plan_data || {}), _chat: nieuweChat };
+          const { error: chatFout } = await admin
+            .from('reisplannen')
+            .update({ plan_data: chatPlan, updated_at: new Date().toISOString() })
+            .eq('id', bestaand.id);
+          if (chatFout) {
+            return NextResponse.json({ success: false, fout: chatFout.message }, { status: 500 });
+          }
+          after(async () => {
+            await broadcastSharedUpdate(token, { bericht, bronId }, 'chat_bericht');
+          });
+          return NextResponse.json({ success: true, chat: nieuweChat, bericht });
+        }
 
         // Alleen-beheer ('view'): planinhoud opslaan is verboden; aanwezigheid
         // registreren (wie is er, welke stap) mag nog wel.
@@ -388,9 +413,23 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   const body = await request.json();
-  const { plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap, clientId } = body || {};
+  const { plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap, clientId, chatBericht } = body || {};
   const participantNaam = participant ? sanitizeEditedBy(participant) : null;
   const bronId = typeof clientId === 'string' && clientId.trim() ? clientId.trim().slice(0, 64) : null;
+
+  // Chatbericht (dev-fallback): zelfde server-side append als de echte route.
+  if (typeof chatBericht === 'string' && chatBericht.trim()) {
+    const tekst = chatBericht.trim().slice(0, 500);
+    const oudChatDev = Array.isArray((devData.plan_data || {})._chat) ? (devData.plan_data as any)._chat : [];
+    const berichtDev = { id: randomUUID(), by: sanitizeEditedBy(editedBy), tekst, at: new Date().toISOString() };
+    const nieuweChatDev = [...oudChatDev, berichtDev].slice(-50);
+    const chatPlanDev = { ...(devData.plan_data || {}), _chat: nieuweChatDev };
+    devShareStore.set(tokenHash, { ...devData, plan_data: chatPlanDev });
+    after(async () => {
+      await broadcastSharedUpdate(token, { bericht: berichtDev, bronId }, 'chat_bericht');
+    });
+    return NextResponse.json({ success: true, chat: nieuweChatDev, bericht: berichtDev });
+  }
 
   let opgeslagen: Record<string, any>;
   if (presenceOnly === true) {
