@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef, Suspense } fr
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { saveReisplan, generateReisId } from '@/lib/reisplannen';
-import { abonneerOpDeelUpdates, getClientId, type DeelWaarschuwing } from '@/lib/realtime-reisplannen';
+import { abonneerOpDeelUpdates, getClientId, type DeelWaarschuwing, type DeelChatBericht } from '@/lib/realtime-reisplannen';
 import { getUserPlan } from '@/lib/plan';
 import { Sparkles, Lock, MessageSquare, Map, Plus, ArrowRight, CheckCircle2, Loader2, User, Copy, Phone, CreditCard, RefreshCw, Share2, Mail, Link2 } from 'lucide-react';
 
@@ -14,6 +14,7 @@ import ChatWizard from './components/chatwizard';
 import ReisDashboard from './components/reisdashboard';
 import InteractieveKaart from './components/interactievekaart';
 import { PrivacyConsentBanner, hasAIConsent } from './components/PrivacyConsentBanner';
+import DeelChat from './components/deelchat';
 import type { Reisvoorziening } from './reisvoorzieningen';
 
 type Stap =
@@ -312,6 +313,7 @@ export default function ReisplannerPage() {
   const [shareRole, setShareRole] = useState<'edit' | 'view'>('edit');
   const [liveVerbonden, setLiveVerbonden] = useState(false);
   const [sharedOpslagStatus, setSharedOpslagStatus] = useState<'idle' | 'bezig' | 'opgeslagen'>('idle');
+  const [chatBerichten, setChatBerichten] = useState<DeelChatBericht[]>([]);
   const [externeMelding, setExterneMelding] = useState<DeelWaarschuwing | null>(null);
   const meldingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -568,6 +570,32 @@ export default function ReisplannerPage() {
     };
   }, [sharedTokenFromUrl, tokenFormatError]);
 
+  // Chatgeschiedenis uit een planstand samenvoegen met de lokale berichten
+  // (uniek op bericht-id, chronologisch, laatste 50). Zo blijft de chat
+  // compleet, ook als een plan-merge een (tijdelijk) oudere stand bevat.
+  const syncChatBerichten = useCallback((nieuw: any[]) => {
+    if (!Array.isArray(nieuw) || nieuw.length === 0) return;
+    setChatBerichten((prev) => {
+      const opId = new Map<string, DeelChatBericht>();
+      for (const m of prev) {
+        if (m?.id) opId.set(m.id, m);
+      }
+      for (const m of nieuw) {
+        if (m?.id && typeof m.tekst === 'string') {
+          opId.set(m.id, {
+            id: m.id,
+            by: typeof m.by === 'string' ? m.by : 'Reisgenoot',
+            tekst: m.tekst,
+            at: typeof m.at === 'string' ? m.at : new Date().toISOString(),
+          });
+        }
+      }
+      return [...opId.values()]
+        .sort((a, b) => String(a.at).localeCompare(String(b.at)))
+        .slice(-50);
+    });
+  }, []);
+
   // Merge een nieuwe serverstand in het lokale profiel: alleen velden die
   // server-side veranderden én lokaal niet vuil zijn (eigen bewerking die
   // nog niet is opgeslagen) worden overgenomen. Zo verschijnen wijzigingen
@@ -578,6 +606,7 @@ export default function ReisplannerPage() {
     const nieuwSerialized = canoniekStringify(nieuwPayload);
 
     setSharedPlanData(nieuwPlan);
+    if (Array.isArray(nieuwPlan._chat)) syncChatBerichten(nieuwPlan._chat);
 
     if (nieuwSerialized === lastSyncedRef.current) {
       // Geen inhoudelijke wijziging — alleen activiteitsinfo bijwerken
@@ -773,7 +802,13 @@ export default function ReisplannerPage() {
         if (meldingTimerRef.current) clearTimeout(meldingTimerRef.current);
         meldingTimerRef.current = setTimeout(() => setExterneMelding(null), 5000);
       },
-      (status) => setLiveVerbonden(status === 'SUBSCRIBED')
+      (status) => setLiveVerbonden(status === 'SUBSCRIBED'),
+      (waarschuwing) => {
+        setChatBerichten(prev => {
+          if (prev.some(m => m.id === waarschuwing.id)) return prev;
+          return [...prev, waarschuwing].sort((a, b) => String(a.at).localeCompare(String(b.at))).slice(-50);
+        });
+      }
     );
     return () => {
       unsubscribe();
@@ -1176,6 +1211,19 @@ export default function ReisplannerPage() {
         },
       };
       return { ...prev, totaalNachten: prev.totaalNachten + 1, dagPlanningsLijst: [...prev.dagPlanningsLijst, nieuweDag] };
+    });
+  };
+
+  const verstuurChatBericht = async (tekst: string) => {
+    const clientId = getClientId();
+    await fetch(`/api/reisplannen/share/${sharedToken}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ 
+        chatBericht: tekst, 
+        editedBy: getShareNaam(sharedToken), 
+        clientId 
+      }),
     });
   };
 
@@ -1974,6 +2022,16 @@ export default function ReisplannerPage() {
             </button>
           </div>
         </div>
+      )}
+
+      {/* CHAT MET REISGENOTEN — zwevende knop + uitklapbaar paneel in gedeelde modus */}
+      {isSharedMode && sharedToken && (
+        <DeelChat
+          berichten={chatBerichten}
+          eigenNaam={getShareNaam(sharedToken) || ''}
+          relatieveTijd={relatieveTijd}
+          onVerstuur={verstuurChatBericht}
+        />
       )}
 
       <PrivacyConsentBanner
