@@ -330,6 +330,9 @@ export default function ReisplannerPage() {
   // Mismatch bij stapbevestiging (non-blocking; toont wat er afdwaas is).
   const [stapMismatch, setStapMismatch] = useState<any>(null);
   const meldingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Laatst naar de server gestuurde aanwezigheidsstap (token:stap), zodat
+  // stapwissel-presence niet dubbel wordt verstuurd.
+  const stapPresenceRef = useRef<string>('');
   // Ref: plan_data uit claim-response (als de claim slaagde, voor AI-input).
   const claimPlanRef = useRef<any>(null);
 
@@ -625,10 +628,11 @@ export default function ReisplannerPage() {
     });
   }, []);
 
-  // Merge een nieuwe serverstand in het lokale profiel: alleen velden die
-  // server-side veranderden én lokaal niet vuil zijn (eigen bewerking die
-  // nog niet is opgeslagen) worden overgenomen. Zo verschijnen wijzigingen
-  // van reisgenoten direct, zonder dat eigen typen wordt overschreven.
+  // Merge een nieuwe serverstand in het lokale profiel: server-side
+  // gewijzigde velden worden overgenomen, behalve vrije-tekstvelden die
+  // lokaal vuil zijn (eigen bewerking die nog niet is opgeslagen). Zo
+  // verschijnen selecties van reisgenoten direct, zonder dat eigen typen
+  // wordt overschreven.
   const mergeRemotePlan = useCallback((nieuwPlan: any) => {
     if (!nieuwPlan || typeof nieuwPlan !== 'object') return;
     const nieuwPayload = gedeeldePayload(nieuwPlan);
@@ -672,16 +676,25 @@ export default function ReisplannerPage() {
     } catch {
       oudObj = {};
     }
+    // Vrije-tekstvelden: alleen déze velden beschermen tegen overschrijven
+    // als ze lokaal al zijn aangepast maar nog niet opgeslagen, zodat typen
+    // niet wordt verstoord door een binnenkomende wijziging. Alle selecties
+    // (landen, datums, voertuig, tempo, ...) worden juist wél direct
+    // overgenomen — dat is de kern van samen plannen.
+    const TEKST_VELDEN = new Set([
+      'vertrekLocatie', 'aankomstLocatie', 'voorWie', 'specifiekeWensen',
+      'voertuigEigenVoorkeuren', 'autoMerkModel', 'notities',
+    ]);
     lastSyncedRef.current = nieuwSerialized;
     setProfiel((prev) => {
       const merged: any = { ...prev };
       for (const k of Object.keys(nieuwPayload)) {
         // Alleen server-side gewijzigde velden overnemen...
         if (canoniekStringify(nieuwPayload[k]) === canoniekStringify(oudObj[k])) continue;
-        // ...en nooit een veld dat lokaal al is aangepast maar nog niet
-        // opgeslagen (vuil): eigen invoer behouden; de autosave stuurt die
-        // straks alsnog mee (bij gelijktijdig bewerken wint de laatste save).
-        if (canoniekStringify((prev as any)[k]) !== canoniekStringify(oudObj[k])) continue;
+        // ...behalve vrije-tekstvelden die lokaal vuil zijn (eigen invoer
+        // die nog niet is opgeslagen): die behouden tot de autosave ze
+        // alsnog meestuurt.
+        if (TEKST_VELDEN.has(k) && canoniekStringify((prev as any)[k]) !== canoniekStringify(oudObj[k])) continue;
         merged[k] = nieuwPayload[k];
       }
       merged._lastChange = nieuwPlan._lastChange;
@@ -877,6 +890,35 @@ export default function ReisplannerPage() {
     };
   }, [isSharedMode, sharedToken, verversGedeeldeReis, mergeRemotePlan, syncChatBerichten]);
 
+  // Huidige wizardstap als aanwezigheid naar de server sturen, zodat
+  // reisgenoten live zien waar je bent ("Piet is bij Datums"). Alleen bij
+  // een daadwerkelijke stapwissel; de server stuurt dit als presenceOnly
+  // broadcast door naar alle andere tabs.
+  useEffect(() => {
+    if (!isSharedMode || !sharedToken) return;
+    const naam = getShareNaam(sharedToken);
+    if (!naam) return;
+    const sleutel = `${sharedToken}:${stap}`;
+    if (stapPresenceRef.current === sleutel) return;
+    stapPresenceRef.current = sleutel;
+    void fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        presenceOnly: true,
+        participant: naam,
+        startRequested: false,
+        beginNu: false,
+        stap,
+        editedBy: naam,
+        clientId: getClientId(),
+      }),
+    }).catch(() => {
+      // Mislukt: volgende stapwissel/render probeert het opnieuw.
+      if (stapPresenceRef.current === sleutel) stapPresenceRef.current = '';
+    });
+  }, [stap, isSharedMode, sharedToken]);
+
   // Timer voor de live-melding opruimen bij unmount
   useEffect(() => () => {
     if (meldingTimerRef.current) clearTimeout(meldingTimerRef.current);
@@ -913,19 +955,14 @@ export default function ReisplannerPage() {
     }
     const isShared = isSharedMode && Boolean(sharedToken);
 
-    // Opslaan wordt onderdrukt tijdens het schrijven van een wizard-stap: in
-    // gedeelde modus wordt alleen opgeslagen via expliciete stap-bevestiging
-    // (ChatWizard → syncSharedProfielNaarServer). Het dashboard-overzicht
-    // ('overzicht_afronding') blijft direct live opslaan (buiten gedeelde modus
-    // ongewijzigd).
+    // Gedeelde modus: profielwijzigingen worden live gesynced (debounced),
+    // zodat reisgenoten selecties direct zien — ook tijdens wizardstappen.
+    // De expliciete stap-bevestiging (ChatWizard → syncSharedProfielNaarServer)
+    // blijft daarnaast bestaan voor de stapchips/mismatch-detectie.
     if (isShared) {
       // Alleen-beheer: nooit inhoud opslaan (server weigert dit ook met 403).
       if (shareRole === 'view') return;
-      // Gedeelde modus: tijdens wizardsteps (alleen 'overzicht_afronding' is
-      // het dashboard overzicht) geen autosave — alleen stap-bevestiging.
-      if (stap !== 'overzicht_afronding') return;
-      // Gedeelde modus: opslaan als de payload afwijkt van de laatst
-      // gesynchroniseerde stand.
+      // Opslaan als de payload afwijkt van de laatst gesynchroniseerde stand.
       const payload = gedeeldePayload(profiel);
       const serialized = canoniekStringify(payload);
       if (serialized === lastSyncedRef.current) return;
@@ -1465,7 +1502,10 @@ export default function ReisplannerPage() {
     const payload = gedeeldePayload(profielOverride ?? profiel);
     if (!payload || typeof payload !== 'object') return false;
     const serialized = canoniekStringify(payload);
-    if (serialized === lastSyncedRef.current) return true;
+    // Bewust géén vroegtijdige return als de payload al gesynced is: de
+    // stap-bevestiging zelf moet altijd server-side worden geregistreerd
+    // (stapchips, mismatch-detectie, generatiequorum), ook als de live
+    // autosave de inhoud zojuist al heeft opgeslagen.
     try {
       const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
         method: 'POST',
@@ -1564,6 +1604,25 @@ export default function ReisplannerPage() {
     delen.push('Laten we beginnen: met wie gaan jullie op avontuur?');
     return delen.join(' ');
   })();
+  const STAP_LABELS: Record<string, string> = {
+    intro: 'Lobby',
+    gezelschap: 'Gezelschap',
+    datums: 'Datums',
+    reisstijl: 'Reisstijl',
+    bestemming_sfeer: 'Bestemming',
+    tempo_budget: 'Tempo & budget',
+    voertuig_keuze: 'Voertuig',
+    voertuig_details: 'Voertuigdetails',
+    route_voorstellen: 'Route kiezen',
+    genereren_klaar: 'Route genereren',
+    overzicht_afronding: 'Reisdashboard',
+  };
+  const bannerDeelnemers: any[] = Array.isArray((sharedPlanData as any)?._participants)
+    ? (sharedPlanData as any)._participants
+    : sharedParticipants;
+  const andereDeelnemers = bannerDeelnemers.filter(
+    (p: any) => p?.name && p.name !== eigenNaam,
+  );
   const sharedBanner = isSharedMode ? (
     <div className="w-full px-3 sm:px-5 lg:px-8 mt-4">
       <div className="bg-white rounded-2xl border border-[#0B7A7B]/30 shadow-sm px-4 py-3">
@@ -1588,7 +1647,17 @@ export default function ReisplannerPage() {
               <> • Nog geen wijzigingen door reisgenoten</>
             )}
           </p>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {andereDeelnemers.map((p: any) => (
+              <span
+                key={p.name}
+                className="inline-flex items-center gap-1.5 text-[10px] font-bold text-[#0B7A7B] bg-[#EEF9F9] border border-teal-200 px-2 py-1 rounded-lg"
+                title={p.stap ? `${p.name} is bij ${STAP_LABELS[p.stap] || p.stap}` : `${p.name} is online`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                {p.name}{p.stap ? `: ${STAP_LABELS[p.stap] || p.stap}` : ''}
+              </span>
+            ))}
             <button
               type="button"
               onClick={() => { setNaamInput(eigenNaam); setShowNaamModal(true); }}

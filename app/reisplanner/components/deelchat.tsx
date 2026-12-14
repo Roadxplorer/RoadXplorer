@@ -22,6 +22,13 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
   const [verstuurBezig, setVerstuurBezig] = useState(false);
   const verstuurBezigRef = useRef(false);
   const geinitRef = useRef(false);
+  // Tijdstip van het allereerste renderen. Berichten met een tijdstip van
+  // vóór dit moment zijn 'geschiedenis' (worden als gelezen gemarkeerd);
+  // berichten ná dit moment kwamen live binnen en blijven ongelezen tot
+  // het paneel wordt geopend. Zonder deze grens markeerde het
+  // initialisatie-effect ook vers binnengekomen berichten als gelezen,
+  // waardoor de popup/badge nooit afging voor het eerste bericht.
+  const mountTijdRef = useRef<number>(Date.now());
   const lijstRef = useRef<HTMLDivElement>(null);
   // Id van het laatst ongelezen bericht waarvoor de popup is weggeklikt;
   // een nieuwer bericht toont de popup opnieuw (de badge blijft altijd staan).
@@ -37,11 +44,22 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
     });
   }, [berichten]);
 
-  // Geschiedenis bij het laden als gelezen markeren (geen valse badge).
+  // Geschiedenis (berichten van vóór het laden van deze pagina) als gelezen
+  // markeren bij het laden — geen valse badge. Berichten die pas ná het laden
+  // binnenkomen blijven ongelezen, ook als het de allereerste batch is.
   useEffect(() => {
     if (!geinitRef.current && zichtbareBerichten.length > 0) {
       geinitRef.current = true;
-      if (!open) setGelezenTot(zichtbareBerichten[zichtbareBerichten.length - 1].id);
+      if (!open) {
+        const grens = mountTijdRef.current;
+        const voorMount = zichtbareBerichten.filter((b) => {
+          const t = b.at ? new Date(b.at).getTime() : NaN;
+          return Number.isFinite(t) && t <= grens;
+        });
+        if (voorMount.length > 0) {
+          setGelezenTot(voorMount[voorMount.length - 1].id);
+        }
+      }
     }
   }, [zichtbareBerichten, open]);
 
