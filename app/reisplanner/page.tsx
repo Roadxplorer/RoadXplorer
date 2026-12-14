@@ -605,12 +605,34 @@ export default function ReisplannerPage() {
     const nieuwPayload = gedeeldePayload(nieuwPlan);
     const nieuwSerialized = canoniekStringify(nieuwPayload);
 
-    setSharedPlanData(nieuwPlan);
+    // Alleen sharedPlanData bijwerken als _participants of _session echt veranderd zijn
+    // (voorkomt knipperen door onnodige re-renders bij polling zonder wijziging).
+    setSharedPlanData((prev: any) => {
+      if (!prev) return nieuwPlan;
+      const prevParticipants = canoniekStringify(prev._participants);
+      const newParticipants = canoniekStringify(nieuwPlan._participants);
+      const prevSession = canoniekStringify(prev._session);
+      const newSession = canoniekStringify(nieuwPlan._session);
+      if (prevParticipants === newParticipants && prevSession === newSession) {
+        // Geen presence-wijziging: behoud oude referentie om re-render te voorkomen
+        return prev;
+      }
+      return nieuwPlan;
+    });
     if (Array.isArray(nieuwPlan._chat)) syncChatBerichten(nieuwPlan._chat);
 
     if (nieuwSerialized === lastSyncedRef.current) {
-      // Geen inhoudelijke wijziging — alleen activiteitsinfo bijwerken
-      setProfiel((prev) => ({ ...prev, _lastChange: nieuwPlan._lastChange, _activity: nieuwPlan._activity } as any));
+      // Geen inhoudelijke wijziging — alleen activiteitsinfo bijwerken als die echt veranderd is
+      setProfiel((prev) => {
+        const lastChangeJson = canoniekStringify((prev as any)._lastChange);
+        const newLastChangeJson = canoniekStringify(nieuwPlan._lastChange);
+        const activityJson = canoniekStringify((prev as any)._activity);
+        const newActivityJson = canoniekStringify(nieuwPlan._activity);
+        if (lastChangeJson === newLastChangeJson && activityJson === newActivityJson) {
+          return prev; // Geen verandering: voorkom re-render
+        }
+        return { ...prev, _lastChange: nieuwPlan._lastChange, _activity: nieuwPlan._activity } as any;
+      });
       return;
     }
 
@@ -769,15 +791,15 @@ export default function ReisplannerPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ presenceOnly: true, participant: naam, startRequested: false, beginNu: false, stap, clientId: getClientId() }),
       }).catch(() => {});
-    }, 400);
+    }, 1000);
     return () => clearTimeout(timer);
   }, [isSharedMode, sharedToken, stap]);
 
-  // Polling als vangnet: in de lobby elke seconde (gate opent automatisch),
+  // Polling als vangnet: in de lobby elke 3 seconden (gate opent automatisch),
   // daarna elke 10 seconden voor het geval een realtime-bericht verloren gaat.
   useEffect(() => {
     if (!isSharedMode || !sharedToken) return;
-    const interval = setInterval(() => { void verversGedeeldeReis(); }, sharedGestart ? 10000 : 1000);
+    const interval = setInterval(() => { void verversGedeeldeReis(); }, sharedGestart ? 10000 : 3000);
     return () => clearInterval(interval);
   }, [isSharedMode, sharedToken, sharedGestart, verversGedeeldeReis]);
 
