@@ -1,4 +1,4 @@
-import { NextResponse, NextRequest } from 'next/server';
+import { NextResponse, NextRequest, after } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { createHash } from 'crypto';
 
@@ -37,6 +37,47 @@ async function zoekRij(admin: any, tokenHash: string, kolommen: string) {
   if (!legacy.error && legacy.data) return legacy.data;
 
   return null;
+}
+
+// Realtime broadcast naar alle openstaande tabs van deze gedeelde reis.
+// Verstuurd via de HTTP-API van Realtime (werkt in serverless functies,
+// zonder persistente socket). Mislukken mag de save nooit laten falen:
+// clients vallen terug op polling.
+async function broadcastSharedUpdate(token: string, payload: Record<string, any>): Promise<void> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !serviceKey) return;
+  try {
+    await fetch(`${url}/realtime/v1/api/broadcast`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+      },
+      body: JSON.stringify({
+        messages: [{ topic: `reisplan:${token}`, event: 'plan_gewijzigd', payload }],
+      }),
+    });
+  } catch {
+    // Stil falen — de polling-fallback op de client vangt dit op.
+  }
+}
+
+// Haal de share-rol ('edit'|'view') op voor een rij-id; 'edit' als de kolom
+// nog niet bestaat (migratie niet toegepast) of bij een fout.
+async function haalShareRol(admin: any, rijId: string): Promise<string> {
+  try {
+    const { data, error } = await admin
+      .from('reisplannen')
+      .select('share_role')
+      .eq('id', rijId)
+      .maybeSingle();
+    if (error || !data) return 'edit';
+    return data.share_role === 'view' ? 'view' : 'edit';
+  } catch {
+    return 'edit';
+  }
 }
 
 // Server-eigen keys in plan_data: nooit door de client meesturen/overschrijven.
@@ -213,11 +254,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
         if (isVerlopen(data)) {
           return NextResponse.json({ success: false, fout: 'Deel-link verlopen.' }, { status: 410 });
         }
+        const shareRole = await haalShareRol(admin, data.id);
         return NextResponse.json({
           success: true,
           bestemming: data.bestemming,
           plan_data: data.plan_data || {},
           share_paid: true,
+          share_role: shareRole,
         });
       }
     } catch (e) {
@@ -237,6 +280,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
       bestemming: devData.bestemming,
       plan_data: devData.plan_data || {},
       share_paid: true,
+      share_role: 'edit',
       dev: true,
     });
   }
@@ -267,8 +311,19 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         }
 
         const body = await request.json();
-        const { plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap } = body || {};
+        const { plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap, clientId } = body || {};
         const participantNaam = participant ? sanitizeEditedBy(participant) : null;
+        const bronId = typeof clientId === 'string' && clientId.trim() ? clientId.trim().slice(0, 64) : null;
+
+        // Alleen-beheer ('view'): planinhoud opslaan is verboden; aanwezigheid
+        // registreren (wie is er, welke stap) mag nog wel.
+        const shareRole = await haalShareRol(admin, bestaand.id);
+        if (shareRole === 'view' && presenceOnly !== true) {
+          return NextResponse.json(
+            { success: false, fout: 'Deze reis is alleen te bekijken. Bewerken is niet mogelijk.' },
+            { status: 403 }
+          );
+        }
 
         let mergedPlan: Record<string, any>;
         if (presenceOnly === true) {
@@ -295,6 +350,22 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           return NextResponse.json({ success: false, fout: error.message }, { status: 500 });
         }
 
+        // Direct iedereen met de code op de hoogte stellen (live update).
+        // `after` garandeert dat de broadcast ook in serverless omgevingen
+        // wordt verstuurd nadat de response al weg is.
+        const wijzigingen = Array.isArray((mergedPlan as any)._lastChange?.changes)
+          ? (mergedPlan as any)._lastChange.changes
+          : [];
+        after(async () => {
+          await broadcastSharedUpdate(token, {
+            by: sanitizeEditedBy(editedBy),
+            at: now,
+            changes: wijzigingen,
+            presenceOnly: presenceOnly === true,
+            bronId,
+          });
+        });
+
         return NextResponse.json({ success: true, plan_data: mergedPlan });
       }
     } catch (e) {
@@ -313,8 +384,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   const body = await request.json();
-  const { plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap } = body || {};
+  const { plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap, clientId } = body || {};
   const participantNaam = participant ? sanitizeEditedBy(participant) : null;
+  const bronId = typeof clientId === 'string' && clientId.trim() ? clientId.trim().slice(0, 64) : null;
 
   let opgeslagen: Record<string, any>;
   if (presenceOnly === true) {
@@ -330,5 +402,19 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (!opgeslagen._shareExpiresAt) opgeslagen._shareExpiresAt = devData.expiresAt;
   }
   devShareStore.set(tokenHash, { ...devData, plan_data: opgeslagen });
+
+  const wijzigingenDev = Array.isArray((opgeslagen as any)._lastChange?.changes)
+    ? (opgeslagen as any)._lastChange.changes
+    : [];
+  after(async () => {
+    await broadcastSharedUpdate(token, {
+      by: sanitizeEditedBy(editedBy),
+      at: new Date().toISOString(),
+      changes: wijzigingenDev,
+      presenceOnly: presenceOnly === true,
+      bronId,
+    });
+  });
+
   return NextResponse.json({ success: true, plan_data: opgeslagen });
 }

@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef, Suspense } fr
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { saveReisplan, generateReisId } from '@/lib/reisplannen';
+import { abonneerOpDeelUpdates, getClientId, type DeelWaarschuwing } from '@/lib/realtime-reisplannen';
 import { getUserPlan } from '@/lib/plan';
 import { Sparkles, Lock, MessageSquare, Map, Plus, ArrowRight, CheckCircle2, Loader2, User, Copy, Phone, CreditCard, RefreshCw, Share2, Mail, Link2 } from 'lucide-react';
 
@@ -307,6 +308,11 @@ export default function ReisplannerPage() {
   const [sharedParticipants, setSharedParticipants] = useState<any[]>([]);
   const [deelnemerStappen, setDeelnemerStappen] = useState<Record<string, string>>({});
   const [mijnGestart, setMijnGestart] = useState(false);
+  // Live-status van de gedeelde reis (Supabase Realtime)
+  const [shareRole, setShareRole] = useState<'edit' | 'view'>('edit');
+  const [liveVerbonden, setLiveVerbonden] = useState(false);
+  const [externeMelding, setExterneMelding] = useState<DeelWaarschuwing | null>(null);
+  const meldingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleUpgradePremium = async () => {
     try {
@@ -494,6 +500,7 @@ export default function ReisplannerPage() {
         setSharedPlanData(data.plan_data || {});
         setSharedToken(sharedTokenFromUrl);
         setIsSharedMode(true);
+        setShareRole(data.share_role === 'view' ? 'view' : 'edit');
         // Sync-baseline vastleggen vóór de profiel-update, zodat de autosave
         // de ongewijzigde initiële snapshot niet direct terugschrijft.
         lastSyncedRef.current = canoniekStringify(gedeeldePayload(data.plan_data || {}));
@@ -626,6 +633,7 @@ export default function ReisplannerPage() {
           startRequested,
           beginNu,
           editedBy: naam || undefined,
+          clientId: getClientId(),
         }),
       });
       if (!res.ok) {
@@ -707,19 +715,47 @@ export default function ReisplannerPage() {
       void fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ presenceOnly: true, participant: naam, startRequested: false, beginNu: false, stap }),
+        body: JSON.stringify({ presenceOnly: true, participant: naam, startRequested: false, beginNu: false, stap, clientId: getClientId() }),
       }).catch(() => {});
     }, 400);
     return () => clearTimeout(timer);
   }, [isSharedMode, sharedToken, stap]);
 
-  // In de lobby pollen: zo verschijnen startende reisgenoten en opent de
-  // gate automatisch, zonder dat dit tabblad de focus hoeft te krijgen.
+  // Polling als vangnet: in de lobby elke seconde (gate opent automatisch),
+  // daarna elke 10 seconden voor het geval een realtime-bericht verloren gaat.
   useEffect(() => {
-    if (!isSharedMode || !sharedToken || sharedGestart) return;
-    const interval = setInterval(() => { void verversGedeeldeReis(); }, 1000);
+    if (!isSharedMode || !sharedToken) return;
+    const interval = setInterval(() => { void verversGedeeldeReis(); }, sharedGestart ? 10000 : 1000);
     return () => clearInterval(interval);
   }, [isSharedMode, sharedToken, sharedGestart, verversGedeeldeReis]);
+
+  // Live-updates via Supabase Realtime: zodra een reisgenoot iets opslaat,
+  // broadcast de API dit naar alle tabs — hier direct vernieuwen + waarschuwen.
+  useEffect(() => {
+    if (!isSharedMode || !sharedToken) return;
+    const unsubscribe = abonneerOpDeelUpdates(
+      sharedToken,
+      (waarschuwing) => {
+        void verversGedeeldeReis();
+        if (waarschuwing.presenceOnly) return;
+        const eigenNaamLive = getShareNaam(sharedToken);
+        if (eigenNaamLive && waarschuwing.by === eigenNaamLive) return;
+        setExterneMelding(waarschuwing);
+        if (meldingTimerRef.current) clearTimeout(meldingTimerRef.current);
+        meldingTimerRef.current = setTimeout(() => setExterneMelding(null), 5000);
+      },
+      (status) => setLiveVerbonden(status === 'SUBSCRIBED')
+    );
+    return () => {
+      unsubscribe();
+      setLiveVerbonden(false);
+    };
+  }, [isSharedMode, sharedToken, verversGedeeldeReis]);
+
+  // Timer voor de live-melding opruimen bij unmount
+  useEffect(() => () => {
+    if (meldingTimerRef.current) clearTimeout(meldingTimerRef.current);
+  }, []);
 
   // Houd de lokale reisplan-kopie bij en sla op in Supabase (of via share-API in shared mode).
   // Alleen minimale, niet-PII data in localStorage (geen username, wensen, notities, etc.)
@@ -753,6 +789,8 @@ export default function ReisplannerPage() {
     const isShared = isSharedMode && Boolean(sharedToken);
 
     if (isShared) {
+      // Alleen-beheer: nooit inhoud opslaan (server weigert dit ook met 403).
+      if (shareRole === 'view') return;
       // Gedeelde modus: alle wizardstappen opslaan (ook vóór een dagplanning),
       // maar alleen als de payload afwijkt van de laatst gesynchroniseerde stand.
       const payload = gedeeldePayload(profiel);
@@ -772,6 +810,7 @@ export default function ReisplannerPage() {
               startRequested: false,
               beginNu: false,
               presenceOnly: false,
+              clientId: getClientId(),
             }),
           });
           if (res.ok) {
@@ -833,7 +872,7 @@ export default function ReisplannerPage() {
     return () => {
       if (timeoutId) clearTimeout(timeoutId);
     };
-  }, [profiel, ingelogdeUser, isSharedMode, sharedToken]);
+  }, [profiel, ingelogdeUser, isSharedMode, sharedToken, shareRole]);
 
   useEffect(() => {
     if (!profiel.datumsFlexibel && profiel.startDatum && profiel.eindDatum) {
@@ -1159,7 +1198,12 @@ export default function ReisplannerPage() {
       <div className="bg-white rounded-2xl border border-[#0B7A7B]/30 shadow-sm px-4 py-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <p className="text-xs font-bold text-[#0B2735] flex-1 min-w-[220px]">
-            Je plant samen
+            <span
+              className={`inline-block w-2 h-2 rounded-full mr-1.5 align-middle ${liveVerbonden ? 'bg-emerald-500 animate-pulse' : 'bg-amber-400'}`}
+              title={liveVerbonden ? 'Live verbonden — wijzigingen verschijnen direct' : 'Verbinden met live-updates…'}
+            />
+            Je plant samen{liveVerbonden ? ' · live' : ''}
+            {shareRole === 'view' ? ' · alleen bekijken' : ''}
             {sharedLastChange ? (
               <>
                 {' '}• Laatst aangepast door{' '}
@@ -1461,7 +1505,7 @@ export default function ReisplannerPage() {
                 </div>
               </div>
             )}
-            <div className="w-full mt-4 pb-safe">
+            <div className="w-full mt-4 pb-safe" inert={shareRole === 'view'}>
               <ReisDashboard
                 profiel={profiel}
                 setProfiel={setProfiel}
@@ -1480,7 +1524,7 @@ export default function ReisplannerPage() {
           </>
         ) : (
           <>
-            <div className="w-full px-2 sm:px-4 lg:px-6 mt-4 pb-safe">
+            <div className="w-full px-2 sm:px-4 lg:px-6 mt-4 pb-safe" inert={shareRole === 'view'}>
               <ChatWizard
                 berichten={berichten}
                 setBerichten={setBerichten}
@@ -1682,7 +1726,7 @@ export default function ReisplannerPage() {
             <div className="space-y-2">
               <h3 className="text-xl font-extrabold text-[#0B2735]">Je reis is klaar om te delen</h3>
               <p className="text-sm text-gray-600">
-                Deel deze 8-cijferige code met je reisgenoten. Zij kunnen deze invullen op de website om jouw reis te bekijken én aan te vullen.
+                Deel deze 8-cijferige code met je reisgenoten. Zij kunnen deze invullen op de website om jouw reis te bekijken én aan te vullen. Wijzigingen verschijnen bij elkaar direct in beeld — samen live plannen.
               </p>
             </div>
 
@@ -1851,6 +1895,30 @@ export default function ReisplannerPage() {
                 Opslaan
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* LIVE-MELDING — verschijnt zodra een reisgenoot iets aanpast */}
+      {externeMelding && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[9999] w-[calc(100%-2rem)] max-w-sm animate-in slide-in-from-bottom-4 fade-in duration-200" role="status" aria-live="polite">
+          <div className="flex items-start gap-3 bg-[#0B2735] text-white rounded-2xl shadow-2xl px-4 py-3 border border-white/15">
+            <span className="mt-0.5 w-2.5 h-2.5 shrink-0 rounded-full bg-emerald-400 animate-pulse" />
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-bold leading-snug">
+                {externeMelding.by === 'Reisgenoot' ? 'Een reisgenoot' : externeMelding.by} heeft iets aangepast
+                {externeMelding.changes.length > 0 ? `: ${externeMelding.changes.join(', ')}` : ''}
+              </p>
+              <p className="text-[10px] text-white/60 mt-0.5">{relatieveTijd(externeMelding.at)} — de planning is automatisch bijgewerkt</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setExterneMelding(null)}
+              aria-label="Melding sluiten"
+              className="shrink-0 text-white/70 hover:text-white text-sm leading-none px-1 cursor-pointer"
+            >
+              ×
+            </button>
           </div>
         </div>
       )}

@@ -25,7 +25,10 @@ const devShareStore: Map<string, DevShareEntry> = globalStore.__devShareStore;
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { plan_data, bestemming } = body || {};
+    const { plan_data, bestemming, share_role } = body || {};
+
+    // 'view' = alleen bekijken; alles anders valt terug op 'edit'
+    const shareRole = share_role === 'view' ? 'view' : 'edit';
 
     if (!plan_data || typeof plan_data !== 'object') {
       return NextResponse.json({ success: false, fout: 'plan_data is verplicht.' }, { status: 400 });
@@ -71,9 +74,30 @@ export async function POST(request: NextRequest) {
         share_token_hash: tokenHash,
         share_paid: true,
         share_expires_at: expiresAt,
+        share_role: shareRole,
         created_at: now,
         updated_at: now,
       });
+
+    if (insertError) {
+      // Zonder share_role-kolom (secure-migratie nog niet toegepast):
+      // probeer opnieuw zonder die kolom, daarna pas het legacy-schema.
+      const secureZonderRol = await admin
+        .from('reisplannen')
+        .insert({
+          user_id: null,
+          bestemming: bestemmingResolved,
+          plan_data: storedPlanData,
+          share_token_hash: tokenHash,
+          share_paid: true,
+          share_expires_at: expiresAt,
+          created_at: now,
+          updated_at: now,
+        });
+      if (!secureZonderRol.error) {
+        insertError = null;
+      }
+    }
 
     if (insertError) {
       const legacy = await admin
