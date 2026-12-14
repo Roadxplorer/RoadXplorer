@@ -822,13 +822,19 @@ export default function ReisplannerPage() {
     const mij = Array.isArray(sharedPlanData._participants)
       ? sharedPlanData._participants.find((p: any) => p.name === naam)
       : undefined;
-    // Terwijl mijn startverzoek nog loopt, de optimistische status niet
-    // terugdraaien op basis van een pollingstand van vóór dat verzoek.
-    setMijnGestart((prev) => (startBezigRef.current && prev ? prev : Boolean(mij?.startedAt)));
+    // Startstatus is eenrichtingsverkeer: wie gestart is, blijft gestart.
+    // Nooit terugdraaien op een vertraagde/verouderde planstand — dat liet
+    // de lobby knipperen en gooide gebruikers terug uit de wizard.
+    setMijnGestart((prev) => prev || Boolean(mij?.startedAt));
+    // Gate vergrendelen: zodra geopend voor deze token, blijft de gedeelde
+    // sessie gestart, welke planstand er later ook binnenkomt.
+    if (gateOpenTokenRef.current === sharedToken) {
+      setSharedGestart(true);
+      return;
+    }
     const started = Boolean(sharedPlanData._session?.startedAt);
     setSharedGestart(started);
     if (!started) return;
-    if (gateOpenTokenRef.current === sharedToken) return;
     gateOpenTokenRef.current = sharedToken;
     setStap(eersteOnvolledigeStap(profiel));
   }, [sharedToken, sharedPlanData, isSharedMode, profiel]);
@@ -898,6 +904,9 @@ export default function ReisplannerPage() {
     if (!isSharedMode || !sharedToken) return;
     const naam = getShareNaam(sharedToken);
     if (!naam) return;
+    // In de lobby geen stap-presence sturen (intro): aanwezigheid loopt daar
+    // via de lobbyknoppen, en elke extra POST is een kans op schrijfconflicten.
+    if (stap === 'intro') return;
     const sleutel = `${sharedToken}:${stap}`;
     if (stapPresenceRef.current === sleutel) return;
     stapPresenceRef.current = sleutel;
@@ -962,6 +971,10 @@ export default function ReisplannerPage() {
     if (isShared) {
       // Alleen-beheer: nooit inhoud opslaan (server weigert dit ook met 403).
       if (shareRole === 'view') return;
+      // In de lobby (gate nog dicht) niet autosaven: de startstatus wordt via
+      // presence-POSTs bijgewerkt en gelijktijdige saves van meerdere tabs
+      // kunnen de gate-state laten knipperen/overschrijven.
+      if (!sharedGestart) return;
       // Opslaan als de payload afwijkt van de laatst gesynchroniseerde stand.
       const payload = gedeeldePayload(profiel);
       const serialized = canoniekStringify(payload);
@@ -1046,7 +1059,7 @@ export default function ReisplannerPage() {
     return () => {
       if (timeoutId) clearTimeout(timeoutId);
     };
-  }, [profiel, ingelogdeUser, isSharedMode, sharedToken, shareRole, stap]);
+  }, [profiel, ingelogdeUser, isSharedMode, sharedToken, shareRole, stap, sharedGestart]);
 
   useEffect(() => {
     if (!profiel.datumsFlexibel && profiel.startDatum && profiel.eindDatum) {

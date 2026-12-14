@@ -80,6 +80,37 @@ async function haalShareRol(admin: any, rijId: string): Promise<string> {
   }
 }
 
+// Werk een gedeelde rij bij met optimistic locking + retry. Twee tabs die
+// tegelijk opslaan (live autosave + presence + chat) mogen elkaars
+// server-side staat (_participants/_session/_chat/_generation) niet
+// overschrijven: de update is geblokkeerd op de zojuist gelezen updated_at.
+// Past een andere request de rij tussentijds aan, dan leest `bouwPlan` de
+// verse stand en wordt de merge opnieuw uitgevoerd (max. 4 pogingen).
+async function werkPlanBijMetVersieCheck(
+  admin: any,
+  rijId: string,
+  bouwPlan: (huidigPlan: Record<string, any>) => Record<string, any>,
+): Promise<Record<string, any>> {
+  for (let poging = 0; poging < 4; poging++) {
+    const { data: huidig, error: leesFout } = await admin
+      .from('reisplannen')
+      .select('plan_data, updated_at')
+      .eq('id', rijId)
+      .maybeSingle();
+    if (leesFout) throw leesFout;
+    const huidigPlan = (huidig?.plan_data || {}) as Record<string, any>;
+    const nieuwPlan = bouwPlan(huidigPlan);
+    const nu = new Date().toISOString();
+    let query = admin.from('reisplannen').update({ plan_data: nieuwPlan, updated_at: nu }).eq('id', rijId);
+    if (huidig?.updated_at) query = query.eq('updated_at', huidig.updated_at);
+    const { data: rijen, error: schrijfFout } = await query.select('id, plan_data, updated_at');
+    if (schrijfFout) throw schrijfFout;
+    if (rijen && rijen.length > 0) return rijen[0].plan_data as Record<string, any>;
+    // 0 rijen bijgewerkt: een andere request was ons voor → verse stand lezen en opnieuw mergen.
+  }
+  throw new Error('VERSIE_CONFLICT');
+}
+
 // Server-eigen keys in plan_data: nooit door de client meesturen/overschrijven.
 const SERVER_KEYS = new Set(['_activity', '_lastChange', '_shareExpiresAt', 'shareToken', 'sharePaid', 'reisId', '_participants', '_session', '_chat', '_generation', '_stepConfirmations', '_fieldConfirmations']);
 
@@ -650,26 +681,39 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         // broadcasten. Mag ook in 'view'-modus (meekijken + reageren).
         if (typeof chatBericht === 'string' && chatBericht.trim()) {
           const tekst = chatBericht.trim().slice(0, 500);
-          const oudChat = Array.isArray((bestaand.plan_data || {})._chat) ? (bestaand.plan_data as any)._chat : [];
           const berichtId = veiligeChatId(chatId);
-          const bestaandBericht = oudChat.find((m: any) => m?.id === berichtId);
-          if (bestaandBericht) {
-            return NextResponse.json({ success: true, chat: oudChat, bericht: bestaandBericht, duplicate: true });
+          let berichtRef: any = null;
+          let duplicaat = false;
+          let chatPlan: Record<string, any>;
+          try {
+            chatPlan = await werkPlanBijMetVersieCheck(admin, bestaand.id, (huidigPlan) => {
+              duplicaat = false;
+              berichtRef = null;
+              const oudChat = Array.isArray(huidigPlan._chat) ? huidigPlan._chat : [];
+              const bestaandBericht = oudChat.find((m: any) => m?.id === berichtId);
+              if (bestaandBericht) {
+                duplicaat = true;
+                berichtRef = bestaandBericht;
+                return huidigPlan;
+              }
+              const bericht = { id: berichtId, by: sanitizeEditedBy(editedBy), tekst, at: new Date().toISOString() };
+              berichtRef = bericht;
+              return { ...huidigPlan, _chat: [...oudChat, bericht].slice(-50) };
+            });
+          } catch (chatFout: any) {
+            return NextResponse.json(
+              { success: false, fout: chatFout?.message || 'Bericht opslaan mislukt.', foutCode: 'VERSIE_CONFLICT' },
+              { status: chatFout?.message === 'VERSIE_CONFLICT' ? 409 : 500 },
+            );
           }
-          const bericht = { id: berichtId, by: sanitizeEditedBy(editedBy), tekst, at: new Date().toISOString() };
-          const nieuweChat = [...oudChat, bericht].slice(-50);
-          const chatPlan = { ...(bestaand.plan_data || {}), _chat: nieuweChat };
-          const { error: chatFout } = await admin
-            .from('reisplannen')
-            .update({ plan_data: chatPlan, updated_at: new Date().toISOString() })
-            .eq('id', bestaand.id);
-          if (chatFout) {
-            return NextResponse.json({ success: false, fout: chatFout.message }, { status: 500 });
+          const chatLijst = Array.isArray(chatPlan._chat) ? chatPlan._chat : [];
+          if (duplicaat) {
+            return NextResponse.json({ success: true, chat: chatLijst, bericht: berichtRef, duplicate: true });
           }
           after(async () => {
-            await broadcastSharedUpdate(token, { bericht, bronId }, 'chat_bericht');
+            await broadcastSharedUpdate(token, { bericht: berichtRef, bronId }, 'chat_bericht');
           });
-          return NextResponse.json({ success: true, chat: nieuweChat, bericht });
+          return NextResponse.json({ success: true, chat: chatLijst, bericht: berichtRef });
         }
 
         // Alleen-beheer ('view'): planinhoud opslaan is verboden; aanwezigheid
@@ -773,36 +817,40 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           });
         }
 
-        let mergedPlan: Record<string, any>;
         let mismatch: ReturnType<typeof detecteerMismatch> = null;
-        if (presenceOnly === true) {
-          // Alleen aanwezigheid/startstatus bijwerken; planinhoud onaangeroerd laten
-          const pres = mergePresence(bestaand.plan_data || {}, participantNaam, !!startRequested, !!beginNu, stap || null);
-          mergedPlan = { ...(bestaand.plan_data || {}), _participants: pres.participants, _session: pres.session };
-        } else {
-          if (!plan_data || typeof plan_data !== 'object') {
-            return NextResponse.json({ success: false, fout: 'plan_data is verplicht.' }, { status: 400 });
-          }
-          const editorNaam = sanitizeEditedBy(editedBy);
-          if (veiligeStepConfirmation) {
-            mismatch = detecteerMismatch(bestaand.plan_data || {}, plan_data, editorNaam, veiligeStepConfirmation);
-          }
-          // Server-side diff voor activiteitendossier (behoud token + vervaldatum uit de bestaande rij)
-          mergedPlan = bouwOpgeslagenPlan(bestaand.plan_data || {}, plan_data, editorNaam, {
-            participant: participantNaam, startRequested: !!startRequested, beginNu: !!beginNu, stap: stap || null,
-            stepConfirmation: veiligeStepConfirmation,
+        if (presenceOnly !== true && (!plan_data || typeof plan_data !== 'object')) {
+          return NextResponse.json({ success: false, fout: 'plan_data is verplicht.' }, { status: 400 });
+        }
+        // Schrijven met versiecheck + retry: gelijktijdige saves/presence/
+        // chat van meerdere tabs overschrijven elkaars _participants/
+        // _session/_chat niet meer (voorkomt knipperende lobby/gate).
+        let mergedPlan: Record<string, any>;
+        try {
+          mergedPlan = await werkPlanBijMetVersieCheck(admin, bestaand.id, (huidigPlan) => {
+            mismatch = null;
+            if (presenceOnly === true) {
+              // Alleen aanwezigheid/startstatus bijwerken; planinhoud onaangeroerd laten
+              const pres = mergePresence(huidigPlan, participantNaam, !!startRequested, !!beginNu, stap || null);
+              return { ...huidigPlan, _participants: pres.participants, _session: pres.session };
+            }
+            const editorNaam = sanitizeEditedBy(editedBy);
+            if (veiligeStepConfirmation) {
+              mismatch = detecteerMismatch(huidigPlan, plan_data, editorNaam, veiligeStepConfirmation);
+            }
+            // Server-side diff voor activiteitendossier (behoud token + vervaldatum uit de bestaande rij)
+            return bouwOpgeslagenPlan(huidigPlan, plan_data, editorNaam, {
+              participant: participantNaam, startRequested: !!startRequested, beginNu: !!beginNu, stap: stap || null,
+              stepConfirmation: veiligeStepConfirmation,
+            });
           });
+        } catch (schrijfFout: any) {
+          return NextResponse.json(
+            { success: false, fout: schrijfFout?.message || 'Opslaan mislukt.', foutCode: 'VERSIE_CONFLICT' },
+            { status: schrijfFout?.message === 'VERSIE_CONFLICT' ? 409 : 500 },
+          );
         }
 
         const now = new Date().toISOString();
-        const { error } = await admin
-          .from('reisplannen')
-          .update({ plan_data: mergedPlan, updated_at: now })
-          .eq('id', bestaand.id);
-
-        if (error) {
-          return NextResponse.json({ success: false, fout: error.message }, { status: 500 });
-        }
 
         // Direct iedereen met de code op de hoogte stellen (live update).
         // `after` garandeert dat de broadcast ook in serverless omgevingen
