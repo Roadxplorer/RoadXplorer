@@ -62,3 +62,37 @@
 - Live-melding "heeft iets aangepast" (externeMelding) en pen-hint "Je kijkt mee" blijven ongewijzigd.
 - Generatiequorum en `_stepConfirmations`-chips ("Laatst bevestigd door …") blijven.
 - Geen wijziging aan wie penhouder wordt (steal-on-click) of aan de server-penhandhaving.
+
+---
+
+## Follow-up (20:35): stapvolging werkt in praktijk nog niet — diagnose + self-healing
+
+Melding gebruiker: "de chatwizard gaat alleen maar door bij 1 gebruiker na het bevestigen. Alles moet in Sync lopen." Testopstelling: **2 browsers, 2 verschillende namen** (naam-botsing uitgesloten).
+
+### Stand van zaken (geverifieerd in HEAD `82e8820`)
+
+- Alle schakels staan in HEAD: conflictstapel weg + presence-hardening (`ccf8769`), volg-effect "Stap volgen" (`page.tsx:971-984`, parallelle sessie `e978f8f`), server slaat `participants[].stap` op en broadcast `plan_data`, viewer neemt `sharedPlanData` bij zodra `_participants`/`_session` wijzigen (`page.tsx:693-712`, incl. polling elke 5s).
+- Statisch geen breuk gevonden in gate-lock, merge-gate of ChatWizard-stapafleiding. Resterende verdachten: (1) stale build/deploy (meldingen kwamen minuten na de pushes; mogelijke proef op productie of oude dev-server), (2) presence-POST van penhouder landt niet structureel (autosave draagt de nieuwe stap niet mee als profiel ongewijzigd is — `serialized === lastSynced` returnt vóór de POST; bevestig-POST draagt alleen de voltooide stap), (3) viewer-guard in volg-effect (`isPenHolder`/`!penHolderNaamServer`/`houderStap` null).
+- Ook gemeld: "Bij stel kan ik nog steeds kinderen kiezen?" — codepad geverifieerd correct in HEAD (`chatwizard.tsx`: veld achter `gezelschap !== 'Stel'`, enige kinderen-input in de app); vermoedelijk dezelfde stale-build. In diagnose stap 0 meeverifiëren.
+
+### Stappen
+
+0. **Diagnose vóór codewijziging** (2 browsers/profielen, verschillende namen, gedeelde reis, beiden gestart; verse build: dev-server herstart of Vercel-deploy van `82e8820` live + harde refresh):
+   - Penhouder bevestigt gezelschap → in viewer-browser: (a) deelnemerslijst-label achter penhouder (`page.tsx` ~1901, "· stuurt: <stap>") bijgewerkt? (b) Network: status van presence-POST na stapwissel; (c) `GET /api/reisplannen/share/<token>`: `_session.penHolder` + `_participants[penhouder].stap`.
+   - Beslisboom: server-stap oud → presence-keten (fix A). Server-stap nieuw maar viewer volgt niet → viewer-guard (fix B). Alles klopt maar gedrag blijft → stale build uitsluiten (herstart/harde refresh) vóór verder zoeken.
+1. **Fix A — presence self-healing** (`page.tsx`): naast het stapwissel-effect een controle voor de penhouder: vergelijk eigen `stap` met eigen participant-stap in `sharedPlanData` (pollstand); wijkt af → presence-POST (zelfde retry/dedupe). Herstelt een verloren POST binnen één poll (~5s) vanzelf. Geen extra content-writes.
+2. **Fix B — alleen indien diagnose B**: log/vaststellen welke guard in het volg-effect (`page.tsx:976-984`) terugkeert en alleen die fixen; geen preventieve rewrite van de keten.
+3. **Stel-check**: na verse build bij Stel testen dat het kinderenveld weg is; blijft het zichtbaar → `profiel.gezelschap`-waarde inspecteren (console) — codepad zelf is in HEAD correct.
+
+### Validatie
+
+- 2 browsers/profielen, verschillende namen: penhouder bevestigt elke stap → viewer springt mee, vooruit én terug (Wijzig).
+- Pen overnemen door de viewer → rollen wisselen; nieuwe penhouder stuurt, andere volgt.
+- Presence-POST blokkeren (devtools) bij penhouder → self-healing herstelt binnen ~5-10s, viewer volgt alsnog.
+- Bij Stel geen kinderenveld; bij Gezin/Persoonlijk wél.
+- `npm run build` + lint op gewijzigde regels.
+
+### Buiten scope follow-up
+
+- Naam-gebaseerde pen-identiteit blijft (zelfde naam in één browserprofiel = bekende beperking; gebruiker test met 2 browsers/namen).
+- Dashboard-viewers volgen de stap in state mee (zichtbaar zodra ze terugkeren naar de wizard) — geen aparte dashboard-sync.

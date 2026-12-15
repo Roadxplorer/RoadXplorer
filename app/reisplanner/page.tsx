@@ -359,6 +359,10 @@ export default function ReisplannerPage() {
   // Laatst naar de server gestuurde aanwezigheidsstap (token:stap), zodat
   // stapwissel-presence niet dubbel wordt verstuurd.
   const stapPresenceRef = useRef<string>('');
+  // Laatste self-healing presence-poging (timestamp): throttle zodat een
+  // aanhoudende afwijking tussen eigen stap en serverstand geen POST-storm
+  // geeft bij elke poll/broadcast.
+  const stapSelfHealRef = useRef<number>(0);
   // Pen-model (steal-on-click): penPendingRef = ik heb zojuist geklikt om
   // over te nemen; de volgende inhouds-POST stuurt penTakeover mee tot de
   // server bevestigt. isPenHolderRef spiegelt de afgeleide penhouder-status
@@ -974,14 +978,20 @@ export default function ReisplannerPage() {
   // penhouder volgt uit diens presence-stap in _participants (het
   // stap-presence-effect post hem bij elke stapwissel van de bestuurder).
   useEffect(() => {
-    if (!isSharedMode || !sharedGestart || isPenHolder || !penHolderNaamServer) return;
+    // Volgen zodra de wizard voor mij open is: eigen start (mijnGestart) óf
+    // gedeelde server-gate (sharedGestart). Alleen sharedGestart eisen was
+    // kwetsbaar: de server-gate opent pas als álle deelnemers gestart zijn
+    // en genoemde niet-starters nooit vervallen — één achtergebleven naam
+    // blokkeerde het volgen voor altijd, terwijl de wizard via mijnGestart
+    // al open stond.
+    if (!isSharedMode || (!sharedGestart && !mijnGestart) || isPenHolder || !penHolderNaamServer) return;
     const deelnemers = Array.isArray((sharedPlanData as any)?._participants) ? (sharedPlanData as any)._participants : [];
     const houder = deelnemers.find((p: any) => p?.name === penHolderNaamServer);
     const houderStap = typeof houder?.stap === 'string' ? houder.stap : null;
     // 'intro' is de lobby: nooit volgen (het gate-effect opent de wizard).
     if (!houderStap || houderStap === 'intro') return;
     setStap((prev) => (prev === houderStap ? prev : (houderStap as Stap)));
-  }, [isSharedMode, sharedGestart, isPenHolder, penHolderNaamServer, sharedPlanData]);
+  }, [isSharedMode, sharedGestart, mijnGestart, isPenHolder, penHolderNaamServer, sharedPlanData]);
 
   // Klik-logboek bijhouden: zodra een keuzeveld lokaal afwijkt van de laatst
   // gesynchroniseerde baseline, onthouden we de ser + het tijdstip. Zo kan
@@ -1127,6 +1137,53 @@ export default function ReisplannerPage() {
       if (stapPresenceRef.current === sleutel) stapPresenceRef.current = '';
     })();
   }, [stap, isSharedMode, sharedToken]);
+
+  // Self-healing presence (penhouder): het stapwissel-effect hierboven vuurt
+  // alleen bij een dep-wissel — mislukt de POST definitief (3 retries/409),
+  // dan wordt de stap nooit meer gepost en volgt de viewer nooit. Vergelijk
+  // daarom bij elke serverstand-update (poll/broadcast) de eigen stap met
+  // de stap die de server van mij kent in _participants; wijkt die af, post
+  // de aanwezigheid opnieuw (gethrottled). Herstelt binnen één poll (~5s).
+  useEffect(() => {
+    if (!isSharedMode || !sharedToken || !sharedPlanData || shareRole === 'view') return;
+    if (!isPenHolder) return;
+    if (stap === 'intro') return;
+    const naam = getShareNaam(sharedToken);
+    if (!naam) return;
+    const deelnemers = Array.isArray((sharedPlanData as any)?._participants) ? (sharedPlanData as any)._participants : [];
+    const mij = deelnemers.find((p: any) => p?.name === naam);
+    if (mij && mij.stap === stap) return;
+    const nuMs = Date.now();
+    if (nuMs - stapSelfHealRef.current < 3000) return;
+    stapSelfHealRef.current = nuMs;
+    void (async () => {
+      const body = JSON.stringify({
+        presenceOnly: true,
+        participant: naam,
+        startRequested: false,
+        beginNu: false,
+        stap,
+        editedBy: naam,
+        clientId: getClientId(),
+      });
+      for (let poging = 0; poging < 3; poging++) {
+        try {
+          const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body,
+          });
+          if (res.ok) {
+            stapPresenceRef.current = `${sharedToken}:${stap}`;
+            return;
+          }
+        } catch {
+          // Netwerkfout: val door naar de volgende poging.
+        }
+        if (poging < 2) await new Promise((r) => setTimeout(r, 800));
+      }
+    })();
+  }, [sharedPlanData, stap, isSharedMode, sharedToken, shareRole, isPenHolder]);
 
   // Timer voor de live-melding opruimen bij unmount
   useEffect(() => () => {
