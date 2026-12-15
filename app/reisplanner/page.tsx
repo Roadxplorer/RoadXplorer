@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { supabase } from '@/lib/supabase';
 import { saveReisplan, generateReisId } from '@/lib/reisplannen';
-import { abonneerOpDeelUpdates, getClientId, type DeelWaarschuwing, type DeelChatBericht, type DeelChatWaarschuwing } from '@/lib/realtime-reisplannen';
+import { abonneerOpDeelUpdates, getClientId, type DeelWaarschuwing, type DeelChatBericht, type DeelChatWaarschuwing, type DeelBelSignalering } from '@/lib/realtime-reisplannen';
 import { getUserPlan } from '@/lib/plan';
 import { Sparkles, Lock, MessageSquare, Map, Plus, ArrowRight, CheckCircle2, Loader2, User, Copy, Phone, CreditCard, RefreshCw, Share2, Mail, Link2 } from 'lucide-react';
 
@@ -351,6 +351,9 @@ export default function ReisplannerPage() {
   const [liveVerbonden, setLiveVerbonden] = useState(false);
   const [sharedOpslagStatus, setSharedOpslagStatus] = useState<'idle' | 'bezig' | 'opgeslagen'>('idle');
   const [chatBerichten, setChatBerichten] = useState<DeelChatBericht[]>([]);
+  // Bel-indicatie: wie er belt in deze gedeelde reis (met vervaltijd; een
+  // afgesloten tab zonder stop-signaal dooft zo vanzelf uit).
+  const [belActief, setBelActief] = useState<{ naam: string; tot: number } | null>(null);
   const [externeMelding, setExterneMelding] = useState<DeelWaarschuwing | null>(null);
   const meldingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Laatst naar de server gestuurde aanwezigheidsstap (token:stap), zodat
@@ -965,6 +968,21 @@ export default function ReisplannerPage() {
     setStap(eersteOnvolledigeStap(profiel));
   }, [sharedToken, sharedPlanData, isSharedMode, profiel]);
 
+  // Stap volgen (pen-model): de penhouder is de bestuurder — bevestigt die
+  // een stap met de gele knop en gaat door naar de volgende, dan springt de
+  // wizard bij alle viewers mee naar dezelfde stap. De stap van de
+  // penhouder volgt uit diens presence-stap in _participants (het
+  // stap-presence-effect post hem bij elke stapwissel van de bestuurder).
+  useEffect(() => {
+    if (!isSharedMode || !sharedGestart || isPenHolder || !penHolderNaamServer) return;
+    const deelnemers = Array.isArray((sharedPlanData as any)?._participants) ? (sharedPlanData as any)._participants : [];
+    const houder = deelnemers.find((p: any) => p?.name === penHolderNaamServer);
+    const houderStap = typeof houder?.stap === 'string' ? houder.stap : null;
+    // 'intro' is de lobby: nooit volgen (het gate-effect opent de wizard).
+    if (!houderStap || houderStap === 'intro') return;
+    setStap((prev) => (prev === houderStap ? prev : (houderStap as Stap)));
+  }, [isSharedMode, sharedGestart, isPenHolder, penHolderNaamServer, sharedPlanData]);
+
   // Klik-logboek bijhouden: zodra een keuzeveld lokaal afwijkt van de laatst
   // gesynchroniseerde baseline, onthouden we de ser + het tijdstip. Zo kan
   // mergeRemotePlan een recent eigen klikje kan beschermen tegen overschrijven.
@@ -1038,6 +1056,13 @@ export default function ReisplannerPage() {
       },
       (waarschuwing: DeelChatWaarschuwing) => {
         syncChatBerichten([waarschuwing]);
+      },
+      (signalering: DeelBelSignalering) => {
+        if (signalering.aan) {
+          setBelActief({ naam: signalering.naam, tot: Date.now() + 180_000 });
+        } else {
+          setBelActief((prev) => (prev && prev.naam === signalering.naam ? null : prev));
+        }
       }
     );
     return () => {
@@ -1045,6 +1070,14 @@ export default function ReisplannerPage() {
       setLiveVerbonden(false);
     };
   }, [isSharedMode, sharedToken, verversGedeeldeReis, mergeRemotePlan, syncChatBerichten]);
+
+  // Bel-indicatie laten uitdoven als het laatste heartbeat-signaal te lang
+  // geleden is (bellende tab gesloten zonder ophang-signaal).
+  useEffect(() => {
+    if (!belActief) return;
+    const timer = setTimeout(() => setBelActief(null), Math.max(0, belActief.tot - Date.now()));
+    return () => clearTimeout(timer);
+  }, [belActief]);
 
   // Huidige wizardstap als aanwezigheid naar de server sturen, zodat
   // reisgenoten live zien waar je bent ("Piet is bij Datums"). Alleen bij
@@ -2579,6 +2612,9 @@ export default function ReisplannerPage() {
           eigenNaam={getShareNaam(sharedToken) || ''}
           relatieveTijd={relatieveTijd}
           onVerstuur={verstuurChatBericht}
+          sharedToken={sharedToken}
+          belEnabled={process.env.NEXT_PUBLIC_BELLEN_AAN === '1'}
+          belActiefNaam={belActief?.naam ?? null}
         />
       )}
 

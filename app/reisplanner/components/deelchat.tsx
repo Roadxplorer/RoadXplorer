@@ -408,6 +408,20 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
         </div>
       )}
 
+      {/* Zwevende belknop links van de chatknop: direct bellen/meedoen zonder
+          eerst het paneel te openen; het paneel (met gespreksbalk) klapt open. */}
+      {belEnabled && sharedToken && belStatus === 'idle' && (
+        <button
+          type="button"
+          onClick={() => { setOpen(true); void startBel(); }}
+          aria-label={belActiefNaam ? `${belActiefNaam} is aan het bellen — klik om mee te doen` : 'Bel met je reisgenoten'}
+          title={belActiefNaam ? `${belActiefNaam} is aan het bellen — doe mee` : 'Bel met je reisgenoten'}
+          className={`fixed right-[4.75rem] sm:right-[5.5rem] bottom-4 sm:bottom-5 z-[70] w-13 h-13 sm:w-14 sm:h-14 rounded-full shadow-2xl border border-white/40 flex items-center justify-center transition cursor-pointer ${belActiefNaam ? 'bg-amber-400 text-[#0B2735] animate-pulse' : 'bg-[#0B7A7B] hover:bg-[#0B4455] text-white'}`}
+        >
+          <Phone className="w-6 h-6" />
+        </button>
+      )}
+
       {/* Zwevende chatknop met ongelezen-teller */}
       <button
         type="button"
@@ -420,11 +434,6 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
         {!open && ongelezen > 0 && (
           <span className="absolute -top-1.5 -right-1.5 min-w-[24px] h-6 px-1.5 rounded-full bg-red-500 text-white text-[11px] font-black flex items-center justify-center shadow-lg border-2 border-white animate-bounce">
             {ongelezen > 9 ? '9+' : ongelezen}
-          </span>
-        )}
-        {belEnabled && belActiefNaam && !open && belStatus !== 'in-gesprek' && (
-          <span className="absolute -bottom-1 -left-1 w-6 h-6 rounded-full bg-emerald-500 flex items-center justify-center shadow-lg border-2 border-white animate-pulse" aria-hidden="true">
-            <Phone className="w-3 h-3 text-white" />
           </span>
         )}
       </button>
