@@ -17,7 +17,7 @@ interface DeelChatProps {
 // Zwevende chatknop + uitklapbaar paneel voor de live samenwerking in
 // gedeelde modus (lobby, ChatWizard en reisdashboard). Berichten lopen via
 // de share-API + realtime-broadcast van de gedeelde reis.
-export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTijd, sharedToken, belEnabled = false, belActiefNaam = null }: DeelChatProps) {
+export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTijd, sharedToken, belEnabled = true, belActiefNaam = null }: DeelChatProps) {
   const [open, setOpen] = useState(false);
   const [invoer, setInvoer] = useState('');
   // Id van het laatst gelezen bericht; bepaalt de ongelezen-teller.

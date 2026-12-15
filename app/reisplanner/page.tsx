@@ -2613,7 +2613,6 @@ export default function ReisplannerPage() {
           relatieveTijd={relatieveTijd}
           onVerstuur={verstuurChatBericht}
           sharedToken={sharedToken}
-          belEnabled={process.env.NEXT_PUBLIC_BELLEN_AAN === '1'}
           belActiefNaam={belActief?.naam ?? null}
         />
       )}
