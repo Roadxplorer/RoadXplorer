@@ -2612,23 +2612,23 @@ export default function ReisplannerPage() {
         </div>
       )}
 
-      {/* LIVE-MELDING — verschijnt zodra een reisgenoot iets aanpast */}
+      {/* LIVE-MELDING — rechtsboven onder de header (zelfde lichte kaartstijl als de chat-popup), zodat hij geen knoppen/onderbalk onderaan bedekt */}
       {externeMelding && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[9999] w-[calc(100%-2rem)] max-w-sm animate-in slide-in-from-bottom-4 fade-in duration-200" role="status" aria-live="polite">
-          <div className="flex items-start gap-3 bg-[#0B2735] text-white rounded-2xl shadow-2xl px-4 py-3 border border-white/15">
+        <div className="fixed top-24 right-3 sm:right-4 z-[9999] w-[calc(100%-1.5rem)] max-w-sm animate-in slide-in-from-top-4 fade-in duration-200" role="status" aria-live="polite">
+          <div className="flex items-start gap-3 bg-white text-[#0B2735] rounded-2xl shadow-2xl px-4 py-3 border border-[#0B7A7B]/25">
             <span className="mt-0.5 w-2.5 h-2.5 shrink-0 rounded-full bg-emerald-400 animate-pulse" />
             <div className="flex-1 min-w-0">
               <p className="text-xs font-bold leading-snug">
                 {externeMelding.by === 'Reisgenoot' ? 'Een reisgenoot' : externeMelding.by} heeft iets aangepast
                 {externeMelding.changes.length > 0 ? `: ${externeMelding.changes.join(', ')}` : ''}
               </p>
-              <p className="text-[10px] text-white/60 mt-0.5">{relatieveTijd(externeMelding.at)} — de planning is automatisch bijgewerkt</p>
+              <p className="text-[10px] text-gray-500 mt-0.5">{relatieveTijd(externeMelding.at)} — de planning is automatisch bijgewerkt</p>
             </div>
             <button
               type="button"
               onClick={() => setExterneMelding(null)}
               aria-label="Melding sluiten"
-              className="shrink-0 text-white/70 hover:text-white text-sm leading-none px-1 cursor-pointer"
+              className="shrink-0 text-gray-400 hover:text-gray-600 text-sm leading-none px-1 cursor-pointer"
             >
               ×
             </button>
