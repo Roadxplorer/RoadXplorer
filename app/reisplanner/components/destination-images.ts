@@ -70,6 +70,12 @@ function vergrootWikimediaThumb(url: string, breedte = 1280): string {
 // locator-kaarten komen regelmatig als eerste beeld voor. Herkenning loopt
 // via de bestandsnaam in de Wikimedia-URL (met woordgrenzen, zodat namen als
 // "Flagstaff" of "Maputo" niet ten onrechte worden geweigerd).
+//
+// Daarnaast weigeren we als bestemmingsbeeld ongeschikte onderwerpen:
+// personen/portretten, producten/voedsel/verpakkingen en overige niet-foto's
+// (standbeelden, schilderijen, diagrammen, munten, logo's). Alleen natuur-
+// en stadsbeelden horen in de wizard/dashboard thuis; geweigerde beelden
+// vallen terug op de gecureerde IMAGE_MAP of premium-natuurfallback.
 export function isVlagOfKaartBeeld(url: string): boolean {
   if (!url) return true;
   let genormaliseerd = url;
@@ -78,10 +84,16 @@ export function isVlagOfKaartBeeld(url: string): boolean {
   } catch {
     // Ongeldige percent-encoding: val terug op de ruwe URL.
   }
-  genormaliseerd = genormaliseerd.replace(/_/g, ' ').toLowerCase();
+  genormaliseerd = genormaliseerd.replace(/[_-]/g, ' ').toLowerCase();
   if (genormaliseerd.includes('.svg') || genormaliseerd.includes('.eps')) return true;
-  return /(^|[^a-z])(flag|vlag|vaandel|banner|map|kaart|locator|emblem|seal|zegel|signet|wapen|blazoen|blazon)([^a-z]|$)/.test(genormaliseerd)
-    || genormaliseerd.includes('coat of arms');
+  return /(^|[^a-z])(flag|vlag|vaandel|banner|map|kaart|locator|emblem|seal|zegel|signet|wapen|blazoen|blazon|coat of arms|persoon|personen|people|person|portret|portrait|selfie|gezicht|face|faces|man|woman|women|men|boy|girl|child|children|baby|monnik|monk|priest|priester|soldaat|soldier|soldiers|military|leger|politicus|politician|president|minister|king|queen|koning|koningin|paus|pope|acteur|actrice|actor|actress|zanger|singer|musician|muzikant|kunstenaar|writer|schrijver|dichter|product|producten|logo|merk|brand|label|verpakking|packaging|food|voedsel|eten|gerecht|dish|cuisine|keuken|kitchen|recipe|recept|ingredient|ingredienten|meal|maaltijd|ontbijt|breakfast|lunch|dinner|snack|dessert|taart|cake|kaas|cheese|chocolade|chocolate|koffie|coffee|thee|tea|wijn|wine|bier|beer|bottle|fles|glas|blik|sticker|poster|affiche|advertentie|advertisement|shop|winkel|store|souvenir|cadeau|gift|markt|market|kraam|stall|standbeeld|statue|sculpture|beeldhouwwerk|painting|schilderij|drawing|tekening|illustration|illustratie|sketch|schets|cartoon|comic|meme|diagram|grafiek|chart|tabel|signature|handtekening|autograph|stamp|postzegel|coin|munt|banknote|bankbiljet|currency|penning|medal|medaille|icon|icoon|symbool|symbol|inscription|inscriptie|plaque|gedenkplaat|screenshot)([^a-z]|$)/.test(genormaliseerd);
+}
+
+// Staand formaat (hoger dan breed) is bij plaatsbeelden vrijwel nooit een
+// landschap of stadsgezicht, maar wél kenmerkend voor personen en producten.
+// Alleen weigeren als beide afmetingen bekend zijn.
+function isStaandBeeld(breedte: unknown, hoogte: unknown): boolean {
+  return typeof breedte === 'number' && typeof hoogte === 'number' && hoogte > breedte;
 }
 
 function normaliseerNamen(naam: string, mapped?: string): string[] {
@@ -93,7 +105,7 @@ function normaliseerNamen(naam: string, mapped?: string): string[] {
 
 interface WikiSearchResponse {
   query?: {
-    pages?: Record<string, { original?: { source?: string }; thumbnail?: { source?: string } }>;
+    pages?: Record<string, { original?: { source?: string; width?: number; height?: number }; thumbnail?: { source?: string } }>;
   };
 }
 
@@ -118,6 +130,7 @@ async function wikipediaSummaryFoto(query: string, lang: string, breedte = 1280)
   try {
     const data = await res.json();
     if (data?.type === 'disambiguation') return null;
+    if (isStaandBeeld(data?.originalimage?.width, data?.originalimage?.height)) return null;
     const thumb = data?.thumbnail?.source as string | undefined;
     const original = data?.originalimage?.source as string | undefined;
     if (thumb && !isVlagOfKaartBeeld(thumb)) return vergrootWikimediaThumb(thumb, breedte);
@@ -148,6 +161,7 @@ async function wikipediaSearchFoto(query: string, lang: string, breedte = 1280):
     const pages = data?.query?.pages;
     if (!pages) return null;
     const eerste = Object.values(pages)[0];
+    if (isStaandBeeld(eerste?.original?.width, eerste?.original?.height)) return null;
     const thumb = eerste?.thumbnail?.source;
     const original = eerste?.original?.source;
     if (thumb && !isVlagOfKaartBeeld(thumb)) return vergrootWikimediaThumb(thumb, breedte);
@@ -171,6 +185,7 @@ async function wikipediaSummaryOrigineel(query: string, lang: string): Promise<s
   try {
     const data = await res.json();
     if (data?.type === 'disambiguation') return null;
+    if (isStaandBeeld(data?.originalimage?.width, data?.originalimage?.height)) return null;
     const original = data?.originalimage?.source as string | undefined;
     if (original && !isVlagOfKaartBeeld(original)) return original;
     const thumb = data?.thumbnail?.source as string | undefined;
