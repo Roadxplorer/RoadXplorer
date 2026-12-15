@@ -1,20 +1,23 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { MessageCircle, X, Send } from 'lucide-react';
-import type { DeelChatBericht } from '@/lib/realtime-reisplannen';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MessageCircle, X, Send, Phone, PhoneOff, Mic, MicOff } from 'lucide-react';
+import { getClientId, type DeelChatBericht } from '@/lib/realtime-reisplannen';
 
 interface DeelChatProps {
   berichten: DeelChatBericht[];
   eigenNaam: string;
   onVerstuur: (tekst: string) => void | Promise<void>;
   relatieveTijd: (iso?: string | null) => string;
+  sharedToken?: string | null;
+  belEnabled?: boolean;
+  belActiefNaam?: string | null;
 }
 
 // Zwevende chatknop + uitklapbaar paneel voor de live samenwerking in
 // gedeelde modus (lobby, ChatWizard en reisdashboard). Berichten lopen via
 // de share-API + realtime-broadcast van de gedeelde reis.
-export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTijd }: DeelChatProps) {
+export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTijd, sharedToken, belEnabled = false, belActiefNaam = null }: DeelChatProps) {
   const [open, setOpen] = useState(false);
   const [invoer, setInvoer] = useState('');
   // Id van het laatst gelezen bericht; bepaalt de ongelezen-teller.
@@ -33,6 +36,13 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
   // Id van het laatst ongelezen bericht waarvoor de popup is weggeklikt;
   // een nieuwer bericht toont de popup opnieuw (de badge blijft altijd staan).
   const [popupVerbergenId, setPopupVerbergenId] = useState<string | null>(null);
+  const [belStatus, setBelStatus] = useState<'idle' | 'laden' | 'in-gesprek'>('idle');
+  const [belMelding, setBelMelding] = useState<string | null>(null);
+  const [belDeelnemers, setBelDeelnemers] = useState<{ id: string; naam: string }[]>([]);
+  const [geluidAan, setGeluidAan] = useState(true);
+  const [actieveSpreker, setActieveSpreker] = useState<string | null>(null);
+  const belCallRef = useRef<any>(null);
+  const belHeartbeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Laatste verdedigingslinie tegen dubbele bubbles: één bericht per server-id.
   const zichtbareBerichten = useMemo(() => {
@@ -112,6 +122,111 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
     }
   };
 
+  const meldBelSignaal = useCallback((aan: boolean) => {
+    if (!sharedToken) return;
+    void fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}/bel`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      keepalive: true,
+      body: JSON.stringify({ actie: 'signaal', aan, naam: eigenNaam || 'Reisgenoot', clientId: getClientId() }),
+    }).catch(() => {});
+  }, [sharedToken, eigenNaam]);
+
+  const verversBelDeelnemers = (call: any) => {
+    try {
+      const deelnemers = Object.values(call.participants() || {}).map((p: any) => ({
+        id: typeof p?.session_id === 'string' ? p.session_id : '',
+        naam: typeof p?.user_name === 'string' && p.user_name ? p.user_name : 'Reisgenoot',
+      })).filter((d: { id: string }) => d.id);
+      setBelDeelnemers(deelnemers);
+    } catch {
+      // Deelnemerslijst is informatief; een fout mag het gesprek niet breken.
+    }
+  };
+
+  const stopBel = useCallback(async () => {
+    if (belHeartbeatRef.current) {
+      clearInterval(belHeartbeatRef.current);
+      belHeartbeatRef.current = null;
+    }
+    meldBelSignaal(false);
+    const call = belCallRef.current;
+    belCallRef.current = null;
+    setBelStatus('idle');
+    setBelDeelnemers([]);
+    setActieveSpreker(null);
+    setGeluidAan(true);
+    if (call) {
+      try { await call.leave(); } catch { /* al weg */ }
+      try { await call.destroy(); } catch { /* al vernietigd */ }
+    }
+  }, [meldBelSignaal]);
+
+  useEffect(() => () => { void stopBel(); }, [stopBel]);
+
+  const startBel = async () => {
+    if (!sharedToken || belStatus !== 'idle') return;
+    setBelStatus('laden');
+    setBelMelding(null);
+    try {
+      const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}/bel`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ actie: 'token', naam: eigenNaam || 'Reisgenoot', clientId: getClientId() }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success || !data.roomUrl || !data.token) {
+        throw new Error(data?.fout || 'Bellen is nu niet beschikbaar.');
+      }
+      const { default: Daily } = await import('@daily-co/daily-js');
+      const call: any = Daily.createCallObject();
+      belCallRef.current = call;
+      call.on('joined-meeting', () => {
+        setBelStatus('in-gesprek');
+        verversBelDeelnemers(call);
+        meldBelSignaal(true);
+        if (belHeartbeatRef.current) clearInterval(belHeartbeatRef.current);
+        belHeartbeatRef.current = setInterval(() => meldBelSignaal(true), 60_000);
+      });
+      call.on('participant-joined', () => verversBelDeelnemers(call));
+      call.on('participant-left', () => verversBelDeelnemers(call));
+      call.on('participant-updated', () => verversBelDeelnemers(call));
+      call.on('active-speaker-change', (e: any) => {
+        setActieveSpreker(typeof e?.activeSpeaker?.peerId === 'string' ? e.activeSpeaker.peerId : null);
+      });
+      call.on('camera-error', () => {
+        setBelMelding('Microfoon niet beschikbaar. Sta de microfoon toe in je browserinstellingen om mee te praten.');
+        setGeluidAan(false);
+      });
+      call.on('error', (e: any) => {
+        setBelMelding(typeof e?.errorMsg === 'string' && e.errorMsg ? `Er ging iets mis met het gesprek: ${e.errorMsg}` : 'Er ging iets mis met het gesprek.');
+      });
+      await call.join({
+        url: data.roomUrl,
+        token: data.token,
+        userName: eigenNaam || 'Reisgenoot',
+        startVideoOff: true,
+      });
+    } catch (e: any) {
+      const call = belCallRef.current;
+      belCallRef.current = null;
+      if (call) {
+        try { await call.destroy(); } catch { /* al vernietigd */ }
+      }
+      setBelStatus('idle');
+      setBelMelding(e?.message ? `Bellen lukt nu niet: ${e.message} De chat blijft gewoon werken.` : 'Bellen is nu niet beschikbaar — de chat blijft gewoon werken.');
+    }
+  };
+
+  const wisselGeluid = () => {
+    const call = belCallRef.current;
+    const sessie = call?.participants()?.local?.session_id;
+    if (!call || typeof sessie !== 'string') return;
+    const nieuw = !geluidAan;
+    call.updateParticipant(sessie, { setAudio: nieuw });
+    setGeluidAan(nieuw);
+  };
+
   return (
     <>
       {/* Uitklapbaar chatpaneel */}
@@ -125,6 +240,17 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
               <p className="text-white font-extrabold text-sm leading-tight">Samen plannen</p>
               <p className="text-teal-200/80 text-[10px] leading-tight">Chat met je reisgenoten</p>
             </div>
+            {belEnabled && sharedToken && belStatus === 'idle' && (
+              <button
+                type="button"
+                onClick={() => { void startBel(); }}
+                aria-label={belActiefNaam ? `${belActiefNaam} is aan het bellen — klik om mee te doen` : 'Bel met je reisgenoten'}
+                title={belActiefNaam ? `${belActiefNaam} is aan het bellen — doe mee` : 'Bel met je reisgenoten'}
+                className={`shrink-0 w-9 h-9 rounded-full flex items-center justify-center transition cursor-pointer ${belActiefNaam ? 'bg-amber-400 text-[#0B2735] animate-pulse' : 'bg-white/10 text-white hover:bg-white/20'}`}
+              >
+                <Phone className="w-4 h-4" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setOpen(false)}
@@ -134,6 +260,62 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
               <X className="w-4 h-4" />
             </button>
           </div>
+
+          {belEnabled && sharedToken && (belStatus !== 'idle' || belMelding || belActiefNaam) && (
+            <div className="px-3 py-2.5 border-b border-teal-100 bg-[#EEF9F9] shrink-0">
+              {belMelding && (
+                <div className="flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 px-2.5 py-2 mb-2">
+                  <p className="flex-1 text-[11px] font-semibold text-amber-900 leading-snug">{belMelding}</p>
+                  <button type="button" onClick={() => setBelMelding(null)} aria-label="Melding sluiten" className="shrink-0 text-amber-700 hover:text-amber-900 cursor-pointer">
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+              {belStatus === 'laden' && (
+                <p className="text-[11px] font-bold text-[#0B4455]">Bellen wordt gestart…</p>
+              )}
+              {belStatus === 'in-gesprek' ? (
+                <div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {belDeelnemers.map((d) => (
+                      <span
+                        key={d.id}
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold bg-white text-[#0B2735] border border-teal-200 ${actieveSpreker === d.id ? 'ring-2 ring-amber-400' : ''}`}
+                      >
+                        <span className="w-5 h-5 rounded-full bg-[#0B7A7B] text-white flex items-center justify-center text-[9px] font-black">{d.naam.charAt(0) || '?'}</span>
+                        {d.naam}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-2 mt-2.5">
+                    <button
+                      type="button"
+                      onClick={wisselGeluid}
+                      aria-label={geluidAan ? 'Microfoon uitzetten' : 'Microfoon aanzetten'}
+                      className={`h-9 px-3 rounded-full flex items-center gap-1.5 text-[11px] font-bold transition cursor-pointer ${geluidAan ? 'bg-[#0B7A7B] text-white hover:bg-[#0B4455]' : 'bg-red-100 text-red-700 hover:bg-red-200'}`}
+                    >
+                      {geluidAan ? <Mic className="w-4 h-4" /> : <MicOff className="w-4 h-4" />}
+                      {geluidAan ? 'Geluid aan' : 'Gedempt'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { void stopBel(); }}
+                      aria-label="Gesprek verlaten"
+                      className="h-9 px-3 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center gap-1.5 text-[11px] font-bold transition cursor-pointer"
+                    >
+                      <PhoneOff className="w-4 h-4" />
+                      Ophangen
+                    </button>
+                  </div>
+                </div>
+              ) : belStatus === 'idle' && belActiefNaam ? (
+                <p className="text-[11px] font-bold text-[#0B4455] leading-snug flex items-center gap-1.5">
+                  <Phone className="w-3.5 h-3.5 shrink-0 text-[#0B7A7B]" />
+                  {belActiefNaam} is aan het bellen — tik op de belknop om mee te doen.
+                </p>
+              ) : null}
+            </div>
+          )}
 
           <div ref={lijstRef} className="flex-1 overflow-y-auto px-3 py-3 space-y-2.5 bg-[#F4F6F7]">
             {zichtbareBerichten.length === 0 ? (
@@ -238,6 +420,11 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
         {!open && ongelezen > 0 && (
           <span className="absolute -top-1.5 -right-1.5 min-w-[24px] h-6 px-1.5 rounded-full bg-red-500 text-white text-[11px] font-black flex items-center justify-center shadow-lg border-2 border-white animate-bounce">
             {ongelezen > 9 ? '9+' : ongelezen}
+          </span>
+        )}
+        {belEnabled && belActiefNaam && !open && belStatus !== 'in-gesprek' && (
+          <span className="absolute -bottom-1 -left-1 w-6 h-6 rounded-full bg-emerald-500 flex items-center justify-center shadow-lg border-2 border-white animate-pulse" aria-hidden="true">
+            <Phone className="w-3 h-3 text-white" />
           </span>
         )}
       </button>

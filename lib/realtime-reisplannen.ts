@@ -37,6 +37,18 @@ export type DeelChatWaarschuwing = DeelChatBericht & {
   bronId: string | null;
 };
 
+// Signaal dat een reisgenoot een belgesprek in de gedeelde reis start/stopt
+// (event 'bel_actief' via de bel-endpoint). Alleen een indicatie om mee te
+// doen; het gesprek zelf loopt via Daily.
+export type DeelBelSignalering = {
+  // Wie belt (weergavenaam, of 'Reisgenoot')
+  naam: string;
+  // true = gesprek gestart/actief (heartbeat), false = gesprek gestopt
+  aan: boolean;
+  // Tab-id van de afzender; eigen signalen worden genegeerd
+  bronId: string | null;
+};
+
 export function deelkanaalNaam(token: string): string {
   return `reisplan:${token}`;
 }
@@ -68,7 +80,8 @@ export function abonneerOpDeelUpdates(
   token: string,
   onUpdate: (waarschuwing: DeelWaarschuwing) => void,
   onStatus?: (status: string) => void,
-  onChatBerichten?: (waarschuwing: DeelChatWaarschuwing) => void
+  onChatBerichten?: (waarschuwing: DeelChatWaarschuwing) => void,
+  onBelSignalering?: (signalering: DeelBelSignalering) => void
 ): () => void {
   const clientId = getClientId();
   const channel = supabase
@@ -95,6 +108,14 @@ export function abonneerOpDeelUpdates(
         by: typeof bericht.by === 'string' ? bericht.by : 'Reisgenoot',
         tekst: bericht.tekst,
         at: typeof bericht.at === 'string' ? bericht.at : new Date().toISOString(),
+        bronId: typeof payload.bronId === 'string' ? payload.bronId : null,
+      });
+    })
+    .on('broadcast', { event: 'bel_actief' }, ({ payload }) => {
+      if (!payload || payload.bronId === clientId || !onBelSignalering) return;
+      onBelSignalering({
+        naam: typeof payload.naam === 'string' ? payload.naam.slice(0, 40) : 'Reisgenoot',
+        aan: payload.aan === true,
         bronId: typeof payload.bronId === 'string' ? payload.bronId : null,
       });
     })
