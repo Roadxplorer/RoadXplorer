@@ -224,6 +224,9 @@ export default function ReisplannerPage() {
     const params = new URLSearchParams(window.location.search);
     return params.get('betaald') === '1' && Boolean(params.get('token'));
   });
+  // Solo gepland via "Plan voor jezelf" / directe wizard-start: dan blijft
+  // de deelcode-banner in de ChatWizard weg (geen samen-plannen gekozen).
+  const [alleenPlannen, setAlleenPlannen] = useState(false);
   const [tokenInput, setTokenInput] = useState('');
   const openDeelcode = () => {
     if (tokenInput.length !== 8 || typeof window === 'undefined') return;
@@ -435,6 +438,7 @@ export default function ReisplannerPage() {
             // Het eerder opgeslagen reisplan (reisdashboard) wordt NIET hier geladen,
             // maar uitsluitend getoond via Mijn Account -> Reiziger -> Mijn Reis.
             setProfiel({ ...DEFAULT_PROFIEL, username: naam, reisId: generateReisId() });
+            setAlleenPlannen(true);
             setStap('gezelschap');
             localStorage.removeItem('roadxplorer_rex_reisplan');
           }
@@ -1205,6 +1209,7 @@ export default function ReisplannerPage() {
           if (n.toLowerCase() === 'rx') n = 'Reiziger';
           setProfiel((prev) => ({ ...prev, username: n }));
           setShowIntroPopup(false);
+          setAlleenPlannen(true);
           setStap('gezelschap');
         }
       } else {
@@ -1216,6 +1221,7 @@ export default function ReisplannerPage() {
           if (naam.toLowerCase() === 'rx') naam = 'Reiziger';
           setProfiel((prev) => ({ ...prev, username: naam }));
           setShowIntroPopup(false);
+          setAlleenPlannen(true);
           setStap('gezelschap');
         }
       }
@@ -1227,6 +1233,7 @@ export default function ReisplannerPage() {
   };
 
   const startGesprek = () => {
+    setAlleenPlannen(true);
     setShowIntroPopup(false);
     if (!hasAIConsent()) {
       setPrivacyPopupShown(true);
@@ -1237,6 +1244,7 @@ export default function ReisplannerPage() {
 
   // Start het delen van de reis: roep server-side API aan die token genereert en plan opslaat (gratis).
   const initieerShareBetaling = async () => {
+    setAlleenPlannen(false);
     try {
       const bestemmingVoorShare = profiel.bestemming?.trim() || '';
 
@@ -1931,6 +1939,7 @@ export default function ReisplannerPage() {
                     setBerichten([]);
                     setRexTypt(false);
                     setActieveDagDetail(null);
+                    setAlleenPlannen(true);
                     setStap('gezelschap');
                   }
                 }}
@@ -2287,11 +2296,11 @@ export default function ReisplannerPage() {
             genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
             displayVertrek={displayVertrek}
             displayBestemming={displayBestemming}
-            onDeelReis={() => { setSharePayError(null); initieerShareBetaling(); }}
+            onDeelReis={alleenPlannen ? undefined : () => { setSharePayError(null); initieerShareBetaling(); }}
             deelcodeWaarde={tokenInput}
             onDeelcodeChange={setTokenInput}
             onDeelcodeOpen={openDeelcode}
-            toonDeelcodeInvoer={!isSharedMode && sharedTokenFromUrl === ''}
+            toonDeelcodeInvoer={!alleenPlannen && !isSharedMode && sharedTokenFromUrl === ''}
           />
         </div>
       )}
