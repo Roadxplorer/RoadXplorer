@@ -61,7 +61,7 @@ export function PrivacyConsentBanner({ forceShow = false, onConsentChange }: Pri
 
   return (
     <div
-      className="fixed z-60 animate-slide-up bottom-4 left-4 right-4 md:bottom-44 md:right-4 md:left-auto md:w-96"
+      className="fixed z-60 animate-slide-up bottom-4 left-4 right-4 md:bottom-4 md:right-4 md:left-auto md:w-96"
       role="dialog"
       aria-labelledby="consent-title"
       aria-describedby="consent-desc"

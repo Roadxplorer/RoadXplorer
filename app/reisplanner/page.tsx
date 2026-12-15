@@ -1,11 +1,13 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, Suspense } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { supabase } from '@/lib/supabase';
 import { saveReisplan, generateReisId } from '@/lib/reisplannen';
+import { abonneerOpDeelUpdates, getClientId, type DeelWaarschuwing, type DeelChatBericht, type DeelChatWaarschuwing, type DeelBelSignalering } from '@/lib/realtime-reisplannen';
 import { getUserPlan } from '@/lib/plan';
-import { Sparkles, Lock, MessageSquare, Map, Plus, ArrowRight, CheckCircle2, Loader2, User, Copy, Phone, CreditCard, RefreshCw } from 'lucide-react';
+import { Sparkles, Lock, MessageSquare, Map, Plus, ArrowRight, CheckCircle2, Loader2, User, Copy, Phone, CreditCard, RefreshCw, Share2, Mail, Link2 } from 'lucide-react';
 
 import AuthModal from './components/authmodal';
 import DagDetailModal from './components/dagdetailmodal';
@@ -13,6 +15,7 @@ import ChatWizard from './components/chatwizard';
 import ReisDashboard from './components/reisdashboard';
 import InteractieveKaart from './components/interactievekaart';
 import { PrivacyConsentBanner, hasAIConsent } from './components/PrivacyConsentBanner';
+import DeelChat from './components/deelchat';
 import type { Reisvoorziening } from './reisvoorzieningen';
 
 type Stap =
@@ -87,6 +90,97 @@ interface ReisProfiel {
   sharePaid?: boolean;
 }
 
+// Payload voor gedeelde reizen: volledige profiel minus username en
+// server-eigen keys (_activity/_lastChange/_participants/_session/_chat/
+// _generation/_stepConfirmations/_fieldConfirmations).
+function gedeeldePayload(p: any): Record<string, any> {
+  const out: Record<string, any> = { ...(p || {}) };
+  delete out.username;
+  delete out._activity;
+  delete out._lastChange;
+  for (const key of ['_shareExpiresAt', '_participants', '_session', '_chat', '_generation', '_stepConfirmations', '_fieldConfirmations']) {
+    delete out[key];
+  }
+  return out;
+}
+
+// Canonieke serialisatie (objectkeys gesorteerd) voor sync-vergelijkingen:
+// Postgres jsonb bewaart de sleutelvolgorde niet.
+function canoniekStringify(value: any): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
+  if (Array.isArray(value)) return '[' + value.map(canoniekStringify).join(',') + ']';
+  const keys = Object.keys(value).sort();
+  return '{' + keys.map((k) => JSON.stringify(k) + ':' + canoniekStringify(value[k])).join(',') + '}';
+}
+
+// Alle wizard-keuzevelden die in gedeelde modus 1-op-1 live syncen naar alle
+// deelnemers (last click wins): iedereen ziet altijd dezelfde keuzes.
+// Vrije-tekstvelden blijven debounced autosave en worden niet overschreven
+// terwijl ze lokaal vuil zijn (zie TEKST_VELDEN in mergeRemotePlan).
+// Het klik-logboek (klikLogRef) beschermt een verse eigen klik (<15s)
+// tegen overschrijven door een binnenkomende wijziging.
+// Spiegel van `DRAFT_VELDEN` in app/api/reisplannen/share/[token]/route.ts —
+// bij wijzigen beide aanpassen.
+const KEUZE_VELDEN = [
+  'gezelschap', 'voorWie', 'aantalPersonen', 'aantalKinderen', 'huisdierenMee',
+  'startDatum', 'eindDatum', 'totaalNachten', 'datumsFlexibel',
+  'bestemming', 'vertrekLocatie', 'aankomstLocatie', 'locatiesZelfde', 'multiCountryLijst', 'reisStijl',
+  'sfeer', 'specifiekeInteresses', 'budgetNiveau', 'reisritme', 'campingVoorkeur',
+  'tolwegenVoorkeur', 'maxRijUrenHeenreis', 'maxRijUrenOpBestemming',
+  'voertuigType', 'gekozenHuurVoertuig', 'gekozenRouteOptie', 'autoMerkModel',
+  'lengteMeter', 'hoogteMeter', 'gewichtKg', 'camperType', 'maxAfstandVerhuurder', 'verwachtLuxeNiveau',
+  'specifiekeWensen', 'voertuigEigenVoorkeuren', 'milieuklasse', 'camperErvaring',
+] as const;
+
+// Weergavenaam per deelcode (sessionStorage, geen account nodig).
+function getShareNaam(token: string | null): string {
+  if (!token || typeof window === 'undefined') return '';
+  try {
+    return window.sessionStorage.getItem(`rx_share_naam_${token}`) || '';
+  } catch {
+    return '';
+  }
+}
+
+function setShareNaam(token: string | null, naam: string) {
+  if (!token || typeof window === 'undefined') return;
+  try {
+    const key = `rx_share_naam_${token}`;
+    const trimmed = naam.trim().slice(0, 40);
+    if (trimmed) window.sessionStorage.setItem(key, trimmed);
+    else window.sessionStorage.removeItem(key);
+  } catch {
+    // sessionStorage niet beschikbaar — naam blijft anoniem ('Reisgenoot')
+  }
+}
+
+// "zojuist" / "5 min geleden" / "2 uur geleden" / datum
+function relatieveTijd(iso?: string | null | undefined): string {
+  if (!iso) return '';
+  const toen = new Date(iso).getTime();
+  if (Number.isNaN(toen)) return '';
+  const diffMs = Date.now() - toen;
+  const minuten = Math.floor(diffMs / 60000);
+  if (minuten < 1) return 'zojuist';
+  if (minuten < 60) return `${minuten} min geleden`;
+  const uren = Math.floor(minuten / 60);
+  if (uren < 24) return uren === 1 ? '1 uur geleden' : `${uren} uur geleden`;
+  const dagen = Math.floor(uren / 24);
+  if (dagen < 7) return dagen === 1 ? '1 dag geleden' : `${dagen} dagen geleden`;
+  return new Date(iso).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' });
+}
+
+// Eerste onvolledige wizardstap o.b.v. een (gedeeld) profiel.
+function eersteOnvolledigeStap(p: any): Stap {
+  if (!p?.gezelschap) return 'gezelschap';
+  if (!p.datumsFlexibel && !(p.startDatum && p.eindDatum) && !(p.totaalNachten > 0)) return 'datums';
+  if (!(typeof p.bestemming === 'string' && p.bestemming.trim()) && !(Array.isArray(p.multiCountryLijst) && p.multiCountryLijst.length > 0)) return 'bestemming_sfeer';
+  if (!p.budgetNiveau) return 'tempo_budget';
+  if (!p.voertuigType) return 'voertuig_keuze';
+  if (Array.isArray(p.dagPlanningsLijst) && p.dagPlanningsLijst.length > 0) return 'overzicht_afronding';
+  return 'gezelschap';
+}
+
 export default function ReisplannerPage() {
   const [ingelogdeUser, setIngelogdeUser] = useState<any>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -137,12 +231,159 @@ export default function ReisplannerPage() {
     const params = new URLSearchParams(window.location.search);
     return params.get('betaald') === '1' && Boolean(params.get('token'));
   });
+  // Solo gepland via "Plan voor jezelf" / directe wizard-start: dan blijft
+  // de deelcode-banner in de ChatWizard weg (geen samen-plannen gekozen).
+  const [alleenPlannen, setAlleenPlannen] = useState(false);
   const [tokenInput, setTokenInput] = useState('');
+  const openDeelcode = () => {
+    if (tokenInput.length !== 8 || typeof window === 'undefined') return;
+    window.location.href = `/reisplanner?t=${tokenInput}`;
+  };
+  const [gekopieerd, setGekopieerd] = useState<'code' | 'link' | null>(null);
+  const deelLink = sharedToken && typeof window !== 'undefined' ? `${window.location.origin}/reisplanner?t=${sharedToken}` : '';
+  const deelcodeWeergave = sharedToken ? `${sharedToken.slice(0, 4)} ${sharedToken.slice(4)}` : '';
+  const deelTekst = sharedToken
+    ? `Samen je reis plannen\nPlan live samen verder aan deze reis via RoadXplorer.\nDeelcode: ${deelcodeWeergave}\nOpen de link hieronder of vul de code in op de website.`
+    : '';
+  const whatsappDeelTekst = deelTekst
+    .replace('Samen je reis plannen', '*Samen je reis plannen*')
+    .replace('Deelcode:', '*Deelcode:*');
+  const kopieerDeel = async (soort: 'code' | 'link') => {
+    const waarde = soort === 'code' ? sharedToken : deelLink;
+    if (!waarde) return;
+    try {
+      await navigator.clipboard.writeText(waarde);
+      setSharePayError(null);
+      setGekopieerd(soort);
+      window.setTimeout(() => setGekopieerd(null), 2000);
+    } catch {}
+  };
+  const openWhatsAppDeel = () => {
+    if (!sharedToken || typeof window === 'undefined') return;
+    window.open(`https://wa.me/?text=${encodeURIComponent(`${whatsappDeelTekst}\n${deelLink}`)}`, '_blank');
+  };
+  const handleNativeDelen = async () => {
+    if (!sharedToken || typeof window === 'undefined') return;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'RoadXplorer · Samen je reis plannen', text: deelTekst, url: deelLink });
+        return;
+      } catch (e) {
+        if (e instanceof DOMException && e.name === 'AbortError') return;
+      }
+    }
+    openWhatsAppDeel();
+  };
+  const [toonMailPaneel, setToonMailPaneel] = useState(false);
+  const [mailInvoer, setMailInvoer] = useState<string[]>(Array(5).fill(''));
+  const [mailBezig, setMailBezig] = useState(false);
+  const [mailMelding, setMailMelding] = useState<{ type: 'ok' | 'fout'; tekst: string } | null>(null);
+  const verstuurUitnodigingen = async () => {
+    if (!sharedToken || mailBezig) return;
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const adressen = [...new Set(mailInvoer.map((e) => e.trim().toLowerCase()).filter(Boolean))];
+    if (adressen.length === 0) {
+      setMailMelding({ type: 'fout', tekst: 'Vul minimaal één e-mailadres in.' });
+      return;
+    }
+    if (adressen.length > 5) {
+      setMailMelding({ type: 'fout', tekst: 'Maximaal 5 adressen per uitnodiging.' });
+      return;
+    }
+    if (!adressen.every((e) => emailRegex.test(e))) {
+      setMailMelding({ type: 'fout', tekst: 'Vul geldige e-mailadressen in.' });
+      return;
+    }
+    setMailBezig(true);
+    setMailMelding(null);
+    try {
+      const res = await fetch('/api/reisplannen/share-uitnodigen', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: sharedToken, emails: adressen }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.fout || 'Versturen is mislukt. Probeer het later opnieuw of deel de code handmatig.');
+      }
+      setMailMelding({
+        type: 'ok',
+        tekst: data.mislukt > 0
+          ? `Uitnodiging verstuurd naar ${data.verzonden} adres(sen); ${data.mislukt} mislukt.`
+          : `Uitnodiging verstuurd naar ${data.verzonden} adres(sen).`,
+      });
+      setMailInvoer(Array(5).fill(''));
+      setTimeout(() => setToonMailPaneel(false), 3000);
+    } catch (e) {
+      setMailMelding({
+        type: 'fout',
+        tekst: e instanceof Error ? e.message : 'Versturen is mislukt. Probeer het later opnieuw of deel de code handmatig.',
+      });
+    } finally {
+      setMailBezig(false);
+    }
+  };
   const [isSharedMode, setIsSharedMode] = useState(() => {
     if (typeof window === 'undefined') return false;
     const params = new URLSearchParams(window.location.search);
     return params.get('betaald') === '1' && Boolean(params.get('token'));
   });
+  // Samengeplande reis: naamvraag, activiteitenweergave en sync-tracking
+  const [showNaamModal, setShowNaamModal] = useState(false);
+  const [naamInput, setNaamInput] = useState('');
+  const lastSyncedRef = useRef<string>('');
+  // Klik-logboek: laatste lokale wijziging per keuzeveld (ser + tijdstip),
+  // gebruikt voor de verse-klikbescherming in mergeRemotePlan.
+  const klikLogRef = useRef<Record<string, { ser: string; at: number }>>({});
+  const seededVoorTokenRef = useRef<string>('');
+  const gateOpenTokenRef = useRef<string>('');
+  const sharedLoadTokenRef = useRef<string>('');
+  // Lobby/startscherm state (§ lobby): wizard gaat pas open zodra de
+  // server-side gate (_session.startedAt) geopend is (≥2 gestart of beginNu).
+  const [sharedGestart, setSharedGestart] = useState(false);
+  const [sharedParticipants, setSharedParticipants] = useState<any[]>([]);
+  const [mijnGestart, setMijnGestart] = useState(false);
+  const [startBezig, setStartBezig] = useState(false);
+  const startBezigRef = useRef(false);
+  const [startFout, setStartFout] = useState('');
+  // Live-status van de gedeelde reis (Supabase Realtime)
+  const [shareRole, setShareRole] = useState<'edit' | 'view'>('edit');
+  const [liveVerbonden, setLiveVerbonden] = useState(false);
+  const [sharedOpslagStatus, setSharedOpslagStatus] = useState<'idle' | 'bezig' | 'opgeslagen'>('idle');
+  const [chatBerichten, setChatBerichten] = useState<DeelChatBericht[]>([]);
+  // Bel-indicatie: wie er belt in deze gedeelde reis (met vervaltijd; een
+  // afgesloten tab zonder stop-signaal dooft zo vanzelf uit).
+  const [belActief, setBelActief] = useState<{ naam: string; tot: number } | null>(null);
+  const [externeMelding, setExterneMelding] = useState<DeelWaarschuwing | null>(null);
+  const meldingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Laatst naar de server gestuurde aanwezigheidsstap (token:stap), zodat
+  // stapwissel-presence niet dubbel wordt verstuurd.
+  const stapPresenceRef = useRef<string>('');
+  // Laatste self-healing presence-poging (timestamp): throttle zodat een
+  // aanhoudende afwijking tussen eigen stap en serverstand geen POST-storm
+  // geeft bij elke poll/broadcast.
+  const stapSelfHealRef = useRef<number>(0);
+  // Pen-model (steal-on-click): penPendingRef = ik heb zojuist geklikt om
+  // over te nemen; de volgende inhouds-POST stuurt penTakeover mee tot de
+  // server bevestigt. isPenHolderRef spiegelt de afgeleide penhouder-status
+  // voor effects (autosave, kliklogboek) zonder extra re-renders.
+  const penPendingRef = useRef(false);
+  const isPenHolderRef = useRef(true);
+  // Pen-afleiding (al hier, vóór de sync-effects die isPenHolder in hun deps
+  // gebruiken): de server-penhouder (_session.penHolder) stuurt; alle anderen
+  // zijn viewer tot ze klikken/typen in de wizard. Zonder penhouder (nog
+  // niemand actief geweest) mag iedereen schrijven — de eerste schrijver
+  // claimt de pen server-side. De view-rol stuurt nooit.
+  const eigenNaam = getShareNaam(sharedToken);
+  const penHolderNaamServer: string | null = typeof (sharedPlanData as any)?._session?.penHolder === 'string' && (sharedPlanData as any)._session.penHolder
+    ? (sharedPlanData as any)._session.penHolder
+    : null;
+  const isPenHolder = shareRole === 'view'
+    ? false
+    : (!isSharedMode || !penHolderNaamServer || penHolderNaamServer === eigenNaam);
+  useEffect(() => { isPenHolderRef.current = isPenHolder; }, [isPenHolder]);
+  // Ref: plan_data uit claim-response (als de claim slaagde, voor AI-input).
+  const claimPlanRef = useRef<any>(null);
 
   const handleUpgradePremium = async () => {
     try {
@@ -220,17 +461,21 @@ export default function ReisplannerPage() {
           let naam = user.user_metadata?.full_name || user.email?.split('@')[0] || 'Reiziger';
           if (naam.toLowerCase() === 'rx') naam = 'Reiziger';
 
-          // /reisplanner is ALTIJD een verse start van de ReX-chatwizard.
-          // Het eerder opgeslagen reisplan (reisdashboard) wordt NIET hier geladen,
-          // maar uitsluitend getoond via Mijn Account -> Reiziger -> Mijn Reis.
-          setProfiel({ ...DEFAULT_PROFIEL, username: naam, reisId: generateReisId() });
-          setStap('gezelschap');
-
-          // /reisplanner is ALTIJD een verse start van de ReX-chatwizard.
-          localStorage.removeItem('roadxplorer_rex_reisplan');
+          if (sharedTokenFromUrl) {
+            // Gedeelde reis via ?t= wordt door de loader geladen — niet resetten
+            setProfiel((prev) => ({ ...prev, username: naam }));
+          } else {
+            // /reisplanner is ALTIJD een verse start van de ReX-chatwizard.
+            // Het eerder opgeslagen reisplan (reisdashboard) wordt NIET hier geladen,
+            // maar uitsluitend getoond via Mijn Account -> Reiziger -> Mijn Reis.
+            setProfiel({ ...DEFAULT_PROFIEL, username: naam, reisId: generateReisId() });
+            setAlleenPlannen(true);
+            setStap('gezelschap');
+            localStorage.removeItem('roadxplorer_rex_reisplan');
+          }
         } else {
           setIngelogdeUser(null);
-          setStap('intro');
+          if (!sharedTokenFromUrl) setStap('intro');
         }
 
         const { data: voertuigenData, error } = await supabase
@@ -283,7 +528,7 @@ export default function ReisplannerPage() {
         setStap((prev) => (prev === 'intro' ? 'gezelschap' : prev));
       } else {
         setIngelogdeUser(null);
-        setStap('intro');
+        if (!sharedTokenFromUrl) setStap('intro');
       }
     });
 
@@ -291,13 +536,16 @@ export default function ReisplannerPage() {
   }, []);
 
   // Laad een gedeelde reis via ?t=<token> (geen login vereist).
+  // LET OP: isLoadingShared/isSharedMode horen NIET in de deps/guard — de
+  // loader zet die states zelf tijdens het laden; dan draait de cleanup
+  // (active=false) de async loader om zeep (eeuwige laadspinner op traag netwerk).
   useEffect(() => {
-    if (!sharedTokenFromUrl || isSharedMode || isLoadingShared) return;
-    if (tokenFormatError) {
-      return;
-    }
+    if (!sharedTokenFromUrl || tokenFormatError) return;
+    if (sharedLoadTokenRef.current === sharedTokenFromUrl) return;
+    sharedLoadTokenRef.current = sharedTokenFromUrl;
 
     let active = true;
+    let finished = false;
     const laadGedeeldeReis = async () => {
       setIsLoadingShared(true);
       setShareError(null);
@@ -324,14 +572,67 @@ export default function ReisplannerPage() {
         setSharedPlanData(data.plan_data || {});
         setSharedToken(sharedTokenFromUrl);
         setIsSharedMode(true);
+        setShareRole(data.share_role === 'view' ? 'view' : 'edit');
+        // Oude gedeelde plannen kunnen de placeholder 'Gedeelde reis' als
+        // bestemming bevatten; normaliseer naar leeg zodat het veld echt
+        // leeg is en de wizard naar een bestemming vraagt.
+        const planDataGenorm = { ...(data.plan_data || {}) };
+        if ((planDataGenorm as any).bestemming === 'Gedeelde reis') (planDataGenorm as any).bestemming = '';
+        const doelProfiel: any = { ...DEFAULT_PROFIEL, ...planDataGenorm, reisId: sharedTokenFromUrl };
+        // Sync-baseline vastleggen vóór de profiel-update, zodat de autosave
+        // de ongewijzigde initiële snapshot niet direct terugschrijft. Seeden
+        // uit het mergede profiel (incl. DEFAULT_PROFIEL), niet uit het kale
+        // serverplan: anders tellen default-waarden als "door mij gewijzigd"
+        // en verschijnt er valse verse-klikbescherming voor onaangeraakte velden.
+        lastSyncedRef.current = canoniekStringify(gedeeldePayload(doelProfiel));
         if (data.plan_data) {
-          setProfiel((prev) => ({ ...prev, ...data.plan_data, reisId: sharedTokenFromUrl }));
+          setProfiel((prev) => ({ ...prev, ...planDataGenorm, reisId: sharedTokenFromUrl }));
         }
-        setStap('gezelschap');
+        // Lobby-state initialiseren uit het gedeelde plan. De wizard-stap
+        // wordt pas gezet zodra de gate open is (zie gate-effect hieronder).
+        setSharedGestart(Boolean(data.plan_data?._session?.startedAt));
+        setSharedParticipants(Array.isArray(data.plan_data?._participants) ? data.plan_data._participants : []);
+        const eigenNaamInit = getShareNaam(sharedTokenFromUrl);
+        if (eigenNaamInit) {
+          const mij = (Array.isArray(data.plan_data?._participants) ? data.plan_data._participants : []).find((p: any) => p.name === eigenNaamInit);
+          setMijnGestart(Boolean(mij?.startedAt));
+        }
+        // Welkomstbericht seeden (éénmalig per token) als het plan al inhoud heeft
+        if (seededVoorTokenRef.current !== sharedTokenFromUrl) {
+          seededVoorTokenRef.current = sharedTokenFromUrl;
+          const heeftInhoud = (typeof doelProfiel.bestemming === 'string' && doelProfiel.bestemming.trim())
+            || (Array.isArray(doelProfiel.dagPlanningsLijst) && doelProfiel.dagPlanningsLijst.length > 0);
+          // Direct contextbericht alleen als de wizard verderop in het proces
+          // opent; bij 'gezelschap' speelt de samengevoegde ReX-intro in de
+          // ChatWizard (incl. bestemming/dagen/laatste wijziging).
+          if (heeftInhoud && eersteOnvolledigeStap(doelProfiel) !== 'gezelschap') {
+            const bestemmingTekst = Array.isArray(doelProfiel.multiCountryLijst) && doelProfiel.multiCountryLijst.length > 0
+              ? doelProfiel.multiCountryLijst.join(', ')
+              : doelProfiel.bestemming;
+            const dagenTekst = Array.isArray(doelProfiel.dagPlanningsLijst) && doelProfiel.dagPlanningsLijst.length > 0
+              ? ` Er staan al ${doelProfiel.dagPlanningsLijst.length} dagen in de planning.`
+              : '';
+            const wijzigingTekst = data.plan_data?._lastChange
+              ? ` Laatste wijziging door ${data.plan_data._lastChange.by}: ${data.plan_data._lastChange.changes.join(', ')}.`
+              : '';
+            setBerichten([{
+              id: `gedeeld-${sharedTokenFromUrl}`,
+              afzender: 'rex',
+              tekst: `Je plant samen aan deze reis naar ${bestemmingTekst}.${dagenTekst}${wijzigingTekst} Wijzigingen worden automatisch gedeeld met je reisgenoten.`,
+              tijdstip: new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }),
+            }]);
+          }
+        }
+        // Naamvraag éénmalig tonen als er nog geen naam voor deze code is opgeslagen
+        if (!getShareNaam(sharedTokenFromUrl)) {
+          setNaamInput('');
+          setShowNaamModal(true);
+        }
       } catch (e: any) {
         if (!active) return;
         setShareError(e.message || 'Fout bij laden gedeelde reis.');
       } finally {
+        finished = true;
         if (active) setIsLoadingShared(false);
       }
     };
@@ -339,8 +640,555 @@ export default function ReisplannerPage() {
     laadGedeeldeReis();
     return () => {
       active = false;
+      // Afgebroken lading (bijv. StrictMode-remount) mag een nieuwe poging niet blokkeren
+      if (!finished && sharedLoadTokenRef.current === sharedTokenFromUrl) {
+        sharedLoadTokenRef.current = '';
+      }
     };
-  }, [sharedTokenFromUrl, isSharedMode, isLoadingShared]);
+  }, [sharedTokenFromUrl, tokenFormatError]);
+
+  // Chatgeschiedenis uit een planstand samenvoegen met de lokale berichten
+  // (uniek op bericht-id, chronologisch, laatste 50). Zo blijft de chat
+  // compleet, ook als een plan-merge een (tijdelijk) oudere stand bevat.
+  const syncChatBerichten = useCallback((nieuw: any[]) => {
+    if (!Array.isArray(nieuw) || nieuw.length === 0) return;
+    setChatBerichten((prev) => {
+      const opId: Record<string, DeelChatBericht> = {};
+      for (const m of prev) {
+        if (m?.id) opId[m.id] = m as DeelChatBericht;
+      }
+      // Bail-out: geen nieuwe/gewijzigde berichten → oude referentie houden
+      // (voorkomt een volledige her-render bij elke poll in lobby/wizard).
+      const heeftNieuw = nieuw.some((m: any) => {
+        if (!m?.id || typeof m.tekst !== 'string') return false;
+        const bestaand = opId[m.id];
+        return !bestaand || bestaand.tekst !== m.tekst;
+      });
+      if (!heeftNieuw) return prev;
+      for (const m of nieuw) {
+        if (m?.id && typeof m.tekst === 'string') {
+          opId[m.id] = {
+            id: m.id,
+            by: typeof m.by === 'string' ? m.by : 'Reisgenoot',
+            tekst: m.tekst,
+            at: typeof m.at === 'string' ? m.at : new Date().toISOString(),
+          };
+        }
+      }
+      return Object.values(opId)
+        .sort((a, b) => String(a.at).localeCompare(String(b.at)) || String(a.id).localeCompare(String(b.id)))
+        .slice(-50);
+    });
+  }, []);
+
+  // Merge een nieuwe serverstand in het lokale profiel: server-side
+  // gewijzigde velden worden overgenomen, behalve vrije-tekstvelden die
+  // lokaal vuil zijn (eigen bewerking die nog niet is opgeslagen). Zo
+  // verschijnen selecties van reisgenoten direct, zonder dat eigen typen
+  // wordt overschreven.
+  const mergeRemotePlan = useCallback((nieuwPlan: any) => {
+    if (!nieuwPlan || typeof nieuwPlan !== 'object') return;
+    const nieuwPayload = gedeeldePayload(nieuwPlan);
+    if (nieuwPayload.bestemming === 'Gedeelde reis') nieuwPayload.bestemming = '';
+    const nieuwSerialized = canoniekStringify(nieuwPayload);
+
+    // Alleen sharedPlanData bijwerken als _participants of _session echt veranderd zijn
+    // (voorkomt knipperen door onnodige re-renders bij polling zonder wijziging).
+    setSharedPlanData((prev: any) => {
+      if (!prev) return nieuwPlan;
+      const prevParticipants = canoniekStringify(prev._participants);
+      const newParticipants = canoniekStringify(nieuwPlan._participants);
+      const prevSession = canoniekStringify(prev._session);
+      const newSession = canoniekStringify(nieuwPlan._session);
+      if (prevParticipants === newParticipants && prevSession === newSession) {
+        // Geen presence-wijziging: behoud oude referentie om re-render te voorkomen
+        return prev;
+      }
+      // Pen-hardening: een vertraagde poll/broadcast kan een oudere
+      // _session.penHolder meebrengen dan de huidige. Nooit de penhouder
+      // "terugdraaien" op basis van een oudere penAt (ISO-tijd → stringcmp).
+      const prevPenAt = typeof prev._session?.penAt === 'string' ? prev._session.penAt : null;
+      const nieuwPenAt = typeof nieuwPlan._session?.penAt === 'string' ? nieuwPlan._session.penAt : null;
+      if (prevPenAt && nieuwPenAt && nieuwPenAt < prevPenAt) {
+        return { ...nieuwPlan, _session: prev._session };
+      }
+      return nieuwPlan;
+    });
+    if (Array.isArray(nieuwPlan._chat)) syncChatBerichten(nieuwPlan._chat);
+
+    if (nieuwSerialized === lastSyncedRef.current) {
+      // Geen inhoudelijke wijziging — alleen activiteitsinfo bijwerken als die echt veranderd is
+      setProfiel((prev) => {
+        const lastChangeJson = canoniekStringify((prev as any)._lastChange);
+        const newLastChangeJson = canoniekStringify(nieuwPlan._lastChange);
+        const activityJson = canoniekStringify((prev as any)._activity);
+        const newActivityJson = canoniekStringify(nieuwPlan._activity);
+        if (lastChangeJson === newLastChangeJson && activityJson === newActivityJson) {
+          return prev; // Geen verandering: voorkom re-render
+        }
+        return { ...prev, _lastChange: nieuwPlan._lastChange, _activity: nieuwPlan._activity } as any;
+      });
+      return;
+    }
+
+    let oudObj: Record<string, any> = {};
+    try {
+      oudObj = JSON.parse(lastSyncedRef.current || '{}');
+    } catch {
+      oudObj = {};
+    }
+    // Vrije-tekstvelden: alleen déze velden beschermen tegen overschrijven
+    // als ze lokaal al zijn aangepast maar nog niet opgeslagen, zodat typen
+    // niet wordt verstoord door een binnenkomende wijziging. Alle selecties
+    // (landen, datums, voertuig, tempo, ...) worden juist wél direct
+    // overgenomen — dat is de kern van samen plannen.
+    const TEKST_VELDEN = new Set([
+      'vertrekLocatie', 'aankomstLocatie', 'voorWie', 'specifiekeWensen',
+      'voertuigEigenVoorkeuren', 'autoMerkModel', 'notities',
+    ]);
+    lastSyncedRef.current = nieuwSerialized;
+    // Pen-model: geen conflictmelding meer. Alleen velden die ikzelf <15s
+    // geleden heb aangeklikt (verse klik, bijv. net na een pen-overname)
+    // worden niet overschreven door een binnenkomende serverwaarde; de
+    // penhouder-autosave duwt die keuze daarna alsnog door. Alle overige
+    // serverwijzigingen neem ik direct over (wie de pen heeft, beslist).
+    const klikLog = klikLogRef.current;
+    const nuMs = Date.now();
+    const versGeklikteVelden: Set<string> = new Set(
+      KEUZE_VELDEN.filter((k) => {
+        if (!(k in nieuwPayload)) return false;
+        const klik = klikLog[k];
+        return !!klik && nuMs - klik.at < 15000 && klik.ser !== canoniekStringify(nieuwPayload[k]);
+      }),
+    );
+    setProfiel((prev) => {
+      const merged: any = { ...prev };
+      for (const k of Object.keys(nieuwPayload)) {
+        // Alleen server-side gewijzigde velden overnemen...
+        if (canoniekStringify(nieuwPayload[k]) === canoniekStringify(oudObj[k])) continue;
+        // ...behalve vrije-tekstvelden die lokaal vuil zijn (eigen invoer
+        // die nog niet is opgeslagen): die behouden tot de autosave ze
+        // alsnog meestuurt.
+        if (TEKST_VELDEN.has(k) && canoniekStringify((prev as any)[k]) !== canoniekStringify(oudObj[k])) continue;
+        // Verse eigen klik (<15s geleden): niet overschrijven met de inkomende waarde.
+        if (versGeklikteVelden.has(k)) continue;
+        merged[k] = nieuwPayload[k];
+      }
+      merged._lastChange = nieuwPlan._lastChange;
+      merged._activity = nieuwPlan._activity;
+      return merged;
+    });
+  }, []);
+
+  // Haal de laatste stand van de gedeelde reis op (polling/focus en als
+  // vangnet als een realtime-bericht zonder payload binnenkomt).
+  const verversGedeeldeReis = useCallback(async () => {
+    if (!sharedToken || !isSharedMode) return;
+    try {
+      const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data.success || !data.plan_data) return;
+      mergeRemotePlan(data.plan_data);
+    } catch (e) {
+      console.warn('Ververs gedeelde reis mislukt:', e);
+    }
+  }, [sharedToken, isSharedMode, mergeRemotePlan]);
+
+  // Schrijft aanwezigheid/startvoorkeur van de huidige gebruiker naar de
+  // gedeelde reis (server-side mergePresence). Geregistreerd via de
+  // lobby-knoppen; er wordt niets aan de planinhoud gewijzigd.
+  const registreerAanwezigheid = useCallback(async (startRequested: boolean, beginNu: boolean) => {
+    if (!sharedToken || !isSharedMode) return;
+    const naam = getShareNaam(sharedToken);
+    // Zonder weergavenaam kan de server je niet als deelnemer tellen;
+    // vraag dan eerst om je naam (terugkeren naar de lobbyknoppen daarna).
+    if (!naam) {
+      setNaamInput('');
+      setShowNaamModal(true);
+      return;
+    }
+    if (startRequested) {
+      // Directe feedback bij de startknop: optimistisch als gestart tonen
+      // tot de server reageert (bij fout draaien we dit terug).
+      setStartBezig(true);
+      startBezigRef.current = true;
+      setStartFout('');
+      setMijnGestart(true);
+    }
+    try {
+      const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          presenceOnly: true,
+          participant: naam,
+          startRequested,
+          beginNu,
+          editedBy: naam || undefined,
+          clientId: getClientId(),
+        }),
+      });
+      if (!res.ok) {
+        console.warn('Registreer aanwezigheid mislukt:', res.status);
+        if (startRequested) {
+          setStartBezig(false);
+          startBezigRef.current = false;
+          setMijnGestart(false);
+          setStartFout('Starten lukte niet. Probeer het opnieuw.');
+        }
+        return;
+      }
+      const data = await res.json();
+      if (data.success && data.plan_data) {
+        // Alleen nieuwe referenties als de inhoud echt veranderd is —
+        // voorkomt een onnodige her-render van de lobby bij deze klik.
+        setSharedPlanData((prev: any) => {
+          if (!prev) return data.plan_data;
+          const zelfdeDeelnemers = canoniekStringify(prev._participants) === canoniekStringify(data.plan_data._participants);
+          const zelfdeSessie = canoniekStringify(prev._session) === canoniekStringify(data.plan_data._session);
+          return zelfdeDeelnemers && zelfdeSessie ? prev : data.plan_data;
+        });
+        setSharedParticipants((prev) => {
+          const volgende = data.plan_data._participants || [];
+          return canoniekStringify(prev) === canoniekStringify(volgende) ? prev : volgende;
+        });
+        const sessionStarted = Boolean(data.plan_data._session?.startedAt);
+        setSharedGestart(sessionStarted);
+        if (sessionStarted && gateOpenTokenRef.current !== sharedToken) {
+          gateOpenTokenRef.current = sharedToken;
+          setStap(eersteOnvolledigeStap(profiel));
+        }
+        if (naam) {
+          const mij = (data.plan_data._participants || []).find((p: any) => p.name === naam);
+          setMijnGestart(Boolean(mij?.startedAt));
+        }
+      }
+    } catch (e) {
+      console.warn('Registreer aanwezigheid mislukt:', e);
+      if (startRequested) {
+        setMijnGestart(false);
+        setStartFout('Starten lukte niet. Probeer het opnieuw.');
+      }
+    }
+    if (startRequested) {
+      setStartBezig(false);
+      startBezigRef.current = false;
+    }
+  }, [sharedToken, isSharedMode, profiel]);
+
+  // Pen overnemen (steal-on-click): claimt de pen direct via een
+  // presence-POST met penTakeover, nog vóórdat er inhoud volgt. Tot de
+  // server bevestigt blijft penPendingRef aan, zodat een gelijktijdige
+  // autosave/stapbevestiging penTakeover meestuurt. Geeft terug of de pen
+  // (waarschijnlijk) bij mij is.
+  const neemPen = useCallback(async (): Promise<boolean> => {
+    if (!sharedToken || !isSharedMode || shareRole === 'view') return false;
+    if (isPenHolderRef.current) return true;
+    const naam = getShareNaam(sharedToken);
+    if (!naam) return false;
+    if (penPendingRef.current) return true;
+    penPendingRef.current = true;
+    try {
+      const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          presenceOnly: true,
+          participant: naam,
+          editedBy: naam,
+          penTakeover: true,
+          clientId: getClientId(),
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success && data.plan_data) {
+        setSharedPlanData((prev: any) => {
+          if (!prev) return data.plan_data;
+          return canoniekStringify(prev._session) === canoniekStringify(data.plan_data._session) ? prev : data.plan_data;
+        });
+      }
+      return res.ok;
+    } catch (e) {
+      console.warn('Pen overnemen mislukt:', e);
+      return false;
+    } finally {
+      penPendingRef.current = false;
+    }
+  }, [sharedToken, isSharedMode, shareRole]);
+
+  // Inhouds-POST naar de gedeelde reis. De pen wisselt NOOIT als bijwerking
+  // van een achtergrondsave: `penTakeover` gaat alleen mee zolang een
+  // expliciete overname loopt (penPendingRef, gezet door een echte klik/typ
+  // in de wizard via neemPen). Een PEN_BIJ_ANDER-weigering wordt ongewijzigd
+  // teruggegeven — automatisch opnieuw de pen overnemen liet de pen tussen
+  // twee tabs heen en weer springen.
+  const postSharedContent = useCallback(async (maakBody: (penTakeover: boolean) => Record<string, any>): Promise<{ res: Response; data: any }> => {
+    const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken!)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(maakBody(penPendingRef.current)),
+    });
+    const data = await res.json().catch(() => null);
+    return { res, data };
+  }, [sharedToken]);
+
+  // Naam opslaan én direct als deelnemer registreren, zodat je meteen in de
+  // lobby zichtbaar bent voor je reisgenoten (apart starten blijft nodig
+  // om de gezamenlijke gate te openen).
+  const bevestigDeelNaam = useCallback(() => {
+    setShareNaam(sharedToken, naamInput);
+    setShowNaamModal(false);
+    void registreerAanwezigheid(false, false);
+  }, [registreerAanwezigheid, sharedToken, naamInput]);
+
+  // Gate-open effect: zodra de server-side gate (_session.startedAt) geopend
+  // is (≥2 deelnemers gestart of iemand drukte op Toch beginnen), opent de
+  // wizard en wordt de lobby weggeschreven.
+  useEffect(() => {
+    if (!isSharedMode || !sharedPlanData || !sharedToken) return;
+    // Lobby-state spiegelt de serverstand, zodat de deelnemerslijst ook
+    // bijwerkt als een reisgenoot start (via verversGedeeldeReis/polling).
+    const deelnemers = Array.isArray(sharedPlanData._participants) ? sharedPlanData._participants : [];
+    setSharedParticipants((prev) => (canoniekStringify(prev) === canoniekStringify(deelnemers) ? prev : deelnemers));
+    const naam = getShareNaam(sharedToken);
+    const mij = Array.isArray(sharedPlanData._participants)
+      ? sharedPlanData._participants.find((p: any) => p.name === naam)
+      : undefined;
+    // Startstatus is eenrichtingsverkeer: wie gestart is, blijft gestart.
+    // Nooit terugdraaien op een vertraagde/verouderde planstand — dat liet
+    // de lobby knipperen en gooide gebruikers terug uit de wizard.
+    setMijnGestart((prev) => prev || Boolean(mij?.startedAt));
+    // Gate vergrendelen: zodra geopend voor deze token, blijft de gedeelde
+    // sessie gestart, welke planstand er later ook binnenkomt.
+    if (gateOpenTokenRef.current === sharedToken) {
+      setSharedGestart(true);
+      return;
+    }
+    const started = Boolean(sharedPlanData._session?.startedAt);
+    setSharedGestart(started);
+    if (!started) return;
+    gateOpenTokenRef.current = sharedToken;
+    setStap(eersteOnvolledigeStap(profiel));
+  }, [sharedToken, sharedPlanData, isSharedMode, profiel]);
+
+  // Stap volgen (pen-model): de penhouder is de bestuurder — bevestigt die
+  // een stap met de gele knop en gaat door naar de volgende, dan springt de
+  // wizard bij alle viewers mee naar dezelfde stap. De stap van de
+  // penhouder volgt uit diens presence-stap in _participants (het
+  // stap-presence-effect post hem bij elke stapwissel van de bestuurder).
+  useEffect(() => {
+    // Volgen zodra de wizard voor mij open is: eigen start (mijnGestart) óf
+    // gedeelde server-gate (sharedGestart). Alleen sharedGestart eisen was
+    // kwetsbaar: de server-gate opent pas als álle deelnemers gestart zijn
+    // en genoemde niet-starters nooit vervallen — één achtergebleven naam
+    // blokkeerde het volgen voor altijd, terwijl de wizard via mijnGestart
+    // al open stond.
+    if (!isSharedMode || (!sharedGestart && !mijnGestart) || isPenHolder || !penHolderNaamServer) return;
+    const deelnemers = Array.isArray((sharedPlanData as any)?._participants) ? (sharedPlanData as any)._participants : [];
+    const houder = deelnemers.find((p: any) => p?.name === penHolderNaamServer);
+    const houderStap = typeof houder?.stap === 'string' ? houder.stap : null;
+    // 'intro' is de lobby: nooit volgen (het gate-effect opent de wizard).
+    if (!houderStap || houderStap === 'intro') return;
+    setStap((prev) => (prev === houderStap ? prev : (houderStap as Stap)));
+  }, [isSharedMode, sharedGestart, mijnGestart, isPenHolder, penHolderNaamServer, sharedPlanData]);
+
+  // Klik-logboek bijhouden: zodra een keuzeveld lokaal afwijkt van de laatst
+  // gesynchroniseerde baseline, onthouden we de ser + het tijdstip. Zo kan
+  // mergeRemotePlan een recent eigen klikje kan beschermen tegen overschrijven.
+  useEffect(() => {
+    if (!isSharedMode || !sharedToken || !sharedGestart || shareRole === 'view') return;
+    // Pen-model: alleen de actieve stuurder kan lokale klikwijzigingen
+    // hebben; als viewer wordt het logboek niet bijgewerkt.
+    if (!isPenHolderRef.current) return;
+    let baseline: Record<string, any> = {};
+    try { baseline = JSON.parse(lastSyncedRef.current || '{}'); } catch { baseline = {}; }
+    for (const k of KEUZE_VELDEN) {
+      const ser = canoniekStringify((profiel as any)[k]);
+      if (ser === canoniekStringify(baseline[k])) {
+        // Gelijk aan de baseline: geen lokale afwijking meer.
+        delete klikLogRef.current[k];
+        continue;
+      }
+      const bestaande = klikLogRef.current[k];
+      if (!bestaande || bestaande.ser !== ser) {
+        klikLogRef.current[k] = { ser, at: Date.now() };
+      }
+    }
+  }, [profiel, sharedToken, isSharedMode, sharedGestart, shareRole]);
+
+  // Wijzigingen van reisgenoten ophalen zodra dit tabblad weer actief wordt
+  useEffect(() => {
+    if (!isSharedMode || !sharedToken) return;
+    const handleFocus = () => { void verversGedeeldeReis(); };
+    const handleVisibility = () => { if (document.visibilityState === 'visible') void verversGedeeldeReis(); };
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [isSharedMode, sharedToken, verversGedeeldeReis]);
+
+  // Polling als vangnet: in de lobby elke 2 seconden (gate opent automatisch),
+  // daarna elke 5 seconden voor het geval een realtime-bericht verloren gaat.
+  useEffect(() => {
+    if (!isSharedMode || !sharedToken) return;
+    const interval = setInterval(() => { void verversGedeeldeReis(); }, sharedGestart ? 5000 : 2000);
+    return () => clearInterval(interval);
+  }, [isSharedMode, sharedToken, sharedGestart, verversGedeeldeReis]);
+
+  // Live-updates via Supabase Realtime: zodra een reisgenoot iets opslaat,
+  // broadcast de API dit naar alle tabs — hier direct vernieuwen + waarschuwen.
+  useEffect(() => {
+    if (!isSharedMode || !sharedToken) return;
+    const unsubscribe = abonneerOpDeelUpdates(
+      sharedToken,
+      (waarschuwing) => {
+        // Plan direct meesturen → lokaal mergen (geen extra GET nodig).
+        // Zonder payload (te groot plan): zelf ophalen als vangnet.
+        if (waarschuwing.plan_data) {
+          mergeRemotePlan(waarschuwing.plan_data);
+        } else {
+          void verversGedeeldeReis();
+        }
+        if (waarschuwing.presenceOnly) return;
+        const eigenNaamLive = getShareNaam(sharedToken);
+        if (eigenNaamLive && waarschuwing.by === eigenNaamLive) return;
+        setExterneMelding(waarschuwing);
+        if (meldingTimerRef.current) clearTimeout(meldingTimerRef.current);
+        meldingTimerRef.current = setTimeout(() => setExterneMelding(null), 5000);
+      },
+      (status) => {
+        setLiveVerbonden(status === 'SUBSCRIBED');
+        // Catch-up: events die vóór de verbinding vielen alsnog ophalen.
+        if (status === 'SUBSCRIBED') void verversGedeeldeReis();
+      },
+      (waarschuwing: DeelChatWaarschuwing) => {
+        syncChatBerichten([waarschuwing]);
+      },
+      (signalering: DeelBelSignalering) => {
+        if (signalering.aan) {
+          setBelActief({ naam: signalering.naam, tot: Date.now() + 180_000 });
+        } else {
+          setBelActief((prev) => (prev && prev.naam === signalering.naam ? null : prev));
+        }
+      }
+    );
+    return () => {
+      unsubscribe();
+      setLiveVerbonden(false);
+    };
+  }, [isSharedMode, sharedToken, verversGedeeldeReis, mergeRemotePlan, syncChatBerichten]);
+
+  // Bel-indicatie laten uitdoven als het laatste heartbeat-signaal te lang
+  // geleden is (bellende tab gesloten zonder ophang-signaal).
+  useEffect(() => {
+    if (!belActief) return;
+    const timer = setTimeout(() => setBelActief(null), Math.max(0, belActief.tot - Date.now()));
+    return () => clearTimeout(timer);
+  }, [belActief]);
+
+  // Huidige wizardstap als aanwezigheid naar de server sturen, zodat
+  // reisgenoten live zien waar je bent ("Piet is bij Datums"). Alleen bij
+  // een daadwerkelijke stapwissel; de server stuurt dit als presenceOnly
+  // broadcast door naar alle andere tabs.
+  useEffect(() => {
+    if (!isSharedMode || !sharedToken) return;
+    const naam = getShareNaam(sharedToken);
+    if (!naam) return;
+    // In de lobby geen stap-presence sturen (intro): aanwezigheid loopt daar
+    // via de lobbyknoppen, en elke extra POST is een kans op schrijfconflicten.
+    if (stap === 'intro') return;
+    const sleutel = `${sharedToken}:${stap}`;
+    if (stapPresenceRef.current === sleutel) return;
+    stapPresenceRef.current = sleutel;
+    // Bewust met res.ok-check + retries: een HTTP-fout (bijv. 409 na een
+    // versieconflict onder gelijktijdige autosaves) mag niet stil verloren
+    // gaan — anders volgt de viewer de penhouder nooit naar deze stap.
+    void (async () => {
+      const body = JSON.stringify({
+        presenceOnly: true,
+        participant: naam,
+        startRequested: false,
+        beginNu: false,
+        stap,
+        editedBy: naam,
+        clientId: getClientId(),
+      });
+      for (let poging = 0; poging < 3; poging++) {
+        // Inmiddels naar een andere stap gegaan: deze poging is achterhaald.
+        if (stapPresenceRef.current !== sleutel) return;
+        try {
+          const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body,
+          });
+          if (res.ok) return;
+        } catch {
+          // Netwerkfout: val door naar de volgende poging.
+        }
+        if (poging < 2) await new Promise((r) => setTimeout(r, 800));
+      }
+      // Alle pogingen mislukt: dedupe wissen zodat een volgende render/
+      // stapwissel het opnieuw post; de stap zit intussen ook in de
+      // autosave- en bevestig-POSTs als vangnet.
+      if (stapPresenceRef.current === sleutel) stapPresenceRef.current = '';
+    })();
+  }, [stap, isSharedMode, sharedToken]);
+
+  // Self-healing presence (penhouder): het stapwissel-effect hierboven vuurt
+  // alleen bij een dep-wissel — mislukt de POST definitief (3 retries/409),
+  // dan wordt de stap nooit meer gepost en volgt de viewer nooit. Vergelijk
+  // daarom bij elke serverstand-update (poll/broadcast) de eigen stap met
+  // de stap die de server van mij kent in _participants; wijkt die af, post
+  // de aanwezigheid opnieuw (gethrottled). Herstelt binnen één poll (~5s).
+  useEffect(() => {
+    if (!isSharedMode || !sharedToken || !sharedPlanData || shareRole === 'view') return;
+    if (!isPenHolder) return;
+    if (stap === 'intro') return;
+    const naam = getShareNaam(sharedToken);
+    if (!naam) return;
+    const deelnemers = Array.isArray((sharedPlanData as any)?._participants) ? (sharedPlanData as any)._participants : [];
+    const mij = deelnemers.find((p: any) => p?.name === naam);
+    if (mij && mij.stap === stap) return;
+    const nuMs = Date.now();
+    if (nuMs - stapSelfHealRef.current < 3000) return;
+    stapSelfHealRef.current = nuMs;
+    void (async () => {
+      const body = JSON.stringify({
+        presenceOnly: true,
+        participant: naam,
+        startRequested: false,
+        beginNu: false,
+        stap,
+        editedBy: naam,
+        clientId: getClientId(),
+      });
+      for (let poging = 0; poging < 3; poging++) {
+        try {
+          const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body,
+          });
+          if (res.ok) {
+            stapPresenceRef.current = `${sharedToken}:${stap}`;
+            return;
+          }
+        } catch {
+          // Netwerkfout: val door naar de volgende poging.
+        }
+        if (poging < 2) await new Promise((r) => setTimeout(r, 800));
+      }
+    })();
+  }, [sharedPlanData, stap, isSharedMode, sharedToken, shareRole, isPenHolder]);
+
+  // Timer voor de live-melding opruimen bij unmount
+  useEffect(() => () => {
+    if (meldingTimerRef.current) clearTimeout(meldingTimerRef.current);
+  }, []);
 
   // Houd de lokale reisplan-kopie bij en sla op in Supabase (of via share-API in shared mode).
   // Alleen minimale, niet-PII data in localStorage (geen username, wensen, notities, etc.)
@@ -372,8 +1220,77 @@ export default function ReisplannerPage() {
       localStorage.setItem('roadxplorer_rex_reisplan', JSON.stringify(minimalPlanData));
     }
     const isShared = isSharedMode && Boolean(sharedToken);
+
+    // Gedeelde modus: álle profielwijzigingen worden live gesynced (debounced):
+    // keuzevelden én vrije tekst — iedereen ziet altijd dezelfde keuzes
+    // (wie de pen heeft, beslist).
+    if (isShared) {
+      // Alleen-beheer: nooit inhoud opslaan (server weigert dit ook met 403).
+      if (shareRole === 'view') return;
+      // In de lobby (gate nog dicht) niet autosaven: de startstatus wordt via
+      // presence-POSTs bijgewerkt en gelijktijdige saves van meerdere tabs
+      // kunnen de gate-state laten knipperen/overschrijven.
+      if (!sharedGestart) return;
+      // Pen-model: alleen de penhouder slaat inhoud op (de server weigert
+      // anderen met PEN_BIJ_ANDER). Wie de pen zojuist aan het overnemen is
+      // (klik gedaan, takeover onderweg) mag alvast meesturen.
+      if (!isPenHolderRef.current && !penPendingRef.current) return;
+      // Opslaan als de payload afwijkt van de laatst gesynchroniseerde stand.
+      const payload = gedeeldePayload(profiel);
+      const serialized = canoniekStringify(payload);
+      if (serialized === lastSyncedRef.current) return;
+
+      // Alleen keuzevelden die t.o.v. mijn baseline zijn veranderd expliciet
+      // meesturen: de server behoudt voor de overige keuzevelden de actuele
+      // stand, zodat deze volledige payload vanuit een verouderde tab nooit
+      // ongemerkt andermans recente keuzes terugdraait.
+      let baselineVoorDiff: Record<string, any> = {};
+      try { baselineVoorDiff = JSON.parse(lastSyncedRef.current || '{}'); } catch { baselineVoorDiff = {}; }
+      const gewijzigdeVelden = KEUZE_VELDEN.filter(
+        (k) => canoniekStringify((profiel as any)[k]) !== canoniekStringify(baselineVoorDiff[k]),
+      );
+
+      let timeoutIdShared: ReturnType<typeof setTimeout>;
+      const slaOpShared = async () => {
+        // Opnieuw checken bij het vuren: de pen kan zijn overgenomen sinds
+        // deze debounce gepland werd. Stil afbreken — de lokale wijzigingen
+        // blijven t.o.v. de baseline staan en worden gesynced zodra ik de
+        // pen (door een eigen klik) terugneem.
+        if (!isPenHolderRef.current && !penPendingRef.current) return;
+        setSharedOpslagStatus('bezig');
+        try {
+          // Via postSharedContent: stuurt penTakeover alleen mee zolang mijn
+          // expliciete overname (klik in de wizard) nog niet bevestigd is.
+          const { res } = await postSharedContent((metPenTakeover) => ({
+            plan_data: payload,
+            gewijzigdeVelden,
+            editedBy: getShareNaam(sharedToken) || undefined,
+            participant: getShareNaam(sharedToken),
+            startRequested: false,
+            beginNu: false,
+            presenceOnly: false,
+            stap,
+            penTakeover: metPenTakeover || undefined,
+            clientId: getClientId(),
+          }));
+          if (res.ok) {
+            lastSyncedRef.current = serialized;
+            setSharedOpslagStatus('opgeslagen');
+          } else {
+            console.warn('Shared autosave mislukt:', res.status);
+            setSharedOpslagStatus('idle');
+          }
+        } catch (e) {
+          console.warn('Shared autosave mislukt:', e);
+          setSharedOpslagStatus('idle');
+        }
+      };
+      timeoutIdShared = setTimeout(slaOpShared, 300); // 300ms debounce: voelt live
+      return () => clearTimeout(timeoutIdShared);
+    }
+
     if (!profiel.bestemming || !Array.isArray(profiel.dagPlanningsLijst) || profiel.dagPlanningsLijst.length === 0) return;
-    if (!isShared && !ingelogdeUser?.id) return;
+    if (!ingelogdeUser?.id) return;
 
     let timeoutId: ReturnType<typeof setTimeout>;
     let saveInProgress = false;
@@ -382,58 +1299,22 @@ export default function ReisplannerPage() {
       if (saveInProgress) return;
       saveInProgress = true;
       try {
-        if (isShared) {
-          // In shared mode: schrijf wijzigingen via de share-API (geen login vereist).
-          // Alleen minimale data doorsturen.
-          const minimalPlanData = {
-            bestemming: profiel.bestemming,
-            vertrekLocatie: profiel.vertrekLocatie,
-            aankomstLocatie: profiel.aankomstLocatie,
-            startDatum: profiel.startDatum,
-            eindDatum: profiel.eindDatum,
-            totaalNachten: profiel.totaalNachten,
-            dagPlanningsLijst: profiel.dagPlanningsLijst,
-            interessanteBezienswaardighedenKaart: profiel.interessanteBezienswaardighedenKaart,
-            reisvoorzieningen: profiel.reisvoorzieningen,
-            multiCountryLijst: profiel.multiCountryLijst,
-            gekozenRouteOptie: profiel.gekozenRouteOptie,
-            sfeer: profiel.sfeer,
-            voertuigType: profiel.voertuigType,
-            gekozenHuurVoertuig: profiel.gekozenHuurVoertuig,
-            aantalPersonen: profiel.aantalPersonen,
-            aantalKinderen: profiel.aantalKinderen,
-            huisdierenMee: profiel.huisdierenMee,
-            budgetNiveau: profiel.budgetNiveau,
-            reisId: profiel.reisId,
-            shareToken: profiel.shareToken,
-            sharePaid: profiel.sharePaid,
-          };
-          const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken!)}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ plan_data: minimalPlanData }),
-          });
-          if (!res.ok) {
-            console.warn('Shared autosave mislukt:', res.status);
-          }
-        } else {
-          const premium = getUserPlan(ingelogdeUser ?? null) === 'xplorer-pro';
-          const result = await saveReisplan({
-            userId: ingelogdeUser.id,
-            planData: profiel,
-            bestemming: profiel.bestemming,
-            isPremium: premium,
-          });
-          if (result.blocked) {
-            setPremiumLimitReached(true);
-            return;
-          }
-          if (result.error) {
-            console.warn('Supabase autosave mislukt:', result.error);
-          }
-          if (result.reisId && profiel.reisId !== result.reisId) {
-            setProfiel((prev) => ({ ...prev, reisId: result.reisId }));
-          }
+        const premium = getUserPlan(ingelogdeUser ?? null) === 'xplorer-pro';
+        const result = await saveReisplan({
+          userId: ingelogdeUser.id,
+          planData: profiel,
+          bestemming: profiel.bestemming,
+          isPremium: premium,
+        });
+        if (result.blocked) {
+          setPremiumLimitReached(true);
+          return;
+        }
+        if (result.error) {
+          console.warn('Supabase autosave mislukt:', result.error);
+        }
+        if (result.reisId && profiel.reisId !== result.reisId) {
+          setProfiel((prev) => ({ ...prev, reisId: result.reisId }));
         }
       } catch (e) {
         console.warn('Autosave mislukt:', e);
@@ -454,7 +1335,7 @@ export default function ReisplannerPage() {
     return () => {
       if (timeoutId) clearTimeout(timeoutId);
     };
-  }, [profiel, ingelogdeUser, isSharedMode, sharedToken]);
+  }, [profiel, ingelogdeUser, isSharedMode, sharedToken, shareRole, stap, sharedGestart, postSharedContent, isPenHolder]);
 
   useEffect(() => {
     if (!profiel.datumsFlexibel && profiel.startDatum && profiel.eindDatum) {
@@ -487,6 +1368,7 @@ export default function ReisplannerPage() {
           if (n.toLowerCase() === 'rx') n = 'Reiziger';
           setProfiel((prev) => ({ ...prev, username: n }));
           setShowIntroPopup(false);
+          setAlleenPlannen(true);
           setStap('gezelschap');
         }
       } else {
@@ -498,6 +1380,7 @@ export default function ReisplannerPage() {
           if (naam.toLowerCase() === 'rx') naam = 'Reiziger';
           setProfiel((prev) => ({ ...prev, username: naam }));
           setShowIntroPopup(false);
+          setAlleenPlannen(true);
           setStap('gezelschap');
         }
       }
@@ -509,6 +1392,7 @@ export default function ReisplannerPage() {
   };
 
   const startGesprek = () => {
+    setAlleenPlannen(true);
     setShowIntroPopup(false);
     if (!hasAIConsent()) {
       setPrivacyPopupShown(true);
@@ -519,34 +1403,19 @@ export default function ReisplannerPage() {
 
   // Start het delen van de reis: roep server-side API aan die token genereert en plan opslaat (gratis).
   const initieerShareBetaling = async () => {
+    setAlleenPlannen(false);
     try {
-      if (!profiel.bestemming) {
-        setSharePayError('Vul eerst je bestemming in voordat je kunt delen.');
-        setShowShareModal(true);
-        return;
-      }
+      const bestemmingVoorShare = profiel.bestemming?.trim() || '';
 
-      // Alleen de noodzakelijke data doorsturen (geen PII zoals username, wensen, etc.)
-      const planDataToShare = {
-        bestemming: profiel.bestemming,
-        vertrekLocatie: profiel.vertrekLocatie,
-        aankomstLocatie: profiel.aankomstLocatie,
-        startDatum: profiel.startDatum,
-        eindDatum: profiel.eindDatum,
-        totaalNachten: profiel.totaalNachten,
-        dagPlanningsLijst: profiel.dagPlanningsLijst,
-        interessanteBezienswaardighedenKaart: profiel.interessanteBezienswaardighedenKaart,
-        reisvoorzieningen: profiel.reisvoorzieningen,
-        multiCountryLijst: profiel.multiCountryLijst,
-        gekozenRouteOptie: profiel.gekozenRouteOptie,
-      };
+      // Volledige gedeelde payload (minus username/server-keys), zelfde set als de autosave
+      const planDataToShare = { ...gedeeldePayload(profiel), bestemming: bestemmingVoorShare };
 
       const payRes = await fetch('/api/reisplannen/share-pay', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           plan_data: planDataToShare,
-          bestemming: profiel.bestemming,
+          bestemming: bestemmingVoorShare,
         }),
       });
       const payData = await payRes.json();
@@ -668,58 +1537,187 @@ export default function ReisplannerPage() {
     }
   }, []);
 
+  // Generatieacties (confirm/claim/heartbeat/complete/release) in gedeelde modus.
+  const genereerActie = useCallback(async (
+    actie: string,
+    generationId?: string | null,
+  ): Promise<{ ok: boolean; status: number; data: any }> => {
+    if (!sharedToken || !isSharedMode || shareRole === 'view') {
+      return { ok: false, status: 0, data: null };
+    }
+    const naam = getShareNaam(sharedToken) || 'Reisgenoot';
+    try {
+      const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          generationAction: actie,
+          generationId: generationId || undefined,
+          participant: naam,
+          editedBy: naam,
+          clientId: getClientId(),
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        return { ok: false, status: res.status, data };
+      }
+      if (data.plan_data) mergeRemotePlan(data.plan_data);
+      return { ok: true, status: res.status, data };
+    } catch (e) {
+      console.warn('Generatieactie mislukt:', actie, e);
+      return { ok: false, status: 0, data: null };
+    }
+  }, [sharedToken, isSharedMode, shareRole, mergeRemotePlan]);
+
   const genereerVolledigeDagPlanning = async (): Promise<void> => {
     if (!hasAIConsent()) {
       setPrivacyPopupShown(true);
       return;
     }
-    // Blijf plannen genereren tot er echte AI-output is. We vallen nooit terug op
-    // vaste voorbeelddata en stoppen niet bij een (tijdelijke) AI-fout: de wizard
-    // blijft laden en probeert opnieuw met een korte backoff tot de planning klaar is.
-    let poging = 0;
-    for (;;) {
-      poging += 1;
-      try {
-        const response = await fetch('/api/rex', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            actie: 'genereer_plan',
-            profiel,
-          }),
-        });
 
-        const responseText = await response.text();
-        let data: any;
-        try {
-          data = JSON.parse(responseText);
-        } catch {
-          throw new Error(`Serverfout (geen geldige JSON): ${responseText.slice(0, 150)}`);
-        }
+    const claimActief: { gedeeld: boolean; generationId: string | null; heartbeatTimer: ReturnType<typeof setInterval> | null; verloren: boolean } =
+      { gedeeld: false, generationId: null, heartbeatTimer: null, verloren: false };
+    const stopHartslag = () => {
+      if (claimActief.heartbeatTimer) clearInterval(claimActief.heartbeatTimer);
+      claimActief.heartbeatTimer = null;
+    };
 
-        if (
-          response.ok &&
-          data?.success &&
-          Array.isArray(data.dagPlanningsLijst) &&
-          data.dagPlanningsLijst.length > 0
-        ) {
-          setProfiel((prev) => ({
-            ...prev,
-            rexAdvies: data.persoonlijkeFeedback || '',
-            dagPlanningsLijst: data.dagPlanningsLijst,
-            interessanteBezienswaardighedenKaart: data.interessanteBezienswaardighedenKaart || [],
-            reisvoorzieningen: data.reisvoorzieningen || [],
-          }));
-          setStap('overzicht_afronding');
+    try {
+      if (isSharedMode && sharedToken && shareRole !== 'view') {
+        claimActief.gedeeld = true;
+
+        // 1) Eigen bevestiging registreren; de server berekent het quorum.
+        //    De huidige (nog niet gesynchroniseerde) profielstand eerst naar
+        //    de server schrijven, zodat de snapshot-hash klopt.
+        if (!getShareNaam(sharedToken)) {
+          setNaamInput('');
+          setShowNaamModal(true);
           return;
         }
-        console.warn(`ReX planning poging ${poging}: geen (geldige) planning ontvangen, opnieuw proberen...`);
-      } catch (e: any) {
-        console.error(`AI fetch error (poging ${poging}):`, e?.message || e);
+        await syncSharedProfielNaarServer('genereren_klaar', profiel).catch(() => false);
+        const conf = await genereerActie('confirm');
+        if (!conf.ok) {
+          console.warn('Confirmeren van generatie mislukt:', conf.data?.fout, conf.data?.foutCode);
+        }
+
+        // 2) Claim proberen. Alleen de claimende tab roept de AI aan.
+        const claim = await genereerActie('claim');
+        if (!claim.ok) {
+          const code = claim.data?.foutCode;
+          if (code === 'AL_BEZIG' || code === 'WACHT_OP_BEVESTIGING') {
+            // Nog niet aan de beurt: lokale UI laat via generationInfo zien
+            // wie er moet bevestigen / al bezig is.
+            return;
+          }
+          if (code === 'AL_KLAAR') {
+            await verversGedeeldeReis();
+            if (Array.isArray((sharedPlanData as any)?.dagPlanningsLijst) && sharedPlanData.dagPlanningsLijst.length > 0) {
+              setStap('overzicht_afronding');
+            }
+            return;
+          }
+          if (code === 'PROFIEL_GE_CHANGED' || code === 'VERSIE_CONFLICT') {
+            await verversGedeeldeReis();
+            return;
+          }
+          // Netwerkfout zonder code: niet claimen, niet de AI aanroepen.
+          console.warn('Claim mislukt zonder code:', claim.data?.fout);
+          return;
+        }
+        claimActief.generationId = claim.data?.generation?.generationId ?? claim.data?.plan_data?._generation?.generationId ?? null;
+        // Bevestigde serverstand (geschoond) als AI-input. De claim-response
+        // bevat de plan_data; als die ontbreekt, val terug op de lokale stand.
+        claimPlanRef.current = claim.data?.plan_data || null;
+
+        // 3) Hartslag elke 30s zolang de AI-call loopt (takeover na 90s stilte).
+        claimActief.heartbeatTimer = setInterval(async () => {
+          if (claimActief.verloren) return;
+          const hb = await genereerActie('heartbeat', claimActief.generationId);
+          if (!hb.ok && hb.data?.foutCode === 'GEEN_CLAIM') {
+            claimActief.verloren = true;
+            stopHartslag();
+          }
+        }, 30000);
       }
 
-      // Korte backoff (max ~12s) en probeer opnieuw.
-      await new Promise((resolve) => setTimeout(resolve, Math.min(3000 + poging * 1000, 12000)));
+      // AI-input: in gedeelde modus de bevestigde serverstand uit de claim-
+      // response (geschoond via gedeeldePayload), anders het lokale profiel.
+      let aiProfiel: any = profiel;
+      if (claimActief.gedeeld) {
+        const serverPlan = claimPlanRef.current;
+        if (serverPlan && typeof serverPlan === 'object') {
+          aiProfiel = gedeeldePayload(serverPlan);
+        }
+      }
+
+      // Blijf plannen genereren tot er echte AI-output is. We vallen nooit terug op
+      // vaste voorbeelddata en stoppen niet bij een (tijdelijke) AI-fout: de wizard
+      // blijft laden en probeert opnieuw met een korte backoff tot de planning klaar is.
+      let poging = 0;
+      for (;;) {
+        if (claimActief.verloren) {
+          // Hartslag verloren (claim is overgenomen): geen verdere AI-calls
+          // vanuit deze tab. De UI toont via generationInfo wie er genereert.
+          return;
+        }
+        poging += 1;
+        try {
+          const response = await fetch('/api/rex', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              actie: 'genereer_plan',
+              profiel: aiProfiel,
+            }),
+          });
+
+          const responseText = await response.text();
+          let data: any;
+          try {
+            data = JSON.parse(responseText);
+          } catch {
+            throw new Error(`Serverfout (geen geldige JSON): ${responseText.slice(0, 150)}`);
+          }
+
+          if (
+            response.ok &&
+            data?.success &&
+            Array.isArray(data.dagPlanningsLijst) &&
+            data.dagPlanningsLijst.length > 0
+          ) {
+            setProfiel((prev) => ({
+              ...prev,
+              rexAdvies: data.persoonlijkeFeedback || '',
+              dagPlanningsLijst: data.dagPlanningsLijst,
+              interessanteBezienswaardighedenKaart: data.interessanteBezienswaardighedenKaart || [],
+              reisvoorzieningen: data.reisvoorzieningen || [],
+            }));
+            setStap('overzicht_afronding');
+
+            if (claimActief.gedeeld && claimActief.generationId) {
+              const comp = await genereerActie('complete', claimActief.generationId);
+              if (comp.ok) {
+                stopHartslag();
+              }
+            }
+            return;
+          }
+          console.warn(`ReX planning poging ${poging}: geen (geldige) planning ontvangen, opnieuw proberen...`);
+        } catch (e: any) {
+          console.error(`AI fetch error (poging ${poging}):`, e?.message || e);
+        }
+
+        // Korte backoff (max ~12s) en probeer opnieuw.
+        await new Promise((resolve) => setTimeout(resolve, Math.min(3000 + poging * 1000, 12000)));
+      }
+    } finally {
+      stopHartslag();
+      if (claimActief.gedeeld && claimActief.generationId) {
+        // Claim vrijgeven bij verlaten zonder completion (fout/afbreken).
+        // 'complete' heeft de claim al als 'done' gemarkeerd; release is dan een no-op.
+        await genereerActie('release', claimActief.generationId).catch(() => null);
+      }
     }
   };
 
@@ -743,6 +1741,101 @@ export default function ReisplannerPage() {
       return { ...prev, totaalNachten: prev.totaalNachten + 1, dagPlanningsLijst: [...prev.dagPlanningsLijst, nieuweDag] };
     });
   };
+
+  const verstuurChatBericht = async (tekst: string) => {
+    if (!sharedToken) throw new Error('Geen deelcode actief.');
+    const clientId = getClientId();
+    const berichtId = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID()
+      : `client-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    const eigenNaam = getShareNaam(sharedToken) || 'Reisgenoot';
+    const schoneTekst = tekst.trim().slice(0, 500);
+    if (!schoneTekst) return;
+
+    // Direct lokaal tonen met dezelfde id als straks op de server: realtime,
+    // polling en de POST-response blijven zo één bericht (geen dubbele bubbles).
+    syncChatBerichten([{
+      id: berichtId,
+      by: eigenNaam,
+      tekst: schoneTekst,
+      at: new Date().toISOString(),
+    }]);
+
+    try {
+      const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chatBericht: schoneTekst,
+          chatId: berichtId,
+          editedBy: eigenNaam,
+          clientId,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.fout || 'Bericht verzenden mislukt.');
+      }
+      if (Array.isArray(data.chat)) {
+        syncChatBerichten(data.chat);
+      } else if (data.bericht) {
+        syncChatBerichten([data.bericht]);
+      }
+    } catch (e) {
+      setChatBerichten((prev) => prev.filter((m) => m.id !== berichtId));
+      throw e;
+    }
+  };
+
+  // Stuur het huidige profiel (optioneel met expliciete payload-overschrijving)
+  // naar de server met een stap-bevestiging. Retourneert altijd null
+  // (het pen-model beslist; er is geen conflictmelding meer).
+  const syncSharedProfielNaarServer = useCallback(async (stapSleutel: string, profielOverride?: any): Promise<any | null> => {
+    if (!sharedToken || !isSharedMode || shareRole === 'view') return null;
+    // Pen-model: alleen de penhouder bevestigt stappen (de wizard is voor
+    // anderen inert). Wie de pen zojuist overneemt, stuurt met penTakeover.
+    if (!isPenHolderRef.current && !penPendingRef.current) return null;
+    const naam = getShareNaam(sharedToken) || 'Reisgenoot';
+    const payload = gedeeldePayload(profielOverride ?? profiel);
+    if (!payload || typeof payload !== 'object') return null;
+    const serialized = canoniekStringify(payload);
+    // Zie autosave: alleen expliciet gewijzigde keuzevelden laten de
+    // serverstand overschrijven (voorkomt stale terugdraaien via bevestiging).
+    let baselineVoorDiff: Record<string, any> = {};
+    try { baselineVoorDiff = JSON.parse(lastSyncedRef.current || '{}'); } catch { baselineVoorDiff = {}; }
+    const gewijzigdeVelden = KEUZE_VELDEN.filter(
+      (k) => canoniekStringify(payload[k]) !== canoniekStringify(baselineVoorDiff[k]),
+    );
+    // Bewust géén vroegtijdige return als de payload al gesynced is: de
+    // stap-bevestiging zelf moet altijd server-side worden geregistreerd
+    // (stapchips, generatiequorum), ook als de live
+    // autosave de inhoud zojuist al heeft opgeslagen.
+    try {
+      const { res, data } = await postSharedContent((metPenTakeover) => ({
+        plan_data: payload,
+        gewijzigdeVelden,
+        editedBy: naam,
+        participant: naam,
+        stepConfirmation: stapSleutel,
+        stap: stapSleutel,
+        penTakeover: metPenTakeover || undefined,
+        clientId: getClientId(),
+      }));
+      if (!res.ok || !data?.success) {
+        console.warn('Stapbevestiging mislukt:', res.status, data?.fout);
+        return null;
+      }
+      // Baseline = werkelijke serverstand uit de response.
+      lastSyncedRef.current = (data.plan_data && typeof data.plan_data === 'object')
+        ? canoniekStringify(gedeeldePayload(data.plan_data))
+        : serialized;
+      setSharedOpslagStatus('opgeslagen');
+      return null;
+    } catch (e) {
+      console.warn('Stapbevestiging mislukt:', e);
+      return null;
+    }
+  }, [sharedToken, isSharedMode, shareRole, profiel, canoniekStringify, lastSyncedRef, setSharedOpslagStatus, postSharedContent]);
 
   const verwijderDag = (index: number) => {
     setProfiel((prev) => {
@@ -768,14 +1861,14 @@ export default function ReisplannerPage() {
     });
   };
 
-  const displayVertrek = profiel.vertrekLocatie.trim() || 'Nog te kiezen';
+  const displayVertrek = profiel.vertrekLocatie.trim() || '';
   // De API genereert de route op basis van multiCountryLijst zodra die gevuld is
   // (landen hebben voorrang op de vrije tekst). De titel in chatwizard/dashboard
   // moet datzelfde tonen, anders lijkt de gekozen bestemming "niet overgenomen".
   const displayBestemming =
     (Array.isArray(profiel.multiCountryLijst) && profiel.multiCountryLijst.length > 0
       ? profiel.multiCountryLijst.join(', ')
-      : profiel.bestemming.trim()) || 'Nog te kiezen';
+      : profiel.bestemming.trim()) || '';
 
   const getGekozenVoertuigLabel = () => {
     if (profiel.gekozenHuurVoertuig?.title) return profiel.gekozenHuurVoertuig.title;
@@ -786,6 +1879,123 @@ export default function ReisplannerPage() {
 
   const isDashboardView = stap === 'overzicht_afronding';
   const heeftBestaandPlan = Array.isArray(profiel.dagPlanningsLijst) && profiel.dagPlanningsLijst.length > 0;
+
+  // Banner in gedeelde modus: wie paste wat aan + activiteitenlijst
+  const sharedLastChange = (profiel as any)._lastChange || sharedPlanData?._lastChange || null;
+  // Samengevoegde ReX-intro voor gedeelde reizen: de gewone introductie plus
+  // context over de gedeelde reis (bestemming, dagen, laatste wijziging).
+  const gedeeldeIntroTekst = (() => {
+    const dagenAantal = Array.isArray(profiel.dagPlanningsLijst) ? profiel.dagPlanningsLijst.length : 0;
+    const camperOfCaravanGekozen = Boolean(profiel.voertuigType);
+    const delen: string[] = [
+      camperOfCaravanGekozen
+        ? `Hoi${eigenNaam ? `, ${eigenNaam}` : ''}! 👋 Ik ben ReX — de AI die jullie perfecte camperreis samenstelt. Ik analyseer jullie wensen, combineer duizenden campings en routes, en maak een plan dat écht bij jullie past.`
+        : `Hoi${eigenNaam ? `, ${eigenNaam}` : ''}! 👋 Ik ben ReX — de AI die jullie perfecte reis samenstelt. Ik analyseer jullie wensen, combineer routes en fijne verblijven, en maak een plan dat écht bij jullie past.`,
+    ];
+    if (displayBestemming) {
+      delen.push(`Jullie plannen samen aan deze reis naar ${displayBestemming}.${dagenAantal > 0 ? ` Er staan al ${dagenAantal} dagen in de planning.` : ''}`);
+    } else {
+      delen.push('Jullie plannen samen aan deze reis.');
+    }
+    if (sharedLastChange?.by && Array.isArray(sharedLastChange.changes) && sharedLastChange.changes.length > 0) {
+      delen.push(`Laatste wijziging door ${sharedLastChange.by}: ${sharedLastChange.changes.join(', ')}.`);
+    }
+    delen.push('Laten we beginnen: met wie gaan jullie op avontuur?');
+    return delen.join(' ');
+  })();
+  const STAP_LABELS: Record<string, string> = {
+    intro: 'Lobby',
+    gezelschap: 'Gezelschap',
+    datums: 'Datums',
+    reisstijl: 'Reisstijl',
+    bestemming_sfeer: 'Bestemming',
+    tempo_budget: 'Tempo & budget',
+    voertuig_keuze: 'Voertuig',
+    voertuig_details: 'Voertuigdetails',
+    route_voorstellen: 'Route kiezen',
+    genereren_klaar: 'Route genereren',
+    overzicht_afronding: 'Reisdashboard',
+  };
+  const bannerDeelnemers: any[] = Array.isArray((sharedPlanData as any)?._participants)
+    ? (sharedPlanData as any)._participants
+    : sharedParticipants;
+  const andereDeelnemers = bannerDeelnemers.filter(
+    (p: any) => p?.name && p.name !== eigenNaam,
+  );
+  const sharedBanner = isSharedMode ? (
+    <div className="w-full px-3 sm:px-5 lg:px-8 mt-4">
+      <div className="bg-white rounded-2xl border border-[#0B7A7B]/30 shadow-sm px-4 py-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p className="text-xs font-bold text-[#0B2735] flex-1 min-w-[220px]">
+            <span
+              className={`inline-block w-2 h-2 rounded-full mr-1.5 align-middle ${liveVerbonden ? 'bg-emerald-500 animate-pulse' : 'bg-amber-400'}`}
+              title={liveVerbonden ? 'Live verbonden — wijzigingen verschijnen direct' : 'Verbinden met live-updates…'}
+            />
+            Je plant samen{liveVerbonden ? ' · live' : ''}
+            {shareRole === 'view' ? ' · alleen bekijken' : ''}
+            {shareRole !== 'view' && eigenNaam && penHolderNaamServer === eigenNaam ? ' · jij stuurt' : ''}
+            {sharedLastChange ? (
+              <>
+                {' '}• Laatst aangepast door{' '}
+                <span className="text-[#0B7A7B]">
+                  {eigenNaam && sharedLastChange.by === eigenNaam ? 'jou' : (sharedLastChange.by || 'Reisgenoot')}
+                </span>
+                {' '}• {relatieveTijd(sharedLastChange.at)}
+                {Array.isArray(sharedLastChange.changes) && sharedLastChange.changes.length > 0 ? `: ${sharedLastChange.changes.join(', ')}` : ''}
+              </>
+            ) : (
+              <> • Nog geen wijzigingen door reisgenoten</>
+            )}
+          </p>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {andereDeelnemers.map((p: any) => (
+              <span
+                key={p.name}
+                className="inline-flex items-center gap-1.5 text-[10px] font-bold text-[#0B7A7B] bg-[#EEF9F9] border border-teal-200 px-2 py-1 rounded-lg"
+                title={p.stap ? `${p.name} is bij ${STAP_LABELS[p.stap] || p.stap}` : `${p.name} is online`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                {p.name}{p.name === penHolderNaamServer && shareRole !== 'view' ? ' · stuurt' : ''}{p.stap ? `: ${STAP_LABELS[p.stap] || p.stap}` : ''}
+              </span>
+            ))}
+            <button
+              type="button"
+              onClick={() => { setNaamInput(eigenNaam); setShowNaamModal(true); }}
+              className="text-[11px] font-black bg-[#0B7A7B]/10 hover:bg-[#0B7A7B]/20 text-[#0B7A7B] px-3 py-1.5 rounded-lg transition cursor-pointer"
+            >
+              Naam: {eigenNaam || 'instellen'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
+  // Generatiestatus uit het gedeelde plan (server-side _generation) met lokale
+  // quorum-berekening voor de wizard-UI (bevestigen / genereren / genomen claim).
+  const generationInfo = useMemo(() => {
+    const g = (sharedPlanData as any)?._generation;
+    if (!g) return null;
+    const deelnemers = Array.isArray(sharedPlanData._participants) ? sharedPlanData._participants : [];
+    const gestart = deelnemers
+      .filter((p: any) => p?.startedAt && typeof p.name === 'string' && p.name.trim())
+      .map((p: any) => p.name.trim());
+    const requiredBy = gestart.length > 0 ? gestart : [getShareNaam(sharedToken) || 'Reisgenoot'];
+    const confirmedBy = Array.isArray(g.confirmedBy) ? g.confirmedBy : [];
+    return {
+      status: g.status,
+      claimedBy: g.claimedBy,
+      generationId: g.generationId,
+      alKlaar: g.status === 'done',
+      requiredBy,
+      confirmedBy,
+      missingBy: requiredBy.filter((n: string) => !confirmedBy.includes(n)),
+      quorumComplete: requiredBy.length > 0 && requiredBy.every((n: string) => confirmedBy.includes(n)),
+    };
+  }, [sharedPlanData, sharedToken]);
+
+  // Bevestigingen per stap uit het gedeelde plan (server-side _stepConfirmations).
+  const stapBevestigingen = useMemo(() => (sharedPlanData as any)?._stepConfirmations ?? null, [sharedPlanData]);
 
   return (
     <div className="min-h-screen bg-[#F4F6F7] text-[#0B2735] font-sans pb-safe print:bg-white print:pb-0 relative">
@@ -824,7 +2034,7 @@ export default function ReisplannerPage() {
             <div>
               <div className="flex items-center flex-wrap gap-2">
                 <h1 className="text-base sm:text-lg md:text-xl font-extrabold tracking-tight">
-                  ReX AI Reisplanner {profiel.bestemming ? `— ${displayVertrek} naar ${displayBestemming}` : ''}
+                  ReX AI Reisplanner {profiel.bestemming && profiel.vertrekLocatie ? `— ${displayVertrek} naar ${displayBestemming}` : ''}
                 </h1>
                 <span className="bg-[#D6A23A] text-[#0B2735] text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full flex items-center gap-1">
                   <Sparkles className="w-3 h-3" /> AI-Driven
@@ -875,6 +2085,7 @@ export default function ReisplannerPage() {
                     setBerichten([]);
                     setRexTypt(false);
                     setActieveDagDetail(null);
+                    setAlleenPlannen(true);
                     setStap('gezelschap');
                   }
                 }}
@@ -908,15 +2119,65 @@ export default function ReisplannerPage() {
         </div>
       </div>
 
+      {/* FOUTMELDING GEDEELDE REIS — verkeerde/verlopen code of laadprobleem */}
+      {(tokenFormatError || shareError) && (
+        <div className="w-full px-3 sm:px-5 lg:px-8 mt-4">
+          <div className="bg-red-50 border border-red-200 text-red-700 rounded-2xl px-4 py-3 text-sm font-bold">
+            {tokenFormatError || shareError}
+          </div>
+        </div>
+      )}
+      {isLoadingShared && (
+        <div className="w-full px-3 sm:px-5 lg:px-8 mt-4">
+          <div className="flex items-center gap-2 text-sm font-bold text-gray-500">
+            <span className="w-4 h-4 border-2 border-[#0B7A7B] border-t-transparent rounded-full animate-spin" />
+            Gedeelde reis laden…
+          </div>
+        </div>
+      )}
+
       {/* BODY CONTENT */}
       {authLoading ? (
         <div className="max-w-md mx-auto py-24 text-center space-y-3">
           <div className="w-12 h-12 border-4 border-[#0B7A7B] border-t-transparent rounded-full animate-spin mx-auto" />
           <p className="text-xs font-bold text-gray-500">ReX AI Reisplanner initialiseren...</p>
         </div>
-      ) : isSharedMode ? (
+) : isSharedMode ? (
         /* GEGEDEELDE REIS (via ?t=<token>) — geen login vereist */
-        isDashboardView ? (
+        <>
+        {sharedBanner}
+        {(mijnGestart || sharedGestart) && !isDashboardView ? (
+          <>
+            <div className="w-full px-2 sm:px-4 lg:px-6 mt-4 pb-safe">
+              <ChatWizard
+                berichten={berichten}
+                setBerichten={setBerichten}
+                rexTypt={rexTypt}
+                setRexTypt={setRexTypt}
+                stap={stap}
+                setStap={setStap}
+                returnToStap={returnToStap}
+                setReturnToStap={setReturnToStap}
+                profiel={profiel}
+                setProfiel={setProfiel}
+                voertuigenLaden={matchScoresLaden}
+                intelligenteVoertuigen={intelligenteVoertuigen}
+                genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
+                displayVertrek={displayVertrek}
+                displayBestemming={displayBestemming}
+                introTekst={gedeeldeIntroTekst}
+                onBevestigStap={syncSharedProfielNaarServer}
+                generationInfo={generationInfo}
+                isSharedMode={isSharedMode}
+                shareRole={shareRole}
+                isPenHolder={isPenHolder}
+                penHolderNaam={penHolderNaamServer}
+                onNeemPen={neemPen}
+                stapBevestigingen={stapBevestigingen}
+              />
+            </div>
+          </>
+        ) : isDashboardView ? (
           <>
             {premiumLimitReached && (
               <div className="w-full px-3 sm:px-5 lg:px-8 mt-4 mb-6">
@@ -940,7 +2201,7 @@ export default function ReisplannerPage() {
                 </div>
               </div>
             )}
-            <div className="w-full mt-4 pb-safe">
+            <div className="w-full mt-4 pb-safe" inert={shareRole === 'view'}>
               <ReisDashboard
                 profiel={profiel}
                 setProfiel={setProfiel}
@@ -954,30 +2215,77 @@ export default function ReisplannerPage() {
                 genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
                 onUpdateDag={handleUpdateDag}
                 onOpenAuth={() => setShowIntroPopup(true)}
+                autoGenereerPlanning={false}
+                isSharedMode={isSharedMode}
+                shareRole={shareRole}
+                generationInfo={generationInfo}
               />
             </div>
-            </>
+          </>
         ) : (
-          <div className="w-full px-2 sm:px-4 lg:px-6 mt-4 pb-safe">
-            <ChatWizard
-              berichten={berichten}
-              setBerichten={setBerichten}
-              rexTypt={rexTypt}
-              setRexTypt={setRexTypt}
-              stap={stap}
-              setStap={setStap}
-              returnToStap={returnToStap}
-              setReturnToStap={setReturnToStap}
-              profiel={profiel}
-              setProfiel={setProfiel}
-              voertuigenLaden={matchScoresLaden}
-              intelligenteVoertuigen={intelligenteVoertuigen}
-              genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
-              displayVertrek={displayVertrek}
-              displayBestemming={displayBestemming}
-            />
-          </div>
-        )
+          <>
+            <div className="w-full px-2 sm:px-4 lg:px-6 mt-6 pb-safe">
+              <div className="max-w-xl mx-auto bg-white rounded-3xl border border-[#0B7A7B]/30 shadow-md px-5 py-7 sm:px-8 mb-6">
+                <h3 className="text-2xl font-extrabold text-[#0B2735] mb-2 text-center">Samen beginnen</h3>
+                <p className="text-sm text-[#0B2735]/80 mb-1 text-center">
+                  De reis gaat open zodra alle deelnemers hebben gestart. Druk op start en wacht op je reisgenoten.
+                </p>
+                <p className="text-xs font-bold text-[#0B7A7B] mb-5 text-center">
+                  {sharedParticipants.filter((p: any) => p.startedAt).length} van {Math.max(1, sharedParticipants.length)} gestart
+                </p>
+                {sharedParticipants.filter((p: any) => p.startedAt).length > 0 && (
+                  <p className="text-xs font-bold text-[#0B7A7B] mb-2 text-center">
+                    Bezig met plannen:{' '}
+                    {sharedParticipants
+                      .filter((p: any) => p.startedAt)
+                      .map((p: any) => p.name || 'Onbekend')
+                      .join(', ')}
+                  </p>
+                )}
+                {/* Deelnemer-lijst */}
+                {sharedParticipants.map((deelnemer: any, i: number) => (
+                  <div key={i} className="flex items-center gap-3 mb-3 px-3 py-2 rounded-lg border-b border-[#E2E8E8]">
+                    <div className="w-8 h-8 rounded-full bg-[#0B7A7B] text-white flex items-center justify-center text-xs font-bold">
+                      {deelnemer.name?.charAt(0) || '?' }
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium text-[#0B2735]">{deelnemer.name || 'Onbekend'}</p>
+                      {deelnemer.startedAt ? (
+                        <p className="text-xs text-[#0B7A7B] font-bold">✓ Gestart {relatieveTijd(deelnemer.startedAt)}</p>
+                      ) : (
+                        <p className="text-xs text-gray-400">Nog niet gestart</p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+                {sharedParticipants.length === 0 && (
+                  <p className="text-xs text-[#0B2735]/80">Nog geen deelnemers</p>
+                )}
+                {/* Actie-knoppen */}
+                <div className="mt-5 flex flex-col gap-2.5">
+                  <button
+                    type="button"
+                    disabled={mijnGestart || startBezig}
+                    aria-busy={startBezig}
+                    onClick={() => registreerAanwezigheid(true, false)}
+                    className="w-full py-3 rounded-2xl bg-[#0B7A7B] hover:bg-[#0B4455] disabled:opacity-60 text-white font-black text-sm transition cursor-pointer disabled:cursor-default"
+                  >
+                    {startBezig ? 'Bezig met starten…' : mijnGestart ? '✓ Gestart — wachten op reisgenoten…' : 'Ik ben klaar — start'}
+                  </button>
+                  {startFout && (
+                    <p className="text-xs font-bold text-red-600 text-center" role="alert">{startFout}</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+        </>
+      ) : isLoadingShared && sharedTokenFromUrl ? (
+        <div className="max-w-md mx-auto py-24 text-center space-y-3">
+          <div className="w-12 h-12 border-4 border-[#0B7A7B] border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-xs font-bold text-gray-500">Gedeelde reis laden…</p>
+        </div>
       ) : !ingelogdeUser && stap === 'intro' ? (
         /* ENTREE-SCHERM: geen account — kies persoonlijk (gratis) of gedeeld (gratis) */
         <div className="max-w-xl mx-auto px-4 py-10 sm:py-16 animate-in fade-in zoom-in-95 duration-200">
@@ -991,10 +2299,10 @@ export default function ReisplannerPage() {
                 RoadXplorer ReX AI Reisplanner
               </span>
               <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0B2735]">
-                Start jouw camperreis
+                Jouw roadtrip begint hier
               </h2>
               <p className="text-xs sm:text-sm text-gray-600 leading-relaxed max-w-md mx-auto">
-                Stel samen met ReX je roadtrip samen. Persoonlijk gebruik is gratis. Wil je de reis met reisgenoten delen? Dat is gratis.
+                Stel met ReX een reis op maat samen. Ga alleen op pad of plan en deel samen met je reisgenoten.
               </p>
             </div>
 
@@ -1005,7 +2313,7 @@ export default function ReisplannerPage() {
                 className="w-full py-4 px-6 rounded-2xl bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black text-sm shadow-md transition flex items-center justify-center gap-2"
               >
                 <Plus className="w-4 h-4" />
-                <span>Start persoonlijke reis (gratis)</span>
+                <span>Plan voor jezelf</span>
               </button>
 
               <button
@@ -1014,8 +2322,32 @@ export default function ReisplannerPage() {
                 className="w-full py-4 px-6 rounded-2xl bg-[#0B2735] hover:bg-[#0B4455] text-white font-black text-sm shadow-md transition flex items-center justify-center gap-2"
               >
                 <CreditCard className="w-4 h-4" />
-                <span>Maak een gedeelde reis (gratis)</span>
+                <span>Plan samen met anderen</span>
               </button>
+
+              <div>
+                <p className="text-xs font-bold text-[#0B2735] mb-2">Heb je al een deelcode? Voer die dan hier in.</p>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={8}
+                    value={tokenInput}
+                    onChange={(e) => setTokenInput(e.target.value.replace(/\D/g, ''))}
+                    onKeyDown={(e) => { if (e.key === 'Enter') openDeelcode(); }}
+                    placeholder="12345678"
+                    className="flex-1 min-w-0 bg-[#F4F6F7] border border-gray-200 rounded-xl px-3 py-2.5 text-xs font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B] font-mono tracking-widest text-center"
+                  />
+                  <button
+                    type="button"
+                    disabled={tokenInput.length !== 8}
+                    onClick={openDeelcode}
+                    className="px-4 py-2.5 rounded-xl bg-[#0B2735] hover:bg-[#0B4455] text-white text-xs font-bold transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Open
+                  </button>
+                </div>
+              </div>
 
               <div className="pt-3 border-t border-gray-100 flex items-center justify-center gap-4 text-[11px] text-gray-500 font-medium">
                 <span className="flex items-center gap-1">
@@ -1108,22 +2440,29 @@ export default function ReisplannerPage() {
             genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
             displayVertrek={displayVertrek}
             displayBestemming={displayBestemming}
+            onDeelReis={alleenPlannen ? undefined : () => { setSharePayError(null); initieerShareBetaling(); }}
+            deelcodeWaarde={tokenInput}
+            onDeelcodeChange={setTokenInput}
+            onDeelcodeOpen={openDeelcode}
+            toonDeelcodeInvoer={!alleenPlannen && !isSharedMode && sharedTokenFromUrl === ''}
           />
         </div>
       )}
 
-      {/* SHARE MODAL — toon 8-cijferige token na succesvolle betaling */}
+      {/* SHARE MODAL — toon 8-cijferige deelcode om te delen met reisgenoten */}
       {showShareModal && (
         <div className="fixed inset-0 z-[9999] bg-[#0B2735]/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-8 shadow-2xl border border-gray-100 text-center space-y-6">
-            <div className="w-16 h-16 rounded-full bg-[#0B7A7B]/10 text-[#0B7A7B] flex items-center justify-center text-4xl mx-auto">
-              <CreditCard className="w-8 h-8" />
-            </div>
+            <div className="bg-white rounded-3xl max-w-md w-full p-8 max-h-[90vh] overflow-y-auto shadow-2xl border border-gray-100 text-center space-y-6">
+            <Image
+              src="/logo.png"
+              alt="RoadXplorer logo"
+              width={2047}
+              height={1228}
+              priority
+              className="h-16 w-auto mx-auto object-contain"
+            />
 
             <div className="space-y-2">
-              <span className="inline-flex items-center gap-1.5 bg-[#D6A23A]/10 text-[#9C4A04] text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full">
-                Gedeelde reis klaar
-              </span>
               <h3 className="text-xl font-extrabold text-[#0B2735]">Je reis is klaar om te delen</h3>
               <p className="text-sm text-gray-600">
                 Deel deze 8-cijferige code met je reisgenoten. Zij kunnen deze invullen op de website om jouw reis te bekijken én aan te vullen.
@@ -1135,16 +2474,12 @@ export default function ReisplannerPage() {
                 <span className="text-[10px] font-bold text-gray-500 uppercase">Je deelcode</span>
                 <button
                   type="button"
-                  onClick={() => {
-                    if (sharedToken) {
-                      navigator.clipboard.writeText(sharedToken).then(() => {
-                        setSharePayError(null);
-                      });
-                    }
-                  }}
-                  className="text-[10px] text-[#0B7A7B] font-bold hover:underline"
+                  disabled={!sharedToken}
+                  onClick={() => kopieerDeel('code')}
+                  className="inline-flex items-center gap-1 text-[10px] text-[#0B7A7B] font-bold hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Kopieer
+                  {gekopieerd === 'code' ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  {gekopieerd === 'code' ? 'Gekopieerd' : 'Kopieer code'}
                 </button>
               </div>
               {sharePayError && (
@@ -1153,71 +2488,190 @@ export default function ReisplannerPage() {
                 </div>
               )}
               <div className="flex justify-center">
-                <span className="text-3xl font-black letter-spacing-tight text-[#0B2735] tracking-[0.1em] font-mono">
-                  {sharedToken}
+                <span className="text-3xl font-black text-[#0B2735] tracking-[0.15em] font-mono">
+                  {deelcodeWeergave}
                 </span>
               </div>
-              <p className="text-[10px] text-gray-400 mt-2">Deel via WhatsApp, e-mail of sms</p>
+              <p className="text-[10px] text-gray-400 mt-2">Deel via WhatsApp of e-mail, of kopieer de code hierboven</p>
+              <div className="flex flex-wrap justify-center gap-2 mt-3">
+                <button
+                  type="button"
+                  disabled={!sharedToken}
+                  onClick={() => kopieerDeel('link')}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-gray-200 text-[11px] font-bold text-[#0B2735] hover:bg-gray-50 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {gekopieerd === 'link' ? <CheckCircle2 className="w-3.5 h-3.5 text-[#0B7A7B]" /> : <Link2 className="w-3.5 h-3.5 text-[#0B7A7B]" />}
+                  {gekopieerd === 'link' ? 'Gekopieerd' : 'Kopieer link'}
+                </button>
+                <button
+                  type="button"
+                  disabled={!sharedToken}
+                  onClick={openWhatsAppDeel}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-gray-200 text-[11px] font-bold text-[#0B2735] hover:bg-gray-50 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <Phone className="w-3.5 h-3.5 text-[#0B7A7B]" />
+                  WhatsApp
+                </button>
+                <button
+                  type="button"
+                  disabled={!sharedToken}
+                  onClick={() => setToonMailPaneel((t) => !t)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-gray-200 text-[11px] font-bold text-[#0B2735] hover:bg-gray-50 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <Mail className="w-3.5 h-3.5 text-[#0B7A7B]" />
+                  Uitnodigen per e-mail
+                </button>
+              </div>
+
+              {toonMailPaneel && (
+                <div className="mt-4 pt-3 border-t border-gray-200 text-left space-y-2">
+                  <label htmlFor="deel-mail-invoer" className="text-xs font-bold text-[#0B2735]">
+                    E-mailadres(sen) van je reisgenoten
+                  </label>
+                  {mailInvoer.map((email, i) => (
+                    <input
+                      key={i}
+                      id={`deel-mail-invoer-${i}`}
+                      type="email"
+                      value={email}
+                      onChange={(e) => {
+                        const next = [...mailInvoer];
+                        next[i] = e.target.value;
+                        setMailInvoer(next);
+                      }}
+                      placeholder={`E-mailadres ${i + 1}`}
+                      disabled={mailBezig}
+                      className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-xs font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B] disabled:opacity-50"
+                    />
+                  ))}
+                  <p className="text-[10px] text-gray-400">
+                    Maximaal 5 adressen, één per invoerveld. Je code en link staan in de uitnodiging.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={!sharedToken || mailBezig || !mailInvoer.some((e) => e.trim())}
+                    onClick={verstuurUitnodigingen}
+                    className="w-full py-2.5 rounded-xl bg-[#0B7A7B] hover:bg-[#0B4455] text-white text-xs font-black transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {mailBezig ? 'Versturen…' : 'Verstuur uitnodiging'}
+                  </button>
+                  {mailMelding && (
+                    <p className={`text-[11px] font-bold rounded-xl px-3 py-2 ${mailMelding.type === 'ok' ? 'bg-[#0B7A7B]/10 text-[#0B7A7B]' : 'bg-red-50 text-red-700'}`}>
+                      {mailMelding.tekst}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-3">
+            <div className="space-y-3">
               <button
                 type="button"
-                onClick={() => {
-                  if (sharedToken && typeof window !== 'undefined') {
-                    const text = `Bekijk en vul onze camperreis in met code ${sharedToken}`;
-                    const url = `${window.location.origin}/reisplanner?t=${sharedToken}`;
-                    const waUrl = `https://wa.me/?text=${encodeURIComponent(text + ' ' + url)}`;
-                    window.open(waUrl, '_blank');
-                  }
-                }}
-                className="flex-1 py-3 rounded-2xl bg-[#25D366] hover:bg-[#1eb755] text-white font-bold text-sm transition flex items-center justify-center gap-2"
+                disabled={!sharedToken}
+                onClick={handleNativeDelen}
+                className="w-full py-3.5 rounded-2xl bg-[#0B2735] hover:bg-[#0B4455] text-white font-black text-sm shadow-md transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <Phone className="w-4 h-4" />
-                <span>Delen via WhatsApp</span>
+                <Share2 className="w-4 h-4" />
+                <span>Deel deze reis</span>
+              </button>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (sharedToken && typeof window !== 'undefined') {
+                      setShowShareModal(false);
+                      window.location.href = `/reisplanner?t=${sharedToken}`;
+                    }
+                  }}
+                  className="py-3 rounded-2xl bg-[#0B7A7B] hover:bg-[#0B4455] text-white font-bold text-sm transition"
+                >
+                  Ga naar de lobby
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowShareModal(false)}
+                  className="py-3 rounded-2xl bg-gray-100 hover:bg-gray-200 text-[#0B2735] font-bold text-sm transition"
+                >
+                  Sluiten
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* NAAM MODAL — eenmalig vragen wat je naam is, zodat reisgenoten je wijzigingen herkennen */}
+      {showNaamModal && (
+        <div className="fixed inset-0 z-[10000] bg-[#0B2735]/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-gray-100 text-center space-y-4">
+            <h3 className="text-lg font-extrabold text-[#0B2735]">Wat is je naam?</h3>
+            <p className="text-xs text-gray-500 leading-relaxed">
+              Je naam verschijnt bij je wijzigingen in de activiteitenlijst, zodat je reisgenoten zien wie wat aanpaste. Optioneel — zonder naam sta je als 'Reisgenoot'.
+            </p>
+            <input
+              type="text"
+              maxLength={40}
+              value={naamInput}
+              onChange={(e) => setNaamInput(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { bevestigDeelNaam(); } }}
+              placeholder="Bijv. Sanne"
+              autoFocus
+              className="w-full bg-[#F4F6F7] border border-gray-200 rounded-xl px-3 py-2.5 text-sm font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B]"
+            />
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setShowNaamModal(false)}
+                className="flex-1 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-[#0B2735] font-bold text-sm transition cursor-pointer"
+              >
+                Overslaan
               </button>
               <button
                 type="button"
-                onClick={() => setShowShareModal(false)}
-                className="flex-1 py-3 rounded-2xl bg-gray-100 hover:bg-gray-200 text-[#0B2735] font-bold text-sm transition"
+                onClick={bevestigDeelNaam}
+                className="flex-1 py-2.5 rounded-xl bg-[#0B2735] hover:bg-[#0B4455] text-white font-bold text-sm transition cursor-pointer"
               >
-                Sluiten
+                Opslaan
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* TOKEN INPUT — voor reisgenoten om een gedeelde reis te openen */}
-      {!ingelogdeUser && !isSharedMode && !authLoading && sharedTokenFromUrl === '' && (
-        <div className="fixed bottom-6 right-6 z-50">
-          <div className="bg-white rounded-2xl shadow-xl border border-gray-200 p-4 w-full max-w-xs">
-            <h3 className="text-sm font-extrabold text-[#0B2735] mb-2">Heb je een deelcode?</h3>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                maxLength={8}
-                value={tokenInput}
-                onChange={(e) => setTokenInput(e.target.value.replace(/\D/g, ''))}
-                placeholder="12345678"
-                className="flex-1 bg-[#F4F6F7] border border-gray-200 rounded-xl px-3 py-2.5 text-xs font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B] font-mono tracking-widest text-center"
-              />
-              <button
-                type="button"
-                disabled={tokenInput.length !== 8}
-                onClick={() => {
-                  if (typeof window !== 'undefined') {
-                    window.location.href = `/reisplanner?t=${tokenInput}`;
-                  }
-                }}
-                className="px-4 py-2.5 rounded-xl bg-[#0B2735] hover:bg-[#0B4455] text-white text-xs font-bold transition disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Open
-              </button>
+      {/* LIVE-MELDING — rechtsboven onder de header (zelfde lichte kaartstijl als de chat-popup), zodat hij geen knoppen/onderbalk onderaan bedekt */}
+      {externeMelding && (
+        <div className="fixed top-24 right-3 sm:right-4 z-[9999] w-[calc(100%-1.5rem)] max-w-sm animate-in slide-in-from-top-4 fade-in duration-200" role="status" aria-live="polite">
+          <div className="flex items-start gap-3 bg-white text-[#0B2735] rounded-2xl shadow-2xl px-4 py-3 border border-[#0B7A7B]/25">
+            <span className="mt-0.5 w-2.5 h-2.5 shrink-0 rounded-full bg-emerald-400 animate-pulse" />
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-bold leading-snug">
+                {externeMelding.by === 'Reisgenoot' ? 'Een reisgenoot' : externeMelding.by} heeft iets aangepast
+                {externeMelding.changes.length > 0 ? `: ${externeMelding.changes.join(', ')}` : ''}
+              </p>
+              <p className="text-[10px] text-gray-500 mt-0.5">{relatieveTijd(externeMelding.at)} — de planning is automatisch bijgewerkt</p>
             </div>
-            <p className="text-[10px] text-gray-500 mt-2">Vul de 8-cijferige code in die de reiseigenaar deelde.</p>
+            <button
+              type="button"
+              onClick={() => setExterneMelding(null)}
+              aria-label="Melding sluiten"
+              className="shrink-0 text-gray-400 hover:text-gray-600 text-sm leading-none px-1 cursor-pointer"
+            >
+              ×
+            </button>
           </div>
         </div>
+      )}
+
+      {/* CHAT MET REISGENOTEN — zwevende knop + uitklapbaar paneel in gedeelde modus */}
+      {isSharedMode && sharedToken && (
+        <DeelChat
+          berichten={chatBerichten}
+          eigenNaam={getShareNaam(sharedToken) || ''}
+          relatieveTijd={relatieveTijd}
+          onVerstuur={verstuurChatBericht}
+          sharedToken={sharedToken}
+          belActiefNaam={belActief?.naam ?? null}
+        />
       )}
 
       <PrivacyConsentBanner

@@ -9,7 +9,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import LiveReisOverzicht from './live-reis-overzicht';
 import type { JourneyData, JourneyEditSection, JourneyStop } from './rex-live-journey';
-import { fetchDestinationImage, fallbackImage, IMAGE_MAP, getDestinationUnsplashFallback } from './destination-images';
+import { fetchDestinationImage, fallbackImage, IMAGE_MAP } from './destination-images';
 
 const ReXLiveJourney = dynamic(() => import('./rex-live-journey'), { ssr: false });
 import {
@@ -49,6 +49,7 @@ import {
   Map,
   Heart,
   Shield,
+  Share2,
 } from 'lucide-react';
 
 interface ChatWizardProps {
@@ -67,6 +68,29 @@ interface ChatWizardProps {
   genereerVolledigeDagPlanning: () => Promise<void>;
   displayVertrek: string;
   displayBestemming: string;
+  onDeelReis?: () => void;
+  deelcodeWaarde?: string;
+  onDeelcodeChange?: (waarde: string) => void;
+  onDeelcodeOpen?: () => void;
+  toonDeelcodeInvoer?: boolean;
+  skipIntro?: boolean;
+  introTekst?: string;
+  /** Stap bevestigen naar server (penhouder). Retour wordt niet meer gebruikt: het pen-model beslist, geen conflictmelding. */
+  onBevestigStap?: (stapSleutel: string, profiel?: any) => Promise<any>;
+  /** Generatiestatus uit gedeelde plan (_generation + quorum). */
+  generationInfo?: any | null;
+  /** Of we in gedeelde modus draaien. */
+  isSharedMode?: boolean;
+  /** Rol van de huidige deelnemer ('edit'|'view'). */
+  shareRole?: 'edit' | 'view';
+  /** Pen-model: stuurt deze deelnemer nu? (alleen relevant in gedeelde modus) */
+  isPenHolder?: boolean;
+  /** Naam van de huidige penhouder (voor de viewer-hint). */
+  penHolderNaam?: string | null;
+  /** Pen overnemen op klik/typ in de wizard (steal-on-click). */
+  onNeemPen?: () => void | Promise<unknown>;
+  /** Laatst-bevestigde-markeringen per stap uit het gedeelde plan (_stepConfirmations). */
+  stapBevestigingen?: any | null;
 }
 
 type CoordinateValue = number | string;
@@ -255,12 +279,29 @@ export default function ChatWizard({
   genereerVolledigeDagPlanning,
   displayVertrek,
   displayBestemming,
+  onDeelReis,
+  deelcodeWaarde,
+  onDeelcodeChange,
+  onDeelcodeOpen,
+  toonDeelcodeInvoer,
+  skipIntro,
+  introTekst,
+  onBevestigStap,
+  generationInfo,
+  isSharedMode,
+  shareRole,
+  isPenHolder = true,
+  penHolderNaam,
+  onNeemPen,
+  stapBevestigingen,
 }: ChatWizardProps) {
   const chatEindeRef = useRef<HTMLDivElement>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const [gebezigdeTekst, setGebezigdeTekst] = useState('');
   const [isPlanningGenereren, setIsPlanningGenereren] = useState(false);
+  const [bestemmingBezig, setBestemmingBezig] = useState(false);
+  const bestemmingBezigRef = useRef(false);
   const [reisStijl, setReisStijl] = useState<'rijvakantie' | 'fly_drive'>(profiel.reisStijl || 'rijvakantie');
   const [showMatchWarning, setShowMatchWarning] = useState(false);
   const [pendingVoertuig, setPendingVoertuig] = useState<any>(null);
@@ -271,7 +312,13 @@ export default function ChatWizard({
     setProfiel((p: any) => ({ ...p, camperType: t }));
     setCamperType(t);
   };
-  const [introVoltooid, setIntroVoltooid] = useState(false);
+  const [introVoltooid, setIntroVoltooid] = useState(!!skipIntro);
+  useEffect(() => { if (skipIntro) setIntroVoltooid(true); }, [skipIntro]);
+  const introGespeeldRef = useRef(false);
+  const typingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  useEffect(() => () => {
+    if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
+  }, []);
   const [toasts, setToasts] = useState<Array<{id: number; message: string; type: 'error' | 'info' | 'success'}>>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('populair');
@@ -475,7 +522,7 @@ export default function ChatWizard({
     const routeEndName = isFlyDrive ? eindpuntQuery || destination : destination;
     const imageCountry = WORLD_DESTINATIONS.find((country) => country.naam === selectedDestination)
       || WORLD_DESTINATIONS.find((country) => country.naam === profiel.multiCountryLijst?.[0]);
-    const destinationImage = imageCountry ? countryImages[imageCountry.code] || IMAGE_MAP[imageCountry.code] || getDestinationUnsplashFallback(imageCountry.naam) || fallbackImage(imageCountry.naam) : undefined;
+    const destinationImage = imageCountry ? countryImages[imageCountry.code] || IMAGE_MAP[imageCountry.code] || fallbackImage(imageCountry.naam) : undefined;
     const travelers = profiel.gezelschap === 'Solo'
       ? 1
       : profiel.gezelschap === 'Stel'
@@ -775,14 +822,23 @@ export default function ChatWizard({
   }, []);
 
   useEffect(() => {
-    if (stap === 'gezelschap' && berichten.length === 0 && !rexTypt) {
-      setIntroVoltooid(false);
-      const introNaam = profiel.voorWie && profiel.voorWie.trim() !== ''
-        ? profiel.voorWie
-        : (profiel.username && profiel.username.trim() !== '' ? profiel.username : '');
-      const naam = introNaam ? `, ${introNaam}` : '';
-      startTypeAnimatie(`Hoi${naam}! 👋 Ik ben ReX — de AI die jouw perfecte roadtrip samenstelt. Ik analyseer jouw wensen, combineer duizenden campings en routes, en maak een plan dat écht bij jullie past. Laten we beginnen: met wie ga je op avontuur?`, undefined, true);
+    if (skipIntro || stap !== 'gezelschap') return;
+    const introNaam = profiel.voorWie && profiel.voorWie.trim() !== ''
+      ? profiel.voorWie
+      : (profiel.username && profiel.username.trim() !== '' ? profiel.username : '');
+    const naam = introNaam ? `, ${introNaam}` : '';
+    const tekst = introTekst || `Hoi${naam}! 👋 Ik ben ReX — de AI die jouw perfecte roadtrip samenstelt. Ik analyseer jouw wensen, combineer duizenden campings en routes, en maak een plan dat écht bij jullie past. Laten we beginnen: met wie ga je op avontuur?`;
+    // Intro één keer spelen, ook als er al berichten zijn (bijv. vooraf
+    // ingevuld deelchat-/samenwerkingsbericht in gedeelde modus). Voorkom
+    // dubbele playback bij remounts door de tekst in berichten te zoeken.
+    if (introGespeeldRef.current || berichten.some((m: any) => m.tekst === tekst || m.tekst.startsWith(tekst.slice(0, 60)))) {
+      setIntroVoltooid(true);
+      return;
     }
+    if (rexTypt) return;
+    introGespeeldRef.current = true;
+    setIntroVoltooid(false);
+    startTypeAnimatie(tekst, undefined, true);
   }, [stap]);
 
   const voegBerichtToe = (afzender: 'rex' | 'gebruiker', tekst: string) => {
@@ -793,16 +849,21 @@ export default function ChatWizard({
   };
 
   const startTypeAnimatie = (volledigeTekst: string, volgendeStap?: string, isIntro?: boolean) => {
+    // Tijd-gebaseerd typen: duur schaalt met de lengte maar blijft begrensd,
+    // zodat ReX rustig typt en de volgende vraag/popup pas daarna verschijnt.
+    // In een achtergrondtab vertraagt interval-throttling alleen de tikken,
+    // niet de totale duur — het oude 25ms-per-teken model kon daar minuten duren.
+    if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
     setRexTypt(true);
     setGebezigdeTekst('');
-    let index = 0;
-
+    const duurMs = Math.min(3000, Math.max(700, volledigeTekst.length * 10));
+    const gestartOp = Date.now();
     const interval = setInterval(() => {
-      index += 1;
-      setGebezigdeTekst(volledigeTekst.slice(0, index));
-
-      if (index >= volledigeTekst.length) {
+      const voortgang = Math.min(1, (Date.now() - gestartOp) / duurMs);
+      setGebezigdeTekst(volledigeTekst.slice(0, Math.floor(voortgang * volledigeTekst.length)));
+      if (voortgang >= 1) {
         clearInterval(interval);
+        if (typingIntervalRef.current === interval) typingIntervalRef.current = null;
         setRexTypt(false);
         setGebezigdeTekst('');
         voegBerichtToe('rex', volledigeTekst);
@@ -811,13 +872,24 @@ export default function ChatWizard({
           setStap(volgendeStap);
         }
       }
-    }, 25);
+    }, 40);
+    typingIntervalRef.current = interval;
   };
 
   const reageerLokaal = (gebruikersTekst: string, rexAntwoord: string, volgendeStap?: string) => {
     voegBerichtToe('gebruiker', gebruikersTekst);
     setReisverslag((prev) => [...prev, gebruikersTekst].slice(-6));
     startTypeAnimatie(rexAntwoord, volgendeStap);
+  };
+
+  // Stapbevestiging in gedeelde modus: eerst naar de server (penhouder),
+  // daarna altijd door naar de volgende stap. Het pen-model maakt een
+  // losse conflictmelding overbodig: wie de pen heeft, beslist.
+  const gaVerderNaBevestiging = async (stapSleutel: string, profielVoorServer: any, gaVerder: () => void) => {
+    if (isSharedMode && shareRole !== 'view' && onBevestigStap) {
+      await onBevestigStap(stapSleutel, profielVoorServer).catch(() => null);
+    }
+    gaVerder();
   };
 
   const handleBevestigGezelschap = () => {
@@ -844,11 +916,11 @@ export default function ChatWizard({
       rexReactie = `Mooi! ${totaalPers} personen aan boord${profiel.huisdierenMee ? ' — inclusief huisdier(en) 🐾, ik zoek alleen huisdiervriendelijke overnachtingslocaties en activiteiten' : ''}. Welke periode hebben jullie in gedachten? Precieze data nog niet bekend? Je kunt ook flexibele data kiezen.`;
     }
     
-    reageerLokaal(
+    void gaVerderNaBevestiging('gezelschap', profiel, () => reageerLokaal(
       `${gezelschap}: ${profiel.aantalPersonen || 2} volw.${profiel.aantalKinderen ? `, ${profiel.aantalKinderen} kind.` : ''}${profiel.huisdierenMee ? ' 🐾' : ''}`,
       rexReactie,
       'reisstijl'
-    );
+    ));
   };
 
   const handleBevestigDatums = () => {
@@ -858,11 +930,11 @@ export default function ChatWizard({
         showToast('Vul een geschatte reisduur van minimaal 1 nacht in.');
         return;
       }
-      reageerLokaal(
+      void gaVerderNaBevestiging('datums', profiel, () => reageerLokaal(
         `Flexibele data (circa ${nachten} nachten)`,
         `Geen probleem, de exacte data kunnen later. Ik houd voorlopig rekening met ongeveer ${nachten} nachten en plan daarop de route. Kies jullie voertuig.`,
         'voertuig_keuze'
-      );
+      ));
       return;
     }
     if (!profiel.startDatum || !profiel.eindDatum) {
@@ -888,11 +960,11 @@ export default function ChatWizard({
     } else {
       rexReactie = `${nachten} nachten — een heerlijk kort uitje! Ik houd de etappes kort en de highlights dichtbij. Kies jullie voertuig:`;
     }
-    reageerLokaal(
-`Van ${profiel.startDatum} t/m ${profiel.eindDatum} (${nachten} nachten)`, 
+    void gaVerderNaBevestiging('datums', profiel, () => reageerLokaal(
+`Van ${profiel.startDatum} t/m ${profiel.eindDatum} (${nachten} nachten)`,
       rexReactie,
       'voertuig_keuze'
-    );
+    ));
   };
 
   const handleBevestigReisstijl = () => {
@@ -957,6 +1029,13 @@ setProfiel((prev: any) => {
       }
     }
     
+    // Dubbelklik-guard: de geocode-awaits hieronder kunnen seconden duren;
+    // zonder guard zou elke extra klik de handler opnieuw draaien en het
+    // gesprek met dubbele berichten vullen.
+    if (bestemmingBezigRef.current) return;
+    bestemmingBezigRef.current = true;
+    setBestemmingBezig(true);
+    try {
     // Geocode vertrekLocatie naar lat/lng voor afstand filtering
     const vertrekCoords = await geocodeLocatie(profiel.vertrekLocatie)
       || await geocodeLocatie(profiel.vertrekLocatie, true);
@@ -1070,11 +1149,24 @@ setProfiel((prev: any) => {
     const gesprekstitel = reisStijl === 'fly_drive'
       ? `Rondreis ${vertrekLabel} door ${gekozenBestemming}`
       : `Naar ${gekozenBestemming} vanuit ${vertrekLabel}`;
-    reageerLokaal(
+    const volgendProfiel = {
+      ...profiel,
+      bestemming: profiel.bestemming && profiel.bestemming.trim().length > 0 ? profiel.bestemming : (profiel.multiCountryLijst?.length > 0 ? profiel.multiCountryLijst.join(', ') : landVanEindpunt || 'Noorwegen'),
+      reisStijl,
+      multiCountryLijst: landVanEindpunt ? [landVanEindpunt] : profiel.multiCountryLijst,
+      ...(vertrekCoords ? { vertrekLat: vertrekCoords.lat, vertrekLng: vertrekCoords.lng } : {}),
+    };
+    await gaVerderNaBevestiging('bestemming_sfeer', volgendProfiel, () => reageerLokaal(
       gesprekstitel,
-      rexTekst, 
+      rexTekst,
       'datums'
-    );
+    ));
+    } catch {
+      // Bevestiging mislukt (bijv. geocoding): gebruiker kan opnieuw bevestigen.
+    } finally {
+      bestemmingBezigRef.current = false;
+      setBestemmingBezig(false);
+    }
   };
 
   const handleBevestigTempoBudget = () => {
@@ -1107,11 +1199,11 @@ setProfiel((prev: any) => {
     rexReactie += `. Alle informatie is nu beschikbaar om je reis te genereren.`;
     
     const isEigenVoertuig = profiel.voertuigType === 'eigen_camper' || profiel.voertuigType === 'eigen_caravan';
-    reageerLokaal(
+    void gaVerderNaBevestiging('tempo_budget', profiel, () => reageerLokaal(
       `Heenreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag | Budget: ${budget}${sfeer.length ? ` | ${sfeerSamenvatting}` : ''}`,
 rexReactie,
       'genereren_klaar'
-    );
+    ));
   };
 
   const handleKiesVoertuig = (optie: string, label: string) => {
@@ -1125,7 +1217,6 @@ rexReactie,
       voertuigEigenVoorkeuren: isHuurCamperOfCaravan ? p.voertuigEigenVoorkeuren : '',
       huurVoertuigTerPlekke: isFlyDriveHuur ? label : p.huurVoertuigTerPlekke,
     }));
-    
     let rexReactie = '';
     const aantal = profiel.aantalPersonen + (profiel.aantalKinderen || 0);
     const bestemming = profiel.bestemming || displayBestemming || 'de bestemming';
@@ -1155,13 +1246,23 @@ rexReactie,
     }
     
     const isEigenVoertuig = optie === 'eigen_camper' || optie === 'eigen_caravan' || optie === 'eigen_auto';
-    if (isEigenVoertuig) {
-      voegBerichtToe('gebruiker', label);
-      setReisverslag((prev) => [...prev, label].slice(-6));
-      setStap(optie === 'eigen_camper' ? 'voertuig_details' : 'tempo_budget');
-      return;
-    }
-    reageerLokaal(label, rexReactie, isFlyDriveHuur ? 'tempo_budget' : 'voertuig_details');
+    const volgendProfiel = {
+      ...profiel,
+      voertuigType: optie,
+      gekozenHuurVoertuig: undefined,
+      verwachtLuxeNiveau: isHuurCamperOfCaravan ? profiel.verwachtLuxeNiveau : '',
+      voertuigEigenVoorkeuren: isHuurCamperOfCaravan ? profiel.voertuigEigenVoorkeuren : '',
+      huurVoertuigTerPlekke: isFlyDriveHuur ? label : profiel.huurVoertuigTerPlekke,
+    };
+    void gaVerderNaBevestiging('voertuig_keuze', volgendProfiel, () => {
+      if (isEigenVoertuig) {
+        voegBerichtToe('gebruiker', label);
+        setReisverslag((prev) => [...prev, label].slice(-6));
+        setStap(optie === 'eigen_camper' ? 'voertuig_details' : 'tempo_budget');
+        return;
+      }
+      reageerLokaal(label, rexReactie, isFlyDriveHuur ? 'tempo_budget' : 'voertuig_details');
+    });
   };
 
   const handleBevestigVoertuigDetails = () => {
@@ -1183,11 +1284,11 @@ rexReactie,
       rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen en houd rekening met het camper type bij de route. Welke reis-stijl spreekt jullie aan?`;
     }
     
-    reageerLokaal(
-      voertuig ? `${voertuig.title} geselecteerd (${voertuig.matchPct}% match)` : huurTerPlekke ? `Huurtherplekke: ${huurTerPlekke}` : 'Eigen voertuig ingesteld', 
-      rexReactie, 
+    void gaVerderNaBevestiging('voertuig_details', profiel, () => reageerLokaal(
+      voertuig ? `${voertuig.title} geselecteerd (${voertuig.matchPct}% match)` : huurTerPlekke ? `Huurtherplekke: ${huurTerPlekke}` : 'Eigen voertuig ingesteld',
+      rexReactie,
       'tempo_budget'
-    );
+    ));
   };
 
   const handleKiesRouteOptie = (optieNaam: string) => {
@@ -1209,14 +1310,15 @@ rexReactie,
       rexReactie = `Avonturiers! De ontdekkers-route geeft jullie ${bestemming} zoals de locals het kennen — geen toeristentrap, maar authentieke dorpjes en geheime plekken. Ik plan ${aantalEtappes} etappes vol verrassingen. Start de generatie:`;
     }
     
-    reageerLokaal(
-      optieNaam, 
+    void gaVerderNaBevestiging('route_voorstellen', { ...profiel, gekozenRouteOptie: optieNaam }, () => reageerLokaal(
+      optieNaam,
       rexReactie,
       'tempo_budget'
-    );
+    ));
   };
 
   const handleStartGeneratie = async () => {
+    if (isPlanningGenereren) return;
     setIsPlanningGenereren(true);
     try {
       await genereerVolledigeDagPlanning();
@@ -1289,7 +1391,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
           : 'Kies ongeveer hoeveel nachten jullie weg willen; exacte reisdata kunnen later.';
       }
       if (!profiel.startDatum || !profiel.eindDatum) return 'Zodra ik de data weet, bereken ik hoeveel etappes en highlights er passen.';
-      const nachten = profiel.totaalNachten || 0;
+    const nachten = profiel.totaalNachten || 0;
       if (nachten >= 14) return `${nachten} nachten — perfect voor een echte rondreis. Ik kan meerdere regio’s of zelfs meerdere landen combineren in één logische route.`;
       if (nachten >= 7) return `${nachten} nachten — de ideale lengte voor een volwaardige reis.`;
       return `${nachten} nachten — compact maar waardevol. Ik plan de beste highlights dichtbij.`;
@@ -1359,6 +1461,24 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
     </div>
   );
 
+  // Pen-model (steal-on-click): wie niet stuurt, ziet de stapbediening in
+  // viewer-modus (inert). De generatiestap blijft vrij: bevestigen voor het
+  // generatie-quorum moet voor iedereen kunnen. De 'view'-rol krijgt van
+  // page.tsx isPenHolder=false en neemt via de handler hieronder nooit over.
+  const stapInert = isSharedMode === true && isPenHolder === false && stap !== 'genereren_klaar';
+
+  // Klik/typ in de wizard neemt de pen over. Capture-fase op de root vangt
+  // ook kliks op inerte elementen (hit-testing slaat inert over; het doel
+  // valt dan op een voorouder — de capture loopt daar alsnog langs).
+  // Vrije zones (chatvenster, gemarkeerd met data-geen-pen) stelen nooit;
+  // de deelchat zelf staat buiten deze component en werkt altijd.
+  const handlePenSteal = (e: React.PointerEvent | React.FocusEvent) => {
+    if (!isSharedMode || shareRole === 'view' || isPenHolder !== false) return;
+    const doel = e.target as HTMLElement | null;
+    if (doel?.closest?.('[data-geen-pen]')) return;
+    onNeemPen?.();
+  };
+
   return (
     <div 
       className={isPlanningGenereren
@@ -1366,13 +1486,62 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
         : 'w-full grid grid-cols-1 lg:grid-cols-12 gap-7 items-start'}
       onTouchStart={isPlanningGenereren ? undefined : handleTouchStart}
       onTouchEnd={isPlanningGenereren ? undefined : handleTouchEnd}
+      onPointerDownCapture={handlePenSteal}
+      onFocusCapture={handlePenSteal}
     >
 
       {/* LINKER KOLOM: CHAT EN INTERACTIEVE WIZARD (6 COLS) */}
       <div className={isPlanningGenereren ? 'hidden' : 'lg:col-span-5 flex flex-col space-y-5 print:hidden min-h-0 h-[calc(100vh-var(--safe-top)-var(--safe-bottom)-60px)] lg:h-auto'}>
-        
+
+        {/* DEELCODE — samen plannen met reisgenoten (gratis, geen account/betaling) */}
+        {(onDeelReis || toonDeelcodeInvoer) && (
+          <div className="bg-white/80 backdrop-blur-xl rounded-3xl border border-white/60 shadow-[0_8px_40px_-12px_rgba(11,122,123,0.25)] px-4 sm:px-5 py-3 space-y-3">
+            {onDeelReis && (
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold text-[#0B2735]">Samen plannen?</p>
+                  <p className="text-[11px] text-gray-500 truncate">Deel je reis met een deelcode — gratis, zonder account.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onDeelReis}
+                  className="shrink-0 flex items-center gap-1.5 bg-[#0B2735] hover:bg-[#0B4455] text-white text-xs font-black px-3.5 py-2.5 rounded-xl transition cursor-pointer"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  Deelcode
+                </button>
+              </div>
+            )}
+            {toonDeelcodeInvoer && (
+              <div className="border-t border-gray-100 pt-3">
+                <p className="text-xs font-bold text-[#0B2735] mb-2">Heb je al een deelcode? Voer die dan hier in.</p>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={8}
+                    value={deelcodeWaarde ?? ''}
+                    onChange={(e) => onDeelcodeChange?.(e.target.value.replace(/\D/g, ''))}
+                    onKeyDown={(e) => { if (e.key === 'Enter') onDeelcodeOpen?.(); }}
+                    placeholder="12345678"
+                    className="flex-1 min-w-0 bg-[#F4F6F7] border border-gray-200 rounded-xl px-3 py-2.5 text-xs font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B] font-mono tracking-widest text-center"
+                  />
+                  <button
+                    type="button"
+                    disabled={(deelcodeWaarde ?? '').length !== 8}
+                    onClick={onDeelcodeOpen}
+                    className="px-4 py-2.5 rounded-xl bg-[#0B2735] hover:bg-[#0B4455] text-white text-xs font-bold transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Open
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* CHAT BERICHTEN VENSTER */}
-        <div ref={chatContainerRef} className="relative bg-white/80 backdrop-blur-xl rounded-3xl border border-white/60 shadow-[0_8px_40px_-12px_rgba(11,122,123,0.25)] p-4 sm:p-5 space-y-3 flex-1 min-h-0 h-full lg:max-h-[380px] overflow-y-auto overscroll-contain">
+        <div ref={chatContainerRef} data-geen-pen className="relative bg-white/80 backdrop-blur-xl rounded-3xl border border-white/60 shadow-[0_8px_40px_-12px_rgba(11,122,123,0.25)] p-4 sm:p-5 space-y-3 flex-1 min-h-0 h-full lg:max-h-[380px] overflow-y-auto overscroll-contain">
           <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-white/40 via-transparent to-transparent pointer-events-none" />
           {berichten.map((msg: any) => (
             <div key={msg.id} className={`flex items-start gap-3 ${msg.afzender === 'gebruiker' ? 'flex-row-reverse' : ''}`}>
@@ -1430,7 +1599,25 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                 </button>
               </div>
             )}
+
+            {/* Gedeelde modus: bevestigingschip per stap */}
+            {isSharedMode && stapBevestigingen?.[stap]?.by && (
+              <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B7A7B]">
+                <CheckCircle2 className="w-3 h-3" />
+                Laatst bevestigd door {stapBevestigingen[stap].by}
+              </div>
+            )}
             
+            {/* Pen-model: als viewer uitleggen waarom de bediening niet reageert */}
+            {isSharedMode && isPenHolder === false && shareRole !== 'view' && stap !== 'genereren_klaar' && (
+              <div className="rounded-xl bg-[#EEF9F9] border border-teal-200 px-3 py-2.5 text-[11px] font-bold text-[#0B4455] leading-snug">
+                Je kijkt mee — {penHolderNaam || 'een reisgenoot'} stuurt nu. Klik op een keuze om over te nemen; chatten kan altijd.
+              </div>
+            )}
+
+            {/* Stapbediening: inert als een reisgenoot stuurt (viewer-modus) */}
+            <div data-stappen-zone inert={stapInert} className={stapInert ? 'opacity-60 transition-opacity' : undefined}>
+
             {/* 1. GEZELSCHAP */}
             {stap === 'gezelschap' && (
               <div className="space-y-4">
@@ -1441,7 +1628,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                       <button 
                         key={optie.id} 
                         type="button" 
-                        onClick={() => setProfiel((p: any) => ({ ...p, gezelschap: optie.id }))} 
+                        onClick={() => setProfiel((p: any) => ({ ...p, gezelschap: optie.id, aantalKinderen: optie.id === 'Stel' ? 0 : p.aantalKinderen }))} 
                         className={`p-3.5 rounded-2xl border text-xs font-bold transition text-left cursor-pointer relative touch-action-manipulation ${profiel.gezelschap === optie.id ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-sm' : 'bg-[#F4F6F7] text-[#0B2735] hover:border-[#0B7A7B] hover:bg-white'}`}
                       >
                         <div className="flex items-center justify-center mb-1.5">
@@ -1471,9 +1658,9 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   </div>
                 )}
 
-                {/* Aantal volwassenen en kinderen (verborgen voor Solo en Stel) */}
-                {profiel.gezelschap !== 'Solo' && profiel.gezelschap !== 'Stel' && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                {/* Aantal volwassenen en kinderen (kinderen niet vragen bij Stel) */}
+                {profiel.gezelschap && (
+                  <div className={`grid grid-cols-1 ${profiel.gezelschap !== 'Stel' ? 'sm:grid-cols-2' : ''} gap-3 pt-1`}>
                     <div className="bg-[#F4F6F7] p-3.5 rounded-2xl border border-gray-200">
                       <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Aantal volwassenen</label>
                       <input 
@@ -1486,18 +1673,20 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                         style={{ fontSize: '12px' }}
                       />
                     </div>
-                    <div className="bg-[#F4F6F7] p-3.5 rounded-2xl border border-gray-200">
-                      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Aantal kinderen</label>
-                      <input 
-                        type="number" 
-                        min={0} 
-                        max={6} 
-                        value={profiel.aantalKinderen || 0} 
-                        onChange={(e) => setProfiel((p: any) => ({ ...p, aantalKinderen: Number(e.target.value) || 0 }))} 
-                        className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735] outline-none" 
-                        style={{ fontSize: '12px' }}
-                      />
-                    </div>
+                    {profiel.gezelschap !== 'Stel' && (
+                      <div className="bg-[#F4F6F7] p-3.5 rounded-2xl border border-gray-200">
+                        <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Aantal kinderen</label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={6}
+                          value={profiel.aantalKinderen || 0}
+                          onChange={(e) => setProfiel((p: any) => ({ ...p, aantalKinderen: Number(e.target.value) || 0 }))}
+                          className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735] outline-none"
+                          style={{ fontSize: '12px' }}
+                        />
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -1867,11 +2056,18 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                           }`}
                         >
                           <img
-                            src={countryImages[land.code] || IMAGE_MAP[land.code] || getDestinationUnsplashFallback(land.naam) || fallbackImage(land.naam)}
+                            src={countryImages[land.code] || IMAGE_MAP[land.code] || fallbackImage(land.naam)}
                             alt={land.naam}
                             className="w-full h-44 object-cover"
                             loading="lazy"
-                            onError={(e) => { (e.target as HTMLImageElement).src = getDestinationUnsplashFallback(land.naam) || fallbackImage(land.naam); }}
+                            onError={(e) => {
+                              const img = e.target as HTMLImageElement;
+                              const vervanger = IMAGE_MAP[land.code] || fallbackImage(land.naam);
+                              if (!img.dataset.fallbackGebruikt && img.src !== vervanger) {
+                                img.dataset.fallbackGebruikt = '1';
+                                img.src = vervanger;
+                              }
+                            }}
                           />
                           <div className="absolute inset-0 bg-black/45 group-hover:bg-black/35 transition-all duration-200"></div>
                           <div className="absolute bottom-0 left-0 right-0 p-3">
@@ -1920,9 +2116,10 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
 
                 <button
                   onClick={handleBevestigBestemming}
-                  className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer"
+                  disabled={bestemmingBezig}
+                  className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  Bevestig bestemming &rarr;
+                  {bestemmingBezig ? 'Bezig met zoeken…' : <>Bevestig bestemming &rarr;</>}
                 </button>
               </div>
             )}
@@ -2355,21 +2552,52 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                 </h3>
                 <p className="text-sm text-gray-600">Bekijk jullie reisbrief rechts. ReX gebruikt die om de route en etappes uit te werken.</p>
 
-                <button
-                  onClick={handleStartGeneratie}
-                  disabled={isPlanningGenereren}
-                  aria-busy={isPlanningGenereren}
-                  className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md flex items-center justify-center gap-2 cursor-pointer transition"
-                >
-                  {isPlanningGenereren ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin text-[#0B2735]" />
-                      <span>ReX berekent je reisroute en verblijven...</span>
-                    </>
-                  ) : (
-                    <span>Genereer complete AI-reisplanning &rarr;</span>
-                  )}
-                </button>
+                {isSharedMode && generationInfo && (
+                  <div className="rounded-xl bg-[#EEF9F9] border border-teal-200 px-3 py-2.5 space-y-1.5">
+                    <p className="text-[11px] font-extrabold text-[#0B2735]">Samen bevestigen om te genereren</p>
+                    {(generationInfo.requiredBy || []).map((naam: string) => {
+                      const heeftBevestigd = (generationInfo.confirmedBy || []).includes(naam);
+                      return (
+                        <div key={naam} className="flex items-center justify-between text-[11px]">
+                          <span className={heeftBevestigd ? 'text-[#0B2735] font-bold' : 'text-gray-500'}>{naam}</span>
+                          <span className={heeftBevestigd ? 'text-emerald-600 font-bold' : 'text-amber-600 font-bold'}>
+                            {heeftBevestigd ? '✓ bevestigd' : 'wacht op bevestiging'}
+                          </span>
+                        </div>
+                      );
+                    })}
+                    {generationInfo.status === 'generating' && generationInfo.claimedBy && (
+                      <p className="text-[11px] font-bold text-[#0B7A7B] flex items-center gap-1.5 pt-1">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        {generationInfo.claimedBy} genereert de route…
+                      </p>
+                    )}
+                    {generationInfo.alKlaar && (
+                      <p className="text-[11px] font-bold text-emerald-700 pt-1">Route is al gegenereerd voor deze versie.</p>
+                    )}
+                  </div>
+                )}
+
+                {!(isSharedMode && shareRole === 'view') && (
+                  <button
+                    onClick={handleStartGeneratie}
+                    disabled={isPlanningGenereren}
+                    aria-busy={isPlanningGenereren}
+                    className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md flex items-center justify-center gap-2 cursor-pointer transition"
+                  >
+                    {isPlanningGenereren ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin text-[#0B2735]" />
+                        <span>ReX berekent je reisroute en verblijven...</span>
+                      </>
+                    ) : (
+                      <span>Genereer complete AI-reisplanning &rarr;</span>
+                    )}
+                  </button>
+                )}
+                {isSharedMode && shareRole === 'view' && (
+                  <p className="text-[11px] text-gray-500 font-bold text-center">Genereren kan alleen door een medeplanner met bewerkingsrecht.</p>
+                )}
               </div>
             )}
 
@@ -2501,6 +2729,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
               </div>
             )}
 
+            </div>
           </div>
           </div>
         )}

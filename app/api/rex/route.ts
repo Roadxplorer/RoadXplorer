@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getConcreteWandelingen } from '../../reisplanner/wandelingen';
 import { parseReisvoorzieningen } from '../../reisplanner/reisvoorzieningen';
+import { isVlagOfKaartBeeld, LANDMARK_BY_DESTINATION } from '../../reisplanner/components/destination-images';
 import { createClient } from '@supabase/supabase-js';
 
 export const maxDuration = 300;
@@ -171,7 +172,10 @@ async function wikipediaFoto(naam: string): Promise<string | null> {
   if (FOTO_CACHE.has(key)) return FOTO_CACHE.get(key)!;
 
   const cleaned = key.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
-  const candidates = Array.from(new Set([cleaned, key].filter((v) => v.length > 1)));
+  // Eerst de exacte plek zelf, daarna (bij een landnaam) een landmark in dat
+  // land — zelfde volgorde en vlagfilter als in destination-images.ts.
+  const landmark = Object.entries(LANDMARK_BY_DESTINATION).find(([land]) => land.toLowerCase() === key)?.[1];
+  const candidates = Array.from(new Set([cleaned, key, landmark].filter((v): v is string => Boolean(v && v.length > 1))));
 
   let gevonden: string | null = null;
 
@@ -183,8 +187,8 @@ async function wikipediaFoto(naam: string): Promise<string | null> {
       if (!data || data.type === 'disambiguation') continue;
       const thumb = data.thumbnail?.source;
       const original = data.originalimage?.source;
-      const src = thumb ? vergrootWikiThumb(thumb) : original;
-      if (src && !/\.svg/i.test(src)) { gevonden = src; break; }
+      const src = thumb && !isVlagOfKaartBeeld(thumb) ? vergrootWikiThumb(thumb) : (original && !isVlagOfKaartBeeld(original) ? original : null);
+      if (src) { gevonden = src; break; }
     }
     if (gevonden) break;
   }
@@ -212,8 +216,8 @@ async function wikipediaFoto(naam: string): Promise<string | null> {
         const eerste = Object.values(pages)[0];
         const thumb = eerste?.thumbnail?.source;
         const original = eerste?.original?.source;
-        const src = thumb ? vergrootWikiThumb(thumb) : original;
-        if (src && !/\.svg/i.test(src)) { gevonden = src; break; }
+        const src = thumb && !isVlagOfKaartBeeld(thumb) ? vergrootWikiThumb(thumb) : (original && !isVlagOfKaartBeeld(original) ? original : null);
+        if (src) { gevonden = src; break; }
       }
       if (gevonden) break;
     }

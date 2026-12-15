@@ -10,7 +10,7 @@ export default function PrivacyPage() {
     <main className="max-w-3xl mx-auto px-4 py-12">
       <h1 className="text-3xl font-bold mb-8">Privacyverklaring</h1>
       <p className="mb-6 text-muted-foreground">
-        Laatst bijgewerkt: 11 december 2026
+        Laatst bijgewerkt: 15 december 2026
       </p>
 
       <section className="mb-8">
@@ -24,6 +24,7 @@ export default function PrivacyPage() {
           <li><strong>Reisprofiel:</strong> bestemming, vertrek-/aankomstlocatie, data, aantal reizigers (volwassenen/kinderen), huisdieren, voertuiggegevens, budgetniveau, interesses, ervaring, ritme.</li>
           <li><strong>Accountgegevens:</strong> e-mailadres, naam (via Supabase Auth), eventueel betaalgegevens (via Stripe, niet door ons opgeslagen).</li>
           <li><strong>Deelgegevens:</strong> als u een reis deelt, slaan we een gehashte token, betaalstatus en vervaldatum op.</li>
+          <li><strong>Bellen tijdens samen plannen (optioneel):</strong> als een reisgenoot belt, verwerken wij via Daily alleen uw weergavenaam en het microfoongeluid tijdens het gesprek. Gesprekken worden <strong>niet opgenomen</strong> en niet getranscribeerd of bewaard.</li>
           <li><strong>Technische data:</strong> IP-adres, browsergegevens (voor beveiliging/analytics), localStorage voor formulierherstel.</li>
           <li><strong>Vrije teksten:</strong> specifieke wensen, notities, voertuigvoorkeuren — <em>waarschuwing: vul hier geen medische, religieuze of andere bijzondere persoonsgegevens (AVG art. 9) in</em>.</li>
         </ul>
@@ -56,6 +57,7 @@ export default function PrivacyPage() {
           <li><strong>Supabase (EU-hosted):</strong> database, auth, opslag — verwerker.</li>
           <li><strong>Google (Gemini API):</strong> AI-reisplanning — verwerker; data uit VS, beschermd via EU-Standaardcontractvoorwaarden / Data Privacy Framework.</li>
           <li><strong>Stripe:</strong> betalingen — verwerker; PCI-DSS gecertificeerd.</li>
+          <li><strong>Daily:</strong> belgesprekken tijdens samen plannen (audio via WebRTC) — verwerker; geen opname of transcriptie, audio wordt door Daily niet bewaard.</li>
           <li><strong>OpenStreetMap (Nominatim):</strong> geocoding — geen contract, publiek punt; IP + locatienaam zichtbaar.</li>
         </ul>
       </section>
