@@ -215,14 +215,15 @@ function MovingCamper({ routeCoords }: { routeCoords: [number, number][] }) {
       }
       const camperElement = camperElRef.current;
       if (camperElement) {
-        // Rijhoek uit een gesmoothe lookahead-chord (venster rond het huidige
-        // segment), niet uit de rauwe segmenttangens: de winding-geometrie
-        // kronkelt zo sterk dat de lokale tangens regelmatig achteruit wijst —
-        // de camper oogde dan onderste boven. De sprite wijst naar rechts (+x).
-        // In schermcoördinaten is x = oost en y = zuid (omgekeerd aan latitude),
-        // dus de rijhoek is atan2(zuid, oost): oost = 0 graden, zuid = 90,
-        // west = 180, noord = -90.
-        const venster = Math.min(8, Math.max(2, Math.round(geo.length * 0.05)));
+        // Rijhoek uit een brede lookahead-chord (±12% van de route), niet uit
+        // de rauwe segmenttangens of een smal venster: de winding-geometrie
+        // kronkelt zo sterk dat de lokale richting bij haarspeldbochten juist
+        // achteruit wijst — de camper oogde dan onderste boven. Een brede
+        // chord volgt de algemene rijrichting en kan nooit flippen. De sprite
+        // wijst naar rechts (+x). In schermcoördinaten is x = oost en y = zuid
+        // (omgekeerd aan latitude), dus de rijhoek is atan2(zuid, oost):
+        // oost = 0 graden, zuid = 90, west = 180, noord = -90.
+        const venster = Math.max(2, Math.round(geo.length * 0.12));
         const idxA = Math.max(0, segment - venster);
         const idxB = Math.min(geo.length - 1, segment + 1 + venster);
         const pA = geo[idxA];
