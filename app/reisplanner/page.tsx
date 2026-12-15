@@ -98,7 +98,7 @@ function gedeeldePayload(p: any): Record<string, any> {
   delete out.username;
   delete out._activity;
   delete out._lastChange;
-  for (const key of ['_shareExpiresAt', '_participants', '_session', '_chat', '_generation', '_stepConfirmations', '_fieldConfirmations']) {
+  for (const key of ['_shareExpiresAt', '_participants', '_session', '_chat', '_wizardChat', '_generation', '_stepConfirmations', '_fieldConfirmations']) {
     delete out[key];
   }
   return out;
@@ -366,6 +366,9 @@ export default function ReisplannerPage() {
   // aanhoudende afwijking tussen eigen stap en serverstand geen POST-storm
   // geeft bij elke poll/broadcast.
   const stapSelfHealRef = useRef<number>(0);
+  // Laatst naar de server gestuurde wizard-berichten (canonieke serialisatie):
+  // voorkomt POST-loops wanneer de eigen broadcast terugkomt als merge.
+  const wizardChatVerstuurdRef = useRef<string>('');
   // Pen-model (steal-on-click): penPendingRef = ik heb zojuist geklikt om
   // over te nemen; de volgende inhouds-POST stuurt penTakeover mee tot de
   // server bevestigt. isPenHolderRef spiegelt de afgeleide penhouder-status
@@ -385,6 +388,14 @@ export default function ReisplannerPage() {
     ? false
     : (!isSharedMode || !penHolderNaamServer || penHolderNaamServer === eigenNaam);
   useEffect(() => { isPenHolderRef.current = isPenHolder; }, [isPenHolder]);
+  // Typindicator van de penhouder (presence-flag `typt`, alleen geldig als de
+  // bijbehorende aanwezigheid vers is — een tab die halverwege het typen
+  // sloot laat zo geen eeuwige "ReX typt…" achter).
+  const penHouderDeelnemer = penHolderNaamServer
+    ? ((((sharedPlanData as any)?._participants as any[]) || []).find((p: any) => p?.name === penHolderNaamServer) as any)
+    : null;
+  const penHolderTyptServer = Boolean(penHouderDeelnemer?.typt && penHouderDeelnemer?.lastSeenAt
+    && Date.now() - new Date(penHouderDeelnemer.lastSeenAt).getTime() < 10000);
   // Ref: plan_data uit claim-response (als de claim slaagde, voor AI-input).
   const claimPlanRef = useRef<any>(null);
 
@@ -685,6 +696,35 @@ export default function ReisplannerPage() {
     });
   }, []);
 
+  // Wizard-chat (ReX ↔ gebruiker) uit een serverstand samenvoegen met de
+  // lokale berichten: uniek op id én op afzender+tekst (de intro speelt bij
+  // elke gebruiker lokaal met een eigen id — zonder tekst-dedupe zou hij
+  // dubbel verschijnen zodra de penhouder-versie binnenkomt). Servervolgorde
+  // wint; alleen-lokale (nog niet-gesyncede) berichten blijven achteraan.
+  const syncWizardBerichten = useCallback((nieuw: any[]) => {
+    if (!Array.isArray(nieuw) || nieuw.length === 0) return;
+    setBerichten((prev) => {
+      const gezienId = new Set<string>();
+      const gezienTekst = new Set<string>();
+      const uit: ChatBericht[] = [];
+      for (const m of [...nieuw, ...prev] as any[]) {
+        if (!m?.id || typeof m.tekst !== 'string') continue;
+        const tekstSleutel = `${m.afzender}|${m.tekst}`;
+        if (gezienId.has(m.id) || gezienTekst.has(tekstSleutel)) continue;
+        gezienId.add(m.id);
+        gezienTekst.add(tekstSleutel);
+        uit.push({
+          id: m.id,
+          afzender: m.afzender === 'gebruiker' ? 'gebruiker' : 'rex',
+          tekst: m.tekst,
+          tijdstip: typeof m.tijdstip === 'string' ? m.tijdstip : '',
+        });
+      }
+      const beperkt = uit.slice(-50);
+      return canoniekStringify(beperkt) === canoniekStringify(prev) ? prev : beperkt;
+    });
+  }, []);
+
   // Merge een nieuwe serverstand in het lokale profiel: server-side
   // gewijzigde velden worden overgenomen, behalve vrije-tekstvelden die
   // lokaal vuil zijn (eigen bewerking die nog niet is opgeslagen). Zo
@@ -719,6 +759,7 @@ export default function ReisplannerPage() {
       return nieuwPlan;
     });
     if (Array.isArray(nieuwPlan._chat)) syncChatBerichten(nieuwPlan._chat);
+    if (Array.isArray(nieuwPlan._wizardChat)) syncWizardBerichten(nieuwPlan._wizardChat);
 
     if (nieuwSerialized === lastSyncedRef.current) {
       // Geen inhoudelijke wijziging — alleen activiteitsinfo bijwerken als die echt veranderd is
@@ -1190,6 +1231,54 @@ export default function ReisplannerPage() {
     })();
   }, [sharedPlanData, stap, isSharedMode, sharedToken, shareRole, isPenHolder]);
 
+  // Typindicator delen: zodra ReX bij mij typt, gaat de presence-flag `typt`
+  // mee naar de server, zodat medereizigers live "ReX typt…" zien.
+  useEffect(() => {
+    if (!isSharedMode || !sharedToken || shareRole === 'view') return;
+    if (stap === 'intro') return;
+    const naam = getShareNaam(sharedToken);
+    if (!naam) return;
+    void fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        presenceOnly: true,
+        participant: naam,
+        startRequested: false,
+        beginNu: false,
+        stap,
+        typt: rexTypt,
+        editedBy: naam,
+        clientId: getClientId(),
+      }),
+    }).catch(() => null);
+  }, [rexTypt, stap, isSharedMode, sharedToken, shareRole]);
+
+  // Wizard-chat (ReX-berichten) naar de server syncen: alleen de penhouder
+  // post, zodat alle medereizigers exact dezelfde ReX-teksten zien. Debounced;
+  // de verstuurd-ref voorkomt POST-loops via de broadcast-terugkeer.
+  useEffect(() => {
+    if (!isSharedMode || !sharedToken || shareRole === 'view') return;
+    if (!isPenHolderRef.current && !penPendingRef.current) return;
+    if (berichten.length === 0) return;
+    const ser = canoniekStringify(berichten.slice(-50));
+    if (ser === wizardChatVerstuurdRef.current) return;
+    const timer = setTimeout(() => {
+      wizardChatVerstuurdRef.current = ser;
+      void fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          wizardBerichten: berichten.slice(-50),
+          participant: getShareNaam(sharedToken) || undefined,
+          editedBy: getShareNaam(sharedToken) || undefined,
+          clientId: getClientId(),
+        }),
+      }).catch(() => null);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [berichten, isSharedMode, sharedToken, shareRole]);
+
   // Timer voor de live-melding opruimen bij unmount
   useEffect(() => () => {
     if (meldingTimerRef.current) clearTimeout(meldingTimerRef.current);
@@ -1232,10 +1321,10 @@ export default function ReisplannerPage() {
     if (isShared) {
       // Alleen-beheer: nooit inhoud opslaan (server weigert dit ook met 403).
       if (shareRole === 'view') return;
-      // In de lobby (gate nog dicht) niet autosaven: de startstatus wordt via
-      // presence-POSTs bijgewerkt en gelijktijdige saves van meerdere tabs
-      // kunnen de gate-state laten knipperen/overschrijven.
-      if (!sharedGestart) return;
+      // Autosaven zodra de wizard voor mij open is (eigen start óf server-gate):
+      // alleen sharedGestart eisen blokkeert live sync als de server-gate nooit
+      // opent (bijv. een achtergebleven, niet-gestarte deelnemer in de lijst).
+      if (!sharedGestart && !mijnGestart) return;
       // Pen-model: alleen de penhouder slaat inhoud op (de server weigert
       // anderen met PEN_BIJ_ANDER). Wie de pen zojuist aan het overnemen is
       // (klik gedaan, takeover onderweg) mag alvast meesturen.
@@ -1340,7 +1429,7 @@ export default function ReisplannerPage() {
     return () => {
       if (timeoutId) clearTimeout(timeoutId);
     };
-  }, [profiel, ingelogdeUser, isSharedMode, sharedToken, shareRole, stap, sharedGestart, postSharedContent, isPenHolder]);
+  }, [profiel, ingelogdeUser, isSharedMode, sharedToken, shareRole, stap, sharedGestart, mijnGestart, postSharedContent, isPenHolder]);
 
   useEffect(() => {
     if (!profiel.datumsFlexibel && profiel.startDatum && profiel.eindDatum) {
@@ -2177,6 +2266,7 @@ export default function ReisplannerPage() {
                 shareRole={shareRole}
                 isPenHolder={isPenHolder}
                 penHolderNaam={penHolderNaamServer}
+                penHolderTypt={penHolderTyptServer && !isPenHolder}
                 onNeemPen={neemPen}
                 stapBevestigingen={stapBevestigingen}
               />

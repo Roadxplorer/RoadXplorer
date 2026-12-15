@@ -87,6 +87,8 @@ interface ChatWizardProps {
   isPenHolder?: boolean;
   /** Naam van de huidige penhouder (voor de viewer-hint). */
   penHolderNaam?: string | null;
+  /** Pen-model: ReX typt nu bij de penhouder (viewer ziet de typindicator). */
+  penHolderTypt?: boolean;
   /** Pen overnemen op klik/typ in de wizard (steal-on-click). */
   onNeemPen?: () => void | Promise<unknown>;
   /** Laatst-bevestigde-markeringen per stap uit het gedeelde plan (_stepConfirmations). */
@@ -292,6 +294,7 @@ export default function ChatWizard({
   shareRole,
   isPenHolder = true,
   penHolderNaam,
+  penHolderTypt,
   onNeemPen,
   stapBevestigingen,
 }: ChatWizardProps) {
@@ -302,15 +305,20 @@ export default function ChatWizard({
   const [isPlanningGenereren, setIsPlanningGenereren] = useState(false);
   const [bestemmingBezig, setBestemmingBezig] = useState(false);
   const bestemmingBezigRef = useRef(false);
-  const [reisStijl, setReisStijl] = useState<'rijvakantie' | 'fly_drive'>(profiel.reisStijl || 'rijvakantie');
+  // Reisstijl is een gedeelde keuze (profielveld, zit in KEUZE_VELDEN): direct
+  // uit profiel afleiden en bij klikken meteen wegschrijven, zodat penhouder
+  // én viewer live dezelfde stand zien. Lokale state syncde nooit mee.
+  const reisStijl = ((profiel as any).reisStijl as 'rijvakantie' | 'fly_drive') || 'rijvakantie';
+  const setReisStijl = (stijl: 'rijvakantie' | 'fly_drive') => setProfiel((p: any) => ({ ...p, reisStijl: stijl }));
   const [showMatchWarning, setShowMatchWarning] = useState(false);
   const [pendingVoertuig, setPendingVoertuig] = useState<any>(null);
   const [matchDetailVoertuig, setMatchDetailVoertuig] = useState<any>(null);
   const [voertuigPaginering, setVoertuigPaginering] = useState({ sleutel: '', limiet: 5 });
-  const [camperType, setCamperType] = useState<string | null>(profiel.camperType || null);
+  // Campertype is eveneens een gedeeld profielveld: direct uit profiel lezen
+  // (lokale spiegel liep bij medereizigers achter).
+  const camperType = ((profiel as any).camperType as string | null) || null;
   const selectCamperType = (t: string) => {
     setProfiel((p: any) => ({ ...p, camperType: t }));
-    setCamperType(t);
   };
   const [introVoltooid, setIntroVoltooid] = useState(!!skipIntro);
   useEffect(() => { if (skipIntro) setIntroVoltooid(true); }, [skipIntro]);
@@ -856,7 +864,7 @@ export default function ChatWizard({
     if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
     setRexTypt(true);
     setGebezigdeTekst('');
-    const duurMs = Math.min(3000, Math.max(700, volledigeTekst.length * 10));
+    const duurMs = Math.min(4500, Math.max(900, volledigeTekst.length * 16));
     const gestartOp = Date.now();
     const interval = setInterval(() => {
       const voortgang = Math.min(1, (Date.now() - gestartOp) / duurMs);
@@ -1554,14 +1562,23 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
             </div>
           ))}
 
-          {rexTypt && gebezigdeTekst && (
+          {rexTypt && gebezigdeTekst ? (
             <div className="flex items-start gap-3">
               <div className="w-11 h-11 rounded-full bg-white flex items-center justify-center text-sm shrink-0 shadow-lg overflow-hidden"><img src="/chat-avatar.jpg" alt="ReX" className="w-full h-full object-contain" /></div>
               <div className="max-w-[85%] bg-white/90 backdrop-blur-sm text-[#0B2735] rounded-3xl rounded-tl-sm px-4 py-3 text-xs sm:text-sm border border-white/80">
                 <p>{gebezigdeTekst}<span className="inline-block w-1.5 h-3.5 bg-gradient-to-b from-[#0B7A7B] to-[#054849] ml-1 animate-pulse"></span></p>
               </div>
             </div>
-          )}
+          ) : !rexTypt && penHolderTypt ? (
+            // Viewer in gedeelde modus: ReX typt bij de penhouder (presence-flag),
+            // zodat ook de meekijker ziet dat ReX bezig is.
+            <div className="flex items-start gap-3">
+              <div className="w-11 h-11 rounded-full bg-white flex items-center justify-center text-sm shrink-0 shadow-lg overflow-hidden"><img src="/chat-avatar.jpg" alt="ReX" className="w-full h-full object-contain" /></div>
+              <div className="max-w-[85%] bg-white/90 backdrop-blur-sm text-[#0B2735] rounded-3xl rounded-tl-sm px-4 py-3 text-xs sm:text-sm border border-white/80">
+                <p>ReX typt<span className="animate-pulse">.</span><span className="animate-pulse" style={{ animationDelay: '0.2s' }}>.</span><span className="animate-pulse" style={{ animationDelay: '0.4s' }}>.</span></p>
+              </div>
+            </div>
+          ) : null}
           <div ref={chatEindeRef} />
         </div>
 

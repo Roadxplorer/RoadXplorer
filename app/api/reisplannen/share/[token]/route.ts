@@ -112,7 +112,7 @@ async function werkPlanBijMetVersieCheck(
 }
 
 // Server-eigen keys in plan_data: nooit door de client meesturen/overschrijven.
-const SERVER_KEYS = new Set(['_activity', '_lastChange', '_shareExpiresAt', 'shareToken', 'sharePaid', 'reisId', '_participants', '_session', '_chat', '_generation', '_stepConfirmations', '_fieldConfirmations']);
+const SERVER_KEYS = new Set(['_activity', '_lastChange', '_shareExpiresAt', 'shareToken', 'sharePaid', 'reisId', '_participants', '_session', '_chat', '_wizardChat', '_generation', '_stepConfirmations', '_fieldConfirmations']);
 
 const GENERATION_STALE_MS = 90_000;
 
@@ -482,7 +482,7 @@ function diffPlanData(oudPlan: any, nieuwPlan: any): string[] {
 
 // Bouw het op te slaan plan_data: clientdata geschoond + behoud token/vervaldatum
 // + nieuwe _lastChange/_activity op basis van de server-side diff.
-function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, presenceOpts?: { participant?: string | null; startRequested?: boolean; beginNu?: boolean; stap?: string | null; stepConfirmation?: string | null; draft?: Record<string, any> | null; gewijzigdeVelden?: string[] | null; penTakeover?: boolean; penVanParticipant?: boolean }) {
+function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, presenceOpts?: { participant?: string | null; startRequested?: boolean; beginNu?: boolean; stap?: string | null; stepConfirmation?: string | null; draft?: Record<string, any> | null; gewijzigdeVelden?: string[] | null; penTakeover?: boolean; penVanParticipant?: boolean; typt?: boolean | null }) {
   const oud = oudPlan || {};
   const stored: Record<string, any> = { ...schoonPlan(nieuwPlan), sharePaid: true };
   const nu = new Date().toISOString();
@@ -532,13 +532,41 @@ function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, pres
 
   // Chatgeschiedenis server-side behouden (nooit op basis van clientdata)
   if (Array.isArray(oud._chat)) stored._chat = oud._chat;
+  if (Array.isArray(oud._wizardChat)) stored._wizardChat = oud._wizardChat;
 
   // Aanwezigheid/startstatus server-side mergen (nooit op basis van clientlijsten)
-  const pres = mergePresence(oud, presenceOpts?.participant ?? null, !!presenceOpts?.startRequested, !!presenceOpts?.beginNu, presenceOpts?.stap ?? null, presenceOpts?.draft ?? undefined, { penTakeover: presenceOpts?.penTakeover === true, penVanParticipant: presenceOpts?.penVanParticipant !== false });
+  const pres = mergePresence(oud, presenceOpts?.participant ?? null, !!presenceOpts?.startRequested, !!presenceOpts?.beginNu, presenceOpts?.stap ?? null, presenceOpts?.draft ?? undefined, { penTakeover: presenceOpts?.penTakeover === true, penVanParticipant: presenceOpts?.penVanParticipant !== false }, presenceOpts?.typt ?? null);
   stored._participants = pres.participants;
   stored._session = pres.session;
 
   return stored;
+}
+
+// Wizard-chat (ReX ↔ gebruiker) server-side samenvoegen: union op
+// bericht-id met de bestaande geschiedenis (nooit een kale client-import die
+// historie wist), laatste 50 bewaard. Zo zien alle deelnemers dezelfde
+// ReX-teksten, ook na een pen-overname.
+function mergeWizardBerichten(oudPlan: any, nieuw: any): any[] {
+  const oud = Array.isArray(oudPlan?._wizardChat) ? oudPlan._wizardChat : [];
+  const gezien = new Set<string>();
+  for (const m of oud) {
+    if (typeof m?.id === 'string') gezien.add(m.id);
+  }
+  const uit = [...oud];
+  if (Array.isArray(nieuw)) {
+    for (const m of nieuw.slice(-50)) {
+      if (!m || typeof m.id !== 'string' || typeof m.tekst !== 'string') continue;
+      if (gezien.has(m.id)) continue;
+      gezien.add(m.id);
+      uit.push({
+        id: m.id.slice(0, 64),
+        afzender: m.afzender === 'gebruiker' ? 'gebruiker' : 'rex',
+        tekst: m.tekst.slice(0, 2000),
+        tijdstip: typeof m.tijdstip === 'string' ? m.tijdstip.slice(0, 32) : '',
+      });
+    }
+  }
+  return uit.slice(-50);
 }
 
 // Aanwezigheidslijst + gezamenlijke startstatus samenvoegen.
@@ -546,7 +574,7 @@ function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, pres
 // Pen-regel (steal-on-click): precies één deelnemer "stuurt" (_session.penHolder).
 // De eerste genamde schrijver krijgt de pen; een expliciete penTakeover (klik
 // in de wizard) neemt hem over. Een 'view'-deelnemer voert nooit de pen.
-function mergePresence(oudPlan: any, participantNaam: string | null, startRequested: boolean, beginNu: boolean, stap: string | null, draft?: Record<string, any> | null, penOpts?: { penTakeover?: boolean; penVanParticipant?: boolean }) {
+function mergePresence(oudPlan: any, participantNaam: string | null, startRequested: boolean, beginNu: boolean, stap: string | null, draft?: Record<string, any> | null, penOpts?: { penTakeover?: boolean; penVanParticipant?: boolean }, typt?: boolean | null) {
   const oud = oudPlan || {};
   const now = new Date().toISOString();
   const cutoff = Date.now() - 30 * 60000;
@@ -564,13 +592,14 @@ function mergePresence(oudPlan: any, participantNaam: string | null, startReques
     if (idx >= 0) {
       participants[idx].lastSeenAt = now;
       if (stap) participants[idx].stap = stap;
+      if (typeof typt === 'boolean') participants[idx].typt = typt;
       if (startRequested && !participants[idx].startedAt) participants[idx].startedAt = now;
       if (schoonDraft !== null) {
         if (Object.keys(schoonDraft).length > 0) participants[idx].draft = schoonDraft;
         else delete participants[idx].draft;
       }
     } else {
-      const nieuwDeelnemer: any = { name: participantNaam, startedAt: startRequested ? now : null, lastSeenAt: now, ...(stap ? { stap } : {}) };
+      const nieuwDeelnemer: any = { name: participantNaam, startedAt: startRequested ? now : null, lastSeenAt: now, ...(stap ? { stap } : {}), ...(typeof typt === 'boolean' ? { typt } : {}) };
       if (schoonDraft !== null && Object.keys(schoonDraft).length > 0) nieuwDeelnemer.draft = schoonDraft;
       participants.push(nieuwDeelnemer);
     }
@@ -693,7 +722,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         const body = await request.json();
         const {
           plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap, clientId,
-          chatBericht, chatId, stepConfirmation, generationAction, generationId, draft, gewijzigdeVelden, penTakeover,
+          chatBericht, chatId, stepConfirmation, generationAction, generationId, draft, gewijzigdeVelden, penTakeover, wizardBerichten, typt,
         } = body || {};
         const participantNaam = participant ? sanitizeEditedBy(participant) : null;
         const bronId = typeof clientId === 'string' && clientId.trim() ? clientId.trim().slice(0, 64) : null;
@@ -707,6 +736,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           ? gewijzigdeVelden.filter((v: any) => typeof v === 'string' && KEUZE_VELDEN_SERVER.includes(v)).slice(0, 64)
           : null;
         const veiligePenTakeover = penTakeover === true;
+        const veiligeTypt = typeof typt === 'boolean' ? typt : null;
 
         // Chatbericht van een reisgenoot: server-side aan de geschiedenis
         // toevoegen (nooit op basis van clientdata) en lichtgewicht
@@ -746,6 +776,35 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             await broadcastSharedUpdate(token, { bericht: berichtRef, bronId }, 'chat_bericht');
           });
           return NextResponse.json({ success: true, chat: chatLijst, bericht: berichtRef });
+        }
+
+        // Wizard-chat (ReX-berichten): server-side samenvoegen met de bestaande
+        // geschiedenis (union op id) en als volledige planstand broadcasten,
+        // zodat alle deelnemers exact dezelfde ReX-teksten zien.
+        if (Array.isArray(wizardBerichten)) {
+          let wizardPlan: Record<string, any>;
+          try {
+            wizardPlan = await werkPlanBijMetVersieCheck(admin, bestaand.id, (huidigPlan) => ({
+              ...huidigPlan,
+              _wizardChat: mergeWizardBerichten(huidigPlan, wizardBerichten),
+            }));
+          } catch (wizardFout: any) {
+            return NextResponse.json(
+              { success: false, fout: wizardFout?.message || 'Wizard-chat opslaan mislukt.', foutCode: 'VERSIE_CONFLICT' },
+              { status: wizardFout?.message === 'VERSIE_CONFLICT' ? 409 : 500 },
+            );
+          }
+          after(async () => {
+            await broadcastSharedUpdate(token, {
+              by: sanitizeEditedBy(editedBy),
+              at: new Date().toISOString(),
+              changes: [],
+              presenceOnly: false,
+              bronId,
+              plan_data: wizardPlan,
+            });
+          });
+          return NextResponse.json({ success: true, plan_data: wizardPlan });
         }
 
         // Alleen-beheer ('view'): planinhoud opslaan is verboden; aanwezigheid
@@ -862,7 +921,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             penHolderGeweigerd = null;
             if (presenceOnly === true) {
               // Alleen aanwezigheid/startstatus bijwerken; planinhoud onaangeroerd laten
-              const pres = mergePresence(huidigPlan, participantNaam, !!startRequested, !!beginNu, stap || null, (draft && typeof draft === 'object' ? draft : undefined), { penTakeover: veiligePenTakeover, penVanParticipant: shareRole !== 'view' });
+              const pres = mergePresence(huidigPlan, participantNaam, !!startRequested, !!beginNu, stap || null, (draft && typeof draft === 'object' ? draft : undefined), { penTakeover: veiligePenTakeover, penVanParticipant: shareRole !== 'view' }, veiligeTypt);
               return { ...huidigPlan, _participants: pres.participants, _session: pres.session };
             }
             // Pen-handhaving: alleen de penhouder schrijft inhoud (steal-on-click:
@@ -877,6 +936,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             return bouwOpgeslagenPlan(huidigPlan, plan_data, editorNaam, {
               participant: participantNaam, startRequested: !!startRequested, beginNu: !!beginNu, stap: stap || null,
               stepConfirmation: veiligeStepConfirmation,
+              typt: veiligeTypt,
               draft: (draft && typeof draft === 'object' ? draft : undefined),
               gewijzigdeVelden: veiligeGewijzigdeVelden,
               penTakeover: veiligePenTakeover,
@@ -938,7 +998,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const body = await request.json();
   const {
     plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap, clientId,
-    chatBericht, chatId, stepConfirmation, generationAction, generationId, draft, gewijzigdeVelden, penTakeover,
+    chatBericht, chatId, stepConfirmation, generationAction, generationId, draft, gewijzigdeVelden, penTakeover, wizardBerichten, typt,
   } = body || {};
   const participantNaam = participant ? sanitizeEditedBy(participant) : null;
   const bronId = typeof clientId === 'string' && clientId.trim() ? clientId.trim().slice(0, 64) : null;
@@ -951,6 +1011,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     ? gewijzigdeVelden.filter((v: any) => typeof v === 'string' && KEUZE_VELDEN_SERVER.includes(v)).slice(0, 64)
     : null;
   const veiligePenTakeoverDev = penTakeover === true;
+  const veiligeTyptDev = typeof typt === 'boolean' ? typt : null;
 
   // Chatbericht (dev-fallback): zelfde server-side append als de echte route.
   if (typeof chatBericht === 'string' && chatBericht.trim()) {
@@ -969,6 +1030,23 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       await broadcastSharedUpdate(token, { bericht: berichtDev, bronId }, 'chat_bericht');
     });
     return NextResponse.json({ success: true, chat: nieuweChatDev, bericht: berichtDev });
+  }
+
+  // Wizard-chat (dev-fallback): zelfde union-merge als de echte route.
+  if (Array.isArray(wizardBerichten)) {
+    const wizardPlanDev = { ...(devData.plan_data || {}), _wizardChat: mergeWizardBerichten(devData.plan_data || {}, wizardBerichten) };
+    devShareStore.set(tokenHash, { ...devData, plan_data: wizardPlanDev });
+    after(async () => {
+      await broadcastSharedUpdate(token, {
+        by: sanitizeEditedBy(editedBy),
+        at: new Date().toISOString(),
+        changes: [],
+        presenceOnly: false,
+        bronId,
+        plan_data: wizardPlanDev,
+      });
+    });
+    return NextResponse.json({ success: true, plan_data: wizardPlanDev });
   }
 
   if (generatieActie) {
@@ -1033,7 +1111,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   let opgeslagen: Record<string, any>;
   if (presenceOnly === true) {
-    const pres = mergePresence(devData.plan_data || {}, participantNaam, !!startRequested, !!beginNu, stap || null, (draft && typeof draft === 'object' ? draft : undefined), { penTakeover: veiligePenTakeoverDev });
+    const pres = mergePresence(devData.plan_data || {}, participantNaam, !!startRequested, !!beginNu, stap || null, (draft && typeof draft === 'object' ? draft : undefined), { penTakeover: veiligePenTakeoverDev }, veiligeTyptDev);
     opgeslagen = { ...(devData.plan_data || {}), _participants: pres.participants, _session: pres.session };
   } else {
     if (!plan_data || typeof plan_data !== 'object') {
@@ -1051,6 +1129,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     opgeslagen = bouwOpgeslagenPlan(devData.plan_data || {}, plan_data, editorNaamDev, {
       participant: participantNaam, startRequested: !!startRequested, beginNu: !!beginNu, stap: stap || null,
       stepConfirmation: veiligeStepConfirmation,
+      typt: veiligeTyptDev,
       draft: (draft && typeof draft === 'object' ? draft : undefined),
       gewijzigdeVelden: veiligeGewijzigdeVeldenDev,
       penTakeover: veiligePenTakeoverDev,
