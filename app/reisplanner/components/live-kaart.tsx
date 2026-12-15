@@ -164,14 +164,19 @@ function MovingCamper({ routeCoords }: { routeCoords: [number, number][] }) {
       className: 'rex-camper-marker-icon',
       html: `<div class="rex-route-camper" style="width:48px;height:34px;display:grid;place-items:center;transform-origin:center;transition:transform 140ms ease-out;filter:drop-shadow(0 3px 4px rgba(0,0,0,.45));">
         <svg viewBox="0 0 56 34" width="48" height="34" fill="none" aria-hidden="true">
-          <path d="M5 24.5V12a3.5 3.5 0 0 1 3.5-3.5H34c3.1 0 5 1.2 6.7 3.6l4.8 6.7h3.2a2.8 2.8 0 0 1 2.8 2.8v3.8H5Z" fill="#F8FAFC" stroke="#092B38" stroke-width="2"/>
-          <path d="M11 11h19v7H11z" fill="#9AE6EB"/>
-          <path d="M33 11h1c2.1 0 3.4.8 4.6 2.5l3.2 4.5H33V11Z" fill="#65C7D0"/>
-          <path d="M8 22h41" stroke="#55D8CE" stroke-width="2"/>
-          <circle cx="16" cy="26" r="4.3" fill="#092B38" stroke="#F8FAFC" stroke-width="1.5"/>
-          <circle cx="16" cy="26" r="1.4" fill="#A8BBC0"/>
-          <circle cx="41" cy="26" r="4.3" fill="#092B38" stroke="#F8FAFC" stroke-width="1.5"/>
-          <circle cx="41" cy="26" r="1.4" fill="#A8BBC0"/>
+          <rect x="12" y="4" width="7" height="4.5" rx="1.6" fill="#092B38"/>
+          <rect x="12" y="25.5" width="7" height="4.5" rx="1.6" fill="#092B38"/>
+          <rect x="39" y="4" width="7" height="4.5" rx="1.6" fill="#092B38"/>
+          <rect x="39" y="25.5" width="7" height="4.5" rx="1.6" fill="#092B38"/>
+          <rect x="7" y="8" width="42" height="18" rx="5" fill="#F8FAFC" stroke="#092B38" stroke-width="2"/>
+          <path d="M37 10.5h6.2c1.2 0 2.3.7 3 1.8l1.6 2.7H37Z" fill="#65C7D0"/>
+          <path d="M37 23.5h6.2c1.2 0 2.3-.7 3-1.8l1.6-2.7H37Z" fill="#65C7D0"/>
+          <rect x="12" y="11" width="7" height="3.4" rx="1.2" fill="#9AE6EB"/>
+          <rect x="21" y="11" width="7" height="3.4" rx="1.2" fill="#9AE6EB"/>
+          <rect x="12" y="19.6" width="7" height="3.4" rx="1.2" fill="#9AE6EB"/>
+          <rect x="21" y="19.6" width="7" height="3.4" rx="1.2" fill="#9AE6EB"/>
+          <path d="M10 17h39" stroke="#55D8CE" stroke-width="1.6"/>
+          <rect x="30.5" y="13.5" width="5" height="7" rx="1.4" fill="#C7D6DC"/>
         </svg>
       </div>`,
       iconSize: [48, 34],
@@ -215,17 +220,17 @@ function MovingCamper({ routeCoords }: { routeCoords: [number, number][] }) {
       }
       const camperElement = camperElRef.current;
       if (camperElement) {
-        // Rijhoek uit een brede lookahead-chord (±12% van de route), niet uit
-        // de rauwe segmenttangens of een smal venster: de winding-geometrie
-        // kronkelt zo sterk dat de lokale richting bij haarspeldbochten juist
-        // achteruit wijst — de camper oogde dan onderste boven. Een brede
-        // chord volgt de algemene rijrichting en kan nooit flippen. De sprite
-        // wijst naar rechts (+x). In schermcoördinaten is x = oost en y = zuid
+        // Rijhoek uit de lokale wegtangens (±2 segmenten, licht gesmootht):
+        // de camper volgt de getekende weg ook in haarspeldbochten. Een brede
+        // chord (±12% van de route) wees daarentegen tot >90° af van de lokale
+        // rijrichting, waardoor de camper achteruit leek te rijden. De sprite
+        // is een bovenaanzicht met de voorkant naar rechts (+x), dus elke
+        // rijhoek oogt correct — een zijaanzicht oogde bij westelijke koersen
+        // onderste boven. In schermcoördinaten is x = oost en y = zuid
         // (omgekeerd aan latitude), dus de rijhoek is atan2(zuid, oost):
         // oost = 0 graden, zuid = 90, west = 180, noord = -90.
-        const venster = Math.max(2, Math.round(geo.length * 0.12));
-        const idxA = Math.max(0, segment - venster);
-        const idxB = Math.min(geo.length - 1, segment + 1 + venster);
+        const idxA = Math.max(0, segment - 2);
+        const idxB = Math.min(geo.length - 1, segment + 3);
         const pA = geo[idxA];
         const pB = geo[idxB];
         const gemiddeldeBreedte = ((pA[0] + pB[0]) / 2) * Math.PI / 180;
