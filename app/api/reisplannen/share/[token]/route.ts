@@ -202,8 +202,13 @@ function veiligeChatId(value: any): string {
 
 // Draft-concepten (live meekijken): alleen bekende keuzevelden met begrensde
 // waarden. Drafts zijn vluchtige previews per deelnemer — ze wijzigen nooit
-// bevestigde planvelden.
-const DRAFT_VELDEN = new Set<string>([...CORE_CONFIRM_FIELDS, 'specifiekeWensen']);
+// bevestigde planvelden. `gekozenHuurVoertuig` komt hier uitsluitend als
+// leesbare titel-string binnen (preview); objecten worden door de sanitizer
+// verworpen. Spiegel van `DRAFT_VELDEN_CLIENT` in app/reisplanner/page.tsx.
+const DRAFT_VELDEN = new Set<string>([
+  ...CORE_CONFIRM_FIELDS,
+  'specifiekeWensen', 'voertuigEigenVoorkeuren', 'milieuklasse', 'camperErvaring',
+]);
 function sanitizeDraft(value: any): Record<string, any> {
   const out: Record<string, any> = {};
   if (!value || typeof value !== 'object' || Array.isArray(value)) return out;

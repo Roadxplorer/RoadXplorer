@@ -269,15 +269,33 @@ const GEZELSCHAP_OPTIES = [
 
 const CONCEPT_LABELS: Record<string, string> = {
   gezelschap: 'Gezelschap', aantalPersonen: 'Volwassenen', aantalKinderen: 'Kinderen',
+  huisdierenMee: 'Huisdieren', voorWie: 'Voor wie',
   bestemming: 'Bestemming', vertrekLocatie: 'Vertrek', aankomstLocatie: 'Aankomst',
-  reisStijl: 'Reisstijl', voertuigType: 'Voertuig', sfeer: 'Sfeer',
-  multiCountryLijst: 'Landen', specifiekeWensen: 'Wensen', voorWie: 'Voor wie',
+  locatiesZelfde: 'Rondreis (zelfde start/eind)', multiCountryLijst: 'Landen',
+  reisStijl: 'Reisstijl', sfeer: 'Sfeer',
+  startDatum: 'Startdatum', eindDatum: 'Einddatum', totaalNachten: 'Aantal nachten',
+  datumsFlexibel: 'Flexibele data',
+  specifiekeInteresses: 'Interesses', budgetNiveau: 'Budget', reisritme: 'Reistempo',
+  campingVoorkeur: 'Campingvoorkeur', tolwegenVoorkeur: 'Tolwegen',
+  maxRijUrenHeenreis: 'Max rijuren heenreis', maxRijUrenOpBestemming: 'Max rijuren op bestemming',
+  voertuigType: 'Voertuig', gekozenHuurVoertuig: 'Voertuig', gekozenRouteOptie: 'Route',
+  verwachtLuxeNiveau: 'Comfortniveau voertuig', voertuigEigenVoorkeuren: 'Voertuigwensen',
+  camperType: 'Campertype', autoMerkModel: 'Auto', lengteMeter: 'Lengte', hoogteMeter: 'Hoogte',
+  gewichtKg: 'Gewicht', milieuklasse: 'Milieuklasse', camperErvaring: 'Camperervaring',
+  maxAfstandVerhuurder: 'Max afstand verhuurder',
+  specifiekeWensen: 'Wensen',
 };
 
 function formatConceptWaarde(v: any): string {
   if (Array.isArray(v)) return v.join(', ');
   if (typeof v === 'boolean') return v ? 'ja' : 'nee';
-  return String(v);
+  // Datumstrings leesbaar maken in de concept-strip ("2026-07-05" → "5 jul 2026").
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) {
+    const d = parseISO(v);
+    if (!Number.isNaN(d.getTime())) return format(d, 'd MMM yyyy', { locale: nl });
+  }
+  const tekst = String(v);
+  return tekst.length > 40 ? `${tekst.slice(0, 40)}…` : tekst;
 }
 
 export default function ChatWizard({
@@ -1605,18 +1623,24 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
         {/* LIVE CONCEPTEN VAN REISGENOTEN — alleen preview; wijzigt je eigen selectie nooit */}
         {isSharedMode && conceptenVanAnderen && conceptenVanAnderen.length > 0 && (
           <div className="bg-[#0B7A7B]/10 backdrop-blur-xl rounded-3xl border border-[#0B7A7B]/30 px-4 sm:px-5 py-3 space-y-1.5">
-            {conceptenVanAnderen.map((c) => (
-              <p key={c.naam} className="text-[11px] sm:text-xs text-[#0B2735] leading-relaxed">
-                <span className="font-extrabold">{c.naam}</span> kiest nu:{' '}
-                {Object.entries(c.draft || {}).map(([veld, waarde], i) => (
-                  <span key={veld}>
-                    {i > 0 && ' · '}
-                    <span className="font-bold">{CONCEPT_LABELS[veld] || veld} = {formatConceptWaarde(waarde)}</span>
-                  </span>
-                ))}
-                {' '}<span className="italic text-[#0B7A7B]">(concept)</span>
-              </p>
-            ))}
+            {conceptenVanAnderen.map((c) => {
+              const entries = Object.entries(c.draft || {});
+              const stapLabel = c.stap ? STAPPEN_LIJST.find((s) => s.id === c.stap)?.label : undefined;
+              return (
+                <p key={c.naam} className="text-[11px] sm:text-xs text-[#0B2735] leading-relaxed">
+                  <span className="font-extrabold">{c.naam}</span>
+                  {stapLabel ? <span> (bij {stapLabel})</span> : null} kiest nu:{' '}
+                  {entries.slice(0, 6).map(([veld, waarde], i) => (
+                    <span key={veld}>
+                      {i > 0 && ' · '}
+                      <span className="font-bold">{CONCEPT_LABELS[veld] || veld} = {formatConceptWaarde(waarde)}</span>
+                    </span>
+                  ))}
+                  {entries.length > 6 && <span> · … (+{entries.length - 6} meer)</span>}
+                  {' '}<span className="italic text-[#0B7A7B]">(concept)</span>
+                </p>
+              );
+            })}
           </div>
         )}
 

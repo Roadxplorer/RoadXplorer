@@ -147,8 +147,19 @@ function createRouteGeometry(points: [number, number][], isRoundTripPreview: boo
 function MovingCamper({ routeCoords }: { routeCoords: [number, number][] }) {
   const map = useMap();
   const markerRef = useRef<L.Marker | null>(null);
+  // Geometrie/voortgang in refs: de parent maakt bij elke journeyData-herberekening
+  // een nieuwe geometry-array aan. Zonder refs zou het effect dan steeds herstarten
+  // (cleanup + progress=0) en de camper de route nooit afmaken.
+  const geometrieRef = useRef<[number, number][]>(routeCoords);
+  geometrieRef.current = routeCoords;
+  const voortgangRef = useRef(0);
+  const hoekRef = useRef(0);
+  const signatuurRef = useRef('');
+  const camperElRef = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
-    if (routeCoords.length < 2) return;
+    const startPositie = geometrieRef.current[0];
+    if (!startPositie) return;
     const icon = L.divIcon({
       className: 'rex-camper-marker-icon',
       html: `<div class="rex-route-camper" style="width:48px;height:34px;display:grid;place-items:center;transform-origin:center;transition:transform 140ms ease-out;filter:drop-shadow(0 3px 4px rgba(0,0,0,.45));">
@@ -166,44 +177,76 @@ function MovingCamper({ routeCoords }: { routeCoords: [number, number][] }) {
       iconSize: [48, 34],
       iconAnchor: [24, 17],
     });
-    markerRef.current = L.marker(routeCoords[0], { icon }).addTo(map);
-    const camperElement = markerRef.current.getElement()?.querySelector<HTMLElement>('.rex-route-camper');
-    let progress = 0;
-    const maxProgress = routeCoords.length - 1;
-    const progressStep = maxProgress * 0.0016;
-    let huidigeHoek = 0;
+    markerRef.current = L.marker(startPositie, { icon }).addTo(map);
     const timer = setInterval(() => {
-      if (!markerRef.current) return;
-      progress += progressStep;
+      const marker = markerRef.current;
+      if (!marker) return;
+      const geo = geometrieRef.current;
+      if (geo.length < 2) return;
+      const maxProgress = geo.length - 1;
+
+      // Alleen resetten als de route zelf wijzigt (nieuwe endpoints), niet bij
+      // elke nieuwe geometry-array met dezelfde route.
+      const eerste = geo[0];
+      const laatste = geo[geo.length - 1];
+      const signatuur = `${eerste[0].toFixed(4)},${eerste[1].toFixed(4)}|${laatste[0].toFixed(4)},${laatste[1].toFixed(4)}`;
+      if (signatuur !== signatuurRef.current) {
+        signatuurRef.current = signatuur;
+        voortgangRef.current = 0;
+        hoekRef.current = 0;
+      }
+
+      let progress = voortgangRef.current + maxProgress * 0.0016;
       if (progress >= maxProgress) progress = 0;
-      const segment = Math.floor(progress);
+      voortgangRef.current = progress;
+      const segment = Math.min(Math.floor(progress), maxProgress - 1);
       const t = progress - segment;
-      const a = routeCoords[segment];
-      const b = routeCoords[segment + 1];
+      const a = geo[segment];
+      const b = geo[segment + 1];
       const lat = a[0] + (b[0] - a[0]) * t;
       const lng = a[1] + (b[1] - a[1]) * t;
-      markerRef.current.setLatLng([lat, lng]);
+      marker.setLatLng([lat, lng]);
+
+      // Camper-element lui (her)zoeken: getElement() kan direct na addTo nog null
+      // zijn; wie dan eenmalig vastlegt roteert daarna nooit meer.
+      if (camperElRef.current && !camperElRef.current.isConnected) camperElRef.current = null;
+      if (!camperElRef.current) {
+        camperElRef.current = marker.getElement()?.querySelector<HTMLElement>('.rex-route-camper') ?? null;
+      }
+      const camperElement = camperElRef.current;
       if (camperElement) {
-        // De sprite wijst naar rechts (+x). In schermcoördinaten is
-        // x = oost en y = zuid (omgekeerd aan latitude), dus de rijhoek is
-        // atan2(zuid, oost): oost = 0 graden, zuid = 90, west = 180, noord = -90.
-        const gemiddeldeBreedte = ((a[0] + b[0]) / 2) * Math.PI / 180;
-        const oost = (b[1] - a[1]) * Math.cos(gemiddeldeBreedte);
-        const zuid = -(b[0] - a[0]);
-        const doelHoek = Math.atan2(zuid, oost) * 180 / Math.PI;
-        // Hoek continu bijhouden met genormaliseerd verschil ([-180, 180]):
-        // de camper draait altijd de kortste kant op en maakt nooit een looping.
-        const verschil = (((doelHoek - huidigeHoek) % 360) + 540) % 360 - 180;
-        huidigeHoek += verschil;
-        camperElement.style.transform = `rotate(${huidigeHoek}deg)`;
+        // Rijhoek uit een gesmoothe lookahead-chord (venster rond het huidige
+        // segment), niet uit de rauwe segmenttangens: de winding-geometrie
+        // kronkelt zo sterk dat de lokale tangens regelmatig achteruit wijst —
+        // de camper oogde dan onderste boven. De sprite wijst naar rechts (+x).
+        // In schermcoördinaten is x = oost en y = zuid (omgekeerd aan latitude),
+        // dus de rijhoek is atan2(zuid, oost): oost = 0 graden, zuid = 90,
+        // west = 180, noord = -90.
+        const venster = Math.min(8, Math.max(2, Math.round(geo.length * 0.05)));
+        const idxA = Math.max(0, segment - venster);
+        const idxB = Math.min(geo.length - 1, segment + 1 + venster);
+        const pA = geo[idxA];
+        const pB = geo[idxB];
+        const gemiddeldeBreedte = ((pA[0] + pB[0]) / 2) * Math.PI / 180;
+        const oost = (pB[1] - pA[1]) * Math.cos(gemiddeldeBreedte);
+        const zuid = -(pB[0] - pA[0]);
+        if (oost !== 0 || zuid !== 0) {
+          const doelHoek = Math.atan2(zuid, oost) * 180 / Math.PI;
+          // Hoek continu bijhouden met genormaliseerd verschil ([-180, 180]):
+          // de camper draait altijd de kortste kant op en maakt nooit een looping.
+          const verschil = (((doelHoek - hoekRef.current) % 360) + 540) % 360 - 180;
+          hoekRef.current += verschil;
+          camperElement.style.transform = `rotate(${hoekRef.current}deg)`;
+        }
       }
     }, 40);
     return () => {
       clearInterval(timer);
       markerRef.current?.remove();
       markerRef.current = null;
+      camperElRef.current = null;
     };
-  }, [routeCoords, map]);
+  }, [map]);
   return null;
 }
 
