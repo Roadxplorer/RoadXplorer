@@ -113,22 +113,15 @@ function canoniekStringify(value: any): string {
   return '{' + keys.map((k) => JSON.stringify(k) + ':' + canoniekStringify(value[k])).join(',') + '}';
 }
 
-// Velden die de gebruiker zelf via de wizard heeft gekozen. Deze syncen in
-// gedeelde modus alléén via een expliciete stapbevestiging ("Bevestig [stap]"
-// → syncSharedProfielNaarServer), nooit via de live autosave. Zo blijft de
-// lokale keuze van elke gebruiker stabiel staan; afwijkende bevestigingen van
-// reisgenoten geven een conflict-popup i.p.v. dat knoppen heen-en-weer
-// verspringen. De autosave pulseert deze velden daarom met de baseline-waarden.
-const GEGEVENIS_VELDEN = new Set([
-  'gezelschap', 'aantalPersonen', 'aantalKinderen', 'bestemming',
-  'vertrekLocatie', 'aankomstLocatie', 'reisStijl', 'voertuigType',
-  'sfeer', 'multiCountryLijst', 'specifiekeWensen', 'voorWie',
-]);
-
-// Alle wizard-keuzevelden die als live concept-draft naar reisgenoten mogen
-// (diff t.o.v. seed + baseline). Spiegel van `DRAFT_VELDEN` in
-// app/api/reisplannen/share/[token]/route.ts — bij wijzigen beide aanpassen.
-const DRAFT_VELDEN_CLIENT = [
+// Alle wizard-keuzevelden die in gedeelde modus 1-op-1 live syncen naar alle
+// deelnemers (last click wins): iedereen ziet altijd dezelfde keuzes.
+// Vrije-tekstvelden blijven debounced autosave en worden niet overschreven
+// terwijl ze lokaal vuil zijn (zie TEKST_VELDEN in mergeRemotePlan).
+// Het klik-logboek (klikLogRef) detecteert of een binnenkomende wijziging een
+// recent eigen klikje overschrijft → conflict-popup.
+// Spiegel van `DRAFT_VELDEN` in app/api/reisplannen/share/[token]/route.ts —
+// bij wijzigen beide aanpassen.
+const KEUZE_VELDEN = [
   'gezelschap', 'voorWie', 'aantalPersonen', 'aantalKinderen', 'huisdierenMee',
   'startDatum', 'eindDatum', 'totaalNachten', 'datumsFlexibel',
   'bestemming', 'vertrekLocatie', 'aankomstLocatie', 'locatiesZelfde', 'multiCountryLijst', 'reisStijl',
@@ -137,17 +130,7 @@ const DRAFT_VELDEN_CLIENT = [
   'voertuigType', 'gekozenHuurVoertuig', 'gekozenRouteOptie', 'autoMerkModel',
   'lengteMeter', 'hoogteMeter', 'gewichtKg', 'camperType', 'maxAfstandVerhuurder', 'verwachtLuxeNiveau',
   'specifiekeWensen', 'voertuigEigenVoorkeuren', 'milieuklasse', 'camperErvaring',
-];
-
-// Preview-representatie van een veldwaarde voor draft-vergelijkingen en het
-// versturen zelf: het gekozen huurvoertuig-object telt als z'n titel-string
-// (de server-sanitizer accepteert alleen scalairen/string-arrays).
-function alsPreviewWaarde(veld: string, waarde: any): any {
-  if (veld === 'gekozenHuurVoertuig' && waarde && typeof waarde === 'object') {
-    return typeof waarde.title === 'string' && waarde.title.trim() ? waarde.title.trim() : undefined;
-  }
-  return waarde;
-}
+] as const;
 
 // Weergavenaam per deelcode (sessionStorage, geen account nodig).
 function getShareNaam(token: string | null): string {
@@ -349,13 +332,12 @@ export default function ReisplannerPage() {
   const [showNaamModal, setShowNaamModal] = useState(false);
   const [naamInput, setNaamInput] = useState('');
   const lastSyncedRef = useRef<string>('');
+  // Klik-logboek: laatste lokale wijziging per keuzeveld (ser + tijdstip),
+  // gebruikt voor conflict-detectie in mergeRemotePlan.
+  const klikLogRef = useRef<Record<string, { ser: string; at: number }>>({});
   const seededVoorTokenRef = useRef<string>('');
   const gateOpenTokenRef = useRef<string>('');
   const sharedLoadTokenRef = useRef<string>('');
-  // Seed-snapshot van het profiel bij het laden van de gedeelde reis: de
-  // referentie voor diff-gebaseerde presence-drafts (alleen zelf aangeraakte
-  // velden worden als concept meegestuurd).
-  const seedProfielRef = useRef<Record<string, any> | null>(null);
   // Lobby/startscherm state (§ lobby): wizard gaat pas open zodra de
   // server-side gate (_session.startedAt) geopend is (≥2 gestart of beginNu).
   const [sharedGestart, setSharedGestart] = useState(false);
@@ -582,8 +564,6 @@ export default function ReisplannerPage() {
         if (data.plan_data) {
           setProfiel((prev) => ({ ...prev, ...planDataGenorm, reisId: sharedTokenFromUrl }));
         }
-        // Seed-snapshot voor diff-drafts vastleggen (zie seedProfielRef).
-        seedProfielRef.current = doelProfiel;
         // Lobby-state initialiseren uit het gedeelde plan. De wizard-stap
         // wordt pas gezet zodra de gate open is (zie gate-effect hieronder).
         setSharedGestart(Boolean(data.plan_data?._session?.startedAt));
@@ -735,44 +715,72 @@ export default function ReisplannerPage() {
       'voertuigEigenVoorkeuren', 'autoMerkModel', 'notities',
     ]);
     lastSyncedRef.current = nieuwSerialized;
-    // Conflict-detectie voor gebruiker-gekozen velden: als de server én ikzelf
-    // beide dit veld hebben gewijzigd t.o.v. de baseline en de waarden verschillen,
-    // dan niet stil overschrijven maar een conflict aanbieden.
+    // Conflict-detectie op álle keuzevelden: als de server én ikzelf beide dit
+    // veld hebben gewijzigd t.o.v. de baseline en de waarden verschillen, dan
+    // geen stille overschrijving maar een conflict-popup (last click wins —
+    // de popup vraagt expliciet welke keuze blijft staan).
+    // "Ikzelf gewijzigd" = lokaal nog niet gesynced t.o.v. de baseline óf
+    // recent geklikt (kliklog <15s) met een andere waarde dan de server.
     const VELD_LABELS: Record<string, string> = {
-      gezelschap: 'Reisgezelschap', aantalPersonen: 'Aantal volwassenen',
-      aantalKinderen: 'Aantal kinderen', bestemming: 'Bestemming',
-      vertrekLocatie: 'Vertrek', aankomstLocatie: 'Aankomst',
-      reisStijl: 'Reisstijl', voertuigType: 'Voertuig',
-      sfeer: 'Sfeer', multiCountryLijst: 'Landen',
-      specifiekeWensen: 'Wensen', voorWie: 'Voor wie',
+      gezelschap: 'Reisgezelschap', voorWie: 'Voor wie',
+      aantalPersonen: 'Aantal volwassenen', aantalKinderen: 'Aantal kinderen',
+      huisdierenMee: 'Huisdieren',
+      startDatum: 'Startdatum', eindDatum: 'Einddatum',
+      totaalNachten: 'Aantal nachten', datumsFlexibel: 'Flexibele data',
+      bestemming: 'Bestemming', vertrekLocatie: 'Vertrek',
+      aankomstLocatie: 'Aankomst', locatiesZelfde: 'Rondreis (zelfde start/eind)',
+      multiCountryLijst: 'Landen', reisStijl: 'Reisstijl',
+      sfeer: 'Sfeer', specifiekeInteresses: 'Interesses',
+      budgetNiveau: 'Budget', reisritme: 'Reistempo',
+      campingVoorkeur: 'Campingvoorkeur', tolwegenVoorkeur: 'Tolwegen',
+      maxRijUrenHeenreis: 'Max rijuren heenreis',
+      maxRijUrenOpBestemming: 'Max rijuren op bestemming',
+      voertuigType: 'Voertuig', gekozenHuurVoertuig: 'Voertuig',
+      gekozenRouteOptie: 'Route', autoMerkModel: 'Auto',
+      lengteMeter: 'Lengte', hoogteMeter: 'Hoogte', gewichtKg: 'Gewicht',
+      camperType: 'Campertype', maxAfstandVerhuurder: 'Max afstand verhuurder',
+      verwachtLuxeNiveau: 'Comfortniveau voertuig',
+      specifiekeWensen: 'Wensen', voertuigEigenVoorkeuren: 'Voertuigwensen',
+      milieuklasse: 'Milieuklasse', camperErvaring: 'Camperervaring',
     };
-    const formatWaarde = (v: any): string => {
+    const formatWaarde = (v: any, veld?: string): string => {
+      if (veld === 'gekozenHuurVoertuig') {
+        if (v && typeof v === 'object') return (v as any).title || '—';
+        return typeof v === 'string' && v.trim() ? v : '—';
+      }
       if (v === null || v === undefined || v === '') return '—';
       if (Array.isArray(v)) return v.join(', ') || '—';
       if (typeof v === 'boolean') return v ? 'Ja' : 'Nee';
       return String(v);
     };
     const currentProfiel: any = profielRef.current || {};
+    const klikLog = klikLogRef.current;
+    const nuMs = Date.now();
     const conflictVelden: any[] = [];
-    for (const k of Object.keys(nieuwPayload)) {
-      if (!GEGEVENIS_VELDEN.has(k)) continue;
+    for (const k of KEUZE_VELDEN) {
+      if (!(k in nieuwPayload)) continue;
       const baseline = oudObj[k];
       const remote = nieuwPayload[k];
       const local = currentProfiel[k];
       const serverChanged = canoniekStringify(remote) !== canoniekStringify(baseline);
-      const localChanged = canoniekStringify(local) !== canoniekStringify(baseline);
+      if (!serverChanged) continue;
       const differ = canoniekStringify(local) !== canoniekStringify(remote);
-      if (serverChanged && localChanged && differ) {
-        conflictVelden.push({
-          veld: k,
-          label: VELD_LABELS[k] || k,
-          oud: formatWaarde(remote),
-          oudRuw: remote,
-          nieuw: formatWaarde(local),
-          nuRuw: local,
-        });
-      }
+      if (!differ) continue;
+      const localChanged = canoniekStringify(local) !== canoniekStringify(baseline);
+      const klik = klikLog[k];
+      const versGeklikt =
+        !!klik && nuMs - klik.at < 15000 && klik.ser !== canoniekStringify(remote);
+      if (!localChanged && !versGeklikt) continue;
+      conflictVelden.push({
+        veld: k,
+        label: VELD_LABELS[k] || k,
+        oud: formatWaarde(remote, k),
+        oudRuw: remote,
+        nieuw: formatWaarde(local, k),
+        nuRuw: local,
+      });
     }
+    const conflictVeldenSet = new Set<string>(conflictVelden.map((c) => c.veld));
     if (conflictVelden.length > 0) {
       setConflictData({
         by: (nieuwPlan as any)?._lastChange?.by || 'Een reisgenoot',
@@ -788,9 +796,8 @@ export default function ReisplannerPage() {
         // die nog niet is opgeslagen): die behouden tot de autosave ze
         // alsnog meestuurt.
         if (TEKST_VELDEN.has(k) && canoniekStringify((prev as any)[k]) !== canoniekStringify(oudObj[k])) continue;
-        // Gebruiker-gekozen velden: als ikzelf dit veld heb gewijzigd t.o.v. de
-        // baseline, behoud mijn lokale keuze (zie conflict hierboven).
-        if (GEGEVENIS_VELDEN.has(k) && canoniekStringify((prev as any)[k]) !== canoniekStringify(oudObj[k])) continue;
+        // Conflictvelden: behoud mijn lokale keuze tot de popup is beantwoord.
+        if (conflictVeldenSet.has(k)) continue;
         merged[k] = nieuwPayload[k];
       }
       merged._lastChange = nieuwPlan._lastChange;
@@ -935,56 +942,27 @@ export default function ReisplannerPage() {
     setStap(eersteOnvolledigeStap(profiel));
   }, [sharedToken, sharedPlanData, isSharedMode, profiel]);
 
-  // Live concepten: eigen wizardkeuzes als draft meesturen met presence-POSTs,
-  // zodat reisgenoten ze direct als preview zien. Drafts overschrijven nooit
-  // een selectie — ze staan los van profiel/plan_data (server bewaart ze als
-  // _participants[].draft).
-  // Diff-gebaseerd over álle keuzevelden: alleen velden die afwijken van de
-  // seed-snapshot (wat de gebruiker bij het laden had) én van de bevestigde
-  // baseline gaan als concept mee. Zo blijft de strip vrij van geërfde en
-  // default-waarden, en verdwijnen concepten zodra hun stap bevestigd is.
-  const laatsteDraftRef = useRef<string>('');
+  // Klik-logboek bijhouden: zodra een keuzeveld lokaal afwijkt van de laatst
+  // gesynchroniseerde baseline, onthouden we de ser + het tijdstip. Zo kan
+  // mergeRemotePlan herkennen wanneer een binnenkomende wijziging van een
+  // reisgenoot een recent eigen klikje overschrijft (conflict-popup).
   useEffect(() => {
     if (!isSharedMode || !sharedToken || !sharedGestart || shareRole === 'view') return;
-    const naam = getShareNaam(sharedToken);
-    if (!naam) return;
-    // Vangnet voor de seed-snapshot (primaire weg: de loader zet 'm bij het
-    // laden). De eerste run na het openen van de gate legt de stand vast.
-    if (!seedProfielRef.current) {
-      try { seedProfielRef.current = JSON.parse(JSON.stringify(profiel)); } catch { seedProfielRef.current = { ...(profiel as any) }; }
-      return;
-    }
     let baseline: Record<string, any> = {};
     try { baseline = JSON.parse(lastSyncedRef.current || '{}'); } catch { baseline = {}; }
-    const draft: Record<string, any> = {};
-    for (const k of DRAFT_VELDEN_CLIENT) {
-      const v = alsPreviewWaarde(k, (profiel as any)[k]);
-      if (v === undefined || v === null || v === '') continue;
-      if (Array.isArray(v) && v.length === 0) continue;
-      const huidigSer = canoniekStringify(v);
-      if (huidigSer === canoniekStringify(alsPreviewWaarde(k, (seedProfielRef.current as any)[k]))) continue;
-      if (huidigSer === canoniekStringify(alsPreviewWaarde(k, baseline[k]))) continue;
-      draft[k] = v;
+    for (const k of KEUZE_VELDEN) {
+      const ser = canoniekStringify((profiel as any)[k]);
+      if (ser === canoniekStringify(baseline[k])) {
+        // Gelijk aan de baseline: geen lokale afwijking meer.
+        delete klikLogRef.current[k];
+        continue;
+      }
+      const bestaande = klikLogRef.current[k];
+      if (!bestaande || bestaande.ser !== ser) {
+        klikLogRef.current[k] = { ser, at: Date.now() };
+      }
     }
-    const geserialiseerd = canoniekStringify(draft);
-    if (geserialiseerd === laatsteDraftRef.current) return;
-    laatsteDraftRef.current = geserialiseerd;
-    const timer = setTimeout(() => {
-      void fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          presenceOnly: true,
-          participant: naam,
-          stap,
-          draft,
-          editedBy: naam,
-          clientId: getClientId(),
-        }),
-      }).catch(() => undefined);
-    }, 400);
-    return () => clearTimeout(timer);
-  }, [profiel, stap, sharedToken, isSharedMode, sharedGestart, shareRole]);
+  }, [profiel, sharedToken, isSharedMode, sharedGestart, shareRole]);
 
   // Wijzigingen van reisgenoten ophalen zodra dit tabblad weer actief wordt
   useEffect(() => {
@@ -1111,12 +1089,10 @@ export default function ReisplannerPage() {
     }
     const isShared = isSharedMode && Boolean(sharedToken);
 
-    // Gedeelde modus: overige profielwijzigingen worden live gesynced (debounced).
-    // Wizard-keuzevelden (GEGEVENIS_VELDEN) worden hier bewust NIET meegepropagueerd:
-    // ze bereiken de server alleen via de expliciete stap-bevestiging
-    // (ChatWizard → syncSharedProfielNaarServer, met server-side mismatch-detectie).
-    // Zo kan de baseline nooit een onbevestigde lokale keuze "opslorpen", blijft de
-    // merge-bescherming werken en verspringen knoppen niet heen-en-weer.
+    // Gedeelde modus: álle profielwijzigingen worden live gesynced (debounced):
+    // keuzevelden én vrije tekst — iedereen ziet altijd dezelfde keuzes
+    // (last click wins). Alleen zolang een conflict-popup openstaat, wordt er
+    // bewust niet opgeslagen (zie conflictData-guard hieronder).
     if (isShared) {
       // Alleen-beheer: nooit inhoud opslaan (server weigert dit ook met 403).
       if (shareRole === 'view') return;
@@ -1125,15 +1101,7 @@ export default function ReisplannerPage() {
       // kunnen de gate-state laten knipperen/overschrijven.
       if (!sharedGestart) return;
       // Opslaan als de payload afwijkt van de laatst gesynchroniseerde stand.
-      // Keuzevelden worden vervangen door hun baseline-waarden: de server
-      // vervangt plan_data immers volledig, dus zo blijven bevestigde keuzes
-      // intact en worden onbevestigde lokale keuzes niet naar reisgenoten gepusht.
       const payload = gedeeldePayload(profiel);
-      let baseline: Record<string, any> = {};
-      try { baseline = JSON.parse(lastSyncedRef.current || '{}'); } catch { baseline = {}; }
-      for (const k of GEGEVENIS_VELDEN) {
-        if (k in baseline) payload[k] = baseline[k];
-      }
       const serialized = canoniekStringify(payload);
       if (serialized === lastSyncedRef.current) return;
 
@@ -1710,31 +1678,11 @@ export default function ReisplannerPage() {
       } else {
         setStapMismatch(null);
       }
-      // Baseline = werkelijke serverstand uit de response (kernvelden buiten
-      // deze stap heeft de server beschermd behouden — nooit mijn onbevestigde
-      // concepten als baseline nemen, dat liet knoppen achteraf verspringen).
+      // Baseline = werkelijke serverstand uit de response.
       lastSyncedRef.current = (data.plan_data && typeof data.plan_data === 'object')
         ? canoniekStringify(gedeeldePayload(data.plan_data))
         : serialized;
       setSharedOpslagStatus('opgeslagen');
-      if (!data.mismatch) {
-        // Eigen concepten wissen: de bevestigde velden zijn nu baseline.
-        // Zonder dit blijft de oude draft als "(concept)" zichtbaar tot de
-        // volgende presence-POST het diff-effect herstelt. Bij mismatch blijft
-        // de draft staan — de gebruiker moet dan nog kiezen in de popup.
-        laatsteDraftRef.current = '';
-        void fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            presenceOnly: true,
-            participant: naam,
-            editedBy: naam,
-            draft: {},
-            clientId: getClientId(),
-          }),
-        }).catch(() => undefined);
-      }
       return data.mismatch ?? null;
     } catch (e) {
       console.warn('Stapbevestiging mislukt:', e);
@@ -1901,33 +1849,6 @@ export default function ReisplannerPage() {
 
   // Bevestigingen per stap uit het gedeelde plan (server-side _stepConfirmations).
   const stapBevestigingen = useMemo(() => (sharedPlanData as any)?._stepConfirmations ?? null, [sharedPlanData]);
-
-  // Live concept-keuzes van reisgenoten (presence-drafts) — exclusief eigen naam
-  // en alleen verse presence (voorkomt verouderde concepten van vertrokken tabs).
-  const conceptenVanAnderen = useMemo(() => {
-    // Guard is essentieel: deze memo mag tijdens prerender niet draaien —
-    // `Date.now()` in de prerender-shell is een build-error (Next 16,
-    // cacheComponents). Buiten gedeelde modus zijn er sowieso geen drafts.
-    if (!isSharedMode) return [];
-    const eigenNaam = sharedToken ? getShareNaam(sharedToken) : '';
-    const deelnemers = Array.isArray((sharedPlanData as any)?._participants) ? (sharedPlanData as any)._participants : [];
-    const cutoff = Date.now() - 120000;
-    // Concepten die gelijk zijn aan de bevestigde baseline zijn geen preview
-    // meer (oudere clients sturen nog volledige drafts i.p.v. diffs).
-    let baseline: Record<string, any> = {};
-    try { baseline = JSON.parse(lastSyncedRef.current || '{}'); } catch { baseline = {}; }
-    return deelnemers
-      .filter((p: any) => p && p.name && p.name !== eigenNaam && p.draft && typeof p.draft === 'object' && Object.keys(p.draft).length > 0)
-      .filter((p: any) => !p.lastSeenAt || new Date(p.lastSeenAt).getTime() > cutoff)
-      .map((p: any) => {
-        const draft: Record<string, any> = {};
-        for (const [k, v] of Object.entries(p.draft)) {
-          if (canoniekStringify(v) !== canoniekStringify(alsPreviewWaarde(k, baseline[k]))) draft[k] = v;
-        }
-        return { naam: p.name, stap: p.stap || undefined, draft };
-      })
-      .filter((p: any) => Object.keys(p.draft).length > 0);
-  }, [sharedPlanData, sharedToken, isSharedMode]);
 
   return (
     <div className="min-h-screen bg-[#F4F6F7] text-[#0B2735] font-sans pb-safe print:bg-white print:pb-0 relative">
@@ -2107,7 +2028,6 @@ export default function ReisplannerPage() {
                 isSharedMode={isSharedMode}
                 shareRole={shareRole}
                 stapBevestigingen={stapBevestigingen}
-                conceptenVanAnderen={conceptenVanAnderen}
               />
             </div>
           </>

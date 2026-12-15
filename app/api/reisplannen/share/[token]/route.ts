@@ -204,11 +204,8 @@ function veiligeChatId(value: any): string {
 // waarden. Drafts zijn vluchtige previews per deelnemer — ze wijzigen nooit
 // bevestigde planvelden. `gekozenHuurVoertuig` komt hier uitsluitend als
 // leesbare titel-string binnen (preview); objecten worden door de sanitizer
-// verworpen. Spiegel van `DRAFT_VELDEN_CLIENT` in app/reisplanner/page.tsx.
-const DRAFT_VELDEN = new Set<string>([
-  ...CORE_CONFIRM_FIELDS,
-  'specifiekeWensen', 'voertuigEigenVoorkeuren', 'milieuklasse', 'camperErvaring',
-]);
+// verworpen. Spiegel van `KEUZE_VELDEN` in app/reisplanner/page.tsx.
+const DRAFT_VELDEN = new Set<string>([...CORE_CONFIRM_FIELDS, 'specifiekeWensen']);
 function sanitizeDraft(value: any): Record<string, any> {
   const out: Record<string, any> = {};
   if (!value || typeof value !== 'object' || Array.isArray(value)) return out;
@@ -536,20 +533,6 @@ function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, pres
   if (oud._shareExpiresAt) stored._shareExpiresAt = oud._shareExpiresAt;
   else if (nieuwPlan && typeof nieuwPlan === 'object' && nieuwPlan._shareExpiresAt) stored._shareExpiresAt = nieuwPlan._shareExpiresAt;
 
-  // Veldprotectie kernvelden: alleen een expliciete stapbevestiging mag de
-  // velden van díe stap wijzigen. Autosaves en bevestigingen van andere
-  // stappen behouden de bestaande serverwaarden — zo draait niemand iemands
-  // bevestigde keuze geruisloos terug via een volledige plan-vervanging.
-  const stapSleutelVoorProtectie = typeof presenceOpts?.stepConfirmation === 'string' ? presenceOpts.stepConfirmation : null;
-  const toegestaan = stapSleutelVoorProtectie && STEP_CONFIRMATION_FIELDS[stapSleutelVoorProtectie]
-    ? new Set<string>(STEP_CONFIRMATION_FIELDS[stapSleutelVoorProtectie])
-    : new Set<string>();
-  for (const veld of CORE_CONFIRM_FIELDS) {
-    if (toegestaan.has(veld)) continue;
-    if (veld in oud) stored[veld] = oud[veld];
-    else delete stored[veld];
-  }
-
   const changes = diffPlanData(oud, stored);
   if (changes.length > 0) {
     const lastChange = { by: editedBy, at: nu, changes };
@@ -562,16 +545,15 @@ function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, pres
   }
 
   // Veldbevestigingen: alleen bij een expliciete stap-bevestiging bijwerken.
-  // Autosaves (live draft-sync) registreren bewust géén bevestigingen, zodat
-  // mismatch-detectie de laatst éxpliciet bevestigde keuzes van reisgenoten
-  // kan vergelijken met de nieuwe bevestiging. Bij een bevestiging worden
-  // alleen de velden van díe stap vastgelegd (zie veldprotectie hierboven).
+  // Autosaves registreren bewust géén bevestigingen, zodat mismatch-detectie
+  // de laatst éxpliciet bevestigde keuzes van reisgenoten kan vergelijken met
+  // de nieuwe bevestiging. Bij een bevestiging worden alleen de velden van
+  // díe stap vastgelegd.
   const oudBevestigingen = (oud._fieldConfirmations && typeof oud._fieldConfirmations === 'object') ? oud._fieldConfirmations : {};
   const nieuweBevestigingen: Record<string, any> = { ...oudBevestigingen };
   if (presenceOpts?.stepConfirmation) {
-    // Alleen de velden van deze stap bevestigen, met de waarden zoals ze na
-    // de veldprotectie zijn opgeslagen (stored) — zo claimt een bevestiging
-    // nooit een onbevestigde draft-waarde van een ander veld.
+    // Alleen de velden van deze stap bevestigen, met de waarden zoals ze zijn
+    // opgeslagen (stored).
     const veldenVoorStap = STEP_CONFIRMATION_FIELDS[presenceOpts.stepConfirmation] || [...CORE_CONFIRM_FIELDS];
     for (const veld of veldenVoorStap) {
       nieuweBevestigingen[veld] = { by: editedBy, at: nu, value: stored[veld] };

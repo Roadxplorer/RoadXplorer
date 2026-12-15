@@ -93,8 +93,6 @@ interface ChatWizardProps {
   shareRole?: 'edit' | 'view';
   /** Laatst-bevestigde-markeringen per stap uit het gedeelde plan (_stepConfirmations). */
   stapBevestigingen?: any | null;
-  /** Live concept-keuzes van reisgenoten (presence-drafts; alleen preview). */
-  conceptenVanAnderen?: Array<{ naam: string; stap?: string; draft: Record<string, any> }>;
 }
 
 type CoordinateValue = number | string;
@@ -267,37 +265,6 @@ const GEZELSCHAP_OPTIES = [
   { id: 'Persoonlijk', label: 'Cadeau-reis', desc: 'Voor iemand anders', icoon: Gift },
 ];
 
-const CONCEPT_LABELS: Record<string, string> = {
-  gezelschap: 'Gezelschap', aantalPersonen: 'Volwassenen', aantalKinderen: 'Kinderen',
-  huisdierenMee: 'Huisdieren', voorWie: 'Voor wie',
-  bestemming: 'Bestemming', vertrekLocatie: 'Vertrek', aankomstLocatie: 'Aankomst',
-  locatiesZelfde: 'Rondreis (zelfde start/eind)', multiCountryLijst: 'Landen',
-  reisStijl: 'Reisstijl', sfeer: 'Sfeer',
-  startDatum: 'Startdatum', eindDatum: 'Einddatum', totaalNachten: 'Aantal nachten',
-  datumsFlexibel: 'Flexibele data',
-  specifiekeInteresses: 'Interesses', budgetNiveau: 'Budget', reisritme: 'Reistempo',
-  campingVoorkeur: 'Campingvoorkeur', tolwegenVoorkeur: 'Tolwegen',
-  maxRijUrenHeenreis: 'Max rijuren heenreis', maxRijUrenOpBestemming: 'Max rijuren op bestemming',
-  voertuigType: 'Voertuig', gekozenHuurVoertuig: 'Voertuig', gekozenRouteOptie: 'Route',
-  verwachtLuxeNiveau: 'Comfortniveau voertuig', voertuigEigenVoorkeuren: 'Voertuigwensen',
-  camperType: 'Campertype', autoMerkModel: 'Auto', lengteMeter: 'Lengte', hoogteMeter: 'Hoogte',
-  gewichtKg: 'Gewicht', milieuklasse: 'Milieuklasse', camperErvaring: 'Camperervaring',
-  maxAfstandVerhuurder: 'Max afstand verhuurder',
-  specifiekeWensen: 'Wensen',
-};
-
-function formatConceptWaarde(v: any): string {
-  if (Array.isArray(v)) return v.join(', ');
-  if (typeof v === 'boolean') return v ? 'ja' : 'nee';
-  // Datumstrings leesbaar maken in de concept-strip ("2026-07-05" → "5 jul 2026").
-  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) {
-    const d = parseISO(v);
-    if (!Number.isNaN(d.getTime())) return format(d, 'd MMM yyyy', { locale: nl });
-  }
-  const tekst = String(v);
-  return tekst.length > 40 ? `${tekst.slice(0, 40)}…` : tekst;
-}
-
 export default function ChatWizard({
   berichten,
   setBerichten,
@@ -330,7 +297,6 @@ export default function ChatWizard({
   isSharedMode,
   shareRole,
   stapBevestigingen,
-  conceptenVanAnderen,
 }: ChatWizardProps) {
   const chatEindeRef = useRef<HTMLDivElement>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
@@ -919,11 +885,10 @@ export default function ChatWizard({
     startTypeAnimatie(rexAntwoord, volgendeStap);
   };
 
-  // Conflict-popup: wijkt mijn bevestiging af van de laatst bevestigde keuzes
-  // van een reisgenoot voor deze stap, dan moet ik eerst bewust kiezen —
-  // mijn keuzes behouden (en verdergaan) of hun keuzes overnemen (blijven en
-  // zelf opnieuw bevestigen). Zo overschrijven verschillende keuzes elkaar
-  // nooit geruisloos.
+  // Conflict-popup: wijkt mijn keuze af van die van een reisgenoot, dan moet
+  // ik eerst bewust kiezen — mijn keuzes behouden (en opnieuw syncen) of hun
+  // keuzes overnemen. Zo overschrijven verschillende keuzes elkaar nooit
+  // geruisloos, en de wizard loopt nooit automatisch door.
   const [conflictData, setConflictData] = useState<any | null>(null);
   useEffect(() => {
     if (conflictDataExternal !== null && conflictDataExternal !== undefined) {
@@ -942,13 +907,14 @@ export default function ChatWizard({
     }
     gaVerder();
   };
+  // Behoud mijn keuzes: popup sluiten zónder de wizard te laten doorlopen.
+  // De lokale keuzes syncen daarna automatisch door (de autosave was
+  // geblokkeerd zolang de popup open stond) — last click wins.
   const behoudMijnKeuzes = () => {
-    const hervat = conflictHervatRef.current;
     setConflictData(null);
     conflictHervatRef.current = null;
     onClearStapMismatch?.();
     onClearConflictData?.();
-    hervat?.();
   };
   const neemOverVanAnder = () => {
     const m = conflictData;
@@ -1620,30 +1586,6 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
           <div ref={chatEindeRef} />
         </div>
 
-        {/* LIVE CONCEPTEN VAN REISGENOTEN — alleen preview; wijzigt je eigen selectie nooit */}
-        {isSharedMode && conceptenVanAnderen && conceptenVanAnderen.length > 0 && (
-          <div className="bg-[#0B7A7B]/10 backdrop-blur-xl rounded-3xl border border-[#0B7A7B]/30 px-4 sm:px-5 py-3 space-y-1.5">
-            {conceptenVanAnderen.map((c) => {
-              const entries = Object.entries(c.draft || {});
-              const stapLabel = c.stap ? STAPPEN_LIJST.find((s) => s.id === c.stap)?.label : undefined;
-              return (
-                <p key={c.naam} className="text-[11px] sm:text-xs text-[#0B2735] leading-relaxed">
-                  <span className="font-extrabold">{c.naam}</span>
-                  {stapLabel ? <span> (bij {stapLabel})</span> : null} kiest nu:{' '}
-                  {entries.slice(0, 6).map(([veld, waarde], i) => (
-                    <span key={veld}>
-                      {i > 0 && ' · '}
-                      <span className="font-bold">{CONCEPT_LABELS[veld] || veld} = {formatConceptWaarde(waarde)}</span>
-                    </span>
-                  ))}
-                  {entries.length > 6 && <span> · … (+{entries.length - 6} meer)</span>}
-                  {' '}<span className="italic text-[#0B7A7B]">(concept)</span>
-                </p>
-              );
-            })}
-          </div>
-        )}
-
         {/* INTERACTIEVE STAP FORMULIEREN */}
         {!rexTypt && stap !== 'intro' && (introVoltooid || stap !== 'gezelschap') && (
           <div className="bg-white rounded-3xl border border-[#0B7A7B]/20 shadow-md overflow-hidden min-h-[200px]">
@@ -1711,7 +1653,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                     <div>
                       <h3 className="font-extrabold text-[#0B2735] text-base leading-snug">Jullie keuzes verschillen</h3>
                       <p className="text-xs text-amber-900 leading-relaxed mt-0.5">
-                        {conflictData.by} had net andere keuzes bevestigd voor deze stap. Kies samen welke blijft staan — je gaat pas verder zodra je een keuze maakt.
+                        {conflictData.by} heeft zojuist andere keuzes gemaakt. Kies samen welke blijft staan.
                       </p>
                     </div>
                   </div>
@@ -1734,7 +1676,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   </div>
                   <div className="px-5 pb-5 flex flex-col gap-2">
                     <button type="button" onClick={behoudMijnKeuzes} className="w-full rounded-2xl bg-[#0B7A7B] hover:bg-[#095E5F] text-white font-extrabold text-sm py-3 transition cursor-pointer">
-                      Behoud mijn keuzes en ga verder
+                      Behoud mijn keuzes
                     </button>
                     <button type="button" onClick={neemOverVanAnder} className="w-full rounded-2xl bg-white border-2 border-[#0B7A7B]/40 hover:border-[#0B7A7B] text-[#0B7A7B] font-extrabold text-sm py-3 transition cursor-pointer">
                       Gebruik keuzes van {conflictData.by}
