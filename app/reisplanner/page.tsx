@@ -329,6 +329,7 @@ export default function ReisplannerPage() {
   const [externeMelding, setExterneMelding] = useState<DeelWaarschuwing | null>(null);
   // Mismatch bij stapbevestiging (non-blocking; toont wat er afdwaas is).
   const [stapMismatch, setStapMismatch] = useState<any>(null);
+  const [conflictData, setConflictData] = useState<any | null>(null);
   const meldingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Laatst naar de server gestuurde aanwezigheidsstap (token:stap), zodat
   // stapwissel-presence niet dubbel wordt verstuurd.
@@ -400,6 +401,8 @@ export default function ReisplannerPage() {
   };
 
   const [profiel, setProfiel] = useState<ReisProfiel>(DEFAULT_PROFIEL);
+  const profielRef = useRef<any>(null);
+  useEffect(() => { profielRef.current = profiel; }, [profiel]);
 
   useEffect(() => {
     async function initData() {
@@ -685,7 +688,60 @@ export default function ReisplannerPage() {
       'vertrekLocatie', 'aankomstLocatie', 'voorWie', 'specifiekeWensen',
       'voertuigEigenVoorkeuren', 'autoMerkModel', 'notities',
     ]);
+    // Veld die de gebruiker zelf via het wizard heeft gekozen. Bij synchronisatie
+    // van gedeelde reizen wordt deze LOCAL stand behouden (niet overwritten) totdat
+    // de stap expliciet bevestigd is via 'Bevestig [stap]'. Zodat twee gebruikers
+    // niet beide knopjes 'lighten' en beelden flikken.
+    const GEGEVENIS_VELDEN = new Set([
+      'gezelschap', 'aantalPersonen', 'aantalKinderen', 'bestemming',
+      'vertrekLocatie', 'aankomstLocatie', 'reisStijl', 'voertuigType',
+      'sfeer', 'multiCountryLijst', 'specifiekeWensen', 'voorWie',
+    ]);
     lastSyncedRef.current = nieuwSerialized;
+    // Conflict-detectie voor gebruiker-gekozen velden: als de server én ikzelf
+    // beide dit veld hebben gewijzigd t.o.v. de baseline en de waarden verschillen,
+    // dan niet stil overschrijven maar een conflict aanbieden.
+    const VELD_LABELS: Record<string, string> = {
+      gezelschap: 'Reisgezelschap', aantalPersonen: 'Aantal volwassenen',
+      aantalKinderen: 'Aantal kinderen', bestemming: 'Bestemming',
+      vertrekLocatie: 'Vertrek', aankomstLocatie: 'Aankomst',
+      reisStijl: 'Reisstijl', voertuigType: 'Voertuig',
+      sfeer: 'Sfeer', multiCountryLijst: 'Landen',
+      specifiekeWensen: 'Wensen', voorWie: 'Voor wie',
+    };
+    const formatWaarde = (v: any): string => {
+      if (v === null || v === undefined || v === '') return '—';
+      if (Array.isArray(v)) return v.join(', ') || '—';
+      if (typeof v === 'boolean') return v ? 'Ja' : 'Nee';
+      return String(v);
+    };
+    const currentProfiel: any = profielRef.current || {};
+    const conflictVelden: any[] = [];
+    for (const k of Object.keys(nieuwPayload)) {
+      if (!GEGEVENIS_VELDEN.has(k)) continue;
+      const baseline = oudObj[k];
+      const remote = nieuwPayload[k];
+      const local = currentProfiel[k];
+      const serverChanged = canoniekStringify(remote) !== canoniekStringify(baseline);
+      const localChanged = canoniekStringify(local) !== canoniekStringify(baseline);
+      const differ = canoniekStringify(local) !== canoniekStringify(remote);
+      if (serverChanged && localChanged && differ) {
+        conflictVelden.push({
+          veld: k,
+          label: VELD_LABELS[k] || k,
+          oud: formatWaarde(remote),
+          oudRuw: remote,
+          nieuw: formatWaarde(local),
+          nuRuw: local,
+        });
+      }
+    }
+    if (conflictVelden.length > 0) {
+      setConflictData({
+        by: (nieuwPlan as any)?._lastChange?.by || 'Een reisgenoot',
+        velden: conflictVelden,
+      });
+    }
     setProfiel((prev) => {
       const merged: any = { ...prev };
       for (const k of Object.keys(nieuwPayload)) {
@@ -695,6 +751,9 @@ export default function ReisplannerPage() {
         // die nog niet is opgeslagen): die behouden tot de autosave ze
         // alsnog meestuurt.
         if (TEKST_VELDEN.has(k) && canoniekStringify((prev as any)[k]) !== canoniekStringify(oudObj[k])) continue;
+        // Gebruiker-gekozen velden: als ikzelf dit veld heb gewijzigd t.o.v. de
+        // baseline, behoud mijn lokale keuze (zie conflict hierboven).
+        if (GEGEVENIS_VELDEN.has(k) && canoniekStringify((prev as any)[k]) !== canoniekStringify(oudObj[k])) continue;
         merged[k] = nieuwPayload[k];
       }
       merged._lastChange = nieuwPlan._lastChange;
@@ -1009,6 +1068,11 @@ export default function ReisplannerPage() {
           setSharedOpslagStatus('idle');
         }
       };
+      if (conflictData !== null) {
+        // Geen gedeelde reis verslaan terwijl een conflict open is: de gebruiker
+        // moet eerst een keuze maken (Behoud mijn keuzes / Gebruik keuzes van ...).
+        return;
+      }
       timeoutIdShared = setTimeout(slaOpShared, 300); // 300ms debounce: voelt live
       return () => clearTimeout(timeoutIdShared);
     }
@@ -1059,7 +1123,7 @@ export default function ReisplannerPage() {
     return () => {
       if (timeoutId) clearTimeout(timeoutId);
     };
-  }, [profiel, ingelogdeUser, isSharedMode, sharedToken, shareRole, stap, sharedGestart]);
+  }, [profiel, ingelogdeUser, isSharedMode, sharedToken, shareRole, stap, sharedGestart, conflictData]);
 
   useEffect(() => {
     if (!profiel.datumsFlexibel && profiel.startDatum && profiel.eindDatum) {
@@ -1884,6 +1948,8 @@ export default function ReisplannerPage() {
                 onBevestigStap={syncSharedProfielNaarServer}
                 stapMismatch={stapMismatch}
                 onClearStapMismatch={() => setStapMismatch(null)}
+                conflictData={conflictData}
+                onClearConflictData={() => setConflictData(null)}
                 generationInfo={generationInfo}
                 isSharedMode={isSharedMode}
                 shareRole={shareRole}

@@ -81,6 +81,10 @@ interface ChatWizardProps {
   stapMismatch?: any | null;
   /** Wis de mismatch-banner (na keuze in de conflict-popup). */
   onClearStapMismatch?: () => void;
+  /** Conflict data voor stapbevestiging (van page.tsx). */
+  conflictData?: any | null;
+  /** Wis de (page-level) conflictdata na keuze in de conflict-popup. */
+  onClearConflictData?: () => void;
   /** Generatiestatus uit gedeelde plan (_generation + quorum). */
   generationInfo?: any | null;
   /** Of we in gedeelde modus draaien. */
@@ -287,6 +291,8 @@ export default function ChatWizard({
   onBevestigStap,
   stapMismatch,
   onClearStapMismatch,
+  conflictData: conflictDataExternal,
+  onClearConflictData,
   generationInfo,
   isSharedMode,
   shareRole,
@@ -885,6 +891,11 @@ export default function ChatWizard({
   // zelf opnieuw bevestigen). Zo overschrijven verschillende keuzes elkaar
   // nooit geruisloos.
   const [conflictData, setConflictData] = useState<any | null>(null);
+  useEffect(() => {
+    if (conflictDataExternal !== null && conflictDataExternal !== undefined) {
+      setConflictData(conflictDataExternal);
+    }
+  }, [conflictDataExternal]);
   const conflictHervatRef = useRef<(() => void) | null>(null);
   const gaVerderNaBevestiging = async (stapSleutel: string, profielVoorServer: any, gaVerder: () => void) => {
     if (isSharedMode && shareRole !== 'view' && onBevestigStap) {
@@ -902,6 +913,7 @@ export default function ChatWizard({
     setConflictData(null);
     conflictHervatRef.current = null;
     onClearStapMismatch?.();
+    onClearConflictData?.();
     hervat?.();
   };
   const neemOverVanAnder = () => {
@@ -916,6 +928,7 @@ export default function ChatWizard({
     setConflictData(null);
     conflictHervatRef.current = null;
     onClearStapMismatch?.();
+    onClearConflictData?.();
     // Bewust niet verdergaan: de gebruiker bekijkt de overgenomen keuzes en
     // bevestigt de stap zelf opnieuw.
   };
