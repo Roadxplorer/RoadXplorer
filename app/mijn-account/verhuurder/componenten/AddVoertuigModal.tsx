@@ -1,0 +1,3 @@
+export default function AddVoertuigModal({ isOpen, onClose, currentUser, onVoertuigAdded }: any) {
+    // ...
+  }

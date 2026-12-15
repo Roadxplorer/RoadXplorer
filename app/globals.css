@@ -1,0 +1,596 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f4f6f7;
+  --foreground: #0b2735;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+@theme inline {
+  --color-navy: #0b2735;
+  --color-teal: #0b7a7b;
+  --color-gold: #d6a23a;
+  --color-sand: #f4f6f7;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-heading: var(--font-montserrat), sans-serif;
+  --font-script: var(--font-caveat), cursive;
+  --breakpoint-xs: 320px;
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+  --breakpoint-2xl: 1536px;
+}
+
+/* Base styles - Tailwind v4 doesn't include these by default */
+html {
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--foreground);
+  background-color: var(--background);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@utility font-script {
+  font-family: var(--font-script);
+}
+
+@utility pb-safe {
+  padding-bottom: var(--safe-bottom);
+}
+
+@utility pt-safe {
+  padding-top: var(--safe-top);
+}
+
+@utility pl-safe {
+  padding-left: var(--safe-left);
+}
+
+@utility pr-safe {
+  padding-right: var(--safe-right);
+}
+
+@utility safe-area-inset {
+  padding-top: var(--safe-top);
+  padding-bottom: var(--safe-bottom);
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+}
+
+@utility touch-target {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+@utility tap-highlight-none {
+  -webkit-tap-highlight-color: transparent;
+  tap-highlight-color: transparent;
+}
+
+@utility scroll-smooth-touch {
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+}
+
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@utility no-scrollbar-webkit {
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility text-balance {
+  text-wrap: balance;
+}
+
+/* Premium shimmer skeleton */
+@utility skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: #e8eef0;
+  border-radius: 0.75rem;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7), transparent);
+    animation: shimmer 1.6s infinite;
+  }
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* Pulse voor de geselecteerde kaartmarker */
+@keyframes markerPulse {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.marker-pulse {
+  animation: markerPulse 1.3s ease-in-out infinite;
+  filter: drop-shadow(0 0 6px rgba(214, 162, 58, 0.85));
+  z-index: 1000 !important;
+}
+
+/* Consistente premium kaart-hover (rustig, 200ms) */
+@utility card-premium {
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+  will-change: transform;
+
+  &:hover {
+    transform: translateY(-2px);
+  }
+}
+
+@utility animate-in {
+  animation: animate-in 0.3s ease-out forwards;
+}
+
+@keyframes animate-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@utility animate-fade-in {
+  animation: animate-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@utility animate-dossier-in {
+  animation: dossierIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes dossierIn {
+  0% {
+    opacity: 0;
+    transform: translateX(-14px) scale(0.96);
+    background-color: rgba(11, 122, 123, 0.18);
+  }
+  40% {
+    background-color: rgba(11, 122, 123, 0.18);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+    background-color: transparent;
+  }
+}
+
+/* Live Reis Overzicht - doorlopende animatie */
+.lo-land { opacity: 0; animation: loFade 0.6s ease-out 0.1s forwards; }
+.lo-route { animation: loRoute 2s ease-in-out 0.6s forwards; }
+.lo-marker { opacity: 0; animation: loPop 0.4s cubic-bezier(0.34,1.56,0.64,1) 0.3s forwards; transform-box: fill-box; transform-origin: center; }
+.lo-marker-dest { animation-delay: 2.4s; }
+.lo-label { opacity: 0; animation: loFade 0.5s ease-out 0.5s forwards; }
+.lo-label-dest { animation-delay: 2.5s; }
+.lo-chip { opacity: 0; transform: translateY(12px); animation: loChip 0.55s cubic-bezier(0.16,1,0.3,1) forwards; }
+.lo-chip-1 { animation-delay: 3s; }
+.lo-chip-2 { animation-delay: 3.3s; }
+.lo-chip-3 { animation-delay: 3.6s; }
+.lo-chip-4 { animation-delay: 4s; }
+
+@keyframes loFade { to { opacity: 1; } }
+@keyframes loRoute { to { stroke-dashoffset: 0; } }
+@keyframes loPop { 0% { opacity: 0; transform: scale(0); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes loChip { 0% { opacity: 0; transform: translateY(12px); } 100% { opacity: 1; transform: translateY(0); } }
+
+/* 5-stage Live Reis canvas */
+.lo-stage { opacity: 0; transform: translateY(16px); animation: loStage 0.6s cubic-bezier(0.16,1,0.3,1) forwards; }
+.lo-stage-1 { animation-delay: 0.2s; }
+.lo-stage-2 { animation-delay: 1.2s; }
+.lo-stage-3 { animation-delay: 2s; }
+.lo-stage-4 { animation-delay: 3.8s; }
+.lo-stage-5 { animation-delay: 5s; }
+@keyframes loStage { 0% { opacity: 0; transform: translateY(16px); } 100% { opacity: 1; transform: translateY(0); } }
+
+.lo-glow { opacity: 0; animation: loPop 0.5s cubic-bezier(0.34,1.56,0.64,1) forwards, loGlowPulse 2s ease-in-out infinite 0.8s; transform-box: fill-box; transform-origin: center; }
+@keyframes loGlowPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(214,162,58,0.5); } 50% { box-shadow: 0 0 12px 4px rgba(214,162,58,0.4); } }
+
+.lo-sun { opacity: 0; animation: loPop 0.5s cubic-bezier(0.34,1.56,0.64,1) 1.3s forwards, loSunSpin 8s linear infinite 1.8s; transform-box: fill-box; transform-origin: center; }
+@keyframes loSunSpin { to { transform: rotate(360deg); } }
+
+.lo-mapzoom { opacity: 0; animation: loMapZoom 1s cubic-bezier(0.16,1,0.3,1) 2s forwards; transform-box: fill-box; transform-origin: center; }
+@keyframes loMapZoom { 0% { opacity: 0; transform: scale(1.4); } 100% { opacity: 1; transform: scale(1); } }
+
+.lo-mountains { opacity: 0; animation: loFade 0.8s ease-out 2.6s forwards; }
+.lo-mountains-2 { animation-delay: 2.9s; }
+
+.lo-route { animation: loRoute 2s ease-in-out 3.4s forwards; }
+.lo-pin { opacity: 0; animation: loPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards; transform-box: fill-box; transform-origin: center; }
+.lo-stage-label { opacity: 0; animation: loFade 0.5s ease-out 2.4s forwards; }
+.lo-camp { opacity: 0; animation: loPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards; transform-box: fill-box; transform-origin: center; }
+
+.lo-bgfade { animation: loBgFade 1s ease-out forwards; }
+@keyframes loBgFade { 0% { opacity: 0; } 100% { opacity: 0.5; } }
+
+.lo-herozoom { animation: loHeroZoom 12s ease-in-out infinite alternate; }
+@keyframes loHeroZoom { 0% { transform: scale(1.05); } 100% { transform: scale(1.18); } }
+
+.lo-mapreveal { animation: loMapReveal 0.7s cubic-bezier(0.16,1,0.3,1) forwards; }
+@keyframes loMapReveal { 0% { opacity: 0; transform: translateY(14px) scale(0.97); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+
+.lo-polyline { stroke-dasharray: 3000; stroke-dashoffset: 3000; animation: loPolyDraw 2.2s ease-in-out 0.3s forwards; }
+@keyframes loPolyDraw { to { stroke-dashoffset: 0; } }
+
+.lo-stat { opacity: 0; animation: loStatPop 0.5s cubic-bezier(0.34,1.56,0.64,1) forwards; }
+.lo-stat:nth-child(1) { animation-delay: 0.1s; }
+.lo-stat:nth-child(2) { animation-delay: 0.2s; }
+.lo-stat:nth-child(3) { animation-delay: 0.3s; }
+.lo-stat:nth-child(4) { animation-delay: 0.4s; }
+@keyframes loStatPop { 0% { opacity: 0; transform: translateY(10px) scale(0.9); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+
+.lo-camper { animation: loCamperDrive 7s linear infinite; }
+@keyframes loCamperDrive {
+  0% { left: -18%; }
+  100% { left: 100%; }
+}
+.lo-camper-bounce { animation: loCamperBounce 0.5s ease-in-out infinite alternate; }
+@keyframes loCamperBounce { 0% { transform: translateY(0); } 100% { transform: translateY(-1.5px); } }
+
+.lo-wheel { animation: loWheelSpin 0.5s linear infinite; }
+@keyframes loWheelSpin { to { transform: rotate(360deg); } }
+
+.lo-smoke { animation: loSmoke 1.2s ease-out infinite; }
+@keyframes loSmoke {
+  0% { opacity: 0.5; transform: translateX(0) scale(0.6); }
+  100% { opacity: 0; transform: translateX(-16px) scale(1.4); }
+}
+
+.lo-roadline { animation: loRoadMove 0.6s linear infinite; }
+@keyframes loRoadMove { to { background-position-x: 32px; } }
+
+.lo-mountains-move { animation: loParallax 14s linear infinite; }
+.lo-trees-move { animation: loParallax 7s linear infinite; }
+@keyframes loParallax { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+
+.lo-cloud { animation: loCloud 18s linear infinite; }
+.lo-cloud-2 { animation-duration: 26s; }
+@keyframes loCloud { 0% { transform: translateX(-60px); } 100% { transform: translateX(420px); } }
+
+.lo-sun { animation: loSunGlow 3s ease-in-out infinite alternate; }
+@keyframes loSunGlow { 0% { box-shadow: 0 0 12px 2px rgba(214,162,58,0.4); } 100% { box-shadow: 0 0 22px 8px rgba(214,162,58,0.7); } }
+
+/* 3D continue beweging */
+.lo-3dtilt { transform-style: preserve-3d; animation: lo3DTilt 8s ease-in-out infinite alternate; }
+@keyframes lo3DTilt {
+  0% { transform: perspective(900px) rotateX(6deg) rotateY(-4deg); }
+  100% { transform: perspective(900px) rotateX(-4deg) rotateY(5deg); }
+}
+
+.lo-particle { position: absolute; border-radius: 9999px; background: rgba(255,255,255,0.5); animation: loFloat linear infinite; }
+@keyframes loFloat {
+  0% { transform: translateY(0) translateX(0); opacity: 0; }
+  10% { opacity: 0.8; }
+  90% { opacity: 0.8; }
+  100% { transform: translateY(-120px) translateX(20px); opacity: 0; }
+}
+
+.lo-globe { animation: loGlobeSpin 6s linear infinite; }
+@keyframes loGlobeSpin { to { transform: rotate(360deg); } }
+
+.rex-logitem { animation: rexLogIn 0.5s cubic-bezier(0.16,1,0.3,1) forwards; }
+@keyframes rexLogIn { 0% { opacity: 0; transform: translateX(-8px); } 100% { opacity: 1; transform: translateX(0); } }
+
+.lo-dest-title { animation: loDestTitle 0.7s cubic-bezier(0.16,1,0.3,1) forwards; }
+@keyframes loDestTitle { 0% { opacity: 0; transform: translateY(10px) scale(0.95); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+
+@utility animate-unfold {
+  animation: unfold 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transform-origin: top center;
+}
+
+@keyframes unfold {
+  0% {
+    opacity: 1;
+    transform: perspective(800px) rotateX(-8deg) translateY(10px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(800px) rotateX(0) translateY(0) scale(1);
+  }
+}
+
+/* Reisprofiel Reveal animaties */
+.reveal-item {
+  opacity: 0;
+  transform: translateY(20px) scale(0.95);
+  transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.reveal-item.reveal-show {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.reveal-person {
+  opacity: 0;
+  animation: personPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+@keyframes personPop {
+  0% { opacity: 0; transform: scale(0) translateX(-10px); }
+  100% { opacity: 1; transform: scale(1) translateX(0); }
+}
+
+.count-up {
+  animation: countPulse 0.6s ease-out;
+}
+@keyframes countPulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.3); color: #D6A23A; }
+  100% { transform: scale(1); }
+}
+
+.reveal-map {
+  opacity: 0;
+  transform: scale(0.85);
+  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.reveal-map.reveal-map-show {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.route-draw {
+  animation: routeDraw 2s ease-in-out forwards;
+}
+@keyframes routeDraw {
+  to { stroke-dashoffset: 0; }
+}
+
+.map-pop {
+  opacity: 0;
+  animation: mapPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+@keyframes mapPop {
+  0% { opacity: 0; transform: scale(0); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@utility slide-up {
+  animation: slide-up 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@utility slide-down {
+  animation: slide-down 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes slide-down {
+  from {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@utility scale-in {
+  animation: scale-in 0.2s ease-out forwards;
+}
+
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  overscroll-behavior: none;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-heading);
+}
+
+/* Touch-friendly form inputs */
+input, textarea, select {
+  font-size: 16px; /* Prevents zoom on iOS */
+  -webkit-appearance: none;
+  appearance: none;
+  border-radius: 12px;
+}
+
+/* Ensure select dropdown options use consistent sizing */
+select {
+  font-size: 0.875rem !important; /* text-sm */
+}
+select option {
+  font-size: 0.875rem !important; /* text-sm */
+}
+
+/* ChatWizard specific: extra small dropdowns */
+.chatwizard-select,
+.chatwizard-select option {
+  font-size: 0.75rem !important; /* text-xs */
+}
+
+/* Mobile: smaller selects */
+@media (max-width: 1023px) {
+  select, select option {
+    font-size: 0.75rem !important; /* text-xs */
+  }
+  .chatwizard-select,
+  .chatwizard-select option {
+    font-size: 0.7rem !important;
+  }
+}
+
+/* Focus visible for keyboard navigation */
+*:focus-visible {
+  outline: 2px solid #0B7A7B;
+  outline-offset: 2px;
+}
+
+/* Smooth scrolling for anchor links */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Prevent text selection on UI elements */
+button, [role="button"] {
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+/* Custom scrollbar for webkit (desktop) */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #0B7A7B;
+  border-radius: 4px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #054849;
+  background-clip: content-box;
+}
+
+/* Selection color */
+::selection {
+  background: #D6A23A;
+  color: #0B2735;
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* High contrast mode support */
+@media (prefers-contrast: high) {
+  :root {
+    --color-teal: #004d4d;
+    --color-gold: #b8860b;
+  }
+}
+
+/* Print styles */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
+
+/* ChatWizard animations and utilities */
+@keyframes ping-slow {
+  75%, 100% {
+    transform: scale(2.5);
+    opacity: 0;
+  }
+}
+@keyframes pulse-slow {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(1.15); }
+}
+@keyframes bounce-slow {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+@keyframes progress {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+@keyframes slide-up {
+  from { transform: translateY(100%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.animate-ping-slow {
+  animation: ping-slow 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+.animate-pulse-slow {
+  animation: pulse-slow 3s ease-in-out infinite;
+}
+.animate-bounce-slow {
+  animation: bounce-slow 2.5s ease-in-out infinite;
+}
+.animate-slide-up {
+  animation: slide-up 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.scroll-smooth-touch {
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
