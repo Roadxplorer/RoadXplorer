@@ -1,4 +1,4 @@
-const LANDMARK_BY_DESTINATION: Record<string, string> = {
+export const LANDMARK_BY_DESTINATION: Record<string, string> = {
   // Europa - natuur/stad per land
   Noorwegen: 'Geirangerfjord',           // natuur ✓
   Frankrijk: 'Mont Saint-Michel',        // natuur/stad ✓
@@ -65,6 +65,25 @@ function vergrootWikimediaThumb(url: string, breedte = 1280): string {
   return url.replace(/\/(\d{2,4})px-/, `/${breedte}px-`);
 }
 
+// Weigert vlaggen, kaarten, wapens en zegels als "bestemmingsfoto": de
+// leidende afbeelding van een Wikipedia-landpagina is vaak de vlag, en ook
+// locator-kaarten komen regelmatig als eerste beeld voor. Herkenning loopt
+// via de bestandsnaam in de Wikimedia-URL (met woordgrenzen, zodat namen als
+// "Flagstaff" of "Maputo" niet ten onrechte worden geweigerd).
+export function isVlagOfKaartBeeld(url: string): boolean {
+  if (!url) return true;
+  let genormaliseerd = url;
+  try {
+    genormaliseerd = decodeURIComponent(url);
+  } catch {
+    // Ongeldige percent-encoding: val terug op de ruwe URL.
+  }
+  genormaliseerd = genormaliseerd.replace(/_/g, ' ').toLowerCase();
+  if (genormaliseerd.includes('.svg') || genormaliseerd.includes('.eps')) return true;
+  return /(^|[^a-z])(flag|vlag|vaandel|banner|map|kaart|locator|emblem|seal|zegel|signet|wapen|blazoen|blazon)([^a-z]|$)/.test(genormaliseerd)
+    || genormaliseerd.includes('coat of arms');
+}
+
 function normaliseerNamen(naam: string, mapped?: string): string[] {
   const raw = (naam || '').trim();
   const zonderHaakjes = raw.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
@@ -101,8 +120,8 @@ async function wikipediaSummaryFoto(query: string, lang: string, breedte = 1280)
     if (data?.type === 'disambiguation') return null;
     const thumb = data?.thumbnail?.source as string | undefined;
     const original = data?.originalimage?.source as string | undefined;
-    if (thumb) return vergrootWikimediaThumb(thumb, breedte);
-    return original && !/\.svg/i.test(original) ? original : null;
+    if (thumb && !isVlagOfKaartBeeld(thumb)) return vergrootWikimediaThumb(thumb, breedte);
+    return original && !isVlagOfKaartBeeld(original) ? original : null;
   } catch {
     return null;
   }
@@ -131,8 +150,8 @@ async function wikipediaSearchFoto(query: string, lang: string, breedte = 1280):
     const eerste = Object.values(pages)[0];
     const thumb = eerste?.thumbnail?.source;
     const original = eerste?.original?.source;
-    const src = thumb ? vergrootWikimediaThumb(thumb, breedte) : (original || null);
-    return src && !/\.svg/i.test(src) ? src : null;
+    if (thumb && !isVlagOfKaartBeeld(thumb)) return vergrootWikimediaThumb(thumb, breedte);
+    return original && !isVlagOfKaartBeeld(original) ? original : null;
   } catch {
     return null;
   }
@@ -153,9 +172,9 @@ async function wikipediaSummaryOrigineel(query: string, lang: string): Promise<s
     const data = await res.json();
     if (data?.type === 'disambiguation') return null;
     const original = data?.originalimage?.source as string | undefined;
-    if (original && !/\.svg/i.test(original)) return original;
+    if (original && !isVlagOfKaartBeeld(original)) return original;
     const thumb = data?.thumbnail?.source as string | undefined;
-    return thumb ? vergrootWikimediaThumb(thumb, 1920) : null;
+    return thumb && !isVlagOfKaartBeeld(thumb) ? vergrootWikimediaThumb(thumb, 1920) : null;
   } catch {
     return null;
   }
@@ -167,14 +186,20 @@ export async function fetchHeroImage(place: string): Promise<string | null> {
   const key = `hero|${naam.toLowerCase()}`;
   if (PLAATS_FOTO_CACHE.has(key)) return PLAATS_FOTO_CACHE.get(key)!;
   const mapped = LANDMARK_BY_DESTINATION[naam];
-  const varianten = normaliseerNamen(naam, mapped);
+  // Eerst de exacte plek zelf, daarna een landmark in hetzelfde land. Bij een
+  // landnaam weigert de vlagfilter het vlag-beeld van de landpagina, waardoor
+  // automatisch de landmark-foto volgt.
+  const fasen: string[][] = [normaliseerNamen(naam), ...(mapped ? [normaliseerNamen(mapped)] : [])];
   let gevonden: string | null = null;
-  for (const lang of ['nl', 'en']) {
-    for (const v of varianten) {
-      const foto = await wikipediaSummaryOrigineel(v, lang);
-      if (foto) { gevonden = foto; break; }
-    }
+  for (const varianten of fasen) {
     if (gevonden) break;
+    for (const lang of ['nl', 'en']) {
+      for (const v of varianten) {
+        const foto = await wikipediaSummaryOrigineel(v, lang);
+        if (foto) { gevonden = foto; break; }
+      }
+      if (gevonden) break;
+    }
   }
   PLAATS_FOTO_CACHE.set(key, gevonden);
   return gevonden;
@@ -193,27 +218,34 @@ export async function fetchPlaceImage(place: string, breedte = 1280): Promise<st
   if (PLAATS_FOTO_CACHE.has(key)) return PLAATS_FOTO_CACHE.get(key)!;
 
   const mapped = LANDMARK_BY_DESTINATION[naam];
-  const varianten = normaliseerNamen(naam, mapped);
+  // Zoekvolgorde per fase: eerst de exacte plek zelf (stad/regio/landmark),
+  // daarna een landmark in hetzelfde land. Per fase: directe samenvatting
+  // (nl → en), daarna zoekopdracht (nl → en) als fallback.
+  const fasen: string[][] = [normaliseerNamen(naam), ...(mapped ? [normaliseerNamen(mapped)] : [])];
 
   let gevonden: string | null = null;
 
-  // 1) Directe Wikipedia-samenvatting (nl eerst, dan en).
-  for (const lang of ['nl', 'en']) {
-    for (const v of varianten) {
-      const foto = await wikipediaSummaryFoto(v, lang, breedte);
-      if (foto) { gevonden = foto; break; }
-    }
+  for (const varianten of fasen) {
     if (gevonden) break;
-  }
 
-  // 2) Wikipedia-zoekopdracht als fallback (voor minder bekende plekken/highlights).
-  if (!gevonden) {
+    // 1) Directe Wikipedia-samenvatting (nl eerst, dan en).
     for (const lang of ['nl', 'en']) {
       for (const v of varianten) {
-        const foto = await wikipediaSearchFoto(v, lang, breedte);
+        const foto = await wikipediaSummaryFoto(v, lang, breedte);
         if (foto) { gevonden = foto; break; }
       }
       if (gevonden) break;
+    }
+
+    // 2) Wikipedia-zoekopdracht als fallback (voor minder bekende plekken/highlights).
+    if (!gevonden) {
+      for (const lang of ['nl', 'en']) {
+        for (const v of varianten) {
+          const foto = await wikipediaSearchFoto(v, lang, breedte);
+          if (foto) { gevonden = foto; break; }
+        }
+        if (gevonden) break;
+      }
     }
   }
 
@@ -320,15 +352,6 @@ export function premiumUniekeReeks(seeds: string[]): string[] {
     gebruikt.add(img);
     return img;
   });
-}
-
-/**
- * Genereert een destination-specifieke Unsplash URL als fallback.
- * Zoekt specifiek naar natuur/foto's van de bestemming.
- */
-export function getDestinationUnsplashFallback(naam: string, breedte = 600): string {
-  const query = encodeURIComponent(`${naam} nature landscape`);
-  return `https://source.unsplash.com/${breedte}x450/?${query}`;
 }
 
 /**
