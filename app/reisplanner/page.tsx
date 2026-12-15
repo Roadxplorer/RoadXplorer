@@ -354,6 +354,9 @@ export default function ReisplannerPage() {
   // Bel-indicatie: wie er belt in deze gedeelde reis (met vervaltijd; een
   // afgesloten tab zonder stop-signaal dooft zo vanzelf uit).
   const [belActief, setBelActief] = useState<{ naam: string; tot: number } | null>(null);
+  // Belknop-zichtbaarheid server-gestuurd (share-API `bellenAan` ← BELLEN_UIT);
+  // default verborgen tot de eerste laadrespons binnen is.
+  const [bellenAan, setBellenAan] = useState(false);
   const [externeMelding, setExterneMelding] = useState<DeelWaarschuwing | null>(null);
   const meldingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Laatst naar de server gestuurde aanwezigheidsstap (token:stap), zodat
@@ -573,6 +576,7 @@ export default function ReisplannerPage() {
         setSharedToken(sharedTokenFromUrl);
         setIsSharedMode(true);
         setShareRole(data.share_role === 'view' ? 'view' : 'edit');
+        setBellenAan(data.bellenAan === true);
         // Oude gedeelde plannen kunnen de placeholder 'Gedeelde reis' als
         // bestemming bevatten; normaliseer naar leeg zodat het veld echt
         // leeg is en de wizard naar een bestemming vraagt.
@@ -789,6 +793,7 @@ export default function ReisplannerPage() {
       if (!res.ok) return;
       const data = await res.json();
       if (!data.success || !data.plan_data) return;
+      if (typeof data.bellenAan === 'boolean') setBellenAan(data.bellenAan);
       mergeRemotePlan(data.plan_data);
     } catch (e) {
       console.warn('Ververs gedeelde reis mislukt:', e);
@@ -2670,6 +2675,7 @@ export default function ReisplannerPage() {
           relatieveTijd={relatieveTijd}
           onVerstuur={verstuurChatBericht}
           sharedToken={sharedToken}
+          belEnabled={bellenAan}
           belActiefNaam={belActief?.naam ?? null}
         />
       )}

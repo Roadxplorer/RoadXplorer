@@ -639,6 +639,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
           plan_data: data.plan_data || {},
           share_paid: true,
           share_role: shareRole,
+          bellenAan: process.env.BELLEN_UIT !== '1',
         });
       }
     } catch (e) {
@@ -659,6 +660,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
       plan_data: devData.plan_data || {},
       share_paid: true,
       share_role: 'edit',
+      bellenAan: process.env.BELLEN_UIT !== '1',
       dev: true,
     });
   }

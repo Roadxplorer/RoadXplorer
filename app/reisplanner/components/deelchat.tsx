@@ -17,7 +17,7 @@ interface DeelChatProps {
 // Zwevende chatknop + uitklapbaar paneel voor de live samenwerking in
 // gedeelde modus (lobby, ChatWizard en reisdashboard). Berichten lopen via
 // de share-API + realtime-broadcast van de gedeelde reis.
-export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTijd, sharedToken, belEnabled = true, belActiefNaam = null }: DeelChatProps) {
+export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTijd, sharedToken, belEnabled = false, belActiefNaam = null }: DeelChatProps) {
   const [open, setOpen] = useState(false);
   const [invoer, setInvoer] = useState('');
   // Id van het laatst gelezen bericht; bepaalt de ongelezen-teller.
@@ -199,7 +199,10 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
         setGeluidAan(false);
       });
       call.on('error', (e: any) => {
-        setBelMelding(typeof e?.errorMsg === 'string' && e.errorMsg ? `Er ging iets mis met het gesprek: ${e.errorMsg}` : 'Er ging iets mis met het gesprek.');
+        const msg = typeof e?.errorMsg === 'string' ? e.errorMsg : '';
+        setBelMelding(msg.includes('account-missing-payment-method')
+          ? 'Bellen is nog niet geactiveerd — de chat blijft gewoon werken.'
+          : msg ? `Er ging iets mis met het gesprek: ${msg}` : 'Er ging iets mis met het gesprek.');
       });
       await call.join({
         url: data.roomUrl,
@@ -218,7 +221,9 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
       // Daily weigert joins met een foutobject ({ errorMsg }) i.p.v. een Error:
       // haal de reden daaruit, anders blijft alleen de generieke melding over.
       const reden = (typeof e?.errorMsg === 'string' && e.errorMsg) || e?.message || (typeof e === 'string' ? e : '');
-      setBelMelding(reden ? `Bellen lukt nu niet: ${reden} De chat blijft gewoon werken.` : 'Bellen is nu niet beschikbaar — de chat blijft gewoon werken.');
+      setBelMelding(reden.includes('account-missing-payment-method')
+        ? 'Bellen is nog niet geactiveerd — de chat blijft gewoon werken.'
+        : reden ? `Bellen lukt nu niet: ${reden} De chat blijft gewoon werken.` : 'Bellen is nu niet beschikbaar — de chat blijft gewoon werken.');
     }
   };
 
@@ -265,7 +270,7 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
             </button>
           </div>
 
-          {belEnabled && sharedToken && (belStatus !== 'idle' || belMelding || belActiefNaam) && (
+          {sharedToken && (belStatus !== 'idle' || (belEnabled && (belMelding || belActiefNaam))) && (
             <div className="px-3 py-2.5 border-b border-teal-100 bg-[#EEF9F9] shrink-0">
               {belMelding && (
                 <div className="flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 px-2.5 py-2 mb-2">
