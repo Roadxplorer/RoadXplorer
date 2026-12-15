@@ -332,53 +332,6 @@ function generationQuorum(plan: any, generation: any, fallbackNaam: string) {
   return { requiredBy, confirmedBy, missingBy, complete: missingBy.length === 0 };
 }
 
-function leesbareWaarde(veld: string, value: any): string {
-  if (value === null || value === undefined || value === '') return 'leeg';
-  if (typeof value === 'boolean') return value ? 'ja' : 'nee';
-  if (Array.isArray(value)) return value.length ? value.slice(0, 3).join(', ') : 'leeg';
-  if (veld === 'gekozenHuurVoertuig' && typeof value === 'object') return value.title || 'voertuig gekozen';
-  if (typeof value === 'object') return 'gekozen';
-  return String(value).slice(0, 120);
-}
-
-function detecteerMismatch(oudPlan: any, nieuwPlan: any, editedBy: string, stap?: string | null) {
-  const nieuw = nieuwPlan || {};
-  const velden = (stap && STEP_CONFIRMATION_FIELDS[stap]) ? STEP_CONFIRMATION_FIELDS[stap] : [...CORE_CONFIRM_FIELDS];
-  const bevestigingen = (oudPlan?._fieldConfirmations && typeof oudPlan._fieldConfirmations === 'object') ? oudPlan._fieldConfirmations : {};
-  const botsingen: Array<{ veld: string; label: string; oud: string; nieuw: string; oudRuw: any; nieuwRuw: any }> = [];
-
-  // Vergelijk met de laatst éxpliciet bevestigde waarde per veld (door een
-  // réisgenoot). Geen tijdvenster: zolang een reisgenoot een andere keuze
-  // heeft bevestigd, moet de bevestigende gebruiker dat bewust oplossen
-  // (conflict-popup) in plaats van geruisloos te overschrijven.
-  for (const veld of velden) {
-    const vorige = bevestigingen[veld];
-    if (!vorige || typeof vorige !== 'object') continue;
-    const door = sanitizeEditedBy(vorige.by);
-    if (!vorige.at || door === editedBy) continue;
-    if (canonical(vorige.value) === canonical(nieuw[veld])) continue;
-    botsingen.push({
-      veld,
-      label: FIELD_LABELS[veld] || veld,
-      oud: leesbareWaarde(veld, vorige.value),
-      nieuw: leesbareWaarde(veld, nieuw[veld]),
-      oudRuw: vorige.value,
-      nieuwRuw: nieuw[veld],
-    });
-  }
-
-  if (botsingen.length === 0) return null;
-  const eerste = botsingen[0];
-  const vorige = bevestigingen[eerste.veld];
-  return {
-    by: sanitizeEditedBy(vorige.by),
-    at: vorige.at,
-    stap: stap || null,
-    velden: botsingen,
-    labels: botsingen.map((b) => b.label),
-  };
-}
-
 function verwerkGenerationActie(oudPlanOrig: any, actie: string, participantNaam: string, generationId?: string | null) {
   const oudPlan = oudPlanOrig || {};
   const nu = new Date().toISOString();
@@ -563,23 +516,6 @@ function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, pres
     if (oud._lastChange) stored._lastChange = oud._lastChange;
     if (Array.isArray(oud._activity)) stored._activity = oud._activity;
   }
-
-  // Veldbevestigingen: alleen bij een expliciete stap-bevestiging bijwerken.
-  // Autosaves registreren bewust géén bevestigingen, zodat mismatch-detectie
-  // de laatst éxpliciet bevestigde keuzes van reisgenoten kan vergelijken met
-  // de nieuwe bevestiging. Bij een bevestiging worden alleen de velden van
-  // díe stap vastgelegd.
-  const oudBevestigingen = (oud._fieldConfirmations && typeof oud._fieldConfirmations === 'object') ? oud._fieldConfirmations : {};
-  const nieuweBevestigingen: Record<string, any> = { ...oudBevestigingen };
-  if (presenceOpts?.stepConfirmation) {
-    // Alleen de velden van deze stap bevestigen, met de waarden zoals ze zijn
-    // opgeslagen (stored).
-    const veldenVoorStap = STEP_CONFIRMATION_FIELDS[presenceOpts.stepConfirmation] || [...CORE_CONFIRM_FIELDS];
-    for (const veld of veldenVoorStap) {
-      nieuweBevestigingen[veld] = { by: editedBy, at: nu, value: stored[veld] };
-    }
-  }
-  stored._fieldConfirmations = nieuweBevestigingen;
 
   const stapBevestigingen: Record<string, any> = (oud._stepConfirmations && typeof oud._stepConfirmations === 'object')
     ? { ...oud._stepConfirmations }
@@ -911,7 +847,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           });
         }
 
-        let mismatch: ReturnType<typeof detecteerMismatch> = null;
         let penHolderGeweigerd: string | null = null;
         if (presenceOnly !== true && (!plan_data || typeof plan_data !== 'object')) {
           return NextResponse.json({ success: false, fout: 'plan_data is verplicht.' }, { status: 400 });
@@ -922,7 +857,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         let mergedPlan: Record<string, any>;
         try {
           mergedPlan = await werkPlanBijMetVersieCheck(admin, bestaand.id, (huidigPlan) => {
-            mismatch = null;
             penHolderGeweigerd = null;
             if (presenceOnly === true) {
               // Alleen aanwezigheid/startstatus bijwerken; planinhoud onaangeroerd laten
@@ -937,9 +871,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
               throw new Error('PEN_BIJ_ANDER');
             }
             const editorNaam = sanitizeEditedBy(editedBy);
-            if (veiligeStepConfirmation) {
-              mismatch = detecteerMismatch(huidigPlan, plan_data, editorNaam, veiligeStepConfirmation);
-            }
             // Server-side diff voor activiteitendossier (behoud token + vervaldatum uit de bestaande rij)
             return bouwOpgeslagenPlan(huidigPlan, plan_data, editorNaam, {
               participant: participantNaam, startRequested: !!startRequested, beginNu: !!beginNu, stap: stap || null,
@@ -985,7 +916,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           });
         });
 
-        return NextResponse.json({ success: true, plan_data: mergedPlan, mismatch });
+        return NextResponse.json({ success: true, plan_data: mergedPlan });
       }
     } catch (e) {
       console.error('Share POST Supabase error:', e);
@@ -1099,7 +1030,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   let opgeslagen: Record<string, any>;
-  let mismatchDev: ReturnType<typeof detecteerMismatch> = null;
   if (presenceOnly === true) {
     const pres = mergePresence(devData.plan_data || {}, participantNaam, !!startRequested, !!beginNu, stap || null, (draft && typeof draft === 'object' ? draft : undefined), { penTakeover: veiligePenTakeoverDev });
     opgeslagen = { ...(devData.plan_data || {}), _participants: pres.participants, _session: pres.session };
@@ -1116,9 +1046,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       );
     }
     const editorNaamDev = sanitizeEditedBy(editedBy);
-    if (veiligeStepConfirmation) {
-      mismatchDev = detecteerMismatch(devData.plan_data || {}, plan_data, editorNaamDev, veiligeStepConfirmation);
-    }
     opgeslagen = bouwOpgeslagenPlan(devData.plan_data || {}, plan_data, editorNaamDev, {
       participant: participantNaam, startRequested: !!startRequested, beginNu: !!beginNu, stap: stap || null,
       stepConfirmation: veiligeStepConfirmation,
@@ -1145,5 +1072,5 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     });
   });
 
-  return NextResponse.json({ success: true, plan_data: opgeslagen, mismatch: mismatchDev });
+  return NextResponse.json({ success: true, plan_data: opgeslagen });
 }

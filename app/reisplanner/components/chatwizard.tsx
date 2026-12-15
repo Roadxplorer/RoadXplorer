@@ -50,7 +50,6 @@ import {
   Heart,
   Shield,
   Share2,
-  X,
 } from 'lucide-react';
 
 interface ChatWizardProps {
@@ -76,16 +75,8 @@ interface ChatWizardProps {
   toonDeelcodeInvoer?: boolean;
   skipIntro?: boolean;
   introTekst?: string;
-  /** Stap bevestigen naar server; geeft een conflict (mismatch) terug of null. */
+  /** Stap bevestigen naar server (penhouder). Retour wordt niet meer gebruikt: het pen-model beslist, geen conflictmelding. */
   onBevestigStap?: (stapSleutel: string, profiel?: any) => Promise<any>;
-  /** Mismatch van server bij stapbevestiging (fallback-banner). */
-  stapMismatch?: any | null;
-  /** Wis de mismatch-banner (na keuze in de conflict-popup). */
-  onClearStapMismatch?: () => void;
-  /** Conflict data voor stapbevestiging (van page.tsx). */
-  conflictData?: any | null;
-  /** Wis de (page-level) conflictdata na keuze in de conflict-popup. */
-  onClearConflictData?: () => void;
   /** Generatiestatus uit gedeelde plan (_generation + quorum). */
   generationInfo?: any | null;
   /** Of we in gedeelde modus draaien. */
@@ -296,10 +287,6 @@ export default function ChatWizard({
   skipIntro,
   introTekst,
   onBevestigStap,
-  stapMismatch,
-  onClearStapMismatch,
-  conflictData: conflictDataExternal,
-  onClearConflictData,
   generationInfo,
   isSharedMode,
   shareRole,
@@ -895,65 +882,15 @@ export default function ChatWizard({
     startTypeAnimatie(rexAntwoord, volgendeStap);
   };
 
-  // Zachte conflictmelding: wijkt mijn recente keuze af van die van een
-  // reisgenoot, dan verschijnt een niet-blokkerende melding onderin beeld.
-  // Reageren kan via "Behoud mijn keuzes" (mijn keuzes syncen door) of
-  // "Gebruik hun keuze"; zonder reactie wint na 10s automatisch de remote
-  // keuze (last click wins). De wizard loopt bij een conflict nooit
-  // automatisch door naar de volgende stap.
-  const [conflictData, setConflictData] = useState<any | null>(null);
-  useEffect(() => {
-    if (conflictDataExternal !== null && conflictDataExternal !== undefined) {
-      setConflictData(conflictDataExternal);
-    }
-  }, [conflictDataExternal]);
-  const conflictHervatRef = useRef<(() => void) | null>(null);
+  // Stapbevestiging in gedeelde modus: eerst naar de server (penhouder),
+  // daarna altijd door naar de volgende stap. Het pen-model maakt een
+  // losse conflictmelding overbodig: wie de pen heeft, beslist.
   const gaVerderNaBevestiging = async (stapSleutel: string, profielVoorServer: any, gaVerder: () => void) => {
     if (isSharedMode && shareRole !== 'view' && onBevestigStap) {
-      const conflict = await onBevestigStap(stapSleutel, profielVoorServer).catch(() => null);
-      if (conflict) {
-        conflictHervatRef.current = gaVerder;
-        setConflictData({ ...conflict, id: Date.now() });
-        return;
-      }
+      await onBevestigStap(stapSleutel, profielVoorServer).catch(() => null);
     }
     gaVerder();
   };
-  // Behoud mijn keuzes: popup sluiten zónder de wizard te laten doorlopen.
-  // De lokale keuzes syncen daarna automatisch door (de autosave was
-  // geblokkeerd zolang de popup open stond) — last click wins.
-  const behoudMijnKeuzes = () => {
-    setConflictData(null);
-    conflictHervatRef.current = null;
-    onClearStapMismatch?.();
-    onClearConflictData?.();
-  };
-  const neemOverVanAnder = () => {
-    const m = conflictData;
-    if (m && Array.isArray(m.velden)) {
-      const updates: Record<string, any> = {};
-      for (const v of m.velden) {
-        if (v && typeof v === 'object' && 'oudRuw' in v) updates[v.veld] = v.oudRuw;
-      }
-      if (Object.keys(updates).length > 0) setProfiel((p: any) => ({ ...p, ...updates }));
-    }
-    setConflictData(null);
-    conflictHervatRef.current = null;
-    onClearStapMismatch?.();
-    onClearConflictData?.();
-    // Bewust niet verdergaan: de gebruiker bekijkt de overgenomen keuzes en
-    // bevestigt de stap zelf opnieuw.
-  };
-
-  // Zachte melding: na 10s zonder reactie de remote keuze automatisch
-  // overnemen (last click wins). De timer hoort bij de melding-id; beide
-  // resolvers clearen de state en daarmee de timer via de cleanup.
-  useEffect(() => {
-    if (!conflictData) return;
-    const timer = setTimeout(() => neemOverVanAnder(), 10000);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conflictData?.id]);
 
   const handleBevestigGezelschap = () => {
     if (!profiel.gezelschap) {
@@ -1663,20 +1600,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
               </div>
             )}
 
-            {/* Gedeelde modus: mismatch-melding (non-blocking) + bevestigingschip per stap */}
-            {isSharedMode && stapMismatch && !conflictData && (
-              <div className="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-800 leading-snug">
-                <span className="font-extrabold">Let op — afwijkende informatie:</span>{' '}
-                {stapMismatch.by} heeft kort geleden{' '}
-                <span className="font-bold">{(stapMismatch.labels || []).join(', ') || 'enkele velden'}</span>{' '}
-                anders ingesteld. Jouw bevestiging staat nu bovenaan, maar controleer de waarden even samen.
-                {Array.isArray(stapMismatch.velden) && stapMismatch.velden.length > 0 && (
-                  <span className="block mt-1 text-[10px] text-amber-700">
-                    {stapMismatch.velden.map((v: any) => `${v.label}: van „${v.oud}” naar „${v.nieuw}”`).join(' · ')}
-                  </span>
-                )}
-              </div>
-            )}
+            {/* Gedeelde modus: bevestigingschip per stap */}
             {isSharedMode && stapBevestigingen?.[stap]?.by && (
               <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B7A7B]">
                 <CheckCircle2 className="w-3 h-3" />
@@ -1684,53 +1608,6 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
               </div>
             )}
             
-            {/* Zachte conflictmelding: niet-blokkerend; zonder reactie wint na 10s de remote keuze */}
-            {conflictData && (
-              <div className="fixed inset-x-3 bottom-3 sm:left-auto sm:right-4 sm:bottom-4 sm:w-[380px] z-[90] animate-fade-in">
-                <div className="bg-white rounded-3xl shadow-2xl border border-amber-200 overflow-hidden">
-                  <div className="h-1 bg-amber-100">
-                    <div key={conflictData.id ?? 'conflict'} className="h-full bg-amber-400 animate-aftel-balk" />
-                  </div>
-                  <div className="px-4 py-3.5">
-                    <div className="flex items-start gap-2.5">
-                      <div className="w-8 h-8 rounded-full bg-amber-400/20 flex items-center justify-center shrink-0">
-                        <AlertTriangle className="w-4 h-4 text-amber-600" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="font-extrabold text-[#0B2735] text-sm leading-snug">Jullie keuzes verschillen</p>
-                        <p className="text-[11px] text-gray-500 leading-snug mt-0.5">
-                          {conflictData.by} koos net iets anders. Zonder reactie wint hun keuze over 10 seconden — tik op &bdquo;Behoud&rdquo; om de jouwe te houden.
-                        </p>
-                      </div>
-                      <button type="button" onClick={behoudMijnKeuzes} aria-label="Melding sluiten en mijn keuzes behouden" className="shrink-0 text-gray-400 hover:text-[#0B2735] transition cursor-pointer">
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-                    <div className="mt-2.5 space-y-1.5 max-h-[160px] overflow-y-auto">
-                      {(conflictData.velden || []).map((v: any) => (
-                        <div key={v.veld} className="flex items-baseline justify-between gap-2 text-[11px] rounded-xl bg-[#F4F6F7] px-2.5 py-1.5">
-                          <span className="font-bold text-[#0B2735] shrink-0">{v.label}</span>
-                          <span className="text-gray-500 text-right truncate">
-                            <span className="font-bold text-[#0B7A7B]">{v.nieuw}</span>
-                            {' → '}
-                            <span className="font-bold text-[#0B2735]">{v.oud}</span>
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="mt-3 flex gap-2">
-                      <button type="button" onClick={behoudMijnKeuzes} className="flex-1 rounded-xl bg-[#0B7A7B] hover:bg-[#095E5F] text-white font-extrabold text-xs py-2.5 transition cursor-pointer">
-                        Behoud mijn keuzes
-                      </button>
-                      <button type="button" onClick={neemOverVanAnder} className="flex-1 rounded-xl bg-white border-2 border-[#0B7A7B]/40 hover:border-[#0B7A7B] text-[#0B7A7B] font-extrabold text-xs py-2.5 transition cursor-pointer">
-                        Gebruik hun keuze
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
             {/* Pen-model: als viewer uitleggen waarom de bediening niet reageert */}
             {isSharedMode && isPenHolder === false && shareRole !== 'view' && stap !== 'genereren_klaar' && (
               <div className="rounded-xl bg-[#EEF9F9] border border-teal-200 px-3 py-2.5 text-[11px] font-bold text-[#0B4455] leading-snug">
@@ -1738,8 +1615,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
               </div>
             )}
 
-            {/* Stapbediening: inert als een reisgenoot stuurt (viewer-modus).
-                De conflict-toast hierboven valt bewust buiten deze wrapper. */}
+            {/* Stapbediening: inert als een reisgenoot stuurt (viewer-modus) */}
             <div data-stappen-zone inert={stapInert} className={stapInert ? 'opacity-60 transition-opacity' : undefined}>
 
             {/* 1. GEZELSCHAP */}
@@ -1752,7 +1628,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                       <button 
                         key={optie.id} 
                         type="button" 
-                        onClick={() => setProfiel((p: any) => ({ ...p, gezelschap: optie.id }))} 
+                        onClick={() => setProfiel((p: any) => ({ ...p, gezelschap: optie.id, aantalKinderen: optie.id === 'Stel' ? 0 : p.aantalKinderen }))} 
                         className={`p-3.5 rounded-2xl border text-xs font-bold transition text-left cursor-pointer relative touch-action-manipulation ${profiel.gezelschap === optie.id ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-sm' : 'bg-[#F4F6F7] text-[#0B2735] hover:border-[#0B7A7B] hover:bg-white'}`}
                       >
                         <div className="flex items-center justify-center mb-1.5">
@@ -1782,9 +1658,9 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   </div>
                 )}
 
-                {/* Aantal volwassenen en kinderen (altijd zichtbaar, voor Solo/Stel met defaults) */}
+                {/* Aantal volwassenen en kinderen (kinderen niet vragen bij Stel) */}
                 {profiel.gezelschap && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div className={`grid grid-cols-1 ${profiel.gezelschap !== 'Stel' ? 'sm:grid-cols-2' : ''} gap-3 pt-1`}>
                     <div className="bg-[#F4F6F7] p-3.5 rounded-2xl border border-gray-200">
                       <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Aantal volwassenen</label>
                       <input 
@@ -1797,18 +1673,20 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                         style={{ fontSize: '12px' }}
                       />
                     </div>
-                    <div className="bg-[#F4F6F7] p-3.5 rounded-2xl border border-gray-200">
-                      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Aantal kinderen</label>
-                      <input 
-                        type="number" 
-                        min={0} 
-                        max={6} 
-                        value={profiel.aantalKinderen || 0} 
-                        onChange={(e) => setProfiel((p: any) => ({ ...p, aantalKinderen: Number(e.target.value) || 0 }))} 
-                        className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735] outline-none" 
-                        style={{ fontSize: '12px' }}
-                      />
-                    </div>
+                    {profiel.gezelschap !== 'Stel' && (
+                      <div className="bg-[#F4F6F7] p-3.5 rounded-2xl border border-gray-200">
+                        <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Aantal kinderen</label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={6}
+                          value={profiel.aantalKinderen || 0}
+                          onChange={(e) => setProfiel((p: any) => ({ ...p, aantalKinderen: Number(e.target.value) || 0 }))}
+                          className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735] outline-none"
+                          style={{ fontSize: '12px' }}
+                        />
+                      </div>
+                    )}
                   </div>
                 )}
 
