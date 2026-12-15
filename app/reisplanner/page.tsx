@@ -557,10 +557,13 @@ export default function ReisplannerPage() {
         // leeg is en de wizard naar een bestemming vraagt.
         const planDataGenorm = { ...(data.plan_data || {}) };
         if ((planDataGenorm as any).bestemming === 'Gedeelde reis') (planDataGenorm as any).bestemming = '';
-        // Sync-baseline vastleggen vóór de profiel-update, zodat de autosave
-        // de ongewijzigde initiële snapshot niet direct terugschrijft.
-        lastSyncedRef.current = canoniekStringify(gedeeldePayload(planDataGenorm));
         const doelProfiel: any = { ...DEFAULT_PROFIEL, ...planDataGenorm, reisId: sharedTokenFromUrl };
+        // Sync-baseline vastleggen vóór de profiel-update, zodat de autosave
+        // de ongewijzigde initiële snapshot niet direct terugschrijft. Seeden
+        // uit het mergede profiel (incl. DEFAULT_PROFIEL), niet uit het kale
+        // serverplan: anders tellen default-waarden als "door mij gewijzigd"
+        // en verschijnen er valse conflictmeldingen voor onaangeraakte velden.
+        lastSyncedRef.current = canoniekStringify(gedeeldePayload(doelProfiel));
         if (data.plan_data) {
           setProfiel((prev) => ({ ...prev, ...planDataGenorm, reisId: sharedTokenFromUrl }));
         }
@@ -783,6 +786,7 @@ export default function ReisplannerPage() {
     const conflictVeldenSet = new Set<string>(conflictVelden.map((c) => c.veld));
     if (conflictVelden.length > 0) {
       setConflictData({
+        id: Date.now(),
         by: (nieuwPlan as any)?._lastChange?.by || 'Een reisgenoot',
         velden: conflictVelden,
       });
@@ -1135,8 +1139,10 @@ export default function ReisplannerPage() {
         }
       };
       if (conflictData !== null) {
-        // Geen gedeelde reis verslaan terwijl een conflict open is: de gebruiker
-        // moet eerst een keuze maken (Behoud mijn keuzes / Gebruik keuzes van ...).
+        // Geen gedeelde reis verslaan zolang een zachte conflictmelding open
+        // staat (max. 10s): de gebruiker kan kiezen voor behoud/eigen sync;
+        // zonder reactie neemt ChatWizard automatisch de remote keuze over
+        // en hervat de autosave daarna vanzelf.
         return;
       }
       timeoutIdShared = setTimeout(slaOpShared, 300); // 300ms debounce: voelt live

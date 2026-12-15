@@ -191,6 +191,19 @@ body {
   }
 }
 
+@utility animate-aftel-balk {
+  animation: aftelBalk 10s linear forwards;
+}
+
+@keyframes aftelBalk {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
+}
+
 /* Live Reis Overzicht - doorlopende animatie */
 .lo-land { opacity: 0; animation: loFade 0.6s ease-out 0.1s forwards; }
 .lo-route { animation: loRoute 2s ease-in-out 0.6s forwards; }

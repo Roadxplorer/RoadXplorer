@@ -50,6 +50,7 @@ import {
   Heart,
   Shield,
   Share2,
+  X,
 } from 'lucide-react';
 
 interface ChatWizardProps {
@@ -885,10 +886,12 @@ export default function ChatWizard({
     startTypeAnimatie(rexAntwoord, volgendeStap);
   };
 
-  // Conflict-popup: wijkt mijn keuze af van die van een reisgenoot, dan moet
-  // ik eerst bewust kiezen — mijn keuzes behouden (en opnieuw syncen) of hun
-  // keuzes overnemen. Zo overschrijven verschillende keuzes elkaar nooit
-  // geruisloos, en de wizard loopt nooit automatisch door.
+  // Zachte conflictmelding: wijkt mijn recente keuze af van die van een
+  // reisgenoot, dan verschijnt een niet-blokkerende melding onderin beeld.
+  // Reageren kan via "Behoud mijn keuzes" (mijn keuzes syncen door) of
+  // "Gebruik hun keuze"; zonder reactie wint na 10s automatisch de remote
+  // keuze (last click wins). De wizard loopt bij een conflict nooit
+  // automatisch door naar de volgende stap.
   const [conflictData, setConflictData] = useState<any | null>(null);
   useEffect(() => {
     if (conflictDataExternal !== null && conflictDataExternal !== undefined) {
@@ -901,7 +904,7 @@ export default function ChatWizard({
       const conflict = await onBevestigStap(stapSleutel, profielVoorServer).catch(() => null);
       if (conflict) {
         conflictHervatRef.current = gaVerder;
-        setConflictData(conflict);
+        setConflictData({ ...conflict, id: Date.now() });
         return;
       }
     }
@@ -932,6 +935,16 @@ export default function ChatWizard({
     // Bewust niet verdergaan: de gebruiker bekijkt de overgenomen keuzes en
     // bevestigt de stap zelf opnieuw.
   };
+
+  // Zachte melding: na 10s zonder reactie de remote keuze automatisch
+  // overnemen (last click wins). De timer hoort bij de melding-id; beide
+  // resolvers clearen de state en daarmee de timer via de cleanup.
+  useEffect(() => {
+    if (!conflictData) return;
+    const timer = setTimeout(() => neemOverVanAnder(), 10000);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conflictData?.id]);
 
   const handleBevestigGezelschap = () => {
     if (!profiel.gezelschap) {
@@ -1642,45 +1655,48 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
               </div>
             )}
             
-            {/* Conflict-popup: jullie hebben verschillende keuzes bevestigd voor deze stap */}
+            {/* Zachte conflictmelding: niet-blokkerend; zonder reactie wint na 10s de remote keuze */}
             {conflictData && (
-              <div className="fixed inset-0 z-[90] bg-[#0B2735]/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-3 sm:p-6">
-                <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden">
-                  <div className="bg-[#FFF8E6] border-b border-amber-200 px-5 py-4 flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-amber-400/20 flex items-center justify-center shrink-0">
-                      <AlertTriangle className="w-5 h-5 text-amber-600" />
-                    </div>
-                    <div>
-                      <h3 className="font-extrabold text-[#0B2735] text-base leading-snug">Jullie keuzes verschillen</h3>
-                      <p className="text-xs text-amber-900 leading-relaxed mt-0.5">
-                        {conflictData.by} heeft zojuist andere keuzes gemaakt. Kies samen welke blijft staan.
-                      </p>
-                    </div>
+              <div className="fixed inset-x-3 bottom-3 sm:left-auto sm:right-4 sm:bottom-4 sm:w-[380px] z-[90] animate-fade-in">
+                <div className="bg-white rounded-3xl shadow-2xl border border-amber-200 overflow-hidden">
+                  <div className="h-1 bg-amber-100">
+                    <div key={conflictData.id ?? 'conflict'} className="h-full bg-amber-400 animate-aftel-balk" />
                   </div>
-                  <div className="px-5 py-4 space-y-3 max-h-[45vh] overflow-y-auto">
-                    {(conflictData.velden || []).map((v: any) => (
-                      <div key={v.veld} className="rounded-2xl border border-gray-200 overflow-hidden">
-                        <p className="px-3.5 py-2 bg-[#F4F6F7] text-[11px] font-black uppercase tracking-wide text-[#0B2735]">{v.label}</p>
-                        <div className="grid grid-cols-2 text-xs">
-                          <div className="px-3.5 py-2.5 border-r border-gray-100">
-                            <p className="text-[10px] font-bold text-gray-400 uppercase">{conflictData.by}</p>
-                            <p className="font-bold text-[#0B2735] mt-0.5 break-words">{v.oud}</p>
-                          </div>
-                          <div className="px-3.5 py-2.5">
-                            <p className="text-[10px] font-bold text-gray-400 uppercase">Jij</p>
-                            <p className="font-bold text-[#0B7A7B] mt-0.5 break-words">{v.nieuw}</p>
-                          </div>
-                        </div>
+                  <div className="px-4 py-3.5">
+                    <div className="flex items-start gap-2.5">
+                      <div className="w-8 h-8 rounded-full bg-amber-400/20 flex items-center justify-center shrink-0">
+                        <AlertTriangle className="w-4 h-4 text-amber-600" />
                       </div>
-                    ))}
-                  </div>
-                  <div className="px-5 pb-5 flex flex-col gap-2">
-                    <button type="button" onClick={behoudMijnKeuzes} className="w-full rounded-2xl bg-[#0B7A7B] hover:bg-[#095E5F] text-white font-extrabold text-sm py-3 transition cursor-pointer">
-                      Behoud mijn keuzes
-                    </button>
-                    <button type="button" onClick={neemOverVanAnder} className="w-full rounded-2xl bg-white border-2 border-[#0B7A7B]/40 hover:border-[#0B7A7B] text-[#0B7A7B] font-extrabold text-sm py-3 transition cursor-pointer">
-                      Gebruik keuzes van {conflictData.by}
-                    </button>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-extrabold text-[#0B2735] text-sm leading-snug">Jullie keuzes verschillen</p>
+                        <p className="text-[11px] text-gray-500 leading-snug mt-0.5">
+                          {conflictData.by} koos net iets anders. Zonder reactie wint hun keuze over 10 seconden — tik op &bdquo;Behoud&rdquo; om de jouwe te houden.
+                        </p>
+                      </div>
+                      <button type="button" onClick={behoudMijnKeuzes} aria-label="Melding sluiten en mijn keuzes behouden" className="shrink-0 text-gray-400 hover:text-[#0B2735] transition cursor-pointer">
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <div className="mt-2.5 space-y-1.5 max-h-[160px] overflow-y-auto">
+                      {(conflictData.velden || []).map((v: any) => (
+                        <div key={v.veld} className="flex items-baseline justify-between gap-2 text-[11px] rounded-xl bg-[#F4F6F7] px-2.5 py-1.5">
+                          <span className="font-bold text-[#0B2735] shrink-0">{v.label}</span>
+                          <span className="text-gray-500 text-right truncate">
+                            <span className="font-bold text-[#0B7A7B]">{v.nieuw}</span>
+                            {' → '}
+                            <span className="font-bold text-[#0B2735]">{v.oud}</span>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="mt-3 flex gap-2">
+                      <button type="button" onClick={behoudMijnKeuzes} className="flex-1 rounded-xl bg-[#0B7A7B] hover:bg-[#095E5F] text-white font-extrabold text-xs py-2.5 transition cursor-pointer">
+                        Behoud mijn keuzes
+                      </button>
+                      <button type="button" onClick={neemOverVanAnder} className="flex-1 rounded-xl bg-white border-2 border-[#0B7A7B]/40 hover:border-[#0B7A7B] text-[#0B7A7B] font-extrabold text-xs py-2.5 transition cursor-pointer">
+                        Gebruik hun keuze
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1735,7 +1751,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                         type="number" 
                         min={1} 
                         max={8} 
-                        value={profiel.gezelschap === 'Solo' ? 1 : profiel.gezelschap === 'Stel' ? 2 : (profiel.aantalPersonen || 2)} 
+                        value={profiel.aantalPersonen || 2} 
                         onChange={(e) => setProfiel((p: any) => ({ ...p, aantalPersonen: Number(e.target.value) || 1 }))} 
                         className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735] outline-none" 
                         style={{ fontSize: '12px' }}
