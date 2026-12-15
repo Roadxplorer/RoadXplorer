@@ -557,6 +557,10 @@ function mergeWizardBerichten(oudPlan: any, nieuw: any): any[] {
     for (const m of nieuw.slice(-50)) {
       if (!m || typeof m.id !== 'string' || typeof m.tekst !== 'string') continue;
       if (gezien.has(m.id)) continue;
+      // Eén canonieke intro per gedeelde wizard-chat (de begroeting verschilt
+      // per gebruikersnaam, dus niet op exacte tekst vergelijken).
+      const isIntroInkomend = m.afzender !== 'gebruiker' && m.tekst.startsWith('Hoi') && m.tekst.includes('Ik ben ReX');
+      if (isIntroInkomend && uit.some((b: any) => b?.afzender !== 'gebruiker' && typeof b.tekst === 'string' && b.tekst.startsWith('Hoi') && b.tekst.includes('Ik ben ReX'))) continue;
       gezien.add(m.id);
       uit.push({
         id: m.id.slice(0, 64),

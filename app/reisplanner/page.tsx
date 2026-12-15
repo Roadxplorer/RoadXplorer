@@ -709,7 +709,11 @@ export default function ReisplannerPage() {
       const uit: ChatBericht[] = [];
       for (const m of [...nieuw, ...prev] as any[]) {
         if (!m?.id || typeof m.tekst !== 'string') continue;
-        const tekstSleutel = `${m.afzender}|${m.tekst}`;
+        // Intro's zijn per gebruiker gegroet ("Hoi, Stan!" vs "Hoi, Roel!"):
+        // canoniek op één sleutel dedupen, anders verschijnt de intro dubbel
+        // zodra beide lokale intro-versies samenkomen.
+        const isIntro = m.afzender !== 'gebruiker' && m.tekst.startsWith('Hoi') && m.tekst.includes('Ik ben ReX');
+        const tekstSleutel = isIntro ? 'rex|__intro__' : `${m.afzender}|${m.tekst}`;
         if (gezienId.has(m.id) || gezienTekst.has(tekstSleutel)) continue;
         gezienId.add(m.id);
         gezienTekst.add(tekstSleutel);
