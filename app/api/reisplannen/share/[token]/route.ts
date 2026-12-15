@@ -548,20 +548,31 @@ function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, pres
 // ReX-teksten, ook na een pen-overname.
 function mergeWizardBerichten(oudPlan: any, nieuw: any): any[] {
   const oud = Array.isArray(oudPlan?._wizardChat) ? oudPlan._wizardChat : [];
+  // Canonieke sleutel per bericht: ReX-teksten bevatten soms de lokale naam
+  // ("Hoi, Roel!", "Uitstekende keuze, Stan!") — bij pen-overname maakt de
+  // andere client hetzelfde bericht met z'n eigen naam. Normaliseren zodat
+  // dubbels samenvallen; bestaande historie wordt bij deze merge opgeschoond.
+  const canonSleutel = (m: any): string | null => {
+    if (!m || typeof m.tekst !== 'string') return null;
+    if (m.afzender === 'gebruiker') return `gebruiker|${m.tekst}`;
+    if (m.tekst.startsWith('Hoi') && m.tekst.includes('Ik ben ReX')) return 'rex|__intro__';
+    return `rex|${m.tekst.replace(/,\s*[A-Z][\wÀ-ÿ' -]{0,24}!/g, '!')}`;
+  };
   const gezien = new Set<string>();
+  const uit: any[] = [];
   for (const m of oud) {
-    if (typeof m?.id === 'string') gezien.add(m.id);
+    const k = canonSleutel(m);
+    if (k && gezien.has(k)) continue;
+    if (k) gezien.add(k);
+    uit.push(m);
   }
-  const uit = [...oud];
   if (Array.isArray(nieuw)) {
     for (const m of nieuw.slice(-50)) {
       if (!m || typeof m.id !== 'string' || typeof m.tekst !== 'string') continue;
-      if (gezien.has(m.id)) continue;
-      // Eén canonieke intro per gedeelde wizard-chat (de begroeting verschilt
-      // per gebruikersnaam, dus niet op exacte tekst vergelijken).
-      const isIntroInkomend = m.afzender !== 'gebruiker' && m.tekst.startsWith('Hoi') && m.tekst.includes('Ik ben ReX');
-      if (isIntroInkomend && uit.some((b: any) => b?.afzender !== 'gebruiker' && typeof b.tekst === 'string' && b.tekst.startsWith('Hoi') && b.tekst.includes('Ik ben ReX'))) continue;
-      gezien.add(m.id);
+      if (uit.some((b: any) => b?.id === m.id)) continue;
+      const sleutel = canonSleutel(m);
+      if (sleutel && gezien.has(sleutel)) continue;
+      if (sleutel) gezien.add(sleutel);
       uit.push({
         id: m.id.slice(0, 64),
         afzender: m.afzender === 'gebruiker' ? 'gebruiker' : 'rex',

@@ -709,11 +709,15 @@ export default function ReisplannerPage() {
       const uit: ChatBericht[] = [];
       for (const m of [...nieuw, ...prev] as any[]) {
         if (!m?.id || typeof m.tekst !== 'string') continue;
-        // Intro's zijn per gebruiker gegroet ("Hoi, Stan!" vs "Hoi, Roel!"):
-        // canoniek op één sleutel dedupen, anders verschijnt de intro dubbel
-        // zodra beide lokale intro-versies samenkomen.
-        const isIntro = m.afzender !== 'gebruiker' && m.tekst.startsWith('Hoi') && m.tekst.includes('Ik ben ReX');
-        const tekstSleutel = isIntro ? 'rex|__intro__' : `${m.afzender}|${m.tekst}`;
+        // Canonieke dedupe-sleutel: ReX-berichten bevatten soms de lokale naam
+        // ("Hoi, Roel!", "Uitstekende keuze, Stan!") — bij pen-overname maakt
+        // de andere client hetzelfde bericht met z'n eigen naam erin. Naam
+        // normaliseren zodat zulke dubbels op één sleutel vallen.
+        const tekstSleutel = m.afzender === 'gebruiker'
+          ? `${m.afzender}|${m.tekst}`
+          : (m.tekst.startsWith('Hoi') && m.tekst.includes('Ik ben ReX'))
+            ? 'rex|__intro__'
+            : `rex|${m.tekst.replace(/,\s*[A-Z][\wÀ-ÿ' -]{0,24}!/g, '!')}`;
         if (gezienId.has(m.id) || gezienTekst.has(tekstSleutel)) continue;
         gezienId.add(m.id);
         gezienTekst.add(tekstSleutel);

@@ -839,15 +839,22 @@ export default function ChatWizard({
     // Intro één keer spelen, ook als er al berichten zijn (bijv. vooraf
     // ingevuld deelchat-/samenwerkingsbericht in gedeelde modus). Voorkom
     // dubbele playback bij remounts door de tekst in berichten te zoeken.
-    if (introGespeeldRef.current || berichten.some((m: any) => m.tekst === tekst || m.tekst.startsWith(tekst.slice(0, 60)))) {
+    // In gedeelde modus telt ook een intro van de penhouder (andere naam in
+    // de begroeting) als "al gespeeld" — anders speelt de viewer zijn eigen
+    // intro er dubbel overheen.
+    const introAanwezig = berichten.some((m: any) => m.tekst === tekst || m.tekst.startsWith(tekst.slice(0, 60)) || (m.afzender !== 'gebruiker' && typeof m.tekst === 'string' && m.tekst.startsWith('Hoi') && m.tekst.includes('Ik ben ReX')));
+    if (introGespeeldRef.current || introAanwezig) {
       setIntroVoltooid(true);
       return;
     }
+    // Viewer in gedeelde modus: typt de penhouder al z'n intro, wacht dan op
+    // diens versie (komt via sync) i.p.v. een tweede lokale intro te starten.
+    if (isSharedMode && !isPenHolder && penHolderTypt) return;
     if (rexTypt) return;
     introGespeeldRef.current = true;
     setIntroVoltooid(false);
     startTypeAnimatie(tekst, undefined, true);
-  }, [stap]);
+  }, [stap, isPenHolder, penHolderTypt]);
 
   const voegBerichtToe = (afzender: 'rex' | 'gebruiker', tekst: string) => {
     setBerichten((prev) => [
