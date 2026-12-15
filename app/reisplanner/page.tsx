@@ -901,6 +901,42 @@ export default function ReisplannerPage() {
     setStap(eersteOnvolledigeStap(profiel));
   }, [sharedToken, sharedPlanData, isSharedMode, profiel]);
 
+  // Live concepten: eigen wizardkeuzes als draft meesturen met presence-POSTs,
+  // zodat reisgenoten ze direct als preview zien. Drafts overschrijven nooit
+  // een selectie — ze staan los van profiel/plan_data (server bewaart ze als
+  // _participants[].draft).
+  const laatsteDraftRef = useRef<string>('');
+  useEffect(() => {
+    if (!isSharedMode || !sharedToken || !sharedGestart || shareRole === 'view') return;
+    const naam = getShareNaam(sharedToken);
+    if (!naam) return;
+    const draft: Record<string, any> = {};
+    for (const k of GEGEVENIS_VELDEN) {
+      const v = (profiel as any)[k];
+      if (v === undefined || v === null || v === '') continue;
+      if (Array.isArray(v) && v.length === 0) continue;
+      draft[k] = v;
+    }
+    const geserialiseerd = canoniekStringify(draft);
+    if (geserialiseerd === laatsteDraftRef.current) return;
+    laatsteDraftRef.current = geserialiseerd;
+    const timer = setTimeout(() => {
+      void fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          presenceOnly: true,
+          participant: naam,
+          stap,
+          draft,
+          editedBy: naam,
+          clientId: getClientId(),
+        }),
+      }).catch(() => undefined);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [profiel, stap, sharedToken, isSharedMode, sharedGestart, shareRole]);
+
   // Wijzigingen van reisgenoten ophalen zodra dit tabblad weer actief wordt
   useEffect(() => {
     if (!isSharedMode || !sharedToken) return;
@@ -1621,7 +1657,12 @@ export default function ReisplannerPage() {
       } else {
         setStapMismatch(null);
       }
-      lastSyncedRef.current = serialized;
+      // Baseline = werkelijke serverstand uit de response (kernvelden buiten
+      // deze stap heeft de server beschermd behouden — nooit mijn onbevestigde
+      // concepten als baseline nemen, dat liet knoppen achteraf verspringen).
+      lastSyncedRef.current = (data.plan_data && typeof data.plan_data === 'object')
+        ? canoniekStringify(gedeeldePayload(data.plan_data))
+        : serialized;
       setSharedOpslagStatus('opgeslagen');
       return data.mismatch ?? null;
     } catch (e) {
@@ -1789,6 +1830,18 @@ export default function ReisplannerPage() {
 
   // Bevestigingen per stap uit het gedeelde plan (server-side _stepConfirmations).
   const stapBevestigingen = useMemo(() => (sharedPlanData as any)?._stepConfirmations ?? null, [sharedPlanData]);
+
+  // Live concept-keuzes van reisgenoten (presence-drafts) — exclusief eigen naam
+  // en alleen verse presence (voorkomt verouderde concepten van vertrokken tabs).
+  const conceptenVanAnderen = useMemo(() => {
+    const eigenNaam = sharedToken ? getShareNaam(sharedToken) : '';
+    const deelnemers = Array.isArray((sharedPlanData as any)?._participants) ? (sharedPlanData as any)._participants : [];
+    const cutoff = Date.now() - 120000;
+    return deelnemers
+      .filter((p: any) => p && p.name && p.name !== eigenNaam && p.draft && typeof p.draft === 'object' && Object.keys(p.draft).length > 0)
+      .filter((p: any) => !p.lastSeenAt || new Date(p.lastSeenAt).getTime() > cutoff)
+      .map((p: any) => ({ naam: p.name, stap: p.stap || undefined, draft: p.draft }));
+  }, [sharedPlanData, sharedToken]);
 
   return (
     <div className="min-h-screen bg-[#F4F6F7] text-[#0B2735] font-sans pb-safe print:bg-white print:pb-0 relative">
@@ -1967,6 +2020,7 @@ export default function ReisplannerPage() {
                 isSharedMode={isSharedMode}
                 shareRole={shareRole}
                 stapBevestigingen={stapBevestigingen}
+                conceptenVanAnderen={conceptenVanAnderen}
               />
             </div>
           </>

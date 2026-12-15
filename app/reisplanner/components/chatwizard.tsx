@@ -93,6 +93,8 @@ interface ChatWizardProps {
   shareRole?: 'edit' | 'view';
   /** Laatst-bevestigde-markeringen per stap uit het gedeelde plan (_stepConfirmations). */
   stapBevestigingen?: any | null;
+  /** Live concept-keuzes van reisgenoten (presence-drafts; alleen preview). */
+  conceptenVanAnderen?: Array<{ naam: string; stap?: string; draft: Record<string, any> }>;
 }
 
 type CoordinateValue = number | string;
@@ -265,6 +267,19 @@ const GEZELSCHAP_OPTIES = [
   { id: 'Persoonlijk', label: 'Cadeau-reis', desc: 'Voor iemand anders', icoon: Gift },
 ];
 
+const CONCEPT_LABELS: Record<string, string> = {
+  gezelschap: 'Gezelschap', aantalPersonen: 'Volwassenen', aantalKinderen: 'Kinderen',
+  bestemming: 'Bestemming', vertrekLocatie: 'Vertrek', aankomstLocatie: 'Aankomst',
+  reisStijl: 'Reisstijl', voertuigType: 'Voertuig', sfeer: 'Sfeer',
+  multiCountryLijst: 'Landen', specifiekeWensen: 'Wensen', voorWie: 'Voor wie',
+};
+
+function formatConceptWaarde(v: any): string {
+  if (Array.isArray(v)) return v.join(', ');
+  if (typeof v === 'boolean') return v ? 'ja' : 'nee';
+  return String(v);
+}
+
 export default function ChatWizard({
   berichten,
   setBerichten,
@@ -297,6 +312,7 @@ export default function ChatWizard({
   isSharedMode,
   shareRole,
   stapBevestigingen,
+  conceptenVanAnderen,
 }: ChatWizardProps) {
   const chatEindeRef = useRef<HTMLDivElement>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
@@ -1585,6 +1601,24 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
           )}
           <div ref={chatEindeRef} />
         </div>
+
+        {/* LIVE CONCEPTEN VAN REISGENOTEN — alleen preview; wijzigt je eigen selectie nooit */}
+        {isSharedMode && conceptenVanAnderen && conceptenVanAnderen.length > 0 && (
+          <div className="bg-[#0B7A7B]/10 backdrop-blur-xl rounded-3xl border border-[#0B7A7B]/30 px-4 sm:px-5 py-3 space-y-1.5">
+            {conceptenVanAnderen.map((c) => (
+              <p key={c.naam} className="text-[11px] sm:text-xs text-[#0B2735] leading-relaxed">
+                <span className="font-extrabold">{c.naam}</span> kiest nu:{' '}
+                {Object.entries(c.draft || {}).map(([veld, waarde], i) => (
+                  <span key={veld}>
+                    {i > 0 && ' · '}
+                    <span className="font-bold">{CONCEPT_LABELS[veld] || veld} = {formatConceptWaarde(waarde)}</span>
+                  </span>
+                ))}
+                {' '}<span className="italic text-[#0B7A7B]">(concept)</span>
+              </p>
+            ))}
+          </div>
+        )}
 
         {/* INTERACTIEVE STAP FORMULIEREN */}
         {!rexTypt && stap !== 'intro' && (introVoltooid || stap !== 'gezelschap') && (

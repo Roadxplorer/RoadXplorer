@@ -200,6 +200,31 @@ function veiligeChatId(value: any): string {
   return /^[A-Za-z0-9_-]+$/.test(id) ? id : randomUUID();
 }
 
+// Draft-concepten (live meekijken): alleen bekende keuzevelden met begrensde
+// waarden. Drafts zijn vluchtige previews per deelnemer — ze wijzigen nooit
+// bevestigde planvelden.
+const DRAFT_VELDEN = new Set<string>([...CORE_CONFIRM_FIELDS, 'specifiekeWensen']);
+function sanitizeDraft(value: any): Record<string, any> {
+  const out: Record<string, any> = {};
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return out;
+  for (const [k, v] of Object.entries(value)) {
+    if (!DRAFT_VELDEN.has(k)) continue;
+    if (typeof v === 'string') {
+      const s = v.trim().slice(0, 120);
+      if (s) out[k] = s;
+    } else if (typeof v === 'number' || typeof v === 'boolean') {
+      out[k] = v;
+    } else if (Array.isArray(v)) {
+      const items = v
+        .filter((x) => typeof x === 'string' || typeof x === 'number')
+        .slice(0, 20)
+        .map((x) => (typeof x === 'string' ? x.slice(0, 120) : x));
+      if (items.length > 0) out[k] = items;
+    }
+  }
+  return out;
+}
+
 // Verwijder server-eigen keys uit een plan_data-object.
 function schoonPlan(plan: any): Record<string, any> {
   const out: Record<string, any> = {};
@@ -497,7 +522,7 @@ function diffPlanData(oudPlan: any, nieuwPlan: any): string[] {
 
 // Bouw het op te slaan plan_data: clientdata geschoond + behoud token/vervaldatum
 // + nieuwe _lastChange/_activity op basis van de server-side diff.
-function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, presenceOpts?: { participant?: string | null; startRequested?: boolean; beginNu?: boolean; stap?: string | null; stepConfirmation?: string | null }) {
+function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, presenceOpts?: { participant?: string | null; startRequested?: boolean; beginNu?: boolean; stap?: string | null; stepConfirmation?: string | null; draft?: Record<string, any> | null }) {
   const oud = oudPlan || {};
   const stored: Record<string, any> = { ...schoonPlan(nieuwPlan), sharePaid: true };
   const nu = new Date().toISOString();
@@ -506,7 +531,21 @@ function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, pres
   if (oud._shareExpiresAt) stored._shareExpiresAt = oud._shareExpiresAt;
   else if (nieuwPlan && typeof nieuwPlan === 'object' && nieuwPlan._shareExpiresAt) stored._shareExpiresAt = nieuwPlan._shareExpiresAt;
 
-  const changes = diffPlanData(oud, nieuwPlan);
+  // Veldprotectie kernvelden: alleen een expliciete stapbevestiging mag de
+  // velden van díe stap wijzigen. Autosaves en bevestigingen van andere
+  // stappen behouden de bestaande serverwaarden — zo draait niemand iemands
+  // bevestigde keuze geruisloos terug via een volledige plan-vervanging.
+  const stapSleutelVoorProtectie = typeof presenceOpts?.stepConfirmation === 'string' ? presenceOpts.stepConfirmation : null;
+  const toegestaan = stapSleutelVoorProtectie && STEP_CONFIRMATION_FIELDS[stapSleutelVoorProtectie]
+    ? new Set<string>(STEP_CONFIRMATION_FIELDS[stapSleutelVoorProtectie])
+    : new Set<string>();
+  for (const veld of CORE_CONFIRM_FIELDS) {
+    if (toegestaan.has(veld)) continue;
+    if (veld in oud) stored[veld] = oud[veld];
+    else delete stored[veld];
+  }
+
+  const changes = diffPlanData(oud, stored);
   if (changes.length > 0) {
     const lastChange = { by: editedBy, at: nu, changes };
     stored._lastChange = lastChange;
@@ -521,13 +560,16 @@ function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, pres
   // Autosaves (live draft-sync) registreren bewust géén bevestigingen, zodat
   // mismatch-detectie de laatst éxpliciet bevestigde keuzes van reisgenoten
   // kan vergelijken met de nieuwe bevestiging. Bij een bevestiging worden
-  // alle kernvelden met de bevestigde waarden vastgelegd (ook als de live
-  // autosave ze al had opgeslagen).
+  // alleen de velden van díe stap vastgelegd (zie veldprotectie hierboven).
   const oudBevestigingen = (oud._fieldConfirmations && typeof oud._fieldConfirmations === 'object') ? oud._fieldConfirmations : {};
   const nieuweBevestigingen: Record<string, any> = { ...oudBevestigingen };
   if (presenceOpts?.stepConfirmation) {
-    for (const veld of CORE_CONFIRM_FIELDS) {
-      nieuweBevestigingen[veld] = { by: editedBy, at: nu, value: nieuwPlan?.[veld] };
+    // Alleen de velden van deze stap bevestigen, met de waarden zoals ze na
+    // de veldprotectie zijn opgeslagen (stored) — zo claimt een bevestiging
+    // nooit een onbevestigde draft-waarde van een ander veld.
+    const veldenVoorStap = STEP_CONFIRMATION_FIELDS[presenceOpts.stepConfirmation] || [...CORE_CONFIRM_FIELDS];
+    for (const veld of veldenVoorStap) {
+      nieuweBevestigingen[veld] = { by: editedBy, at: nu, value: stored[veld] };
     }
   }
   stored._fieldConfirmations = nieuweBevestigingen;
@@ -549,7 +591,7 @@ function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, pres
   if (Array.isArray(oud._chat)) stored._chat = oud._chat;
 
   // Aanwezigheid/startstatus server-side mergen (nooit op basis van clientlijsten)
-  const pres = mergePresence(oud, presenceOpts?.participant ?? null, !!presenceOpts?.startRequested, !!presenceOpts?.beginNu, presenceOpts?.stap ?? null);
+  const pres = mergePresence(oud, presenceOpts?.participant ?? null, !!presenceOpts?.startRequested, !!presenceOpts?.beginNu, presenceOpts?.stap ?? null, presenceOpts?.draft ?? undefined);
   stored._participants = pres.participants;
   stored._session = pres.session;
 
@@ -558,7 +600,7 @@ function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, pres
 
 // Aanwezigheidslijst + gezamenlijke startstatus samenvoegen.
 // Gate-regel: zodra alle geregistreerde deelnemers gestart zijn → _session.startedAt.
-function mergePresence(oudPlan: any, participantNaam: string | null, startRequested: boolean, beginNu: boolean, stap: string | null) {
+function mergePresence(oudPlan: any, participantNaam: string | null, startRequested: boolean, beginNu: boolean, stap: string | null, draft?: Record<string, any> | null) {
   const oud = oudPlan || {};
   const now = new Date().toISOString();
   const cutoff = Date.now() - 30 * 60000;
@@ -570,12 +612,21 @@ function mergePresence(oudPlan: any, participantNaam: string | null, startReques
 
   if (participantNaam) {
     const idx = participants.findIndex((p: any) => p.name === participantNaam);
+    // Draft-concept (live meekijken): alleen bijwerken als expliciet meegestuurd;
+    // een lege gesanitizeerde draft wist een eerder concept.
+    const schoonDraft = draft !== undefined ? sanitizeDraft(draft) : null;
     if (idx >= 0) {
       participants[idx].lastSeenAt = now;
       if (stap) participants[idx].stap = stap;
       if (startRequested && !participants[idx].startedAt) participants[idx].startedAt = now;
+      if (schoonDraft !== null) {
+        if (Object.keys(schoonDraft).length > 0) participants[idx].draft = schoonDraft;
+        else delete participants[idx].draft;
+      }
     } else {
-      participants.push({ name: participantNaam, startedAt: startRequested ? now : null, lastSeenAt: now, ...(stap ? { stap } : {}) });
+      const nieuwDeelnemer: any = { name: participantNaam, startedAt: startRequested ? now : null, lastSeenAt: now, ...(stap ? { stap } : {}) };
+      if (schoonDraft !== null && Object.keys(schoonDraft).length > 0) nieuwDeelnemer.draft = schoonDraft;
+      participants.push(nieuwDeelnemer);
     }
   }
   participants = participants.slice(0, 10);
@@ -671,7 +722,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         const body = await request.json();
         const {
           plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap, clientId,
-          chatBericht, chatId, stepConfirmation, generationAction, generationId,
+          chatBericht, chatId, stepConfirmation, generationAction, generationId, draft,
         } = body || {};
         const participantNaam = participant ? sanitizeEditedBy(participant) : null;
         const bronId = typeof clientId === 'string' && clientId.trim() ? clientId.trim().slice(0, 64) : null;
@@ -835,7 +886,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             mismatch = null;
             if (presenceOnly === true) {
               // Alleen aanwezigheid/startstatus bijwerken; planinhoud onaangeroerd laten
-              const pres = mergePresence(huidigPlan, participantNaam, !!startRequested, !!beginNu, stap || null);
+              const pres = mergePresence(huidigPlan, participantNaam, !!startRequested, !!beginNu, stap || null, (draft && typeof draft === 'object' ? draft : undefined));
               return { ...huidigPlan, _participants: pres.participants, _session: pres.session };
             }
             const editorNaam = sanitizeEditedBy(editedBy);
@@ -846,6 +897,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             return bouwOpgeslagenPlan(huidigPlan, plan_data, editorNaam, {
               participant: participantNaam, startRequested: !!startRequested, beginNu: !!beginNu, stap: stap || null,
               stepConfirmation: veiligeStepConfirmation,
+              draft: (draft && typeof draft === 'object' ? draft : undefined),
             });
           });
         } catch (schrijfFout: any) {
@@ -898,7 +950,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const body = await request.json();
   const {
     plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap, clientId,
-    chatBericht, chatId, stepConfirmation, generationAction, generationId,
+    chatBericht, chatId, stepConfirmation, generationAction, generationId, draft,
   } = body || {};
   const participantNaam = participant ? sanitizeEditedBy(participant) : null;
   const bronId = typeof clientId === 'string' && clientId.trim() ? clientId.trim().slice(0, 64) : null;
@@ -990,7 +1042,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   let opgeslagen: Record<string, any>;
   let mismatchDev: ReturnType<typeof detecteerMismatch> = null;
   if (presenceOnly === true) {
-    const pres = mergePresence(devData.plan_data || {}, participantNaam, !!startRequested, !!beginNu, stap || null);
+    const pres = mergePresence(devData.plan_data || {}, participantNaam, !!startRequested, !!beginNu, stap || null, (draft && typeof draft === 'object' ? draft : undefined));
     opgeslagen = { ...(devData.plan_data || {}), _participants: pres.participants, _session: pres.session };
   } else {
     if (!plan_data || typeof plan_data !== 'object') {
@@ -1003,6 +1055,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     opgeslagen = bouwOpgeslagenPlan(devData.plan_data || {}, plan_data, editorNaamDev, {
       participant: participantNaam, startRequested: !!startRequested, beginNu: !!beginNu, stap: stap || null,
       stepConfirmation: veiligeStepConfirmation,
+      draft: (draft && typeof draft === 'object' ? draft : undefined),
     });
     if (!opgeslagen._shareExpiresAt) opgeslagen._shareExpiresAt = devData.expiresAt;
   }
