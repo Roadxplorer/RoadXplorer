@@ -1,69 +1,56 @@
-# Samenwerken premium maken: valse conflicten weg, modale popup → zachte melding
+# Pen-model voor samenwerken (vervolg op zachte meldingen)
 
-## Context / worteloorzaak
+## Status / context
 
-De conflict-popup verschijnt ook als de andere gebruiker nog niets heeft ingevuld:
+- Geïmplementeerd en gepusht (`aa7dc96`): baseline-fix (geen valse meldingen door DEFAULT_PROFIEL), modale popup → zachte melding met 10s-auto-overname, `aantalPersonen`-weergavefix.
+- Geïmplementeerd, nog niet gepusht: dirty-field protocol (`gewijzigdeVelden` in autosave/stapbevestiging; server behoudt voor ongewijzigde keuzevelden de actuele stand). Structureert de stale-tab race (volledige payload vanuit verouderde tab draait andermans keuzes terug).
+- Resterende onvrede is gevoel, geen techniek: gelijktijdig klikken op dezelfde stap blijft rommelig. Beslissing gebruiker (2026-12-15): **pen-model met steal-on-click** — één bestuurder tegelijk; klikken op een wizardbediening neemt de pen over; anderen kijken mee (chat blijft werken). Daarmee zijn veldconflicten structureel onmogelijk i.p.v. achteraf opgelost.
 
-- Bij het laden wordt `lastSyncedRef` (de baseline) geseed met `gedeeldePayload(planDataGenorm)` — het kale serverplan (`app/reisplanner/page.tsx`, loader ~regel 560-580).
-- Het lokale profiel is daarentegen `{ ...DEFAULT_PROFIEL, ...planDataGenorm }` — dus bevat default-waarden (`aantalPersonen: 2`, `gezelschap: 'Stel'`, …) die de baseline niet heeft.
-- Gevolg: `localChanged` in `mergeRemotePlan` is voor onaangeraakte velden al `true`, en het klikLog-tracking-effect logt direct bij laden "klikken" voor alle default-velden. Zodra reisgenoot B één veld aanklikt en autosave het volledige profiel stuurt: serverChanged ✓ + differ ✓ + localChanged ✓ → valse conflict-popup bij A.
+## Ontwerp
 
-Het dataspad (invoer → profiel → autosave → server → poll/merge) is verder correct geverifieerd; dit is puur een baseline/intentie-detectiebug.
-
-## Beslissingen (gebruiker, 2026-12-15)
-
-1. **Zachte melding i.p.v. modale popup**: niet-blokkerende toast/banner, alleen als een recente eigen klik (<15s, kliklog) door een reisgenoot wordt overschreven. Nooit modaal, nooit bij onaangeraakte velden.
-2. Baseline-fix als worteloorzaak (zie taak 1) — geldt in alle varianten.
-3. Timeout-gedrag bij zachte melding: na ~10s zonder reactie wordt de remote waarde automatisch toegepast (last click wins blijft leidend; keuzes blijven 1-op-1 identiek). "Behoud mijn keuze" vóór de timeout → lokale waarden syncen door.
-4. Wizard-stap loopt bij een conflict nooit automatisch door (bestaand gedrag behouden).
+- Pen-state server-side in `_session.penHolder` (naam) + `_session.penAt` (ISO). `_session` is al serverbeheerd (`SERVER_KEYS`, `mergePresence`) — geen nieuwe top-level key nodig.
+- Eerste starter krijgt de pen (in `mergePresence`: gate opent zonder penhouder → huidige deelnemer wordt penhouder).
+- Steal-on-click is onvoorwaardelijk (last click wint de pen); eerste klik van een nieuwe bestuurder na vertrek penhouder neemt automatisch over — geen expiry/stale-detectie in v1 nodig.
+- Client is optimistisch over pen (eigen klik → direct bestuurder), server is leidend (broadcast corrigeert).
+- Handhaving server-side op content-POSTs (403 `PEN_BIJ_ANDER`), chat-/presence-/generatiepaden uitgezonderd. Client retryt één keer na expliciete overname-POST.
+- `view`-rol (alleen-lezen deelcode) wordt nooit penhouder en kan nooit stelen.
+- Zachte conflictmelding + dirty-field protocol blijven ongewijzigd als vangnet (bevestigings-mismatch, steal-races).
 
 ## Taken
 
-### 1. Baseline seeden uit mergede profielpayload (worteloorzaak)
+### Server — `app/api/reisplannen/share/[token]/route.ts`
 
-- `app/reisplanner/page.tsx`, loader: vervang
-  `lastSyncedRef.current = canoniekStringify(gedeeldePayload(planDataGenorm))`
-  door seeding uit het reeds gebouwde `doelProfiel` (`{ ...DEFAULT_PROFIEL, ...planDataGenorm, reisId }`):
-  `lastSyncedRef.current = canoniekStringify(gedeeldePayload(doelProfiel))`.
-- Hierdoor is `localChanged` alleen waar voor echte wijzigingen ná het laden, en logt het klikLog-effect niet meer voor default-velden.
-- Controleer ook `syncSharedProfielNaarServer`: baseline uit response-plan_data is oké (bevat server-side de volledige opgeslagen payload incl. defaults), geen wijziging nodig.
+1. `mergePresence`: nieuwe opt `penTakeover`. Logica: bij `penTakeover` → `session.penHolder = participant`, `penAt = nu`. Anders, als er nog geen penhouder is maar `_session.startedAt` staat → huidige deelnemer wordt penhouder.
+2. `bouwOpgeslagenPlan`: `penTakeover?: boolean` toevoegen aan `presenceOpts`, doorgeven aan de bestaande `mergePresence`-call (~regel 599).
+3. POST-body (Supabase-pad én dev-fallback): `penTakeover` destructureden (alleen `=== true` doorlaten), doorgeven aan `mergePresence` (presenceOnly-branch) en aan `bouwOpgeslagenPlan` (content-branch).
+4. Handhaving: content-POSTs (niet presenceOnly/chat/generation) waarbij `penHolder` gezet is, participant ≠ penhouder én geen `penTakeover` → `403 { foutCode: 'PEN_BIJ_ANDER', penHolder }`. Inbouwen vóór de update in beide paden (Supabase: op basis van `bestaand.plan_data`; dev: `devData.plan_data`).
 
-### 2. Conflict-popup → zachte melding (ChatWizard)
+### Client — `app/reisplanner/page.tsx`
 
-Bestanden: `app/reisplanner/components/chatwizard.tsx` (conflict-state + resolvers ~regel 920-985, popup-JSX ~regel 1704-1750), `app/reisplanner/page.tsx` (autosave-guard ~1137 + effect-deps).
+5. Pen-state: afgeleid van `sharedPlanData._session.penHolder` (bestaande `setSharedPlanData`-updates propageren _session-wijzigingen al). Effectieve pen = server-penhouder is mij **of** optimistische overname-state (`optimistischePen`, gezet bij steal; gewist zodra serverstand mij als houder bevestigt of een ander als houder toont).
+6. Props naar ChatWizard: `isPenHolder` (effectief), `penHolderNaam`, `onNeemPen` (zet optimistische pen + presence-POST `presenceOnly` met `penTakeover: true`).
+7. Autosave-effect en `syncSharedProfielNaarServer`: naast bestaande guards (view-rol, gate dicht) ook alleen versturen als effectieve pen. Body krijgt `penTakeover: true` zolang de server-penhouder nog niet mij is. Bij respons-403 `PEN_BIJ_ANDER`: één retry na expliciete overname-POST (zelfde payload).
 
-- Houd de bestaande state/callback-namen (`conflictData`, `onClearConflictData`, `stapMismatch`) aan om churn te beperken; verander alleen semantiek + rendering.
-- **Rendering**: vervang de gecentreerde modale overlay door een zwevende kaart onderaan/onder de header (fixed, z-index onder banners), niet-blokkerend: wizard blijft bedienbaar. Inhoud: "{by} koos net iets anders bij {labels}" + per veld regel "jouw keuze → hun keuze" (bestaande `velden`-data hergebruiken) + knoppen **Behoud mijn keuze** / **Gebruik hun keuze** + sluitkruisje + dunne aftel-balk (animatie, 10s).
-- **Auto-apply**: voeg een `id` toe aan elke melding (in `mergeRemotePlan` bij `setConflictData` en in `gaVerderNaBevestiging` bij interne `setConflictData`). Effect in ChatWizard: bij nieuwe `conflictData.id` start een 10s-timer → bij afloop `neemOverVanAnder()` aanroepen (bestaande resolver: past `oudRuw`-waarden toe, cleart state). Timer resetten/opruimen bij nieuwe melding, resolve of unmount.
-- **Autosave-guard** (`page.tsx`): blijft `conflictData !== null` blokkeren — nu kort (~10s max) i.p.v. tot handmatige klik. Na clear (behoud/timeout) herstart de autosave vanzelf (deps bevatten `conflictData`) en stuurt de actuele lokale stand — "Behoud" betekent dus automatisch: mijn keuzes syncen door en winnen. Geen extra sync-code nodig.
-- **Behoud-resolver**: bestaande `behoudMijnKeuzes` (cleart alleen, geen `gaVerder`) ongewijzigd bruikbaar.
-- Server-mismatch-pad (`gaVerderNaBevestiging`): zet ook een melding met `id`; stap loopt niet door (ongewijzigd), melding is nu zacht i.p.v. modaal.
+### Client — `app/reisplanner/components/chatwizard.tsx`
 
-### 3. `aantalPersonen`-weergavefix (losstaand, zelfde klacht)
+8. `onPointerDownCapture` op de wortelcontainer van de wizard: als ik geen effectieve penhouder ben, `shareRole === 'edit'` en het doel matcht `button, input, select, textarea, a, [role="button"]` (`closest()`) → `onNeemPen()`. Pointerdown-capture vuurt vóór click/input-highlight, dus de klik zelf landt daarna in een al-ontgrendelde wizard.
+9. Steps-container krijgt `inert` zodra: gedeelde modus + gate open + geen effectieve pen. Chatbalk en generatie-bevestiging blijven **buiten** het inert-gebied (chatten en generatie bevestigen blijft voor iedereen mogelijk). TS-fallback: `inert` via ref-callback zetten (`el.inert = true`) als de JSX-prop niet typt.
+10. UI: statusbalk boven de stappen als een ander de pen heeft ("{naam} stuurt nu — klik op een keuze om over te nemen"); bij penverlies `showToast("{naam} heeft het overgenomen — je kijkt nu mee")` (bestaand toastmechanisme). In de gedeelde banner (`page.tsx`, bestaat al met stap-labels per deelnemer): penhouder krijgt suffix "· stuurt" achter de naam.
 
-- `chatwizard.tsx` ~regel 1738: verwijder de hardcoded weergave voor Solo/Stel (`'Solo' ? 1 : 'Stel' ? 2 : ...`). Toon altijd de werkelijke waarde: `value={profiel.aantalPersonen || 2}`. Daardoor zijn gesynchroniseerde waarden ook zichtbaar i.p.v. gemaskeerd door 1/2.
+## Blijft ongewijzigd
 
-### 4. Premium-laag (beperkt, bestaande data)
-
-- **Aanwezigheid**: toon per deelnemer in de gedeelde banner zijn huidige stap-label (data al aanwezig via `_participants[].stap` uit presence-POSTs), bijv. "Sanne · Voertuig kiezen". Kleine aanpassing in `sharedBanner` (`page.tsx`).
-- **Remote-change highlight** (stretch, alleen als simpel te houden): `mergeRemotePlan` houdt `recentRemoteVelden` bij (velden die zojuist remote zijn toegepast, met timestamp); ChatWizard krijgt prop en zet op de keuzegroep-containers van de huidige stap een puls-ring (`data-veld`-attribuut + één CSS-animatie). Best-effort: alleen hoofdgroepen (gezelschap/datums/tempo_budget/voertuig_keuze), geen volledige dekking vereist.
-
-### 5. Commentaar bijwerken
-
-- Conflict-gerelateerde commentaren in `page.tsx` (baseline-seeding, klikLog-effect, autosave-guard) en `chatwizard.tsx` (conflict-state, resolvers) herschrijven naar de nieuwe semantiek: zachte melding, timeout-auto-apply, baseline = mergede profielpayload.
+- Dirty-field protocol + zachte conflictmelding (vangnet).
+- Generatie-quorum, stapbevestigingen/_stepConfirmations, lobby/gate, dashboard, draftsysteem (blijft verwijderd).
+- Server-mismatch-flow (`detecteerMismatch`) — kan nog steeds afvuren bij een bevestiging na pendoorgifte; zachte melding handelt dat af.
 
 ## Validatie
 
-1. `npm run build` moet slagen (compile + TypeScript + static generation).
-2. Tweebladtest (twee browsers/incognito met dezelfde deelcode):
-   - **Geen valse melding**: verse gedeelde reis; A raakt niets aan; B klikt "Gezin" → A ziet géén melding en gezelschap verandert stil mee.
-   - **Zachte melding**: A klikt "Stel", B klikt binnen 15s "Gezin" → A krijgt zachte melding (niet-blokkerend), wizard blijft bedienbaar.
-   - **Behoud**: A klikt "Behoud mijn keuze" → B ziet binnen 5s A's keuze (autosave hervat).
-   - **Timeout**: melding negeren → na ~10s neemt A automatisch B's keuze over; B ziet ongewijzigd.
-   - **Aantallen**: `aantalPersonen`/`aantalKinderen` wijzigen → zichtbaar gesynct in beide tabs (incl. bij gezelschap Solo/Stel).
-
-## Buiten scope
-
-- `route.ts`: geen wijzigingen (server-mismatch/quorum/`_stepConfirmations` blijven zoals ze zijn; de zachte melding consumeert dezelfde data).
-- Draft/concept-systeem blijft verwijderd; geen herintroductie.
-- Geen wijziging aan generatie-quorum of stapbevestigingsflow.
+1. `npm run build` moet slagen.
+2. Tweebladtest (zelfde deelcode, twee tabs):
+   - A start als eerste → A is pen; B's wizardbedieningen inert, B's chat werkt.
+   - B klikt een keuze → B wordt pen; A ziet toast + wordt viewer (inert).
+   - A typt in een tekstveld → A neemt pen terug.
+   - Deelcode met view-rol: nooit pen, geen steal, altijd inert.
+   - Generatie bevestigen lukt ook als niet-penhouder.
+   - Scrollen binnen de stappen blijft werken met `inert`.
+3. Verse deelcode: eerste starter is direct penhouder (geen extra klik nodig).
