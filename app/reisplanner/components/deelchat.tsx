@@ -208,13 +208,17 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
         startVideoOff: true,
       });
     } catch (e: any) {
+      console.error('Bellen starten mislukt:', e);
       const call = belCallRef.current;
       belCallRef.current = null;
       if (call) {
         try { await call.destroy(); } catch { /* al vernietigd */ }
       }
       setBelStatus('idle');
-      setBelMelding(e?.message ? `Bellen lukt nu niet: ${e.message} De chat blijft gewoon werken.` : 'Bellen is nu niet beschikbaar — de chat blijft gewoon werken.');
+      // Daily weigert joins met een foutobject ({ errorMsg }) i.p.v. een Error:
+      // haal de reden daaruit, anders blijft alleen de generieke melding over.
+      const reden = (typeof e?.errorMsg === 'string' && e.errorMsg) || e?.message || (typeof e === 'string' ? e : '');
+      setBelMelding(reden ? `Bellen lukt nu niet: ${reden} De chat blijft gewoon werken.` : 'Bellen is nu niet beschikbaar — de chat blijft gewoon werken.');
     }
   };
 
