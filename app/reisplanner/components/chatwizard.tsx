@@ -9,7 +9,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import LiveReisOverzicht from './live-reis-overzicht';
 import type { JourneyData, JourneyEditSection, JourneyStop } from './rex-live-journey';
-import { fetchDestinationImage, fallbackImage, IMAGE_MAP, getDestinationUnsplashFallback } from './destination-images';
+import { fetchDestinationImage, fallbackImage, IMAGE_MAP } from './destination-images';
 
 const ReXLiveJourney = dynamic(() => import('./rex-live-journey'), { ssr: false });
 import {
@@ -92,6 +92,12 @@ interface ChatWizardProps {
   isSharedMode?: boolean;
   /** Rol van de huidige deelnemer ('edit'|'view'). */
   shareRole?: 'edit' | 'view';
+  /** Pen-model: stuurt deze deelnemer nu? (alleen relevant in gedeelde modus) */
+  isPenHolder?: boolean;
+  /** Naam van de huidige penhouder (voor de viewer-hint). */
+  penHolderNaam?: string | null;
+  /** Pen overnemen op klik/typ in de wizard (steal-on-click). */
+  onNeemPen?: () => void | Promise<unknown>;
   /** Laatst-bevestigde-markeringen per stap uit het gedeelde plan (_stepConfirmations). */
   stapBevestigingen?: any | null;
 }
@@ -297,6 +303,9 @@ export default function ChatWizard({
   generationInfo,
   isSharedMode,
   shareRole,
+  isPenHolder = true,
+  penHolderNaam,
+  onNeemPen,
   stapBevestigingen,
 }: ChatWizardProps) {
   const chatEindeRef = useRef<HTMLDivElement>(null);
@@ -526,7 +535,7 @@ export default function ChatWizard({
     const routeEndName = isFlyDrive ? eindpuntQuery || destination : destination;
     const imageCountry = WORLD_DESTINATIONS.find((country) => country.naam === selectedDestination)
       || WORLD_DESTINATIONS.find((country) => country.naam === profiel.multiCountryLijst?.[0]);
-    const destinationImage = imageCountry ? countryImages[imageCountry.code] || IMAGE_MAP[imageCountry.code] || getDestinationUnsplashFallback(imageCountry.naam) || fallbackImage(imageCountry.naam) : undefined;
+    const destinationImage = imageCountry ? countryImages[imageCountry.code] || IMAGE_MAP[imageCountry.code] || fallbackImage(imageCountry.naam) : undefined;
     const travelers = profiel.gezelschap === 'Solo'
       ? 1
       : profiel.gezelschap === 'Stel'
@@ -1515,6 +1524,24 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
     </div>
   );
 
+  // Pen-model (steal-on-click): wie niet stuurt, ziet de stapbediening in
+  // viewer-modus (inert). De generatiestap blijft vrij: bevestigen voor het
+  // generatie-quorum moet voor iedereen kunnen. De 'view'-rol krijgt van
+  // page.tsx isPenHolder=false en neemt via de handler hieronder nooit over.
+  const stapInert = isSharedMode === true && isPenHolder === false && stap !== 'genereren_klaar';
+
+  // Klik/typ in de wizard neemt de pen over. Capture-fase op de root vangt
+  // ook kliks op inerte elementen (hit-testing slaat inert over; het doel
+  // valt dan op een voorouder — de capture loopt daar alsnog langs).
+  // Vrije zones (chatvenster, gemarkeerd met data-geen-pen) stelen nooit;
+  // de deelchat zelf staat buiten deze component en werkt altijd.
+  const handlePenSteal = (e: React.PointerEvent | React.FocusEvent) => {
+    if (!isSharedMode || shareRole === 'view' || isPenHolder !== false) return;
+    const doel = e.target as HTMLElement | null;
+    if (doel?.closest?.('[data-geen-pen]')) return;
+    onNeemPen?.();
+  };
+
   return (
     <div 
       className={isPlanningGenereren
@@ -1522,6 +1549,8 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
         : 'w-full grid grid-cols-1 lg:grid-cols-12 gap-7 items-start'}
       onTouchStart={isPlanningGenereren ? undefined : handleTouchStart}
       onTouchEnd={isPlanningGenereren ? undefined : handleTouchEnd}
+      onPointerDownCapture={handlePenSteal}
+      onFocusCapture={handlePenSteal}
     >
 
       {/* LINKER KOLOM: CHAT EN INTERACTIEVE WIZARD (6 COLS) */}
@@ -1575,7 +1604,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
         )}
 
         {/* CHAT BERICHTEN VENSTER */}
-        <div ref={chatContainerRef} className="relative bg-white/80 backdrop-blur-xl rounded-3xl border border-white/60 shadow-[0_8px_40px_-12px_rgba(11,122,123,0.25)] p-4 sm:p-5 space-y-3 flex-1 min-h-0 h-full lg:max-h-[380px] overflow-y-auto overscroll-contain">
+        <div ref={chatContainerRef} data-geen-pen className="relative bg-white/80 backdrop-blur-xl rounded-3xl border border-white/60 shadow-[0_8px_40px_-12px_rgba(11,122,123,0.25)] p-4 sm:p-5 space-y-3 flex-1 min-h-0 h-full lg:max-h-[380px] overflow-y-auto overscroll-contain">
           <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-white/40 via-transparent to-transparent pointer-events-none" />
           {berichten.map((msg: any) => (
             <div key={msg.id} className={`flex items-start gap-3 ${msg.afzender === 'gebruiker' ? 'flex-row-reverse' : ''}`}>
@@ -1701,6 +1730,17 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                 </div>
               </div>
             )}
+
+            {/* Pen-model: als viewer uitleggen waarom de bediening niet reageert */}
+            {isSharedMode && isPenHolder === false && shareRole !== 'view' && stap !== 'genereren_klaar' && (
+              <div className="rounded-xl bg-[#EEF9F9] border border-teal-200 px-3 py-2.5 text-[11px] font-bold text-[#0B4455] leading-snug">
+                Je kijkt mee — {penHolderNaam || 'een reisgenoot'} stuurt nu. Klik op een keuze om over te nemen; chatten kan altijd.
+              </div>
+            )}
+
+            {/* Stapbediening: inert als een reisgenoot stuurt (viewer-modus).
+                De conflict-toast hierboven valt bewust buiten deze wrapper. */}
+            <div data-stappen-zone inert={stapInert} className={stapInert ? 'opacity-60 transition-opacity' : undefined}>
 
             {/* 1. GEZELSCHAP */}
             {stap === 'gezelschap' && (
@@ -2138,11 +2178,18 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                           }`}
                         >
                           <img
-                            src={countryImages[land.code] || IMAGE_MAP[land.code] || getDestinationUnsplashFallback(land.naam) || fallbackImage(land.naam)}
+                            src={countryImages[land.code] || IMAGE_MAP[land.code] || fallbackImage(land.naam)}
                             alt={land.naam}
                             className="w-full h-44 object-cover"
                             loading="lazy"
-                            onError={(e) => { (e.target as HTMLImageElement).src = getDestinationUnsplashFallback(land.naam) || fallbackImage(land.naam); }}
+                            onError={(e) => {
+                              const img = e.target as HTMLImageElement;
+                              const vervanger = IMAGE_MAP[land.code] || fallbackImage(land.naam);
+                              if (!img.dataset.fallbackGebruikt && img.src !== vervanger) {
+                                img.dataset.fallbackGebruikt = '1';
+                                img.src = vervanger;
+                              }
+                            }}
                           />
                           <div className="absolute inset-0 bg-black/45 group-hover:bg-black/35 transition-all duration-200"></div>
                           <div className="absolute bottom-0 left-0 right-0 p-3">
@@ -2804,6 +2851,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
               </div>
             )}
 
+            </div>
           </div>
           </div>
         )}

@@ -359,6 +359,12 @@ export default function ReisplannerPage() {
   // Laatst naar de server gestuurde aanwezigheidsstap (token:stap), zodat
   // stapwissel-presence niet dubbel wordt verstuurd.
   const stapPresenceRef = useRef<string>('');
+  // Pen-model (steal-on-click): penPendingRef = ik heb zojuist geklikt om
+  // over te nemen; de volgende inhouds-POST stuurt penTakeover mee tot de
+  // server bevestigt. isPenHolderRef spiegelt de afgeleide penhouder-status
+  // voor effects (autosave, kliklogboek) zonder extra re-renders.
+  const penPendingRef = useRef(false);
+  const isPenHolderRef = useRef(true);
   // Ref: plan_data uit claim-response (als de claim slaagde, voor AI-input).
   const claimPlanRef = useRef<any>(null);
 
@@ -907,6 +913,69 @@ export default function ReisplannerPage() {
     }
   }, [sharedToken, isSharedMode, profiel]);
 
+  // Pen overnemen (steal-on-click): claimt de pen direct via een
+  // presence-POST met penTakeover, nog vóórdat er inhoud volgt. Tot de
+  // server bevestigt blijft penPendingRef aan, zodat een gelijktijdige
+  // autosave/stapbevestiging penTakeover meestuurt. Geeft terug of de pen
+  // (waarschijnlijk) bij mij is.
+  const neemPen = useCallback(async (): Promise<boolean> => {
+    if (!sharedToken || !isSharedMode || shareRole === 'view') return false;
+    if (isPenHolderRef.current) return true;
+    const naam = getShareNaam(sharedToken);
+    if (!naam) return false;
+    if (penPendingRef.current) return true;
+    penPendingRef.current = true;
+    try {
+      const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          presenceOnly: true,
+          participant: naam,
+          editedBy: naam,
+          penTakeover: true,
+          clientId: getClientId(),
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success && data.plan_data) {
+        setSharedPlanData((prev: any) => {
+          if (!prev) return data.plan_data;
+          return canoniekStringify(prev._session) === canoniekStringify(data.plan_data._session) ? prev : data.plan_data;
+        });
+      }
+      return res.ok;
+    } catch (e) {
+      console.warn('Pen overnemen mislukt:', e);
+      return false;
+    } finally {
+      penPendingRef.current = false;
+    }
+  }, [sharedToken, isSharedMode, shareRole]);
+
+  // Inhouds-POST naar de gedeelde reis met één pen-retry: een
+  // PEN_BIJ_ANDER-weigering (iemand anders stuurt, of mijn takeover is nog
+  // niet geland) neemt eerst expliciet de pen over en probeert het daarna
+  // één keer opnieuw met penTakeover. De body wordt per poging gebouwd,
+  // zodat de retry de vlag geforceerd meestuurt.
+  const postSharedContent = useCallback(async (maakBody: (penTakeover: boolean) => Record<string, any>): Promise<{ res: Response; data: any }> => {
+    const doePost = async (metPenTakeover: boolean) => {
+      const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken!)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(maakBody(metPenTakeover)),
+      });
+      const data = await res.json().catch(() => null);
+      return { res, data };
+    };
+    let uitkomst = await doePost(penPendingRef.current);
+    if (uitkomst.res.status === 403 && uitkomst.data?.foutCode === 'PEN_BIJ_ANDER' && !penPendingRef.current) {
+      await neemPen();
+      uitkomst = await doePost(true);
+    }
+    return uitkomst;
+  }, [sharedToken, neemPen]);
+
   // Naam opslaan én direct als deelnemer registreren, zodat je meteen in de
   // lobby zichtbaar bent voor je reisgenoten (apart starten blijft nodig
   // om de gezamenlijke gate te openen).
@@ -952,6 +1021,9 @@ export default function ReisplannerPage() {
   // reisgenoot een recent eigen klikje overschrijft (conflict-popup).
   useEffect(() => {
     if (!isSharedMode || !sharedToken || !sharedGestart || shareRole === 'view') return;
+    // Pen-model: alleen de actieve stuurder kan lokale klikwijzigingen
+    // hebben; als viewer wordt het logboek niet bijgewerkt.
+    if (!isPenHolderRef.current) return;
     let baseline: Record<string, any> = {};
     try { baseline = JSON.parse(lastSyncedRef.current || '{}'); } catch { baseline = {}; }
     for (const k of KEUZE_VELDEN) {
@@ -1104,28 +1176,43 @@ export default function ReisplannerPage() {
       // presence-POSTs bijgewerkt en gelijktijdige saves van meerdere tabs
       // kunnen de gate-state laten knipperen/overschrijven.
       if (!sharedGestart) return;
+      // Pen-model: alleen de penhouder slaat inhoud op (de server weigert
+      // anderen met PEN_BIJ_ANDER). Wie de pen zojuist aan het overnemen is
+      // (klik gedaan, takeover onderweg) mag alvast meesturen.
+      if (!isPenHolderRef.current && !penPendingRef.current) return;
       // Opslaan als de payload afwijkt van de laatst gesynchroniseerde stand.
       const payload = gedeeldePayload(profiel);
       const serialized = canoniekStringify(payload);
       if (serialized === lastSyncedRef.current) return;
 
+      // Alleen keuzevelden die t.o.v. mijn baseline zijn veranderd expliciet
+      // meesturen: de server behoudt voor de overige keuzevelden de actuele
+      // stand, zodat deze volledige payload vanuit een verouderde tab nooit
+      // ongemerkt andermans recente keuzes terugdraait.
+      let baselineVoorDiff: Record<string, any> = {};
+      try { baselineVoorDiff = JSON.parse(lastSyncedRef.current || '{}'); } catch { baselineVoorDiff = {}; }
+      const gewijzigdeVelden = KEUZE_VELDEN.filter(
+        (k) => canoniekStringify((profiel as any)[k]) !== canoniekStringify(baselineVoorDiff[k]),
+      );
+
       let timeoutIdShared: ReturnType<typeof setTimeout>;
       const slaOpShared = async () => {
         setSharedOpslagStatus('bezig');
         try {
-          const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken!)}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              plan_data: payload,
-              editedBy: getShareNaam(sharedToken) || undefined,
-              participant: getShareNaam(sharedToken),
-              startRequested: false,
-              beginNu: false,
-              presenceOnly: false,
-              clientId: getClientId(),
-            }),
-          });
+          // Via postSharedContent: stuurt penTakeover mee zolang mijn
+          // overname nog niet bevestigd is, en retryt één keer na een
+          // PEN_BIJ_ANDER-weigering (pen eerst expliciet overnemen).
+          const { res } = await postSharedContent((metPenTakeover) => ({
+            plan_data: payload,
+            gewijzigdeVelden,
+            editedBy: getShareNaam(sharedToken) || undefined,
+            participant: getShareNaam(sharedToken),
+            startRequested: false,
+            beginNu: false,
+            presenceOnly: false,
+            penTakeover: metPenTakeover || undefined,
+            clientId: getClientId(),
+          }));
           if (res.ok) {
             lastSyncedRef.current = serialized;
             setSharedOpslagStatus('opgeslagen');
@@ -1195,7 +1282,7 @@ export default function ReisplannerPage() {
     return () => {
       if (timeoutId) clearTimeout(timeoutId);
     };
-  }, [profiel, ingelogdeUser, isSharedMode, sharedToken, shareRole, stap, sharedGestart, conflictData]);
+  }, [profiel, ingelogdeUser, isSharedMode, sharedToken, shareRole, stap, sharedGestart, conflictData, postSharedContent]);
 
   useEffect(() => {
     if (!profiel.datumsFlexibel && profiel.startDatum && profiel.eindDatum) {
@@ -1650,31 +1737,37 @@ export default function ReisplannerPage() {
   // Stuur het huidige profiel (optioneel met expliciete payload-overschrijving)
   // naar de server met een stap-bevestiging. Geeft een mismatch-object terug
   // als de bevestiging afwijkt van de laatst bevestigde keuzes van een
-  // reisgenoot (de ChatWizard toont dan een blokkerende conflict-popup),
-  // anders null.
+  // reisgenoot (de ChatWizard toont dan een zachte conflictmelding), anders null.
   const syncSharedProfielNaarServer = useCallback(async (stapSleutel: string, profielOverride?: any): Promise<any | null> => {
     if (!sharedToken || !isSharedMode || shareRole === 'view') return null;
+    // Pen-model: alleen de penhouder bevestigt stappen (de wizard is voor
+    // anderen inert). Wie de pen zojuist overneemt, stuurt met penTakeover.
+    if (!isPenHolderRef.current && !penPendingRef.current) return null;
     const naam = getShareNaam(sharedToken) || 'Reisgenoot';
     const payload = gedeeldePayload(profielOverride ?? profiel);
     if (!payload || typeof payload !== 'object') return null;
     const serialized = canoniekStringify(payload);
+    // Zie autosave: alleen expliciet gewijzigde keuzevelden laten de
+    // serverstand overschrijven (voorkomt stale terugdraaien via bevestiging).
+    let baselineVoorDiff: Record<string, any> = {};
+    try { baselineVoorDiff = JSON.parse(lastSyncedRef.current || '{}'); } catch { baselineVoorDiff = {}; }
+    const gewijzigdeVelden = KEUZE_VELDEN.filter(
+      (k) => canoniekStringify(payload[k]) !== canoniekStringify(baselineVoorDiff[k]),
+    );
     // Bewust géén vroegtijdige return als de payload al gesynced is: de
     // stap-bevestiging zelf moet altijd server-side worden geregistreerd
     // (stapchips, mismatch-detectie, generatiequorum), ook als de live
     // autosave de inhoud zojuist al heeft opgeslagen.
     try {
-      const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          plan_data: payload,
-          editedBy: naam,
-          participant: naam,
-          stepConfirmation: stapSleutel,
-          clientId: getClientId(),
-        }),
-      });
-      const data = await res.json().catch(() => null);
+      const { res, data } = await postSharedContent((metPenTakeover) => ({
+        plan_data: payload,
+        gewijzigdeVelden,
+        editedBy: naam,
+        participant: naam,
+        stepConfirmation: stapSleutel,
+        penTakeover: metPenTakeover || undefined,
+        clientId: getClientId(),
+      }));
       if (!res.ok || !data?.success) {
         console.warn('Stapbevestiging mislukt:', res.status, data?.fout);
         return null;
@@ -1694,7 +1787,7 @@ export default function ReisplannerPage() {
       console.warn('Stapbevestiging mislukt:', e);
       return null;
     }
-  }, [sharedToken, isSharedMode, shareRole, profiel, canoniekStringify, lastSyncedRef, setStapMismatch, setSharedOpslagStatus]);
+  }, [sharedToken, isSharedMode, shareRole, profiel, canoniekStringify, lastSyncedRef, setStapMismatch, setSharedOpslagStatus, postSharedContent]);
 
   const verwijderDag = (index: number) => {
     setProfiel((prev) => {
@@ -1742,6 +1835,17 @@ export default function ReisplannerPage() {
   // Banner in gedeelde modus: wie paste wat aan + activiteitenlijst
   const sharedLastChange = (profiel as any)._lastChange || sharedPlanData?._lastChange || null;
   const eigenNaam = getShareNaam(sharedToken);
+  // Pen-model (steal-on-click): de server-penhouder (_session.penHolder)
+  // stuurt; alle anderen zijn viewer tot ze klikken/typen in de wizard.
+  // Zonder penhouder (nog niemand actief geweest) mag iedereen schrijven —
+  // de eerste schrijver claimt de pen server-side. De view-rol stuurt nooit.
+  const penHolderNaamServer: string | null = typeof (sharedPlanData as any)?._session?.penHolder === 'string' && (sharedPlanData as any)._session.penHolder
+    ? (sharedPlanData as any)._session.penHolder
+    : null;
+  const isPenHolder = shareRole === 'view'
+    ? false
+    : (!isSharedMode || !penHolderNaamServer || penHolderNaamServer === eigenNaam);
+  useEffect(() => { isPenHolderRef.current = isPenHolder; }, [isPenHolder]);
   // Samengevoegde ReX-intro voor gedeelde reizen: de gewone introductie plus
   // context over de gedeelde reis (bestemming, dagen, laatste wijziging).
   const gedeeldeIntroTekst = (() => {
@@ -1793,6 +1897,7 @@ export default function ReisplannerPage() {
             />
             Je plant samen{liveVerbonden ? ' · live' : ''}
             {shareRole === 'view' ? ' · alleen bekijken' : ''}
+            {shareRole !== 'view' && eigenNaam && penHolderNaamServer === eigenNaam ? ' · jij stuurt' : ''}
             {sharedLastChange ? (
               <>
                 {' '}• Laatst aangepast door{' '}
@@ -1814,7 +1919,7 @@ export default function ReisplannerPage() {
                 title={p.stap ? `${p.name} is bij ${STAP_LABELS[p.stap] || p.stap}` : `${p.name} is online`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                {p.name}{p.stap ? `: ${STAP_LABELS[p.stap] || p.stap}` : ''}
+                {p.name}{p.name === penHolderNaamServer && shareRole !== 'view' ? ' · stuurt' : ''}{p.stap ? `: ${STAP_LABELS[p.stap] || p.stap}` : ''}
               </span>
             ))}
             <button
@@ -2033,6 +2138,9 @@ export default function ReisplannerPage() {
                 generationInfo={generationInfo}
                 isSharedMode={isSharedMode}
                 shareRole={shareRole}
+                isPenHolder={isPenHolder}
+                penHolderNaam={penHolderNaamServer}
+                onNeemPen={neemPen}
                 stapBevestigingen={stapBevestigingen}
               />
             </div>

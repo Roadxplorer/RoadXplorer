@@ -206,6 +206,11 @@ function veiligeChatId(value: any): string {
 // leesbare titel-string binnen (preview); objecten worden door de sanitizer
 // verworpen. Spiegel van `KEUZE_VELDEN` in app/reisplanner/page.tsx.
 const DRAFT_VELDEN = new Set<string>([...CORE_CONFIRM_FIELDS, 'specifiekeWensen']);
+
+// Alle keuzevelden waarop de veldmerge van toepassing is (spiegel van
+// `KEUZE_VELDEN` in app/reisplanner/page.tsx): CORE_CONFIRM_FIELDS plus de
+// velden die alleen client-side als keuzeveld leven.
+const KEUZE_VELDEN_SERVER: string[] = [...CORE_CONFIRM_FIELDS, 'specifiekeWensen', 'voertuigEigenVoorkeuren', 'milieuklasse', 'camperErvaring'];
 function sanitizeDraft(value: any): Record<string, any> {
   const out: Record<string, any> = {};
   if (!value || typeof value !== 'object' || Array.isArray(value)) return out;
@@ -524,7 +529,7 @@ function diffPlanData(oudPlan: any, nieuwPlan: any): string[] {
 
 // Bouw het op te slaan plan_data: clientdata geschoond + behoud token/vervaldatum
 // + nieuwe _lastChange/_activity op basis van de server-side diff.
-function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, presenceOpts?: { participant?: string | null; startRequested?: boolean; beginNu?: boolean; stap?: string | null; stepConfirmation?: string | null; draft?: Record<string, any> | null }) {
+function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, presenceOpts?: { participant?: string | null; startRequested?: boolean; beginNu?: boolean; stap?: string | null; stepConfirmation?: string | null; draft?: Record<string, any> | null; gewijzigdeVelden?: string[] | null; penTakeover?: boolean; penVanParticipant?: boolean }) {
   const oud = oudPlan || {};
   const stored: Record<string, any> = { ...schoonPlan(nieuwPlan), sharePaid: true };
   const nu = new Date().toISOString();
@@ -532,6 +537,21 @@ function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, pres
   if (oud.shareToken) stored.shareToken = oud.shareToken;
   if (oud._shareExpiresAt) stored._shareExpiresAt = oud._shareExpiresAt;
   else if (nieuwPlan && typeof nieuwPlan === 'object' && nieuwPlan._shareExpiresAt) stored._shareExpiresAt = nieuwPlan._shareExpiresAt;
+
+  // Veldmerge: stuurt de client een gewijzigdeVelden-lijst mee (autosave +
+  // stapbevestiging), dan overschrijven alleen díe keuzevelden de serverstand;
+  // alle overige keuzevelden behouden de actuele serverwaarde. Zo kan een
+  // verouderde tab met een volledige (stale) payload nooit ongemerkt
+  // andermans recente keuzes terugdraaien. Zonder lijst geldt het volledige
+  // clientplan (oudere clients).
+  if (Array.isArray(presenceOpts?.gewijzigdeVelden)) {
+    const gewijzigd = new Set<string>(presenceOpts.gewijzigdeVelden);
+    for (const veld of KEUZE_VELDEN_SERVER) {
+      if (gewijzigd.has(veld)) continue;
+      if (veld in oud) stored[veld] = oud[veld];
+      else delete stored[veld];
+    }
+  }
 
   const changes = diffPlanData(oud, stored);
   if (changes.length > 0) {
@@ -578,7 +598,7 @@ function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, pres
   if (Array.isArray(oud._chat)) stored._chat = oud._chat;
 
   // Aanwezigheid/startstatus server-side mergen (nooit op basis van clientlijsten)
-  const pres = mergePresence(oud, presenceOpts?.participant ?? null, !!presenceOpts?.startRequested, !!presenceOpts?.beginNu, presenceOpts?.stap ?? null, presenceOpts?.draft ?? undefined);
+  const pres = mergePresence(oud, presenceOpts?.participant ?? null, !!presenceOpts?.startRequested, !!presenceOpts?.beginNu, presenceOpts?.stap ?? null, presenceOpts?.draft ?? undefined, { penTakeover: presenceOpts?.penTakeover === true, penVanParticipant: presenceOpts?.penVanParticipant !== false });
   stored._participants = pres.participants;
   stored._session = pres.session;
 
@@ -587,7 +607,10 @@ function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, pres
 
 // Aanwezigheidslijst + gezamenlijke startstatus samenvoegen.
 // Gate-regel: zodra alle geregistreerde deelnemers gestart zijn → _session.startedAt.
-function mergePresence(oudPlan: any, participantNaam: string | null, startRequested: boolean, beginNu: boolean, stap: string | null, draft?: Record<string, any> | null) {
+// Pen-regel (steal-on-click): precies één deelnemer "stuurt" (_session.penHolder).
+// De eerste genamde schrijver krijgt de pen; een expliciete penTakeover (klik
+// in de wizard) neemt hem over. Een 'view'-deelnemer voert nooit de pen.
+function mergePresence(oudPlan: any, participantNaam: string | null, startRequested: boolean, beginNu: boolean, stap: string | null, draft?: Record<string, any> | null, penOpts?: { penTakeover?: boolean; penVanParticipant?: boolean }) {
   const oud = oudPlan || {};
   const now = new Date().toISOString();
   const cutoff = Date.now() - 30 * 60000;
@@ -623,7 +646,30 @@ function mergePresence(oudPlan: any, participantNaam: string | null, startReques
   let sessionStartedAt: string | null = oud._session?.startedAt || null;
   if (!sessionStartedAt && totaalCount > 0 && startedCount === totaalCount) sessionStartedAt = now;
 
-  return { participants, session: { startedAt: sessionStartedAt } };
+  // Penhouder: bestaande pen behouden, tenzij deze deelnemer hem expliciet
+  // overneemt (steal-on-click) of er nog geen penhouder is (eerste schrijver).
+  let penHolder: string | null = typeof oud._session?.penHolder === 'string' && oud._session.penHolder ? oud._session.penHolder : null;
+  let penAt: string | null = typeof oud._session?.penAt === 'string' ? oud._session.penAt : null;
+  if (participantNaam && penOpts?.penVanParticipant !== false) {
+    if (penOpts?.penTakeover === true || !penHolder) {
+      penHolder = participantNaam;
+      penAt = now;
+    }
+  }
+
+  return { participants, session: { startedAt: sessionStartedAt, penHolder, penAt } };
+}
+
+// Pen-handhaving voor inhouds-POSTs (niet voor presence/chat/generatie):
+// alleen de huidige penhouder mag planinhoud schrijven. Een andere schrijver
+// wordt geweigerd met PEN_BIJ_ANDER, tenzij hij de pen expliciet overneemt
+// (penTakeover — zijn klik in de wizard). Zonder penhouder of zonder
+// deelnemersnaam (oudere clients) geen weigering.
+function penWeigering(oudPlan: any, participantNaam: string | null, penTakeover: boolean): string | null {
+  const huidigePen = typeof oudPlan?._session?.penHolder === 'string' && oudPlan._session.penHolder ? oudPlan._session.penHolder : null;
+  if (!huidigePen || !participantNaam) return null;
+  if (huidigePen === participantNaam || penTakeover) return null;
+  return huidigePen;
 }
 
 // GET /api/reisplannen/share/[token] — lees gedeelde reisplan (geen login vereist, gratis)
@@ -709,7 +755,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         const body = await request.json();
         const {
           plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap, clientId,
-          chatBericht, chatId, stepConfirmation, generationAction, generationId, draft,
+          chatBericht, chatId, stepConfirmation, generationAction, generationId, draft, gewijzigdeVelden, penTakeover,
         } = body || {};
         const participantNaam = participant ? sanitizeEditedBy(participant) : null;
         const bronId = typeof clientId === 'string' && clientId.trim() ? clientId.trim().slice(0, 64) : null;
@@ -718,6 +764,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         const veiligeStepConfirmation = typeof stepConfirmation === 'string' && STEP_CONFIRMATION_FIELDS[stepConfirmation]
           ? stepConfirmation
           : null;
+        // Alleen bekende keuzevelden doorlaten; afwezig = volledig clientplan.
+        const veiligeGewijzigdeVelden = Array.isArray(gewijzigdeVelden)
+          ? gewijzigdeVelden.filter((v: any) => typeof v === 'string' && KEUZE_VELDEN_SERVER.includes(v)).slice(0, 64)
+          : null;
+        const veiligePenTakeover = penTakeover === true;
 
         // Chatbericht van een reisgenoot: server-side aan de geschiedenis
         // toevoegen (nooit op basis van clientdata) en lichtgewicht
@@ -861,6 +912,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         }
 
         let mismatch: ReturnType<typeof detecteerMismatch> = null;
+        let penHolderGeweigerd: string | null = null;
         if (presenceOnly !== true && (!plan_data || typeof plan_data !== 'object')) {
           return NextResponse.json({ success: false, fout: 'plan_data is verplicht.' }, { status: 400 });
         }
@@ -871,10 +923,18 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         try {
           mergedPlan = await werkPlanBijMetVersieCheck(admin, bestaand.id, (huidigPlan) => {
             mismatch = null;
+            penHolderGeweigerd = null;
             if (presenceOnly === true) {
               // Alleen aanwezigheid/startstatus bijwerken; planinhoud onaangeroerd laten
-              const pres = mergePresence(huidigPlan, participantNaam, !!startRequested, !!beginNu, stap || null, (draft && typeof draft === 'object' ? draft : undefined));
+              const pres = mergePresence(huidigPlan, participantNaam, !!startRequested, !!beginNu, stap || null, (draft && typeof draft === 'object' ? draft : undefined), { penTakeover: veiligePenTakeover, penVanParticipant: shareRole !== 'view' });
               return { ...huidigPlan, _participants: pres.participants, _session: pres.session };
+            }
+            // Pen-handhaving: alleen de penhouder schrijft inhoud (steal-on-click:
+            // een expliciete penTakeover neemt de pen over en mag schrijven).
+            const penBlokkade = penWeigering(huidigPlan, participantNaam, veiligePenTakeover);
+            if (penBlokkade) {
+              penHolderGeweigerd = penBlokkade;
+              throw new Error('PEN_BIJ_ANDER');
             }
             const editorNaam = sanitizeEditedBy(editedBy);
             if (veiligeStepConfirmation) {
@@ -885,9 +945,17 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
               participant: participantNaam, startRequested: !!startRequested, beginNu: !!beginNu, stap: stap || null,
               stepConfirmation: veiligeStepConfirmation,
               draft: (draft && typeof draft === 'object' ? draft : undefined),
+              gewijzigdeVelden: veiligeGewijzigdeVelden,
+              penTakeover: veiligePenTakeover,
             });
           });
         } catch (schrijfFout: any) {
+          if (schrijfFout?.message === 'PEN_BIJ_ANDER') {
+            return NextResponse.json(
+              { success: false, fout: 'Iemand anders stuurt nu. Klik in de wizard om over te nemen.', foutCode: 'PEN_BIJ_ANDER', penHolder: penHolderGeweigerd },
+              { status: 403 },
+            );
+          }
           return NextResponse.json(
             { success: false, fout: schrijfFout?.message || 'Opslaan mislukt.', foutCode: 'VERSIE_CONFLICT' },
             { status: schrijfFout?.message === 'VERSIE_CONFLICT' ? 409 : 500 },
@@ -937,7 +1005,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const body = await request.json();
   const {
     plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap, clientId,
-    chatBericht, chatId, stepConfirmation, generationAction, generationId, draft,
+    chatBericht, chatId, stepConfirmation, generationAction, generationId, draft, gewijzigdeVelden, penTakeover,
   } = body || {};
   const participantNaam = participant ? sanitizeEditedBy(participant) : null;
   const bronId = typeof clientId === 'string' && clientId.trim() ? clientId.trim().slice(0, 64) : null;
@@ -946,6 +1014,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const veiligeStepConfirmation = typeof stepConfirmation === 'string' && STEP_CONFIRMATION_FIELDS[stepConfirmation]
     ? stepConfirmation
     : null;
+  const veiligeGewijzigdeVeldenDev = Array.isArray(gewijzigdeVelden)
+    ? gewijzigdeVelden.filter((v: any) => typeof v === 'string' && KEUZE_VELDEN_SERVER.includes(v)).slice(0, 64)
+    : null;
+  const veiligePenTakeoverDev = penTakeover === true;
 
   // Chatbericht (dev-fallback): zelfde server-side append als de echte route.
   if (typeof chatBericht === 'string' && chatBericht.trim()) {
@@ -1029,11 +1101,19 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   let opgeslagen: Record<string, any>;
   let mismatchDev: ReturnType<typeof detecteerMismatch> = null;
   if (presenceOnly === true) {
-    const pres = mergePresence(devData.plan_data || {}, participantNaam, !!startRequested, !!beginNu, stap || null, (draft && typeof draft === 'object' ? draft : undefined));
+    const pres = mergePresence(devData.plan_data || {}, participantNaam, !!startRequested, !!beginNu, stap || null, (draft && typeof draft === 'object' ? draft : undefined), { penTakeover: veiligePenTakeoverDev });
     opgeslagen = { ...(devData.plan_data || {}), _participants: pres.participants, _session: pres.session };
   } else {
     if (!plan_data || typeof plan_data !== 'object') {
       return NextResponse.json({ success: false, fout: 'plan_data is verplicht.' }, { status: 400 });
+    }
+    // Pen-handhaving (dev-fallback): zelfde weigering als de Supabase-route.
+    const penBlokkadeDev = penWeigering(devData.plan_data || {}, participantNaam, veiligePenTakeoverDev);
+    if (penBlokkadeDev) {
+      return NextResponse.json(
+        { success: false, fout: 'Iemand anders stuurt nu. Klik in de wizard om over te nemen.', foutCode: 'PEN_BIJ_ANDER', penHolder: penBlokkadeDev },
+        { status: 403 },
+      );
     }
     const editorNaamDev = sanitizeEditedBy(editedBy);
     if (veiligeStepConfirmation) {
@@ -1043,6 +1123,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       participant: participantNaam, startRequested: !!startRequested, beginNu: !!beginNu, stap: stap || null,
       stepConfirmation: veiligeStepConfirmation,
       draft: (draft && typeof draft === 'object' ? draft : undefined),
+      gewijzigdeVelden: veiligeGewijzigdeVeldenDev,
+      penTakeover: veiligePenTakeoverDev,
     });
     if (!opgeslagen._shareExpiresAt) opgeslagen._shareExpiresAt = devData.expiresAt;
   }
