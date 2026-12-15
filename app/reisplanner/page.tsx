@@ -113,6 +113,18 @@ function canoniekStringify(value: any): string {
   return '{' + keys.map((k) => JSON.stringify(k) + ':' + canoniekStringify(value[k])).join(',') + '}';
 }
 
+// Velden die de gebruiker zelf via de wizard heeft gekozen. Deze syncen in
+// gedeelde modus alléén via een expliciete stapbevestiging ("Bevestig [stap]"
+// → syncSharedProfielNaarServer), nooit via de live autosave. Zo blijft de
+// lokale keuze van elke gebruiker stabiel staan; afwijkende bevestigingen van
+// reisgenoten geven een conflict-popup i.p.v. dat knoppen heen-en-weer
+// verspringen. De autosave pulseert deze velden daarom met de baseline-waarden.
+const GEGEVENIS_VELDEN = new Set([
+  'gezelschap', 'aantalPersonen', 'aantalKinderen', 'bestemming',
+  'vertrekLocatie', 'aankomstLocatie', 'reisStijl', 'voertuigType',
+  'sfeer', 'multiCountryLijst', 'specifiekeWensen', 'voorWie',
+]);
+
 // Weergavenaam per deelcode (sessionStorage, geen account nodig).
 function getShareNaam(token: string | null): string {
   if (!token || typeof window === 'undefined') return '';
@@ -688,15 +700,6 @@ export default function ReisplannerPage() {
       'vertrekLocatie', 'aankomstLocatie', 'voorWie', 'specifiekeWensen',
       'voertuigEigenVoorkeuren', 'autoMerkModel', 'notities',
     ]);
-    // Veld die de gebruiker zelf via het wizard heeft gekozen. Bij synchronisatie
-    // van gedeelde reizen wordt deze LOCAL stand behouden (niet overwritten) totdat
-    // de stap expliciet bevestigd is via 'Bevestig [stap]'. Zodat twee gebruikers
-    // niet beide knopjes 'lighten' en beelden flikken.
-    const GEGEVENIS_VELDEN = new Set([
-      'gezelschap', 'aantalPersonen', 'aantalKinderen', 'bestemming',
-      'vertrekLocatie', 'aankomstLocatie', 'reisStijl', 'voertuigType',
-      'sfeer', 'multiCountryLijst', 'specifiekeWensen', 'voorWie',
-    ]);
     lastSyncedRef.current = nieuwSerialized;
     // Conflict-detectie voor gebruiker-gekozen velden: als de server én ikzelf
     // beide dit veld hebben gewijzigd t.o.v. de baseline en de waarden verschillen,
@@ -1023,10 +1026,12 @@ export default function ReisplannerPage() {
     }
     const isShared = isSharedMode && Boolean(sharedToken);
 
-    // Gedeelde modus: profielwijzigingen worden live gesynced (debounced),
-    // zodat reisgenoten selecties direct zien — ook tijdens wizardstappen.
-    // De expliciete stap-bevestiging (ChatWizard → syncSharedProfielNaarServer)
-    // blijft daarnaast bestaan voor de stapchips/mismatch-detectie.
+    // Gedeelde modus: overige profielwijzigingen worden live gesynced (debounced).
+    // Wizard-keuzevelden (GEGEVENIS_VELDEN) worden hier bewust NIET meegepropagueerd:
+    // ze bereiken de server alleen via de expliciete stap-bevestiging
+    // (ChatWizard → syncSharedProfielNaarServer, met server-side mismatch-detectie).
+    // Zo kan de baseline nooit een onbevestigde lokale keuze "opslorpen", blijft de
+    // merge-bescherming werken en verspringen knoppen niet heen-en-weer.
     if (isShared) {
       // Alleen-beheer: nooit inhoud opslaan (server weigert dit ook met 403).
       if (shareRole === 'view') return;
@@ -1035,7 +1040,15 @@ export default function ReisplannerPage() {
       // kunnen de gate-state laten knipperen/overschrijven.
       if (!sharedGestart) return;
       // Opslaan als de payload afwijkt van de laatst gesynchroniseerde stand.
+      // Keuzevelden worden vervangen door hun baseline-waarden: de server
+      // vervangt plan_data immers volledig, dus zo blijven bevestigde keuzes
+      // intact en worden onbevestigde lokale keuzes niet naar reisgenoten gepusht.
       const payload = gedeeldePayload(profiel);
+      let baseline: Record<string, any> = {};
+      try { baseline = JSON.parse(lastSyncedRef.current || '{}'); } catch { baseline = {}; }
+      for (const k of GEGEVENIS_VELDEN) {
+        if (k in baseline) payload[k] = baseline[k];
+      }
       const serialized = canoniekStringify(payload);
       if (serialized === lastSyncedRef.current) return;
 
