@@ -866,12 +866,12 @@ export default function ChatWizard({
   const startTypeAnimatie = (volledigeTekst: string, volgendeStap?: string, isIntro?: boolean) => {
     // Tijd-gebaseerd typen: duur schaalt met de lengte maar blijft begrensd,
     // zodat ReX rustig typt en de volgende vraag/popup pas daarna verschijnt.
-    // In een achtergrondtab vertraagt interval-throttling alleen de tikken,
-    // niet de totale duur — het oude 25ms-per-teken model kon daar minuten duren.
+    // Een iets langzamer tarief (22ms/teken in plaats van 16) maakt het
+    // op beide schermen beter zichtbaar en werkt goed met interval-throttling.
     if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
     setRexTypt(true);
     setGebezigdeTekst('');
-    const duurMs = Math.min(4500, Math.max(900, volledigeTekst.length * 16));
+    const duurMs = Math.min(5000, Math.max(1000, volledigeTekst.length * 22));
     const gestartOp = Date.now();
     const interval = setInterval(() => {
       const voortgang = Math.min(1, (Date.now() - gestartOp) / duurMs);
@@ -887,7 +887,7 @@ export default function ChatWizard({
           setStap(volgendeStap);
         }
       }
-    }, 40);
+    }, 50);
     typingIntervalRef.current = interval;
   };
 
