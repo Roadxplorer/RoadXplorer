@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { supabase } from '@/lib/supabase';
 import { saveReisplan, generateReisId } from '@/lib/reisplannen';
-import { abonneerOpDeelUpdates, getClientId, type DeelWaarschuwing, type DeelChatBericht, type DeelChatWaarschuwing, type DeelBelSignalering } from '@/lib/realtime-reisplannen';
+import { abonneerOpDeelUpdates, getClientId, broadcastKalenderMaand, type DeelWaarschuwing, type DeelChatBericht, type DeelChatWaarschuwing, type DeelBelSignalering, type DeelKalenderMaand } from '@/lib/realtime-reisplannen';
 import { getUserPlan } from '@/lib/plan';
 import { Sparkles, Lock, MessageSquare, Map, Plus, ArrowRight, CheckCircle2, Loader2, User, Copy, Phone, CreditCard, RefreshCw, Share2, Mail, Link2 } from 'lucide-react';
 
@@ -356,6 +356,8 @@ export default function ReisplannerPage() {
   const [bellenAan, setBellenAan] = useState(false);
   const [externeMelding, setExterneMelding] = useState<DeelWaarschuwing | null>(null);
   const meldingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Zichtbare kalendermaand, gesynchroniseerd met reisgenoten via Supabase Realtime.
+  const [visibleMonth, setVisibleMonth] = useState<Date | null>(null);
   // Laatst naar de server gestuurde aanwezigheidsstap (token:stap), zodat
   // stapwissel-presence niet dubbel wordt verstuurd.
   const stapPresenceRef = useRef<string>('');
@@ -1124,6 +1126,9 @@ export default function ReisplannerPage() {
         } else {
           setBelActief((prev) => (prev && prev.naam === signalering.naam ? null : prev));
         }
+      },
+      (signalering: DeelKalenderMaand) => {
+        setVisibleMonth(new Date(signalering.maand));
       }
     );
     return () => {
@@ -2274,6 +2279,10 @@ export default function ReisplannerPage() {
                 penHolderTypt={penHolderTyptServer && !isPenHolder}
                 onNeemPen={neemPen}
                 stapBevestigingen={stapBevestigingen}
+                sharedToken={sharedToken}
+                broadcastKalenderMaand={broadcastKalenderMaand}
+                visibleMonth={visibleMonth}
+                setVisibleMonth={setVisibleMonth}
               />
             </div>
           </>
@@ -2545,6 +2554,10 @@ export default function ReisplannerPage() {
             onDeelcodeChange={setTokenInput}
             onDeelcodeOpen={openDeelcode}
             toonDeelcodeInvoer={!alleenPlannen && !isSharedMode && sharedTokenFromUrl === ''}
+            sharedToken={sharedToken}
+            broadcastKalenderMaand={broadcastKalenderMaand}
+            visibleMonth={visibleMonth}
+            setVisibleMonth={setVisibleMonth}
           />
         </div>
       )}

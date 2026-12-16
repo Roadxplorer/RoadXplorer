@@ -49,6 +49,14 @@ export type DeelBelSignalering = {
   bronId: string | null;
 };
 
+// Signaal dat een reisgenoot door de kalendermaanden bladert.
+export type DeelKalenderMaand = {
+  // Zichtbare maand (eerste dag van de maand, als ISO-string)
+  maand: string;
+  // Tab-id van de afzender; eigen signalen worden genegeerd
+  bronId: string | null;
+};
+
 export function deelkanaalNaam(token: string): string {
   return `reisplan:${token}`;
 }
@@ -81,7 +89,8 @@ export function abonneerOpDeelUpdates(
   onUpdate: (waarschuwing: DeelWaarschuwing) => void,
   onStatus?: (status: string) => void,
   onChatBerichten?: (waarschuwing: DeelChatWaarschuwing) => void,
-  onBelSignalering?: (signalering: DeelBelSignalering) => void
+  onBelSignalering?: (signalering: DeelBelSignalering) => void,
+  onKalenderMaand?: (signalering: DeelKalenderMaand) => void
 ): () => void {
   const clientId = getClientId();
   const channel = supabase
@@ -119,9 +128,38 @@ export function abonneerOpDeelUpdates(
         bronId: typeof payload.bronId === 'string' ? payload.bronId : null,
       });
     })
+    .on('broadcast', { event: 'kalender_maand' }, ({ payload }) => {
+      if (!payload || payload.bronId === clientId || !onKalenderMaand) return;
+      onKalenderMaand({
+        maand: typeof payload.maand === 'string' ? payload.maand : new Date().toISOString(),
+        bronId: typeof payload.bronId === 'string' ? payload.bronId : null,
+      });
+    })
     .subscribe((status) => onStatus?.(status));
 
   return () => {
     void supabase.removeChannel(channel);
   };
+}
+
+/**
+ * Stuurt een kalendermaand-wijziging naar alle andere tabs van deze gedeelde
+ * reis, zodat de kalender bij medereizigers meeverschuift.
+ */
+export async function broadcastKalenderMaand(token: string, maand: Date): Promise<void> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+  await fetch(`${url}/realtime/v1/api/broadcast`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: anonKey,
+      Authorization: `Bearer ${anonKey}`,
+    },
+    body: JSON.stringify({
+      type: 'broadcast',
+      event: 'kalender_maand',
+      payload: { maand: maand.toISOString(), bronId: getClientId() },
+    }),
+  });
 }
