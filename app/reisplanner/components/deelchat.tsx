@@ -7,6 +7,14 @@ import { Room, createLocalAudioTrack, RoomEvent } from 'livekit-client';
 import type { RemoteParticipant } from 'livekit-client';
 import { DisconnectReason } from '@livekit/protocol';
 
+function vibrate(pattern: number[]) {
+  try {
+    const nav = navigator as unknown as { vibrate?: (p: number[]) => boolean };
+    if (typeof nav.vibrate === 'function') nav.vibrate(pattern);
+  } catch {
+  }
+}
+
 interface DeelChatProps {
   berichten: DeelChatBericht[];
   eigenNaam: string;
@@ -47,6 +55,10 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
   const [actieveSpreker, setActieveSpreker] = useState<string | null>(null);
   const belCallRef = useRef<any>(null);
   const belHeartbeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    if (belActiefNaam) vibrate([200, 100, 200]);
+  }, [belActiefNaam]);
 
   // Laatste verdedigingslinie tegen dubbele bubbles: één bericht per server-id.
   const zichtbareBerichten = useMemo(() => {
@@ -215,6 +227,7 @@ const startBel = async () => {
       await room.connect(process.env.NEXT_PUBLIC_LIVEKIT_URL!, data.token);
       await room.localParticipant.publishTrack(localTrack);
       setBelStatus('in-gesprek');
+      vibrate([200, 100, 200]);
       verversBelDeelnemers(room!);
       if (belHeartbeatRef.current) clearInterval(belHeartbeatRef.current);
       belHeartbeatRef.current = setInterval(() => meldBelSignaal(true), 60_000);
@@ -283,33 +296,6 @@ const wisselGeluid = () => {
                   <button type="button" onClick={() => setBelMelding(null)} aria-label="Melding sluiten" className="shrink-0 text-amber-700 hover:text-amber-900 cursor-pointer">
                     <X className="w-3.5 h-3.5" />
                   </button>
-                </div>
-              )}
-              {/* Inkomende bell: duidelijke banner met accepteer/negeer */}
-              {belStatus === 'idle' && belActiefNaam && (
-                <div className="flex flex-col gap-1.5">
-                  <div className="inline-flex items-center gap-2 rounded-full bg-amber-400 text-[#0B2735] px-3 py-1 text-[11px] font-bold">
-                    <Phone className="w-3 h-3 shrink-0" />
-                    {belActiefNaam} belt je
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => { void startBel(); }}
-                      aria-label="Bell oproep accepteren"
-                      className="flex-1 h-9 rounded-full bg-[#0B7A7B] text-white text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer hover:bg-[#0B4455]"
-                    >
-                      Accepteer
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { onBelAfwijzen?.(); }}
-                      aria-label="Bell oproep negeren"
-                      className="h-9 rounded-full bg-white text-[#0B2735] text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer hover:bg-gray-100 border border-gray-200"
-                    >
-                      Negeer
-                    </button>
-                  </div>
                 </div>
               )}
               {belStatus === 'laden' && (
@@ -460,6 +446,39 @@ const wisselGeluid = () => {
         >
           <Phone className="w-6 h-6" />
         </button>
+      )}
+
+      {/* Standalone inkomende bel-banner: zichtbaar ook als het chatpaneel dicht is */}
+      {sharedToken && belActiefNaam && belStatus === 'idle' && (
+        <div
+          role="alertdialog"
+          aria-label={`${belActiefNaam} belt je`}
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-[90] w-[min(92vw,420px)] bg-[#0B2735]/95 border border-[#0B7A7B]/50 rounded-2xl shadow-2xl px-4 py-3 flex items-center gap-3 animate-in slide-in-from-top-2"
+        >
+          <div className="flex-1 min-w-0">
+            <p className="text-white font-extrabold text-sm leading-tight flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping shrink-0" />
+              <span>{belActiefNaam} belt je</span>
+            </p>
+            <p className="text-teal-200/80 text-[11px] leading-tight">Wil je meegaan?</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => { void startBel(); }}
+            aria-label="Bell oproep accepteren"
+            className="shrink-0 h-9 px-4 rounded-full bg-[#0B7A7B] text-white text-[11px] font-bold flex items-center justify-center transition cursor-pointer hover:bg-[#0B4455]"
+          >
+            Accepteer
+          </button>
+          <button
+            type="button"
+            onClick={() => { onBelAfwijzen?.(); }}
+            aria-label="Bell oproep negeren"
+            className="shrink-0 h-9 px-4 rounded-full bg-white text-[#0B2735] text-[11px] font-bold flex items-center justify-center transition cursor-pointer hover:bg-gray-100 border border-gray-200"
+          >
+            Negeer
+          </button>
+        </div>
       )}
 
       {/* Zwevende chatknop met ongelezen-teller */}

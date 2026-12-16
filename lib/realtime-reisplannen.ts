@@ -57,6 +57,14 @@ export type DeelKalenderMaand = {
   bronId: string | null;
 };
 
+// Signaal dat ReX bij een deelnemer typt (live typindicator voor medereizigers).
+export type DeelTyptSignalering = {
+  // true = ReX is aan het typen, false = klaar
+  typt: boolean;
+  // Tab-id van de afzender; eigen signalen worden genegeerd
+  bronId: string | null;
+};
+
 export function deelkanaalNaam(token: string): string {
   return `reisplan:${token}`;
 }
@@ -90,7 +98,8 @@ export function abonneerOpDeelUpdates(
   onStatus?: (status: string) => void,
   onChatBerichten?: (waarschuwing: DeelChatWaarschuwing) => void,
   onBelSignalering?: (signalering: DeelBelSignalering) => void,
-  onKalenderMaand?: (signalering: DeelKalenderMaand) => void
+  onKalenderMaand?: (signalering: DeelKalenderMaand) => void,
+  onTyptWijziging?: (signalering: DeelTyptSignalering) => void
 ): () => void {
   const clientId = getClientId();
   const channel = supabase
@@ -135,6 +144,13 @@ export function abonneerOpDeelUpdates(
         bronId: typeof payload.bronId === 'string' ? payload.bronId : null,
       });
     })
+    .on('broadcast', { event: 'typt_wijziging' }, ({ payload }) => {
+      if (!payload || payload.bronId === clientId || !onTyptWijziging) return;
+      onTyptWijziging({
+        typt: payload.typt === true,
+        bronId: typeof payload.bronId === 'string' ? payload.bronId : null,
+      });
+    })
     .subscribe((status) => onStatus?.(status));
 
   return () => {
@@ -160,6 +176,28 @@ export async function broadcastKalenderMaand(token: string, maand: Date): Promis
       type: 'broadcast',
       event: 'kalender_maand',
       payload: { maand: maand.toISOString(), bronId: getClientId() },
+    }),
+  });
+}
+
+/**
+ * Stuurt een typt-wijziging (ReX typindicator) naar alle andere tabs van deze
+ * gedeelde reis, zodat medereizigers live zien dat ReX bezig is.
+ */
+export async function broadcastTypt(token: string, typt: boolean): Promise<void> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+  await fetch(`${url}/realtime/v1/api/broadcast`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: anonKey,
+      Authorization: `Bearer ${anonKey}`,
+    },
+    body: JSON.stringify({
+      type: 'broadcast',
+      event: 'typt_wijziging',
+      payload: { typt, bronId: getClientId() },
     }),
   });
 }

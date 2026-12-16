@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { supabase } from '@/lib/supabase';
 import { saveReisplan, generateReisId } from '@/lib/reisplannen';
-import { abonneerOpDeelUpdates, getClientId, broadcastKalenderMaand, type DeelWaarschuwing, type DeelChatBericht, type DeelChatWaarschuwing, type DeelBelSignalering, type DeelKalenderMaand } from '@/lib/realtime-reisplannen';
+import { abonneerOpDeelUpdates, getClientId, broadcastKalenderMaand, broadcastTypt, type DeelWaarschuwing, type DeelChatBericht, type DeelChatWaarschuwing, type DeelBelSignalering, type DeelKalenderMaand, type DeelTyptSignalering } from '@/lib/realtime-reisplannen';
 import { getUserPlan } from '@/lib/plan';
 import { Sparkles, Lock, MessageSquare, Map, Plus, ArrowRight, CheckCircle2, Loader2, User, Copy, Phone, CreditCard, RefreshCw, Share2, Mail, Link2 } from 'lucide-react';
 
@@ -358,6 +358,8 @@ export default function ReisplannerPage() {
   const meldingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Zichtbare kalendermaand, gesynchroniseerd met reisgenoten via Supabase Realtime.
   const [visibleMonth, setVisibleMonth] = useState<Date | null>(null);
+  // Live typindicator: ReX typt bij de penhouder, ontvangen via typt_wijziging broadcast.
+  const [rexTyptRemote, setRexTyptRemote] = useState(false);
   // Laatst naar de server gestuurde aanwezigheidsstap (token:stap), zodat
   // stapwissel-presence niet dubbel wordt verstuurd.
   const stapPresenceRef = useRef<string>('');
@@ -1129,6 +1131,9 @@ export default function ReisplannerPage() {
       },
       (signalering: DeelKalenderMaand) => {
         setVisibleMonth(new Date(signalering.maand));
+      },
+      (signalering: DeelTyptSignalering) => {
+        setRexTyptRemote(signalering.typt);
       }
     );
     return () => {
@@ -2276,7 +2281,7 @@ export default function ReisplannerPage() {
                 shareRole={shareRole}
                 isPenHolder={isPenHolder}
                 penHolderNaam={penHolderNaamServer}
-                penHolderTypt={penHolderTyptServer && !isPenHolder}
+                penHolderTypt={rexTyptRemote && !isPenHolder}
                 onNeemPen={neemPen}
                 stapBevestigingen={stapBevestigingen}
                 sharedToken={sharedToken}

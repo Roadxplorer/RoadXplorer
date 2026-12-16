@@ -1,6 +1,18 @@
 ﻿'use client';
 
 import React, { useRef, useEffect, useState } from 'react';
+import {
+  abonneerOpDeelUpdates,
+  getClientId,
+  broadcastKalenderMaand,
+  broadcastTypt,
+  type DeelWaarschuwing,
+  type DeelChatBericht,
+  type DeelChatWaarschuwing,
+  type DeelBelSignalering,
+  type DeelKalenderMaand,
+  type DeelTyptSignalering,
+} from '@/lib/realtime-reisplannen';
 import { DayPicker } from 'react-day-picker';
 import 'react-day-picker/dist/style.css';
 import { parseISO, format } from 'date-fns';
@@ -885,6 +897,11 @@ export default function ChatWizard({
     if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
     setRexTypt(true);
     setGebezigdeTekst('');
+    // Live typindicator naar alle gedeelde-reis tabs (penhouder stuurt,
+    // viewers ontvangen via typt_wijziging broadcast).
+    if (isSharedMode && sharedToken && broadcastTypt) {
+      void broadcastTypt(sharedToken, true);
+    }
     const duurMs = Math.min(5000, Math.max(1000, volledigeTekst.length * 22));
     const gestartOp = Date.now();
     const interval = setInterval(() => {
@@ -899,6 +916,10 @@ export default function ChatWizard({
         if (isIntro) setIntroVoltooid(true);
         if (volgendeStap) {
           setStap(volgendeStap);
+        }
+        // Typindicator uitzetten voor alle andere tabs.
+        if (isSharedMode && sharedToken && broadcastTypt) {
+          void broadcastTypt(sharedToken, false);
         }
       }
     }, 50);
@@ -918,7 +939,12 @@ export default function ChatWizard({
     if (isSharedMode && shareRole !== 'view' && onBevestigStap) {
       await onBevestigStap(stapSleutel, profielVoorServer).catch(() => null);
     }
-    gaVerder();
+    // Alleen de penhouder (of een solo-gebruiker zonder shared mode) start
+    // de ReX-typanimatie lokaal. Viewers wachten op de typt_wijziging-broadcast
+    // van de penhouder in plaats van zelf "ReX typt" te tonen.
+    if (!isSharedMode || isPenHolder) {
+      gaVerder();
+    }
   };
 
   const handleBevestigGezelschap = () => {
