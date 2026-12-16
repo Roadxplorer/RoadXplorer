@@ -305,6 +305,10 @@ export default function ChatWizard({
   penHolderTypt,
   onNeemPen,
   stapBevestigingen,
+  sharedToken,
+  broadcastKalenderMaand,
+  visibleMonth,
+  setVisibleMonth,
 }: ChatWizardProps) {
   const chatEindeRef = useRef<HTMLDivElement>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
