@@ -166,6 +166,9 @@ const stopBel = useCallback(async () => {
       belHeartbeatRef.current = null;
     }
     meldBelSignaal(false);
+    // Parent-staat direct wissen, zodat de inkomende-bell banner weg is
+    // voordat het realtime-signaal 'aan: false' binnengekomen is.
+    onBelAfwijzen?.();
     const room = belCallRef.current as import('livekit-client').Room | null;
     belCallRef.current = null;
     if (room) {
@@ -175,7 +178,7 @@ const stopBel = useCallback(async () => {
     setBelDeelnemers([]);
     setActieveSpreker(null);
     setGeluidAan(true);
-  }, [meldBelSignaal]);
+  }, [meldBelSignaal, onBelAfwijzen]);
 
   useEffect(() => () => { void stopBel(); }, [stopBel]);
 
