@@ -3,7 +3,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MessageCircle, X, Send, Phone, PhoneOff, Mic, MicOff } from 'lucide-react';
 import { getClientId, type DeelChatBericht } from '@/lib/realtime-reisplannen';
-import { Room, LocalAudioTrack, LocalVideoTrack } from 'livekit-client';
+import { Room, createLocalAudioTrack, RoomEvent } from 'livekit-client';
+import type { RemoteParticipant } from 'livekit-client';
+import { DisconnectReason } from '@livekit/protocol';
 
 interface DeelChatProps {
   berichten: DeelChatBericht[];
@@ -133,18 +135,17 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
     }).catch(() => {});
   }, [sharedToken, eigenNaam]);
 
-  const verversBelDeelnemers = (room: import('livekit-client').Room) => {
-    try {
-      // @ts-expect-error livekit-client types verschillen van gebruik
-      const deelnemers = Object.values(room.getParticipants() || {}).map((p: any) => ({
-        id: typeof p?.sessionId === 'string' ? p.sessionId : '',
-        naam: typeof p?.name === 'string' && p.name ? p.name : 'Reisgenoot',
-      })).filter((d: { id: string }) => d.id);
-      setBelDeelnemers(deelnemers);
-    } catch {
-      // Deelnemerslijst is informatief; een fout mag het gesprek niet breken.
-    }
-  };
+  const verversBelDeelnemers = (room: Room) => {
+  try {
+    const deelnemers = Array.from(room.remoteParticipants.values()).map((p: RemoteParticipant) => ({
+      id: p.identity,
+      naam: p.name || 'Reisgenoot',
+    })).filter((d: { id: string }) => d.id);
+    setBelDeelnemers(deelnemers);
+  } catch {
+    // Deelnemerslijst is informatief; een fout mag het gesprek niet breken.
+  }
+};
 
 const stopBel = useCallback(async () => {
     if (belHeartbeatRef.current) {
@@ -156,8 +157,6 @@ const stopBel = useCallback(async () => {
     belCallRef.current = null;
     if (room) {
       try { await room.disconnect(); } catch { /* al weg */ }
-      // @ts-expect-error livekit-client types
-      try { await room.close(); } catch { /* al gesloten */ }
     }
     setBelStatus('idle');
     setBelDeelnemers([]);
@@ -171,6 +170,7 @@ const startBel = async () => {
     if (!sharedToken || belStatus !== 'idle') return;
     setBelStatus('laden');
     setBelMelding(null);
+    let room: Room | null = null;
     try {
       const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}/bel`, {
         method: 'POST',
@@ -181,46 +181,46 @@ const startBel = async () => {
       if (!res.ok || !data?.success || !data.roomName || !data.token) {
         throw new Error(data?.fout || 'Bellen is nu niet beschikbaar.');
       }
-      // LiveKit Room instantiëren en joinen
-      const room = new Room({
-        // @ts-expect-error livekit-client types
-        url: process.env.NEXT_PUBLIC_LIVEKIT_URL!,
-        // @ts-expect-error livekit-client types
-        roomName: data.roomName,
-      });
+      // LiveKit Room instantiëren en joinen (kamer komt via het token-claim).
+      room = new Room();
       belCallRef.current = room;
-      room.on('participant-joined', (participant) => verversBelDeelnemers(room));
-      room.on('participant-left', (participant) => verversBelDeelnemers(room));
-      room.on('track-published', (track, participant) => {
+      room.on(RoomEvent.ParticipantConnected, (participant: RemoteParticipant) => verversBelDeelnemers(room!));
+      room.on(RoomEvent.ParticipantDisconnected, (participant: RemoteParticipant, disconnectReason?: DisconnectReason) => {
+        // Deelnemer verlaat de kamer — lijst verversen.
+        if (belCallRef.current === room) void verversBelDeelnemers(room!);
+      });
+      room.on(RoomEvent.TrackPublished, (publication: import('livekit-client').RemoteTrackPublication, participant: RemoteParticipant) => {
         // Microfoon/audio track here if needed
       });
-      room.on('track-subscribed', (track, participant) => {
+      room.on(RoomEvent.TrackSubscribed, (track: import('livekit-client').RemoteTrack, publication: import('livekit-client').RemoteTrackPublication, participant: RemoteParticipant) => {
         // Audio track subscribed here
       });
-      room.on('active-speaker-changed', (speakers) => {
+      room.on(RoomEvent.ActiveSpeakersChanged, (speakers: import('livekit-client').Participant[]) => {
         if (speakers && speakers.length > 0) {
           setActieveSpreker(speakers[speakers.length - 1]?.name || null);
         }
       });
-      room.on('error', (error) => {
-        console.error('LiveKit error:', error);
-        setBelMelding('Er ging iets mis met het gesprek.');
+      room.on(RoomEvent.MediaDevicesError, (error: Error) => {
+        console.error('MediaDevices error:', error);
+        setBelMelding(`Er ging iets mis met het gesprek. ${error.message}`);
+      });
+      room.on(RoomEvent.EncryptionError, (error: Error, participant?: import('livekit-client').Participant) => {
+        console.error('Encryption error:', error);
+        setBelMelding(`Er ging iets mis met het gesprek. ${error.message}`);
       });
       // Local audio track toevoegen (microfoon)
-      const localTrack = await LocalAudioTrack.createTrack({ frontFacing: false, muted: true });
+      const localTrack = await createLocalAudioTrack({});
       await room.localParticipant.publishTrack(localTrack);
-      await room.connect(data.token);
+      await room.connect(process.env.NEXT_PUBLIC_LIVEKIT_URL!, data.token);
       setBelStatus('in-gesprek');
-      verversBelDeelnemers(room);
+      verversBelDeelnemers(room!);
       if (belHeartbeatRef.current) clearInterval(belHeartbeatRef.current);
       belHeartbeatRef.current = setInterval(() => meldBelSignaal(true), 60_000);
     } catch (e: any) {
       console.error('Bellen starten mislukt:', e);
-      const call = belCallRef.current;
       belCallRef.current = null;
       if (room) {
         try { await room.disconnect(); } catch { /* al weg */ }
-        try { await room.close(); } catch { /* al gesloten */ }
       }
       setBelStatus('idle');
       const reden = typeof e?.errorMsg === 'string' && e.errorMsg
@@ -233,14 +233,9 @@ const startBel = async () => {
   };
 
 const wisselGeluid = () => {
-    const call = belCallRef.current as any;
+    const call = belCallRef.current as import('livekit-client').Room | null;
     if (!call) return;
-    // LiveKit: schakel audio aan/uit via de local participant
-    // @ts-expect-error livekit-client API
-    if (call?.localParticipant?.setAudio) {
-      // @ts-expect-error livekit-client API
-      call?.localParticipant?.setAudio?.(!geluidAan);
-    }
+    call.localParticipant.setMicrophoneEnabled(!geluidAan).catch(() => {});
     setGeluidAan(!geluidAan);
   };
 

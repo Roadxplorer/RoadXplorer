@@ -2,6 +2,7 @@ import { NextResponse, NextRequest, after } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { createHash, randomUUID } from 'crypto';
 import { AccessToken } from 'livekit-server-sdk';
+import type { VideoGrant } from 'livekit-server-sdk';
 
 // Helper: hash token voor opslag
 function hashToken(token: string): string {
@@ -24,20 +25,17 @@ function isVerlopen(rij: any): boolean {
 // Genereer een LiveKit-access-token voor een deelnemer om de bel-ruimte te joinen.
 // Kamer naam is gebaseerd op een hash van het share-token (zelfde patroon als Daily).
 // Token is 2 uur geldig en verleent publish/rechte voor audio-only gesprekken.
-function genereerLiveKitToken(shareToken: string, userName: string): string {
+async function genereerLiveKitToken(shareToken: string, userName: string): Promise<string> {
   const roomName = `rx-${createHash('sha256').update(`bel:${shareToken}`).digest('hex').slice(0, 20)}`;
   const at = new AccessToken(
     process.env.LIVEKIT_API_KEY!,
     process.env.LIVEKIT_API_SECRET!,
     {
       identity: userName,
+      ttl: 2 * 60 * 60,
     }
   );
-  at.room = roomName;
-  at.ttl = 2 * 60 * 60;
-  at.canPublish = true;
-  at.canSubscribe = true;
-  at.canPublishData = false;
+  at.addGrant({ room: roomName, canPublish: true, canSubscribe: true, canPublishData: false } as VideoGrant);
   return at.toJwt();
 }
 
@@ -714,7 +712,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
         const shareRole = await haalShareRol(admin, data.id);
         const userName = getShareNaamFromToken(token) || 'reiziger';
         const liveKitToken = bellenAanStatus()
-          ? genereerLiveKitToken(token, userName)
+          ? await genereerLiveKitToken(token, userName)
           : null;
         return NextResponse.json({
           success: true,
@@ -745,7 +743,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
       share_paid: true,
       share_role: 'edit',
       bellenAan: bellenAanStatus(),
-      liveKitToken: bellenAanStatus() ? genereerLiveKitToken(token, getShareNaamFromToken(token) || 'reiziger') : null,
+      liveKitToken: bellenAanStatus() ? await genereerLiveKitToken(token, getShareNaamFromToken(token) || 'reiziger') : null,
       dev: true,
     });
   }

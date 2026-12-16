@@ -1,46 +1,14 @@
 import { NextResponse, NextRequest, after } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { createHash } from 'crypto';
+import { AccessToken } from 'livekit-server-sdk';
+import type { VideoGrant } from 'livekit-server-sdk';
 
-// Belgesprek tijdens samen plannen: geeft een Daily-meetingtoken uit voor de
+// Belgesprek tijdens samen plannen: geeft een LiveKit-meetingtoken uit voor de
 // gedeelde reis achter deze deelcode en broadcast 'bel_actief' zodat
 // reisgenoten zien dat er gebeld wordt. Zelfde token-validatie als de
-// share-route (hash + vervaldatum); de Daily-sleutel blijft server-side.
+// share-route (hash + vervaldatum); de LiveKit-sleutels blijven server-side.
 // Hard €0: bij ontbrekende sleutel of BELLEN_UIT=1 weigeren we (fail-soft);
-// het Daily-dashboard heeft daarnaast een uitgavenlimiet van $0. Een
-// maandelijkse teller (tabel bel_verbruik) bewaakt de 10.000 deelnemer-minuten
-// van de gratis laag: per hartslag tellen we één minuut, en nieuwe tokens
-// worden geweigerd zodra de limiet bereikt is of de teller niet leesbaar is
-// (fail-closed, zodat bellen nooit ongeteld kan doorlopen).
-
-const DAILY_API = 'https://api.daily.co/v1';
-const BEL_LIMIET_PER_MAAND = 10_000;
-
-function belMaandKey(): string {
-  return new Date().toISOString().slice(0, 7);
-}
-
-// Huidige maandteller; null als de teller niet leesbaar is (migratie ontbreekt
-// of DB-fout) — de caller weigert dan fail-closed een token uit te geven.
-async function leesBelTeller(admin: any, maand: string): Promise<number | null> {
-  const { data, error } = await admin
-    .from('bel_verbruik')
-    .select('deelnemer_minuten')
-    .eq('maand', maand)
-    .maybeSingle();
-  if (error) {
-    console.error('Bel-teller lezen mislukt:', error.message);
-    return null;
-  }
-  return typeof data?.deelnemer_minuten === 'number' ? data.deelnemer_minuten : 0;
-}
-
-// Tel één deelnemer-minuut bij (atomaire RPC-upsert). Een fout mag een lopend
-// gesprek nooit breken; de limiet wordt bij tokenuitgifte bewaakt.
-async function telBelMinuut(admin: any, maand: string): Promise<void> {
-  const { error } = await admin.rpc('bel_minuten_toevoegen', { p_maand: maand, p_minuten: 1 });
-  if (error) console.error('Bel-minuut tellen mislukt:', error.message);
-}
 
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -92,19 +60,7 @@ async function broadcastBelSignalering(token: string, payload: Record<string, an
   }
 }
 
-async function dailyRequest(apiKey: string, pad: string, init?: RequestInit): Promise<{ status: number; data: any }> {
-  const res = await fetch(`${DAILY_API}${pad}`, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`,
-      ...(init?.headers || {}),
-    },
-  });
-  const data = await res.json().catch(() => null);
-  return { status: res.status, data };
-}
-
+// Export van de POST-handler
 export async function POST(request: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
 
@@ -143,77 +99,32 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
 
     if (actie === 'signaal') {
-      // Hartslag van een deelnemer (~elke minuut, plus één direct bij joinen):
-      // tel één deelnemer-minuut. Licht conservatieve benadering — bij twijfel
-      // liever te vroeg op dan doorbetaald worden.
-      if (aan) await telBelMinuut(admin, belMaandKey());
+      // Hartslag van een deelnemer: de bel-status zit al in de realtime-broadcast.
       after(async () => {
         await broadcastBelSignalering(token, { naam, aan, bronId });
       });
       return NextResponse.json({ success: true });
     }
 
-    const apiKey = process.env.DAILY_API_KEY;
-    if (!apiKey) {
+    // LiveKit-token: identiteit is de deelnamer, kamer is gekoppeld aan het
+    // share-token (zelfde hash als in de share-route).
+    const roomNaam = `rx-${createHash('sha256').update(`bel:${token}`).digest('hex').slice(0, 20)}`;
+    const apiKey = process.env.LIVEKIT_API_KEY;
+    const apiSecret = process.env.LIVEKIT_API_SECRET;
+    if (!apiKey || !apiSecret) {
       return NextResponse.json({ success: false, fout: 'Bellen is niet ingesteld.', code: 'BELLEN_NIET_INGESTELD' }, { status: 503 });
     }
-
-    // Harde maandlimiet van de gratis Daily-laag. Zonder leesbare teller geven
-    // we géén token uit (fail-closed); lopende gesprekken worden hiermee niet
-    // afgebroken, alleen nieuwe deelnemers tegengehouden.
-    const verbruik = await leesBelTeller(admin, belMaandKey());
-    if (verbruik === null) {
-      return NextResponse.json({ success: false, fout: 'Bellen is niet ingesteld.', code: 'BEL_TELLER_NIET_INGESTELD' }, { status: 503 });
-    }
-    if (verbruik >= BEL_LIMIET_PER_MAAND) {
-      return NextResponse.json({ success: false, fout: 'Bellen is deze maand op — de gratis limiet van 10.000 minuten is bereikt. De chat blijft gewoon werken.', code: 'BEL_LIMIET_BEREIKT' }, { status: 503 });
-    }
-
-    // Roomnaam uit een hash van de deelcode afleiden: de ruwe deelcode komt
-    // nooit in een Daily-URL of log terecht. De room is 'private', dus zonder
-    // geldig meetingtoken (alleen via deze endpoint-validatie) kom je er niet in.
-    const roomNaam = `rx-${createHash('sha256').update(`bel:${token}`).digest('hex').slice(0, 20)}`;
-
-    let kamer = await dailyRequest(apiKey, `/rooms/${roomNaam}`);
-    if (kamer.status === 404) {
-      kamer = await dailyRequest(apiKey, '/rooms', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: roomNaam,
-          privacy: 'private',
-          properties: { enable_recording: false, enable_screenshare: false },
-        }),
-      });
-      if (kamer.status >= 400) {
-        // Twee starters tegelijk: de ander heeft de room al aangemaakt.
-        kamer = await dailyRequest(apiKey, `/rooms/${roomNaam}`);
-      }
-    }
-    if (kamer.status >= 400 || !kamer.data?.url) {
-      console.error('Daily room ophalen/aanmaken mislukt:', kamer.status);
-      return NextResponse.json({ success: false, fout: 'Bellen is nu niet beschikbaar. Probeer het later opnieuw.' }, { status: 502 });
-    }
-
-    const tokenRes = await dailyRequest(apiKey, '/meeting-tokens', {
-      method: 'POST',
-      body: JSON.stringify({
-        properties: {
-          room_name: roomNaam,
-          user_name: naam,
-          start_video_off: true,
-          exp: Math.floor(Date.now() / 1000) + 2 * 60 * 60,
-        },
-      }),
+    const at = new AccessToken(apiKey, apiSecret, {
+      identity: naam,
+      ttl: 2 * 60 * 60,
     });
-    if (tokenRes.status >= 400 || !tokenRes.data?.token) {
-      console.error('Daily meetingtoken aanmaken mislukt:', tokenRes.status);
-      return NextResponse.json({ success: false, fout: 'Bellen is nu niet beschikbaar. Probeer het later opnieuw.' }, { status: 502 });
-    }
+    at.addGrant({ room: roomNaam, canPublish: true, canSubscribe: true, canPublishData: false } as VideoGrant);
+    const tokenStr = await at.toJwt();
 
     after(async () => {
       await broadcastBelSignalering(token, { naam, aan: true, bronId });
     });
-    return NextResponse.json({ success: true, roomUrl: kamer.data.url as string, token: tokenRes.data.token as string });
+    return NextResponse.json({ success: true, roomName: roomNaam, token: tokenStr });
   } catch (fout) {
     console.error('Bel-endpoint fout:', fout);
     return NextResponse.json({ success: false, fout: 'Bellen is nu niet beschikbaar. Probeer het later opnieuw.' }, { status: 500 });
