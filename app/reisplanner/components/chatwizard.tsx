@@ -1798,6 +1798,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                     <DayPicker
                       mode="range"
                       numberOfMonths={1}
+                      defaultMonth={profiel.startDatum ? parseISO(profiel.startDatum) : new Date()}
                       locale={nl}
                       weekStartsOn={1}
                       formatters={{

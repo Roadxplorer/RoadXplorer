@@ -185,6 +185,8 @@ const STEP_CONFIRMATION_FIELDS: Record<string, string[]> = {
 const FIELD_LABELS: Record<string, string> = {
   bestemming: 'Bestemming',
   vertrekLocatie: 'Vertrekplek',
+  vertrekLat: 'Vertrekbreedte',
+  vertrekLng: 'Vertreklengte',
   aankomstLocatie: 'Aankomstplek',
   startDatum: 'Startdatum',
   eindDatum: 'Einddatum',
