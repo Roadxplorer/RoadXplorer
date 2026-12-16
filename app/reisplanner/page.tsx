@@ -389,14 +389,9 @@ export default function ReisplannerPage() {
     ? false
     : (!isSharedMode || !penHolderNaamServer || penHolderNaamServer === eigenNaam);
   useEffect(() => { isPenHolderRef.current = isPenHolder; }, [isPenHolder]);
-  // Typindicator van de penhouder (presence-flag `typt`, alleen geldig als de
-  // bijbehorende aanwezigheid vers is — een tab die halverwege het typen
-  // sloot laat zo geen eeuwige "ReX typt…" achter).
-  const penHouderDeelnemer = penHolderNaamServer
-    ? ((((sharedPlanData as any)?._participants as any[]) || []).find((p: any) => p?.name === penHolderNaamServer) as any)
-    : null;
-  const penHolderTyptServer = Boolean(penHouderDeelnemer?.typt && penHouderDeelnemer?.lastSeenAt
-    && Date.now() - new Date(penHouderDeelnemer.lastSeenAt).getTime() < 30000);
+  // Typindicator van de penhouder wordt nu via de typt_wijziging broadcast
+  // binnengekomen (rexTyptRemote state), niet via de zware plan_gewijzigd
+  // presence-flag die afhankelijk is van plan_data in de broadcast.
   // Ref: plan_data uit claim-response (als de claim slaagde, voor AI-input).
   const claimPlanRef = useRef<any>(null);
 
