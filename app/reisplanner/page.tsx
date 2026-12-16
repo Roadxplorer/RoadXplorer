@@ -2248,7 +2248,7 @@ export default function ReisplannerPage() {
         /* GEGEDEELDE REIS (via ?t=<token>) — geen login vereist */
         <>
         {sharedBanner}
-        {(mijnGestart || sharedGestart) && !isDashboardView ? (
+        {((mijnGestart || sharedGestart) || Array.isArray(profiel.dagPlanningsLijst) && profiel.dagPlanningsLijst.length > 0 || typeof profiel.bestemming === 'string' && profiel.bestemming.trim()) && !isDashboardView ? (
           <>
             <div className="w-full px-2 sm:px-4 lg:px-6 mt-4 pb-safe">
               <ChatWizard
