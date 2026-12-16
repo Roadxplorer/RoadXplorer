@@ -229,6 +229,7 @@ const startBel = async () => {
         throw new Error('NEXT_PUBLIC_LIVEKIT_URL is niet geconfigureerd in Vercel environment variables. Zie de README voor instructies.');
       }
       console.log('🔗 Connecting to LiveKit at:', liveKitUrl);
+      console.log('📋 Room:', data.roomName, '| Token preview:', data.token?.slice(0, 40) + '…');
       await room.connect(liveKitUrl, data.token);
       await room.localParticipant.publishTrack(localTrack);
       setBelStatus('in-gesprek');
@@ -238,6 +239,12 @@ const startBel = async () => {
       belHeartbeatRef.current = setInterval(() => meldBelSignaal(true), 60_000);
     } catch (e: any) {
       console.error('Bellen starten mislukt:', e);
+      console.error('Foutdetails:', {
+        message: e?.message,
+        errorMsg: e?.errorMsg,
+        code: e?.code,
+        status: e?.status,
+      });
       belCallRef.current = null;
       if (room) {
         try { await room.disconnect(); } catch { /* al weg */ }

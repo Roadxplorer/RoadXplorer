@@ -111,6 +111,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const roomNaam = `rx-${createHash('sha256').update(`bel:${token}`).digest('hex').slice(0, 20)}`;
     const apiKey = process.env.LIVEKIT_API_KEY;
     const apiSecret = process.env.LIVEKIT_API_SECRET;
+    console.log('🔑 LiveKit API key present:', Boolean(apiKey), '| secret present:', Boolean(apiSecret));
     if (!apiKey || !apiSecret) {
       return NextResponse.json({ success: false, fout: 'Bellen is niet ingesteld.', code: 'BELLEN_NIET_INGESTELD' }, { status: 503 });
     }
@@ -120,13 +121,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     });
     at.addGrant({ room: roomNaam, canPublish: true, canSubscribe: true, canPublishData: false } as VideoGrant);
     const tokenStr = await at.toJwt();
+    console.log('🎫 LiveKit token generated, room:', roomNaam, '| token preview:', tokenStr?.slice(0, 40) + '…');
 
     after(async () => {
       await broadcastBelSignalering(token, { naam, aan: true, bronId });
     });
     return NextResponse.json({ success: true, roomName: roomNaam, token: tokenStr });
-  } catch (fout) {
-    console.error('Bel-endpoint fout:', fout);
+  } catch (fout: any) {
+    console.error('Bel-endpoint fout:', fout?.message || fout, '| code:', fout?.code);
     return NextResponse.json({ success: false, fout: 'Bellen is nu niet beschikbaar. Probeer het later opnieuw.' }, { status: 500 });
   }
 }

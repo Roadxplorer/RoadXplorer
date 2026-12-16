@@ -86,7 +86,7 @@ export function isVlagOfKaartBeeld(url: string): boolean {
   }
   genormaliseerd = genormaliseerd.replace(/[_-]/g, ' ').toLowerCase();
   if (genormaliseerd.includes('.svg') || genormaliseerd.includes('.eps')) return true;
-  return /(^|[^a-z])(flag|vlag|vaandel|banner|map|kaart|locator|emblem|seal|zegel|signet|wapen|blazoen|blazon|coat of arms|persoon|personen|people|person|portret|portrait|selfie|gezicht|face|faces|man|woman|women|men|boy|girl|child|children|baby|monnik|monk|priest|priester|soldaat|soldier|soldiers|military|leger|politicus|politician|president|minister|king|queen|koning|koningin|paus|pope|acteur|actrice|actor|actress|zanger|singer|musician|muzikant|kunstenaar|writer|schrijver|dichter|product|producten|logo|merk|brand|label|verpakking|packaging|food|voedsel|eten|gerecht|dish|cuisine|keuken|kitchen|recipe|recept|ingredient|ingredienten|meal|maaltijd|ontbijt|breakfast|lunch|dinner|snack|dessert|taart|cake|kaas|cheese|chocolade|chocolate|koffie|coffee|thee|tea|wijn|wine|bier|beer|bottle|fles|glas|blik|sticker|poster|affiche|advertentie|advertisement|shop|winkel|store|souvenir|cadeau|gift|markt|market|kraam|stall|standbeeld|statue|sculpture|beeldhouwwerk|painting|schilderij|drawing|tekening|illustration|illustratie|sketch|schets|cartoon|comic|meme|diagram|grafiek|chart|tabel|signature|handtekening|autograph|stamp|postzegel|coin|munt|banknote|bankbiljet|currency|penning|medal|medaille|icon|icoon|symbool|symbol|inscription|inscriptie|plaque|gedenkplaat|screenshot)([^a-z]|$)/.test(genormaliseerd);
+  return /(^|[^a-z])(flag|vlag|vaandel|banner|map|kaart|locator|location|plaats|topographic|topografisch|politieke|political|emblem|seal|zegel|signet|wapen|blazoen|blazon|coat of arms|persoon|personen|people|person|portret|portrait|selfie|gezicht|face|faces|man|woman|women|men|boy|girl|child|children|baby|monnik|monk|priest|priester|soldaat|soldier|soldiers|military|leger|politicus|politician|president|minister|king|queen|koning|koningin|paus|pope|acteur|actrice|actor|actress|zanger|singer|musician|muzikant|kunstenaar|writer|schrijver|dichter|product|producten|logo|merk|brand|label|verpakking|packaging|food|voedsel|eten|gerecht|dish|cuisine|keuken|kitchen|recipe|recept|ingredient|ingredienten|meal|maaltijd|ontbijt|breakfast|lunch|dinner|snack|dessert|taart|cake|kaas|cheese|chocolade|chocolate|koffie|coffee|thee|tea|wijn|wine|bier|beer|bottle|fles|glas|blik|sticker|poster|affiche|advertentie|advertisement|shop|winkel|store|souvenir|cadeau|gift|markt|market|kraam|stall|standbeeld|statue|sculpture|beeldhouwwerk|painting|schilderij|drawing|tekening|illustration|illustratie|sketch|schets|cartoon|comic|meme|diagram|grafiek|chart|tabel|signature|handtekening|autograph|stamp|postzegel|coin|munt|banknote|bankbiljet|currency|penning|medal|medaille|icon|icoon|symbool|symbol|inscription|inscriptie|plaque|gedenkplaat|screenshot)([^a-z]|$)/.test(genormaliseerd);
 }
 
 // Staand formaat (hoger dan breed) is bij plaatsbeelden vrijwel nooit een
@@ -172,6 +172,10 @@ async function wikipediaSearchFoto(query: string, lang: string, breedte = 1280):
 }
 
 export async function fetchDestinationImage(destination: string, breedte = 1920): Promise<string | null> {
+  // Gecureerde Unsplash-afbeelding (natuur of stad) heeft voorrang op Wikipedia,
+  // zodat er nooit kaarten of foto's van mensen verschijnen bij bestemmingen.
+  const gecurateerd = getDestinationImage(destination);
+  if (gecurateerd) return gecurateerd;
   return fetchPlaceImage(destination, breedte);
 }
 
@@ -198,13 +202,14 @@ async function wikipediaSummaryOrigineel(query: string, lang: string): Promise<s
 export async function fetchHeroImage(place: string): Promise<string | null> {
   const naam = (place || '').trim();
   if (naam.length < 2) return null;
+  // Gecureerde Unsplash-afbeelding (natuur of stad) heeft voorrang op Wikipedia.
+  const gecurateerd = getDestinationImage(naam);
+  if (gecurateerd) return gecurateerd;
   const key = `hero|${naam.toLowerCase()}`;
   if (PLAATS_FOTO_CACHE.has(key)) return PLAATS_FOTO_CACHE.get(key)!;
   const mapped = LANDMARK_BY_DESTINATION[naam];
-  // Eerst de exacte plek zelf, daarna een landmark in hetzelfde land. Bij een
-  // landnaam weigert de vlagfilter het vlag-beeld van de landpagina, waardoor
-  // automatisch de landmark-foto volgt.
-  const fasen: string[][] = [normaliseerNamen(naam), ...(mapped ? [normaliseerNamen(mapped)] : [])];
+  // Eerst de specifieke landmark (natuur/stad), daarna de exacte plek zelf.
+  const fasen: string[][] = [...(mapped ? [normaliseerNamen(mapped)] : []), normaliseerNamen(naam)];
   let gevonden: string | null = null;
   for (const varianten of fasen) {
     if (gevonden) break;
@@ -229,14 +234,19 @@ export async function fetchPlaceImage(place: string, breedte = 1280): Promise<st
   const naam = (place || '').trim();
   if (naam.length < 2) return null;
 
+  // Gecureerde Unsplash-afbeelding (natuur of stad) heeft voorrang op Wikipedia,
+  // zodat er nooit kaarten of foto's van mensen verschijnen bij bestemmingen.
+  const gecurateerd = getDestinationImage(naam);
+  if (gecurateerd) return gecurateerd;
+
   const key = `${naam.toLowerCase()}|${breedte}`;
   if (PLAATS_FOTO_CACHE.has(key)) return PLAATS_FOTO_CACHE.get(key)!;
 
   const mapped = LANDMARK_BY_DESTINATION[naam];
-  // Zoekvolgorde per fase: eerst de exacte plek zelf (stad/regio/landmark),
-  // daarna een landmark in hetzelfde land. Per fase: directe samenvatting
+  // Zoekvolgorde per fase: eerst de specifieke landmark (natuur/stad), daarna
+  // de exacte plek zelf (stad/regio/land). Per fase: directe samenvatting
   // (nl → en), daarna zoekopdracht (nl → en) als fallback.
-  const fasen: string[][] = [normaliseerNamen(naam), ...(mapped ? [normaliseerNamen(mapped)] : [])];
+  const fasen: string[][] = [...(mapped ? [normaliseerNamen(mapped)] : []), normaliseerNamen(naam)];
 
   let gevonden: string | null = null;
 
