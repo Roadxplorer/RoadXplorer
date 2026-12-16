@@ -334,15 +334,11 @@ function hashSeed(seed: string): number {
   return h;
 }
 
-// Leid een thema af uit de tekst van een dag (berg, fjord, zee, bos, meer, stad...).
+// Leid een thema af uit de tekst van een dag: alleen 'natuur' of 'stad'.
 export function premiumThema(tekst: string): string {
   const t = (tekst || '').toLowerCase();
-  if (/fjord|kust|zee|strand|eiland|baai/.test(t)) return 'fjord';
-  if (/berg|pas|top|gletsjer|hoogte|alpen/.test(t)) return 'bergen';
-  if (/bos|woud|natuurpark|vallei/.test(t)) return 'bos';
-  if (/meer|plas|rivier|waterval/.test(t)) return 'meer';
+  if (/natuur|landschap|wandel|berg|pas|top|gletsjer|hoogte|alpen|bos|woud|natuurpark|vallei|meer|plas|rivier|waterval/.test(t)) return 'natuur';
   if (/stad|city|dorp|markt|centrum|kerk|kasteel/.test(t)) return 'stad';
-  if (/camping|camperplaats|overnacht|stellplatz/.test(t)) return 'camping';
   return 'natuur';
 }
 

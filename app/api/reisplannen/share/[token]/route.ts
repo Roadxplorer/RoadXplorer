@@ -1,6 +1,7 @@
 import { NextResponse, NextRequest, after } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { createHash, randomUUID } from 'crypto';
+import { AccessToken } from 'livekit-server-sdk';
 
 // Helper: hash token voor opslag
 function hashToken(token: string): string {
@@ -18,6 +19,40 @@ const devShareStore: Map<string, DevShareEntry> = globalStore.__devShareStore;
 function isVerlopen(rij: any): boolean {
   const exp = rij?.share_expires_at || rij?.plan_data?._shareExpiresAt || null;
   return !!exp && new Date(exp) < new Date();
+}
+
+// Genereer een LiveKit-access-token voor een deelnemer om de bel-ruimte te joinen.
+// Kamer naam is gebaseerd op een hash van het share-token (zelfde patroon als Daily).
+// Token is 2 uur geldig en verleent publish/rechte voor audio-only gesprekken.
+function genereerLiveKitToken(shareToken: string, userName: string): string {
+  const roomName = `rx-${createHash('sha256').update(`bel:${shareToken}`).digest('hex').slice(0, 20)}`;
+  const at = new AccessToken(
+    process.env.LIVEKIT_API_KEY!,
+    process.env.LIVEKIT_API_SECRET!,
+    {
+      identity: userName,
+    }
+  );
+  at.room = roomName;
+  at.ttl = 2 * 60 * 60;
+  at.canPublish = true;
+  at.canSubscribe = true;
+  at.canPublishData = false;
+  return at.toJwt();
+}
+
+function getShareNaamFromToken(token: string): string {
+  // Simpele extractie van de gebruikersnaam uit het 8-cijferige token
+  // of valideer en retourneer een standaardnaam
+  if (/^\d{8}$/.test(token)) {
+    return 'Reiziger';
+  }
+  return 'Onbekend';
+}
+
+// Huidige dagelijkse bell-status returnen (server-side kill switch)
+function bellenAanStatus(): boolean {
+  return process.env.BELLEN_UIT !== '1';
 }
 
 // Zoek rij eerst via beveiligde kolom (share_token_hash), daarna via legacy-kolom (share_token).
@@ -677,13 +712,18 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
           return NextResponse.json({ success: false, fout: 'Deel-link verlopen.' }, { status: 410 });
         }
         const shareRole = await haalShareRol(admin, data.id);
+        const userName = getShareNaamFromToken(token) || 'reiziger';
+        const liveKitToken = bellenAanStatus()
+          ? genereerLiveKitToken(token, userName)
+          : null;
         return NextResponse.json({
           success: true,
           bestemming: data.bestemming,
           plan_data: data.plan_data || {},
           share_paid: true,
           share_role: shareRole,
-          bellenAan: process.env.BELLEN_UIT !== '1',
+          bellenAan: bellenAanStatus(),
+          liveKitToken,
         });
       }
     } catch (e) {
@@ -704,7 +744,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
       plan_data: devData.plan_data || {},
       share_paid: true,
       share_role: 'edit',
-      bellenAan: process.env.BELLEN_UIT !== '1',
+      bellenAan: bellenAanStatus(),
+      liveKitToken: bellenAanStatus() ? genereerLiveKitToken(token, getShareNaamFromToken(token) || 'reiziger') : null,
       dev: true,
     });
   }

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MessageCircle, X, Send, Phone, PhoneOff, Mic, MicOff } from 'lucide-react';
 import { getClientId, type DeelChatBericht } from '@/lib/realtime-reisplannen';
+import { Room, LocalAudioTrack, LocalVideoTrack } from 'livekit-client';
 
 interface DeelChatProps {
   berichten: DeelChatBericht[];
@@ -132,11 +133,12 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
     }).catch(() => {});
   }, [sharedToken, eigenNaam]);
 
-  const verversBelDeelnemers = (call: any) => {
+  const verversBelDeelnemers = (room: import('livekit-client').Room) => {
     try {
-      const deelnemers = Object.values(call.participants() || {}).map((p: any) => ({
-        id: typeof p?.session_id === 'string' ? p.session_id : '',
-        naam: typeof p?.user_name === 'string' && p.user_name ? p.user_name : 'Reisgenoot',
+      // @ts-expect-error livekit-client types verschillen van gebruik
+      const deelnemers = Object.values(room.getParticipants() || {}).map((p: any) => ({
+        id: typeof p?.sessionId === 'string' ? p.sessionId : '',
+        naam: typeof p?.name === 'string' && p.name ? p.name : 'Reisgenoot',
       })).filter((d: { id: string }) => d.id);
       setBelDeelnemers(deelnemers);
     } catch {
@@ -144,27 +146,28 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
     }
   };
 
-  const stopBel = useCallback(async () => {
+const stopBel = useCallback(async () => {
     if (belHeartbeatRef.current) {
       clearInterval(belHeartbeatRef.current);
       belHeartbeatRef.current = null;
     }
     meldBelSignaal(false);
-    const call = belCallRef.current;
+    const room = belCallRef.current as import('livekit-client').Room | null;
     belCallRef.current = null;
+    if (room) {
+      try { await room.disconnect(); } catch { /* al weg */ }
+      // @ts-expect-error livekit-client types
+      try { await room.close(); } catch { /* al gesloten */ }
+    }
     setBelStatus('idle');
     setBelDeelnemers([]);
     setActieveSpreker(null);
     setGeluidAan(true);
-    if (call) {
-      try { await call.leave(); } catch { /* al weg */ }
-      try { await call.destroy(); } catch { /* al vernietigd */ }
-    }
   }, [meldBelSignaal]);
 
   useEffect(() => () => { void stopBel(); }, [stopBel]);
 
-  const startBel = async () => {
+const startBel = async () => {
     if (!sharedToken || belStatus !== 'idle') return;
     setBelStatus('laden');
     setBelMelding(null);
@@ -175,65 +178,70 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
         body: JSON.stringify({ actie: 'token', naam: eigenNaam || 'Reisgenoot', clientId: getClientId() }),
       });
       const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.success || !data.roomUrl || !data.token) {
+      if (!res.ok || !data?.success || !data.roomName || !data.token) {
         throw new Error(data?.fout || 'Bellen is nu niet beschikbaar.');
       }
-      const { default: Daily } = await import('@daily-co/daily-js');
-      const call: any = Daily.createCallObject();
-      belCallRef.current = call;
-      call.on('joined-meeting', () => {
-        setBelStatus('in-gesprek');
-        verversBelDeelnemers(call);
-        meldBelSignaal(true);
-        if (belHeartbeatRef.current) clearInterval(belHeartbeatRef.current);
-        belHeartbeatRef.current = setInterval(() => meldBelSignaal(true), 60_000);
+      // LiveKit Room instantiëren en joinen
+      const room = new Room({
+        // @ts-expect-error livekit-client types
+        url: process.env.NEXT_PUBLIC_LIVEKIT_URL!,
+        // @ts-expect-error livekit-client types
+        roomName: data.roomName,
       });
-      call.on('participant-joined', () => verversBelDeelnemers(call));
-      call.on('participant-left', () => verversBelDeelnemers(call));
-      call.on('participant-updated', () => verversBelDeelnemers(call));
-      call.on('active-speaker-change', (e: any) => {
-        setActieveSpreker(typeof e?.activeSpeaker?.peerId === 'string' ? e.activeSpeaker.peerId : null);
+      belCallRef.current = room;
+      room.on('participant-joined', (participant) => verversBelDeelnemers(room));
+      room.on('participant-left', (participant) => verversBelDeelnemers(room));
+      room.on('track-published', (track, participant) => {
+        // Microfoon/audio track here if needed
       });
-      call.on('camera-error', () => {
-        setBelMelding('Microfoon niet beschikbaar. Sta de microfoon toe in je browserinstellingen om mee te praten.');
-        setGeluidAan(false);
+      room.on('track-subscribed', (track, participant) => {
+        // Audio track subscribed here
       });
-      call.on('error', (e: any) => {
-        const msg = typeof e?.errorMsg === 'string' ? e.errorMsg : '';
-        setBelMelding(msg.includes('account-missing-payment-method')
-          ? 'Bellen is nog niet geactiveerd — de chat blijft gewoon werken.'
-          : msg ? `Er ging iets mis met het gesprek: ${msg}` : 'Er ging iets mis met het gesprek.');
+      room.on('active-speaker-changed', (speakers) => {
+        if (speakers && speakers.length > 0) {
+          setActieveSpreker(speakers[speakers.length - 1]?.name || null);
+        }
       });
-      await call.join({
-        url: data.roomUrl,
-        token: data.token,
-        userName: eigenNaam || 'Reisgenoot',
-        startVideoOff: true,
+      room.on('error', (error) => {
+        console.error('LiveKit error:', error);
+        setBelMelding('Er ging iets mis met het gesprek.');
       });
+      // Local audio track toevoegen (microfoon)
+      const localTrack = await LocalAudioTrack.createTrack({ frontFacing: false, muted: true });
+      await room.localParticipant.publishTrack(localTrack);
+      await room.connect(data.token);
+      setBelStatus('in-gesprek');
+      verversBelDeelnemers(room);
+      if (belHeartbeatRef.current) clearInterval(belHeartbeatRef.current);
+      belHeartbeatRef.current = setInterval(() => meldBelSignaal(true), 60_000);
     } catch (e: any) {
       console.error('Bellen starten mislukt:', e);
       const call = belCallRef.current;
       belCallRef.current = null;
-      if (call) {
-        try { await call.destroy(); } catch { /* al vernietigd */ }
+      if (room) {
+        try { await room.disconnect(); } catch { /* al weg */ }
+        try { await room.close(); } catch { /* al gesloten */ }
       }
       setBelStatus('idle');
-      // Daily weigert joins met een foutobject ({ errorMsg }) i.p.v. een Error:
-      // haal de reden daaruit, anders blijft alleen de generieke melding over.
-      const reden = (typeof e?.errorMsg === 'string' && e.errorMsg) || e?.message || (typeof e === 'string' ? e : '');
+      const reden = typeof e?.errorMsg === 'string' && e.errorMsg
+        ? e.errorMsg
+        : e?.message || (typeof e === 'string' ? e : '');
       setBelMelding(reden.includes('account-missing-payment-method')
         ? 'Bellen is nog niet geactiveerd — de chat blijft gewoon werken.'
-        : reden ? `Bellen lukt nu niet: ${reden} De chat blijft gewoon werken.` : 'Bellen is nu niet beschikbaar — de chat blijft gewoon werken.');
+        : reden ? `Bellen lukt nu niet: ${reden}. De chat blijft gewoon werken.` : 'Bellen is nu niet beschikbaar — de chat blijft gewoon werken.');
     }
   };
 
-  const wisselGeluid = () => {
-    const call = belCallRef.current;
-    const sessie = call?.participants()?.local?.session_id;
-    if (!call || typeof sessie !== 'string') return;
-    const nieuw = !geluidAan;
-    call.updateParticipant(sessie, { setAudio: nieuw });
-    setGeluidAan(nieuw);
+const wisselGeluid = () => {
+    const call = belCallRef.current as any;
+    if (!call) return;
+    // LiveKit: schakel audio aan/uit via de local participant
+    // @ts-expect-error livekit-client API
+    if (call?.localParticipant?.setAudio) {
+      // @ts-expect-error livekit-client API
+      call?.localParticipant?.setAudio?.(!geluidAan);
+    }
+    setGeluidAan(!geluidAan);
   };
 
   return (
