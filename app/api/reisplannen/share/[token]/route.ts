@@ -35,7 +35,7 @@ async function genereerLiveKitToken(shareToken: string, userName: string): Promi
       ttl: 2 * 60 * 60,
     }
   );
-  at.addGrant({ room: roomName, canPublish: true, canSubscribe: true, canPublishData: false } as VideoGrant);
+  at.addGrant({ room: roomName, roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: false } as VideoGrant);
   return at.toJwt();
 }
 

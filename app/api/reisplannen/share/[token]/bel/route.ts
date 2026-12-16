@@ -119,7 +119,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       identity: naam,
       ttl: 2 * 60 * 60,
     });
-    at.addGrant({ room: roomNaam, canPublish: true, canSubscribe: true, canPublishData: false } as VideoGrant);
+    at.addGrant({ room: roomNaam, roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: false } as VideoGrant);
     const tokenStr = await at.toJwt();
     console.log('🎫 LiveKit token generated, room:', roomNaam, '| token preview:', tokenStr?.slice(0, 40) + '…');
 
