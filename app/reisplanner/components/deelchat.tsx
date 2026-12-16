@@ -15,12 +15,13 @@ interface DeelChatProps {
   sharedToken?: string | null;
   belEnabled?: boolean;
   belActiefNaam?: string | null;
+  onBelAfwijzen?: () => void;
 }
 
 // Zwevende chatknop + uitklapbaar paneel voor de live samenwerking in
 // gedeelde modus (lobby, ChatWizard en reisdashboard). Berichten lopen via
 // de share-API + realtime-broadcast van de gedeelde reis.
-export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTijd, sharedToken, belEnabled = false, belActiefNaam = null }: DeelChatProps) {
+export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTijd, sharedToken, belEnabled = false, belActiefNaam = null, onBelAfwijzen }: DeelChatProps) {
   const [open, setOpen] = useState(false);
   const [invoer, setInvoer] = useState('');
   // Id van het laatst gelezen bericht; bepaalt de ongelezen-teller.
@@ -210,8 +211,9 @@ const startBel = async () => {
       });
       // Local audio track toevoegen (microfoon)
       const localTrack = await createLocalAudioTrack({});
-      await room.localParticipant.publishTrack(localTrack);
+      // Verbind EERST met de LiveKit-server; pas dan publiceren we de track.
       await room.connect(process.env.NEXT_PUBLIC_LIVEKIT_URL!, data.token);
+      await room.localParticipant.publishTrack(localTrack);
       setBelStatus('in-gesprek');
       verversBelDeelnemers(room!);
       if (belHeartbeatRef.current) clearInterval(belHeartbeatRef.current);
@@ -283,11 +285,42 @@ const wisselGeluid = () => {
                   </button>
                 </div>
               )}
+              {/* Inkomende bell: duidelijke banner met accepteer/negeer */}
+              {belStatus === 'idle' && belActiefNaam && (
+                <div className="flex flex-col gap-1.5">
+                  <div className="inline-flex items-center gap-2 rounded-full bg-amber-400 text-[#0B2735] px-3 py-1 text-[11px] font-bold">
+                    <Phone className="w-3 h-3 shrink-0" />
+                    {belActiefNaam} belt je
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => { void startBel(); }}
+                      aria-label="Bell oproep accepteren"
+                      className="flex-1 h-9 rounded-full bg-[#0B7A7B] text-white text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer hover:bg-[#0B4455]"
+                    >
+                      Accepteer
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { onBelAfwijzen?.(); }}
+                      aria-label="Bell oproep negeren"
+                      className="h-9 rounded-full bg-white text-[#0B2735] text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer hover:bg-gray-100 border border-gray-200"
+                    >
+                      Negeer
+                    </button>
+                  </div>
+                </div>
+              )}
               {belStatus === 'laden' && (
                 <p className="text-[11px] font-bold text-[#0B4455]">Bellen wordt gestart…</p>
               )}
               {belStatus === 'in-gesprek' ? (
-                <div>
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <Phone className="w-4 h-4 text-[#0B7A7B]" />
+                    <p className="text-[11px] font-bold text-[#0B2735]">In gesprek{belActiefNaam ? ` met ${belActiefNaam}` : ''}</p>
+                  </div>
                   <div className="flex flex-wrap gap-1.5">
                     {belDeelnemers.map((d) => (
                       <span
@@ -320,11 +353,6 @@ const wisselGeluid = () => {
                     </button>
                   </div>
                 </div>
-              ) : belStatus === 'idle' && belActiefNaam ? (
-                <p className="text-[11px] font-bold text-[#0B4455] leading-snug flex items-center gap-1.5">
-                  <Phone className="w-3.5 h-3.5 shrink-0 text-[#0B7A7B]" />
-                  {belActiefNaam} is aan het bellen — tik op de belknop om mee te doen.
-                </p>
               ) : null}
             </div>
           )}

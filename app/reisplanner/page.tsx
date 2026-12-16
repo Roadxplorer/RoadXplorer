@@ -2772,6 +2772,7 @@ export default function ReisplannerPage() {
           sharedToken={sharedToken}
           belEnabled={bellenAan}
           belActiefNaam={belActief?.naam ?? null}
+          onBelAfwijzen={() => setBelActief(null)}
         />
       )}
 
