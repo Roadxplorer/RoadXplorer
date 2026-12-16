@@ -171,6 +171,9 @@ const stopBel = useCallback(async () => {
     onBelAfwijzen?.();
     const room = belCallRef.current as import('livekit-client').Room | null;
     belCallRef.current = null;
+    if (room) {
+      try { await room.disconnect(); } catch { /* al weg */ }
+    }
     setBelStatus('idle');
     setBelDeelnemers([]);
     setActieveSpreker(null);
