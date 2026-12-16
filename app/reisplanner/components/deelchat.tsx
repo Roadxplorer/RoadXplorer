@@ -224,7 +224,12 @@ const startBel = async () => {
       // Local audio track toevoegen (microfoon)
       const localTrack = await createLocalAudioTrack({});
       // Verbind EERST met de LiveKit-server; pas dan publiceren we de track.
-      await room.connect(process.env.NEXT_PUBLIC_LIVEKIT_URL!, data.token);
+      const liveKitUrl = process.env.NEXT_PUBLIC_LIVEKIT_URL;
+      if (!liveKitUrl) {
+        throw new Error('NEXT_PUBLIC_LIVEKIT_URL is niet geconfigureerd in Vercel environment variables. Zie de README voor instructies.');
+      }
+      console.log('🔗 Connecting to LiveKit at:', liveKitUrl);
+      await room.connect(liveKitUrl, data.token);
       await room.localParticipant.publishTrack(localTrack);
       setBelStatus('in-gesprek');
       vibrate([200, 100, 200]);
