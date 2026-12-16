@@ -154,20 +154,17 @@ function setShareNaam(token: string | null, naam: string) {
   }
 }
 
-// "zojuist" / "5 min geleden" / "2 uur geleden" / datum
+// Toon altijd een vast datum/tijd formaat in plaats van relatieve tijd,
+/// anders zien verschillende gebruikers verschillende waarden (zie Issue #2).
+// Gebruikt de ISO-string van de server direct voor consistente weergave.
 function relatieveTijd(iso?: string | null | undefined): string {
   if (!iso) return '';
-  const toen = new Date(iso).getTime();
-  if (Number.isNaN(toen)) return '';
-  const diffMs = Date.now() - toen;
-  const minuten = Math.floor(diffMs / 60000);
-  if (minuten < 1) return 'zojuist';
-  if (minuten < 60) return `${minuten} min geleden`;
-  const uren = Math.floor(minuten / 60);
-  if (uren < 24) return uren === 1 ? '1 uur geleden' : `${uren} uur geleden`;
-  const dagen = Math.floor(uren / 24);
-  if (dagen < 7) return dagen === 1 ? '1 dag geleden' : `${dagen} dagen geleden`;
-  return new Date(iso).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' });
+  // Toon het echte datum/tijdstip in nl-NL formaat (geen "X geleden" meer).
+  return new Date(iso).toLocaleDateString('nl-NL', {
+    day: 'numeric',
+    month: 'short',
+    year: iso.includes('T') ? 'numeric' : undefined,
+  });
 }
 
 // Eerste onvolledige wizardstap o.b.v. een (gedeeld) profiel.
@@ -395,7 +392,7 @@ export default function ReisplannerPage() {
     ? ((((sharedPlanData as any)?._participants as any[]) || []).find((p: any) => p?.name === penHolderNaamServer) as any)
     : null;
   const penHolderTyptServer = Boolean(penHouderDeelnemer?.typt && penHouderDeelnemer?.lastSeenAt
-    && Date.now() - new Date(penHouderDeelnemer.lastSeenAt).getTime() < 10000);
+    && Date.now() - new Date(penHouderDeelnemer.lastSeenAt).getTime() < 30000);
   // Ref: plan_data uit claim-response (als de claim slaagde, voor AI-input).
   const claimPlanRef = useRef<any>(null);
 
