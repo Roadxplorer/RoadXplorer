@@ -44,6 +44,7 @@ async function broadcastBelSignalering(token: string, payload: Record<string, an
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceKey) return;
   try {
+    console.log('[BEL-ROUTE] Sending supabase broadcast', { topic: `reisplan:${token}`, event: 'bel_actief', payload });
     await fetch(`${url}/realtime/v1/api/broadcast`, {
       method: 'POST',
       headers: {
@@ -55,9 +56,10 @@ async function broadcastBelSignalering(token: string, payload: Record<string, an
         messages: [{ topic: `reisplan:${token}`, event: 'bel_actief', payload }],
       }),
     });
+    console.log('[BEL-ROUTE] Supabase broadcast sent successfully');
   } catch (fout: any) {
     // Stil falen — gesprek werkt ook zonder de "er wordt gebeld"-indicatie.
-    console.error('Bel broadcast mislukt:', fout?.message || fout);
+    console.error('[BEL-ROUTE] Supabase broadcast failed:', fout?.message || fout);
   }
 }
 
@@ -69,20 +71,25 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ success: false, fout: 'Ongeldig token formaat.' }, { status: 400 });
   }
   if (process.env.BELLEN_UIT === '1') {
+    console.log('[BEL-ROUTE] BELLEN_UIT=1, rejecting');
     return NextResponse.json({ success: false, fout: 'Bellen is tijdelijk uitgeschakeld.', code: 'BELLEN_UIT' }, { status: 503 });
   }
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceKey) {
+    console.log('[BEL-ROUTE] Supabase env missing, rejecting');
     return NextResponse.json({ success: false, fout: 'Bellen is nu niet beschikbaar.' }, { status: 503 });
   }
 
   const apiKey = process.env.LIVEKIT_API_KEY;
   const apiSecret = process.env.LIVEKIT_API_SECRET;
   if (!apiKey || !apiSecret) {
+    console.log('[BEL-ROUTE] LiveKit env missing, rejecting');
     return NextResponse.json({ success: false, fout: 'Bellen is niet ingesteld.', code: 'BELLEN_NIET_INGESTELD' }, { status: 503 });
   }
+
+  console.log('[BEL-ROUTE] Request received', { token, hasUrl: !!url, hasServiceKey: !!serviceKey, hasLiveKitKey: !!apiKey, hasLiveKitSecret: !!apiSecret });
 
   let body: any = {};
   try {
@@ -107,7 +114,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     if (actie === 'signaal') {
       // Hartslag van een deelnemer: de bel-status zit al in de realtime-broadcast.
+      console.log('[BEL-ROUTE] signaal actie', { naam, aan, bronId });
       after(async () => {
+        console.log('[BEL-ROUTE] broadcasting bel_actief via after', { naam, aan, bronId });
         await broadcastBelSignalering(token, { naam, aan, bronId });
       });
       return NextResponse.json({ success: true });
@@ -125,6 +134,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     console.log('🎫 LiveKit token generated, room:', roomNaam, '| token preview:', tokenStr?.slice(0, 40) + '…');
 
     after(async () => {
+      console.log('[BEL-ROUTE] broadcasting bel_actief via after (token)', { naam, bronId });
       await broadcastBelSignalering(token, { naam, aan: true, bronId });
     });
     return NextResponse.json({ success: true, roomName: roomNaam, token: tokenStr });

@@ -140,12 +140,17 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
 
   const meldBelSignaal = useCallback((aan: boolean) => {
     if (!sharedToken) return;
+    console.log('[BEL] meldBelSignaal called', { aan, naam: eigenNaam, clientId: getClientId() });
     void fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}/bel`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       keepalive: true,
       body: JSON.stringify({ actie: 'signaal', aan, naam: eigenNaam || 'Reisgenoot', clientId: getClientId() }),
-    }).catch(() => {});
+    }).then(async (res) => {
+      console.log('[BEL] meldBelSignaal fetch response', { aan, ok: res.ok, status: res.status });
+    }).catch((err) => {
+      console.error('[BEL] meldBelSignaal fetch failed', { aan, error: err?.message || err });
+    });
   }, [sharedToken, eigenNaam]);
 
   const verversBelDeelnemers = (room: Room) => {
@@ -161,6 +166,7 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
 };
 
 const stopBel = useCallback(async () => {
+    console.log('[BEL] stopBel called');
     if (belHeartbeatRef.current) {
       clearInterval(belHeartbeatRef.current);
       belHeartbeatRef.current = null;
@@ -183,9 +189,22 @@ const stopBel = useCallback(async () => {
   useEffect(() => () => { void stopBel(); }, [stopBel]);
 
 const startBel = async () => {
-    if (!sharedToken || belStatus !== 'idle') return;
+    console.log('[BEL] startBel called', { sharedToken, belStatus, eigenNaam });
+    if (!sharedToken || belStatus !== 'idle') {
+      console.log('[BEL] startBel aborted', { reason: !sharedToken ? 'no token' : 'status not idle' });
+      return;
+    }
     setBelStatus('laden');
     setBelMelding(null);
+    // LiveKit URL vooraf valideren: als deze ontbreekt kan de verbinding
+    // nooit tot stand komen en zou het gesprek direct eindigen zonder
+    // dat de andere gebruiker een melding krijgt.
+    const liveKitUrl = process.env.NEXT_PUBLIC_LIVEKIT_URL;
+    if (!liveKitUrl) {
+      setBelStatus('idle');
+      setBelMelding('Bellen is niet ingesteld — de chat blijft gewoon werken.');
+      return;
+    }
     let room: Room | null = null;
     try {
       const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}/bel`, {
@@ -194,6 +213,7 @@ const startBel = async () => {
         body: JSON.stringify({ actie: 'token', naam: eigenNaam || 'Reisgenoot', clientId: getClientId() }),
       });
       const data = await res.json().catch(() => null);
+      console.log('[BEL] token response', { ok: res.ok, success: data?.success, hasRoomName: !!data?.roomName, hasToken: !!data?.token, fout: data?.fout });
       if (!res.ok || !data?.success || !data.roomName || !data.token) {
         throw new Error(data?.fout || 'Bellen is nu niet beschikbaar.');
       }
@@ -202,10 +222,19 @@ const startBel = async () => {
       // LiveKit Room instantiëren en joinen (kamer komt via het token-claim).
       room = new Room();
       belCallRef.current = room;
-      room.on(RoomEvent.ParticipantConnected, (participant: RemoteParticipant) => verversBelDeelnemers(room!));
+      room.on(RoomEvent.ParticipantConnected, (participant: RemoteParticipant) => {
+        console.log('[BEL] RoomEvent.ParticipantConnected', { identity: participant.identity });
+        verversBelDeelnemers(room!);
+      });
       room.on(RoomEvent.ParticipantDisconnected, (participant: RemoteParticipant, disconnectReason?: DisconnectReason) => {
-        // Deelnemer verlaat de kamer — lijst verversen.
+        console.log('[BEL] RoomEvent.ParticipantDisconnected', { identity: participant.identity, reason: disconnectReason });
         if (belCallRef.current === room) void verversBelDeelnemers(room!);
+      });
+      room.on(RoomEvent.Disconnected, () => {
+        console.log('[BEL] RoomEvent.Disconnected');
+      });
+      room.on(RoomEvent.ConnectionStateChanged, (state: import('livekit-client').ConnectionState) => {
+        console.log('[BEL] RoomEvent.ConnectionStateChanged', { state });
       });
       room.on(RoomEvent.TrackPublished, (publication: import('livekit-client').RemoteTrackPublication, participant: RemoteParticipant) => {
         // Microfoon/audio track here if needed
@@ -219,37 +248,30 @@ const startBel = async () => {
         }
       });
       room.on(RoomEvent.MediaDevicesError, (error: Error) => {
-        console.error('MediaDevices error:', error);
+        console.error('[BEL] MediaDevices error:', error);
         setBelMelding(`Er ging iets mis met het gesprek. ${error.message}`);
       });
       room.on(RoomEvent.EncryptionError, (error: Error, participant?: import('livekit-client').Participant) => {
-        console.error('Encryption error:', error);
+        console.error('[BEL] Encryption error:', error);
         setBelMelding(`Er ging iets mis met het gesprek. ${error.message}`);
       });
       // Local audio track toevoegen (microfoon)
       const localTrack = await createLocalAudioTrack({});
       // Verbind EERST met de LiveKit-server; pas dan publiceren we de track.
-      const liveKitUrl = process.env.NEXT_PUBLIC_LIVEKIT_URL;
-      if (!liveKitUrl) {
-        throw new Error('NEXT_PUBLIC_LIVEKIT_URL is niet geconfigureerd in Vercel environment variables. Zie de README voor instructies.');
-      }
+      console.log('[BEL] LiveKit URL configured:', !!liveKitUrl);
       console.log('🔗 Connecting to LiveKit at:', liveKitUrl);
       console.log('📋 Room:', data.roomName, '| Token preview:', data.token?.slice(0, 40) + '…');
       await room.connect(liveKitUrl, data.token);
+      console.log('[BEL] LiveKit connected successfully');
       await room.localParticipant.publishTrack(localTrack);
+      console.log('[BEL] Local track published');
       setBelStatus('in-gesprek');
       vibrate([200, 100, 200]);
       verversBelDeelnemers(room!);
       if (belHeartbeatRef.current) clearInterval(belHeartbeatRef.current);
       belHeartbeatRef.current = setInterval(() => meldBelSignaal(true), 60_000);
     } catch (e: any) {
-      console.error('Bellen starten mislukt:', e);
-      console.error('Foutdetails:', {
-        message: e?.message,
-        errorMsg: e?.errorMsg,
-        code: e?.code,
-        status: e?.status,
-      });
+      console.error('[BEL] startBel failed:', e?.message || e);
       belCallRef.current = null;
       if (room) {
         try { await room.disconnect(); } catch { /* al weg */ }
