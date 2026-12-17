@@ -894,6 +894,14 @@ export default function ChatWizard({
     requestAnimationFrame(() => { programmaticScrollRef.current = false; });
   }, [remoteScrollTop, isSharedMode]);
 
+  // Broadcast stap-wijziging van de penhouder naar alle andere tabs,
+  // zodat iedereen dezelfde stap ziet (ook bij 'Bevestig' knoppen,
+  // niet alleen swipe en handleJourneyEdit).
+  useEffect(() => {
+    if (!isSharedMode || !isPenHolder || !sharedToken || !broadcastInteractie) return;
+    broadcastInteractie(sharedToken, 'stap_wijziging', stap);
+  }, [stap, isSharedMode, isPenHolder, sharedToken, broadcastInteractie]);
+
   useEffect(() => {
     if (skipIntro || stap !== 'gezelschap') return;
     const introNaam = profiel.voorWie && profiel.voorWie.trim() !== ''
