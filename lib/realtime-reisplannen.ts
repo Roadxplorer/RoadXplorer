@@ -61,6 +61,8 @@ export type DeelKalenderMaand = {
 export type DeelTyptSignalering = {
   // true = ReX is aan het typen, false = klaar
   typt: boolean;
+  // Huidige getypte tekst (alleen bij typt === true, incrementeel)
+  tekst?: string;
   // Tab-id van de afzender; eigen signalen worden genegeerd
   bronId: string | null;
 };
@@ -170,6 +172,7 @@ export function abonneerOpDeelUpdates(
       if (!payload || payload.bronId === clientId || !onTyptWijziging) return;
       onTyptWijziging({
         typt: payload.typt === true,
+        tekst: typeof payload.tekst === 'string' ? payload.tekst : undefined,
         bronId: typeof payload.bronId === 'string' ? payload.bronId : null,
       });
     })
@@ -222,7 +225,7 @@ export async function broadcastKalenderMaand(token: string, maand: Date): Promis
  * Stuurt een typt-wijziging (ReX typindicator) naar alle andere tabs van deze
  * gedeelde reis, zodat medereizigers live zien dat ReX bezig is.
  */
-export async function broadcastTypt(token: string, typt: boolean): Promise<void> {
+export async function broadcastTypt(token: string, typt: boolean, tekst?: string): Promise<void> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
   await fetch(`${url}/realtime/v1/api/broadcast`, {
@@ -235,7 +238,7 @@ export async function broadcastTypt(token: string, typt: boolean): Promise<void>
     body: JSON.stringify({
       type: 'broadcast',
       event: 'typt_wijziging',
-      payload: { typt, bronId: getClientId() },
+      payload: { typt, tekst, bronId: getClientId() },
     }),
   });
 }

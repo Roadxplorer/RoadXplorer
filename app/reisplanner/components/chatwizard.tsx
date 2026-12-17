@@ -122,6 +122,10 @@ interface ChatWizardProps {
   setVisibleMonth?: (maand: Date | null) => void;
   /** Remote scroll-top ontvangen van de penhouder (alleen penhouder stuurt). */
   remoteScrollTop?: number | null;
+  /** Incrementele typ-tekst ontvangen van de andere tab (live typ-animatie). */
+  remoteTyptTekst?: string;
+  /** ReX typt remote (ontvangen via typt_wijziging broadcast). */
+  rexTyptRemote?: boolean;
 }
 
 type CoordinateValue = number | string;
@@ -334,6 +338,8 @@ export default function ChatWizard({
   setVisibleMonth,
   remoteScrollTop,
   eigenNaam,
+  remoteTyptTekst,
+  rexTyptRemote,
 }: ChatWizardProps) {
   const chatEindeRef = useRef<HTMLDivElement>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
@@ -368,6 +374,8 @@ export default function ChatWizard({
   const programmaticScrollRef = useRef(false);
   // Throttle-ref voor chat-scroll-broadcast (max ~100 ms, alleen penhouder).
   const chatScrollThrottleRef = useRef<{ t: number; timer: ReturnType<typeof setTimeout> | null }>({ t: 0, timer: null });
+  // Throttle voor typt-tekst broadcasts (max ~100 ms) om te veel broadcasts te voorkomen.
+  const typtThrottleRef = useRef<{ t: number; timer: ReturnType<typeof setTimeout> | null }>({ t: 0, timer: null });
   useEffect(() => () => {
     if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
   }, []);
@@ -952,7 +960,17 @@ export default function ChatWizard({
     const gestartOp = Date.now();
     const interval = setInterval(() => {
       const voortgang = Math.min(1, (Date.now() - gestartOp) / duurMs);
-      setGebezigdeTekst(volledigeTekst.slice(0, Math.floor(voortgang * volledigeTekst.length)));
+      const nieuweTekst = volledigeTekst.slice(0, Math.floor(voortgang * volledigeTekst.length));
+      setGebezigdeTekst(nieuweTekst);
+      // Throttled broadcast van de incrementele typ-tekst zodat medereizigers
+      // dezelfde typ-animatie zien (niet pas de finale tekst).
+      if (isSharedMode && sharedToken && broadcastTypt) {
+        const nu = Date.now();
+        if (nu - typtThrottleRef.current.t > 100) {
+          typtThrottleRef.current.t = nu;
+          void broadcastTypt(sharedToken, true, nieuweTekst);
+        }
+      }
       if (voortgang >= 1) {
         clearInterval(interval);
         if (typingIntervalRef.current === interval) typingIntervalRef.current = null;
@@ -1676,11 +1694,11 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
             </div>
           ))}
 
-          {rexTypt && gebezigdeTekst ? (
+          {(rexTypt && gebezigdeTekst) || (isSharedMode && rexTyptRemote && remoteTyptTekst) ? (
             <div className="flex items-start gap-3">
               <div className="w-11 h-11 rounded-full bg-white flex items-center justify-center text-sm shrink-0 shadow-lg overflow-hidden"><img src="/chat-avatar.jpg" alt="ReX" className="w-full h-full object-contain" /></div>
               <div className="max-w-[85%] bg-white/90 backdrop-blur-sm text-[#0B2735] rounded-3xl rounded-tl-sm px-4 py-3 text-xs sm:text-sm border border-white/80">
-                <p>{gebezigdeTekst}<span className="inline-block w-1.5 h-3.5 bg-gradient-to-b from-[#0B7A7B] to-[#054849] ml-1 animate-pulse"></span></p>
+                <p>{isSharedMode && rexTyptRemote ? remoteTyptTekst : gebezigdeTekst}<span className="inline-block w-1.5 h-3.5 bg-gradient-to-b from-[#0B7A7B] to-[#054849] ml-1 animate-pulse"></span></p>
               </div>
             </div>
           ) : !rexTypt && penHolderTypt ? (

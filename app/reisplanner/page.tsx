@@ -360,6 +360,9 @@ export default function ReisplannerPage() {
   const [visibleMonth, setVisibleMonth] = useState<Date | null>(null);
   // Live typindicator: ReX typt bij de penhouder, ontvangen via typt_wijziging broadcast.
   const [rexTyptRemote, setRexTyptRemote] = useState(false);
+  // Incrementele typ-tekst die de penhouder (of typer) live uitzendt, zodat
+  // medereizigers dezelfde typ-animatie zien in plaats van pas de finale tekst.
+  const [remoteTyptTekst, setRemoteTyptTekst] = useState('');
   // Remote scroll-top ontvangen van de penhouder (alleen penhouder stuurt).
   const [remoteScrollTop, setRemoteScrollTop] = useState<number | null>(null);
   // Hoofd-pagina container ref voor scroll-sync.
@@ -1138,6 +1141,11 @@ export default function ReisplannerPage() {
       },
       (signalering: DeelTyptSignalering) => {
         setRexTyptRemote(signalering.typt);
+        if (signalering.typt && signalering.tekst) {
+          setRemoteTyptTekst(signalering.tekst);
+        } else if (!signalering.typt) {
+          setRemoteTyptTekst('');
+        }
       },
       (signalering: DeelScrollSignalering) => {
         // Programmatische scroll (geen broadcast doorzetten).
@@ -2336,6 +2344,7 @@ export default function ReisplannerPage() {
                 isPenHolder={isPenHolder}
                 penHolderNaam={penHolderNaamServer}
                 penHolderTypt={rexTyptRemote && !isPenHolder}
+                rexTyptRemote={rexTyptRemote}
                 onNeemPen={neemPen}
                 stapBevestigingen={stapBevestigingen}
                 sharedToken={sharedToken}
@@ -2346,6 +2355,7 @@ export default function ReisplannerPage() {
                 setVisibleMonth={setVisibleMonth}
                 remoteScrollTop={remoteScrollTop}
                 eigenNaam={getShareNaam(sharedToken) || ''}
+                remoteTyptTekst={remoteTyptTekst}
               />
             </div>
             </>
@@ -2625,6 +2635,8 @@ export default function ReisplannerPage() {
             setVisibleMonth={setVisibleMonth}
             remoteScrollTop={remoteScrollTop}
             eigenNaam={getShareNaam(sharedToken) || ''}
+            remoteTyptTekst={remoteTyptTekst}
+            rexTyptRemote={rexTyptRemote}
           />
         </div>
       )}
