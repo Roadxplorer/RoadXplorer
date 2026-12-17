@@ -1325,36 +1325,24 @@ export default function ReisplannerPage() {
   // Programmatische wijziging → geen broadcast terug (vermijd feedback-loop).
   useEffect(() => {
     if (!isSharedMode || remoteScrollTop === null) return;
-    const container = pageScrollContainerRef.current;
-    if (!container) return;
     if (pageProgrammaticScrollRef.current) return;
     // Alleen als het verschil groot genoeg is (voorkomt schudden bij micro-verschillen).
-    if (Math.abs(container.scrollTop - remoteScrollTop) < 2) return;
+    if (Math.abs(window.scrollY - remoteScrollTop) < 2) return;
     pageProgrammaticScrollRef.current = true;
-    container.scrollTop = remoteScrollTop;
+    window.scrollTo(0, remoteScrollTop);
     // Reset vlag na een frame.
     requestAnimationFrame(() => { pageProgrammaticScrollRef.current = false; });
   }, [remoteScrollTop, isSharedMode]);
 
-  // Zorg dat alleen de page container scrollt in shared mode (niet de body),
-  // zodat scroll-sync via remoteScrollTop betrouwbaar werkt.
-  useEffect(() => {
-    if (!isSharedMode || typeof window === 'undefined') return;
-    document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = ''; };
-  }, [isSharedMode]);
-
   // Broadcast lokale pagina-scroll (throttled ~100 ms). Elke gebruiker mag
   // scrolen; de ontvanger past remoteScrollTop toe. Programmatische scrolls
   // (van remote) worden niet doorgezet (voorkomt feedback-loop).
-  const handlePageScroll = () => {
+  const handlePageScroll = useCallback(() => {
     if (!isSharedMode || !sharedToken) return;
     if (pageProgrammaticScrollRef.current) return;
-    const container = pageScrollContainerRef.current;
-    if (!container) return;
     const now = Date.now();
-    const scrollTop = container.scrollTop;
-    const maxScroll = container.scrollHeight - container.clientHeight;
+    const scrollTop = window.scrollY;
+    const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
     const ref = pageScrollThrottleRef.current;
     if (now - ref.t < 100) {
       if (ref.timer) clearTimeout(ref.timer);
@@ -1366,7 +1354,14 @@ export default function ReisplannerPage() {
     }
     ref.t = now;
     void broadcastScroll(sharedToken, scrollTop, maxScroll);
-  };
+  }, [isSharedMode, sharedToken]);
+
+  // Koppel window-scroll-listener zodat scroll-sync werkt op body-scrollen.
+  useEffect(() => {
+    if (!isSharedMode) return;
+    window.addEventListener('scroll', handlePageScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handlePageScroll);
+  }, [isSharedMode, handlePageScroll]);
 
   // Timer voor de live-melding opruimen bij unmount
   useEffect(() => () => {
@@ -2181,7 +2176,7 @@ export default function ReisplannerPage() {
   const stapBevestigingen = useMemo(() => (sharedPlanData as any)?._stepConfirmations ?? null, [sharedPlanData]);
 
   return (
-    <div ref={pageScrollContainerRef} onScroll={handlePageScroll} className="h-full bg-[#F4F6F7] text-[#0B2735] font-sans pb-safe print:bg-white print:pb-0 relative overflow-y-auto overflow-x-hidden">
+    <div ref={pageScrollContainerRef} className="min-h-screen bg-[#F4F6F7] text-[#0B2735] font-sans pb-safe print:bg-white print:pb-0 relative">
       
       <DagDetailModal
         actieveDagDetail={actieveDagDetail}
