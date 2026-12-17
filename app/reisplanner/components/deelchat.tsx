@@ -139,7 +139,7 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
   };
 
   const meldBelSignaal = useCallback((aan: boolean) => {
-    if (!sharedToken) return;
+    if (!sharedToken || !belEnabled) return;
     console.log('[BEL] meldBelSignaal called', { aan, naam: eigenNaam, clientId: getClientId() });
     void fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}/bel`, {
       method: 'POST',
@@ -151,7 +151,7 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
     }).catch((err) => {
       console.error('[BEL] meldBelSignaal fetch failed', { aan, error: err?.message || err });
     });
-  }, [sharedToken, eigenNaam]);
+  }, [sharedToken, eigenNaam, belEnabled]);
 
   const verversBelDeelnemers = (room: Room) => {
   try {

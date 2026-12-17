@@ -249,7 +249,18 @@ export default function ReisplannerPage() {
     const waarde = soort === 'code' ? sharedToken : deelLink;
     if (!waarde) return;
     try {
-      await navigator.clipboard.writeText(waarde);
+      await navigator.clipboard.writeText(waarde).catch(() => {
+        const ta = document.createElement('textarea');
+        ta.value = waarde;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (!ok) throw new Error('copy_failed');
+      });
       setSharePayError(null);
       setGekopieerd(soort);
       window.setTimeout(() => setGekopieerd(null), 2000);
@@ -2126,6 +2137,16 @@ export default function ReisplannerPage() {
             )}
           </p>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {sharedToken && (
+              <button
+                type="button"
+                onClick={() => setShowShareModal(true)}
+                className="inline-flex items-center gap-1.5 text-[11px] font-black bg-[#0B2735] hover:bg-[#0B4455] text-white px-3 py-1.5 rounded-lg transition cursor-pointer"
+              >
+                <Share2 className="w-3 h-3" />
+                Deelcode / Uitnodigen
+              </button>
+            )}
             {andereDeelnemers.map((p: any) => (
               <span
                 key={p.name}
@@ -2447,7 +2468,20 @@ export default function ReisplannerPage() {
                   </div>
                 ))}
                 {sharedParticipants.length === 0 && (
-                  <p className="text-xs text-[#0B2735]/80">Nog geen deelnemers</p>
+
+                    eigenNaam ? (
+                      <div className="flex items-center gap-3 mb-3 px-3 py-2 rounded-lg border-b border-[#E2E8E8]">
+                        <div className="w-8 h-8 rounded-full bg-[#0B7A7B] text-white flex items-center justify-center text-xs font-bold">
+                          {eigenNaam.charAt(0).toUpperCase()}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium text-[#0B2735]">{eigenNaam}</p>
+                          <p className="text-xs text-gray-400">Online · aanmelden…</p>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-[#0B2735]/80">Nog geen deelnemers</p>
+                    )
                 )}
                 {/* Actie-knoppen */}
                 <div className="mt-5 flex flex-col gap-2.5">
@@ -2782,7 +2816,7 @@ export default function ReisplannerPage() {
                   }}
                   className="py-3 rounded-2xl bg-[#0B7A7B] hover:bg-[#0B4455] text-white font-bold text-sm transition"
                 >
-                  Ga naar de lobby
+                  {isSharedMode ? 'Terug naar lobby' : 'Ga naar de lobby'}
                 </button>
                 <button
                   type="button"

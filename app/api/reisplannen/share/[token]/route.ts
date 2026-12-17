@@ -124,7 +124,7 @@ async function werkPlanBijMetVersieCheck(
   rijId: string,
   bouwPlan: (huidigPlan: Record<string, any>) => Record<string, any>,
 ): Promise<Record<string, any>> {
-  for (let poging = 0; poging < 4; poging++) {
+  for (let poging = 0; poging < 6; poging++) {
     const { data: huidig, error: leesFout } = await admin
       .from('reisplannen')
       .select('plan_data, updated_at')
@@ -139,7 +139,8 @@ async function werkPlanBijMetVersieCheck(
     const { data: rijen, error: schrijfFout } = await query.select('id, plan_data, updated_at');
     if (schrijfFout) throw schrijfFout;
     if (rijen && rijen.length > 0) return rijen[0].plan_data as Record<string, any>;
-    // 0 rijen bijgewerkt: een andere request was ons voor → verse stand lezen en opnieuw mergen.
+    // 0 rijen bijgewerkt: een andere request was ons voor → korte jitter voor retry.
+    await new Promise((r) => setTimeout(r, 25 + Math.random() * 50));
   }
   throw new Error('VERSIE_CONFLICT');
 }
@@ -1004,6 +1005,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
               { success: false, fout: 'Iemand anders stuurt nu. Klik in de wizard om over te nemen.', foutCode: 'PEN_BIJ_ANDER', penHolder: penHolderGeweigerd },
               { status: 403 },
             );
+          }
+          if (presenceOnly === true && schrijfFout?.message === 'VERSIE_CONFLICT') {
+            return NextResponse.json({ success: true, presenceSkipped: true });
           }
           return NextResponse.json(
             { success: false, fout: schrijfFout?.message || 'Opslaan mislukt.', foutCode: 'VERSIE_CONFLICT' },

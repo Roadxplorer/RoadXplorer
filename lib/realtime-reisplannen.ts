@@ -199,25 +199,39 @@ export function abonneerOpDeelUpdates(
   };
 }
 
+async function broadcastRealtimeEvent(
+  token: string,
+  event: string,
+  payload: Record<string, any>,
+): Promise<void> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !anonKey || !token) return;
+  try {
+    await fetch(`${url}/realtime/v1/api/broadcast`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: anonKey,
+        Authorization: `Bearer ${anonKey}`,
+      },
+      body: JSON.stringify({
+        messages: [{ topic: `reisplan:${token}`, event, payload }],
+      }),
+    });
+  } catch {
+    // Stil falen: polling/realtime-fallback vangt gemiste events op zonder unhandled rejection.
+  }
+}
+
 /**
  * Stuurt een kalendermaand-wijziging naar alle andere tabs van deze gedeelde
  * reis, zodat de kalender bij medereizigers meeverschuift.
  */
 export async function broadcastKalenderMaand(token: string, maand: Date): Promise<void> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-  await fetch(`${url}/realtime/v1/api/broadcast`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      apikey: anonKey,
-      Authorization: `Bearer ${anonKey}`,
-    },
-    body: JSON.stringify({
-      type: 'broadcast',
-      event: 'kalender_maand',
-      payload: { maand: maand.toISOString(), bronId: getClientId() },
-    }),
+  await broadcastRealtimeEvent(token, 'kalender_maand', {
+    maand: maand.toISOString(),
+    bronId: getClientId(),
   });
 }
 
@@ -226,20 +240,10 @@ export async function broadcastKalenderMaand(token: string, maand: Date): Promis
  * gedeelde reis, zodat medereizigers live zien dat ReX bezig is.
  */
 export async function broadcastTypt(token: string, typt: boolean, tekst?: string): Promise<void> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-  await fetch(`${url}/realtime/v1/api/broadcast`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      apikey: anonKey,
-      Authorization: `Bearer ${anonKey}`,
-    },
-    body: JSON.stringify({
-      type: 'broadcast',
-      event: 'typt_wijziging',
-      payload: { typt, tekst, bronId: getClientId() },
-    }),
+  await broadcastRealtimeEvent(token, 'typt_wijziging', {
+    typt,
+    tekst,
+    bronId: getClientId(),
   });
 }
 
@@ -248,39 +252,19 @@ export async function broadcastTypt(token: string, typt: boolean, tekst?: string
  * van deze gedeelde reis, zodat kijkers hun container meeverschuift.
  */
 export async function broadcastScroll(token: string, scrollTop: number, maxScroll: number): Promise<void> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-  await fetch(`${url}/realtime/v1/api/broadcast`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      apikey: anonKey,
-      Authorization: `Bearer ${anonKey}`,
-    },
-    body: JSON.stringify({
-      type: 'broadcast',
-      event: 'scroll_waarde',
-      payload: { scrollTop, maxScroll, bronId: getClientId() },
-    }),
+  await broadcastRealtimeEvent(token, 'scroll_waarde', {
+    scrollTop,
+    maxScroll,
+    bronId: getClientId(),
   });
 }
 
 // Broadcast een interactie (klik, bestemming-selectie, panel openen/close, etc.)
 // met de interactie-naam en waarde. Alleen de penhouder stuurt deze (isPenHolder).
 export async function broadcastInteractie(token: string, interactieNaam: string, waarde: any): Promise<void> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-  await fetch(`${url}/realtime/v1/api/broadcast`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      apikey: anonKey,
-      Authorization: `Bearer ${anonKey}`,
-    },
-    body: JSON.stringify({
-      type: 'broadcast',
-      event: 'interactie_waarde',
-      payload: { interactieNaam, waarde, bronId: getClientId() },
-    }),
+  await broadcastRealtimeEvent(token, 'interactie_waarde', {
+    interactieNaam,
+    waarde,
+    bronId: getClientId(),
   });
 }
