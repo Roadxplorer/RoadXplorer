@@ -897,13 +897,14 @@ export default function ChatWizard({
     requestAnimationFrame(() => { programmaticScrollRef.current = false; });
   }, [remoteScrollTop, isSharedMode]);
 
-  // Broadcast stap-wijziging van de penhouder naar alle andere tabs,
-  // zodat iedereen dezelfde stap ziet (ook bij 'Bevestig' knoppen,
-  // niet alleen swipe en handleJourneyEdit).
+  // Broadcast stap-wijziging naar alle andere tabs, zodat iedereen dezelfde
+  // stap ziet (ook bij 'Bevestig' knoppen, niet alleen swipe en handleJourneyEdit).
+  // Elke gebruiker die de stap wijzigt, zendt uit; eigen broadcasts worden
+  // gefilterd via bronId in de ontvangst-handler (page.tsx).
   useEffect(() => {
-    if (!isSharedMode || !isPenHolder || !sharedToken || !broadcastInteractie) return;
+    if (!isSharedMode || !sharedToken || !broadcastInteractie) return;
     broadcastInteractie(sharedToken, 'stap_wijziging', { stap });
-  }, [stap, isSharedMode, isPenHolder, sharedToken, broadcastInteractie]);
+  }, [stap, isSharedMode, sharedToken, broadcastInteractie]);
 
   useEffect(() => {
     if (skipIntro || stap !== 'gezelschap') return;
@@ -984,12 +985,12 @@ export default function ChatWizard({
     if (isSharedMode && shareRole !== 'view' && onBevestigStap) {
       await onBevestigStap(stapSleutel, profielVoorServer).catch(() => null);
     }
-    // Alleen de penhouder (of een solo-gebruiker zonder shared mode) start
-    // de ReX-typanimatie lokaal. Viewers wachten op de typt_wijziging-broadcast
-    // van de penhouder in plaats van zelf "ReX typt" te tonen.
-    if (!isSharedMode || isPenHolder) {
-      gaVerder();
-    }
+    // Elke gebruiker die bevestigt, gaat lokaal door naar de volgende stap.
+    // De stap_wijziging-broadcast (via useEffect op stap) zorgt ervoor dat
+    // alle medereizigers dezelfde stap zien. Alleen de penhouder schrijft
+    // daadwerkelijk naar de server; viewers zenden hun stap-wijziging uit
+    // als UI-sync, maar de server-keuze van de penhouder blijft leidend.
+    gaVerder();
   };
 
   const handleBevestigGezelschap = () => {
