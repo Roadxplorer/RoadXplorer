@@ -165,6 +165,8 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
   }
 };
 
+const stopBelRef = useRef<() => Promise<void>>(async () => {});
+
 const stopBel = useCallback(async () => {
     console.log('[BEL] stopBel called');
     if (belHeartbeatRef.current) {
@@ -186,7 +188,15 @@ const stopBel = useCallback(async () => {
     setGeluidAan(true);
   }, [meldBelSignaal, onBelAfwijzen]);
 
-  useEffect(() => () => { void stopBel(); }, [stopBel]);
+  // stopBel lezen via een ref: de unmount-cleanup mag NOOIT via de
+  // stopBel-identiteit (useCallback-deps) triggeren. Voorheen deed die
+  // effect als dependency van stopBel, waardoor de parent's inline
+  // onBelAfwijzen-prop de cleanup op elke parent-render uitvoerde →
+  // stopBel() spontaan → room.disconnect() + bel_actief 'aan: false'.
+  // Daardoor hing het gesprek zelf in de kring en werd de andere kant's
+  // 'belt je'-melding meteen opgerold.
+  useEffect(() => { stopBelRef.current = stopBel; }, [stopBel]);
+  useEffect(() => () => { void stopBelRef.current(); }, []);
 
 const startBel = async () => {
     console.log('[BEL] startBel called', { sharedToken, belStatus, eigenNaam });
