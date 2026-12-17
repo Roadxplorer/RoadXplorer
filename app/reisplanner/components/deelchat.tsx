@@ -197,6 +197,8 @@ const startBel = async () => {
       if (!res.ok || !data?.success || !data.roomName || !data.token) {
         throw new Error(data?.fout || 'Bellen is nu niet beschikbaar.');
       }
+      // Signaal naar andere gebruiker dat er gebeld wordt (redundant met server-side broadcast).
+      void meldBelSignaal(true);
       // LiveKit Room instantiëren en joinen (kamer komt via het token-claim).
       room = new Room();
       belCallRef.current = room;
@@ -253,6 +255,8 @@ const startBel = async () => {
         try { await room.disconnect(); } catch { /* al weg */ }
       }
       setBelStatus('idle');
+      // Andere gebruiker informeren dat het gesprek is beëindigd (ook bij faal-start).
+      void meldBelSignaal(false);
       const reden = typeof e?.errorMsg === 'string' && e.errorMsg
         ? e.errorMsg
         : e?.message || (typeof e === 'string' ? e : '');

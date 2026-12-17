@@ -55,8 +55,9 @@ async function broadcastBelSignalering(token: string, payload: Record<string, an
         messages: [{ topic: `reisplan:${token}`, event: 'bel_actief', payload }],
       }),
     });
-  } catch {
+  } catch (fout: any) {
     // Stil falen — gesprek werkt ook zonder de "er wordt gebeld"-indicatie.
+    console.error('Bel broadcast mislukt:', fout?.message || fout);
   }
 }
 
@@ -75,6 +76,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceKey) {
     return NextResponse.json({ success: false, fout: 'Bellen is nu niet beschikbaar.' }, { status: 503 });
+  }
+
+  const apiKey = process.env.LIVEKIT_API_KEY;
+  const apiSecret = process.env.LIVEKIT_API_SECRET;
+  if (!apiKey || !apiSecret) {
+    return NextResponse.json({ success: false, fout: 'Bellen is niet ingesteld.', code: 'BELLEN_NIET_INGESTELD' }, { status: 503 });
   }
 
   let body: any = {};
@@ -109,12 +116,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     // LiveKit-token: identiteit is de deelnamer, kamer is gekoppeld aan het
     // share-token (zelfde hash als in de share-route).
     const roomNaam = `rx-${createHash('sha256').update(`bel:${token}`).digest('hex').slice(0, 20)}`;
-    const apiKey = process.env.LIVEKIT_API_KEY;
-    const apiSecret = process.env.LIVEKIT_API_SECRET;
-    console.log('🔑 LiveKit API key present:', Boolean(apiKey), '| secret present:', Boolean(apiSecret));
-    if (!apiKey || !apiSecret) {
-      return NextResponse.json({ success: false, fout: 'Bellen is niet ingesteld.', code: 'BELLEN_NIET_INGESTELD' }, { status: 503 });
-    }
     const at = new AccessToken(apiKey, apiSecret, {
       identity: naam,
       ttl: 2 * 60 * 60,
