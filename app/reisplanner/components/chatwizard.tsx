@@ -913,19 +913,14 @@ export default function ChatWizard({
     const naam = introNaam ? `, ${introNaam}` : '';
     const tekst = introTekst || `Hoi${naam}! 👋 Ik ben ReX — de AI die jouw perfecte roadtrip samenstelt. Ik analyseer jouw wensen, combineer duizenden campings en routes, en maak een plan dat écht bij jullie past. Laten we beginnen: met wie ga je op avontuur?`;
     // Intro één keer spelen, ook als er al berichten zijn (bijv. vooraf
-    // ingevuld deelchat-/samenwerkingsbericht in gedeelde modus). Voorkom
-    // dubbele playback bij remounts door de tekst in berichten te zoeken.
-    // In gedeelde modus telt ook een intro van de penhouder (andere naam in
-    // de begroeting) als "al gespeeld" — anders speelt de viewer zijn eigen
-    // intro er dubbel overheen.
-    const introAanwezig = berichten.some((m: any) => m.tekst === tekst || m.tekst.startsWith(tekst.slice(0, 60)) || (m.afzender !== 'gebruiker' && typeof m.tekst === 'string' && m.tekst.startsWith('Hoi') && m.tekst.includes('Ik ben ReX')));
+    // introAanwezig: alleen blokkeren als deze EXACTE intro-tekst (met deze
+    // naam) al in berichten staat. Elke tab mag zijn eigen intro afspelen met
+    // zijn eigen eigenNaam, ook in gedeelde modus.
+    const introAanwezig = berichten.some((m: any) => m.tekst === tekst);
     if (introGespeeldRef.current || introAanwezig) {
       setIntroVoltooid(true);
       return;
     }
-    // Viewer in gedeelde modus (niet penhouder): start nooit een lokale intro.
-    // De penhouder's intro komt via sync (berichten + typt_wijziging broadcast).
-    if (isSharedMode && !isPenHolder) return;
     if (rexTypt) return;
     introGespeeldRef.current = true;
     setIntroVoltooid(false);
@@ -940,10 +935,6 @@ export default function ChatWizard({
   };
 
   const startTypeAnimatie = (volledigeTekst: string, volgendeStap?: string, isIntro?: boolean) => {
-    // Alleen de penhouder (of een solo-gebruiker zonder shared mode) start de
-    // ReX-typanimatie lokaal. Viewers wachten op de typt_wijziging-broadcast
-    // van de penhouder in plaats van zelf "ReX typt" te tonen.
-    if (isSharedMode && !isPenHolder) return;
     // Tijd-gebaseerd typen: duur schaalt met de lengte maar blijft begrensd,
     // zodat ReX rustig typt en de volgende vraag/popup pas daarna verschijnt.
     // Een iets langzamer tarief (22ms/teken in plaats van 16) maakt het
