@@ -6,6 +6,7 @@ import {
   getClientId,
   broadcastKalenderMaand,
   broadcastTypt,
+  broadcastScroll,
   type DeelWaarschuwing,
   type DeelChatBericht,
   type DeelChatWaarschuwing,
@@ -109,10 +110,14 @@ interface ChatWizardProps {
   sharedToken?: string | null;
   /** Stuurt een kalendermaand-wijziging naar alle andere tabs. */
   broadcastKalenderMaand?: (token: string, maand: Date) => Promise<void>;
+  /** Stuurt een scroll-wijziging naar alle andere tabs. */
+  broadcastScroll?: (token: string, scrollTop: number, maxScroll: number) => Promise<void>;
   /** Zichtbare kalendermaand (gesynchroniseerd met andere deelnemers). */
   visibleMonth?: Date | null;
   /** Stelt de zichtbare kalendermaand in (bij ontvangst van andere deelnemer). */
   setVisibleMonth?: (maand: Date | null) => void;
+  /** Remote scroll-top ontvangen van de penhouder (alleen penhouder stuurt). */
+  remoteScrollTop?: number | null;
 }
 
 type CoordinateValue = number | string;
@@ -319,8 +324,10 @@ export default function ChatWizard({
   stapBevestigingen,
   sharedToken,
   broadcastKalenderMaand,
+  broadcastScroll,
   visibleMonth,
   setVisibleMonth,
+  remoteScrollTop,
 }: ChatWizardProps) {
   const chatEindeRef = useRef<HTMLDivElement>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
@@ -350,6 +357,11 @@ export default function ChatWizard({
   useEffect(() => { if (skipIntro) setIntroVoltooid(true); }, [skipIntro]);
   const introGespeeldRef = useRef(false);
   const typingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Vlag om programmatische scroll (van remote) te markeren zodat de
+  // onScroll-handler geen nieuwe broadcast triggert (feedback-loop voorkomen).
+  const programmaticScrollRef = useRef(false);
+  // Throttle-ref voor chat-scroll-broadcast (max ~100 ms, alleen penhouder).
+  const chatScrollThrottleRef = useRef<{ t: number; timer: ReturnType<typeof setTimeout> | null }>({ t: 0, timer: null });
   useEffect(() => () => {
     if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
   }, []);
@@ -855,6 +867,21 @@ export default function ChatWizard({
     });
   }, []);
 
+  // Pas remote scroll (van penhouder) toe op de chat-container.
+  // Programmatische wijziging → geen broadcast terug (vermijd feedback-loop).
+  useEffect(() => {
+    if (!isSharedMode) return;
+    if (remoteScrollTop == null) return;
+    const container = chatContainerRef.current;
+    if (!container) return;
+    // Alleen als het verschil groot genoeg is (voorkomt schudden bij micro-verschillen).
+    if (Math.abs(container.scrollTop - remoteScrollTop) < 2) return;
+    programmaticScrollRef.current = true;
+    container.scrollTop = remoteScrollTop;
+    // Reset vlag na een frame.
+    requestAnimationFrame(() => { programmaticScrollRef.current = false; });
+  }, [remoteScrollTop, isSharedMode]);
+
   useEffect(() => {
     if (skipIntro || stap !== 'gezelschap') return;
     const introNaam = profiel.voorWie && profiel.voorWie.trim() !== ''
@@ -873,9 +900,9 @@ export default function ChatWizard({
       setIntroVoltooid(true);
       return;
     }
-    // Viewer in gedeelde modus: typt de penhouder al z'n intro, wacht dan op
-    // diens versie (komt via sync) i.p.v. een tweede lokale intro te starten.
-    if (isSharedMode && !isPenHolder && penHolderTypt) return;
+    // Viewer in gedeelde modus (niet penhouder): start nooit een lokale intro.
+    // De penhouder's intro komt via sync (berichten + typt_wijziging broadcast).
+    if (isSharedMode && !isPenHolder) return;
     if (rexTypt) return;
     introGespeeldRef.current = true;
     setIntroVoltooid(false);
@@ -890,6 +917,10 @@ export default function ChatWizard({
   };
 
   const startTypeAnimatie = (volledigeTekst: string, volgendeStap?: string, isIntro?: boolean) => {
+    // Alleen de penhouder (of een solo-gebruiker zonder shared mode) start de
+    // ReX-typanimatie lokaal. Viewers wachten op de typt_wijziging-broadcast
+    // van de penhouder in plaats van zelf "ReX typt" te tonen.
+    if (isSharedMode && !isPenHolder) return;
     // Tijd-gebaseerd typen: duur schaalt met de lengte maar blijft begrensd,
     // zodat ReX rustig typt en de volgende vraag/popup pas daarna verschijnt.
     // Een iets langzamer tarief (22ms/teken in plaats van 16) maakt het
@@ -1598,7 +1629,26 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
         )}
 
         {/* CHAT BERICHTEN VENSTER */}
-        <div ref={chatContainerRef} data-geen-pen className="relative bg-white/80 backdrop-blur-xl rounded-3xl border border-white/60 shadow-[0_8px_40px_-12px_rgba(11,122,123,0.25)] p-4 sm:p-5 space-y-3 flex-1 min-h-0 h-full lg:max-h-[380px] overflow-y-auto overscroll-contain">
+        <div ref={chatContainerRef} data-geen-pen className="relative bg-white/80 backdrop-blur-xl rounded-3xl border border-white/60 shadow-[0_8px_40px_-12px_rgba(11,122,123,0.25)] p-4 sm:p-5 space-y-3 flex-1 min-h-0 h-full lg:max-h-[380px] overflow-y-auto overscroll-contain" onScroll={() => {
+          if (!isSharedMode || !isPenHolder || !sharedToken || !broadcastScroll) return;
+          if (programmaticScrollRef.current) return;
+          const container = chatContainerRef.current;
+          if (!container) return;
+          const now = Date.now();
+          const scrollTop = container.scrollTop;
+          const maxScroll = container.scrollHeight - container.clientHeight;
+          const ref = chatScrollThrottleRef.current;
+          if (now - ref.t < 100) {
+            if (ref.timer) clearTimeout(ref.timer);
+            ref.timer = setTimeout(() => {
+              void broadcastScroll(sharedToken, scrollTop, maxScroll);
+              ref.t = Date.now();
+            }, 100 - (now - ref.t));
+            return;
+          }
+          ref.t = now;
+          void broadcastScroll(sharedToken, scrollTop, maxScroll);
+        }}>
           <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-white/40 via-transparent to-transparent pointer-events-none" />
           {berichten.map((msg: any) => (
             <div key={msg.id} className={`flex items-start gap-3 ${msg.afzender === 'gebruiker' ? 'flex-row-reverse' : ''}`}>

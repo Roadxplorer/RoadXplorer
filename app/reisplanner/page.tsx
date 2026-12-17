@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { supabase } from '@/lib/supabase';
 import { saveReisplan, generateReisId } from '@/lib/reisplannen';
-import { abonneerOpDeelUpdates, getClientId, broadcastKalenderMaand, broadcastTypt, type DeelWaarschuwing, type DeelChatBericht, type DeelChatWaarschuwing, type DeelBelSignalering, type DeelKalenderMaand, type DeelTyptSignalering } from '@/lib/realtime-reisplannen';
+import { abonneerOpDeelUpdates, getClientId, broadcastKalenderMaand, broadcastTypt, broadcastScroll, type DeelWaarschuwing, type DeelChatBericht, type DeelChatWaarschuwing, type DeelBelSignalering, type DeelKalenderMaand, type DeelTyptSignalering, type DeelScrollSignalering } from '@/lib/realtime-reisplannen';
 import { getUserPlan } from '@/lib/plan';
 import { Sparkles, Lock, MessageSquare, Map, Plus, ArrowRight, CheckCircle2, Loader2, User, Copy, Phone, CreditCard, RefreshCw, Share2, Mail, Link2 } from 'lucide-react';
 
@@ -360,6 +360,12 @@ export default function ReisplannerPage() {
   const [visibleMonth, setVisibleMonth] = useState<Date | null>(null);
   // Live typindicator: ReX typt bij de penhouder, ontvangen via typt_wijziging broadcast.
   const [rexTyptRemote, setRexTyptRemote] = useState(false);
+  // Remote scroll-top ontvangen van de penhouder (alleen penhouder stuurt).
+  const [remoteScrollTop, setRemoteScrollTop] = useState<number | null>(null);
+  // Hoofd-pagina container ref voor scroll-sync.
+  const pageScrollContainerRef = useRef<HTMLDivElement>(null);
+  // Throttle-refs voor scroll-broadcasts (max ~100 ms).
+  const pageScrollThrottleRef = useRef<{ t: number; timer: ReturnType<typeof setTimeout> | null }>({ t: 0, timer: null });
   // Laatst naar de server gestuurde aanwezigheidsstap (token:stap), zodat
   // stapwissel-presence niet dubbel wordt verstuurd.
   const stapPresenceRef = useRef<string>('');
@@ -1129,6 +1135,10 @@ export default function ReisplannerPage() {
       },
       (signalering: DeelTyptSignalering) => {
         setRexTyptRemote(signalering.typt);
+      },
+      (signalering: DeelScrollSignalering) => {
+        // Programmatische scroll (geen broadcast doorzetten).
+        setRemoteScrollTop(signalering.scrollTop);
       }
     );
     return () => {
@@ -1288,6 +1298,42 @@ export default function ReisplannerPage() {
     }, 400);
     return () => clearTimeout(timer);
   }, [berichten, isSharedMode, sharedToken, shareRole]);
+
+  // Pas remote scroll (van penhouder) toe op de pagina-container.
+  // Programmatische wijziging → geen broadcast terug (vermijd feedback-loop).
+  useEffect(() => {
+    if (!isSharedMode || remoteScrollTop === null) return;
+    const container = pageScrollContainerRef.current;
+    if (!container) return;
+    // Alleen als het verschil groot genoeg is (voorkomt schudden bij micro-verschillen).
+    if (Math.abs(container.scrollTop - remoteScrollTop) < 2) return;
+    container.scrollTop = remoteScrollTop;
+  }, [remoteScrollTop, isSharedMode]);
+
+  // Broadcast lokale pagina-scroll alleen als penhouder (throttled ~100 ms).
+  useEffect(() => {
+    if (!isSharedMode || !sharedToken || !isPenHolder) return;
+    const container = pageScrollContainerRef.current;
+    if (!container) return;
+    const handler = () => {
+      const now = Date.now();
+      const scrollTop = container.scrollTop;
+      const maxScroll = container.scrollHeight - container.clientHeight;
+      const ref = pageScrollThrottleRef.current;
+      if (now - ref.t < 100) {
+        if (ref.timer) clearTimeout(ref.timer);
+        ref.timer = setTimeout(() => {
+          void broadcastScroll(sharedToken, scrollTop, maxScroll);
+          ref.t = Date.now();
+        }, 100 - (now - ref.t));
+        return;
+      }
+      ref.t = now;
+      void broadcastScroll(sharedToken, scrollTop, maxScroll);
+    };
+    container.addEventListener('scroll', handler, { passive: true });
+    return () => container.removeEventListener('scroll', handler);
+  }, [isSharedMode, sharedToken, isPenHolder]);
 
   // Timer voor de live-melding opruimen bij unmount
   useEffect(() => () => {
@@ -2102,7 +2148,7 @@ export default function ReisplannerPage() {
   const stapBevestigingen = useMemo(() => (sharedPlanData as any)?._stepConfirmations ?? null, [sharedPlanData]);
 
   return (
-    <div className="min-h-screen bg-[#F4F6F7] text-[#0B2735] font-sans pb-safe print:bg-white print:pb-0 relative">
+    <div ref={pageScrollContainerRef} className="min-h-screen bg-[#F4F6F7] text-[#0B2735] font-sans pb-safe print:bg-white print:pb-0 relative">
       
       <DagDetailModal
         actieveDagDetail={actieveDagDetail}
@@ -2283,10 +2329,11 @@ export default function ReisplannerPage() {
                 broadcastKalenderMaand={broadcastKalenderMaand}
                 visibleMonth={visibleMonth}
                 setVisibleMonth={setVisibleMonth}
+                remoteScrollTop={remoteScrollTop}
               />
             </div>
-          </>
-        ) : isDashboardView ? (
+            </>
+          ) : isDashboardView ? (
           <>
             {premiumLimitReached && (
               <div className="w-full px-3 sm:px-5 lg:px-8 mt-4 mb-6">
@@ -2558,6 +2605,7 @@ export default function ReisplannerPage() {
             broadcastKalenderMaand={broadcastKalenderMaand}
             visibleMonth={visibleMonth}
             setVisibleMonth={setVisibleMonth}
+            remoteScrollTop={remoteScrollTop}
           />
         </div>
       )}

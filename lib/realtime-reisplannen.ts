@@ -65,6 +65,16 @@ export type DeelTyptSignalering = {
   bronId: string | null;
 };
 
+// Signaal dat de penhouder scrolt (viewers volgen de scroll-positie).
+export type DeelScrollSignalering = {
+  // Nieuwe scrollTop van de container (px)
+  scrollTop: number;
+  // Maximale scroll (scrollHeight - clientHeight), voor clamping
+  maxScroll: number;
+  // Tab-id van de afzender; eigen signalen worden genegeerd
+  bronId: string | null;
+};
+
 export function deelkanaalNaam(token: string): string {
   return `reisplan:${token}`;
 }
@@ -99,7 +109,8 @@ export function abonneerOpDeelUpdates(
   onChatBerichten?: (waarschuwing: DeelChatWaarschuwing) => void,
   onBelSignalering?: (signalering: DeelBelSignalering) => void,
   onKalenderMaand?: (signalering: DeelKalenderMaand) => void,
-  onTyptWijziging?: (signalering: DeelTyptSignalering) => void
+  onTyptWijziging?: (signalering: DeelTyptSignalering) => void,
+  onScrollWijziging?: (signalering: DeelScrollSignalering) => void
 ): () => void {
   const clientId = getClientId();
   const channel = supabase
@@ -151,6 +162,14 @@ export function abonneerOpDeelUpdates(
         bronId: typeof payload.bronId === 'string' ? payload.bronId : null,
       });
     })
+    .on('broadcast', { event: 'scroll_waarde' }, ({ payload }) => {
+      if (!payload || payload.bronId === clientId || !onScrollWijziging) return;
+      onScrollWijziging({
+        scrollTop: typeof payload.scrollTop === 'number' ? payload.scrollTop : 0,
+        maxScroll: typeof payload.maxScroll === 'number' ? payload.maxScroll : 0,
+        bronId: typeof payload.bronId === 'string' ? payload.bronId : null,
+      });
+    })
     .subscribe((status) => onStatus?.(status));
 
   return () => {
@@ -198,6 +217,28 @@ export async function broadcastTypt(token: string, typt: boolean): Promise<void>
       type: 'broadcast',
       event: 'typt_wijziging',
       payload: { typt, bronId: getClientId() },
+    }),
+  });
+}
+
+/**
+ * Stuurt een scroll-wijziging (penhouder-scrolpositie) naar alle andere tabs
+ * van deze gedeelde reis, zodat kijkers hun container meeverschuift.
+ */
+export async function broadcastScroll(token: string, scrollTop: number, maxScroll: number): Promise<void> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+  await fetch(`${url}/realtime/v1/api/broadcast`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: anonKey,
+      Authorization: `Bearer ${anonKey}`,
+    },
+    body: JSON.stringify({
+      type: 'broadcast',
+      event: 'scroll_waarde',
+      payload: { scrollTop, maxScroll, bronId: getClientId() },
     }),
   });
 }
