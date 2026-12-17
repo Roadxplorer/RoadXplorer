@@ -387,7 +387,10 @@ export default function ReisplannerPage() {
   // zijn viewer tot ze klikken/typen in de wizard. Zonder penhouder (nog
   // niemand actief geweest) mag iedereen schrijven — de eerste schrijver
   // claimt de pen server-side. De view-rol stuurt nooit.
-  const eigenNaam = getShareNaam(sharedToken);
+  const eigenNaam = ingelogdeUser?.user_metadata?.full_name
+    || ingelogdeUser?.email?.split('@')[0]
+    || getShareNaam(sharedToken)
+    || '';
   const penHolderNaamServer: string | null = typeof (sharedPlanData as any)?._session?.penHolder === 'string' && (sharedPlanData as any)._session.penHolder
     ? (sharedPlanData as any)._session.penHolder
     : null;

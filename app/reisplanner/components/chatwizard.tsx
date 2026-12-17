@@ -907,9 +907,9 @@ export default function ChatWizard({
 
   useEffect(() => {
     if (skipIntro || stap !== 'gezelschap') return;
-    const introNaam = profiel.voorWie && profiel.voorWie.trim() !== ''
-      ? profiel.voorWie
-      : (profiel.username && profiel.username.trim() !== '' ? profiel.username : '');
+    const introNaam = eigenNaam && eigenNaam.trim() !== '' && eigenNaam !== 'Reiziger'
+      ? eigenNaam
+      : (profiel.voorWie && profiel.voorWie.trim() !== '' ? profiel.voorWie : '');
     const naam = introNaam ? `, ${introNaam}` : '';
     const tekst = introTekst || `Hoi${naam}! 👋 Ik ben ReX — de AI die jouw perfecte roadtrip samenstelt. Ik analyseer jouw wensen, combineer duizenden campings en routes, en maak een plan dat écht bij jullie past. Laten we beginnen: met wie ga je op avontuur?`;
     // Intro één keer spelen, ook als er al berichten zijn (bijv. vooraf
@@ -930,7 +930,7 @@ export default function ChatWizard({
     introGespeeldRef.current = true;
     setIntroVoltooid(false);
     startTypeAnimatie(tekst, undefined, true);
-  }, [stap, isPenHolder, penHolderTypt]);
+  }, [stap, isPenHolder, penHolderTypt, eigenNaam]);
 
   const voegBerichtToe = (afzender: 'rex' | 'gebruiker', tekst: string) => {
     setBerichten((prev) => [
