@@ -2490,7 +2490,7 @@ export default function ReisplannerPage() {
                 className="w-full py-4 px-6 rounded-2xl bg-[#0B2735] hover:bg-[#0B4455] text-white font-black text-sm shadow-md transition flex items-center justify-center gap-2"
               >
                 <CreditCard className="w-4 h-4" />
-                <span>Plan samen met anderen</span>
+                <span>Plan samen met reisgenoten</span>
               </button>
 
               <div>
