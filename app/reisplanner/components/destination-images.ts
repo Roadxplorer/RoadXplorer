@@ -172,11 +172,12 @@ async function wikipediaSearchFoto(query: string, lang: string, breedte = 1280):
 }
 
 export async function fetchDestinationImage(destination: string, breedte = 1920): Promise<string | null> {
-  // Gecureerde Unsplash-afbeelding (natuur of stad) heeft voorrang op Wikipedia,
-  // zodat er nooit kaarten of foto's van mensen verschijnen bij bestemmingen.
-  const gecurateerd = getDestinationImage(destination);
-  if (gecurateerd) return gecurateerd;
-  return fetchPlaceImage(destination, breedte);
+  // Zoek eerst een echte Wikipedia-foto van de specifieke natuur/stad-landmark
+  // van de bestemming (LANDMARK_BY_DESTINATION), met filter tegen vlaggen/kaarten/personen.
+  const wikiFoto = await fetchPlaceImage(destination, breedte);
+  if (wikiFoto) return wikiFoto;
+  // Alleen als Wikipedia geen geschikte foto oplevert, val terug op de gecureerde map.
+  return getDestinationImage(destination);
 }
 
 // Hero-afbeelding: geef de originele (volledige resolutie) afbeelding terug i.p.v.
@@ -202,9 +203,6 @@ async function wikipediaSummaryOrigineel(query: string, lang: string): Promise<s
 export async function fetchHeroImage(place: string): Promise<string | null> {
   const naam = (place || '').trim();
   if (naam.length < 2) return null;
-  // Gecureerde Unsplash-afbeelding (natuur of stad) heeft voorrang op Wikipedia.
-  const gecurateerd = getDestinationImage(naam);
-  if (gecurateerd) return gecurateerd;
   const key = `hero|${naam.toLowerCase()}`;
   if (PLAATS_FOTO_CACHE.has(key)) return PLAATS_FOTO_CACHE.get(key)!;
   const mapped = LANDMARK_BY_DESTINATION[naam];
@@ -221,8 +219,9 @@ export async function fetchHeroImage(place: string): Promise<string | null> {
       if (gevonden) break;
     }
   }
-  PLAATS_FOTO_CACHE.set(key, gevonden);
-  return gevonden;
+  const resultaat = gevonden || getDestinationImage(naam);
+  PLAATS_FOTO_CACHE.set(key, resultaat);
+  return resultaat;
 }
 
 // Cache voor plaats-/landmark-foto's (per locatienaam), zodat elke locatie
@@ -233,11 +232,6 @@ const PLAATS_FOTO_CACHE = new Map<string, string | null>();
 export async function fetchPlaceImage(place: string, breedte = 1280): Promise<string | null> {
   const naam = (place || '').trim();
   if (naam.length < 2) return null;
-
-  // Gecureerde Unsplash-afbeelding (natuur of stad) heeft voorrang op Wikipedia,
-  // zodat er nooit kaarten of foto's van mensen verschijnen bij bestemmingen.
-  const gecurateerd = getDestinationImage(naam);
-  if (gecurateerd) return gecurateerd;
 
   const key = `${naam.toLowerCase()}|${breedte}`;
   if (PLAATS_FOTO_CACHE.has(key)) return PLAATS_FOTO_CACHE.get(key)!;
@@ -384,51 +378,51 @@ export function fallbackImage(name: string, _w = 800, _h = 600): string {
 }
 
 export const IMAGE_MAP: Record<string, string> = {
-  // Destination-specific nature/city Unsplash photos (curated)
-  NO: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',        // Geirangerfjord
-  FR: 'https://images.unsplash.com/photo-1520584399058-68e3b5a3c4b4?auto=format&fit=crop&w=600&q=85',        // Mont Saint-Michel
-  IT: 'https://images.unsplash.com/photo-1581703812865-74489fdc2728?auto=format&fit=crop&w=600&q=85',        // Dolomites
-  ES: 'https://images.unsplash.com/photo-1591743972992-2f4b7e6c4c8b?auto=format&fit=crop&w=600&q=85',        // Cíes Islands
-  AT: 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=600&q=85',        // Hallstatt
-  DE: 'https://images.unsplash.com/photo-1589628833096-5f7c6e8b8c5a?auto=format&fit=crop&w=600&q=85',        // Saxon Switzerland
-  CH: 'https://images.unsplash.com/photo-1530122037265-a5f1f91d3b99?auto=format&fit=crop&w=600&q=85',        // Lauterbrunnen
-  HR: 'https://images.unsplash.com/photo-1516026672322-bc80d9e6b5b5?auto=format&fit=crop&w=600&q=85',        // Plitvice Lakes
-  SE: 'https://images.unsplash.com/photo-1518831959646-742c3a14ebf7?auto=format&fit=crop&w=600&q=85',        // Abisko
-  DK: 'https://images.unsplash.com/photo-1555619246-d3e9a5c5b8e5?auto=format&fit=crop&w=600&q=85',          // Møns Klint
-  PT: 'https://images.unsplash.com/photo-1582285218882-92a2986b5e1a?auto=format&fit=crop&w=600&q=85',        // Benagil Cave
-  BE: 'https://images.unsplash.com/photo-1598373182133-5270dd0cb444?auto=format&fit=crop&w=600&q=85',        // Hallerbos
-  FI: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=600&q=85',        // Koli National Park
-  IS: 'https://images.unsplash.com/photo-1476610182048-b716b8518aae?auto=format&fit=crop&w=600&q=85',        // Jökulsárlón
-  IE: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=600&q=85',        // Cliffs of Moher
-  PL: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',        // Tatra Mountains
-  CZ: 'https://images.unsplash.com/photo-1521401830884-6c03c1c87ba7?auto=format&fit=crop&w=600&q=85',        // Bohemian Switzerland
-  HU: 'https://images.unsplash.com/photo-1541583981946-4c8c9c8b8e8e?auto=format&fit=crop&w=600&q=85',        // Lake Balaton
-  GR: 'https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?auto=format&fit=crop&w=600&q=85',        // Navagio Beach
-  TR: 'https://images.unsplash.com/photo-1524661614879-0c4b6c8b8e8e?auto=format&fit=crop&w=600&q=85',        // Cappadocia
-  CA: 'https://images.unsplash.com/photo-1503614472-8c93d56e92ce?auto=format&fit=crop&w=600&q=85',           // Moraine Lake
-  US: 'https://images.unsplash.com/photo-1506973035872-a4ec16b8e8d9?auto=format&fit=crop&w=600&q=85',        // Yosemite
-  BR: 'https://images.unsplash.com/photo-1589909202802-8f4aad46b8f6?auto=format&fit=crop&w=600&q=85',        // Lençóis Maranhenses
-  AR: 'https://images.unsplash.com/photo-1589909202802-8f4aad46b8f6?auto=format&fit=crop&w=600&q=85',        // Perito Moreno
-  CL: 'https://images.unsplash.com/photo-1536089872146-84d4f1b5e860?auto=format&fit=crop&w=600&q=85',        // Torres del Paine
-  PE: 'https://images.unsplash.com/photo-1587474260584-136574528ed5?auto=format&fit=crop&w=600&q=85',        // Rainbow Mountain
-  CO: 'https://images.unsplash.com/photo-1552465011-b4e21bf6e79a?auto=format&fit=crop&w=600&q=85',           // Caño Cristales
-  EC: 'https://images.unsplash.com/photo-1508193638397-1c4234db14d8?auto=format&fit=crop&w=600&q=85',        // Quilotoa
-  AU: 'https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=600&q=85',           // Whitehaven Beach
-  NZ: 'https://images.unsplash.com/photo-1469521669194-babb45599def?auto=format&fit=crop&w=600&q=85',        // Milford Sound
-  ZA: 'https://images.unsplash.com/photo-1516026672322-bc80d9e6b5b5?auto=format&fit=crop&w=600&q=85',        // Blyde River Canyon
-  NA: 'https://images.unsplash.com/photo-1547471080-7cc2caa01a7e?auto=format&fit=crop&w=600&q=85',           // Sossusvlei
-  MA: 'https://images.unsplash.com/photo-1518548419970-58e3b5a3c4b4?auto=format&fit=crop&w=600&q=85',        // Sahara
-  EG: 'https://images.unsplash.com/photo-1572252009286-268acec5ca0a?auto=format&fit=crop&w=600&q=85',        // White Desert
-  KE: 'https://images.unsplash.com/photo-1523805009345-7448845a9e53?auto=format&fit=crop&w=600&q=85',        // Maasai Mara
-  TZ: 'https://images.unsplash.com/photo-1516426122078-c23e76319801?auto=format&fit=crop&w=600&q=85',        // Ngorongoro
-  BW: 'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=600&q=85',        // Okavango
-  MW: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=85',        // Lake Malawi
-  TH: 'https://images.unsplash.com/photo-1528181304800-259b04052508?auto=format&fit=crop&w=600&q=85',        // Maya Bay
-  JP: 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=600&q=85',        // Mount Fuji
-  IN: 'https://images.unsplash.com/photo-1587474260584-136574528ed5?auto=format&fit=crop&w=600&q=85',        // Valley of Flowers
-  VN: 'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=600&q=85',        // Ha Long Bay
-  ID: 'https://images.unsplash.com/photo-1537996194471-e657df975ab4?auto=format&fit=crop&w=600&q=85',        // Raja Ampat
-  MY: 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=600&q=85',           // Cameron Highlands
-  LK: 'https://images.unsplash.com/photo-1552465011-b4e21bf6e79a?auto=format&fit=crop&w=600&q=85',           // Ella Nine Arch Bridge
-  NP: 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=600&q=85',           // Annapurna Range
+  // Tijdelijke werkende natuur/stad-fallbacks totdat de Wikipedia-landmarkfoto van het land geladen is.
+  NO: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=85',
+  FR: 'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=600&q=85',
+  IT: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=600&q=85',
+  ES: 'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=600&q=85',
+  AT: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  DE: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=600&q=85',
+  CH: 'https://images.unsplash.com/photo-1530122037265-a5f1f91d3b99?auto=format&fit=crop&w=600&q=85',
+  HR: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=600&q=85',
+  SE: 'https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=600&q=85',
+  DK: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=85',
+  PT: 'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=600&q=85',
+  BE: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=600&q=85',
+  FI: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=600&q=85',
+  IS: 'https://images.unsplash.com/photo-1476610182048-b716b8518aae?auto=format&fit=crop&w=600&q=85',
+  IE: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=600&q=85',
+  PL: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=600&q=85',
+  CZ: 'https://images.unsplash.com/photo-1521401830884-6c03c1c87ba7?auto=format&fit=crop&w=600&q=85',
+  HU: 'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=600&q=85',
+  GR: 'https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?auto=format&fit=crop&w=600&q=85',
+  TR: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  CA: 'https://images.unsplash.com/photo-1503614472-8c93d56e92ce?auto=format&fit=crop&w=600&q=85',
+  US: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=600&q=85',
+  BR: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=600&q=85',
+  AR: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
+  CL: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=600&q=85',
+  PE: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=600&q=85',
+  CO: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=600&q=85',
+  EC: 'https://images.unsplash.com/photo-1508193638397-1c4234db14d8?auto=format&fit=crop&w=600&q=85',
+  AU: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=85',
+  NZ: 'https://images.unsplash.com/photo-1469521669194-babb45599def?auto=format&fit=crop&w=600&q=85',
+  ZA: 'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=600&q=85',
+  NA: 'https://images.unsplash.com/photo-1547471080-7cc2caa01a7e?auto=format&fit=crop&w=600&q=85',
+  MA: 'https://images.unsplash.com/photo-1518548419970-58e3b5a3c4b4?auto=format&fit=crop&w=600&q=85',
+  EG: 'https://images.unsplash.com/photo-1572252009286-268acec5ca0a?auto=format&fit=crop&w=600&q=85',
+  KE: 'https://images.unsplash.com/photo-1523805009345-7448845a9e53?auto=format&fit=crop&w=600&q=85',
+  TZ: 'https://images.unsplash.com/photo-1516426122078-c23e76319801?auto=format&fit=crop&w=600&q=85',
+  BW: 'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=600&q=85',
+  MW: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=85',
+  TH: 'https://images.unsplash.com/photo-1528181304800-259b04052508?auto=format&fit=crop&w=600&q=85',
+  JP: 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=600&q=85',
+  IN: 'https://images.unsplash.com/photo-1587474260584-136574528ed5?auto=format&fit=crop&w=600&q=85',
+  VN: 'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=600&q=85',
+  ID: 'https://images.unsplash.com/photo-1537996194471-e657df975ab4?auto=format&fit=crop&w=600&q=85',
+  MY: 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=600&q=85',
+  LK: 'https://images.unsplash.com/photo-1552465011-b4e21bf6e79a?auto=format&fit=crop&w=600&q=85',
+  NP: 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=600&q=85',
 };

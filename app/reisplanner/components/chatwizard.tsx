@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useRef, useEffect, useState } from 'react';
 import {
@@ -1680,7 +1680,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
         </div>
 
         {/* INTERACTIEVE STAP FORMULIEREN */}
-        {!rexTypt && stap !== 'intro' && (introVoltooid || stap !== 'gezelschap') && (
+        {stap !== 'intro' && (
           <div className="bg-white rounded-3xl border border-[#0B7A7B]/20 shadow-md overflow-hidden min-h-[200px]">
             
             {/* AI CONTEXT HEADER — wat ReX op basis van deze stap berekent */}
