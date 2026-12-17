@@ -75,6 +75,16 @@ export type DeelScrollSignalering = {
   bronId: string | null;
 };
 
+// Signaal van een interactie (klik, bestemming-selectie, panel openen/close).
+export type DeelInteractieWaarde = {
+  // Naam van de interactie (uniek per type, bv. 'stap_wijziging', 'panelde_openen', 'bestemming_selectie')
+  interactieNaam: string;
+  // Waarde van de interactie (afhankelijk van het type; bv. { stap: 'datums' } of { geopend: true })
+  waarde: any;
+  // Tab-id van de afzender; eigen signalen worden genegeerd
+  bronId: string | null;
+};
+
 export function deelkanaalNaam(token: string): string {
   return `reisplan:${token}`;
 }
@@ -110,7 +120,8 @@ export function abonneerOpDeelUpdates(
   onBelSignalering?: (signalering: DeelBelSignalering) => void,
   onKalenderMaand?: (signalering: DeelKalenderMaand) => void,
   onTyptWijziging?: (signalering: DeelTyptSignalering) => void,
-  onScrollWijziging?: (signalering: DeelScrollSignalering) => void
+  onScrollWijziging?: (signalering: DeelScrollSignalering) => void,
+  onInteractieWaarde?: (signalering: DeelInteractieWaarde) => void
 ): () => void {
   const clientId = getClientId();
   const channel = supabase
@@ -167,6 +178,14 @@ export function abonneerOpDeelUpdates(
       onScrollWijziging({
         scrollTop: typeof payload.scrollTop === 'number' ? payload.scrollTop : 0,
         maxScroll: typeof payload.maxScroll === 'number' ? payload.maxScroll : 0,
+        bronId: typeof payload.bronId === 'string' ? payload.bronId : null,
+      });
+    })
+    .on('broadcast', { event: 'interactie_waarde' }, ({ payload }) => {
+      if (!payload || payload.bronId === clientId || !onInteractieWaarde) return;
+      onInteractieWaarde({
+        interactieNaam: typeof payload.interactieNaam === 'string' ? payload.interactieNaam : '',
+        waarde: payload.waarde && typeof payload.waarde === 'object' ? payload.waarde : {},
         bronId: typeof payload.bronId === 'string' ? payload.bronId : null,
       });
     })
@@ -239,6 +258,26 @@ export async function broadcastScroll(token: string, scrollTop: number, maxScrol
       type: 'broadcast',
       event: 'scroll_waarde',
       payload: { scrollTop, maxScroll, bronId: getClientId() },
+    }),
+  });
+}
+
+// Broadcast een interactie (klik, bestemming-selectie, panel openen/close, etc.)
+// met de interactie-naam en waarde. Alleen de penhouder stuurt deze (isPenHolder).
+export async function broadcastInteractie(token: string, interactieNaam: string, waarde: any): Promise<void> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+  await fetch(`${url}/realtime/v1/api/broadcast`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: anonKey,
+      Authorization: `Bearer ${anonKey}`,
+    },
+    body: JSON.stringify({
+      type: 'broadcast',
+      event: 'interactie_waarde',
+      payload: { interactieNaam, waarde, bronId: getClientId() },
     }),
   });
 }

@@ -366,7 +366,7 @@ export async function POST(request: Request) {
   const authResult = await getUserFromRequest(request);
   const clientIp =
     request.headers.get('x-forwarded-for')?.split(',')[0].trim() ||
-    request.ip ||
+    request.headers.get('x-real-ip') ||
     '';
   const rateLimitKey = authResult.userId ?? clientIp ?? 'anon';
   const rateLimit = checkRateLimit(rateLimitKey);

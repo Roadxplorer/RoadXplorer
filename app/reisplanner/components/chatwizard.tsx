@@ -112,6 +112,8 @@ interface ChatWizardProps {
   broadcastKalenderMaand?: (token: string, maand: Date) => Promise<void>;
   /** Stuurt een scroll-wijziging naar alle andere tabs. */
   broadcastScroll?: (token: string, scrollTop: number, maxScroll: number) => Promise<void>;
+  /** Stuurt een interactie (klik, stap-wijziging, panel) naar alle andere tabs. */
+  broadcastInteractie?: (token: string, interactieNaam: string, waarde: any) => Promise<void>;
   /** Zichtbare kalendermaand (gesynchroniseerd met andere deelnemers). */
   visibleMonth?: Date | null;
   /** Stelt de zichtbare kalendermaand in (bij ontvangst van andere deelnemer). */
@@ -325,6 +327,7 @@ export default function ChatWizard({
   sharedToken,
   broadcastKalenderMaand,
   broadcastScroll,
+  broadcastInteractie,
   visibleMonth,
   setVisibleMonth,
   remoteScrollTop,
@@ -717,6 +720,9 @@ export default function ChatWizard({
     }[section];
     setReturnToStap('overzicht_afronding');
     setStap(targetStep);
+    if (isPenHolder && sharedToken && broadcastInteractie) {
+      broadcastInteractie(sharedToken, 'stap_wijziging', targetStep);
+    }
   };
 
   const filteredDestinations = React.useMemo(() => {
@@ -825,11 +831,17 @@ export default function ChatWizard({
         const nextStep = STAPPEN_LIJST[currentIndex + 1].id;
         if (profiel.gekozenHuurVoertuig || nextStep !== 'voertuig_keuze') {
           setStap(nextStep);
+          if (isPenHolder && sharedToken && broadcastInteractie) {
+            broadcastInteractie(sharedToken, 'stap_wijziging', nextStep);
+          }
         }
       } else if (deltaX > 0 && currentIndex > 0) {
         // Swipe right - previous step
         const prevStep = STAPPEN_LIJST[currentIndex - 1].id;
         setStap(prevStep);
+        if (isPenHolder && sharedToken && broadcastInteractie) {
+          broadcastInteractie(sharedToken, 'stap_wijziging', prevStep);
+        }
       }
     }
     touchStartRef.current = null;

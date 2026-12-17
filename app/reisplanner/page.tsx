@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { supabase } from '@/lib/supabase';
 import { saveReisplan, generateReisId } from '@/lib/reisplannen';
-import { abonneerOpDeelUpdates, getClientId, broadcastKalenderMaand, broadcastTypt, broadcastScroll, type DeelWaarschuwing, type DeelChatBericht, type DeelChatWaarschuwing, type DeelBelSignalering, type DeelKalenderMaand, type DeelTyptSignalering, type DeelScrollSignalering } from '@/lib/realtime-reisplannen';
+import { abonneerOpDeelUpdates, getClientId, broadcastKalenderMaand, broadcastTypt, broadcastScroll, broadcastInteractie, type DeelWaarschuwing, type DeelChatBericht, type DeelChatWaarschuwing, type DeelBelSignalering, type DeelKalenderMaand, type DeelTyptSignalering, type DeelScrollSignalering, type DeelInteractieWaarde } from '@/lib/realtime-reisplannen';
 import { getUserPlan } from '@/lib/plan';
 import { Sparkles, Lock, MessageSquare, Map, Plus, ArrowRight, CheckCircle2, Loader2, User, Copy, Phone, CreditCard, RefreshCw, Share2, Mail, Link2 } from 'lucide-react';
 
@@ -1139,6 +1139,16 @@ export default function ReisplannerPage() {
       (signalering: DeelScrollSignalering) => {
         // Programmatische scroll (geen broadcast doorzetten).
         setRemoteScrollTop(signalering.scrollTop);
+      },
+      (signalering: DeelInteractieWaarde) => {
+        // Interactie van de penhouder (klik, stap-wijziging, panel openen).
+        // Spiegel de UI-state lokaal zodat alle gebruikers hetzelfde zien.
+        const { interactieNaam, waarde } = signalering;
+        if (interactieNaam === 'stap_wijziging' && waarde?.stap) {
+          setStap(waarde.stap);
+        } else if (interactieNaam === 'panelde_openen' && waarde?.geopend !== undefined) {
+          setActieveDagDetail(waarde.geopend ? (waarde.dag ?? null) : null);
+        }
       }
     );
     return () => {
@@ -2327,6 +2337,8 @@ export default function ReisplannerPage() {
                 stapBevestigingen={stapBevestigingen}
                 sharedToken={sharedToken}
                 broadcastKalenderMaand={broadcastKalenderMaand}
+                broadcastScroll={broadcastScroll}
+                broadcastInteractie={broadcastInteractie}
                 visibleMonth={visibleMonth}
                 setVisibleMonth={setVisibleMonth}
                 remoteScrollTop={remoteScrollTop}
@@ -2603,6 +2615,8 @@ export default function ReisplannerPage() {
             toonDeelcodeInvoer={!alleenPlannen && !isSharedMode && sharedTokenFromUrl === ''}
             sharedToken={sharedToken}
             broadcastKalenderMaand={broadcastKalenderMaand}
+            broadcastScroll={broadcastScroll}
+            broadcastInteractie={broadcastInteractie}
             visibleMonth={visibleMonth}
             setVisibleMonth={setVisibleMonth}
             remoteScrollTop={remoteScrollTop}
