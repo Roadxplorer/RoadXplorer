@@ -733,11 +733,16 @@ export default function ReisplannerPage() {
         // ("Hoi, Roel!", "Uitstekende keuze, Stan!") — bij pen-overname maakt
         // de andere client hetzelfde bericht met z'n eigen naam erin. Naam
         // normaliseren zodat zulke dubbels op één sleutel vallen.
+        let tekstVoorSleutel = m.tekst;
+        // Strip persoonlijke namen uit ReX-tekst voor betere dedup:
+        // verwijdert ", Naam!" / " Naam!" patronen en vele variaties.
+        tekstVoorSleutel = tekstVoorSleutel.replace(/,\s*[A-Z][\wÀ-ÿ' -]{1,30}[,.!]/g, '!');
+        tekstVoorSleutel = tekstVoorSleutel.replace(/\s[A-Z][\wÀ-ÿ' -]{1,30}[,.!]\b/g, '!');
         const tekstSleutel = m.afzender === 'gebruiker'
           ? `${m.afzender}|${m.tekst}`
           : (m.tekst.startsWith('Hoi') && m.tekst.includes('Ik ben ReX'))
             ? 'rex|__intro__'
-            : `rex|${m.tekst.replace(/,\s*[A-Z][\wÀ-ÿ' -]{0,24}!/g, '!')}`;
+            : `rex|${tekstVoorSleutel}`;
         if (gezienId.has(m.id) || gezienTekst.has(tekstSleutel)) continue;
         gezienId.add(m.id);
         gezienTekst.add(tekstSleutel);

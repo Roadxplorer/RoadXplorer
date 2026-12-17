@@ -1020,7 +1020,7 @@ export default function ChatWizard({
     }
     
     void gaVerderNaBevestiging('gezelschap', profiel, () => reageerLokaal(
-      `${gezelschap}: ${profiel.aantalPersonen || 2} volw.${profiel.aantalKinderen ? `, ${profiel.aantalKinderen} kind.` : ''}${profiel.huisdierenMee ? ' 🐾' : ''}`,
+      `${gezelschap}: ${profiel.aantalPersonen || 2} volwassenen${profiel.aantalKinderen ? `, ${profiel.aantalKinderen} kinderen` : ''}${profiel.huisdierenMee ? ' 🐾' : ''}`,
       rexReactie,
       'reisstijl'
     ));
@@ -2980,7 +2980,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                 <div>
                   <span className="text-[9px] font-bold text-gray-400 uppercase block">Gezelschap</span>
                   <span key={`${profiel.gezelschap}-${profiel.aantalPersonen}-${profiel.aantalKinderen}`} className="font-extrabold text-[#0B2735] text-xs font-sans animate-dossier-in">
-                    {profiel.gezelschap || 'Stel'} ({profiel.aantalPersonen || 2} volw. {profiel.aantalKinderen ? `+ ${profiel.aantalKinderen} kind.` : ''}) {profiel.huisdierenMee ? <PawPrint className="w-3 h-3 inline" /> : ''}
+                    {profiel.gezelschap || 'Stel'} ({profiel.aantalPersonen || 2} volwassenen{profiel.aantalKinderen ? `, ${profiel.aantalKinderen} kinderen` : ''}) {profiel.huisdierenMee ? <PawPrint className="w-3 h-3 inline" /> : ''}
                     {profiel.gezelschap === 'Persoonlijk' && profiel.voorWie ? ` | Voor: ${profiel.voorWie}` : ''}
                   </span>
                 </div>
