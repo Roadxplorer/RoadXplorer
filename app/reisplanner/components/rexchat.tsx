@@ -36,7 +36,15 @@ const SUGGESTIES = [
 ];
 
 function begroeting(profiel: any): string {
-  return `Hoi ${profiel?.username || 'Reiziger'}!\n\nJullie reis ziet er geweldig uit! Wil je nog iets aanpassen of heb je tips nodig voor leuke stops met de kinderen?`;
+  const voorWie = profiel?.voorWie && typeof profiel.voorWie === 'string' ? profiel.voorWie.trim() : '';
+  const username = profiel?.username && typeof profiel.username === 'string' ? profiel.username.trim() : '';
+  let naam = voorWie || username;
+  if (!naam && profiel?.gezelschap && typeof profiel.gezelschap === 'string') {
+    const delen = profiel.gezelschap.split('en');
+    if (delen.length > 1 && delen[0].trim()) naam = delen[0].trim();
+  }
+  const afgeslotenNaam = naam || 'Reiziger';
+  return `Hoi ${afgeslotenNaam}!\n\nJullie reis ziet er geweldig uit! Wil je nog iets aanpassen of heb je tips nodig voor leuke stops met de kinderen?`;
 }
 
 export default function RexChat({ profiel, onApply, variant = 'inline', open = true, onClose, suggesties }: RexChatProps) {

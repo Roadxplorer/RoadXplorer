@@ -361,9 +361,14 @@ async function verrijkDagenMetFoto(dagLijst: any[]): Promise<any[]> {
 }
 
 export async function POST(request: Request) {
-  // Rate limiting (authenticatie optioneel; anonieme gebruikers delen één bucket)
+  // Rate limiting (authenticatie optioneel; anonieme gebruikers krijgen aparte buckets
+  // op basis van hun IP-adres in plaats van gedeelde 'anon' bucket).
   const authResult = await getUserFromRequest(request);
-  const rateLimitKey = authResult.userId ?? 'anon';
+  const clientIp =
+    request.headers.get('x-forwarded-for')?.split(',')[0].trim() ||
+    request.ip ||
+    '';
+  const rateLimitKey = authResult.userId ?? clientIp ?? 'anon';
   const rateLimit = checkRateLimit(rateLimitKey);
   if (!rateLimit.allowed) {
     return NextResponse.json(
