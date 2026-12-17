@@ -1043,7 +1043,9 @@ export default function ReisplannerPage() {
     setSharedGestart(started);
     if (!started) return;
     gateOpenTokenRef.current = sharedToken;
-    setStap(eersteOnvolledigeStap(profiel));
+    if (stap === 'intro') {
+      setStap(eersteOnvolledigeStap(profiel));
+    }
   }, [sharedToken, sharedPlanData, isSharedMode, profiel]);
 
   // Stap volgen (pen-model): de penhouder is de bestuurder — bevestigt die
@@ -1168,7 +1170,12 @@ export default function ReisplannerPage() {
         // Spiegel de UI-state lokaal zodat alle gebruikers hetzelfde zien.
         const { interactieNaam, waarde } = signalering;
         if (interactieNaam === 'stap_wijziging' && waarde?.stap) {
-          setStap(waarde.stap);
+          const stapVolgorde = ['gezelschap', 'datums', 'bestemming_sfeer', 'tempo_budget', 'voertuig_keuze', 'voertuig_details', 'route_voorstellen', 'overzicht_afronding'];
+          const huidigeIdx = stapVolgorde.indexOf(stap);
+          const nieuweIdx = stapVolgorde.indexOf(waarde.stap);
+          if (nieuweIdx > huidigeIdx) {
+            setStap(waarde.stap);
+          }
         } else if (interactieNaam === 'panelde_openen' && waarde?.geopend !== undefined) {
           setActieveDagDetail(waarde.geopend ? (waarde.dag ?? null) : null);
         }
