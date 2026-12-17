@@ -106,6 +106,8 @@ interface ChatWizardProps {
   onNeemPen?: () => void | Promise<unknown>;
   /** Laatst-bevestigde-markeringen per stap uit het gedeelde plan (_stepConfirmations). */
   stapBevestigingen?: any | null;
+  /** Naam van de huidige gebruiker (voor persoonlijke begroeting in ReX-tekst). */
+  eigenNaam?: string;
   /** Token van de gedeelde reis (voor kalendermaand-broadcasts). */
   sharedToken?: string | null;
   /** Stuurt een kalendermaand-wijziging naar alle andere tabs. */
@@ -331,6 +333,7 @@ export default function ChatWizard({
   visibleMonth,
   setVisibleMonth,
   remoteScrollTop,
+  eigenNaam,
 }: ChatWizardProps) {
   const chatEindeRef = useRef<HTMLDivElement>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
@@ -721,7 +724,7 @@ export default function ChatWizard({
     setReturnToStap('overzicht_afronding');
     setStap(targetStep);
     if (isPenHolder && sharedToken && broadcastInteractie) {
-      broadcastInteractie(sharedToken, 'stap_wijziging', targetStep);
+      broadcastInteractie(sharedToken, 'stap_wijziging', { stap: targetStep });
     }
   };
 
@@ -832,7 +835,7 @@ export default function ChatWizard({
         if (profiel.gekozenHuurVoertuig || nextStep !== 'voertuig_keuze') {
           setStap(nextStep);
           if (isPenHolder && sharedToken && broadcastInteractie) {
-            broadcastInteractie(sharedToken, 'stap_wijziging', nextStep);
+            broadcastInteractie(sharedToken, 'stap_wijziging', { stap: nextStep });
           }
         }
       } else if (deltaX > 0 && currentIndex > 0) {
@@ -840,14 +843,14 @@ export default function ChatWizard({
         const prevStep = STAPPEN_LIJST[currentIndex - 1].id;
         setStap(prevStep);
         if (isPenHolder && sharedToken && broadcastInteractie) {
-          broadcastInteractie(sharedToken, 'stap_wijziging', prevStep);
+          broadcastInteractie(sharedToken, 'stap_wijziging', { stap: prevStep });
         }
       }
     }
     touchStartRef.current = null;
   };
 
-  const gebruikersNaam = profiel.username && profiel.username.trim() !== '' && profiel.username !== 'Reiziger' ? profiel.username : '';
+  const gebruikersNaam = eigenNaam && eigenNaam.trim() !== '' && eigenNaam !== 'Reiziger' ? eigenNaam : (profiel.username && profiel.username.trim() !== '' && profiel.username !== 'Reiziger' ? profiel.username : '');
 
   const reisVoorNaam = profiel.voorWie && profiel.voorWie.trim() !== '' ? profiel.voorWie.trim() : gebruikersNaam;
 
@@ -899,7 +902,7 @@ export default function ChatWizard({
   // niet alleen swipe en handleJourneyEdit).
   useEffect(() => {
     if (!isSharedMode || !isPenHolder || !sharedToken || !broadcastInteractie) return;
-    broadcastInteractie(sharedToken, 'stap_wijziging', stap);
+    broadcastInteractie(sharedToken, 'stap_wijziging', { stap });
   }, [stap, isSharedMode, isPenHolder, sharedToken, broadcastInteractie]);
 
   useEffect(() => {

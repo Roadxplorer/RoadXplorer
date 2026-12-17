@@ -2342,6 +2342,7 @@ export default function ReisplannerPage() {
                 visibleMonth={visibleMonth}
                 setVisibleMonth={setVisibleMonth}
                 remoteScrollTop={remoteScrollTop}
+                eigenNaam={getShareNaam(sharedToken) || ''}
               />
             </div>
             </>
@@ -2620,6 +2621,7 @@ export default function ReisplannerPage() {
             visibleMonth={visibleMonth}
             setVisibleMonth={setVisibleMonth}
             remoteScrollTop={remoteScrollTop}
+            eigenNaam={getShareNaam(sharedToken) || ''}
           />
         </div>
       )}
