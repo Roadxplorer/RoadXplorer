@@ -367,6 +367,7 @@ export default function ReisplannerPage() {
   const [remoteScrollTop, setRemoteScrollTop] = useState<number | null>(null);
   // Hoofd-pagina container ref voor scroll-sync.
   const pageScrollContainerRef = useRef<HTMLDivElement>(null);
+  const pageProgrammaticScrollRef = useRef(false);
   // Throttle-refs voor scroll-broadcasts (max ~100 ms).
   const pageScrollThrottleRef = useRef<{ t: number; timer: ReturnType<typeof setTimeout> | null }>({ t: 0, timer: null });
   // Laatst naar de server gestuurde aanwezigheidsstap (token:stap), zodat
@@ -1326,17 +1327,24 @@ export default function ReisplannerPage() {
     if (!isSharedMode || remoteScrollTop === null) return;
     const container = pageScrollContainerRef.current;
     if (!container) return;
+    if (pageProgrammaticScrollRef.current) return;
     // Alleen als het verschil groot genoeg is (voorkomt schudden bij micro-verschillen).
     if (Math.abs(container.scrollTop - remoteScrollTop) < 2) return;
+    pageProgrammaticScrollRef.current = true;
     container.scrollTop = remoteScrollTop;
+    // Reset vlag na een frame.
+    requestAnimationFrame(() => { pageProgrammaticScrollRef.current = false; });
   }, [remoteScrollTop, isSharedMode]);
 
-  // Broadcast lokale pagina-scroll alleen als penhouder (throttled ~100 ms).
+  // Broadcast lokale pagina-scroll (throttled ~100 ms). Elke gebruiker mag
+  // scrolen; de ontvanger past remoteScrollTop toe. Programmatische scrolls
+  // (van remote) worden niet doorgezet (voorkomt feedback-loop).
   useEffect(() => {
-    if (!isSharedMode || !sharedToken || !isPenHolder) return;
+    if (!isSharedMode || !sharedToken) return;
     const container = pageScrollContainerRef.current;
     if (!container) return;
     const handler = () => {
+      if (pageProgrammaticScrollRef.current) return;
       const now = Date.now();
       const scrollTop = container.scrollTop;
       const maxScroll = container.scrollHeight - container.clientHeight;
@@ -2169,7 +2177,7 @@ export default function ReisplannerPage() {
   const stapBevestigingen = useMemo(() => (sharedPlanData as any)?._stepConfirmations ?? null, [sharedPlanData]);
 
   return (
-    <div ref={pageScrollContainerRef} className="min-h-screen bg-[#F4F6F7] text-[#0B2735] font-sans pb-safe print:bg-white print:pb-0 relative">
+    <div ref={pageScrollContainerRef} className="min-h-screen bg-[#F4F6F7] text-[#0B2735] font-sans pb-safe print:bg-white print:pb-0 relative overflow-y-auto overflow-x-hidden">
       
       <DagDetailModal
         actieveDagDetail={actieveDagDetail}
