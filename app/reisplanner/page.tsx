@@ -2351,15 +2351,14 @@ export default function ReisplannerPage() {
                 broadcastKalenderMaand={broadcastKalenderMaand}
                 broadcastScroll={broadcastScroll}
                 broadcastInteractie={broadcastInteractie}
-                visibleMonth={visibleMonth}
-                setVisibleMonth={setVisibleMonth}
-                remoteScrollTop={remoteScrollTop}
-                eigenNaam={getShareNaam(sharedToken) || ''}
-                remoteTyptTekst={remoteTyptTekst}
-              />
-            </div>
-            </>
-          ) : isDashboardView ? (
+            visibleMonth={visibleMonth}
+            setVisibleMonth={setVisibleMonth}
+            eigenNaam={getShareNaam(sharedToken) || ''}
+            remoteTyptTekst={remoteTyptTekst}
+          />
+        </div>
+        </>
+      ) : isDashboardView ? (
           <>
             {premiumLimitReached && (
               <div className="w-full px-3 sm:px-5 lg:px-8 mt-4 mb-6">
@@ -2633,7 +2632,6 @@ export default function ReisplannerPage() {
             broadcastInteractie={broadcastInteractie}
             visibleMonth={visibleMonth}
             setVisibleMonth={setVisibleMonth}
-            remoteScrollTop={remoteScrollTop}
             eigenNaam={getShareNaam(sharedToken) || ''}
             remoteTyptTekst={remoteTyptTekst}
             rexTyptRemote={rexTyptRemote}

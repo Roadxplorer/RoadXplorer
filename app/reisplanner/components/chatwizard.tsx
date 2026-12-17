@@ -336,7 +336,6 @@ export default function ChatWizard({
   broadcastInteractie,
   visibleMonth,
   setVisibleMonth,
-  remoteScrollTop,
   eigenNaam,
   remoteTyptTekst,
   rexTyptRemote,
@@ -889,21 +888,6 @@ export default function ChatWizard({
       if (container) container.scrollTop = container.scrollHeight;
     });
   }, []);
-
-  // Pas remote scroll (van penhouder) toe op de chat-container.
-  // Programmatische wijziging → geen broadcast terug (vermijd feedback-loop).
-  useEffect(() => {
-    if (!isSharedMode) return;
-    if (remoteScrollTop == null) return;
-    const container = chatContainerRef.current;
-    if (!container) return;
-    // Alleen als het verschil groot genoeg is (voorkomt schudden bij micro-verschillen).
-    if (Math.abs(container.scrollTop - remoteScrollTop) < 2) return;
-    programmaticScrollRef.current = true;
-    container.scrollTop = remoteScrollTop;
-    // Reset vlag na een frame.
-    requestAnimationFrame(() => { programmaticScrollRef.current = false; });
-  }, [remoteScrollTop, isSharedMode]);
 
   // Broadcast stap-wijziging naar alle andere tabs, zodat iedereen dezelfde
   // stap ziet (ook bij 'Bevestig' knoppen, niet alleen swipe en handleJourneyEdit).
@@ -1662,26 +1646,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
         )}
 
         {/* CHAT BERICHTEN VENSTER */}
-        <div ref={chatContainerRef} data-geen-pen className="relative bg-white/80 backdrop-blur-xl rounded-3xl border border-white/60 shadow-[0_8px_40px_-12px_rgba(11,122,123,0.25)] p-4 sm:p-5 space-y-3 flex-1 min-h-0 h-full lg:max-h-[380px] overflow-y-auto overscroll-contain" onScroll={() => {
-          if (!isSharedMode || !isPenHolder || !sharedToken || !broadcastScroll) return;
-          if (programmaticScrollRef.current) return;
-          const container = chatContainerRef.current;
-          if (!container) return;
-          const now = Date.now();
-          const scrollTop = container.scrollTop;
-          const maxScroll = container.scrollHeight - container.clientHeight;
-          const ref = chatScrollThrottleRef.current;
-          if (now - ref.t < 100) {
-            if (ref.timer) clearTimeout(ref.timer);
-            ref.timer = setTimeout(() => {
-              void broadcastScroll(sharedToken, scrollTop, maxScroll);
-              ref.t = Date.now();
-            }, 100 - (now - ref.t));
-            return;
-          }
-          ref.t = now;
-          void broadcastScroll(sharedToken, scrollTop, maxScroll);
-        }}>
+        <div ref={chatContainerRef} data-geen-pen className="relative bg-white/80 backdrop-blur-xl rounded-3xl border border-white/60 shadow-[0_8px_40px_-12px_rgba(11,122,123,0.25)] p-4 sm:p-5 space-y-3 flex-1 min-h-0 h-full lg:max-h-[380px] overflow-y-auto overscroll-contain">
           <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-white/40 via-transparent to-transparent pointer-events-none" />
           {berichten.map((msg: any) => (
             <div key={msg.id} className={`flex items-start gap-3 ${msg.afzender === 'gebruiker' ? 'flex-row-reverse' : ''}`}>
@@ -2018,39 +1983,39 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   <button
                     type="button"
                     onClick={() => { setReisStijl('rijvakantie'); setProfiel((p: any) => ({ ...p, voertuigType: '' })) }}
-                    className={`p-5 rounded-2xl border text-left transition cursor-pointer ${
+                    className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
                       reisStijl === 'rijvakantie'
-                        ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-md'
+                        ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-sm'
                         : 'bg-[#F4F6F7] text-[#0B2735] hover:border-[#0B7A7B] hover:bg-white'
                     }`}
                   >
-                    <div className="flex items-center gap-3">
-                      <Truck className="text-2xl text-[#0B7A7B]" />
+                    <div className="flex items-center gap-2">
+                      <Truck className="w-5 h-5 text-[#0B7A7B]" />
                       <div>
                         <p className="font-extrabold text-sm">Zelf rijden naar de bestemming</p>
-                        <p className="text-[11px] text-gray-500">Met een eigen of gehuurd voertuig op weg naar de bestemming.</p>
+                        <p className="text-[10px] text-gray-500">Met een eigen of gehuurd voertuig op weg naar de bestemming.</p>
                       </div>
                     </div>
-                    {reisStijl === 'rijvakantie' && <Check className="w-4 h-4 text-[#D6A23A] ml-auto" />}
+                    {reisStijl === 'rijvakantie' && <Check className="w-3.5 h-3.5 text-[#D6A23A] ml-auto" />}
                   </button>
 
                   <button
                     type="button"
                     onClick={() => { setReisStijl('fly_drive'); setProfiel((p: any) => ({ ...p, voertuigType: '' })) }}
-                    className={`p-5 rounded-2xl border text-left transition cursor-pointer ${
+                    className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
                       reisStijl === 'fly_drive'
-                        ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-md'
+                        ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-sm'
                         : 'bg-[#F4F6F7] text-[#0B2735] hover:border-[#0B7A7B] hover:bg-white'
                     }`}
                   >
-                    <div className="flex items-center gap-3">
-                      <span className="text-2xl">✈️</span>
+                    <div className="flex items-center gap-2">
+                      <span className="w-5 h-5">✈️</span>
                       <div>
                         <p className="font-extrabold text-sm">Vliegen &amp; rijden ter plaatse</p>
-                        <p className="text-[11px] text-gray-500">Jullie vliegen naar de bestemming en huren daar zelf een voertuig.</p>
+                        <p className="text-[10px] text-gray-500">Jullie vliegen naar de bestemming en huren daar zelf een voertuig.</p>
                       </div>
                     </div>
-                    {reisStijl === 'fly_drive' && <Check className="w-4 h-4 text-[#D6A23A] ml-auto" />}
+                    {reisStijl === 'fly_drive' && <Check className="w-3.5 h-3.5 text-[#D6A23A] ml-auto" />}
                   </button>
                 </div>
               </div>
