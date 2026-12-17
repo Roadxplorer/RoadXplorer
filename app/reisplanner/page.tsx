@@ -2181,7 +2181,7 @@ export default function ReisplannerPage() {
   const stapBevestigingen = useMemo(() => (sharedPlanData as any)?._stepConfirmations ?? null, [sharedPlanData]);
 
   return (
-    <div ref={pageScrollContainerRef} onScroll={handlePageScroll} className="min-h-screen bg-[#F4F6F7] text-[#0B2735] font-sans pb-safe print:bg-white print:pb-0 relative overflow-y-auto overflow-x-hidden">
+    <div ref={pageScrollContainerRef} onScroll={handlePageScroll} className="h-full bg-[#F4F6F7] text-[#0B2735] font-sans pb-safe print:bg-white print:pb-0 relative overflow-y-auto overflow-x-hidden">
       
       <DagDetailModal
         actieveDagDetail={actieveDagDetail}
