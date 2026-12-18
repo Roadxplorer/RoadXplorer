@@ -653,11 +653,9 @@ export default function ReisplannerPage() {
             }]);
           }
         }
-        // Naamvraag éénmalig tonen als er nog geen naam voor deze code is opgeslagen
-        if (!getShareNaam(sharedTokenFromUrl)) {
-          setNaamInput('');
-          setShowNaamModal(true);
-        }
+        // Naamvraag altijd tonen bij laden van gedeelde reis (elke browser/tab)
+        setNaamInput(getShareNaam(sharedTokenFromUrl) || '');
+        setShowNaamModal(true);
       } catch (e: any) {
         if (!active) return;
         setShareError(e.message || 'Fout bij laden gedeelde reis.');
