@@ -55,7 +55,6 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
   const [actieveSpreker, setActieveSpreker] = useState<string | null>(null);
   const belCallRef = useRef<any>(null);
   const belHeartbeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const belBtnRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (belActiefNaam) vibrate([200, 100, 200]);
@@ -66,8 +65,9 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
   // DOM hidden-property na hydratie bijgewerkt, niet via React state,
   // zodat er geen verschil is tussen server en client render output.
   useEffect(() => {
-    if (belBtnRef.current) {
-      belBtnRef.current.hidden = !(belEnabled && sharedToken && belStatus === 'idle');
+    const btn = document.querySelector('button[aria-label^="Bel met je reisgenoten"]');
+    if (btn) {
+      btn.hidden = !(belEnabled && sharedToken && belStatus === 'idle');
     }
   }, [sharedToken, belEnabled, belStatus]);
 
@@ -501,7 +501,7 @@ const wisselGeluid = () => {
           Altijd renderen (ook op server) om hydratie-mismatch te voorkomen;
           zichtbaarheid wordt via useEffect op het DOM element gezet. */}
       <button
-        ref={belBtnRef}
+        suppressHydrationWarning
         type="button"
         onClick={() => { setOpen(true); void startBel(); }}
         aria-label={belActiefNaam ? `${belActiefNaam} is aan het bellen — klik om mee te doen` : 'Bel met je reisgenoten'}
