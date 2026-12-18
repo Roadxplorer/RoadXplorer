@@ -159,11 +159,10 @@ function setShareNaam(token: string | null, naam: string) {
 // Gebruikt de ISO-string van de server direct voor consistente weergave.
 function relatieveTijd(iso?: string | null | undefined): string {
   if (!iso) return '';
-  // Toon het echte datum/tijdstip in nl-NL formaat (geen "X geleden" meer).
-  return new Date(iso).toLocaleDateString('nl-NL', {
-    day: 'numeric',
-    month: 'short',
-    year: iso.includes('T') ? 'numeric' : undefined,
+  // Toon het tijdstip (geen datum) — voor de starttijd in de lobby.
+  return new Date(iso).toLocaleTimeString('nl-NL', {
+    hour: '2-digit',
+    minute: '2-digit',
   });
 }
 
@@ -2357,7 +2356,7 @@ export default function ReisplannerPage() {
         /* GEGEDEELDE REIS (via ?t=<token>) — geen login vereist */
         <>
         {sharedBanner}
-        {(mijnGestart || sharedGestart) && !isDashboardView ? (
+        {sharedGestart && !isDashboardView ? (
           <>
             <div className="w-full px-2 sm:px-4 lg:px-6 mt-4 pb-safe">
               <ChatWizard
