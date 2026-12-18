@@ -221,11 +221,7 @@ export default function ReisplannerPage() {
   const [isLoadingShared, setIsLoadingShared] = useState(false);
   const [shareError, setShareError] = useState<string | null>(null);
   const [sharePayError, setSharePayError] = useState<string | null>(null);
-  const [showShareModal, setShowShareModal] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    const params = new URLSearchParams(window.location.search);
-    return params.get('betaald') === '1' && Boolean(params.get('token'));
-  });
+  const [showShareModal, setShowShareModal] = useState(false);
   // Solo gepland via "Plan voor jezelf" / directe wizard-start: dan blijft
   // de deelcode-banner in de ChatWizard weg (geen samen-plannen gekozen).
   const [alleenPlannen, setAlleenPlannen] = useState(false);
@@ -588,7 +584,7 @@ export default function ReisplannerPage() {
           if (res.status === 404) {
             setShareError('Reis met deze token niet gevonden.');
           } else if (res.status === 403) {
-            setShareError('Deze reis is nog niet betaald voor delen.');
+            setShareError('Deze reis kan niet worden bewerkt of bekeken.');
           } else {
             setShareError('Kon gedeelde reis niet laden.');
           }
@@ -1636,9 +1632,8 @@ export default function ReisplannerPage() {
     }
   };
 
-  // Behandelt succesvolle terugkeer van Stripe (?betaald=1&token=...).
-  // sharedToken/isSharedMode/showShareModal worden al via useState-initializer gezet;
-  // dit effect werkt alleen de profiel en URL bij.
+// Clean up URL after shared plan loaded (remove token from URL).
+// sharedToken/isSharedMode/showShareModal worden al via useState-initializer gezet;
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (sharedToken && isSharedMode) {
