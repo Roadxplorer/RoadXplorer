@@ -489,6 +489,7 @@ const wisselGeluid = () => {
           eerst het paneel te openen; het paneel (met gespreksbalk) klapt open. */}
       {belEnabled && sharedToken && belStatus === 'idle' && (
         <button
+          suppressHydrationWarning
           type="button"
           onClick={() => { setOpen(true); void startBel(); }}
           aria-label={belActiefNaam ? `${belActiefNaam} is aan het bellen — klik om mee te doen` : 'Bel met je reisgenoten'}

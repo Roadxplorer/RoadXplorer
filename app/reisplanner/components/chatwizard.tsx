@@ -347,8 +347,6 @@ export default function ChatWizard({
   const [isPlanningGenereren, setIsPlanningGenereren] = useState(false);
   const [bestemmingBezig, setBestemmingBezig] = useState(false);
   const bestemmingBezigRef = useRef(false);
-  // Popup wanneer vertrekLocatie leeg is (vergelijkbaar met andere veld-popups).
-  const [showVertrekLocatiePopup, setShowVertrekLocatiePopup] = useState(false);
   // Reisstijl is een gedeelde keuze (profielveld, zit in KEUZE_VELDEN): direct
   // uit profiel afleiden en bij klikken meteen wegschrijven, zodat penhouder
   // én viewer live dezelfde stand zien. Lokale state syncde nooit mee.
@@ -909,7 +907,9 @@ export default function ChatWizard({
     // Elke tab mag zijn eigen intro afspelen met zijn eigen eigenNaam, ook in
     // gedeelde modus. introTekst (gedeelde introductie) wordt dan genegeerd
     // zodat elke tab zijn eigen naam in de ReX-tekst ziet.
-    const introAanwezig = berichten.some((m: any) => m.tekst === tekst);
+    const introAanwezig = berichten.some((m: any) =>
+      m.afzender === 'rex' && m.tekst.startsWith('Hoi') && m.tekst.includes('Ik ben ReX')
+    );
     if (introGespeeldRef.current || introAanwezig) {
       setIntroVoltooid(true);
       return;
@@ -918,7 +918,7 @@ export default function ChatWizard({
     introGespeeldRef.current = true;
     setIntroVoltooid(false);
     startTypeAnimatie(tekst, undefined, true);
-  }, [stap, isPenHolder, penHolderTypt, eigenNaam]);
+  }, [stap, isPenHolder, penHolderTypt, eigenNaam, berichten]);
 
   const voegBerichtToe = (afzender: 'rex' | 'gebruiker', tekst: string) => {
     setBerichten((prev) => [
@@ -1121,7 +1121,7 @@ setProfiel((prev: any) => {
   const handleBevestigBestemming = async () => {
     if (reisStijl === 'fly_drive') {
       if (!profiel.vertrekLocatie || profiel.vertrekLocatie.trim().length === 0) {
-        setShowVertrekLocatiePopup(true);
+        showToast('Vul eerst je vertreklocatie in.');
         return;
       }
       if (!profiel.locatiesZelfde && (!profiel.aankomstLocatie || profiel.aankomstLocatie.trim().length === 0)) {
@@ -1129,7 +1129,7 @@ setProfiel((prev: any) => {
       }
     } else {
       if (!profiel.vertrekLocatie || profiel.vertrekLocatie.trim().length === 0) {
-        setShowVertrekLocatiePopup(true);
+        showToast('Vul eerst je vertreklocatie in.');
         return;
       }
     }
@@ -1472,12 +1472,14 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
   // Stepper stappen indicator
   const STAPPEN_LIJST = [
     { id: 'gezelschap', nr: 1, label: 'Gezelschap' },
-    { id: 'reisstijl', nr: 2, label: 'Bestemming' },
-    { id: 'datums', nr: 3, label: 'Datums' },
-    { id: 'voertuig_keuze', nr: 4, label: 'Voertuigen' },
-    { id: 'voertuig_details', nr: 5, label: 'AI Match' },
-    { id: 'tempo_budget', nr: 6, label: 'Sfeer & Tempo' },
-    { id: 'genereren_klaar', nr: 7, label: 'Klaar om te starten' },
+    { id: 'reisstijl', nr: 2, label: 'Reisstijl' },
+    { id: 'bestemming_sfeer', nr: 3, label: 'Bestemming' },
+    { id: 'datums', nr: 4, label: 'Datums' },
+    { id: 'voertuig_keuze', nr: 5, label: 'Voertuigen' },
+    { id: 'voertuig_details', nr: 6, label: 'AI Match' },
+    { id: 'route_voorstellen', nr: 7, label: 'Route kiezen' },
+    { id: 'tempo_budget', nr: 8, label: 'Sfeer & Tempo' },
+    { id: 'genereren_klaar', nr: 9, label: 'Klaar om te starten' },
   ];
 
   // AI insight that updates live as selections change
@@ -2056,72 +2058,6 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                 </div>
 
                 {/* Popup wanneer vertreklocatie leeg is */}
-                {!profiel.vertrekLocatie?.trim() && showVertrekLocatiePopup && (
-                  <div className="fixed inset-0 z-[60] flex items-center justify-center pointer-events-none p-4">
-                    <div className="bg-white rounded-2xl border border-[#0B7A7B] p-6 max-w-md w-full max-h-[80vh] overflow-y-auto shadow-xl pointer-events-auto animate-slide-up">
-                      <div className="flex items-start justify-between mb-4">
-                        <div className="flex items-center gap-3">
-                          <div className="bg-[#D6A23A]/10 text-[#B45309] rounded-full p-2">
-                            <AlertCircle className="w-5 h-5" />
-                          </div>
-                          <div>
-                            <h3 className="font-extrabold text-[#0B2735] text-base">Vertreklocatie invullen</h3>
-                            <p className="text-[11px] text-gray-600 mt-0.5">
-                              Geef aan waar jullie vandaan vertrekken, zodat ik de route kan berekenen.
-                            </p>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setShowVertrekLocatiePopup(false)}
-                          className="text-gray-400 hover:text-gray-600 text-xl leading-none p-1"
-                        >
-                          &times;
-                        </button>
-                      </div>
-                      <div className="space-y-3">
-                        <div className="bg-[#F8FAFB] rounded-xl p-3 border border-gray-200/60">
-                          <p className="text-[10px] font-bold text-[#0B2735] uppercase mb-1">Waarom?</p>
-                          <p className="text-[11px] text-gray-600 leading-relaxed">
-                            De vertreklocatie bepaalt de start van jullie camperroute en de afstand tot de bestemming.
-                          </p>
-                        </div>
-                        <input
-                          type="text"
-                          value={profiel.vertrekLocatie}
-                          onChange={(e) => setProfiel((p: any) => ({ ...p, vertrekLocatie: e.target.value }))}
-                          placeholder="Bijv. Utrecht, Amsterdam, Brussel..."
-                          className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 font-semibold outline-none placeholder:text-sm placeholder:text-gray-400"
-                          style={{ fontSize: '14px' }}
-                          autoFocus
-                        />
-                      </div>
-                      <div className="flex items-center justify-end pt-4 border-t border-gray-100">
-                        <button
-                          type="button"
-                          onClick={() => setShowVertrekLocatiePopup(false)}
-                          className="text-[11px] text-gray-500 font-bold hover:text-gray-700"
-                        >
-                          Later invullen
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setShowVertrekLocatiePopup(false);
-                            if (profiel.vertrekLocatie?.trim()) {
-                              // Trigger focus on the main input by not closing if empty
-                            }
-                          }}
-                          className="ml-3 bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-2 px-4 rounded-xl text-xs shadow-md transition"
-                          disabled={!profiel.vertrekLocatie?.trim()}
-                        >
-                          Bevestig
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
                 {/* Fly & drive route endpoint */}
                 {reisStijl === 'fly_drive' && (
                   <div className="relative group">

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Calendar, Star, AlertTriangle, Check } from 'lucide-react';
 import { DayPicker } from 'react-day-picker';
 import 'react-day-picker/dist/style.css';
@@ -32,40 +32,32 @@ export default function BookingWidget({
   if (!vehicle) return null;
 
   const [showCalendar, setShowCalendar] = useState(false);
-  const [datumFout, setDatumFout] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!ophaalDatum || !retourDatum) {
-      setDatumFout(null);
-      return;
-    }
-
+  // Datumvalidatie direct in de render-body (geen setState in een effect),
+  // zodat de foutmelding altijd gesynchroniseerd is met de gekozen datums.
+  let datumFout: string | null = null;
+  if (ophaalDatum && retourDatum) {
     const start = new Date(ophaalDatum);
     const end = new Date(retourDatum);
 
     if (end < start) {
-      setDatumFout('De retourdatum kan niet voor de ophaaldatum liggen.');
-      return;
-    }
-
-    let current = new Date(start);
-    let heeftConflict = false;
-
-    while (current <= end) {
-      const dateString = current.toISOString().split('T')[0];
-      if (geblokkeerdeDatums.includes(dateString)) {
-        heeftConflict = true;
-        break;
-      }
-      current.setDate(current.getDate() + 1);
-    }
-
-    if (heeftConflict) {
-      setDatumFout('⚠️ Gekozen periode bevat datums die al door de verhuurder zijn geblokkeerd.');
+      datumFout = 'De retourdatum kan niet voor de ophaaldatum liggen.';
     } else {
-      setDatumFout(null);
+      let current = new Date(start);
+      let heeftConflict = false;
+      while (current <= end) {
+        const dateString = current.toISOString().split('T')[0];
+        if (geblokkeerdeDatums.includes(dateString)) {
+          heeftConflict = true;
+          break;
+        }
+        current.setDate(current.getDate() + 1);
+      }
+      datumFout = heeftConflict
+        ? '⚠️ Gekozen periode bevat datums die al door de verhuurder zijn geblokkeerd.'
+        : null;
     }
-  }, [ophaalDatum, retourDatum, geblokkeerdeDatums]);
+  }
 
   const ophaalObj = new Date(ophaalDatum);
   const retourObj = new Date(retourDatum);
