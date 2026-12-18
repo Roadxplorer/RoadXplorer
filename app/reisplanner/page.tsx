@@ -2499,7 +2499,7 @@ export default function ReisplannerPage() {
                 <div className="mt-5 flex flex-col gap-2.5">
                   <button
                     type="button"
-                    disabled={mijnGestart || startBezig || (sharedParticipants.length < 2 && !mijnGestart && !sharedGestart)}
+                    disabled={mijnGestart || startBezig || sharedGestart || sharedParticipants.length < 2}
                     aria-busy={startBezig}
                     onClick={() => registreerAanwezigheid(true, false)}
                     className="w-full py-3 rounded-2xl bg-[#0B7A7B] hover:bg-[#0B4455] disabled:opacity-60 text-white font-black text-sm transition cursor-pointer disabled:cursor-default"
