@@ -904,11 +904,11 @@ export default function ChatWizard({
       ? eigenNaam
       : (profiel.voorWie && profiel.voorWie.trim() !== '' ? profiel.voorWie : '');
     const naam = introNaam ? `, ${introNaam}` : '';
-    const tekst = introTekst || `Hoi${naam}! 👋 Ik ben ReX — de AI die jouw perfecte roadtrip samenstelt. Ik analyseer jouw wensen, combineer duizenden campings en routes, en maak een plan dat écht bij jullie past. Laten we beginnen: met wie ga je op avontuur?`;
-    // Intro één keer spelen, ook als er al berichten zijn (bijv. vooraf
-    // introAanwezig: alleen blokkeren als deze EXACTE intro-tekst (met deze
-    // naam) al in berichten staat. Elke tab mag zijn eigen intro afspelen met
-    // zijn eigen eigenNaam, ook in gedeelde modus.
+    // In gedeelde modus: altijd lokale eigenNaam gebruiken, introTekst negeren
+    const tekst = isSharedMode ? `Hoi${naam}! 👋 Ik ben ReX — de AI die jullie perfecte reis samenstelt. Ik analyseer jullie wensen, combineer routes en fijne verblijven, en maak een plan dat écht bij jullie past. Jullie plannen samen aan deze reis. Laten we beginnen: met wie gaan jullie op avontuur?` : (introTekst || `Hoi${naam}! 👋 Ik ben ReX — de AI die jouw perfecte roadtrip samenstelt. Ik analyseer jouw wensen, combineer duizenden campings en routes, en maak een plan dat écht bij jullie past. Laten we beginnen: met wie ga je op avontuur?`);
+    // Elke tab mag zijn eigen intro afspelen met zijn eigen eigenNaam, ook in
+    // gedeelde modus. introTekst (gedeelde introductie) wordt dan genegeerd
+    // zodat elke tab zijn eigen naam in de ReX-tekst ziet.
     const introAanwezig = berichten.some((m: any) => m.tekst === tekst);
     if (introGespeeldRef.current || introAanwezig) {
       setIntroVoltooid(true);

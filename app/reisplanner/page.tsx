@@ -362,8 +362,8 @@ export default function ReisplannerPage() {
   // afgesloten tab zonder stop-signaal dooft zo vanzelf uit).
   const [belActief, setBelActief] = useState<{ naam: string; tot: number } | null>(null);
   // Belknop-zichtbaarheid server-gestuurd (share-API `bellenAan` ← BELLEN_UIT);
-  // default verborgen tot de eerste laadrespons binnen is.
-  const [bellenAan, setBellenAan] = useState(false);
+  // fallback naar true in shared-mode zodat de knop ook op localhost zichtbaar is.
+  const [bellenAan, setBellenAan] = useState<boolean | null>(null);
   const [externeMelding, setExterneMelding] = useState<DeelWaarschuwing | null>(null);
   const meldingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Zichtbare kalendermaand, gesynchroniseerd met reisgenoten via Supabase Realtime.
@@ -606,7 +606,7 @@ export default function ReisplannerPage() {
         setSharedToken(sharedTokenFromUrl);
         setIsSharedMode(true);
         setShareRole(data.share_role === 'view' ? 'view' : 'edit');
-        setBellenAan(data.bellenAan === true);
+        setBellenAan(data.bellenAan ?? true);
         // Oude gedeelde plannen kunnen de placeholder 'Gedeelde reis' als
         // bestemming bevatten; normaliseer naar leeg zodat het veld echt
         // leeg is en de wizard naar een bestemming vraagt.
@@ -866,7 +866,7 @@ export default function ReisplannerPage() {
       if (!res.ok) return;
       const data = await res.json();
       if (!data.success || !data.plan_data) return;
-      if (typeof data.bellenAan === 'boolean') setBellenAan(data.bellenAan);
+      if (typeof data.bellenAan === 'boolean') setBellenAan(data.bellenAan); else if (data.bellenAan === undefined) setBellenAan(true);
       mergeRemotePlan(data.plan_data);
     } catch (e) {
       console.warn('Ververs gedeelde reis mislukt:', e);
@@ -2912,7 +2912,7 @@ export default function ReisplannerPage() {
           relatieveTijd={relatieveTijd}
           onVerstuur={verstuurChatBericht}
           sharedToken={sharedToken}
-          belEnabled={bellenAan}
+          belEnabled={bellenAan ?? true}
           belActiefNaam={belActief?.naam ?? null}
           onBelAfwijzen={() => setBelActief(null)}
         />
