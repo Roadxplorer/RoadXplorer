@@ -2357,7 +2357,7 @@ export default function ReisplannerPage() {
         /* GEGEDEELDE REIS (via ?t=<token>) — geen login vereist */
         <>
         {sharedBanner}
-        {((mijnGestart || sharedGestart) || Array.isArray(profiel.dagPlanningsLijst) && profiel.dagPlanningsLijst.length > 0 || typeof profiel.bestemming === 'string' && profiel.bestemming.trim()) && !isDashboardView ? (
+        {(mijnGestart || sharedGestart) && !isDashboardView ? (
           <>
             <div className="w-full px-2 sm:px-4 lg:px-6 mt-4 pb-safe">
               <ChatWizard
@@ -2499,7 +2499,7 @@ export default function ReisplannerPage() {
                 <div className="mt-5 flex flex-col gap-2.5">
                   <button
                     type="button"
-                    disabled={mijnGestart || startBezig}
+                    disabled={mijnGestart || startBezig || (sharedParticipants.length < 2 && !mijnGestart && !sharedGestart)}
                     aria-busy={startBezig}
                     onClick={() => registreerAanwezigheid(true, false)}
                     className="w-full py-3 rounded-2xl bg-[#0B7A7B] hover:bg-[#0B4455] disabled:opacity-60 text-white font-black text-sm transition cursor-pointer disabled:cursor-default"
