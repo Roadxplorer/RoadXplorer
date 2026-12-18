@@ -501,7 +501,6 @@ const wisselGeluid = () => {
           Altijd renderen (ook op server) om hydratie-mismatch te voorkomen;
           zichtbaarheid wordt via useEffect op het DOM element gezet. */}
       <button
-        suppressHydrationWarning
         type="button"
         onClick={() => { setOpen(true); void startBel(); }}
         aria-label={belActiefNaam ? `${belActiefNaam} is aan het bellen — klik om mee te doen` : 'Bel met je reisgenoten'}
