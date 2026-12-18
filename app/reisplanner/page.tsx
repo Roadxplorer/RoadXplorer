@@ -913,7 +913,7 @@ export default function ReisplannerPage() {
           editedBy: naam || undefined,
           clientId: getClientId(),
         }),
-  );
+      });
       if (!res.ok) {
         console.warn('Registreer aanwezigheid mislukt:', res.status);
         if (startRequested) {
@@ -960,6 +960,16 @@ export default function ReisplannerPage() {
     }
   }, [sharedToken, isSharedMode, profiel]);
 
+  // Helper om gedeelde inhoud naar de server te schrijven (autosave, pen-overname, etc.).
+  const postSharedContent = useCallback(async (maakBody: (penTakeover: boolean) => Record<string, any>): Promise<{ res: Response; data: any }> => {
+    const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken!)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(maakBody(penPendingRef.current)),
+    });
+    const data = await res.json().catch(() => null);
+    return { res, data };
+  }, [sharedToken]);
 
   // Naam opslaan én direct als deelnemer registreren, zodat je meteen in de
   // lobby zichtbaar bent voor je reisgenoten (apart starten blijft nodig
