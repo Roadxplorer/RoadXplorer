@@ -486,16 +486,13 @@ const wisselGeluid = () => {
       )}
 
       {/* Zwevende belknop links van de chatknop: direct bellen/meedoen zonder
-          eerst het paneel te openen; het paneel (met gespreksbalk) klapt open.
-          Altijd renderen (ook op server) om hydratie-mismatch te voorkomen;
-          zichtbaarheid wordt via useEffect op het DOM element gezet. */}
+          eerst het paneel te openen; het paneel (met gespreksbalk) klapt open. */}
       <button
-        suppressHydrationWarning
         type="button"
         onClick={() => { setOpen(true); void startBel(); }}
         aria-label={belActiefNaam ? `${belActiefNaam} is aan het bellen — klik om mee te doen` : 'Bel met je reisgenoten'}
         title={belActiefNaam ? `${belActiefNaam} is aan het bellen — doe mee` : 'Bel met je reisgenoten'}
-        className={`fixed right-[4.75rem] sm:right-[5.5rem] bottom-4 sm:bottom-5 z-[70] w-13 h-13 sm:w-14 sm:h-14 rounded-full shadow-2xl border border-white/40 flex items-center justify-center transition cursor-pointer ${belActiefNaam ? 'bg-amber-400 text-[#0B2735] animate-pulse' : 'bg-[#0B7A7B] hover:bg-[#0B4455] text-white'} ${!(belEnabled && sharedToken && belStatus === 'idle') ? 'hidden' : ''}`}
+        className={`fixed right-[4.75rem] sm:right-[5.5rem] bottom-4 sm:bottom-5 z-[70] w-13 h-13 sm:w-14 sm:h-14 rounded-full shadow-2xl border border-white/40 flex items-center justify-center transition cursor-pointer ${belActiefNaam ? 'bg-amber-400 text-[#0B2735] animate-pulse' : 'bg-[#0B7A7B] hover:bg-[#0B4455] text-white'}`}
       >
         <Phone className="w-6 h-6" />
       </button>
