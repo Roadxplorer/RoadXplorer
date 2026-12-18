@@ -53,12 +53,21 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
   const [belDeelnemers, setBelDeelnemers] = useState<{ id: string; naam: string }[]>([]);
   const [geluidAan, setGeluidAan] = useState(true);
   const [actieveSpreker, setActieveSpreker] = useState<string | null>(null);
+  const [isHydrated, setIsHydrated] = useState(false);
   const belCallRef = useRef<any>(null);
   const belHeartbeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     if (belActiefNaam) vibrate([200, 100, 200]);
   }, [belActiefNaam]);
+
+  // Hydratie-guard: isHydrated blijft false op de server én tijdens het
+  // eerste client-render, zodat de belknop op beide kanten identiek rendert
+  // (hidden=true). Pas na hydratie wordt de knop zichtbaar als sharedToken
+  // bekend is, waardoor er geen hydratie-mismatch ontstaat.
+  useEffect(() => {
+    setIsHydrated(true);
+  }, []);
 
   // Laatste verdedigingslinie tegen dubbele bubbles: één bericht per server-id.
   const zichtbareBerichten = useMemo(() => {
@@ -491,7 +500,7 @@ const wisselGeluid = () => {
           pas op client zichtbaar zodra sharedToken bekend is. */}
       <button
         suppressHydrationWarning
-        hidden={!belEnabled || !sharedToken || belStatus !== 'idle'}
+        hidden={!isHydrated || !belEnabled || !sharedToken || belStatus !== 'idle'}
         type="button"
         onClick={() => { setOpen(true); void startBel(); }}
         aria-label={belActiefNaam ? `${belActiefNaam} is aan het bellen — klik om mee te doen` : 'Bel met je reisgenoten'}
