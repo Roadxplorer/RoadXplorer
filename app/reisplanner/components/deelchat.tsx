@@ -60,17 +60,6 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
     if (belActiefNaam) vibrate([200, 100, 200]);
   }, [belActiefNaam]);
 
-  // De belknop wordt altijd gerenderd (geen conditional rendering) om
-  // hydratie-mismatch te voorkomen. De zichtbaarheid wordt via de
-  // DOM hidden-property na hydratie bijgewerkt, niet via React state,
-  // zodat er geen verschil is tussen server en client render output.
-  useEffect(() => {
-    const btn = document.querySelector('button[aria-label^="Bel met je reisgenoten"]');
-    if (btn) {
-      btn.hidden = !(belEnabled && sharedToken && belStatus === 'idle');
-    }
-  }, [sharedToken, belEnabled, belStatus]);
-
   // Laatste verdedigingslinie tegen dubbele bubbles: één bericht per server-id.
   const zichtbareBerichten = useMemo(() => {
     const gezien = new Set<string>();
@@ -501,11 +490,12 @@ const wisselGeluid = () => {
           Altijd renderen (ook op server) om hydratie-mismatch te voorkomen;
           zichtbaarheid wordt via useEffect op het DOM element gezet. */}
       <button
+        suppressHydrationWarning
         type="button"
         onClick={() => { setOpen(true); void startBel(); }}
         aria-label={belActiefNaam ? `${belActiefNaam} is aan het bellen — klik om mee te doen` : 'Bel met je reisgenoten'}
         title={belActiefNaam ? `${belActiefNaam} is aan het bellen — doe mee` : 'Bel met je reisgenoten'}
-        className={`fixed right-[4.75rem] sm:right-[5.5rem] bottom-4 sm:bottom-5 z-[70] w-13 h-13 sm:w-14 sm:h-14 rounded-full shadow-2xl border border-white/40 flex items-center justify-center transition cursor-pointer ${belActiefNaam ? 'bg-amber-400 text-[#0B2735] animate-pulse' : 'bg-[#0B7A7B] hover:bg-[#0B4455] text-white'}`}
+        className={`fixed right-[4.75rem] sm:right-[5.5rem] bottom-4 sm:bottom-5 z-[70] w-13 h-13 sm:w-14 sm:h-14 rounded-full shadow-2xl border border-white/40 flex items-center justify-center transition cursor-pointer ${belActiefNaam ? 'bg-amber-400 text-[#0B2735] animate-pulse' : 'bg-[#0B7A7B] hover:bg-[#0B4455] text-white'} ${!(belEnabled && sharedToken && belStatus === 'idle') ? 'hidden' : ''}`}
       >
         <Phone className="w-6 h-6" />
       </button>
