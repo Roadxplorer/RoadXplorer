@@ -391,6 +391,9 @@ export default function ReisplannerPage() {
   // server bevestigt. isPenHolderRef spiegelt de afgeleide penhouder-status
   // voor effects (autosave, kliklogboek) zonder extra re-renders.
   const penPendingRef = useRef(false);
+  // startPendingRef = gebruiker heeft op start geklikt, maar moet eerst een
+  // naam invullen. Wordt na naam-bevestiging gebruikt om de start af te maken.
+  const startPendingRef = useRef<{ requested: boolean; beginNu: boolean } | null>(null);
   const isPenHolderRef = useRef(true);
   // Pen-afleiding (al hier, vóór de sync-effects die isPenHolder in hun deps
   // gebruiken): de server-penhouder (_session.penHolder) stuurt; alle anderen
@@ -653,8 +656,10 @@ export default function ReisplannerPage() {
             }]);
           }
         }
-        // Naamvraag altijd tonen bij laden van gedeelde reis (elke browser/tab)
-        setNaamInput(getShareNaam(sharedTokenFromUrl) || '');
+        // Naamvraag altijd tonen bij laden van gedeelde reis (elke browser/tab).
+        // Altijd met leeg invoerveld, ook als er al een naam in sessionStorage
+        // staat of de gebruiker ingelogd is: elke browser moet zelf een naam invullen.
+        setNaamInput('');
         setShowNaamModal(true);
       } catch (e: any) {
         if (!active) return;
@@ -872,22 +877,30 @@ export default function ReisplannerPage() {
   // lobby-knoppen; er wordt niets aan de planinhoud gewijzigd.
   const registreerAanwezigheid = useCallback(async (startRequested: boolean, beginNu: boolean) => {
     if (!sharedToken || !isSharedMode) return;
-    const naam = getShareNaam(sharedToken);
-    // Zonder weergavenaam kan de server je niet als deelnemer tellen;
-    // vraag dan eerst om je naam (terugkeren naar de lobbyknoppen daarna).
-    if (!naam) {
-      setNaamInput('');
-      setShowNaamModal(true);
-      return;
-    }
+    setNaamInput('');
+    setShowNaamModal(true);
     if (startRequested) {
-      // Directe feedback bij de startknop: optimistisch als gestart tonen
-      // tot de server reageert (bij fout draaien we dit terug).
+      startPendingRef.current = { requested: true, beginNu };
+    }
+    return;
+  }, [sharedToken, isSharedMode]);
+
+
+  // Start de gedeelde reis met een gegeven naam. Wordt aangeroepen vanuit
+  // registreerAanwezigheid (via startPendingRef) en vanuit bevestigDeelNaam
+  // nadat de gebruiker een naam heeft ingevuld.
+  const startGedeeldeReis = useCallback(async (naam: string, startRequested: boolean, beginNu: boolean) => {
+    if (!sharedToken || !isSharedMode) return;
+
+
+    if (startRequested) {
       setStartBezig(true);
       startBezigRef.current = true;
       setStartFout('');
       setMijnGestart(true);
     }
+
+
     try {
       const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
         method: 'POST',
@@ -900,7 +913,7 @@ export default function ReisplannerPage() {
           editedBy: naam || undefined,
           clientId: getClientId(),
         }),
-      });
+  );
       if (!res.ok) {
         console.warn('Registreer aanwezigheid mislukt:', res.status);
         if (startRequested) {
@@ -913,8 +926,6 @@ export default function ReisplannerPage() {
       }
       const data = await res.json();
       if (data.success && data.plan_data) {
-        // Alleen nieuwe referenties als de inhoud echt veranderd is —
-        // voorkomt een onnodige her-render van de lobby bij deze klik.
         setSharedPlanData((prev: any) => {
           if (!prev) return data.plan_data;
           const zelfdeDeelnemers = canoniekStringify(prev._participants) === canoniekStringify(data.plan_data._participants);
@@ -949,61 +960,6 @@ export default function ReisplannerPage() {
     }
   }, [sharedToken, isSharedMode, profiel]);
 
-  // Pen overnemen (steal-on-click): claimt de pen direct via een
-  // presence-POST met penTakeover, nog vóórdat er inhoud volgt. Tot de
-  // server bevestigt blijft penPendingRef aan, zodat een gelijktijdige
-  // autosave/stapbevestiging penTakeover meestuurt. Geeft terug of de pen
-  // (waarschijnlijk) bij mij is.
-  const neemPen = useCallback(async (): Promise<boolean> => {
-    if (!sharedToken || !isSharedMode || shareRole === 'view') return false;
-    if (isPenHolderRef.current) return true;
-    const naam = getShareNaam(sharedToken);
-    if (!naam) return false;
-    if (penPendingRef.current) return true;
-    penPendingRef.current = true;
-    try {
-      const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          presenceOnly: true,
-          participant: naam,
-          editedBy: naam,
-          penTakeover: true,
-          clientId: getClientId(),
-        }),
-      });
-      const data = await res.json().catch(() => null);
-      if (res.ok && data?.success && data.plan_data) {
-        setSharedPlanData((prev: any) => {
-          if (!prev) return data.plan_data;
-          return canoniekStringify(prev._session) === canoniekStringify(data.plan_data._session) ? prev : data.plan_data;
-        });
-      }
-      return res.ok;
-    } catch (e) {
-      console.warn('Pen overnemen mislukt:', e);
-      return false;
-    } finally {
-      penPendingRef.current = false;
-    }
-  }, [sharedToken, isSharedMode, shareRole]);
-
-  // Inhouds-POST naar de gedeelde reis. De pen wisselt NOOIT als bijwerking
-  // van een achtergrondsave: `penTakeover` gaat alleen mee zolang een
-  // expliciete overname loopt (penPendingRef, gezet door een echte klik/typ
-  // in de wizard via neemPen). Een PEN_BIJ_ANDER-weigering wordt ongewijzigd
-  // teruggegeven — automatisch opnieuw de pen overnemen liet de pen tussen
-  // twee tabs heen en weer springen.
-  const postSharedContent = useCallback(async (maakBody: (penTakeover: boolean) => Record<string, any>): Promise<{ res: Response; data: any }> => {
-    const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken!)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(maakBody(penPendingRef.current)),
-    });
-    const data = await res.json().catch(() => null);
-    return { res, data };
-  }, [sharedToken]);
 
   // Naam opslaan én direct als deelnemer registreren, zodat je meteen in de
   // lobby zichtbaar bent voor je reisgenoten (apart starten blijft nodig
@@ -1011,8 +967,14 @@ export default function ReisplannerPage() {
   const bevestigDeelNaam = useCallback(() => {
     setShareNaam(sharedToken, naamInput);
     setShowNaamModal(false);
-    void registreerAanwezigheid(false, false);
-  }, [registreerAanwezigheid, sharedToken, naamInput]);
+    const pending = startPendingRef.current;
+    startPendingRef.current = null;
+    if (pending) {
+      void startGedeeldeReis(naamInput, pending.requested, pending.beginNu);
+    } else {
+      void startGedeeldeReis(naamInput, false, false);
+    }
+  }, [sharedToken, naamInput, startGedeeldeReis]);
 
   // Gate-open effect: zodra de server-side gate (_session.startedAt) geopend
   // is (≥2 deelnemers gestart of iemand drukte op Toch beginnen), opent de
