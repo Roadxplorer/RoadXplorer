@@ -214,9 +214,8 @@ export default function ReisplannerPage() {
   const [sharedToken, setSharedToken] = useState<string | null>(() => {
     if (typeof window === 'undefined') return null;
     const params = new URLSearchParams(window.location.search);
-    const betaald = params.get('betaald');
-    const token = params.get('token') || '';
-    return (betaald === '1' && token) ? token : null;
+    const tokenFromUrl = params.get('token') || params.get('t') || '';
+    return tokenFromUrl ? tokenFromUrl : null;
   });
   const [sharedPlanData, setSharedPlanData] = useState<any>(null);
   const [isLoadingShared, setIsLoadingShared] = useState(false);
@@ -225,7 +224,8 @@ export default function ReisplannerPage() {
   const [showShareModal, setShowShareModal] = useState(() => {
     if (typeof window === 'undefined') return false;
     const params = new URLSearchParams(window.location.search);
-    return params.get('betaald') === '1' && Boolean(params.get('token'));
+    const token = params.get('token') || params.get('t') || '';
+    return Boolean(token);
   });
   // Solo gepland via "Plan voor jezelf" / directe wizard-start: dan blijft
   // de deelcode-banner in de ChatWizard weg (geen samen-plannen gekozen).
@@ -333,7 +333,8 @@ export default function ReisplannerPage() {
   const [isSharedMode, setIsSharedMode] = useState(() => {
     if (typeof window === 'undefined') return false;
     const params = new URLSearchParams(window.location.search);
-    return params.get('betaald') === '1' && Boolean(params.get('token'));
+    const token = params.get('token') || params.get('t') || '';
+    return Boolean(token);
   });
   // Samengeplande reis: naamvraag, activiteitenweergave en sync-tracking
   const [showNaamModal, setShowNaamModal] = useState(false);
