@@ -224,8 +224,7 @@ export default function ReisplannerPage() {
   const [showShareModal, setShowShareModal] = useState(() => {
     if (typeof window === 'undefined') return false;
     const params = new URLSearchParams(window.location.search);
-    const token = params.get('token') || params.get('t') || '';
-    return Boolean(token);
+    return params.get('betaald') === '1' && Boolean(params.get('token'));
   });
   // Solo gepland via "Plan voor jezelf" / directe wizard-start: dan blijft
   // de deelcode-banner in de ChatWizard weg (geen samen-plannen gekozen).
