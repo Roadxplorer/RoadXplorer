@@ -366,6 +366,7 @@ export default function ChatWizard({
   useEffect(() => { if (skipIntro) setIntroVoltooid(true); }, [skipIntro]);
   const introGespeeldRef = useRef(false);
   const typingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const typeBerichtRef = useRef<{ tekst: string; isIntro?: boolean } | null>(null);
   // Vlag om programmatische scroll (van remote) te markeren zodat de
   // onScroll-handler geen nieuwe broadcast triggert (feedback-loop voorkomen).
   const programmaticScrollRef = useRef(false);
@@ -374,7 +375,14 @@ export default function ChatWizard({
   // Throttle voor typt-tekst broadcasts (max ~100 ms) om te veel broadcasts te voorkomen.
   const typtThrottleRef = useRef<{ t: number; timer: ReturnType<typeof setTimeout> | null }>({ t: 0, timer: null });
   useEffect(() => () => {
-    if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
+    if (typingIntervalRef.current) {
+      clearInterval(typingIntervalRef.current);
+      typingIntervalRef.current = null;
+    }
+    typeBerichtRef.current = null;
+    // Bij een echte unmount of StrictMode-remount mag de intro opnieuw starten;
+    // anders blijft de intro-flag staan terwijl de type-interval is gestopt.
+    introGespeeldRef.current = false;
   }, []);
   const [toasts, setToasts] = useState<Array<{id: number; message: string; type: 'error' | 'info' | 'success'}>>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -729,7 +737,7 @@ export default function ChatWizard({
     setReturnToStap('overzicht_afronding');
     setStap(targetStep);
     if (isPenHolder && sharedToken && broadcastInteractie) {
-      broadcastInteractie(sharedToken, 'stap_wijziging', { stap: targetStep });
+      broadcastInteractie(sharedToken, 'stap_wijziging', { stap: targetStep, by: eigenNaam || penHolderNaam || null });
     }
   };
 
@@ -787,28 +795,31 @@ export default function ChatWizard({
     };
   }, []);
 
-  // Fetch all destination images on mount (Wikipedia landmarks: nature/city specific)
+  // Landfoto's pas laden wanneer de bestemmingsstap echt open is, met een
+  // kleine concurrency: niet 40+ Wikipedia-verzoeken tegelijk bij het openen
+  // van de wizard (dat gaf rate-limits/404-flood en trage UI).
   useEffect(() => {
+    if (stap !== 'reisstijl') return;
     let cancelled = false;
     const fetchAllImages = async () => {
       const missing = WORLD_DESTINATIONS.filter((d) => !countryImages[d.code]);
       if (missing.length === 0) return;
-      const results = await Promise.all(
-        missing.map(async (land) => {
+      const wachtrij = [...missing];
+      const worker = async () => {
+        while (!cancelled && wachtrij.length > 0) {
+          const land = wachtrij.shift()!;
           const src = await fetchDestinationImage(land.naam);
-          return src ? { code: land.code, src } : null;
-        })
-      );
-      if (cancelled) return;
-      const newImages: Record<string, string> = {};
-      results.forEach((r) => { if (r) newImages[r.code] = r.src; });
-      if (Object.keys(newImages).length > 0) {
-        setCountryImages((prev) => ({ ...prev, ...newImages }));
-      }
+          if (cancelled) return;
+          if (src) {
+            setCountryImages((prev) => (prev[land.code] ? prev : { ...prev, [land.code]: src }));
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(4, wachtrij.length) }, () => worker()));
     };
-    fetchAllImages();
+    void fetchAllImages();
     return () => { cancelled = true; };
-  }, []);
+  }, [stap]);
 
   const showToast = (message: string, type: 'error' | 'info' | 'success' = 'error') => {
     const id = Date.now();
@@ -889,12 +900,13 @@ export default function ChatWizard({
 
   // Broadcast stap-wijziging naar alle andere tabs, zodat iedereen dezelfde
   // stap ziet (ook bij 'Bevestig' knoppen, niet alleen swipe en handleJourneyEdit).
-  // Elke gebruiker die de stap wijzigt, zendt uit; eigen broadcasts worden
-  // gefilterd via bronId in de ontvangst-handler (page.tsx).
+  // Alleen de penhouder zendt uit: viewers volgen de penhouder via de
+  // server-presence. Zo kan een (reloadende) viewer de penhouder nooit
+  // terugzetten naar een oude stap.
   useEffect(() => {
-    if (!isSharedMode || !sharedToken || !broadcastInteractie) return;
-    broadcastInteractie(sharedToken, 'stap_wijziging', { stap });
-  }, [stap, isSharedMode, sharedToken, broadcastInteractie]);
+    if (!isSharedMode || !sharedToken || !broadcastInteractie || !isPenHolder) return;
+    broadcastInteractie(sharedToken, 'stap_wijziging', { stap, by: eigenNaam || penHolderNaam || null });
+  }, [stap, isSharedMode, sharedToken, broadcastInteractie, isPenHolder, eigenNaam, penHolderNaam]);
 
   useEffect(() => {
     if (skipIntro || stap !== 'gezelschap') return;
@@ -927,12 +939,33 @@ export default function ChatWizard({
     ]);
   };
 
+  // Als een gebruiker al een keuze bevestigt terwijl ReX nog typt (bijv. de
+  // intro), de lopende tekst eerst als bericht afronden. Anders verdwijnt dat
+  // bericht stil doordat startTypeAnimatie de interval vervangt.
+  const finaliseerTypAnimatie = () => {
+    const pending = typeBerichtRef.current;
+    if (typingIntervalRef.current) {
+      clearInterval(typingIntervalRef.current);
+      typingIntervalRef.current = null;
+    }
+    if (!pending) return;
+    typeBerichtRef.current = null;
+    setRexTypt(false);
+    setGebezigdeTekst('');
+    voegBerichtToe('rex', pending.tekst);
+    if (pending.isIntro) setIntroVoltooid(true);
+    if (isSharedMode && sharedToken && broadcastTypt) {
+      void broadcastTypt(sharedToken, false);
+    }
+  };
+
   const startTypeAnimatie = (volledigeTekst: string, volgendeStap?: string, isIntro?: boolean) => {
     // Tijd-gebaseerd typen: duur schaalt met de lengte maar blijft begrensd,
     // zodat ReX rustig typt en de volgende vraag/popup pas daarna verschijnt.
     // Een iets langzamer tarief (22ms/teken in plaats van 16) maakt het
     // op beide schermen beter zichtbaar en werkt goed met interval-throttling.
-    if (typingIntervalRef.current) clearInterval(typingIntervalRef.current);
+    if (typingIntervalRef.current || typeBerichtRef.current) finaliseerTypAnimatie();
+    typeBerichtRef.current = { tekst: volledigeTekst, isIntro };
     setRexTypt(true);
     setGebezigdeTekst('');
     // Live typindicator naar alle gedeelde-reis tabs (penhouder stuurt,
@@ -958,6 +991,7 @@ export default function ChatWizard({
       if (voortgang >= 1) {
         clearInterval(interval);
         if (typingIntervalRef.current === interval) typingIntervalRef.current = null;
+        typeBerichtRef.current = null;
         setRexTypt(false);
         setGebezigdeTekst('');
         voegBerichtToe('rex', volledigeTekst);
@@ -975,6 +1009,9 @@ export default function ChatWizard({
   };
 
   const reageerLokaal = (gebruikersTekst: string, rexAntwoord: string, volgendeStap?: string) => {
+    // Eerst een eventueel nog lopend ReX-bericht afronden, zodat de volgorde
+    // (ReX eerder, dan deze gebruikerskeuze, dan het nieuwe antwoord) klopt.
+    if (typingIntervalRef.current || typeBerichtRef.current) finaliseerTypAnimatie();
     voegBerichtToe('gebruiker', gebruikersTekst);
     setReisverslag((prev) => [...prev, gebruikersTekst].slice(-6));
     startTypeAnimatie(rexAntwoord, volgendeStap);
@@ -1426,8 +1463,11 @@ rexReactie,
     if (isPlanningGenereren) return;
     setIsPlanningGenereren(true);
     try {
+      // De pagina zet de stap pas op 'overzicht_afronding' zodra er echt een
+      // planning is gegenereerd (of als de server meldt dat die al klaar is).
+      // Hier niet onvoorwaardelijk springen: bij wachten op quorum/een fout
+      // zou de gebruiker anders in een leeg dashboard belanden.
       await genereerVolledigeDagPlanning();
-      setStap('overzicht_afronding');
     } finally {
       setIsPlanningGenereren(false);
     }
@@ -1581,6 +1621,9 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
   // de deelchat zelf staat buiten deze component en werkt altijd.
   const handlePenSteal = (e: React.PointerEvent | React.FocusEvent) => {
     if (!isSharedMode || shareRole === 'view' || isPenHolder !== false) return;
+    // De generatiestap is voor iedereen vrij (quorum-bevestiging): een klik
+    // op 'Genereer' mag de pen niet stiekem overnemen.
+    if (stap === 'genereren_klaar') return;
     const doel = e.target as HTMLElement | null;
     if (doel?.closest?.('[data-geen-pen]')) return;
     onNeemPen?.();

@@ -169,6 +169,12 @@ const stopBelRef = useRef<() => Promise<void>>(async () => {});
 
 const stopBel = useCallback(async () => {
     console.log('[BEL] stopBel called');
+    // Alleen afsluiten/signaal sturen als er daadwerkelijk een gesprek loopt;
+    // de unmount-cleanup mag bij een inactieve chat geen bel-verzoek doen.
+    if (!belCallRef.current && !belHeartbeatRef.current) {
+      if (belStatus !== 'idle') setBelStatus('idle');
+      return;
+    }
     if (belHeartbeatRef.current) {
       clearInterval(belHeartbeatRef.current);
       belHeartbeatRef.current = null;
@@ -186,7 +192,7 @@ const stopBel = useCallback(async () => {
     setBelDeelnemers([]);
     setActieveSpreker(null);
     setGeluidAan(true);
-  }, [meldBelSignaal, onBelAfwijzen]);
+  }, [meldBelSignaal, onBelAfwijzen, belStatus]);
 
   // stopBel lezen via een ref: de unmount-cleanup mag NOOIT via de
   // stopBel-identiteit (useCallback-deps) triggeren. Voorheen deed die

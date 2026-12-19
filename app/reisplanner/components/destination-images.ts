@@ -201,6 +201,7 @@ async function wikipediaSummaryOrigineel(query: string, lang: string): Promise<s
 }
 
 export async function fetchHeroImage(place: string): Promise<string | null> {
+  laadFotoCache();
   const naam = (place || '').trim();
   if (naam.length < 2) return null;
   const key = `hero|${naam.toLowerCase()}`;
@@ -221,55 +222,110 @@ export async function fetchHeroImage(place: string): Promise<string | null> {
   }
   const resultaat = gevonden || getDestinationImage(naam);
   PLAATS_FOTO_CACHE.set(key, resultaat);
+  if (gevonden) planFotoCacheOpslag();
   return resultaat;
 }
 
 // Cache voor plaats-/landmark-foto's (per locatienaam), zodat elke locatie
 // maar één keer wordt opgezocht. Gebruikt voor dag- en highlight-afbeeldingen.
+// Succesvolle foto's worden ook in localStorage bewaard (deelsessies delen de
+// cache), en gelijktijdige aanvragen voor dezelfde plek delen één request.
+const FOTO_CACHE_KEY = 'roadxplorer_foto_cache_v1';
 const PLAATS_FOTO_CACHE = new Map<string, string | null>();
+const PLAATS_FOTO_INFLIGHT = new Map<string, Promise<string | null>>();
+let fotoCacheGeladen = false;
+let fotoCacheOpslagTimer: ReturnType<typeof setTimeout> | null = null;
+
+function laadFotoCache() {
+  if (fotoCacheGeladen || typeof window === 'undefined') return;
+  fotoCacheGeladen = true;
+  try {
+    const raw = window.localStorage.getItem(FOTO_CACHE_KEY);
+    if (!raw) return;
+    const opgeslagen = JSON.parse(raw);
+    if (opgeslagen && typeof opgeslagen === 'object') {
+      for (const [sleutel, waarde] of Object.entries(opgeslagen)) {
+        if (typeof waarde === 'string' && waarde && !PLAATS_FOTO_CACHE.has(sleutel)) {
+          PLAATS_FOTO_CACHE.set(sleutel, waarde);
+        }
+      }
+    }
+  } catch {
+    // localStorage niet beschikbaar of corrupt: gewoon zonder persistente cache verder.
+  }
+}
+
+function planFotoCacheOpslag() {
+  if (typeof window === 'undefined') return;
+  if (fotoCacheOpslagTimer) clearTimeout(fotoCacheOpslagTimer);
+  fotoCacheOpslagTimer = setTimeout(() => {
+    fotoCacheOpslagTimer = null;
+    try {
+      const object: Record<string, string> = {};
+      const entries = Array.from(PLAATS_FOTO_CACHE.entries()).filter(([, v]) => typeof v === 'string' && v) as [string, string][];
+      for (const [k, v] of entries.slice(-300)) object[k] = v;
+      window.localStorage.setItem(FOTO_CACHE_KEY, JSON.stringify(object));
+    } catch {
+      // Quota of privacy-modus: cache is optioneel.
+    }
+  }, 300);
+}
 
 /** Zoekt een echte, scherpe foto van een plaats, streek of bezienswaardigheid. */
 export async function fetchPlaceImage(place: string, breedte = 1280): Promise<string | null> {
+  laadFotoCache();
   const naam = (place || '').trim();
   if (naam.length < 2) return null;
 
   const key = `${naam.toLowerCase()}|${breedte}`;
   if (PLAATS_FOTO_CACHE.has(key)) return PLAATS_FOTO_CACHE.get(key)!;
+  const lopend = PLAATS_FOTO_INFLIGHT.get(key);
+  if (lopend) return lopend;
 
-  const mapped = LANDMARK_BY_DESTINATION[naam];
-  // Zoekvolgorde per fase: eerst de specifieke landmark (natuur/stad), daarna
-  // de exacte plek zelf (stad/regio/land). Per fase: directe samenvatting
-  // (nl → en), daarna zoekopdracht (nl → en) als fallback.
-  const fasen: string[][] = [...(mapped ? [normaliseerNamen(mapped)] : []), normaliseerNamen(naam)];
+  const taak = (async (): Promise<string | null> => {
+    const mapped = LANDMARK_BY_DESTINATION[naam];
+    // Zoekvolgorde per fase: eerst de specifieke landmark (natuur/stad), daarna
+    // de exacte plek zelf (stad/regio/land). Per fase: directe samenvatting
+    // (nl → en), daarna zoekopdracht (nl → en) als fallback.
+    const fasen: string[][] = [...(mapped ? [normaliseerNamen(mapped)] : []), normaliseerNamen(naam)];
 
-  let gevonden: string | null = null;
+    let gevonden: string | null = null;
 
-  for (const varianten of fasen) {
-    if (gevonden) break;
-
-    // 1) Directe Wikipedia-samenvatting (nl eerst, dan en).
-    for (const lang of ['nl', 'en']) {
-      for (const v of varianten) {
-        const foto = await wikipediaSummaryFoto(v, lang, breedte);
-        if (foto) { gevonden = foto; break; }
-      }
+    for (const varianten of fasen) {
       if (gevonden) break;
-    }
 
-    // 2) Wikipedia-zoekopdracht als fallback (voor minder bekende plekken/highlights).
-    if (!gevonden) {
+      // 1) Directe Wikipedia-samenvatting (nl eerst, dan en).
       for (const lang of ['nl', 'en']) {
         for (const v of varianten) {
-          const foto = await wikipediaSearchFoto(v, lang, breedte);
+          const foto = await wikipediaSummaryFoto(v, lang, breedte);
           if (foto) { gevonden = foto; break; }
         }
         if (gevonden) break;
       }
-    }
-  }
 
-  PLAATS_FOTO_CACHE.set(key, gevonden);
-  return gevonden;
+      // 2) Wikipedia-zoekopdracht als fallback (voor minder bekende plekken/highlights).
+      if (!gevonden) {
+        for (const lang of ['nl', 'en']) {
+          for (const v of varianten) {
+            const foto = await wikipediaSearchFoto(v, lang, breedte);
+            if (foto) { gevonden = foto; break; }
+          }
+          if (gevonden) break;
+        }
+      }
+    }
+
+    PLAATS_FOTO_CACHE.set(key, gevonden);
+    if (gevonden) planFotoCacheOpslag();
+    return gevonden;
+  })();
+
+  PLAATS_FOTO_INFLIGHT.set(key, taak);
+  try {
+    return await taak;
+  } finally {
+    PLAATS_FOTO_INFLIGHT.delete(key);
+  }
 }
 
 // Mapping van landnaam naar code (voor IMAGE_MAP lookup)

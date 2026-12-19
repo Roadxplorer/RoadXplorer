@@ -124,7 +124,7 @@ async function werkPlanBijMetVersieCheck(
   rijId: string,
   bouwPlan: (huidigPlan: Record<string, any>) => Record<string, any>,
 ): Promise<Record<string, any>> {
-  for (let poging = 0; poging < 6; poging++) {
+  for (let poging = 0; poging < 12; poging++) {
     const { data: huidig, error: leesFout } = await admin
       .from('reisplannen')
       .select('plan_data, updated_at')
@@ -140,7 +140,7 @@ async function werkPlanBijMetVersieCheck(
     if (schrijfFout) throw schrijfFout;
     if (rijen && rijen.length > 0) return rijen[0].plan_data as Record<string, any>;
     // 0 rijen bijgewerkt: een andere request was ons voor → korte jitter voor retry.
-    await new Promise((r) => setTimeout(r, 25 + Math.random() * 50));
+    await new Promise((r) => setTimeout(r, 20 + Math.random() * 90));
   }
   throw new Error('VERSIE_CONFLICT');
 }
@@ -472,10 +472,12 @@ function verwerkGenerationActie(oudPlanOrig: any, actie: string, participantNaam
   }
 
   if (actie === 'release') {
+    // Idempotent: als de generatie al klaar is, al vrijgegeven is of door een
+    // andere tab is overgenomen, valt er niets meer vrij te geven.
     const past = generation.status === 'generating'
       && generation.claimedBy === participantNaam
       && (!generationId || !generation.generationId || generation.generationId === generationId);
-    if (!past) return resultaat(false, 409, { foutCode: 'GEEN_CLAIM', fout: 'De generatieclaim hoort niet meer bij deze tab.' });
+    if (!past) return resultaat(true, 200);
     generation = {
       ...generation,
       status: 'idle',
@@ -642,7 +644,10 @@ function mergePresence(oudPlan: any, participantNaam: string | null, startReques
     const schoonDraft = draft !== undefined ? sanitizeDraft(draft) : null;
     if (idx >= 0) {
       participants[idx].lastSeenAt = now;
-      if (stap) participants[idx].stap = stap;
+      if (stap) {
+        if (participants[idx].stap !== stap) participants[idx].stapAt = now;
+        participants[idx].stap = stap;
+      }
       if (typeof typt === 'boolean') participants[idx].typt = typt;
       if (startRequested && !participants[idx].startedAt) participants[idx].startedAt = now;
       if (schoonDraft !== null) {
@@ -650,7 +655,7 @@ function mergePresence(oudPlan: any, participantNaam: string | null, startReques
         else delete participants[idx].draft;
       }
     } else {
-      const nieuwDeelnemer: any = { name: participantNaam, startedAt: startRequested ? now : null, lastSeenAt: now, ...(stap ? { stap } : {}), ...(typeof typt === 'boolean' ? { typt } : {}) };
+      const nieuwDeelnemer: any = { name: participantNaam, startedAt: startRequested ? now : null, lastSeenAt: now, ...(stap ? { stap, stapAt: now } : {}), ...(typeof typt === 'boolean' ? { typt } : {}) };
       if (schoonDraft !== null && Object.keys(schoonDraft).length > 0) nieuwDeelnemer.draft = schoonDraft;
       participants.push(nieuwDeelnemer);
     }
@@ -891,53 +896,59 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             return NextResponse.json({ success: false, foutCode: 'NAAM_NODIG', fout: 'Vul eerst je naam in om de generatie te bevestigen.' }, { status: 400 });
           }
 
-          const resultaat = verwerkGenerationActie(bestaand.plan_data || {}, generatieActie, participantNaam, veiligeGenerationId);
-          const responsVelden = {
-            foutCode: (resultaat as any).foutCode,
-            fout: (resultaat as any).fout,
-            generation: resultaat.generation,
-            requiredBy: resultaat.requiredBy,
-            confirmedBy: resultaat.confirmedBy,
-            missingBy: resultaat.missingBy,
-            quorumComplete: resultaat.quorumComplete,
-            alKlaar: (resultaat as any).alKlaar === true,
-          };
-          if (!resultaat.ok) {
-            return NextResponse.json({ success: false, ...responsVelden }, { status: resultaat.status });
+          // Zelfde optimistic-lock + retry als gewone writes: een gelijktijdige
+          // presence-/chat-update mag een bevestiging of claim niet met een
+          // 409 laten mislukken. De businessregels (quorum, lock) worden per
+          // poging op de verse stand opnieuw geëvalueerd.
+          let genResultaat: any = null;
+          let opgeslagenGen: Record<string, any>;
+          try {
+            opgeslagenGen = await werkPlanBijMetVersieCheck(admin, bestaand.id, (huidigPlan) => {
+              genResultaat = verwerkGenerationActie(huidigPlan, generatieActie, participantNaam, veiligeGenerationId);
+              if (!genResultaat.ok) {
+                // Businessregel (wachten op quorum, al bezig, ...): niet retryen.
+                throw new Error('GENACTIE_NIET_OK');
+              }
+              const presGen = mergePresence(genResultaat.plan, participantNaam, false, false, typeof stap === 'string' ? stap : 'genereren_klaar');
+              return {
+                ...genResultaat.plan,
+                _participants: presGen.participants,
+                _session: presGen.session,
+              };
+            });
+          } catch (genActieFout: any) {
+            if (genActieFout?.message === 'GENACTIE_NIET_OK' && genResultaat) {
+              return NextResponse.json({
+                success: false,
+                foutCode: genResultaat.foutCode,
+                fout: genResultaat.fout,
+                generation: genResultaat.generation,
+                requiredBy: genResultaat.requiredBy,
+                confirmedBy: genResultaat.confirmedBy,
+                missingBy: genResultaat.missingBy,
+                quorumComplete: genResultaat.quorumComplete,
+                alKlaar: genResultaat.alKlaar === true,
+              }, { status: genResultaat.status });
+            }
+            if (genActieFout?.message === 'VERSIE_CONFLICT') {
+              const actuele = await zoekRij(admin, tokenHash, 'id, plan_data, updated_at');
+              const actueleGen = normaliseerGenerationState(actuele?.plan_data || {}, actuele?.plan_data || {});
+              const actueelQuorum = generationQuorum(actuele?.plan_data || {}, actueleGen, participantNaam);
+              return NextResponse.json({
+                success: false,
+                foutCode: 'VERSIE_CONFLICT',
+                fout: 'De reis is net door iemand anders bijgewerkt. Probeer het opnieuw.',
+                generation: actueleGen,
+                requiredBy: actueelQuorum.requiredBy,
+                confirmedBy: actueelQuorum.confirmedBy,
+                missingBy: actueelQuorum.missingBy,
+                quorumComplete: actueelQuorum.complete,
+              }, { status: 409 });
+            }
+            return NextResponse.json({ success: false, fout: genActieFout?.message || 'Generatieactie mislukt.' }, { status: 500 });
           }
 
-          const presGen = mergePresence(resultaat.plan, participantNaam, false, false, typeof stap === 'string' ? stap : 'genereren_klaar');
-          const genPlan: Record<string, any> = {
-            ...resultaat.plan,
-            _participants: presGen.participants,
-            _session: presGen.session,
-          };
           const nuGen = new Date().toISOString();
-          let updateGen = admin.from('reisplannen').update({ plan_data: genPlan, updated_at: nuGen }).eq('id', bestaand.id);
-          // Optimistische versiecheck: als een andere request de rij net heeft
-          // bijgewerkt, mag deze claim niet stilletjes over de nieuwe stand heen.
-          if ((bestaand as any).updated_at) updateGen = updateGen.eq('updated_at', (bestaand as any).updated_at);
-          const { data: bijgewerkRows, error: genFout } = await updateGen.select('id, plan_data, updated_at');
-          if (genFout) {
-            return NextResponse.json({ success: false, fout: genFout.message }, { status: 500 });
-          }
-          if ((bestaand as any).updated_at && (!bijgewerkRows || bijgewerkRows.length === 0)) {
-            const actuele = await zoekRij(admin, tokenHash, 'id, plan_data, updated_at');
-            const actueleGen = normaliseerGenerationState(actuele?.plan_data || {}, actuele?.plan_data || {});
-            const actueelQuorum = generationQuorum(actuele?.plan_data || {}, actueleGen, participantNaam);
-            return NextResponse.json({
-              success: false,
-              foutCode: 'VERSIE_CONFLICT',
-              fout: 'De reis is net door iemand anders bijgewerkt. Probeer het opnieuw.',
-              generation: actueleGen,
-              requiredBy: actueelQuorum.requiredBy,
-              confirmedBy: actueelQuorum.confirmedBy,
-              missingBy: actueelQuorum.missingBy,
-              quorumComplete: actueelQuorum.complete,
-            }, { status: 409 });
-          }
-
-          const opgeslagenGen = (bijgewerkRows && bijgewerkRows[0]?.plan_data) || genPlan;
           const genLabel = generatieActie === 'confirm'
             ? 'Generatie bevestigd'
             : generatieActie === 'claim'
@@ -963,12 +974,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           return NextResponse.json({
             success: true,
             plan_data: opgeslagenGen,
-            generation: opgeslagenGen._generation || resultaat.generation,
-            requiredBy: resultaat.requiredBy,
-            confirmedBy: resultaat.confirmedBy,
-            missingBy: resultaat.missingBy,
-            quorumComplete: resultaat.quorumComplete,
-            alKlaar: (resultaat as any).alKlaar === true,
+            generation: opgeslagenGen._generation || genResultaat?.generation,
+            requiredBy: genResultaat?.requiredBy,
+            confirmedBy: genResultaat?.confirmedBy,
+            missingBy: genResultaat?.missingBy,
+            quorumComplete: genResultaat?.quorumComplete,
+            alKlaar: genResultaat?.alKlaar === true,
           });
         }
 
