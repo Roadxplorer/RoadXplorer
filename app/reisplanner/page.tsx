@@ -214,7 +214,13 @@ export default function ReisplannerPage() {
     const params = new URLSearchParams(window.location.search);
     const tokenFromUrl = params.get('t') || params.get('token') || '';
     sharedTokenFromUrlRef.current = tokenFromUrl;
-    nieuwShareRef.current = params.get('nieuw') === '1';
+    let nieuwGemaakt = params.get('nieuw') === '1';
+    if (!nieuwGemaakt && tokenFromUrl) {
+      try {
+        nieuwGemaakt = window.sessionStorage.getItem('roadxplorer_share_nieuw') === tokenFromUrl;
+      } catch {}
+    }
+    nieuwShareRef.current = nieuwGemaakt;
     if (tokenFromUrl) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setSharedTokenFromUrl(tokenFromUrl);
@@ -695,10 +701,12 @@ export default function ReisplannerPage() {
         // staat of de gebruiker ingelogd is: elke browser moet zelf een naam invullen.
         setNaamInput('');
         setShowNaamModal(true);
-        // Zojuist aangemaakt via "samen plannen": toon ook de deelcode-modal,
-        // zodat de 8-cijferige token direct zichtbaar is om te delen.
+        // Zojuist aangemaakt via "samen plannen": toon de deelcode-modal direct
+        // op de voorgrond, zodat de 8-cijferige token en de WhatsApp/e-mail-
+        // deelknoppen meteen zichtbaar zijn (de naamvraag staat erachter).
         if (nieuwShareRef.current) {
           nieuwShareRef.current = false;
+          try { window.sessionStorage.removeItem('roadxplorer_share_nieuw'); } catch {}
           setShowShareModal(true);
         }
       } catch (e: any) {
@@ -1759,7 +1767,10 @@ export default function ReisplannerPage() {
 
       // Token ontvangen: navigeer naar de shared-URL zodat isSharedMode true wordt,
       // laadGedeeldeReis draait en zowel de naam-modal als de deelcode-modal verschijnen.
+      // Bewaar de token ook in sessionStorage: dan blijft de deelcode-popup ook
+      // verschijnen als de URL-parameter onderweg verloren gaat.
       if (typeof window !== 'undefined') {
+        try { window.sessionStorage.setItem('roadxplorer_share_nieuw', payData.token); } catch {}
         window.location.href = `/reisplanner?t=${payData.token}&nieuw=1`;
       }
     } catch (e: any) {
@@ -2829,9 +2840,10 @@ export default function ReisplannerPage() {
         </div>
       )}
 
-      {/* SHARE MODAL — toon 8-cijferige deelcode om te delen met reisgenoten */}
+      {/* SHARE MODAL — toon 8-cijferige deelcode om te delen met reisgenoten.
+          Hoger dan de naam-modal (z-10000): bij aanmaken eerst de token + deelknoppen. */}
       {showShareModal && (
-        <div className="fixed inset-0 z-[9999] bg-[#0B2735]/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[10001] bg-[#0B2735]/80 backdrop-blur-md flex items-center justify-center p-4">
             <div className="bg-white rounded-3xl max-w-md w-full p-8 max-h-[90vh] overflow-y-auto shadow-2xl border border-gray-100 text-center space-y-6">
             <Image
               src="/logo.png"
