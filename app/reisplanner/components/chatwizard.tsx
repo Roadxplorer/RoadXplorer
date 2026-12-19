@@ -1797,16 +1797,16 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
     );
 
   // Stepper stappen indicator
+  // Werkelijke wizardvolgorde (7 stappen): gezelschap ? reisstijl/bestemming ?
+  // datums ? voertuigkeuze ? voertuigdetails ? sfeer/tempo ? genereren.
   const STAPPEN_LIJST = [
     { id: 'gezelschap', nr: 1, label: 'Gezelschap' },
-    { id: 'reisstijl', nr: 2, label: 'Reisstijl' },
-    { id: 'bestemming_sfeer', nr: 3, label: 'Bestemming' },
-    { id: 'datums', nr: 4, label: 'Datums' },
-    { id: 'voertuig_keuze', nr: 5, label: 'Voertuigen' },
-    { id: 'voertuig_details', nr: 6, label: 'AI Match' },
-    { id: 'route_voorstellen', nr: 7, label: 'Route kiezen' },
-    { id: 'tempo_budget', nr: 8, label: 'Sfeer & Tempo' },
-    { id: 'genereren_klaar', nr: 9, label: 'Klaar om te starten' },
+    { id: 'reisstijl', nr: 2, label: 'Reisstijl & bestemming' },
+    { id: 'datums', nr: 3, label: 'Datums' },
+    { id: 'voertuig_keuze', nr: 4, label: 'Voertuigkeuze' },
+    { id: 'voertuig_details', nr: 5, label: 'Voertuigdetails' },
+    { id: 'tempo_budget', nr: 6, label: 'Sfeer & tempo' },
+    { id: 'genereren_klaar', nr: 7, label: 'Klaar om te starten' },
   ];
 
   // AI insight that updates live as selections change
@@ -1830,7 +1830,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
       if (nachten >= 7) return `${nachten} nachten — de ideale lengte voor een volwaardige reis.`;
       return `${nachten} nachten — compact maar waardevol. Ik plan de beste highlights dichtbij.`;
     }
-    if (stap === 'bestemming_sfeer') {
+    if (stap === 'reisstijl') {
       const landen = profiel.multiCountryLijst || [];
       if (landen.length === 0) return 'Kies je bestemming — ik geef je een route met de mooiste plekken die erbij passen.';
       if (landen.length >= 3) return `${landen.length} landen — ambitieus! Ik plan logische grensovergangen en de beste doorgaande routes.`;
@@ -1864,8 +1864,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
   const STAP_CONTEXT: Record<string, { label: string; vraag: string }> = {
     gezelschap: { label: 'voertuigcapaciteit, campingtype, etappelengte', vraag: 'Met wie ga je op avontuur?' },
     datums: { label: 'Aantal etappes, haalbaarheid, seizoensadvies', vraag: 'Wanneer wil je vertrekken?' },
-    reisstijl: { label: 'Bestemming en reistype', vraag: 'Kies je bestemming' },
-    bestemming_sfeer: { label: 'routes, grensovergangen, regionale highlights', vraag: 'Welke bestemming trekt jullie?' },
+    reisstijl: { label: 'routes, grensovergangen en regionale highlights', vraag: 'Kies je reisstijl en bestemming' },
     tempo_budget: { label: 'campings, dagafstanden, highlights per sfeer', vraag: 'Wat is jullie reistijl & budget?' },
     voertuig_keuze: { label: 'ReX matcht: campings op voertuigtype, routes op toegankelijkheid', vraag: 'Met welk voertuig gaan jullie?' },
     voertuig_details: { label: 'ReX analyseert: camper type, capaciteit en match met route', vraag: 'Kies het meest passende voertuig' },
@@ -2602,9 +2601,9 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
-                    <Gauge className="w-5 h-5 text-[#0B7A7B]" /> 5. Sfeervoorkeur &amp; Reistempo
+                    <Gauge className="w-5 h-5 text-[#0B7A7B]" /> Sfeervoorkeur &amp; Reistempo
                   </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 5 van 7</span>
+                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 6 van 7</span>
                 </div>
 
                 {/* Sfeer cards (Natuur vs Steden vs Kust vs Avontuur) */}
