@@ -2444,8 +2444,8 @@ export default function ReisplannerPage() {
     const camperOfCaravanGekozen = Boolean(profiel.voertuigType);
     const delen: string[] = [
       camperOfCaravanGekozen
-        ? `Hoi${eigenNaam ? `, ${eigenNaam}` : ''}! 👋 Ik ben ReX — de AI die jullie perfecte camperreis samenstelt. Ik analyseer jullie wensen, combineer duizenden campings en routes, en maak een plan dat écht bij jullie past.`
-        : `Hoi${eigenNaam ? `, ${eigenNaam}` : ''}! 👋 Ik ben ReX — de AI die jullie perfecte reis samenstelt. Ik analyseer jullie wensen, combineer routes en fijne verblijven, en maak een plan dat écht bij jullie past.`,
+        ? `Hoi${eigenNaam ? `, ${eigenNaam}` : ''}! 👋 Ik ben ReX, jullie persoonlijke reisassistent. Ik denk graag mee over de mooiste camperroute, fijne campings en een planning die écht bij jullie past.`
+        : `Hoi${eigenNaam ? `, ${eigenNaam}` : ''}! 👋 Ik ben ReX, jouw persoonlijke reisassistent. Ik denk graag mee over de mooiste route, fijne campings en een planning die écht bij jou past.`,
     ];
     if (displayBestemming) {
       delen.push(`Jullie plannen samen aan deze reis naar ${displayBestemming}.${dagenAantal > 0 ? ` Er staan al ${dagenAantal} dagen in de planning.` : ''}`);

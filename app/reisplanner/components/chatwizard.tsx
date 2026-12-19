@@ -463,7 +463,8 @@ export default function ChatWizard({
   const introGespeeldRef = useRef(false);
   const introSessieSleutel = `${isSharedMode ? 'gedeeld' : 'solo'}:${sharedToken || 'default'}`;
   const typingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const typeBerichtRef = useRef<{ tekst: string; isIntro?: boolean } | null>(null);
+  const typeBerichtRef = useRef<{ tekst: string; isIntro?: boolean; volgendeStap?: string } | null>(null);
+  const stapOpenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Vlag om programmatische scroll (van remote) te markeren zodat de
   // onScroll-handler geen nieuwe broadcast triggert (feedback-loop voorkomen).
   const programmaticScrollRef = useRef(false);
@@ -475,6 +476,10 @@ export default function ChatWizard({
     if (typingIntervalRef.current) {
       clearInterval(typingIntervalRef.current);
       typingIntervalRef.current = null;
+    }
+    if (stapOpenTimerRef.current) {
+      clearTimeout(stapOpenTimerRef.current);
+      stapOpenTimerRef.current = null;
     }
     typeBerichtRef.current = null;
     // Bij een echte unmount of StrictMode-remount mag de intro opnieuw starten;
@@ -1023,7 +1028,9 @@ export default function ChatWizard({
       : (profiel.voorWie && profiel.voorWie.trim() !== '' ? profiel.voorWie : '');
     const naam = introNaam ? `, ${introNaam}` : '';
     // In gedeelde modus: altijd lokale eigenNaam gebruiken, introTekst negeren
-    const tekst = isSharedMode ? `Hoi${naam}! 👋 Ik ben ReX — de AI die jullie perfecte reis samenstelt. Ik analyseer jullie wensen, combineer routes en fijne verblijven, en maak een plan dat écht bij jullie past. Jullie plannen samen aan deze reis. Laten we beginnen: met wie gaan jullie op avontuur?` : (introTekst || `Hoi${naam}! 👋 Ik ben ReX — de AI die jouw perfecte roadtrip samenstelt. Ik analyseer jouw wensen, combineer duizenden campings en routes, en maak een plan dat écht bij jullie past. Laten we beginnen: met wie ga je op avontuur?`);
+    const tekst = isSharedMode
+      ? `Hoi${naam}! 👋 Ik ben ReX, jullie persoonlijke reisassistent. Vertel me stap voor stap wat jullie willen — ik denk mee over de mooiste route, fijne campings en een planning die écht past. Jullie plannen samen, dus we beginnen met de groep: met wie gaan jullie op reis?`
+      : `Hoi${naam}! 👋 Ik ben ReX, jouw persoonlijke reisassistent. Vertel me stap voor stap wat je wilt — ik denk mee over de mooiste route, fijne campings en een planning die écht bij jou past. Laten we beginnen: met wie ga je op reis?`;
     // Elke tab mag zijn eigen intro afspelen met zijn eigen eigenNaam, ook in
     // gedeelde modus. introTekst (gedeelde introductie) wordt dan genegeerd
     // zodat elke tab zijn eigen naam in de ReX-tekst ziet.
@@ -1077,6 +1084,11 @@ export default function ChatWizard({
       clearInterval(typingIntervalRef.current);
       typingIntervalRef.current = null;
     }
+    if (pending?.volgendeStap && stapOpenTimerRef.current) {
+      clearTimeout(stapOpenTimerRef.current);
+      stapOpenTimerRef.current = null;
+      setStap(pending.volgendeStap);
+    }
     if (!pending) return;
     typeBerichtRef.current = null;
     setRexTypt(false);
@@ -1100,13 +1112,22 @@ export default function ChatWizard({
     // Een iets langzamer tarief (22ms/teken in plaats van 16) maakt het
     // op beide schermen beter zichtbaar en werkt goed met interval-throttling.
     if (typingIntervalRef.current || typeBerichtRef.current) finaliseerTypAnimatie();
-    typeBerichtRef.current = { tekst: volledigeTekst, isIntro };
+    typeBerichtRef.current = { tekst: volledigeTekst, isIntro, volgendeStap };
     setRexTypt(true);
     setGebezigdeTekst('');
-    // De volgende stap/popup direct openen; ReX typt het antwoord op de
-    // achtergrond rustig verder. Zo blijft de wizard vlot reageren zonder dat
-    // de typ-animatie het samen plannen vertraagt.
-    if (volgendeStap) setStap(volgendeStap);
+    // ReX begint eerst met typen; het formulier verschijnt na een korte beat
+    // (nooit pas na de volledige typemachine). De intro wacht wel volledig.
+    if (stapOpenTimerRef.current) {
+      clearTimeout(stapOpenTimerRef.current);
+      stapOpenTimerRef.current = null;
+    }
+    if (volgendeStap) {
+      const korteBeat = Math.min(900, Math.max(450, volledigeTekst.length * 3));
+      stapOpenTimerRef.current = setTimeout(() => {
+        stapOpenTimerRef.current = null;
+        setStap(volgendeStap);
+      }, korteBeat);
+    }
     // Live typindicator naar alle gedeelde-reis tabs (penhouder stuurt,
     // viewers ontvangen via typt_wijziging broadcast). Niet voor de intro:
     // elke browser typt zijn eigen intro met zijn eigen naam.
@@ -1118,8 +1139,10 @@ export default function ChatWizard({
     };
     zendTypt(true);
     // Rustig type-tempo (±30ms per teken, begrensd) zodat ReX goed leesbaar
-    // typt. De stapwissel wacht hier niet op (zie setStap hierboven).
-    const duurMs = Math.min(6000, Math.max(1400, volledigeTekst.length * 30));
+    // typt. De intro mag iets vlotter zodat het wachten op het formulier kort blijft.
+    const duurMs = isIntro
+      ? Math.min(4800, Math.max(1600, volledigeTekst.length * 26))
+      : Math.min(6000, Math.max(1400, volledigeTekst.length * 30));
     const gestartOp = Date.now();
     const interval = setInterval(() => {
       const voortgang = Math.min(1, (Date.now() - gestartOp) / duurMs);
@@ -2014,8 +2037,8 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
           <div ref={chatEindeRef} />
         </div>
 
-        {/* INTERACTIEVE STAP FORMULIEREN */}
-        {stap !== 'intro' && (
+        {/* INTERACTIEVE STAP FORMULIEREN — bij de intro pas tonen na ReX' welkom */}
+        {stap !== 'intro' && (stap !== 'gezelschap' || introVoltooid) && (
           <div className="bg-white rounded-3xl border border-[#0B7A7B]/20 shadow-md overflow-hidden min-h-[200px]">
             
             {/* AI CONTEXT HEADER — wat ReX op basis van deze stap berekent */}
@@ -2300,13 +2323,13 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
-                    <MapPin className="w-5 h-5 text-[#0B7A7B]" /> Reisstijl kiezen
+                    <MapPin className="w-5 h-5 text-[#0B7A7B]" /> Reisstijl en bestemming kiezen
                   </h3>
                   <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 2 van 7</span>
                 </div>
 
                 <p className="text-sm text-[#0B2735] leading-relaxed">
-                  Voordat we de bestemming bepalen: rijden jullie met een voertuig naar de bestemming, of vliegen jullie en reizen jullie daar verder met een huurvoertuig?
+                  Kies hoe jullie reizen en waar jullie naartoe gaan: rijden jullie met een voertuig naar de bestemming, of vliegen jullie en reizen jullie daar verder met een huurvoertuig?
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -2354,11 +2377,9 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
             {/* 5. BESTEMMING & MEERDERE LANDEN (MULTI-COUNTRY) */}
             {stap === 'reisstijl' && (
               <div className="space-y-6">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
-                    <Globe className="w-5 h-5 text-[#0B7A7B]" /> Bestemming
-                  </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 2 van 7</span>
+                <div className="flex items-center gap-2 border-t border-gray-100 pt-4">
+                  <Globe className="w-4 h-4 text-[#0B7A7B]" />
+                  <h4 className="font-extrabold text-sm text-[#0B2735]">Bestemming kiezen</h4>
                 </div>
 
                 {/* Vertrek vanaf input */}
