@@ -714,9 +714,16 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
         }
         const shareRole = await haalShareRol(admin, data.id);
         const userName = getShareNaamFromToken(token) || 'reiziger';
-        const liveKitToken = bellenAanStatus()
-          ? await genereerLiveKitToken(token, userName)
-          : null;
+        let liveKitToken = null;
+        if (bellenAanStatus()) {
+          try {
+            liveKitToken = await genereerLiveKitToken(token, userName);
+          } catch {
+            // LiveKit niet geconfigureerd: bel-token niet beschikbaar, maar
+            // de gedeelde reis zelf is wel gewoon ophaalbaar en deelbaar.
+            liveKitToken = null;
+          }
+        }
         return NextResponse.json({
           success: true,
           bestemming: data.bestemming,
