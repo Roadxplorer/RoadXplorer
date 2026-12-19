@@ -2341,6 +2341,7 @@ export default function ReisplannerPage() {
                 displayVertrek={displayVertrek}
                 displayBestemming={displayBestemming}
                 introTekst={gedeeldeIntroTekst}
+                skipIntro={false}
                 onBevestigStap={syncSharedProfielNaarServer}
                 generationInfo={generationInfo}
                 isSharedMode={isSharedMode}
@@ -2628,16 +2629,17 @@ export default function ReisplannerPage() {
             setRexTypt={setRexTypt}
             stap={stap}
             setStap={setStap}
-            returnToStap={returnToStap}
-            setReturnToStap={setReturnToStap}
-            profiel={profiel}
-            setProfiel={setProfiel}
-            voertuigenLaden={matchScoresLaden}
-            intelligenteVoertuigen={intelligenteVoertuigen}
-            genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
-            displayVertrek={displayVertrek}
-            displayBestemming={displayBestemming}
-            onDeelReis={alleenPlannen ? undefined : () => { setSharePayError(null); initieerShareBetaling(); }}
+              returnToStap={returnToStap}
+              setReturnToStap={setReturnToStap}
+              profiel={profiel}
+              setProfiel={setProfiel}
+              voertuigenLaden={matchScoresLaden}
+              intelligenteVoertuigen={intelligenteVoertuigen}
+              genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
+              displayVertrek={displayVertrek}
+              displayBestemming={displayBestemming}
+              onDeelReis={alleenPlannen ? undefined : () => { setSharePayError(null); initieerShareBetaling(); }}
+              skipIntro={false}
             deelcodeWaarde={tokenInput}
             onDeelcodeChange={setTokenInput}
             onDeelcodeOpen={openDeelcode}
