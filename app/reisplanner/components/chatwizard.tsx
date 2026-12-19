@@ -1056,10 +1056,17 @@ export default function ChatWizard({
   }, [stap, isPenHolder, penHolderTypt, eigenNaam, berichten]);
 
   const voegBerichtToe = (afzender: 'rex' | 'gebruiker', tekst: string) => {
-    setBerichten((prev) => [
-      ...prev,
-      { id: `${Date.now()}-${Math.random()}`, afzender, tekst, tijdstip: new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) },
-    ]);
+    setBerichten((prev) => {
+      // Voorkom dubbele identieke berichten (bijv. lokale afronding + server-sync).
+      const genormaliseerd = String(tekst || '').replace(/\s+/g, ' ').trim().toLowerCase();
+      if (prev.some((m: any) => m?.afzender === afzender && String(m?.tekst || '').replace(/\s+/g, ' ').trim().toLowerCase() === genormaliseerd)) {
+        return prev;
+      }
+      return [
+        ...prev,
+        { id: `${Date.now()}-${Math.random()}`, afzender, tekst, tijdstip: new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) },
+      ];
+    });
   };
 
   // De persoonlijke intro hoort altijd bovenaan de chat, ook als hij later
@@ -2014,8 +2021,13 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
             // Eigen typ-animatie (bijv. de persoonlijke intro) gaat altijd
             // vóór een remote typindicator, anders kan de naam van de
             // reisgenoot kort in jouw ReX-bubbel verschijnen.
-            const toonLokaleTyp = Boolean(rexTypt && gebezigdeTekst);
-            const toonRemoteTyp = !toonLokaleTyp && Boolean(isSharedMode && rexTyptRemote && remoteTyptTekst);
+            const lokaleTypActief = Boolean(rexTypt && gebezigdeTekst);
+            const typTekst = String(lokaleTypActief ? gebezigdeTekst : remoteTyptTekst || '').replace(/\s+/g, ' ').trim().toLowerCase();
+            const staatAlInChat = typTekst.length > 0 && zichtbareBerichten.some(
+              (m: any) => m?.afzender === 'rex' && String(m?.tekst || '').replace(/\s+/g, ' ').trim().toLowerCase() === typTekst
+            );
+            const toonLokaleTyp = lokaleTypActief && !staatAlInChat;
+            const toonRemoteTyp = !toonLokaleTyp && Boolean(isSharedMode && rexTyptRemote && remoteTyptTekst) && !staatAlInChat;
             if (toonLokaleTyp || toonRemoteTyp) {
               return (
                 <div className="flex items-start gap-3">
