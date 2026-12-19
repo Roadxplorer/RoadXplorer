@@ -932,20 +932,6 @@ export default function ReisplannerPage() {
     }
   }, [sharedToken, isSharedMode, mergeRemotePlan]);
 
-  // Schrijft aanwezigheid/startvoorkeur van de huidige gebruiker naar de
-  // gedeelde reis (server-side mergePresence). Geregistreerd via de
-  // lobby-knoppen; er wordt niets aan de planinhoud gewijzigd.
-  const registreerAanwezigheid = useCallback(async (startRequested: boolean, beginNu: boolean) => {
-    if (!sharedToken || !isSharedMode) return;
-    setNaamInput('');
-    setShowNaamModal(true);
-    if (startRequested) {
-      startPendingRef.current = { requested: true, beginNu };
-    }
-    return;
-  }, [sharedToken, isSharedMode]);
-
-
   // Start de gedeelde reis met een gegeven naam. Wordt aangeroepen vanuit
   // registreerAanwezigheid (via startPendingRef) en vanuit bevestigDeelNaam
   // nadat de gebruiker een naam heeft ingevuld.
@@ -1019,6 +1005,26 @@ export default function ReisplannerPage() {
       startBezigRef.current = false;
     }
   }, [sharedToken, isSharedMode, profiel]);
+
+  // Schrijft aanwezigheid/startvoorkeur van de huidige gebruiker naar de
+  // gedeelde reis (server-side mergePresence). Geregistreerd via de
+  // lobby-knoppen; er wordt niets aan de planinhoud gewijzigd.
+  const registreerAanwezigheid = useCallback(async (startRequested: boolean, beginNu: boolean) => {
+    if (!sharedToken || !isSharedMode) return;
+    // Naam is in deze browser al bekend (naam-modal bij laden/aanmaken):
+    // dan direct aanmelden/starten zonder de naam opnieuw te vragen.
+    const bestaandeNaam = getShareNaam(sharedToken).trim();
+    if (bestaandeNaam) {
+      startPendingRef.current = null;
+      await startGedeeldeReis(bestaandeNaam, startRequested, beginNu);
+      return;
+    }
+    setNaamInput('');
+    setShowNaamModal(true);
+    if (startRequested) {
+      startPendingRef.current = { requested: true, beginNu };
+    }
+  }, [sharedToken, isSharedMode, startGedeeldeReis]);
 
   // Pen overnemen (steal-on-click): claimt de pen direct via een
   // presence-POST met penTakeover, nog vóórdat er inhoud volgt. Tot de
