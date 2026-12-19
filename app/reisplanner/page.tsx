@@ -88,6 +88,7 @@ interface ReisProfiel {
   specifiekeInteresses?: string[];
   maxAfstandVerhuurder?: number;
   camperType?: string;
+  caravanType?: string;
   shareToken?: string;
   sharePaid?: boolean;
 }
@@ -130,7 +131,7 @@ const KEUZE_VELDEN = [
   'sfeer', 'specifiekeInteresses', 'budgetNiveau', 'reisritme', 'campingVoorkeur',
   'tolwegenVoorkeur', 'maxRijUrenHeenreis', 'maxRijUrenOpBestemming',
   'voertuigType', 'gekozenHuurVoertuig', 'gekozenRouteOptie', 'autoMerkModel',
-  'lengteMeter', 'hoogteMeter', 'gewichtKg', 'camperType', 'maxAfstandVerhuurder', 'verwachtLuxeNiveau',
+  'lengteMeter', 'hoogteMeter', 'gewichtKg', 'camperType', 'caravanType', 'maxAfstandVerhuurder', 'verwachtLuxeNiveau',
   'specifiekeWensen', 'voertuigEigenVoorkeuren', 'milieuklasse', 'camperErvaring',
 ] as const;
 
@@ -2424,7 +2425,7 @@ export default function ReisplannerPage() {
   const getGekozenVoertuigLabel = () => {
     if (profiel.gekozenHuurVoertuig?.title) return profiel.gekozenHuurVoertuig.title;
     if (profiel.voertuigType === 'eigen_camper') return `Eigen camper - ${profiel.camperType || 'camper'}`;
-    if (profiel.voertuigType === 'eigen_caravan') return `Eigen caravan (${profiel.autoMerkModel || 'Auto'})`;
+    if (profiel.voertuigType === 'eigen_caravan') return `Eigen caravan - ${profiel.caravanType || profiel.autoMerkModel || 'caravan'}`;
     return 'Nog te kiezen';
   };
 

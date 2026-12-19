@@ -554,6 +554,7 @@ Laat 'dagAanpassingen' leeg en 'dagVolgorde' leeg ([]) als er geen wijziging nod
         reisStijl: p.reisStijl,
         voertuigType: p.voertuigType,
         camperType: p.camperType,
+        caravanType: p.caravanType,
         gekozenHuurVoertuig: p.gekozenHuurVoertuig ? {
           title: p.gekozenHuurVoertuig.title,
           type: p.gekozenHuurVoertuig.type,
@@ -624,6 +625,7 @@ Laat 'dagAanpassingen' leeg en 'dagVolgorde' leeg ([]) als er geen wijziging nod
       };
       const voertuigTypeLabel = voertuigTypeLabels[String(voertuigType)] || (isCaravan ? 'Caravan' : 'Camper');
       const camperTypeTekst = sanitizedProfiel?.camperType ? `, campertype: ${sanitizedProfiel.camperType}` : '';
+      const caravanTypeTekst = sanitizedProfiel?.caravanType ? `, caravantype: ${sanitizedProfiel.caravanType}` : '';
       const autoModelTekst = sanitizedProfiel?.autoMerkModel ? `, auto: ${sanitizedProfiel.autoMerkModel}` : '';
       const trekgewichtTekst = Number(sanitizedProfiel?.maxTrekgewichtKg) > 0
         ? `, max trekgewicht: ${sanitizedProfiel.maxTrekgewichtKg} kg`
@@ -635,7 +637,7 @@ Laat 'dagAanpassingen' leeg en 'dagVolgorde' leeg ([]) als er geen wijziging nod
       const huurKm = sanitizedProfiel?.gekozenHuurVoertuig?.type ? `, type: ${sanitizedProfiel.gekozenHuurVoertuig.type}` : '';
       const voertuigBeschrijving = huurTitel
         ? `${huurTitel}${huurKm} (Lengte ca. ${voertuigLengte}m, Hoogte ca. ${voertuigHoogte}m, geschikt voor ${totaalReizigers} personen)`
-        : `${voertuigTypeLabel}${camperTypeTekst}${autoModelTekst} (Lengte: ${voertuigLengte}m, Hoogte: ${voertuigHoogte}m${gewichtTekst}${trekgewichtTekst}${milieuklasseTekst}, ${totaalReizigers} pers.)`;
+        : `${voertuigTypeLabel}${camperTypeTekst}${caravanTypeTekst}${autoModelTekst} (Lengte: ${voertuigLengte}m, Hoogte: ${voertuigHoogte}m${gewichtTekst}${trekgewichtTekst}${milieuklasseTekst}, ${totaalReizigers} pers.)`;
 
       const camperErvaring = sanitizedProfiel?.camperErvaring || 'Ervaren';
       const reisritme = sanitizedProfiel?.reisritme || 'Evenwichtig tempo (afwisselend reizen en rustdagen)';
@@ -670,7 +672,7 @@ REISGEZELSCHAP & VOERTUIG:
 - Reizigers: ${totaalReizigers} personen ${sanitizedProfiel?.aantalKinderen ? `inclusief ${sanitizedProfiel.aantalKinderen} kinderen` : ''}
 - Huisdieren: ${sanitizedProfiel?.huisdierenMee ? 'Ja (alle geselecteerde campings MOETEN honden/huisdieren toelaten)' : 'Nee'}
 - Vervoermiddel: ${voertuigBeschrijving}
-- VOERTUIGAFSTEMMING (verplicht): Stem de route, wegtipes en campings af op dit specifieke voertuig (${voertuigTypeLabel}${camperTypeTekst}${autoModelTekst}).${isCaravan ? ' Houd rekening met de caravantrekker, trekgewicht en lengte van de combinatie bij de route en wegtipes (vermijd smalle steile straatjes in historische centra). Sluit campings niet standaard uit op grootte: de meeste campings zijn prima geschikt; noem alleen concreet als de laatste toegangsweg of inrit aandacht vraagt.' : ' Houd rekening met de lengte, hoogte en het gewicht van deze camper bij de route en wegtipes: vermijd lage tunnels/bruggen, smalle bergwegen en steile haarspeldbochten waar dat nodig is. Sluit campings niet standaard uit op grootte: de meeste campings zijn goed bereikbaar; noem alleen concreet als de laatste toegangsweg of inrit aandacht vraagt.'}
+- VOERTUIGAFSTEMMING (verplicht): Stem de route, wegtipes en campings af op dit specifieke voertuig (${voertuigTypeLabel}${camperTypeTekst}${caravanTypeTekst}${autoModelTekst}).${isCaravan ? ' Houd rekening met de caravantrekker, trekgewicht en lengte van de combinatie bij de route en wegtipes (vermijd smalle steile straatjes in historische centra). Sluit campings niet standaard uit op grootte: de meeste campings zijn prima geschikt; noem alleen concreet als de laatste toegangsweg of inrit aandacht vraagt.' : ' Houd rekening met de lengte, hoogte en het gewicht van deze camper bij de route en wegtipes: vermijd lage tunnels/bruggen, smalle bergwegen en steile haarspeldbochten waar dat nodig is. Sluit campings niet standaard uit op grootte: de meeste campings zijn goed bereikbaar; noem alleen concreet als de laatste toegangsweg of inrit aandacht vraagt.'}
 - Max rij-uren per dag tijdens doorreis/heenreis: ${isFlyDrive ? 'Geen — vliegtuig & Drive, start direct op bestemming' : `maximaal ${maxRijHeen} uur`}.
 - Max rij-uren per dag op bestemming: maximaal ${maxRijLokaal} uur.
 - Budgetniveau: ${sanitizedProfiel?.budgetNiveau || 'Comfort'}

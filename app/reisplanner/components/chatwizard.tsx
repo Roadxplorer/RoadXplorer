@@ -451,8 +451,12 @@ export default function ChatWizard({
   // Campertype is eveneens een gedeeld profielveld: direct uit profiel lezen
   // (lokale spiegel liep bij medereizigers achter).
   const camperType = ((profiel as any).camperType as string | null) || null;
+  const caravanType = ((profiel as any).caravanType as string | null) || null;
   const selectCamperType = (t: string) => {
     setProfiel((p: any) => ({ ...p, camperType: t }));
+  };
+  const selectCaravanType = (t: string) => {
+    setProfiel((p: any) => ({ ...p, caravanType: t }));
   };
   const [introVoltooid, setIntroVoltooid] = useState(!!skipIntro);
   useEffect(() => { if (skipIntro) setIntroVoltooid(true); }, [skipIntro]);
@@ -811,7 +815,7 @@ export default function ChatWizard({
         endDate: profiel.eindDatum || null,
         datesFlexible: Boolean(profiel.datumsFlexibel),
         vehicleLabel: profiel.gekozenHuurVoertuig?.title
-          || (profiel.voertuigType === 'eigen_camper' ? `Eigen camper - ${profiel.camperType || 'camper'}` : vehicleLabels[profiel.voertuigType])
+          || (profiel.voertuigType === 'eigen_camper' ? `Eigen camper - ${profiel.camperType || 'camper'}` : profiel.voertuigType === 'eigen_caravan' ? `Eigen caravan - ${profiel.caravanType || profiel.autoMerkModel || 'caravan'}` : vehicleLabels[profiel.voertuigType])
           || null,
         comfortLevel: profiel.verwachtLuxeNiveau || null,
         vehiclePreferences: profiel.voertuigEigenVoorkeuren?.trim() || null,
@@ -1498,6 +1502,8 @@ rexReactie,
       ...p,
       voertuigType: optie,
       gekozenHuurVoertuig: undefined,
+      camperType: optie === 'eigen_camper' ? p.camperType : '',
+      caravanType: optie === 'eigen_caravan' ? p.caravanType : '',
       verwachtLuxeNiveau: isHuurCamperOfCaravan ? p.verwachtLuxeNiveau : '',
       voertuigEigenVoorkeuren: isHuurCamperOfCaravan ? p.voertuigEigenVoorkeuren : '',
       huurVoertuigTerPlekke: isFlyDriveHuur ? label : p.huurVoertuigTerPlekke,
@@ -1541,9 +1547,9 @@ rexReactie,
     };
     void gaVerderNaBevestiging('voertuig_keuze', volgendProfiel, () => {
       if (isEigenVoertuig) {
-        // Zelfde vloeiende flow als bij huren: ReX antwoordt en de volgende
-        // stap (met campertype-popup) schuift soepel in beeld.
-        reageerLokaal(label, rexReactie, volgendeStapNaBevestiging(optie === 'eigen_camper' ? 'voertuig_details' : 'tempo_budget'));
+        // Geen ReX-chat ertussen: direct vloeiend doorschuiven naar de
+        // voertuigtype-popup (campertype of caravantype).
+        setStap(volgendeStapNaBevestiging('voertuig_details'));
         return;
       }
       reageerLokaal(label, rexReactie, volgendeStapNaBevestiging(isFlyDriveHuur ? 'tempo_budget' : 'voertuig_details'));
@@ -1553,6 +1559,10 @@ rexReactie,
   const handleBevestigVoertuigDetails = () => {
     if (profiel.voertuigType === 'eigen_camper' && !profiel.camperType) {
       showToast('Selecteer eerst je camper type (buscamper, Alkoof, Half integraal of integraal).');
+      return;
+    }
+    if (profiel.voertuigType === 'eigen_caravan' && !profiel.caravanType) {
+      showToast('Selecteer eerst je caravan type (Vouwwagen, Mini / Compact of Standaard).');
       return;
     }
     const naam = gebruikersNaam ? ` ${gebruikersNaam}` : '';
@@ -1565,8 +1575,10 @@ rexReactie,
       rexReactie = `Uitstekende keuze${naam}! De ${voertuig.title} heeft een ${voertuig.matchPct}% match met jullie reisprofiel. Nu heb ik alle informatie om 4 unieke route-stijlen voor ${bestemming} samen te stellen. Kies de stijl die het beste bij jullie past:`;
     } else if (huurTerPlekke) {
       rexReactie = `Goed gekozen${naam}! Jullie huren een ${huurTerPlekke} ter plekke bij ${bestemming}. Ik heb deze informatie opgeslagen en stel nu 4 unieke route-stijlen voor jullie samen. Kies de stijl die het beste bij jullie past:`;
+    } else if (profiel.voertuigType === 'eigen_caravan') {
+      rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen en houd rekening met jullie caravantype${profiel.caravanType ? ` (${profiel.caravanType})` : ''} bij de route. Welke reis-stijl spreekt jullie aan?`;
     } else {
-      rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen en houd rekening met het camper type bij de route. Welke reis-stijl spreekt jullie aan?`;
+      rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen en houd rekening met jullie campertype${profiel.camperType ? ` (${profiel.camperType})` : ''} bij de route. Welke reis-stijl spreekt jullie aan?`;
     }
     
     void gaVerderNaBevestiging('voertuig_details', profiel, () => reageerLokaal(
@@ -1674,7 +1686,7 @@ rexReactie,
     || (profiel.voertuigType === 'eigen_camper'
       ? `Eigen camper${profiel.camperType ? ` · ${profiel.camperType}` : ''}`
       : profiel.voertuigType === 'eigen_caravan'
-        ? `Eigen caravan${profiel.autoMerkModel ? ` · ${profiel.autoMerkModel}` : ''}`
+        ? `Eigen caravan${profiel.caravanType ? ` · ${profiel.caravanType}` : ''}${profiel.autoMerkModel ? ` · ${profiel.autoMerkModel}` : ''}`
         : profiel.voertuigType === 'huur_camper'
           ? 'Huurcamper via RoadXplorer'
           : profiel.voertuigType === 'huur_caravan'
@@ -2964,6 +2976,24 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                         </select>
                         {camperType && (
                           <p className="text-[10px] text-[#0B7A7B] font-bold mt-1">Gekozen: {camperType}</p>
+                        )}
+                      </div>
+                    )}
+                    {profiel.voertuigType === 'eigen_caravan' && (
+                      <div className="col-span-full animate-fade-in">
+                        <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Caravan type</label>
+                        <select
+                          value={caravanType || ''}
+                          onChange={(e) => selectCaravanType(e.target.value)}
+                          className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold text-[#0B2735] outline-none"
+                        >
+                          <option value="">Selecteer caravan type</option>
+                          <option value="Vouwwagen">Vouwwagen</option>
+                          <option value="Mini / Compact">Mini / Compact</option>
+                          <option value="Standaard">Standaard</option>
+                        </select>
+                        {caravanType && (
+                          <p className="text-[10px] text-[#0B7A7B] font-bold mt-1">Gekozen: {caravanType}</p>
                         )}
                       </div>
                     )}

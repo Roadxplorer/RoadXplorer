@@ -156,7 +156,7 @@ const GENERATION_SNAPSHOT_FIELDS = [
   'aantalKinderen', 'huisdierenMee', 'sfeer', 'specifiekeInteresses', 'budgetNiveau',
   'reisritme', 'campingVoorkeur', 'tolwegenVoorkeur', 'maxRijUrenHeenreis',
   'maxRijUrenOpBestemming', 'voertuigType', 'gekozenHuurVoertuig', 'gekozenRouteOptie',
-  'autoMerkModel', 'lengteMeter', 'hoogteMeter', 'gewichtKg', 'maxTrekgewichtKg', 'milieuklasse', 'camperType', 'multiCountryLijst',
+  'autoMerkModel', 'lengteMeter', 'hoogteMeter', 'gewichtKg', 'maxTrekgewichtKg', 'milieuklasse', 'camperType', 'caravanType', 'multiCountryLijst',
   'reisStijl', 'maxAfstandVerhuurder', 'verwachtLuxeNiveau',
 ] as const;
 
@@ -167,7 +167,7 @@ const CORE_CONFIRM_FIELDS = [
   'sfeer', 'specifiekeInteresses', 'budgetNiveau', 'reisritme', 'campingVoorkeur',
   'tolwegenVoorkeur', 'maxRijUrenHeenreis', 'maxRijUrenOpBestemming',
   'voertuigType', 'gekozenHuurVoertuig', 'gekozenRouteOptie', 'autoMerkModel',
-  'lengteMeter', 'hoogteMeter', 'gewichtKg', 'camperType', 'maxAfstandVerhuurder', 'verwachtLuxeNiveau',
+  'lengteMeter', 'hoogteMeter', 'gewichtKg', 'camperType', 'caravanType', 'maxAfstandVerhuurder', 'verwachtLuxeNiveau',
 ] as const;
 
 const STEP_CONFIRMATION_FIELDS: Record<string, string[]> = {
@@ -176,8 +176,8 @@ const STEP_CONFIRMATION_FIELDS: Record<string, string[]> = {
   reisstijl: ['reisStijl', 'bestemming', 'vertrekLocatie', 'aankomstLocatie', 'locatiesZelfde', 'multiCountryLijst'],
   bestemming_sfeer: ['reisStijl', 'bestemming', 'vertrekLocatie', 'aankomstLocatie', 'locatiesZelfde', 'multiCountryLijst'],
   tempo_budget: ['sfeer', 'specifiekeInteresses', 'budgetNiveau', 'reisritme', 'campingVoorkeur', 'tolwegenVoorkeur', 'maxRijUrenHeenreis', 'maxRijUrenOpBestemming'],
-  voertuig_keuze: ['voertuigType', 'gekozenHuurVoertuig', 'camperType'],
-  voertuig_details: ['gekozenHuurVoertuig', 'verwachtLuxeNiveau', 'voertuigEigenVoorkeuren', 'camperType', 'maxAfstandVerhuurder', 'autoMerkModel', 'lengteMeter', 'hoogteMeter', 'gewichtKg'],
+  voertuig_keuze: ['voertuigType', 'gekozenHuurVoertuig', 'camperType', 'caravanType'],
+  voertuig_details: ['gekozenHuurVoertuig', 'verwachtLuxeNiveau', 'voertuigEigenVoorkeuren', 'camperType', 'caravanType', 'maxAfstandVerhuurder', 'autoMerkModel', 'lengteMeter', 'hoogteMeter', 'gewichtKg'],
   route_voorstellen: ['gekozenRouteOptie'],
   genereren_klaar: [...GENERATION_SNAPSHOT_FIELDS],
 };
@@ -222,6 +222,7 @@ const FIELD_LABELS: Record<string, string> = {
   reisStijl: 'Reisstijl',
   locatiesZelfde: 'Rondreis-start/eindpunt',
   camperType: 'Campertype',
+  caravanType: 'Caravantype',
   maxAfstandVerhuurder: 'Max. afstand verhuurder',
   verwachtLuxeNiveau: 'Comfortniveau voertuig',
 };
