@@ -264,10 +264,40 @@ export default function ReisplannerPage() {
   const [isSharedMode, setIsSharedMode] = useState(false);
   const sharedTokenFromUrlRef = useRef('');
   const nieuwShareRef = useRef(false);
+  // Eigen reiscode (persoonlijke opgeslagen reis) — openen via ?c= of genereren na AI-run
+  const [eigenReiscode, setEigenReiscode] = useState<string | null>(null);
+  const reiscodeUitUrlRef = useRef('');
+  const [reiscodeFout, setReiscodeFout] = useState<string | null>(null);
+  const [showHerstel, setShowHerstel] = useState(false);
+  const [herstelEmail, setHerstelEmail] = useState('');
+  const [herstelBezig, setHerstelBezig] = useState(false);
+  const [herstelMelding, setHerstelMelding] = useState<string | null>(null);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const tokenFromUrl = params.get('t') || params.get('token') || '';
+    const codeUitUrl = params.get('c') || params.get('code') || '';
     sharedTokenFromUrlRef.current = tokenFromUrl;
+    if (codeUitUrl && /^\d{8}$/.test(codeUitUrl)) {
+      reiscodeUitUrlRef.current = codeUitUrl;
+      setEigenReiscode(codeUitUrl);
+      setAlleenPlannen(true);
+      setReiscodeFout(null);
+      void (async () => {
+        try {
+          const res = await fetch(`/api/reisplannen/reiscode/${codeUitUrl}`);
+          const data = await res.json().catch(() => null);
+          if (!res.ok || !data?.success) {
+            setReiscodeFout(data?.fout || 'Reis niet gevonden met deze reiscode.');
+            return;
+          }
+          const pd = data.plan_data || {};
+          setProfiel((prev: any) => ({ ...prev, ...pd, username: pd.username || prev.username || 'Reiziger' }));
+          setStap('overzicht_afronding');
+        } catch {
+          setReiscodeFout('Kon de reis niet laden. Probeer het opnieuw.');
+        }
+      })();
+    }
     let nieuwGemaakt = params.get('nieuw') === '1';
     if (!nieuwGemaakt && tokenFromUrl) {
       try {
@@ -307,9 +337,47 @@ export default function ReisplannerPage() {
   // de deelcode-banner in de ChatWizard weg (geen samen-plannen gekozen).
   const [alleenPlannen, setAlleenPlannen] = useState(false);
   const [tokenInput, setTokenInput] = useState('');
-  const openDeelcode = () => {
+  const openDeelcode = async () => {
     if (tokenInput.length !== 8 || typeof window === 'undefined') return;
+    setReiscodeFout(null);
+    try {
+      const res = await fetch(`/api/reisplannen/reiscode/${tokenInput}`);
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success) {
+        const pad = data.mode === 'shared' ? 't' : 'c';
+        window.location.href = `/reisplanner?${pad}=${tokenInput}`;
+        return;
+      }
+      if (res.status === 404 || res.status === 410) {
+        setReiscodeFout(data?.fout || 'Reiscode niet gevonden.');
+        return;
+      }
+    } catch {}
+    // Fallback: bestaande gedeelde link-flow
     window.location.href = `/reisplanner?t=${tokenInput}`;
+  };
+
+  const stuurHerstelEmail = async () => {
+    const mail = herstelEmail.trim().toLowerCase();
+    if (!mail || !mail.includes('@')) {
+      setHerstelMelding('Vul een geldig e-mailadres in.');
+      return;
+    }
+    setHerstelBezig(true);
+    setHerstelMelding(null);
+    try {
+      const res = await fetch('/api/reisplannen/reiscode/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ herstelEmail: mail }),
+      });
+      const data = await res.json().catch(() => null);
+      setHerstelMelding(data?.melding || data?.fout || 'Als dit e-mailadres bekend is, ontvang je een e-mail met de reiscode(s).');
+    } catch {
+      setHerstelMelding('Versturen mislukt. Probeer het later opnieuw.');
+    } finally {
+      setHerstelBezig(false);
+    }
   };
   const [gekopieerd, setGekopieerd] = useState<'code' | 'link' | null>(null);
   const deelLink = sharedToken && typeof window !== 'undefined' ? `${window.location.origin}/reisplanner?t=${sharedToken}` : '';
@@ -600,8 +668,8 @@ export default function ReisplannerPage() {
           let naam = user.user_metadata?.full_name || user.email?.split('@')[0] || 'Reiziger';
           if (naam.toLowerCase() === 'rx') naam = 'Reiziger';
 
-          if (sharedTokenFromUrlRef.current) {
-            // Gedeelde reis via ?t= wordt door de loader geladen — niet resetten
+          if (sharedTokenFromUrlRef.current || reiscodeUitUrlRef.current) {
+            // Gedeelde reis via ?t= of opgeslagen reis via ?c= wordt door de loader geladen — niet resetten
             setProfiel((prev) => ({ ...prev, username: naam }));
           } else {
             // /reisplanner is ALTIJD een verse start van de ReX-chatwizard.
@@ -614,7 +682,7 @@ export default function ReisplannerPage() {
           }
         } else {
           setIngelogdeUser(null);
-          if (!sharedTokenFromUrlRef.current) setStap('intro');
+          if (!sharedTokenFromUrlRef.current && !reiscodeUitUrlRef.current) setStap('intro');
         }
 
         const { data: voertuigenData, error } = await supabase
@@ -667,7 +735,7 @@ export default function ReisplannerPage() {
         setStap((prev) => (prev === 'intro' ? 'gezelschap' : prev));
       } else {
         setIngelogdeUser(null);
-        if (!sharedTokenFromUrlRef.current) setStap('intro');
+        if (!sharedTokenFromUrlRef.current && !reiscodeUitUrlRef.current) setStap('intro');
       }
     });
 
@@ -2242,6 +2310,34 @@ export default function ReisplannerPage() {
             }));
             setStap('overzicht_afronding');
 
+            // Solo: sla de gegenereerde reis direct op onder een reiscode.
+            if (!claimActief.gedeeld) {
+              const finalPlanData = {
+                ...profiel,
+                rexAdvies: data.persoonlijkeFeedback || '',
+                dagPlanningsLijst: data.dagPlanningsLijst,
+                interessanteBezienswaardighedenKaart: data.interesseBezienswaardighedenKaart || data.interessanteBezienswaardighedenKaart || [],
+                reisvoorzieningen: data.reisvoorzieningen || [],
+                updated_at: new Date().toISOString(),
+              };
+              void fetch('/api/reisplannen/reiscode', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  token: eigenReiscode || undefined,
+                  plan_data: finalPlanData,
+                  bestemming: profiel.bestemming || displayBestemming || '',
+                  mode: 'personal',
+                }),
+              }).then(async (res) => {
+                const d = await res.json().catch(() => null);
+                if (res.ok && d?.success && typeof d.token === 'string') {
+                  setEigenReiscode(d.token);
+                  try { localStorage.setItem('roadxplorer_reiscode', d.token); } catch {}
+                }
+              }).catch(() => null);
+            }
+
             if (claimActief.gedeeld && claimActief.generationId) {
               const comp = await genereerActie('complete', claimActief.generationId);
               if (comp.ok) {
@@ -2830,6 +2926,21 @@ export default function ReisplannerPage() {
                 isSharedMode={isSharedMode}
                 shareRole={shareRole}
                 generationInfo={generationInfo}
+                reisCode={isSharedMode ? sharedToken : eigenReiscode}
+                reisModus={isSharedMode ? 'shared' : 'personal'}
+                onSaveReiscode={!isSharedMode && eigenReiscode ? async (planData: any) => {
+                  try {
+                    const res = await fetch('/api/reisplannen/reiscode', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ token: eigenReiscode, plan_data: planData, bestemming: planData.bestemming || '', mode: 'personal' }),
+                    });
+                    const d = await res.json().catch(() => null);
+                    return res.ok && d?.success ? { ok: true, token: eigenReiscode } : { ok: false, error: d?.fout || 'Opslaan mislukt' };
+                  } catch {
+                    return { ok: false, error: 'Opslaan mislukt' };
+                  }
+                } : undefined}
               />
             </div>
           </>
@@ -2950,27 +3061,62 @@ export default function ReisplannerPage() {
               </button>
 
               <div>
-                <p className="text-xs font-bold text-[#0B2735] mb-2">Heb je al een deelcode? Voer die dan hier in.</p>
+                <p className="text-xs font-bold text-[#0B2735] mb-2">Heb je al een reiscode of deelcode? Voer die dan hier in.</p>
                 <div className="flex gap-2">
                   <input
                     type="text"
                     inputMode="numeric"
                     maxLength={8}
                     value={tokenInput}
-                    onChange={(e) => setTokenInput(e.target.value.replace(/\D/g, ''))}
-                    onKeyDown={(e) => { if (e.key === 'Enter') openDeelcode(); }}
+                    onChange={(e) => { setTokenInput(e.target.value.replace(/\D/g, '')); setReiscodeFout(null); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') void openDeelcode(); }}
                     placeholder="12345678"
                     className="flex-1 min-w-0 bg-[#F4F6F7] border border-gray-200 rounded-xl px-3 py-2.5 text-xs font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B] font-mono tracking-widest text-center"
                   />
                   <button
                     type="button"
                     disabled={tokenInput.length !== 8}
-                    onClick={openDeelcode}
+                    onClick={() => void openDeelcode()}
                     className="px-4 py-2.5 rounded-xl bg-[#0B2735] hover:bg-[#0B4455] text-white text-xs font-bold transition disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     Open
                   </button>
                 </div>
+                {reiscodeFout && (
+                  <p className="mt-2 text-[11px] font-bold text-rose-600">{reiscodeFout}</p>
+                )}
+                <div className="mt-2 text-center">
+                  <button
+                    type="button"
+                    onClick={() => { setShowHerstel((v) => !v); setHerstelMelding(null); }}
+                    className="text-[11px] font-bold text-[#0B7A7B] hover:underline cursor-pointer"
+                  >
+                    Reiscode kwijt? Stuur hem opnieuw naar mijn e-mail
+                  </button>
+                </div>
+                {showHerstel && (
+                  <div className="mt-2 rounded-2xl bg-[#F4F6F7] border border-gray-200 p-3 space-y-2 text-left">
+                    <p className="text-[10px] font-bold text-gray-600">Vul het e-mailadres in waarmee je de bevestiging hebt ontvangen. We sturen de bijbehorende reiscode(s) toe.</p>
+                    <div className="flex gap-2">
+                      <input
+                        type="email"
+                        value={herstelEmail}
+                        onChange={(e) => setHerstelEmail(e.target.value)}
+                        placeholder="naam@voorbeeld.nl"
+                        className="flex-1 min-w-0 bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-semibold outline-none focus:border-[#0B7A7B]"
+                      />
+                      <button
+                        type="button"
+                        disabled={herstelBezig}
+                        onClick={() => void stuurHerstelEmail()}
+                        className="px-3 py-2 rounded-xl bg-[#0B7A7B] hover:bg-[#0B4455] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                      >
+                        {herstelBezig ? 'Bezig…' : 'Stuur'}
+                      </button>
+                    </div>
+                    {herstelMelding && <p className="text-[10px] font-semibold text-[#0B4455]">{herstelMelding}</p>}
+                  </div>
+                )}
               </div>
 
               <div className="pt-3 border-t border-gray-100 flex items-center justify-center gap-4 text-[11px] text-gray-500 font-medium">
@@ -3042,6 +3188,21 @@ export default function ReisplannerPage() {
             genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
             onUpdateDag={handleUpdateDag}
             onOpenAuth={() => setShowIntroPopup(true)}
+                reisCode={isSharedMode ? sharedToken : eigenReiscode}
+                reisModus={isSharedMode ? 'shared' : 'personal'}
+                onSaveReiscode={!isSharedMode && eigenReiscode ? async (planData: any) => {
+                  try {
+                    const res = await fetch('/api/reisplannen/reiscode', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ token: eigenReiscode, plan_data: planData, bestemming: planData.bestemming || '', mode: 'personal' }),
+                    });
+                    const d = await res.json().catch(() => null);
+                    return res.ok && d?.success ? { ok: true, token: eigenReiscode } : { ok: false, error: d?.fout || 'Opslaan mislukt' };
+                  } catch {
+                    return { ok: false, error: 'Opslaan mislukt' };
+                  }
+                } : undefined}
           />
         </div>
         </>

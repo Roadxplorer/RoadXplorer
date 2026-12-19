@@ -51,7 +51,12 @@ import {
   BookOpen,
   WifiOff,
   TrendingUp,
-  CalendarDays
+  CalendarDays,
+  KeyRound,
+  Copy,
+  Mail,
+  Phone,
+  Link2
 } from 'lucide-react';
 import InteractieveKaart from './interactievekaart';
 import RexChat from './rexchat';
@@ -98,6 +103,10 @@ interface ReisDashboardProps {
   kaartTegenRanden?: boolean;
   /** Donker kaartenpalet (zoals het live reisdossier), alleen kleuren (Mijn reis). */
   donkereKaarten?: boolean;
+  /** Reiscode voor opslaan/delen/bevestigen (solo of gedeeld). */
+  reisCode?: string | null;
+  reisModus?: 'shared' | 'personal';
+  onSaveReiscode?: (planData: any) => Promise<{ ok: boolean; token?: string; error?: string } | null>;
 }
 
 function clone<T>(v: T): T {
@@ -129,6 +138,9 @@ export default function ReisDashboard({
   heroAchtergrondFoto,
   kaartTegenRanden = false,
   donkereKaarten = false,
+  reisCode = null,
+  reisModus = 'personal',
+  onSaveReiscode,
 }: ReisDashboardProps) {
   const router = useRouter();
 
@@ -191,6 +203,13 @@ export default function ReisDashboard({
     : 0;
 
   const [showKostenModal, setShowKostenModal] = useState(false);
+  const [showReiscodeModal, setShowReiscodeModal] = useState(false);
+  const [reiscodeEmails, setReiscodeEmails] = useState('');
+  const [reiscodeOwnerEmail, setReiscodeOwnerEmail] = useState('');
+  const [reiscodeBezig, setReiscodeBezig] = useState(false);
+  const [reiscodeMelding, setReiscodeMelding] = useState<string | null>(null);
+  const [reiscodeResultaten, setReiscodeResultaten] = useState<{ email: string; ok: boolean; fout?: string }[]>([]);
+  const [reiscodeGekopieerd, setReiscodeGekopieerd] = useState<string | null>(null);
   const [brandstofPrijs, setBrandstofPrijs] = useState(1.95);
   const [verbruikPer100, setVerbruikPer100] = useState<number | null>(null);
   const [boekingenStatus, setBoekingenStatus] = useState<Record<string, boolean>>({});
@@ -1353,7 +1372,6 @@ export default function ReisDashboard({
     setSavingRoute(true);
     setRouteSaved(false);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
       const planData = {
         ...profiel,
         bestemming,
@@ -1364,6 +1382,21 @@ export default function ReisDashboard({
         notities: notitiesTekst,
         updated_at: new Date().toISOString(),
       };
+
+      // Opgeslagen reis met reiscode: bijwerken op de server (ook zonder login).
+      if (onSaveReiscode) {
+        try { localStorage.setItem('roadxplorer_rex_reisplan', JSON.stringify(planData)); } catch {}
+        const res = await onSaveReiscode(planData);
+        if (res?.ok) {
+          setRouteSaved(true);
+          setToast(`Reis bijgewerkt onder reiscode ${reisCode || res.token || ''} ✓`);
+        } else {
+          setToast(res?.error || 'Opslaan onder reiscode mislukt');
+        }
+        return;
+      }
+
+      const { data: { user } } = await supabase.auth.getUser();
 
       if (!user) {
         if (onOpenAuth) onOpenAuth();
@@ -1401,6 +1434,59 @@ export default function ReisDashboard({
       setToast('Route lokaal bewaard');
     } finally {
       setSavingRoute(false);
+    }
+  };
+
+  const reiscodeGroep = reisCode ? `${reisCode.slice(0, 4)} ${reisCode.slice(4)}` : '';
+  const reiscodeUrl = reisCode && typeof window !== 'undefined'
+    ? `${window.location.origin}/reisplanner?${reisModus === 'shared' ? 't' : 'c'}=${reisCode}`
+    : '';
+  const kopieerReiscode = async (soort: 'code' | 'link') => {
+    const waarde = soort === 'code' ? (reisCode || '') : reiscodeUrl;
+    if (!waarde) return;
+    try {
+      await navigator.clipboard.writeText(waarde);
+      setReiscodeGekopieerd(soort);
+      setTimeout(() => setReiscodeGekopieerd(null), 2000);
+    } catch {}
+  };
+  const deelReiscodeWhatsApp = () => {
+    if (!reisCode || !reiscodeUrl) return;
+    const tekst = `Onze reisplanning staat klaar bij RoadXplorer!\nReiscode: ${reiscodeGroep}\nOpen de reis: ${reiscodeUrl}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(tekst)}`, '_blank');
+  };
+  const stuurReiscodeBevestigingen = async () => {
+    if (!reisCode) return;
+    const emails = [...new Set(reiscodeEmails.split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean))];
+    if (emails.length === 0) {
+      setReiscodeMelding('Vul minimaal één e-mailadres in.');
+      return;
+    }
+    if (emails.length > 5) {
+      setReiscodeMelding('Maximaal 5 e-mailadressen per keer.');
+      return;
+    }
+    setReiscodeBezig(true);
+    setReiscodeMelding(null);
+    setReiscodeResultaten([]);
+    try {
+      const res = await fetch('/api/reisplannen/reiscode/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: reisCode, emails, ownerEmail: reiscodeOwnerEmail.trim() || undefined }),
+      });
+      const data = await res.json().catch(() => null);
+      if (Array.isArray(data?.resultaten)) setReiscodeResultaten(data.resultaten);
+      if (res.ok && data?.success) {
+        setReiscodeMelding(`Bevestiging verzonden naar ${data.verzonden} van ${emails.length} ontvanger(s).`);
+        setReiscodeEmails('');
+      } else {
+        setReiscodeMelding(data?.fout || 'Bevestigingen versturen mislukt.');
+      }
+    } catch {
+      setReiscodeMelding('Versturen mislukt. Probeer het later opnieuw.');
+    } finally {
+      setReiscodeBezig(false);
     }
   };
 
@@ -2119,6 +2205,50 @@ export default function ReisDashboard({
         </div>
       </div>
       </div>
+
+      {/* REISCODE — opslaan, delen en bevestigingen sturen */}
+      {reisCode && (
+        <div className="relative z-10 rounded-2xl border border-[#0B7A7B]/25 bg-gradient-to-r from-[#0B2735] via-[#0B3445] to-[#0B2735] text-white p-4 sm:p-5 shadow-lg print:hidden">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-[#D6A23A]/20 border border-[#D6A23A]/40 flex items-center justify-center shrink-0">
+                <KeyRound className="w-5 h-5 text-[#E9C16F]" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[10px] font-black uppercase tracking-[0.16em] text-[#E9C16F]">Jullie reiscode</p>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xl sm:text-2xl font-black tracking-[0.18em] font-mono">{reiscodeGroep}</span>
+                  <span className="text-[10px] font-semibold text-teal-100/70">Bewaar deze code — hiermee open je de reis op elk apparaat.</span>
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => void kopieerReiscode('code')}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 px-3 py-2 text-[11px] font-bold cursor-pointer min-h-10"
+              >
+                {reiscodeGekopieerd === 'code' ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
+                {reiscodeGekopieerd === 'code' ? 'Gekopieerd' : 'Kopieer code'}
+              </button>
+              <button
+                type="button"
+                onClick={deelReiscodeWhatsApp}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/90 hover:bg-emerald-500 text-white px-3 py-2 text-[11px] font-black cursor-pointer min-h-10"
+              >
+                <Phone className="w-3.5 h-3.5" /> WhatsApp
+              </button>
+              <button
+                type="button"
+                onClick={() => { setReiscodeMelding(null); setReiscodeResultaten([]); setShowReiscodeModal(true); }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#D6A23A] hover:bg-[#e0ad45] text-[#0B2735] px-3 py-2 text-[11px] font-black cursor-pointer min-h-10"
+              >
+                <Mail className="w-3.5 h-3.5" /> Bevestigingen naar reizigers
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Waarom deze route? — uitleg pas ná de gegenereerde planning */}
       {Array.isArray(dagLijst) && dagLijst.length > 0 && (
@@ -4387,6 +4517,89 @@ export default function ReisDashboard({
               >
                 Opslaan & Sluiten
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* MODAL: REISCODE DELEN & BEVESTIGEN                             */}
+      {/* ============================================================== */}
+      {showReiscodeModal && reisCode && (
+        <div className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md p-3 sm:p-6 overflow-y-auto print:hidden" data-html2canvas-ignore="true">
+          <div className="bg-white rounded-2xl max-w-lg w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
+            <div className="p-5 bg-gradient-to-r from-[#0E2931] via-[#0B2735] to-[#0E2931] text-white flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[10px] uppercase font-extrabold tracking-[0.16em] text-[#E9C16F]">Opslaan &amp; bevestigen</p>
+                <h3 className="text-lg font-black flex items-center gap-2"><KeyRound className="w-4 h-4 text-[#E9C16F]" /> Reiscode &amp; reizigers</h3>
+                <p className="text-[11px] text-teal-100/80 mt-1">Deel de code of stuur een bevestiging per e-mail/WhatsApp.</p>
+              </div>
+              <button type="button" onClick={() => setShowReiscodeModal(false)} aria-label="Reiscode sluiten" className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer shrink-0"><X className="w-4 h-4 text-white" /></button>
+            </div>
+            <div className="p-4 sm:p-5 space-y-4 max-h-[70vh] overflow-y-auto">
+              <div className="rounded-2xl bg-[#FAF6EC] border-2 border-dashed border-[#D6A23A]/60 p-4 text-center">
+                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#9A7F4C]">Reiscode</p>
+                <p className="text-3xl font-black tracking-[0.2em] font-mono text-[#0B2735] mt-1">{reiscodeGroep}</p>
+                <p className="text-[10px] text-gray-500 mt-1 break-all">{reiscodeUrl}</p>
+                <div className="flex flex-wrap justify-center gap-2 mt-3">
+                  <button type="button" onClick={() => void kopieerReiscode('code')} className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-gray-200 hover:bg-gray-50 px-3 py-2 text-[11px] font-bold text-[#0B2735] cursor-pointer min-h-10">
+                    {reiscodeGekopieerd === 'code' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                    {reiscodeGekopieerd === 'code' ? 'Gekopieerd' : 'Kopieer code'}
+                  </button>
+                  <button type="button" onClick={() => void kopieerReiscode('link')} className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-gray-200 hover:bg-gray-50 px-3 py-2 text-[11px] font-bold text-[#0B2735] cursor-pointer min-h-10">
+                    {reiscodeGekopieerd === 'link' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Link2 className="w-3.5 h-3.5" />}
+                    {reiscodeGekopieerd === 'link' ? 'Gekopieerd' : 'Kopieer link'}
+                  </button>
+                  <button type="button" onClick={deelReiscodeWhatsApp} className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 px-3 py-2 text-[11px] font-black text-white cursor-pointer min-h-10">
+                    <Phone className="w-3.5 h-3.5" /> Deel via WhatsApp
+                  </button>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-gray-200 p-4 space-y-2.5">
+                <p className="text-xs font-black text-[#0B2735] flex items-center gap-1.5"><Mail className="w-3.5 h-3.5 text-[#0B7A7B]" /> Bevestiging per e-mail</p>
+                <p className="text-[10px] text-gray-500">Vul e-mailadressen van je reisgenoten in (gescheiden door komma's, max. 5). Zij ontvangen de reiscode en een directe link.</p>
+                <textarea
+                  rows={2}
+                  value={reiscodeEmails}
+                  onChange={(e) => setReiscodeEmails(e.target.value)}
+                  placeholder="naam@voorbeeld.nl, partner@voorbeeld.nl"
+                  className="w-full rounded-xl border border-gray-200 bg-[#F8FAFB] px-3 py-2 text-xs font-semibold outline-none focus:border-[#0B7A7B]"
+                />
+                <input
+                  type="email"
+                  value={reiscodeOwnerEmail}
+                  onChange={(e) => setReiscodeOwnerEmail(e.target.value)}
+                  placeholder="Je eigen e-mail (optioneel, voor herstel als je de code kwijt bent)"
+                  className="w-full rounded-xl border border-gray-200 bg-[#F8FAFB] px-3 py-2 text-xs font-semibold outline-none focus:border-[#0B7A7B]"
+                />
+                <button
+                  type="button"
+                  disabled={reiscodeBezig}
+                  onClick={() => void stuurReiscodeBevestigingen()}
+                  className="w-full rounded-xl bg-[#0B2735] hover:bg-[#0B4455] text-white text-xs font-black py-3 disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2"
+                >
+                  {reiscodeBezig ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" />}
+                  {reiscodeBezig ? 'Bezig met versturen…' : 'Stuur bevestigingsmails'}
+                </button>
+                {reiscodeMelding && <p className="text-[11px] font-bold text-[#0B4455]">{reiscodeMelding}</p>}
+                {reiscodeResultaten.length > 0 && (
+                  <ul className="space-y-1.5 pt-1">
+                    {reiscodeResultaten.map((r, i) => (
+                      <li key={i} className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="font-semibold text-gray-700 truncate">{r.email}</span>
+                        <span className={`font-black ${r.ok ? 'text-emerald-600' : 'text-rose-600'}`}>{r.ok ? '✓ verzonden' : `mislukt${r.fout ? ': ' + r.fout : ''}`}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <p className="text-[10px] leading-relaxed text-gray-500">
+                WhatsApp opent je eigen WhatsApp-app met een kant-en-klaar bericht; je kiest zelf de ontvanger. E-mails worden server-side via Resend verstuurd. Bewaar de reiscode goed of laat hem naar je eigen e-mail sturen.
+              </p>
+            </div>
+            <div className="px-5 py-3 bg-gray-50 border-t border-gray-200 flex justify-end">
+              <button type="button" onClick={() => setShowReiscodeModal(false)} className="bg-[#0B7A7B] hover:bg-teal-700 text-white text-xs font-bold px-4 py-2 rounded-xl cursor-pointer">Sluiten</button>
             </div>
           </div>
         </div>

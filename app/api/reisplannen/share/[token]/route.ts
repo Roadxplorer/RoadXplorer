@@ -146,7 +146,7 @@ async function werkPlanBijMetVersieCheck(
 }
 
 // Server-eigen keys in plan_data: nooit door de client meesturen/overschrijven.
-const SERVER_KEYS = new Set(['_activity', '_lastChange', '_shareExpiresAt', 'shareToken', 'sharePaid', 'reisId', '_participants', '_session', '_chat', '_wizardChat', '_generation', '_stepConfirmations', '_fieldConfirmations']);
+const SERVER_KEYS = new Set(['_activity', '_lastChange', '_shareExpiresAt', 'shareToken', 'sharePaid', 'reisId', '_participants', '_session', '_chat', '_wizardChat', '_generation', '_stepConfirmations', '_fieldConfirmations', '_reiscodeMode', '_reiscodeOwnerEmails', '_reiscodeCreatedAt']);
 
 const GENERATION_STALE_MS = 90_000;
 
@@ -527,6 +527,9 @@ function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, pres
   const nu = new Date().toISOString();
 
   if (oud.shareToken) stored.shareToken = oud.shareToken;
+  if (oud._reiscodeMode) stored._reiscodeMode = oud._reiscodeMode;
+  if (Array.isArray(oud._reiscodeOwnerEmails)) stored._reiscodeOwnerEmails = oud._reiscodeOwnerEmails;
+  if (oud._reiscodeCreatedAt) stored._reiscodeCreatedAt = oud._reiscodeCreatedAt;
   if (oud._shareExpiresAt) stored._shareExpiresAt = oud._shareExpiresAt;
   else if (nieuwPlan && typeof nieuwPlan === 'object' && nieuwPlan._shareExpiresAt) stored._shareExpiresAt = nieuwPlan._shareExpiresAt;
 
