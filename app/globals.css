@@ -603,3 +603,38 @@ button, [role="button"] {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* Uniforme typografie binnen de ReX chatwizard: ��n lettertype (Inter) voor
+   koppen, labels, knoppen, inputs en dropdowns; hi�rarchie via grootte/gewicht. */
+.rex-wizard,
+.rex-wizard h1,
+.rex-wizard h2,
+.rex-wizard h3,
+.rex-wizard h4,
+.rex-wizard h5,
+.rex-wizard h6,
+.rex-wizard p,
+.rex-wizard span,
+.rex-wizard label,
+.rex-wizard div,
+.rex-wizard button,
+.rex-wizard input,
+.rex-wizard select,
+.rex-wizard textarea,
+.rex-wizard option {
+  font-family: var(--font-sans);
+}
+.rex-wizard h1,
+.rex-wizard h2,
+.rex-wizard h3,
+.rex-wizard h4,
+.rex-wizard h5,
+.rex-wizard h6 {
+  letter-spacing: -0.015em;
+}
+.rex-wizard button,
+.rex-wizard input,
+.rex-wizard select,
+.rex-wizard textarea {
+  letter-spacing: 0;
+}

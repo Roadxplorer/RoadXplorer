@@ -1931,9 +1931,9 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
 
   return (
     <div 
-      className={toonGeneratieScherm
+      className={`rex-wizard ${toonGeneratieScherm
         ? 'fixed inset-0 z-[10000] grid h-dvh w-full grid-cols-1 gap-0 overflow-hidden bg-[#061923] p-2 sm:p-4'
-        : 'w-full grid grid-cols-1 lg:grid-cols-12 gap-7 items-start'}
+        : 'w-full grid grid-cols-1 lg:grid-cols-12 gap-7 items-start'}`}
       onTouchStart={toonGeneratieScherm ? undefined : handleTouchStart}
       onTouchEnd={toonGeneratieScherm ? undefined : handleTouchEnd}
       onPointerDownCapture={handlePenSteal}
