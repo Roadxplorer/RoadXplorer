@@ -309,7 +309,7 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
         />
       </div>
 
-      {!heeftRoute && (
+      {!heeftRoute && !isGenerating && (
         <div className="pointer-events-none absolute inset-x-0 top-[39%] z-[450] hidden -translate-y-1/2 justify-center px-4 sm:flex">
           <div className="max-w-xs rounded-2xl border border-white/20 bg-[#092B38]/85 p-3 text-center shadow-xl backdrop-blur-xl sm:p-4">
             <div className="mx-auto mb-1.5 w-fit rounded-full border border-[#D6A637]/35 bg-[#D6A637]/10 p-2 text-[#E9C16F]"><Route className="h-4 w-4" /></div>
@@ -346,7 +346,7 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
               {isGenerating ? 'ReX maakt de planning' : heeftRoute ? 'Route preview' : 'Reis in opbouw'}
             </span>
           </div>
-          <div className="mt-4 min-w-0">
+          <div className={`mt-4 min-w-0 ${isGenerating ? 'hidden lg:block' : ''}`}>
             <div className="min-w-0">
               <p className="mb-1 text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#E9C16F] sm:text-xs">Jullie volgende avontuur</p>
               <h2 className="text-2xl font-black leading-tight text-white drop-shadow-lg sm:text-3xl">
@@ -377,9 +377,9 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
               role="status"
               aria-live="polite"
               aria-atomic="true"
-              className="pointer-events-none mt-4 flex max-w-xl items-center gap-3 rounded-2xl border border-[#E9C16F]/35 bg-[#092B38]/92 px-4 py-3 shadow-[0_12px_40px_-12px_rgba(233,193,111,0.55)] backdrop-blur-xl"
+              className="pointer-events-none mt-3 sm:mt-4 flex w-full max-w-xl items-center gap-2.5 sm:gap-3 rounded-2xl border border-[#E9C16F]/35 bg-[#092B38]/92 px-3 py-3 sm:px-4 shadow-[0_12px_40px_-12px_rgba(233,193,111,0.55)] backdrop-blur-xl"
             >
-              <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[#E9C16F]/30 bg-[#E9C16F]/10">
+              <span className="relative flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-full border border-[#E9C16F]/30 bg-[#E9C16F]/10">
                 <span className="rex-planning-ring absolute inset-0 rounded-full border-2 border-transparent border-t-[#55D8CE] border-r-[#E9C16F]" aria-hidden="true" />
                 <Car className="rex-planning-car h-5 w-5 text-[#E9C16F]" aria-hidden="true" />
               </span>
@@ -397,7 +397,7 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
                   <span className="rex-planning-progress absolute inset-y-0 rounded-full bg-gradient-to-r from-[#55D8CE] via-[#8FE3DB] to-[#E9C16F] shadow-[0_0_12px_rgba(85,216,206,0.65)]" />
                   <span className="rex-planning-shimmer absolute inset-0" aria-hidden="true" />
                 </span>
-                <span className="mt-1.5 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.12em] text-white/55">
+                <span className="mt-1.5 hidden sm:flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.12em] text-white/55">
                   <span className="inline-flex items-center gap-1"><Route className="h-3 w-3 text-[#55D8CE]" /> route</span>
                   <span className="h-1 w-1 rounded-full bg-white/25" />
                   <span className="inline-flex items-center gap-1"><Tent className="h-3 w-3 text-[#E9C16F]" /> campings</span>
@@ -410,7 +410,7 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
         </div>
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[500] bg-gradient-to-t from-[#061923] via-[#061923]/95 to-transparent p-3 pt-10 sm:p-4 sm:pt-12">
+      <div className={`pointer-events-none absolute inset-x-0 bottom-0 z-[500] bg-gradient-to-t from-[#061923] via-[#061923]/95 to-transparent p-3 pt-10 sm:p-4 sm:pt-12 ${isGenerating ? 'hidden lg:block' : ''}`}>
         <div ref={bottomCardRef} className={`rounded-3xl border border-white/15 bg-[#092B38]/95 p-3 shadow-2xl backdrop-blur-2xl sm:p-4 ${isGenerating ? 'pointer-events-none' : 'pointer-events-auto'}`}>
           <ReisbriefVoortgang
             label="Jullie reisbrief"

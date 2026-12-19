@@ -63,6 +63,8 @@ import {
   Heart,
   Shield,
   Share2,
+  Plus,
+  Minus,
 } from 'lucide-react';
 
 // Verberg de betaalde huuropties (camper/caravan via RoadXplorer) via een
@@ -76,6 +78,65 @@ const HUUR_OPTIES_ZICHTBAAR = !['false', '0', 'nee', 'off', 'hidden', 'uit'].inc
 // Zo kan een pen-overname (of remount) de intro nooit opnieuw afspelen, terwijl
 // React StrictMode in dev de animatie wel netjes opnieuw kan starten.
 const introGestartPerSessie = new globalThis.Map<string, 'bezig' | 'klaar'>();
+
+function AantalStapper({
+  label,
+  value,
+  min,
+  max,
+  step = 1,
+  suffix,
+  onChange,
+  beschrijving,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  suffix?: string;
+  onChange: (next: number) => void;
+  beschrijving?: string;
+}) {
+  const veilig = Math.min(max, Math.max(min, Number.isFinite(value) ? value : min));
+  const dec = () => onChange(Math.min(max, Math.max(min, Number((veilig - step).toFixed(2)))));
+  const inc = () => onChange(Math.min(max, Math.max(min, Number((veilig + step).toFixed(2)))));
+  const procent = max > min ? ((veilig - min) / (max - min)) * 100 : 0;
+  const weergave = Number.isInteger(veilig) ? String(veilig) : veilig.toFixed(1).replace('.', ',');
+  return (
+    <div className="bg-[#F4F6F7] p-3.5 rounded-2xl border border-gray-200">
+      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1.5">{label}</label>
+      <div className="flex items-center gap-2.5">
+        <button
+          type="button"
+          aria-label={`${label} verlagen`}
+          disabled={veilig <= min}
+          onClick={dec}
+          className="w-12 h-12 shrink-0 rounded-2xl bg-white border border-gray-200 text-[#0B2735] shadow-sm active:scale-95 transition flex items-center justify-center disabled:opacity-35 disabled:cursor-default cursor-pointer touch-manipulation"
+        >
+          <Minus className="w-4 h-4" />
+        </button>
+        <div className="flex-1 min-w-0 text-center">
+          <span className="text-2xl font-black text-[#0B2735] leading-none">{weergave}</span>
+          {suffix && <span className="ml-1 text-[10px] font-bold text-gray-500">{suffix}</span>}
+        </div>
+        <button
+          type="button"
+          aria-label={`${label} verhogen`}
+          disabled={veilig >= max}
+          onClick={inc}
+          className="w-12 h-12 shrink-0 rounded-2xl bg-[#0B2735] border border-[#0B2735] text-white shadow-sm active:scale-95 transition flex items-center justify-center disabled:opacity-35 disabled:cursor-default cursor-pointer touch-manipulation"
+        >
+          <Plus className="w-4 h-4" />
+        </button>
+      </div>
+      <div className="mt-2.5 h-1.5 w-full rounded-full bg-gray-200 overflow-hidden">
+        <div className="h-full rounded-full bg-gradient-to-r from-[#0B7A7B] to-[#D6A23A] transition-all duration-200" style={{ width: `${procent}%` }} />
+      </div>
+      {beschrijving && <p className="mt-1.5 text-[10px] font-semibold text-[#0B7A7B]">{beschrijving}</p>}
+    </div>
+  );
+}
 
 interface ChatWizardProps {
   berichten: any[];
@@ -1408,7 +1469,7 @@ setProfiel((prev: any) => {
       return;
     }
     const rijHeen = profiel.maxRijUrenHeenreis || 6;
-    const rijLokaal = profiel.maxRijUrenOpBestemming || 2.5;
+    const rijLokaal = profiel.maxRijUrenOpBestemming || 2;
     const sfeer = sfeerArr;
     const interesses = Array.isArray(profiel.specifiekeInteresses) && profiel.specifiekeInteresses.length ? profiel.specifiekeInteresses : [];
     const budget = profiel.budgetNiveau || 'Comfort';
@@ -1541,8 +1602,15 @@ rexReactie,
     ));
   };
 
-  const wijzigVanuitReview = (target: string) => {
+  const wijzigVanuitReview = async (target: string) => {
+    // Ook een viewer op telefoon/tablet mag vanuit de eindcontrole wijzigen:
+    // daarvoor wordt eerst netjes de pen overgenomen.
+    if (isSharedMode && isPenHolder === false && shareRole !== 'view') {
+      const gelukt = await onNeemPen?.();
+      if (gelukt === false) return;
+    }
     setShowReviewModal(false);
+    reviewHeropenenRef.current = true;
     setReturnToStap('genereren_klaar');
     setStap(target);
     if (isPenHolder && sharedToken && broadcastInteractie) {
@@ -1960,10 +2028,13 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
             {(returnToStap === 'overzicht_afronding' || returnToStap === 'genereren_klaar') && (
               <div className="mb-3">
                 <button 
-                  onClick={() => setStap(returnToStap)}
-                  className="flex items-center gap-1.5 text-[11px] font-bold text-[#0B7A7B] hover:text-[#0B4455] hover:underline cursor-pointer"
+                  onClick={() => {
+                    if (returnToStap === 'genereren_klaar') reviewHeropenenRef.current = true;
+                    setStap(returnToStap);
+                  }}
+                  className="flex items-center gap-1.5 text-[11px] font-bold text-[#0B7A7B] hover:text-[#0B4455] hover:underline cursor-pointer min-h-10 px-1"
                 >
-                  <span className="w-3 h-3">←</span>
+                  <span className="w-3 h-3">â†</span>
                   {returnToStap === 'genereren_klaar' ? 'Terug naar eindcontrole' : 'Terug naar overzicht'}
                 </button>
               </div>
@@ -2030,31 +2101,23 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                 {/* Aantal volwassenen en kinderen (kinderen niet vragen bij Stel) */}
                 {profiel.gezelschap && (
                   <div className={`grid grid-cols-1 ${profiel.gezelschap !== 'Stel' ? 'sm:grid-cols-2' : ''} gap-3 pt-1`}>
-                    <div className="bg-[#F4F6F7] p-3.5 rounded-2xl border border-gray-200">
-                      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Aantal volwassenen</label>
-                      <input 
-                        type="number" 
-                        min={1} 
-                        max={8} 
-                        value={profiel.aantalPersonen || 2} 
-                        onChange={(e) => setProfiel((p: any) => ({ ...p, aantalPersonen: Number(e.target.value) || 1 }))} 
-                        className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735] outline-none" 
-                        style={{ fontSize: '12px' }}
-                      />
-                    </div>
+                    <AantalStapper
+                      label="Aantal volwassenen"
+                      value={Number(profiel.aantalPersonen) || 2}
+                      min={1}
+                      max={8}
+                      suffix="volwassenen"
+                      onChange={(next) => setProfiel((p: any) => ({ ...p, aantalPersonen: next }))}
+                    />
                     {profiel.gezelschap !== 'Stel' && (
-                      <div className="bg-[#F4F6F7] p-3.5 rounded-2xl border border-gray-200">
-                        <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Aantal kinderen</label>
-                        <input
-                          type="number"
-                          min={0}
-                          max={6}
-                          value={profiel.aantalKinderen || 0}
-                          onChange={(e) => setProfiel((p: any) => ({ ...p, aantalKinderen: Number(e.target.value) || 0 }))}
-                          className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735] outline-none"
-                          style={{ fontSize: '12px' }}
-                        />
-                      </div>
+                      <AantalStapper
+                        label="Aantal kinderen"
+                        value={Number(profiel.aantalKinderen) || 0}
+                        min={0}
+                        max={6}
+                        suffix="kinderen"
+                        onChange={(next) => setProfiel((p: any) => ({ ...p, aantalKinderen: next }))}
+                      />
                     )}
                   </div>
                 )}
@@ -2540,34 +2603,28 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   </div>
                 </div>
 
-                {/* Sliders voor rijtijden */}
+                {/* Rijtijden: touch-vriendelijke steppers i.p.v. lastige mobiele sliders */}
                 {reisStijl !== 'fly_drive' && (
-                  <div className="space-y-3 bg-[#F4F6F7] p-4 rounded-2xl border border-gray-200">
-                    <div className="space-y-1">
-                      <label className="flex items-center gap-2 text-xs font-bold text-gray-700 block"><Car className="w-4 h-4" /> Max rij-uren per dag <strong>naar de bestemming toe</strong> (heenreis)</label>
-                      <input 
-                        type="range" 
-                        min={4} 
-                        max={16} 
-                        value={profiel.maxRijUrenHeenreis || 6} 
-                        onChange={(e) => setProfiel((p: any) => ({ ...p, maxRijUrenHeenreis: Number(e.target.value) }))} 
-                        className="w-full h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#0B7A7B] [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[#0B7A7B]" 
-                      />
-                      <p className="text-xs font-extrabold text-[#0B7A7B]">Max {profiel.maxRijUrenHeenreis || 6} uur per dag rijden tijdens de doorreis</p>
-                    </div>
-
-                    <div className="space-y-1 pt-2 border-t border-gray-200">
-                      <label className="flex items-center gap-2 text-xs font-bold text-gray-700 block"><Home className="w-4 h-4" /> Max rij-uren per dag <strong>eenmaal op bestemming</strong></label>
-                      <input 
-                        type="range" 
-                        min={1} 
-                        max={5} 
-                        value={profiel.maxRijUrenOpBestemming || 2} 
-                        onChange={(e) => setProfiel((p: any) => ({ ...p, maxRijUrenOpBestemming: Number(e.target.value) }))} 
-                        className="w-full h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#0B7A7B] [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[#0B7A7B]" 
-                      />
-                      <p className="text-xs font-extrabold text-[#0B7A7B]">Max {profiel.maxRijUrenOpBestemming || 2} uur per dag op locatie</p>
-                    </div>
+                  <div className="space-y-3">
+                    <AantalStapper
+                      label="Max rij-uren per dag naar de bestemming (heenreis)"
+                      value={Number(profiel.maxRijUrenHeenreis) || 6}
+                      min={4}
+                      max={16}
+                      suffix="uur/dag"
+                      onChange={(next) => setProfiel((p: any) => ({ ...p, maxRijUrenHeenreis: next }))}
+                      beschrijving={`Max ${Number(profiel.maxRijUrenHeenreis) || 6} uur per dag rijden tijdens de doorreis`}
+                    />
+                    <AantalStapper
+                      label="Max rij-uren per dag eenmaal op bestemming"
+                      value={Number(profiel.maxRijUrenOpBestemming) || 2}
+                      min={1}
+                      max={5}
+                      step={0.5}
+                      suffix="uur/dag"
+                      onChange={(next) => setProfiel((p: any) => ({ ...p, maxRijUrenOpBestemming: next }))}
+                      beschrijving={`Max ${Number(profiel.maxRijUrenOpBestemming) || 2} uur per dag op locatie`}
+                    />
                   </div>
                 )}
 
@@ -3304,6 +3361,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
       {showReviewModal && (
         <div
           className="fixed inset-0 z-[10002] flex items-center justify-center bg-[#061923]/80 p-3 sm:p-5 backdrop-blur-md animate-fade-in"
+          data-geen-pen
           role="dialog"
           aria-modal="true"
           aria-label="Controleer je reis vóór de AI-generatie"
@@ -3343,7 +3401,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   { icon: Gauge, label: 'Tempo, sfeer & budget', value: reviewTempoBudget, target: 'tempo_budget' },
                 ].map((item) => {
                   const Icon = item.icon;
-                  const kanWijzigen = !isSharedMode || (isPenHolder === true && shareRole !== 'view');
+                  const kanWijzigen = !isSharedMode || shareRole !== 'view';
                   return (
                     <div key={item.label} className="rounded-2xl bg-white/[0.06] border border-white/10 px-3.5 py-3 flex items-start gap-3">
                       <div className="w-8 h-8 rounded-xl bg-[#0B7A7B]/25 border border-teal-300/20 flex items-center justify-center shrink-0">
@@ -3356,8 +3414,8 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                       {kanWijzigen && (
                         <button
                           type="button"
-                          onClick={() => wijzigVanuitReview(item.target)}
-                          className="text-[10px] font-black text-[#E9C16F] hover:text-[#D6A23A] underline underline-offset-2 shrink-0 cursor-pointer"
+                          onClick={() => { void wijzigVanuitReview(item.target); }}
+                          className="min-h-9 px-2.5 rounded-lg bg-white/10 border border-white/15 text-[10px] font-black text-[#E9C16F] hover:bg-white/20 active:scale-95 shrink-0 cursor-pointer touch-manipulation transition"
                         >
                           Wijzig
                         </button>

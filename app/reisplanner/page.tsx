@@ -738,15 +738,23 @@ export default function ReisplannerPage() {
           const mij = (Array.isArray(data.plan_data?._participants) ? data.plan_data._participants : []).find((p: any) => p.name === eigenNaamInit);
           setMijnGestart(Boolean(mij?.startedAt));
         }
-        // Welkomstbericht seeden (éénmalig per token) als het plan al inhoud heeft
+        // Chatgeschiedenis van DEZE gedeelde reis laden (niet oud lokaal bericht
+        // van een vorige reis/token laten staan). Zo zie je op elk apparaat
+        // dezelfde actuele ReX-berichten van deze token.
         if (seededVoorTokenRef.current !== sharedTokenFromUrl) {
           seededVoorTokenRef.current = sharedTokenFromUrl;
+          setBerichten([]);
+          wizardChatVerstuurdRef.current = '';
+          const bestaandeChat = Array.isArray(data.plan_data?._wizardChat) ? data.plan_data._wizardChat : [];
+          if (bestaandeChat.length > 0) {
+            syncWizardBerichten(bestaandeChat, true);
+          }
           const heeftInhoud = (typeof doelProfiel.bestemming === 'string' && doelProfiel.bestemming.trim())
             || (Array.isArray(doelProfiel.dagPlanningsLijst) && doelProfiel.dagPlanningsLijst.length > 0);
           // Direct contextbericht alleen als de wizard verderop in het proces
           // opent; bij 'gezelschap' speelt de samengevoegde ReX-intro in de
           // ChatWizard (incl. bestemming/dagen/laatste wijziging).
-          if (heeftInhoud && eersteOnvolledigeStap(doelProfiel) !== 'gezelschap') {
+          if (bestaandeChat.length === 0 && heeftInhoud && eersteOnvolledigeStap(doelProfiel) !== 'gezelschap') {
             const bestemmingTekst = Array.isArray(doelProfiel.multiCountryLijst) && doelProfiel.multiCountryLijst.length > 0
               ? doelProfiel.multiCountryLijst.join(', ')
               : doelProfiel.bestemming;
@@ -1343,15 +1351,20 @@ export default function ReisplannerPage() {
     if (!sharedGenerationWatchRef.current.actief) {
       sharedGenerationWatchRef.current = { actief: true, hadDagen: dagen > 0, genId };
     }
-    const klaar = g?.status === 'done' && dagen > 0 && (
-      !sharedGenerationWatchRef.current.hadDagen ||
-      (Boolean(genId) && genId !== sharedGenerationWatchRef.current.genId)
-    );
+    // Tijdens het bewust wijzigen vanuit review/dashboard niet automatisch
+    // wegsturen; anders zou de gebruiker de wizard niet meer in kunnen.
+    const inBewerking = returnToStap === 'genereren_klaar' || returnToStap === 'overzicht_afronding';
+    // Zodra de generatie klaar is (status done + dagplanning aanwezig) gaan we
+    // altijd naar het dashboard. Ook als een oude presence-snapshot de viewer
+    // terugduwt naar 'genereren_klaar', voorkomt dit dat hij daar vastzit.
+    const klaar = Boolean(!inBewerking && g?.status === 'done' && dagen > 0);
     if (klaar) {
       sharedGenerationWatchRef.current.actief = false;
+      // Voorkom dat een trage poll/follow de stap direct weer terugzet.
+      pendingBroadcastStapRef.current = { token: sharedToken, stap: 'overzicht_afronding', at: Date.now() };
       setStap('overzicht_afronding');
     }
-  }, [isSharedMode, sharedGestart, stap, profiel.dagPlanningsLijst, sharedPlanData]);
+  }, [isSharedMode, sharedGestart, stap, profiel.dagPlanningsLijst, sharedPlanData, returnToStap, sharedToken]);
 
   // Klik-logboek bijhouden: zodra een keuzeveld lokaal afwijkt van de laatst
   // gesynchroniseerde baseline, onthouden we de ser + het tijdstip. Zo kan
@@ -1647,6 +1660,9 @@ export default function ReisplannerPage() {
   // Programmatische wijziging → geen broadcast terug (vermijd feedback-loop).
   useEffect(() => {
     if (!isSharedMode || remoteScrollTop === null) return;
+    // Bij de bestemmingskeuze verschilt de layout sterk tussen mobiel (gestapeld)
+    // en desktop (meerdere kolommen); scroll-sync zou dan springen.
+    if (stap === 'reisstijl') return;
     if (pageProgrammaticScrollRef.current) return;
     // Alleen als het verschil groot genoeg is (voorkomt schudden bij micro-verschillen).
     if (Math.abs(window.scrollY - remoteScrollTop) < 2) return;
@@ -1654,13 +1670,14 @@ export default function ReisplannerPage() {
     window.scrollTo(0, remoteScrollTop);
     // Reset vlag na een frame.
     requestAnimationFrame(() => { pageProgrammaticScrollRef.current = false; });
-  }, [remoteScrollTop, isSharedMode]);
+  }, [remoteScrollTop, isSharedMode, stap]);
 
   // Broadcast lokale pagina-scroll (throttled ~100 ms). Elke gebruiker mag
   // scrolen; de ontvanger past remoteScrollTop toe. Programmatische scrolls
   // (van remote) worden niet doorgezet (voorkomt feedback-loop).
   const handlePageScroll = useCallback(() => {
     if (!isSharedMode || !sharedToken) return;
+    if (stap === 'reisstijl') return;
     if (pageProgrammaticScrollRef.current) return;
     const now = Date.now();
     const scrollTop = window.scrollY;
@@ -1676,7 +1693,7 @@ export default function ReisplannerPage() {
     }
     ref.t = now;
     void broadcastScroll(sharedToken, scrollTop, maxScroll);
-  }, [isSharedMode, sharedToken]);
+  }, [isSharedMode, sharedToken, stap]);
 
   // Koppel window-scroll-listener zodat scroll-sync werkt op body-scrollen.
   useEffect(() => {
