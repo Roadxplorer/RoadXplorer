@@ -216,7 +216,8 @@ function HeaderContent() {
 
   return (
     <>
-      <header className="bg-gradient-to-r from-[#0B2735]/15 via-white via-35% to-white backdrop-blur-md border-b border-gray-100 sticky top-0 z-50 shadow-sm">
+      <header className="bg-white backdrop-blur-md border-b border-gray-100 sticky top-0 z-50 shadow-sm"
+        style={{ backgroundImage: 'linear-gradient(90deg, rgba(11,39,53,0.26) 0%, rgba(11,39,53,0.12) 26%, rgba(255,255,255,0.97) 52%, #ffffff 100%)' }}>
         <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-3 flex items-center justify-between gap-2 lg:gap-4">
 
           {/* Logo & Titel */}

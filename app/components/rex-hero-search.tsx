@@ -6,7 +6,7 @@ import { DayPicker } from 'react-day-picker';
 import 'react-day-picker/dist/style.css';
 import { format, isValid } from 'date-fns';
 import { nl } from 'date-fns/locale';
-import { Van, Car, MapPin, Users, ArrowRight, CalendarDays, ChevronDown } from 'lucide-react';
+import { Van, Car, MapPin, Users, ArrowRight, CalendarDays, ChevronDown, X } from 'lucide-react';
 
 const VOERTUIG_TABS = [
   { id: 'camper', label: 'Camper', icon: Van },
@@ -68,16 +68,9 @@ export default function RexHeroSearch() {
   const [travelers, setTravelers] = useState(2);
   const [vandaag, setVandaag] = useState<Date | null>(null);
   const blurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const datePickerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setVandaag(new Date());
-    const onPointerDown = (e: PointerEvent) => {
-      if (!datePickerRef.current) return;
-      if (!datePickerRef.current.contains(e.target as Node)) setShowDatePicker(false);
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    return () => document.removeEventListener('pointerdown', onPointerDown);
   }, []);
 
   const suggesties = useMemo(() => {
@@ -98,10 +91,6 @@ export default function RexHeroSearch() {
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLElement | null;
-    if (submitter && submitter.id !== 'hero-rex-submit') {
-      return;
-    }
     const params = new URLSearchParams();
     params.set('vehicle', activeTab);
     if (destination.trim()) params.set('destination', destination.trim());
@@ -186,7 +175,7 @@ export default function RexHeroSearch() {
           </div>
 
           {/* Wanneer — datumrange-picker zoals in de chatwizard */}
-          <div ref={datePickerRef} className="relative rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2">
+          <div className="relative rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2">
             <label className="block text-[9px] font-black uppercase tracking-[0.14em] text-white/50 mb-0.5">
               Wanneer
             </label>
@@ -203,52 +192,6 @@ export default function RexHeroSearch() {
               </span>
               <ChevronDown className={`w-3.5 h-3.5 text-white/40 shrink-0 transition-transform ${showDatePicker ? 'rotate-180' : ''}`} />
             </button>
-            {showDatePicker && (
-              <div
-                role="dialog"
-                aria-label="Kies je reisdatums"
-                className="absolute left-0 top-full mt-2 z-50 rounded-2xl border border-gray-200 bg-white p-3 shadow-2xl w-[310px] max-w-[calc(100vw-2rem)]"
-              >
-                <DayPicker
-                  mode="range"
-                  numberOfMonths={1}
-                  locale={nl}
-                  weekStartsOn={1}
-                  selected={{ from: dateRange.from, to: dateRange.to }}
-                  onSelect={(range) => {
-                    const from = range?.from;
-                    const to = range?.to;
-                    const zelfdeDag = from && to && format(from, 'yyyy-MM-dd') === format(to, 'yyyy-MM-dd');
-                    if (from && to && !zelfdeDag) {
-                      setDateRange({ from, to });
-                      setShowDatePicker(false);
-                      return;
-                    }
-                    setDateRange({ from, to: undefined });
-                  }}
-                  disabled={vandaag ? { before: vandaag } : undefined}
-                  showOutsideDays={false}
-                  formatters={{
-                    formatWeekdayName: (date) => ['Zo', 'Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za'][date.getDay()],
-                  }}
-                  classNames={KALENDER_CLASSNAMES}
-                />
-                {dateRange.from && (
-                  <div className="mt-2 flex items-center justify-between gap-2 border-t border-gray-100 pt-2">
-                    <span className="text-[10px] font-semibold text-gray-500">
-                      {dateRange.to ? `${datumLabel}` : 'Kies nu je einddatum'}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => { setDateRange({}); setShowDatePicker(false); }}
-                      className="text-[10px] font-bold text-[#0B7A7B] hover:underline cursor-pointer"
-                    >
-                      Wis
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
           </div>
 
           {/* Reizigers */}
@@ -285,6 +228,79 @@ export default function RexHeroSearch() {
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] text-white/55">
         <span>ReX vult je wensen in en stelt de route stap voor stap samen.</span>
       </div>
+
+      {showDatePicker && (
+        <div
+          className="fixed inset-0 z-[200] flex items-center justify-center bg-[#04151E]/65 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Kies je reisdatums"
+          onMouseDown={(e) => { if (e.target === e.currentTarget) setShowDatePicker(false); }}
+        >
+          <div className="w-full max-w-[350px] rounded-3xl bg-white p-4 sm:p-5 shadow-2xl border border-gray-200 animate-unfold">
+            <div className="flex items-start justify-between gap-3 mb-3">
+              <div>
+                <p className="text-[9px] font-black uppercase tracking-[0.16em] text-[#0B7A7B]">Wanneer</p>
+                <h3 className="text-base font-black text-[#0B2735]">Kies jullie reisdatums</h3>
+                <p className="text-[10px] font-semibold text-gray-500 mt-0.5">Klik een vertrekdatum en daarna een retourdatum.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDatePicker(false)}
+                aria-label="Datumkiezer sluiten"
+                className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-600 cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="rounded-2xl border border-gray-200 p-2 sm:p-3">
+              <DayPicker
+                mode="range"
+                numberOfMonths={1}
+                locale={nl}
+                weekStartsOn={1}
+                selected={{ from: dateRange.from, to: dateRange.to }}
+                onSelect={(range) => {
+                  const from = range?.from;
+                  const to = range?.to;
+                  const zelfdeDag = from && to && format(from, 'yyyy-MM-dd') === format(to, 'yyyy-MM-dd');
+                  if (from && to && !zelfdeDag) {
+                    setDateRange({ from, to });
+                    return;
+                  }
+                  setDateRange({ from, to: undefined });
+                }}
+                disabled={vandaag ? { before: vandaag } : undefined}
+                showOutsideDays={false}
+                formatters={{
+                  formatWeekdayName: (date) => ['Zo', 'Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za'][date.getDay()],
+                }}
+                classNames={KALENDER_CLASSNAMES}
+              />
+            </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3">
+              <span className="text-[11px] font-bold text-[#0B2735]">{datumLabel}</span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => { setDateRange({}); }}
+                  className="text-[11px] font-bold text-gray-500 hover:text-[#0B2735] px-2 py-1.5 cursor-pointer"
+                >
+                  Wis
+                </button>
+                <button
+                  type="button"
+                  disabled={!dateRange.from}
+                  onClick={() => setShowDatePicker(false)}
+                  className="rounded-xl bg-[#D6A23A] hover:bg-[#e3b453] text-[#0B2735] text-[11px] font-black px-4 py-2 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  Toepassen
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
