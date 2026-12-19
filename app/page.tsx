@@ -363,7 +363,7 @@ export default function Home() {
               <h2 className="text-2xl sm:text-3xl font-bold text-navy">Populaire reizen</h2>
               <p className="text-gray-500 text-xs sm:text-sm mt-1">Live samengesteld uit de reizen die onze reizigers het vaakst opslaan.</p>
             </div>
-            <Link href="/reisplanner" className="inline-flex items-center gap-1 text-xs font-bold text-teal hover:underline whitespace-nowrap">
+            <Link href="/reisplanner?start=1" className="inline-flex items-center gap-1 text-xs font-bold text-teal hover:underline whitespace-nowrap">
               Alle reizen bekijken <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -442,7 +442,7 @@ export default function Home() {
                 Zodra reizigers hun reis opslaan, verschijnen de meest gekozen bestemmingen hier automatisch.
               </p>
               <Link
-                href="/reisplanner"
+                href="/reisplanner?start=1"
                 className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#D6A23A] hover:bg-[#e3b453] text-[#0B2735] font-black text-xs px-5 py-3 transition"
               >
                 Plan de eerste reis <ArrowRight className="w-3.5 h-3.5" />

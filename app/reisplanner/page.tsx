@@ -268,6 +268,7 @@ export default function ReisplannerPage() {
   const [eigenReiscode, setEigenReiscode] = useState<string | null>(null);
   const reiscodeUitUrlRef = useRef('');
   const prefillUitUrlRef = useRef(false);
+  const forceerIntroRef = useRef(false);
   const [reiscodeFout, setReiscodeFout] = useState<string | null>(null);
   const [showHerstel, setShowHerstel] = useState(false);
   const [herstelEmail, setHerstelEmail] = useState('');
@@ -279,6 +280,7 @@ export default function ReisplannerPage() {
     // wist een eventueel eerder geopend dashboard/gedeelde reis en start de wizard.
     if (params.get('start') === '1') {
       prefillUitUrlRef.current = true;
+      forceerIntroRef.current = true;
       sharedTokenFromUrlRef.current = '';
       reiscodeUitUrlRef.current = '';
       setAlleenPlannen(true);
@@ -287,7 +289,8 @@ export default function ReisplannerPage() {
       setSharedToken(null);
       setSharedTokenFromUrl('');
       setIsSharedMode(false);
-      setStap('gezelschap');
+      setAlleenPlannen(false);
+      setStap('intro');
       window.history.replaceState({}, document.title, window.location.pathname);
       return;
     }
@@ -829,7 +832,7 @@ export default function ReisplannerPage() {
         let naam = session.user.user_metadata?.full_name || session.user.email?.split('@')[0] || 'Reiziger';
         if (naam.toLowerCase() === 'rx') naam = 'Reiziger';
         setProfiel((prev) => ({ ...prev, username: naam }));
-        setStap((prev) => (prev === 'intro' ? 'gezelschap' : prev));
+        setStap((prev) => (!forceerIntroRef.current && prev === 'intro' ? 'gezelschap' : prev));
       } else {
         setIngelogdeUser(null);
         if (!sharedTokenFromUrlRef.current && !reiscodeUitUrlRef.current && !prefillUitUrlRef.current) setStap('intro');

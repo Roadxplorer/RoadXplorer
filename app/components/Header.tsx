@@ -162,7 +162,7 @@ function HeaderContent() {
         setIsLoggedIn(true);
         setPlan(getUserPlan(data.session.user));
         closeAuthModal();
-        router.push('/reisplanner');
+        router.push('/reisplanner?start=1');
       } else {
         setAuthSuccess('✨ Account aangemaakt! Check je e-mail en bevestig je adres om in te loggen.');
       }
@@ -183,7 +183,7 @@ function HeaderContent() {
         setIsLoggedIn(true);
         setPlan(getUserPlan(data.session.user));
         closeAuthModal();
-        router.push('/reisplanner');
+        router.push('/reisplanner?start=1');
       }
     }
   };
