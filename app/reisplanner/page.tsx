@@ -147,6 +147,46 @@ function isRexIntroBericht(m: any): boolean {
   );
 }
 
+// Deelnemerslijst samenvoegen zonder iemand te laten "verdwijnen" bij een
+// trage/oudere poll: namen blijven behouden, velden worden per naam gemerged
+// (startedAt blijft sticky, stap volgt de nieuwste stapAt, typt de nieuwste seen).
+function smeltDeelnemersSamen(oud: any, nieuw: any): any[] {
+  const perNaam = new globalThis.Map<string, any>();
+  const volgorde: string[] = [];
+  const voegSamen = (bron: any) => {
+    if (!Array.isArray(bron)) return;
+    for (const p of bron) {
+      if (!p || typeof p.name !== 'string' || !p.name.trim()) continue;
+      const naam = p.name;
+      const bestaand = perNaam.get(naam);
+      if (!bestaand) {
+        perNaam.set(naam, { ...p });
+        volgorde.push(naam);
+        continue;
+      }
+      const nieuwer = (p.lastSeenAt || '') >= (bestaand.lastSeenAt || '');
+      const nieuwste = nieuwer ? p : bestaand;
+      const oudste = nieuwer ? bestaand : p;
+      const kiesNieuwsteStap = (p.stapAt || '') > (bestaand.stapAt || '');
+      const kiesOudsteStap = (bestaand.stapAt || '') > (p.stapAt || '');
+      const stap = kiesNieuwsteStap ? p.stap : (kiesOudsteStap ? bestaand.stap : (p.stap || bestaand.stap));
+      const stapAt = kiesNieuwsteStap ? p.stapAt : (kiesOudsteStap ? bestaand.stapAt : (p.stapAt || bestaand.stapAt));
+      perNaam.set(naam, {
+        ...oudste,
+        ...nieuwste,
+        startedAt: bestaand.startedAt || p.startedAt || nieuwste.startedAt || null,
+        lastSeenAt: (p.lastSeenAt || '') > (bestaand.lastSeenAt || '') ? p.lastSeenAt : bestaand.lastSeenAt,
+        ...(stap ? { stap } : {}),
+        ...(stapAt ? { stapAt } : {}),
+        ...(typeof nieuwste.typt === 'boolean' ? { typt: nieuwste.typt } : {}),
+      });
+    }
+  };
+  voegSamen(oud);
+  voegSamen(nieuw);
+  return volgorde.map((naam) => perNaam.get(naam)).filter(Boolean);
+}
+
 // Weergavenaam per deelcode (sessionStorage, geen account nodig).
 function getShareNaam(token: string | null): string {
   if (!token || typeof window === 'undefined') return '';
@@ -239,6 +279,13 @@ export default function ReisplannerPage() {
       setSharedTokenFromUrl(tokenFromUrl);
       setSharedToken(tokenFromUrl);
       setIsSharedMode(true);
+      // Naamvraag direct tonen (niet pas na het laden van de gedeelde reis),
+      // zodat de popup niet vertraagd verschijnt. Bij een zojuist aangemaakte
+      // reis staat eerst de deelcode-popup voorop; de naamvraag volgt daarna.
+      if (/^\d{8}$/.test(tokenFromUrl) && !nieuwGemaakt) {
+        setNaamInput('');
+        setShowNaamModal(true);
+      }
     }
   }, []);
 
@@ -251,6 +298,9 @@ export default function ReisplannerPage() {
   const [shareError, setShareError] = useState<string | null>(null);
   const [sharePayError, setSharePayError] = useState<string | null>(null);
   const [showShareModal, setShowShareModal] = useState(false);
+  // True wanneer de deelcode-modal direct na aanmaken van een gedeelde reis
+  // verschijnt: 'Sluiten' brengt je dan terug naar de oorspronkelijke pagina.
+  const [shareModalVanAanmaak, setShareModalVanAanmaak] = useState(false);
   // Solo gepland via "Plan voor jezelf" / directe wizard-start: dan blijft
   // de deelcode-banner in de ChatWizard weg (geen samen-plannen gekozen).
   const [alleenPlannen, setAlleenPlannen] = useState(false);
@@ -646,6 +696,7 @@ export default function ReisplannerPage() {
           } else {
             setShareError('Kon gedeelde reis niet laden.');
           }
+          setShowNaamModal(false);
           setIsLoadingShared(false);
           return;
         }
@@ -653,6 +704,7 @@ export default function ReisplannerPage() {
         if (!active) return;
         if (!data.success) {
           setShareError(data.fout || 'Kon gedeelde reis niet laden.');
+          setShowNaamModal(false);
           setIsLoadingShared(false);
           return;
         }
@@ -711,21 +763,19 @@ export default function ReisplannerPage() {
             }]);
           }
         }
-        // Naamvraag altijd tonen bij laden van gedeelde reis (elke browser/tab).
-        // Altijd met leeg invoerveld, ook als er al een naam in sessionStorage
-        // staat of de gebruiker ingelogd is: elke browser moet zelf een naam invullen.
-        setNaamInput('');
-        setShowNaamModal(true);
+        // Naamvraag voor een join-link is al direct in het URL-effect getoond.
         // Zojuist aangemaakt via "samen plannen": toon de deelcode-modal direct
         // op de voorgrond, zodat de 8-cijferige token en de WhatsApp/e-mail-
-        // deelknoppen meteen zichtbaar zijn (de naamvraag staat erachter).
+        // deelknoppen meteen zichtbaar zijn.
         if (nieuwShareRef.current) {
           nieuwShareRef.current = false;
           try { window.sessionStorage.removeItem('roadxplorer_share_nieuw'); } catch {}
           setShowShareModal(true);
+          setShareModalVanAanmaak(true);
         }
       } catch (e: any) {
         if (!active) return;
+        setShowNaamModal(false);
         setShareError(e.message || 'Fout bij laden gedeelde reis.');
       } finally {
         finished = true;
@@ -792,23 +842,21 @@ export default function ReisplannerPage() {
       const gezienId = new Set<string>();
       const gezienTekst = new Set<string>();
       const uit: ChatBericht[] = [];
-      for (const m of [...bron, ...prev] as any[]) {
-        if (!m?.id || typeof m.tekst !== 'string') continue;
+      const voegToe = (m: any) => {
+        if (!m?.id || typeof m.tekst !== 'string') return;
         // Canonieke dedupe-sleutel: ReX-berichten bevatten soms de lokale naam
-        // ("Hoi, Roel!", "Uitstekende keuze, Stan!") — bij pen-overname maakt
+        // ("Hoi, Roel!", "Uitstekende keuze, Stan!") â€” bij pen-overname maakt
         // de andere client hetzelfde bericht met z'n eigen naam erin. Naam
-        // normaliseren zodat zulke dubbels op één sleutel vallen.
+        // normaliseren zodat zulke dubbels op Ã©Ã©n sleutel vallen.
         let tekstVoorSleutel = m.tekst;
-        // Strip persoonlijke namen uit ReX-tekst voor betere dedup:
-        // verwijdert ", Naam!" / " Naam!" patronen en vele variaties.
-        tekstVoorSleutel = tekstVoorSleutel.replace(/,\s*[A-Z][\wÀ-ÿ' -]{1,30}[,.!]/g, '!');
-        tekstVoorSleutel = tekstVoorSleutel.replace(/\s[A-Z][\wÀ-ÿ' -]{1,30}[,.!]\b/g, '!');
+        tekstVoorSleutel = tekstVoorSleutel.replace(/,\s*[A-Z][\w\u00C0-\u024F' -]{1,30}[,.!]/g, '!');
+        tekstVoorSleutel = tekstVoorSleutel.replace(/\s[A-Z][\w\u00C0-\u024F' -]{1,30}[,.!]\b/g, '!');
         const tekstSleutel = m.afzender === 'gebruiker'
           ? `${m.afzender}|${m.tekst}`
           : (m.tekst.startsWith('Hoi') && m.tekst.includes('Ik ben ReX'))
             ? 'rex|__intro__'
             : `rex|${tekstVoorSleutel}`;
-        if (gezienId.has(m.id) || gezienTekst.has(tekstSleutel)) continue;
+        if (gezienId.has(m.id) || gezienTekst.has(tekstSleutel)) return;
         gezienId.add(m.id);
         gezienTekst.add(tekstSleutel);
         uit.push({
@@ -817,6 +865,17 @@ export default function ReisplannerPage() {
           tekst: m.tekst,
           tijdstip: typeof m.tijdstip === 'string' ? m.tijdstip : '',
         });
+      };
+      // 1) Eigen intro altijd bovenaan (nooit door servervolgorde laten
+      //    verschuiven naar onderen, wat als "opnieuw verschijnen" oogt).
+      for (const m of prev) {
+        if (isRexIntroBericht(m)) voegToe(m);
+      }
+      // 2) Serverberichten in servervolgorde.
+      for (const m of bron as any[]) voegToe(m);
+      // 3) Alleen-lokale, nog niet gesynchroniseerde berichten achteraan.
+      for (const m of prev) {
+        if (!isRexIntroBericht(m)) voegToe(m);
       }
       const beperkt = uit.slice(-50);
       return canoniekStringify(beperkt) === canoniekStringify(prev) ? prev : beperkt;
@@ -838,14 +897,21 @@ export default function ReisplannerPage() {
     // (voorkomt knipperen door onnodige re-renders bij polling zonder wijziging).
     setSharedPlanData((prev: any) => {
       if (!prev) return nieuwPlan;
+      // Deelnemers samenvoegen (unie per naam): een trage/oudere poll zonder
+      // een zojuist binnengekomen deelnemer mag die niet uit de lobby laten
+      // verdwijnen.
+      const metDeelnemers = {
+        ...nieuwPlan,
+        _participants: smeltDeelnemersSamen(prev._participants, nieuwPlan._participants),
+      };
       const prevParticipants = canoniekStringify(prev._participants);
-      const newParticipants = canoniekStringify(nieuwPlan._participants);
+      const newParticipants = canoniekStringify(metDeelnemers._participants);
       const prevSession = canoniekStringify(prev._session);
-      const newSession = canoniekStringify(nieuwPlan._session);
+      const newSession = canoniekStringify(metDeelnemers._session);
       const prevGeneration = canoniekStringify(prev._generation);
-      const newGeneration = canoniekStringify(nieuwPlan._generation);
+      const newGeneration = canoniekStringify(metDeelnemers._generation);
       const prevConfirmations = canoniekStringify(prev._stepConfirmations);
-      const newConfirmations = canoniekStringify(nieuwPlan._stepConfirmations);
+      const newConfirmations = canoniekStringify(metDeelnemers._stepConfirmations);
       if (
         prevParticipants === newParticipants
         && prevSession === newSession
@@ -860,11 +926,11 @@ export default function ReisplannerPage() {
       // _session.penHolder meebrengen dan de huidige. Nooit de penhouder
       // "terugdraaien" op basis van een oudere penAt (ISO-tijd → stringcmp).
       const prevPenAt = typeof prev._session?.penAt === 'string' ? prev._session.penAt : null;
-      const nieuwPenAt = typeof nieuwPlan._session?.penAt === 'string' ? nieuwPlan._session.penAt : null;
+      const nieuwPenAt = typeof metDeelnemers._session?.penAt === 'string' ? metDeelnemers._session.penAt : null;
       if (prevPenAt && nieuwPenAt && nieuwPenAt < prevPenAt) {
-        return { ...nieuwPlan, _session: prev._session };
+        return { ...metDeelnemers, _session: prev._session };
       }
-      return nieuwPlan;
+      return metDeelnemers;
     });
     if (Array.isArray(nieuwPlan._chat)) syncChatBerichten(nieuwPlan._chat);
     if (Array.isArray(nieuwPlan._wizardChat)) syncWizardBerichten(nieuwPlan._wizardChat, isSharedModeRef.current);
@@ -951,6 +1017,15 @@ export default function ReisplannerPage() {
     }
   }, [sharedToken, isSharedMode, mergeRemotePlan]);
 
+  // Zorg dat de huidige penhouder-stap zichtbaar blijft in de lobby zonder
+  // spelers te verliezen bij een trage poll. Wordt gebruikt in mergeRemotePlan
+  // en in de start-/penresponses.
+  const voegDeelnemersSamenToeAanPlan = useCallback((vorige: any, nieuwPlan: any) => {
+    if (!nieuwPlan || typeof nieuwPlan !== 'object') return nieuwPlan;
+    const samengevoegd = smeltDeelnemersSamen(vorige?._participants, nieuwPlan._participants);
+    return { ...nieuwPlan, _participants: samengevoegd };
+  }, []);
+
   // Start de gedeelde reis met een gegeven naam. Wordt aangeroepen vanuit
   // registreerAanwezigheid (via startPendingRef) en vanuit bevestigDeelNaam
   // nadat de gebruiker een naam heeft ingevuld.
@@ -992,13 +1067,16 @@ export default function ReisplannerPage() {
       const data = await res.json();
       if (data.success && data.plan_data) {
         setSharedPlanData((prev: any) => {
-          if (!prev) return data.plan_data;
-          const zelfdeDeelnemers = canoniekStringify(prev._participants) === canoniekStringify(data.plan_data._participants);
-          const zelfdeSessie = canoniekStringify(prev._session) === canoniekStringify(data.plan_data._session);
-          return zelfdeDeelnemers && zelfdeSessie ? prev : data.plan_data;
+          const metDeelnemers = prev
+            ? voegDeelnemersSamenToeAanPlan(prev, data.plan_data)
+            : data.plan_data;
+          if (!prev) return metDeelnemers;
+          const zelfdeDeelnemers = canoniekStringify(prev._participants) === canoniekStringify(metDeelnemers._participants);
+          const zelfdeSessie = canoniekStringify(prev._session) === canoniekStringify(metDeelnemers._session);
+          return zelfdeDeelnemers && zelfdeSessie ? prev : metDeelnemers;
         });
         setSharedParticipants((prev) => {
-          const volgende = data.plan_data._participants || [];
+          const volgende = smeltDeelnemersSamen(prev, data.plan_data._participants || []);
           return canoniekStringify(prev) === canoniekStringify(volgende) ? prev : volgende;
         });
         const sessionStarted = Boolean(data.plan_data._session?.startedAt);
@@ -1068,6 +1146,7 @@ export default function ReisplannerPage() {
           // Geef direct de stap mee waarop de pen wordt overgenomen, zodat de
           // antwoord-stand niet met een oude stap van mij terugkomt.
           stap: stapRef.current !== 'intro' ? stapRef.current : undefined,
+          stapClientAt: Date.now(),
           penTakeover: true,
           clientId: getClientId(),
         }),
@@ -1076,7 +1155,11 @@ export default function ReisplannerPage() {
       if (res.ok && data?.success && data.plan_data) {
         setSharedPlanData((prev: any) => {
           if (!prev) return data.plan_data;
-          return canoniekStringify(prev._session) === canoniekStringify(data.plan_data._session) ? prev : data.plan_data;
+          const metDeelnemers = voegDeelnemersSamenToeAanPlan(prev, data.plan_data);
+          return canoniekStringify(prev._session) === canoniekStringify(metDeelnemers._session)
+            && canoniekStringify(prev._participants) === canoniekStringify(metDeelnemers._participants)
+            ? prev
+            : metDeelnemers;
         });
       }
       return res.ok;
@@ -1115,6 +1198,52 @@ export default function ReisplannerPage() {
       void startGedeeldeReis(naamInput, false, false);
     }
   }, [sharedToken, naamInput, startGedeeldeReis]);
+
+  // Deelcode-popup sluiten. Bij een zojuist aangemaakte gedeelde reis brengt
+  // 'Sluiten' de gebruiker terug naar de pagina waar hij/zij vandaan kwam
+  // (zonder eerst een naam te hoeven invullen).
+  const sluitShareModal = useCallback(() => {
+    if (!shareModalVanAanmaak) {
+      setShowShareModal(false);
+      return;
+    }
+    setShowShareModal(false);
+    setShareModalVanAanmaak(false);
+    setShowNaamModal(false);
+    if (typeof window === 'undefined') return;
+    let origin: string | null = null;
+    try {
+      origin = window.sessionStorage.getItem('roadxplorer_share_origin');
+      window.sessionStorage.removeItem('roadxplorer_share_origin');
+      window.sessionStorage.removeItem('roadxplorer_share_nieuw');
+    } catch {}
+    if (window.history.length > 1) {
+      window.history.back();
+    } else {
+      window.location.href = origin || '/reisplanner';
+    }
+  }, [shareModalVanAanmaak]);
+
+  // Naar de lobby vanuit de deelcode-popup (blijft in de gedeelde reis).
+  const gaNaarLobbyVanuitShareModal = useCallback(() => {
+    setShowShareModal(false);
+    setShareModalVanAanmaak(false);
+    if (typeof window !== 'undefined') {
+      try {
+        window.sessionStorage.removeItem('roadxplorer_share_origin');
+        window.sessionStorage.removeItem('roadxplorer_share_nieuw');
+      } catch {}
+    }
+    if (!isSharedMode && sharedToken) {
+      window.location.href = `/reisplanner?t=${sharedToken}`;
+      return;
+    }
+    // De gedeelde reis is al geladen: als er nog geen naam is, vraag die nu.
+    if (sharedToken && !getShareNaam(sharedToken).trim()) {
+      setNaamInput('');
+      setShowNaamModal(true);
+    }
+  }, [isSharedMode, sharedToken]);
 
   // Gate-open effect: zodra de server-side gate (_session.startedAt) geopend
   // is (≥2 deelnemers gestart of iemand drukte op Toch beginnen), opent de
@@ -1263,7 +1392,7 @@ export default function ReisplannerPage() {
   // daarna elke 5 seconden voor het geval een realtime-bericht verloren gaat.
   useEffect(() => {
     if (!isSharedMode || !sharedToken) return;
-    const interval = setInterval(() => { void verversGedeeldeReis(); }, sharedGestart ? 2000 : 1000);
+    const interval = setInterval(() => { void verversGedeeldeReis(); }, sharedGestart ? 1800 : 800);
     return () => clearInterval(interval);
   }, [isSharedMode, sharedToken, sharedGestart, verversGedeeldeReis]);
 
@@ -1381,6 +1510,7 @@ export default function ReisplannerPage() {
         startRequested: false,
         beginNu: false,
         stap,
+        stapClientAt: Date.now(),
         editedBy: naam,
         clientId: getClientId(),
       });
@@ -1431,6 +1561,7 @@ export default function ReisplannerPage() {
         startRequested: false,
         beginNu: false,
         stap,
+        stapClientAt: Date.now(),
         editedBy: naam,
         clientId: getClientId(),
       });
@@ -1776,6 +1907,7 @@ export default function ReisplannerPage() {
   // Start het delen van de reis: roep server-side API aan die token genereert en plan opslaat (gratis).
   const initieerShareBetaling = async () => {
     setAlleenPlannen(false);
+    setShareModalVanAanmaak(false);
     try {
       const bestemmingVoorShare = profiel.bestemming?.trim() || '';
 
@@ -1802,7 +1934,12 @@ export default function ReisplannerPage() {
       // Bewaar de token ook in sessionStorage: dan blijft de deelcode-popup ook
       // verschijnen als de URL-parameter onderweg verloren gaat.
       if (typeof window !== 'undefined') {
-        try { window.sessionStorage.setItem('roadxplorer_share_nieuw', payData.token); } catch {}
+        try {
+          window.sessionStorage.setItem('roadxplorer_share_nieuw', payData.token);
+          // Onthoud van welke pagina de gebruiker kwam: bij 'Sluiten' van de
+          // deelcode-popup keren we daarheen terug zonder naam in te vullen.
+          window.sessionStorage.setItem('roadxplorer_share_origin', window.location.pathname + window.location.search);
+        } catch {}
         window.location.href = `/reisplanner?t=${payData.token}&nieuw=1`;
       }
     } catch (e: any) {
@@ -1944,7 +2081,7 @@ export default function ReisplannerPage() {
     }
   }, [sharedToken, isSharedMode, shareRole, mergeRemotePlan]);
 
-  const genereerVolledigeDagPlanning = async (): Promise<void> => {
+  const genereerVolledigeDagPlanning = async (onStart?: () => void): Promise<void> => {
     if (!hasAIConsent()) {
       setPrivacyPopupShown(true);
       return;
@@ -1973,6 +2110,13 @@ export default function ReisplannerPage() {
         const conf = await genereerActie('confirm');
         if (!conf.ok) {
           console.warn('Confirmeren van generatie mislukt:', conf.data?.fout, conf.data?.foutCode);
+          return;
+        }
+        // Nog niet iedereen heeft bevestigd: geen claim en zeker geen AI-call.
+        // De gebruiker ziet in de wizard wie nog moet bevestigen; de laatste
+        // bevestiger start de generatie automatisch.
+        if (!conf.data?.quorumComplete) {
+          return;
         }
 
         // 2) Claim proberen. Alleen de claimende tab roept de AI aan.
@@ -2003,6 +2147,9 @@ export default function ReisplannerPage() {
         // Bevestigde serverstand (geschoond) als AI-input. De claim-response
         // bevat de plan_data; als die ontbreekt, val terug op de lokale stand.
         claimPlanRef.current = claim.data?.plan_data || null;
+        // Vanaf hier start de echte AI-generatie (iedereen heeft bevestigd):
+        // toon het live reisverslag-scherm.
+        onStart?.();
 
         // 3) Hartslag elke 30s zolang de AI-call loopt (takeover na 90s stilte).
         claimActief.heartbeatTimer = setInterval(async () => {
@@ -2014,6 +2161,9 @@ export default function ReisplannerPage() {
           }
         }, 30000);
       }
+
+      // Lokale (niet-gedeelde) modus: één gebruiker, dus direct starten.
+      if (!claimActief.gedeeld) onStart?.();
 
       // AI-input: in gedeelde modus de bevestigde serverstand uit de claim-
       // response (geschoond via gedeeldePayload), anders het lokale profiel.
@@ -2330,7 +2480,7 @@ export default function ReisplannerPage() {
             {sharedToken && (
               <button
                 type="button"
-                onClick={() => setShowShareModal(true)}
+                onClick={() => { setShareModalVanAanmaak(false); setShowShareModal(true); }}
                 className="inline-flex items-center gap-1.5 text-[11px] font-black bg-[#0B2735] hover:bg-[#0B4455] text-white px-3 py-1.5 rounded-lg transition cursor-pointer"
               >
                 <Share2 className="w-3 h-3" />
@@ -2683,7 +2833,7 @@ export default function ReisplannerPage() {
                     onClick={() => registreerAanwezigheid(true, false)}
                     className="w-full py-3 rounded-2xl bg-[#0B7A7B] hover:bg-[#0B4455] disabled:opacity-60 text-white font-black text-sm transition cursor-pointer disabled:cursor-default"
                   >
-                    {startBezig ? 'Bezig met starten…' : mijnGestart ? '✓ Gestart — wachten op reisgenoten…' : 'Ik ben klaar — start'}
+                    {startBezig ? 'Bezig met starten…' : mijnGestart ? '✓ Gestart — wachten op reisgenoten…' : 'Ik ben klaar - start gezamenlijke reis'}
                   </button>
                   {startFout && (
                     <p className="text-xs font-bold text-red-600 text-center" role="alert">{startFout}</p>
@@ -3001,19 +3151,15 @@ export default function ReisplannerPage() {
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
-                  onClick={() => {
-                    if (sharedToken && typeof window !== 'undefined') {
-                      setShowShareModal(false);
-                      window.location.href = `/reisplanner?t=${sharedToken}`;
-                    }
-                  }}
-                  className="py-3 rounded-2xl bg-[#0B7A7B] hover:bg-[#0B4455] text-white font-bold text-sm transition"
+                  disabled={!sharedToken}
+                  onClick={gaNaarLobbyVanuitShareModal}
+                  className="py-3 rounded-2xl bg-[#0B7A7B] hover:bg-[#0B4455] text-white font-bold text-sm transition disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {isSharedMode ? 'Terug naar lobby' : 'Ga naar de lobby'}
+                  Ga naar lobby
                 </button>
                 <button
                   type="button"
-                  onClick={() => setShowShareModal(false)}
+                  onClick={sluitShareModal}
                   className="py-3 rounded-2xl bg-gray-100 hover:bg-gray-200 text-[#0B2735] font-bold text-sm transition"
                 >
                   Sluiten
@@ -3104,7 +3250,14 @@ export default function ReisplannerPage() {
         forceShow={privacyPopupShown}
         onConsentChange={(given) => {
           setPrivacyPopupShown(false);
-          if (given) setStap('gezelschap');
+          if (!given) return;
+          if (stap === 'genereren_klaar') {
+            // Toestemming gegeven tijdens de generatiestap: ga verder met
+            // bevestigen/genereren in plaats van terug te vallen naar de wizard.
+            void genereerVolledigeDagPlanning();
+          } else if (stap === 'intro') {
+            setStap('gezelschap');
+          }
         }}
       />
 

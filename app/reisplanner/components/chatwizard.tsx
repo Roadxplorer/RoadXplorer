@@ -65,6 +65,18 @@ import {
   Share2,
 } from 'lucide-react';
 
+// Verberg de betaalde huuropties (camper/caravan via RoadXplorer) via een
+// Vercel env-parameter. Standaard zichtbaar; zet NEXT_PUBLIC_HUUR_OPTIES_ZICHTBAAR
+// op 'false' (of '0'/'nee'/'off') om ze te verbergen.
+const HUUR_OPTIES_ZICHTBAAR = !['false', '0', 'nee', 'off', 'hidden', 'uit'].includes(
+  String(process.env.NEXT_PUBLIC_HUUR_OPTIES_ZICHTBAAR ?? '').trim().toLowerCase()
+);
+
+// Houdt per gedeelde reis/sessie bij of de ReX-intro al gestart/klaar is.
+// Zo kan een pen-overname (of remount) de intro nooit opnieuw afspelen, terwijl
+// React StrictMode in dev de animatie wel netjes opnieuw kan starten.
+const introGestartPerSessie = new globalThis.Map<string, 'bezig' | 'klaar'>();
+
 interface ChatWizardProps {
   berichten: any[];
   setBerichten: React.Dispatch<React.SetStateAction<any[]>>;
@@ -78,7 +90,7 @@ interface ChatWizardProps {
   setProfiel: React.Dispatch<React.SetStateAction<any>>;
   voertuigenLaden: boolean;
   intelligenteVoertuigen: any[];
-  genereerVolledigeDagPlanning: () => Promise<void>;
+  genereerVolledigeDagPlanning: (onStart?: () => void) => Promise<void>;
   displayVertrek: string;
   displayBestemming: string;
   onDeelReis?: () => void;
@@ -345,6 +357,23 @@ export default function ChatWizard({
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const [gebezigdeTekst, setGebezigdeTekst] = useState('');
   const [isPlanningGenereren, setIsPlanningGenereren] = useState(false);
+  // Het fullscreen "live reisverslag" (ReXLiveJourney) verschijnt pas zodra
+  // iedereen heeft bevestigd en de generatie echt loopt (status 'generating').
+  const toonGeneratieScherm = Boolean(isPlanningGenereren || (isSharedMode && generationInfo?.status === 'generating'));
+  const eigenGeneratieNaam = (eigenNaam || '').trim();
+  const eigenGeneratieBevestigd = Boolean(
+    isSharedMode
+    && eigenGeneratieNaam
+    && Array.isArray(generationInfo?.confirmedBy)
+    && generationInfo.confirmedBy.includes(eigenGeneratieNaam)
+  );
+  const wachtOpGeneratieBevestiging = Boolean(
+    isSharedMode
+    && eigenGeneratieBevestigd
+    && !generationInfo?.quorumComplete
+    && generationInfo?.status !== 'generating'
+    && generationInfo?.status !== 'done'
+  );
   const [bestemmingBezig, setBestemmingBezig] = useState(false);
   const bestemmingBezigRef = useRef(false);
   // Reisstijl is een gedeelde keuze (profielveld, zit in KEUZE_VELDEN): direct
@@ -365,6 +394,7 @@ export default function ChatWizard({
   const [introVoltooid, setIntroVoltooid] = useState(!!skipIntro);
   useEffect(() => { if (skipIntro) setIntroVoltooid(true); }, [skipIntro]);
   const introGespeeldRef = useRef(false);
+  const introSessieSleutel = `${isSharedMode ? 'gedeeld' : 'solo'}:${sharedToken || 'default'}`;
   const typingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const typeBerichtRef = useRef<{ tekst: string; isIntro?: boolean } | null>(null);
   // Vlag om programmatische scroll (van remote) te markeren zodat de
@@ -382,6 +412,11 @@ export default function ChatWizard({
     typeBerichtRef.current = null;
     // Bij een echte unmount of StrictMode-remount mag de intro opnieuw starten;
     // anders blijft de intro-flag staan terwijl de type-interval is gestopt.
+    // Alleen een nog lopende ('bezig') intro vrijgeven; een afgeronde intro
+    // ('klaar') blijft gemarkeerd zodat pen-overname hem niet opnieuw afspeelt.
+    if (introGestartPerSessie.get(introSessieSleutel) === 'bezig') {
+      introGestartPerSessie.delete(introSessieSleutel);
+    }
     introGespeeldRef.current = false;
   }, []);
   const [toasts, setToasts] = useState<Array<{id: number; message: string; type: 'error' | 'info' | 'success'}>>([]);
@@ -485,6 +520,12 @@ export default function ChatWizard({
     coords: [number, number];
   } | null>(null);
   const bestemmingLabel = displayBestemming === 'Nog te kiezen' ? '' : displayBestemming;
+  // De vrije-tekst invoer is bedoeld voor een specifieke regio/stad. Landen die
+  // via de kaartkaarten zijn gekozen horen daar niet als "regio" te verschijnen.
+  const bestemmingVeldDelen = String(profiel.bestemming || '').split(',').map((n: string) => n.trim()).filter(Boolean);
+  const bestemmingVeldIsAlleenLanden = bestemmingVeldDelen.length > 0
+    && bestemmingVeldDelen.every((naam: string) => WORLD_DESTINATIONS.some((land) => land.naam === naam));
+  const specifiekeRegioWaarde = bestemmingVeldIsAlleenLanden ? '' : (profiel.bestemming || '');
   function clearCountrySelection<T extends { bestemming?: string; multiCountryLijst?: string[] }>(profile: T) {
     const countryNames = profile.bestemming
       ? profile.bestemming.split(',').map((name) => name.trim()).filter(Boolean)
@@ -723,10 +764,10 @@ export default function ChatWizard({
   }, [profiel, bestemmingCoords, reisStartCoords, displayBestemming, displayVertrek, countryImages, reisStijl, bestemmingLabel, eindpuntQuery, startpuntQuery]);
 
   const handleJourneyEdit = (section: JourneyEditSection) => {
-    if (isPlanningGenereren) return;
+    if (toonGeneratieScherm) return;
 
     const targetStep = {
-      destination: 'bestemming_sfeer',
+      destination: 'reisstijl',
       dates: 'datums',
       travelers: 'gezelschap',
       pace: 'tempo_budget',
@@ -922,12 +963,20 @@ export default function ChatWizard({
     const introAanwezig = berichten.some((m: any) =>
       m.afzender === 'rex' && m.tekst.startsWith('Hoi') && m.tekst.includes('Ik ben ReX')
     );
-    if (introGespeeldRef.current || introAanwezig) {
+    if (introAanwezig) {
+      introGestartPerSessie.set(introSessieSleutel, 'klaar');
+      setIntroVoltooid(true);
+      return;
+    }
+    // Intro is in deze sessie al afgerond (bijv. pen-overname/remount):
+    // nooit opnieuw afspelen.
+    if (introGestartPerSessie.get(introSessieSleutel) === 'klaar' || introGespeeldRef.current) {
       setIntroVoltooid(true);
       return;
     }
     if (rexTypt) return;
     introGespeeldRef.current = true;
+    introGestartPerSessie.set(introSessieSleutel, 'bezig');
     setIntroVoltooid(false);
     startTypeAnimatie(tekst, undefined, true);
   }, [stap, isPenHolder, penHolderTypt, eigenNaam, berichten]);
@@ -937,6 +986,19 @@ export default function ChatWizard({
       ...prev,
       { id: `${Date.now()}-${Math.random()}`, afzender, tekst, tijdstip: new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) },
     ]);
+  };
+
+  // De persoonlijke intro hoort altijd bovenaan de chat, ook als hij later
+  // klaar is dan een gesynchroniseerd bericht van een reisgenoot.
+  const voegIntroBerichtToe = (tekst: string) => {
+    setBerichten((prev) => {
+      const heeftIntro = prev.some((m: any) => m?.afzender === 'rex' && typeof m.tekst === 'string' && m.tekst.startsWith('Hoi') && m.tekst.includes('Ik ben ReX'));
+      if (heeftIntro) return prev;
+      return [
+        { id: `${Date.now()}-${Math.random()}`, afzender: 'rex', tekst, tijdstip: new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) },
+        ...prev,
+      ];
+    });
   };
 
   // Als een gebruiker al een keuze bevestigt terwijl ReX nog typt (bijv. de
@@ -952,8 +1014,13 @@ export default function ChatWizard({
     typeBerichtRef.current = null;
     setRexTypt(false);
     setGebezigdeTekst('');
-    voegBerichtToe('rex', pending.tekst);
-    if (pending.isIntro) setIntroVoltooid(true);
+    if (pending.isIntro) {
+      voegIntroBerichtToe(pending.tekst);
+      introGestartPerSessie.set(introSessieSleutel, 'klaar');
+      setIntroVoltooid(true);
+    } else {
+      voegBerichtToe('rex', pending.tekst);
+    }
     // De persoonlijke intro wordt niet als remote-typstatus gedeeld.
     if (!pending.isIntro && isSharedMode && sharedToken) {
       void broadcastTypt(sharedToken, false);
@@ -969,6 +1036,10 @@ export default function ChatWizard({
     typeBerichtRef.current = { tekst: volledigeTekst, isIntro };
     setRexTypt(true);
     setGebezigdeTekst('');
+    // De volgende stap/popup direct openen; ReX typt het antwoord op de
+    // achtergrond rustig verder. Zo blijft de wizard vlot reageren zonder dat
+    // de typ-animatie het samen plannen vertraagt.
+    if (volgendeStap) setStap(volgendeStap);
     // Live typindicator naar alle gedeelde-reis tabs (penhouder stuurt,
     // viewers ontvangen via typt_wijziging broadcast). Niet voor de intro:
     // elke browser typt zijn eigen intro met zijn eigen naam.
@@ -979,11 +1050,9 @@ export default function ChatWizard({
       }
     };
     zendTypt(true);
-    // In gedeelde modus sneller typen: medereizigers wachten op de
-    // stapwissel die pas na deze animatie volgt.
-    const duurMs = isSharedMode
-      ? Math.min(1600, Math.max(500, volledigeTekst.length * 9))
-      : Math.min(5000, Math.max(1000, volledigeTekst.length * 22));
+    // Rustig type-tempo (±30ms per teken, begrensd) zodat ReX goed leesbaar
+    // typt. De stapwissel wacht hier niet op (zie setStap hierboven).
+    const duurMs = Math.min(6000, Math.max(1400, volledigeTekst.length * 30));
     const gestartOp = Date.now();
     const interval = setInterval(() => {
       const voortgang = Math.min(1, (Date.now() - gestartOp) / duurMs);
@@ -1004,10 +1073,12 @@ export default function ChatWizard({
         typeBerichtRef.current = null;
         setRexTypt(false);
         setGebezigdeTekst('');
-        voegBerichtToe('rex', volledigeTekst);
-        if (isIntro) setIntroVoltooid(true);
-        if (volgendeStap) {
-          setStap(volgendeStap);
+        if (isIntro) {
+          voegIntroBerichtToe(volledigeTekst);
+          introGestartPerSessie.set(introSessieSleutel, 'klaar');
+          setIntroVoltooid(true);
+        } else {
+          voegBerichtToe('rex', volledigeTekst);
         }
         // Typindicator uitzetten voor alle andere tabs (niet voor de intro).
         zendTypt(false);
@@ -1386,9 +1457,9 @@ rexReactie,
     } else if (optie === 'huur_caravan') {
       rexReactie = `Goed gekozen! Een huurcaravan geeft jullie de vrijheid om de auto los te laten op de camping. Ik zoek modellen die geschikt zijn voor jullie groep van ${aantal} personen:`;
     } else if (optie === 'eigen_camper') {
-      rexReactie = `Jullie eigen camper.`;
+      rexReactie = `Jullie eigen camper — top! Kies hieronder het campertype (buscamper, alkoof, half integraal of integraal). Dan stem ik de route, hoogte- en lengtebeperkingen en campings daarop af:`;
     } else if (optie === 'eigen_caravan') {
-      rexReactie = `Eigen caravan, dat geeft veel vrijheid! Vul de specificaties in zodat ik rekening houd met de juiste routes en campings:`;
+      rexReactie = `Eigen caravan, dat geeft veel vrijheid! Dan kies ik zo meteen het reistempo en de sfeer die bij jullie caravanvakantie passen:`;
     } else if (optie === 'huur_auto') {
       rexReactie = `Auto huren ter plekke! Jullie vliegen naar ${bestemming} en huren daar een auto. Ik bereken de route op basis van een auto:`;
     } else {
@@ -1406,9 +1477,9 @@ rexReactie,
     };
     void gaVerderNaBevestiging('voertuig_keuze', volgendProfiel, () => {
       if (isEigenVoertuig) {
-        voegBerichtToe('gebruiker', label);
-        setReisverslag((prev) => [...prev, label].slice(-6));
-        setStap(optie === 'eigen_camper' ? 'voertuig_details' : 'tempo_budget');
+        // Zelfde vloeiende flow als bij huren: ReX antwoordt en de volgende
+        // stap (met campertype-popup) schuift soepel in beeld.
+        reageerLokaal(label, rexReactie, optie === 'eigen_camper' ? 'voertuig_details' : 'tempo_budget');
         return;
       }
       reageerLokaal(label, rexReactie, isFlyDriveHuur ? 'tempo_budget' : 'voertuig_details');
@@ -1468,14 +1539,11 @@ rexReactie,
   };
 
   const handleStartGeneratie = async () => {
-    if (isPlanningGenereren) return;
-    setIsPlanningGenereren(true);
+    if (isPlanningGenereren || wachtOpGeneratieBevestiging) return;
     try {
-      // De pagina zet de stap pas op 'overzicht_afronding' zodra er echt een
-      // planning is gegenereerd (of als de server meldt dat die al klaar is).
-      // Hier niet onvoorwaardelijk springen: bij wachten op quorum/een fout
-      // zou de gebruiker anders in een leeg dashboard belanden.
-      await genereerVolledigeDagPlanning();
+      // onStart wordt pas aangeroepen als alle deelnemers bevestigd hebben en
+      // de AI-generatie echt start; daarvoor blijft de wizard gewoon zichtbaar.
+      await genereerVolledigeDagPlanning(() => setIsPlanningGenereren(true));
     } finally {
       setIsPlanningGenereren(false);
     }
@@ -1639,17 +1707,17 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
 
   return (
     <div 
-      className={isPlanningGenereren
+      className={toonGeneratieScherm
         ? 'fixed inset-0 z-[10000] grid h-dvh w-full grid-cols-1 gap-0 overflow-hidden bg-[#061923] p-2 sm:p-4'
         : 'w-full grid grid-cols-1 lg:grid-cols-12 gap-7 items-start'}
-      onTouchStart={isPlanningGenereren ? undefined : handleTouchStart}
-      onTouchEnd={isPlanningGenereren ? undefined : handleTouchEnd}
+      onTouchStart={toonGeneratieScherm ? undefined : handleTouchStart}
+      onTouchEnd={toonGeneratieScherm ? undefined : handleTouchEnd}
       onPointerDownCapture={handlePenSteal}
       onFocusCapture={handlePenSteal}
     >
 
       {/* LINKER KOLOM: CHAT EN INTERACTIEVE WIZARD (6 COLS) */}
-      <div className={isPlanningGenereren ? 'hidden' : 'lg:col-span-5 flex flex-col space-y-5 print:hidden min-h-0 h-[calc(100vh-var(--safe-top)-var(--safe-bottom)-60px)] lg:h-auto'}>
+      <div className={toonGeneratieScherm ? 'hidden' : 'lg:col-span-5 flex flex-col space-y-5 print:hidden min-h-0 h-[calc(100vh-var(--safe-top)-var(--safe-bottom)-60px)] lg:h-auto'}>
 
         {/* DEELCODE — samen plannen met reisgenoten (gratis, geen account/betaling) */}
         {(onDeelReis || toonDeelcodeInvoer) && (
@@ -2287,7 +2355,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Specifieke regio, stad of bestemming (optioneel)</label>
                   <input
                     type="text"
-                    value={profiel.bestemming}
+                    value={specifiekeRegioWaarde}
                     onChange={(e) => setProfiel((p: any) => ({ ...p, bestemming: e.target.value }))}
                     placeholder={reisStijl === 'fly_drive' ? 'Bijv. Vancouver, Calgary, Kaapstad...' : 'Bijv. Loire-vallei, Dolomieten, Geirangerfjord...'}
                     className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 font-semibold outline-none placeholder:text-[10px] placeholder:text-gray-400"
@@ -2521,6 +2589,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                     { id: 'fly_drive', titel: 'Vlieg &amp; Huur ter plekke', sub: 'Vlieg naar bestemming en huur een camper ter plekke' },
                     { id: 'huur_auto', titel: 'Auto', sub: 'Huur een auto ter plekke' },
                   ].filter((v) => {
+                    if (!HUUR_OPTIES_ZICHTBAAR && (v.id === 'huur_camper' || v.id === 'huur_caravan')) return false;
                     if (reisStijl === 'fly_drive') return v.id === 'huur_camper' || v.id === 'huur_caravan' || v.id === 'huur_auto';
                     return v.id !== 'fly_drive';
                   }).map((v) => {
@@ -2702,7 +2771,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     {profiel.voertuigType === 'eigen_camper' && (
-                      <div className="col-span-full">
+                      <div className="col-span-full animate-fade-in">
                         <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Camper type</label>
                         <select
                           value={camperType || ''}
@@ -2769,11 +2838,16 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                 {!(isSharedMode && shareRole === 'view') && (
                   <button
                     onClick={handleStartGeneratie}
-                    disabled={isPlanningGenereren}
-                    aria-busy={isPlanningGenereren}
-                    className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md flex items-center justify-center gap-2 cursor-pointer transition"
+                    disabled={isPlanningGenereren || wachtOpGeneratieBevestiging}
+                    aria-busy={isPlanningGenereren || wachtOpGeneratieBevestiging}
+                    className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md flex items-center justify-center gap-2 cursor-pointer transition disabled:opacity-70 disabled:cursor-default"
                   >
-                    {isPlanningGenereren ? (
+                    {wachtOpGeneratieBevestiging ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin text-[#0B2735]" />
+                        <span>Wachten op bevestiging van je reisgenoot…</span>
+                      </>
+                    ) : isPlanningGenereren ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin text-[#0B2735]" />
                         <span>ReX berekent je reisroute en verblijven...</span>
@@ -2925,15 +2999,15 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
       </div>
 
       {/* RECHTER KOLOM: LIVE DOSSIER KAART (6 COLS) */}
-      <div className={isPlanningGenereren ? 'col-span-full h-full min-h-0 w-full' : 'lg:col-span-7 space-y-4 lg:sticky lg:top-20'}>
+      <div className={toonGeneratieScherm ? 'col-span-full h-full min-h-0 w-full' : 'lg:col-span-7 space-y-4 lg:sticky lg:top-20'}>
         
         {/* ReX Live Journey - cinematic 3D roadtrip visualisatie */}
-        <div className={isPlanningGenereren ? 'h-full min-h-0' : 'h-[800px] sm:h-[840px] lg:h-[800px]'}>
+        <div className={toonGeneratieScherm ? 'h-full min-h-0' : 'h-[800px] sm:h-[840px] lg:h-[800px]'}>
           <ReXLiveJourney
-            key={isPlanningGenereren ? 'generating' : 'preview'}
+            key={toonGeneratieScherm ? 'generating' : 'preview'}
             data={journeyData}
             onEdit={handleJourneyEdit}
-            isGenerating={isPlanningGenereren}
+            isGenerating={toonGeneratieScherm}
           />
         </div>
         {false && (

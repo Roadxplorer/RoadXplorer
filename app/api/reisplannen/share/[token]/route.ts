@@ -156,7 +156,7 @@ const GENERATION_SNAPSHOT_FIELDS = [
   'aantalKinderen', 'huisdierenMee', 'sfeer', 'specifiekeInteresses', 'budgetNiveau',
   'reisritme', 'campingVoorkeur', 'tolwegenVoorkeur', 'maxRijUrenHeenreis',
   'maxRijUrenOpBestemming', 'voertuigType', 'gekozenHuurVoertuig', 'gekozenRouteOptie',
-  'autoMerkModel', 'lengteMeter', 'hoogteMeter', 'gewichtKg', 'camperType', 'multiCountryLijst',
+  'autoMerkModel', 'lengteMeter', 'hoogteMeter', 'gewichtKg', 'maxTrekgewichtKg', 'milieuklasse', 'camperType', 'multiCountryLijst',
   'reisStijl', 'maxAfstandVerhuurder', 'verwachtLuxeNiveau',
 ] as const;
 
@@ -520,7 +520,7 @@ function diffPlanData(oudPlan: any, nieuwPlan: any): string[] {
 
 // Bouw het op te slaan plan_data: clientdata geschoond + behoud token/vervaldatum
 // + nieuwe _lastChange/_activity op basis van de server-side diff.
-function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, presenceOpts?: { participant?: string | null; startRequested?: boolean; beginNu?: boolean; stap?: string | null; stepConfirmation?: string | null; draft?: Record<string, any> | null; gewijzigdeVelden?: string[] | null; penTakeover?: boolean; penVanParticipant?: boolean; typt?: boolean | null }) {
+function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, presenceOpts?: { participant?: string | null; startRequested?: boolean; beginNu?: boolean; stap?: string | null; stapClientAt?: number | null; stepConfirmation?: string | null; draft?: Record<string, any> | null; gewijzigdeVelden?: string[] | null; penTakeover?: boolean; penVanParticipant?: boolean; typt?: boolean | null }) {
   const oud = oudPlan || {};
   const stored: Record<string, any> = { ...schoonPlan(nieuwPlan), sharePaid: true };
   const nu = new Date().toISOString();
@@ -573,7 +573,7 @@ function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, pres
   if (Array.isArray(oud._wizardChat)) stored._wizardChat = oud._wizardChat;
 
   // Aanwezigheid/startstatus server-side mergen (nooit op basis van clientlijsten)
-  const pres = mergePresence(oud, presenceOpts?.participant ?? null, !!presenceOpts?.startRequested, !!presenceOpts?.beginNu, presenceOpts?.stap ?? null, presenceOpts?.draft ?? undefined, { penTakeover: presenceOpts?.penTakeover === true, penVanParticipant: presenceOpts?.penVanParticipant !== false }, presenceOpts?.typt ?? null);
+  const pres = mergePresence(oud, presenceOpts?.participant ?? null, !!presenceOpts?.startRequested, !!presenceOpts?.beginNu, presenceOpts?.stap ?? null, presenceOpts?.draft ?? undefined, { penTakeover: presenceOpts?.penTakeover === true, penVanParticipant: presenceOpts?.penVanParticipant !== false }, presenceOpts?.typt ?? null, presenceOpts?.stapClientAt ?? null);
   stored._participants = pres.participants;
   stored._session = pres.session;
 
@@ -627,7 +627,7 @@ function mergeWizardBerichten(oudPlan: any, nieuw: any): any[] {
 // Pen-regel (steal-on-click): precies één deelnemer "stuurt" (_session.penHolder).
 // De eerste genamde schrijver krijgt de pen; een expliciete penTakeover (klik
 // in de wizard) neemt hem over. Een 'view'-deelnemer voert nooit de pen.
-function mergePresence(oudPlan: any, participantNaam: string | null, startRequested: boolean, beginNu: boolean, stap: string | null, draft?: Record<string, any> | null, penOpts?: { penTakeover?: boolean; penVanParticipant?: boolean }, typt?: boolean | null) {
+function mergePresence(oudPlan: any, participantNaam: string | null, startRequested: boolean, beginNu: boolean, stap: string | null, draft?: Record<string, any> | null, penOpts?: { penTakeover?: boolean; penVanParticipant?: boolean }, typt?: boolean | null, stapClientAt?: number | null) {
   const oud = oudPlan || {};
   const now = new Date().toISOString();
   const cutoff = Date.now() - 30 * 60000;
@@ -645,8 +645,17 @@ function mergePresence(oudPlan: any, participantNaam: string | null, startReques
     if (idx >= 0) {
       participants[idx].lastSeenAt = now;
       if (stap) {
-        if (participants[idx].stap !== stap) participants[idx].stapAt = now;
-        participants[idx].stap = stap;
+        // Client-tijdstempel per stapwissel: een trage/vertraagde presence-
+        // request van een oude stap mag een nieuwere stap nooit terugzetten.
+        const binnenClientAt = typeof stapClientAt === 'number' && Number.isFinite(stapClientAt) ? stapClientAt : 0;
+        const huidigClientAt = typeof participants[idx].stapClientAt === 'number' && Number.isFinite(participants[idx].stapClientAt)
+          ? participants[idx].stapClientAt
+          : 0;
+        if (binnenClientAt >= huidigClientAt) {
+          if (participants[idx].stap !== stap) participants[idx].stapAt = now;
+          participants[idx].stap = stap;
+          if (binnenClientAt > 0) participants[idx].stapClientAt = binnenClientAt;
+        }
       }
       if (typeof typt === 'boolean') participants[idx].typt = typt;
       if (startRequested && !participants[idx].startedAt) participants[idx].startedAt = now;
@@ -655,7 +664,7 @@ function mergePresence(oudPlan: any, participantNaam: string | null, startReques
         else delete participants[idx].draft;
       }
     } else {
-      const nieuwDeelnemer: any = { name: participantNaam, startedAt: startRequested ? now : null, lastSeenAt: now, ...(stap ? { stap, stapAt: now } : {}), ...(typeof typt === 'boolean' ? { typt } : {}) };
+      const nieuwDeelnemer: any = { name: participantNaam, startedAt: startRequested ? now : null, lastSeenAt: now, ...(stap ? { stap, stapAt: now, ...(typeof stapClientAt === 'number' && Number.isFinite(stapClientAt) ? { stapClientAt } : {}) } : {}), ...(typeof typt === 'boolean' ? { typt } : {}) };
       if (schoonDraft !== null && Object.keys(schoonDraft).length > 0) nieuwDeelnemer.draft = schoonDraft;
       participants.push(nieuwDeelnemer);
     }
@@ -790,7 +799,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
         const body = await request.json();
         const {
-          plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap, clientId,
+          plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap, stapClientAt, clientId,
           chatBericht, chatId, stepConfirmation, generationAction, generationId, draft, gewijzigdeVelden, penTakeover, wizardBerichten, typt,
         } = body || {};
         const participantNaam = participant ? sanitizeEditedBy(participant) : null;
@@ -806,6 +815,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           : null;
         const veiligePenTakeover = penTakeover === true;
         const veiligeTypt = typeof typt === 'boolean' ? typt : null;
+        const veiligeStapClientAt = typeof stapClientAt === 'number' && Number.isFinite(stapClientAt) ? stapClientAt : null;
 
         // Chatbericht van een reisgenoot: server-side aan de geschiedenis
         // toevoegen (nooit op basis van clientdata) en lichtgewicht
@@ -1010,6 +1020,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             // Server-side diff voor activiteitendossier (behoud token + vervaldatum uit de bestaande rij)
             return bouwOpgeslagenPlan(huidigPlan, plan_data, editorNaam, {
               participant: participantNaam, startRequested: !!startRequested, beginNu: !!beginNu, stap: stap || null,
+              stapClientAt: veiligeStapClientAt,
               stepConfirmation: veiligeStepConfirmation,
               typt: veiligeTypt,
               draft: (draft && typeof draft === 'object' ? draft : undefined),
@@ -1075,7 +1086,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const body = await request.json();
   const {
-    plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap, clientId,
+    plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap, stapClientAt, clientId,
     chatBericht, chatId, stepConfirmation, generationAction, generationId, draft, gewijzigdeVelden, penTakeover, wizardBerichten, typt,
   } = body || {};
   const participantNaam = participant ? sanitizeEditedBy(participant) : null;
@@ -1090,6 +1101,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     : null;
   const veiligePenTakeoverDev = penTakeover === true;
   const veiligeTyptDev = typeof typt === 'boolean' ? typt : null;
+  const veiligeStapClientAtDev = typeof stapClientAt === 'number' && Number.isFinite(stapClientAt) ? stapClientAt : null;
 
   // Chatbericht (dev-fallback): zelfde server-side append als de echte route.
   if (typeof chatBericht === 'string' && chatBericht.trim()) {
@@ -1189,7 +1201,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   let opgeslagen: Record<string, any>;
   if (presenceOnly === true) {
-    const pres = mergePresence(devData.plan_data || {}, participantNaam, !!startRequested, !!beginNu, stap || null, (draft && typeof draft === 'object' ? draft : undefined), { penTakeover: veiligePenTakeoverDev }, veiligeTyptDev);
+    const pres = mergePresence(devData.plan_data || {}, participantNaam, !!startRequested, !!beginNu, stap || null, (draft && typeof draft === 'object' ? draft : undefined), { penTakeover: veiligePenTakeoverDev }, veiligeTyptDev, veiligeStapClientAtDev);
     opgeslagen = { ...(devData.plan_data || {}), _participants: pres.participants, _session: pres.session };
   } else {
     if (!plan_data || typeof plan_data !== 'object') {
@@ -1206,6 +1218,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const editorNaamDev = sanitizeEditedBy(editedBy);
     opgeslagen = bouwOpgeslagenPlan(devData.plan_data || {}, plan_data, editorNaamDev, {
       participant: participantNaam, startRequested: !!startRequested, beginNu: !!beginNu, stap: stap || null,
+      stapClientAt: veiligeStapClientAtDev,
       stepConfirmation: veiligeStepConfirmation,
       typt: veiligeTyptDev,
       draft: (draft && typeof draft === 'object' ? draft : undefined),

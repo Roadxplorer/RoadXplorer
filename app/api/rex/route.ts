@@ -553,12 +553,20 @@ Laat 'dagAanpassingen' leeg en 'dagVolgorde' leeg ([]) als er geen wijziging nod
         multiCountryLijst: p.multiCountryLijst,
         reisStijl: p.reisStijl,
         voertuigType: p.voertuigType,
+        camperType: p.camperType,
         gekozenHuurVoertuig: p.gekozenHuurVoertuig ? {
           title: p.gekozenHuurVoertuig.title,
+          type: p.gekozenHuurVoertuig.type,
           lengte: p.gekozenHuurVoertuig.lengte,
+          hoogte: p.gekozenHuurVoertuig.hoogte,
+          personen: p.gekozenHuurVoertuig.personen,
         } : undefined,
+        autoMerkModel: p.autoMerkModel,
+        maxTrekgewichtKg: p.maxTrekgewichtKg,
         lengteMeter: p.lengteMeter,
         hoogteMeter: p.hoogteMeter,
+        gewichtKg: p.gewichtKg,
+        milieuklasse: p.milieuklasse,
         aantalPersonen: p.aantalPersonen,
         aantalKinderen: p.aantalKinderen,
         huisdierenMee: p.huisdierenMee,
@@ -573,8 +581,9 @@ Laat 'dagAanpassingen' leeg en 'dagVolgorde' leeg ([]) als er geen wijziging nod
         maxRijUrenOpBestemming: p.maxRijUrenOpBestemming,
       };
       // NB: bewust NIET meegenomen: username, voorWie, specifiekeWensen, voertuigEigenVoorkeuren, notities,
-      // autoMerkModel, maxTrekgewichtKg, gewichtKg, milieuklasse, dagPlanningsLijst, vertrekLat, vertrekLng,
-      // aankomstLocatie (alleen als apart veld), shareToken, etc.
+      // dagPlanningsLijst, vertrekLat, vertrekLng, shareToken, etc. De voertuiggegevens
+      // (type, campertype, merk/model, maten, gewicht, trekgewicht) gaan WEL mee zodat
+      // ReX de route op het voertuig kan afstemmen.
 
       const aantalDagen = Number(sanitizedProfiel?.totaalNachten) || 7;
       const routeStijl = sanitizedProfiel?.gekozenRouteOptie || 'De Natuur & Scenic Route';
@@ -605,9 +614,28 @@ Laat 'dagAanpassingen' leeg en 'dagVolgorde' leeg ([]) als er geen wijziging nod
       const maxRijHeen = sanitizedProfiel?.maxRijUrenHeenreis || 6;
       const maxRijLokaal = sanitizedProfiel?.maxRijUrenOpBestemming || 2.5;
 
-      const voertuigBeschrijving = huurTitel 
-        ? `${huurTitel} (Lengte ca. ${voertuigLengte}m, geschikt voor ${totaalReizigers} personen)`
-        : `${isCaravan ? 'Caravan achter auto' : 'Camper'} (Lengte: ${voertuigLengte}m, Hoogte: ${voertuigHoogte}m, ${totaalReizigers} pers.)`;
+      const voertuigTypeLabels: Record<string, string> = {
+        huur_camper: 'Huurcamper (via RoadXplorer)',
+        huur_caravan: 'Huurcaravan (via RoadXplorer)',
+        eigen_camper: 'Eigen camper',
+        eigen_caravan: 'Eigen caravan achter de auto',
+        huur_auto: 'Auto',
+        fly_drive: 'Vlieg & Huur ter plekke',
+      };
+      const voertuigTypeLabel = voertuigTypeLabels[String(voertuigType)] || (isCaravan ? 'Caravan' : 'Camper');
+      const camperTypeTekst = sanitizedProfiel?.camperType ? `, campertype: ${sanitizedProfiel.camperType}` : '';
+      const autoModelTekst = sanitizedProfiel?.autoMerkModel ? `, auto: ${sanitizedProfiel.autoMerkModel}` : '';
+      const trekgewichtTekst = Number(sanitizedProfiel?.maxTrekgewichtKg) > 0
+        ? `, max trekgewicht: ${sanitizedProfiel.maxTrekgewichtKg} kg`
+        : '';
+      const gewichtTekst = Number(sanitizedProfiel?.gewichtKg) > 0
+        ? `, gewicht: ${sanitizedProfiel.gewichtKg} kg`
+        : '';
+      const milieuklasseTekst = sanitizedProfiel?.milieuklasse ? `, milieuklasse: ${sanitizedProfiel.milieuklasse}` : '';
+      const huurKm = sanitizedProfiel?.gekozenHuurVoertuig?.type ? `, type: ${sanitizedProfiel.gekozenHuurVoertuig.type}` : '';
+      const voertuigBeschrijving = huurTitel
+        ? `${huurTitel}${huurKm} (Lengte ca. ${voertuigLengte}m, Hoogte ca. ${voertuigHoogte}m, geschikt voor ${totaalReizigers} personen)`
+        : `${voertuigTypeLabel}${camperTypeTekst}${autoModelTekst} (Lengte: ${voertuigLengte}m, Hoogte: ${voertuigHoogte}m${gewichtTekst}${trekgewichtTekst}${milieuklasseTekst}, ${totaalReizigers} pers.)`;
 
       const camperErvaring = sanitizedProfiel?.camperErvaring || 'Ervaren';
       const reisritme = sanitizedProfiel?.reisritme || 'Evenwichtig tempo (afwisselend reizen en rustdagen)';
@@ -642,6 +670,7 @@ REISGEZELSCHAP & VOERTUIG:
 - Reizigers: ${totaalReizigers} personen ${sanitizedProfiel?.aantalKinderen ? `inclusief ${sanitizedProfiel.aantalKinderen} kinderen` : ''}
 - Huisdieren: ${sanitizedProfiel?.huisdierenMee ? 'Ja (alle geselecteerde campings MOETEN honden/huisdieren toelaten)' : 'Nee'}
 - Vervoermiddel: ${voertuigBeschrijving}
+- VOERTUIGAFSTEMMING (verplicht): Stem de route, wegtipes en campings af op dit specifieke voertuig (${voertuigTypeLabel}${camperTypeTekst}${autoModelTekst}).${isCaravan ? ' Houd rekening met de caravantrekker, trekgewicht, lengte van de combinatie en kies campings met ruime, goed bereikbare plaatsen en geschikte toegangswegen (vermijd smalle steile straatjes in historische centra).' : ' Houd rekening met de lengte, hoogte en het gewicht van deze camper: vermijd lage tunnels/bruggen, smalle bergwegen, steile haarspeldbochten en campings die niet geschikt zijn voor dit formaat; kies campings met voldoende ruime inritten en keerplaatsen.'}
 - Max rij-uren per dag tijdens doorreis/heenreis: ${isFlyDrive ? 'Geen — vliegtuig & Drive, start direct op bestemming' : `maximaal ${maxRijHeen} uur`}.
 - Max rij-uren per dag op bestemming: maximaal ${maxRijLokaal} uur.
 - Budgetniveau: ${sanitizedProfiel?.budgetNiveau || 'Comfort'}

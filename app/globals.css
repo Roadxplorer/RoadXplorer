@@ -310,18 +310,19 @@ body {
 @keyframes loDestTitle { 0% { opacity: 0; transform: translateY(10px) scale(0.95); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
 
 @utility animate-unfold {
-  animation: unfold 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: unfold 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
   transform-origin: top center;
+  will-change: transform, opacity;
 }
 
 @keyframes unfold {
   0% {
-    opacity: 1;
-    transform: perspective(800px) rotateX(-8deg) translateY(10px) scale(0.98);
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
   }
   100% {
     opacity: 1;
-    transform: perspective(800px) rotateX(0) translateY(0) scale(1);
+    transform: translateY(0) scale(1);
   }
 }
 
