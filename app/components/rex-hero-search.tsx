@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useMemo, useRef, useState, type FormEvent } from 'react';
+import React, { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Van, Car, MapPin, CalendarDays, Users, ArrowRight } from 'lucide-react';
+import { Van, Car, MapPin, ArrowRight } from 'lucide-react';
 
 const VOERTUIG_TABS = [
   { id: 'camper', label: 'Camper', icon: Van },
@@ -42,9 +42,15 @@ export default function RexHeroSearch() {
   const [activeTab, setActiveTab] = useState<(typeof VOERTUIG_TABS)[number]['id']>('camper');
   const [destination, setDestination] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [startDate, setStartDate] = useState('');
+  const [todayString, setTodayString] = useState('');
   const [days, setDays] = useState(14);
   const [travelers, setTravelers] = useState(2);
   const blurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    setTodayString(new Date().toISOString().slice(0, 10));
+  }, []);
 
   const suggesties = useMemo(() => {
     const q = destination.trim().toLowerCase();
@@ -57,6 +63,7 @@ export default function RexHeroSearch() {
     const params = new URLSearchParams();
     params.set('vehicle', activeTab);
     if (destination.trim()) params.set('destination', destination.trim());
+    if (startDate) params.set('startDate', startDate);
     params.set('days', String(days));
     params.set('travelers', String(travelers));
     router.push(`/reisplanner?${params.toString()}`);
@@ -93,9 +100,9 @@ export default function RexHeroSearch() {
         onSubmit={handleSubmit}
         className="rounded-2xl border border-white/15 bg-[#071B25]/60 p-2 backdrop-blur-xl shadow-[0_18px_50px_-18px_rgba(0,0,0,0.75)]"
       >
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-stretch">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.85fr)_minmax(0,1fr)_auto] gap-2 items-stretch">
           {/* Bestemming */}
-          <div className="relative md:col-span-4 rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2">
+          <div className="relative sm:col-span-2 lg:col-span-1 rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2">
             <label htmlFor="hero-destination-input" className="block text-[9px] font-black uppercase tracking-[0.14em] text-white/50 mb-0.5">
               Bestemming
             </label>
@@ -108,7 +115,7 @@ export default function RexHeroSearch() {
                 onChange={(e) => { setDestination(e.target.value); setShowSuggestions(true); }}
                 onFocus={() => setShowSuggestions(true)}
                 onBlur={() => { blurTimerRef.current = setTimeout(() => setShowSuggestions(false), 150); }}
-                placeholder="Noorwegen, Schotland..."
+                placeholder="Bijv. Noorwegen"
                 autoComplete="off"
                 className="w-full min-w-0 bg-transparent text-xs font-semibold text-white placeholder:text-white/45 outline-none"
               />
@@ -134,48 +141,58 @@ export default function RexHeroSearch() {
             )}
           </div>
 
+          {/* Wanneer (date picker) */}
+          <div className="rounded-xl bg-white/[0.04] border border-white/10 px-2.5 py-2">
+            <label htmlFor="hero-date-input" className="block text-[9px] font-black uppercase tracking-[0.14em] text-white/50 mb-0.5">
+              Wanneer
+            </label>
+            <input
+              id="hero-date-input"
+              type="date"
+              value={startDate}
+              min={todayString || undefined}
+              onChange={(e) => setStartDate(e.target.value)}
+              aria-label="Startdatum van de reis"
+              className="w-full min-w-0 bg-transparent text-[11px] font-semibold text-white outline-none cursor-pointer [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer"
+            />
+          </div>
+
           {/* Reisduur */}
-          <div className="md:col-span-2 rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2">
+          <div className="rounded-xl bg-white/[0.04] border border-white/10 px-2.5 py-2">
             <label htmlFor="hero-days-select" className="block text-[9px] font-black uppercase tracking-[0.14em] text-white/50 mb-0.5">
               Reisduur
             </label>
-            <div className="flex items-center gap-2">
-              <CalendarDays className="w-4 h-4 text-[#8FE3DB] shrink-0" />
-              <select
-                id="hero-days-select"
-                value={days}
-                onChange={(e) => setDays(Number(e.target.value))}
-                className="w-full min-w-0 bg-transparent text-xs font-semibold text-white outline-none cursor-pointer [&>option]:text-[#0B2735]"
-              >
-                {REISDUUR_OPTIES.map((optie) => (
-                  <option key={optie.value} value={optie.value}>{optie.label}</option>
-                ))}
-              </select>
-            </div>
+            <select
+              id="hero-days-select"
+              value={days}
+              onChange={(e) => setDays(Number(e.target.value))}
+              className="w-full min-w-0 bg-transparent text-xs font-semibold text-white outline-none cursor-pointer [&>option]:text-[#0B2735]"
+            >
+              {REISDUUR_OPTIES.map((optie) => (
+                <option key={optie.value} value={optie.value}>{optie.label}</option>
+              ))}
+            </select>
           </div>
 
           {/* Reizigers */}
-          <div className="md:col-span-3 rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2">
+          <div className="rounded-xl bg-white/[0.04] border border-white/10 px-2.5 py-2">
             <label htmlFor="hero-travelers-select" className="block text-[9px] font-black uppercase tracking-[0.14em] text-white/50 mb-0.5">
               Reizigers
             </label>
-            <div className="flex items-center gap-2">
-              <Users className="w-4 h-4 text-[#8FE3DB] shrink-0" />
-              <select
-                id="hero-travelers-select"
-                value={travelers}
-                onChange={(e) => setTravelers(Number(e.target.value))}
-                className="w-full min-w-0 bg-transparent text-xs font-semibold text-white outline-none cursor-pointer [&>option]:text-[#0B2735]"
-              >
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <option key={n} value={n}>{n} {n === 1 ? 'reiziger' : 'reizigers'}</option>
-                ))}
-              </select>
-            </div>
+            <select
+              id="hero-travelers-select"
+              value={travelers}
+              onChange={(e) => setTravelers(Number(e.target.value))}
+              className="w-full min-w-0 bg-transparent text-xs font-semibold text-white outline-none cursor-pointer [&>option]:text-[#0B2735]"
+            >
+              {[1, 2, 3, 4, 5].map((n) => (
+                <option key={n} value={n}>{n} {n === 1 ? 'reiziger' : 'reizigers'}</option>
+              ))}
+            </select>
           </div>
 
           {/* Submit */}
-          <div className="md:col-span-3">
+          <div className="sm:col-span-2 lg:col-span-1 min-w-[150px]">
             <button
               type="submit"
               className="w-full h-full min-h-[52px] rounded-xl bg-[#D6A23A] hover:bg-[#e3b453] text-[#0B2735] font-black text-xs sm:text-sm px-3 transition shadow-lg shadow-black/20 flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
@@ -189,14 +206,6 @@ export default function RexHeroSearch() {
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] text-white/55">
         <span>ReX vult je wensen in en stelt de route stap voor stap samen.</span>
-        {(activeTab === 'camper' || activeTab === 'caravan') && (
-          <a
-            href={`/voertuigen?type=${activeTab}`}
-            className="font-bold text-white/70 hover:text-white underline underline-offset-2"
-          >
-            Of bekijk huur{activeTab === 'camper' ? 'campers' : 'caravans'} →
-          </a>
-        )}
       </div>
     </div>
   );

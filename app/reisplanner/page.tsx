@@ -304,7 +304,8 @@ export default function ReisplannerPage() {
     const destParam = params.get('destination');
     const daysParam = Number(params.get('days'));
     const travelersParam = Number(params.get('travelers'));
-    if (!tokenFromUrl && !codeUitUrl && (vehicleParam || destParam || daysParam || travelersParam)) {
+    const startDateParam = params.get('startDate') || '';
+    if (!tokenFromUrl && !codeUitUrl && (vehicleParam || destParam || daysParam || travelersParam || startDateParam)) {
       prefillUitUrlRef.current = true;
       setAlleenPlannen(true);
       const vehicleMap: Record<string, string> = { camper: 'eigen_camper', caravan: 'eigen_caravan', auto: 'huur_auto' };
@@ -312,10 +313,30 @@ export default function ReisplannerPage() {
       const landMatch = destParam
         ? WORLD_DESTINATIONS.find((l) => l.naam.toLowerCase() === String(destParam).trim().toLowerCase())
         : undefined;
+      const aantalDagen = Number.isFinite(daysParam) && daysParam > 1 ? Math.round(daysParam) : null;
+      const geldigeStart = /^\d{4}-\d{2}-\d{2}$/.test(startDateParam) ? startDateParam : null;
+      let datumVelden: Record<string, any> = {};
+      if (geldigeStart) {
+        const start = new Date(`${geldigeStart}T00:00:00`);
+        let eindDatum: string | undefined;
+        if (!Number.isNaN(start.getTime()) && aantalDagen) {
+          const eind = new Date(start);
+          eind.setDate(eind.getDate() + Math.max(0, aantalDagen - 1));
+          eindDatum = eind.toISOString().slice(0, 10);
+        }
+        datumVelden = {
+          startDatum: geldigeStart,
+          ...(eindDatum ? { eindDatum } : {}),
+          datumsFlexibel: false,
+          ...(aantalDagen ? { totaalNachten: Math.max(1, aantalDagen - 1) } : {}),
+        };
+      } else if (aantalDagen) {
+        datumVelden = { datumsFlexibel: true, totaalNachten: Math.max(1, aantalDagen - 1) };
+      }
       setProfiel((prev: any) => ({
         ...prev,
         ...(destParam ? { bestemming: landMatch ? landMatch.naam : String(destParam).trim(), ...(landMatch ? { multiCountryLijst: [landMatch.naam] } : {}) } : {}),
-        ...(Number.isFinite(daysParam) && daysParam > 1 ? { datumsFlexibel: true, totaalNachten: Math.max(1, Math.round(daysParam) - 1) } : {}),
+        ...datumVelden,
         ...(Number.isFinite(travelersParam) && travelersParam >= 1 ? { aantalPersonen: Math.max(1, Math.round(travelersParam)) } : {}),
         ...(gekozenVoertuig ? { reisStijl: 'rijvakantie', voertuigType: gekozenVoertuig } : {}),
       }));

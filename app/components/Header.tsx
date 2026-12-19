@@ -250,7 +250,6 @@ function HeaderContent() {
               <span className="text-[10px] bg-[#D6A23A]/20 text-[#0B2735] font-extrabold px-1.5 py-0.2 rounded-full">AI</span>
             </button>
             <Link href="/#inspiratie" className={navClass('/#inspiratie')} title="Populaire routes">Populaire routes</Link>
-            <Link href="/#hoe-het-werkt" className={navClass('/#hoe-het-werkt')} title="Hoe het werkt">Hoe het werkt</Link>
             <Link href="/#over-ons" className={navClass('/#over-ons')} title="Over ons">Over ons</Link>
           </nav>
 
@@ -368,10 +367,6 @@ function HeaderContent() {
               </button>
               <Link href="/#inspiratie" className="py-3 border-b border-gray-50 flex items-center justify-between touch-target tap-highlight-none">
                 <span>Populaire routes</span>
-                <span>&rarr;</span>
-              </Link>
-              <Link href="/#hoe-het-werkt" className="py-3 border-b border-gray-50 flex items-center justify-between touch-target tap-highlight-none">
-                <span>Hoe het werkt</span>
                 <span>&rarr;</span>
               </Link>
               <Link href="/#over-ons" className="py-3 border-b border-gray-50 flex items-center justify-between touch-target tap-highlight-none">

@@ -53,6 +53,11 @@ export async function GET(request: Request) {
       const plan = (rij.plan_data || {}) as Record<string, unknown>;
       const land = String(plan.bestemming || rij.bestemming || '').trim();
       if (!land) continue;
+      // Sla generieke/lege werkgegevens over (drafts zonder gekozen bestemming).
+      const landLower = land.toLowerCase();
+      if (['gedeelde reis', 'reis', 'onbekend', 'mijn reis', 'draft', 'test'].includes(landLower)) continue;
+      const heeftPlanning = Array.isArray(plan.dagPlanningsLijst) && plan.dagPlanningsLijst.length > 0;
+      if (!heeftPlanning && !Number(plan.totaalNachten)) continue;
 
       const sleutel = land.toLowerCase();
       if (!groepen.has(sleutel)) {
