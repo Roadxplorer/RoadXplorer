@@ -1591,10 +1591,10 @@ export default function ReisplannerPage() {
         return;
       }
 
-      // Token ontvangen: toon modal met token (geen Stripe redirect meer).
+      // Token ontvangen: navigeer naar de shared-URL zodat isSharedMode true wordt,
+      // laadGedeeldeReis draait en de naam-modal per browser verschijnt.
       if (typeof window !== 'undefined') {
-        setSharedToken(payData.token);
-        setShowShareModal(true);
+        window.location.href = `/reisplanner?t=${payData.token}`;
       }
     } catch (e: any) {
       setSharePayError(e.message || 'Fout bij starten delen.');
@@ -2349,7 +2349,6 @@ export default function ReisplannerPage() {
                 penHolderNaam={penHolderNaamServer}
                 penHolderTypt={rexTyptRemote && !isPenHolder}
                 rexTyptRemote={rexTyptRemote}
-                onNeemPen={neemPen}
                 stapBevestigingen={stapBevestigingen}
                 sharedToken={sharedToken}
                 broadcastKalenderMaand={broadcastKalenderMaand}
