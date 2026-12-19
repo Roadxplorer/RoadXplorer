@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { getDestinationImage, fallbackImage } from '@/app/reisplanner/components/destination-images';
 
 type Groep = {
   land: string;
@@ -57,7 +58,7 @@ export async function GET(request: Request) {
       const landLower = land.toLowerCase();
       if (['gedeelde reis', 'reis', 'onbekend', 'mijn reis', 'draft', 'test'].includes(landLower)) continue;
       const heeftPlanning = Array.isArray(plan.dagPlanningsLijst) && plan.dagPlanningsLijst.length > 0;
-      if (!heeftPlanning && !Number(plan.totaalNachten)) continue;
+      if (!heeftPlanning) continue;
 
       const sleutel = land.toLowerCase();
       if (!groepen.has(sleutel)) {
@@ -87,16 +88,21 @@ export async function GET(request: Request) {
     const reizen = Array.from(groepen.values())
       .sort((a, b) => b.aantal - a.aantal)
       .slice(0, limiet)
-      .map((groep) => ({
-        land: groep.land,
-        aantal: groep.aantal,
-        dagen: gemiddelde(groep.dagen),
-        stops: gemiddelde(groep.stops),
-        tags: Array.from(groep.tags.entries())
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, 3)
-          .map(([tag]) => tag),
-      }));
+      .map((groep) => {
+        const basisFoto = getDestinationImage(groep.land) || fallbackImage(groep.land);
+        const foto = basisFoto.replace(/w=600/g, 'w=1200');
+        return {
+          land: groep.land,
+          aantal: groep.aantal,
+          dagen: gemiddelde(groep.dagen),
+          stops: gemiddelde(groep.stops),
+          foto,
+          tags: Array.from(groep.tags.entries())
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 3)
+            .map(([tag]) => tag),
+        };
+      });
 
     return NextResponse.json({ success: true, reizen });
   } catch (e) {

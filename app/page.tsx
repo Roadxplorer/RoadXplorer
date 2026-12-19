@@ -32,6 +32,7 @@ type PopulaireReis = {
   dagen: number;
   stops: number;
   tags: string[];
+  foto?: string;
 };
 
 const REIS_GRADIENTS = [
@@ -65,13 +66,15 @@ function RoutePin({
 }) {
   return (
     <div className={`absolute ${positionClass} z-20 flex flex-col items-center pointer-events-none`}>
-      <div className="relative flex flex-col items-center drop-shadow-[0_6px_14px_rgba(0,0,0,0.5)]">
-        <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/95 border-2 border-white flex items-center justify-center shadow-xl">
-          <Icon className="w-4 h-4 sm:w-5 sm:h-5 text-[#0B7A7B]" />
-        </div>
-        <div className="w-0 h-0 border-l-[6px] border-r-[6px] border-t-[9px] border-l-transparent border-r-transparent border-t-white/95 -mt-px" />
+      <div className="relative flex flex-col items-center">
+        <span className="absolute -top-3 h-16 w-16 rounded-full bg-[#E9C16F]/20 blur-xl" />
+        <span className="relative flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-white via-[#F4FBFA] to-[#D3ECE9] border border-white shadow-[0_10px_28px_rgba(0,0,0,0.55)] ring-2 ring-[#E9C16F]/70">
+          <span className="absolute inset-1 rounded-full border border-[#0B7A7B]/20" />
+          <Icon className="relative w-4 h-4 sm:w-5 sm:h-5 text-[#0B7A7B]" />
+        </span>
+        <span className="w-2.5 h-2.5 rotate-45 bg-white border-r border-b border-[#E9C16F]/60 -mt-1.5 shadow-md" />
       </div>
-      <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-white/20 bg-[#071B25]/80 backdrop-blur-xl px-2 py-1.5 shadow-2xl">
+      <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-white/20 bg-[#071B25]/42 backdrop-blur-2xl px-2 py-1.5 shadow-2xl">
         <span
           className="w-10 h-10 rounded-lg overflow-hidden border border-white/20 shrink-0 bg-cover"
           style={{ backgroundImage: `url('${HOMEPAGE_BG}')`, backgroundPosition: bgPos }}
@@ -135,6 +138,7 @@ export default function Home() {
             className="object-cover object-center"
           />
           <div className="absolute inset-0 bg-gradient-to-r from-[#04151E]/95 via-[#051A24]/72 to-[#04151E]/20" />
+          <div className="absolute inset-y-0 right-0 w-[55%] bg-gradient-to-l from-[#072F45]/90 via-[#082C40]/55 to-transparent" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#04151E]/85 via-transparent to-[#04151E]/35" />
         </div>
 
@@ -229,13 +233,16 @@ export default function Home() {
 
             {/* RIGHT — routekaart met echte markers, foto-kaartjes en route-lijn */}
             <div className="hidden lg:block lg:col-span-5 relative h-[600px]" aria-hidden="true">
-              {/* Mini-kaart label */}
-              <div className="absolute left-0 top-1 z-20 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-[#071B25]/65 backdrop-blur-md px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.14em] text-white/80">
-                <Route className="w-3.5 h-3.5 text-[#E9C16F]" /> Routekaart · Noorwegen
-              </div>
 
               {/* Gestippelde route */}
               <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 760 600" preserveAspectRatio="none" fill="none">
+                <path
+                  d="M95 430 C 190 390, 235 330, 345 315 S 520 245, 610 160"
+                  stroke="#E9C16F"
+                  strokeWidth="8"
+                  strokeLinecap="round"
+                  opacity="0.14"
+                />
                 <path
                   d="M95 430 C 190 390, 235 330, 345 315 S 520 245, 610 160"
                   stroke="#E9C16F"
@@ -249,7 +256,7 @@ export default function Home() {
               </svg>
 
               {/* Route status card */}
-              <div className="absolute top-0 right-0 z-10 w-[270px] rounded-2xl border border-white/20 bg-[#34484B]/70 backdrop-blur-xl shadow-2xl p-4">
+              <div className="absolute top-0 right-0 z-10 w-[270px] rounded-2xl border border-white/20 bg-[#071B25]/42 backdrop-blur-2xl shadow-2xl p-4">
                 <div className="flex items-center gap-2 text-[11px] font-bold text-white/85">
                   <span className="w-6 h-6 rounded-lg bg-white/15 flex items-center justify-center">
                     <Sparkles className="w-3.5 h-3.5 text-[#E9C16F]" />
@@ -294,7 +301,7 @@ export default function Home() {
               />
 
               {/* Dagkaart */}
-              <div className="absolute right-0 bottom-[92px] z-10 w-[255px] rounded-2xl border border-white/20 bg-[#34484B]/70 backdrop-blur-xl shadow-2xl p-3.5">
+              <div className="absolute right-0 bottom-[92px] z-10 w-[255px] rounded-2xl border border-white/20 bg-[#071B25]/42 backdrop-blur-2xl shadow-2xl p-3.5">
                 <p className="text-[11px] font-black text-white">Dag 4: Geiranger naar Trollstigen</p>
                 <p className="mt-1.5 text-[10px] font-medium text-white/80 flex items-center gap-1.5">
                   <Route className="w-3 h-3 text-[#8FE3DB]" /> 85 km · 1u 45m rijden
@@ -305,7 +312,7 @@ export default function Home() {
               </div>
 
               {/* Review-kaart met foto */}
-              <div className="absolute left-0 bottom-0 z-10 w-[270px] rounded-2xl border border-white/20 bg-[#34484B]/70 backdrop-blur-xl shadow-2xl p-3 flex items-center gap-3">
+              <div className="absolute left-0 bottom-0 z-10 w-[270px] rounded-2xl border border-white/20 bg-[#071B25]/42 backdrop-blur-2xl shadow-2xl p-3 flex items-center gap-3">
                 <span
                   className="w-14 h-14 rounded-xl border border-white/20 shrink-0 bg-cover shadow-inner"
                   style={{ backgroundImage: `url('${HOMEPAGE_BG}')`, backgroundPosition: '62% 42%' }}
@@ -376,15 +383,24 @@ export default function Home() {
             </div>
           ) : populaireReizen.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {populaireReizen.map((trip, idx) => (
+              {populaireReizen.map((trip) => (
                 <Link
                   key={trip.land}
-                  href={`/reisplanner?destination=${encodeURIComponent(trip.land)}&vehicle=camper`}
+                  href={`/reisplanner?voorbeeld=${encodeURIComponent(trip.land)}`}
                   className="group bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex flex-col transition-all duration-300 hover:shadow-xl hover:-translate-y-1 hover:border-gold/40"
                 >
-                  <div className={`relative h-32 bg-gradient-to-br ${REIS_GRADIENTS[idx % REIS_GRADIENTS.length]} flex items-center justify-center overflow-hidden`}>
-                    <Mountain className="w-10 h-10 text-white/60 transition-transform duration-500 group-hover:scale-110" />
-                    <span className="absolute top-2.5 left-2.5 text-[9px] font-bold bg-white/90 text-navy px-2 py-0.5 rounded-full backdrop-blur-sm shadow-sm">
+                  <div className="relative h-40 bg-gradient-to-br from-[#0B2735] via-[#0B7A7B] to-[#0B2735] overflow-hidden">
+                    {trip.foto && (
+                      <img
+                        src={trip.foto}
+                        alt={`Reis naar ${trip.land}`}
+                        loading="lazy"
+                        className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                      />
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#0B2735]/75 via-[#0B2735]/10 to-black/10" />
+                    <span className="absolute top-2.5 left-2.5 text-[9px] font-black uppercase tracking-wider bg-white/90 text-navy px-2.5 py-1 rounded-full backdrop-blur-sm shadow-sm">
                       {trip.aantal > 0 ? `${trip.aantal}× opgeslagen` : 'Opgeslagen reis'}
                     </span>
                     <button
@@ -395,9 +411,12 @@ export default function Home() {
                     >
                       <Heart className={`w-4 h-4 ${bewaardeLanden.has(trip.land) ? 'fill-current' : ''}`} />
                     </button>
+                    <div className="absolute left-3 bottom-2.5 right-3">
+                      <h3 className="text-lg font-black text-white drop-shadow-md">{trip.land}</h3>
+                      <p className="text-[10px] font-semibold text-white/80">Bekijk voorbeeld-reisdashboard →</p>
+                    </div>
                   </div>
                   <div className="flex flex-col flex-1 p-4">
-                    <h3 className="font-bold text-sm text-navy mb-1">{trip.land}</h3>
                     <p className="text-[11px] text-gray-500 mb-3 flex items-center gap-3">
                       <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> {trip.dagen > 0 ? `${trip.dagen} dagen` : 'Flexibele duur'}</span>
                       <span className="flex items-center gap-1"><MapPin className="w-3 h-3" /> {trip.stops > 0 ? `${trip.stops} stops` : 'Route op maat'}</span>
@@ -434,71 +453,6 @@ export default function Home() {
       </section>
 
 
-      {/* ============================================================ */}
-      {/* FOOTER                                                        */}
-      {/* ============================================================ */}
-      <footer id="over-ons" className="bg-navy text-white relative overflow-hidden scroll-mt-24">
-        <div className="w-full grid grid-cols-1 lg:grid-cols-12 items-center">
-          <div className="lg:col-span-8 py-12 sm:py-14 px-6 sm:px-8 md:px-12 grid grid-cols-1 md:grid-cols-5 gap-8 items-center">
-            <div className="md:col-span-2 space-y-4">
-              <div className="w-10 h-10 rounded-full border border-gold/40 flex items-center justify-center text-gold">
-                <Leaf className="w-5 h-5" />
-              </div>
-              <h3 className="text-xl md:text-2xl font-bold leading-snug">
-                Slimmere reizen <br />voor een mooiere wereld
-              </h3>
-              <p className="text-xs text-gray-300 leading-relaxed">
-                We maken camperreizen toegankelijker, duurzamer en persoonlijker. Dankzij ReX, lokale partners en een community van reizigers.
-              </p>
-              <button
-                onClick={() => alert('Het verhaal van RoadXplorer wordt geopend...')}
-                className="inline-flex items-center space-x-2 px-5 py-2.5 rounded-full border border-white/30 text-xs font-semibold hover:bg-white/10 transition"
-              >
-                <span>Lees ons verhaal</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            <div className="md:col-span-1 text-center md:border-l md:border-white/10 px-2 space-y-1.5">
-              <div className="flex justify-center text-gold mb-1">
-                <Users2 className="w-7 h-7" />
-              </div>
-              <span className="block text-xl md:text-2xl font-bold text-gold">600.000+</span>
-              <span className="text-[11px] text-gray-300 leading-tight block">Campers &amp; caravans in Nederland</span>
-            </div>
-
-            <div className="md:col-span-1 text-center border-l border-white/10 px-2 space-y-1.5">
-              <div className="flex justify-center text-gold mb-1">
-                <Leaf className="w-7 h-7" />
-              </div>
-              <span className="block text-xl md:text-2xl font-bold text-gold">Minder CO₂</span>
-              <span className="text-[11px] text-gray-300 leading-tight block">door slim gebruik</span>
-            </div>
-
-            <div className="md:col-span-1 text-center border-l border-white/10 px-2 space-y-1.5">
-              <div className="flex justify-center text-gold mb-1">
-                <Star className="w-7 h-7 fill-gold text-gold" />
-              </div>
-              <span className="block text-xl md:text-2xl font-bold text-gold">4,8/5</span>
-              <span className="text-[11px] text-gray-300 leading-tight block">Klantbeoordeling</span>
-            </div>
-          </div>
-
-          <div className="lg:col-span-4 relative h-64 sm:h-72 lg:h-full min-h-[300px] overflow-hidden w-full">
-            <div
-              className="absolute inset-0 bg-cover bg-center bg-no-repeat w-full h-full lg:[clip-path:polygon(20%_0%,100%_0%,100%_100%,0%_100%)]"
-              style={{ backgroundImage: `url('${HOMEPAGE_BG}')` }}
-            >
-              <div className="absolute inset-0 bg-navy/20" />
-              <div className="absolute inset-0 flex items-center justify-center p-6">
-                <span className="font-handwriting text-white text-3xl sm:text-4xl md:text-5xl tracking-wide drop-shadow-lg text-center rotate-[-6deg]">
-                  Good People Great Places
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }

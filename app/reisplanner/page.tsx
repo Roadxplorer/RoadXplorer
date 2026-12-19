@@ -277,7 +277,27 @@ export default function ReisplannerPage() {
     const params = new URLSearchParams(window.location.search);
     const tokenFromUrl = params.get('t') || params.get('token') || '';
     const codeUitUrl = params.get('c') || params.get('code') || '';
+    const voorbeeldParam = params.get('voorbeeld') || params.get('demo') || '';
     sharedTokenFromUrlRef.current = tokenFromUrl;
+    if (!tokenFromUrl && !codeUitUrl && voorbeeldParam) {
+      prefillUitUrlRef.current = true;
+      setAlleenPlannen(true);
+      setReiscodeFout(null);
+      void (async () => {
+        try {
+          const res = await fetch(`/api/populaire-reizen/voorbeeld?land=${encodeURIComponent(voorbeeldParam)}`);
+          const data = await res.json().catch(() => null);
+          if (res.ok && data?.success && data.plan_data) {
+            const pd = data.plan_data;
+            setProfiel((prev: any) => ({ ...prev, ...pd, username: pd.username || 'Reiziger' }));
+            setStap('overzicht_afronding');
+            window.history.replaceState({}, document.title, window.location.pathname);
+          } else {
+            setReiscodeFout(data?.fout || 'Geen voorbeeldreis gevonden voor deze bestemming.');
+          }
+        } catch {}
+      })();
+    }
     if (codeUitUrl && /^\d{8}$/.test(codeUitUrl)) {
       reiscodeUitUrlRef.current = codeUitUrl;
       setEigenReiscode(codeUitUrl);
@@ -305,7 +325,8 @@ export default function ReisplannerPage() {
     const daysParam = Number(params.get('days'));
     const travelersParam = Number(params.get('travelers'));
     const startDateParam = params.get('startDate') || '';
-    if (!tokenFromUrl && !codeUitUrl && (vehicleParam || destParam || daysParam || travelersParam || startDateParam)) {
+    const endDateParam = params.get('endDate') || '';
+    if (!tokenFromUrl && !codeUitUrl && (vehicleParam || destParam || daysParam || travelersParam || startDateParam || endDateParam)) {
       prefillUitUrlRef.current = true;
       setAlleenPlannen(true);
       const vehicleMap: Record<string, string> = { camper: 'eigen_camper', caravan: 'eigen_caravan', auto: 'huur_auto' };
@@ -313,10 +334,25 @@ export default function ReisplannerPage() {
       const landMatch = destParam
         ? WORLD_DESTINATIONS.find((l) => l.naam.toLowerCase() === String(destParam).trim().toLowerCase())
         : undefined;
-      const aantalDagen = Number.isFinite(daysParam) && daysParam > 1 ? Math.round(daysParam) : null;
       const geldigeStart = /^\d{4}-\d{2}-\d{2}$/.test(startDateParam) ? startDateParam : null;
+      const geldigeEind = /^\d{4}-\d{2}-\d{2}$/.test(endDateParam) ? endDateParam : null;
+      let aantalDagen = Number.isFinite(daysParam) && daysParam > 1 ? Math.round(daysParam) : null;
+      if (geldigeStart && geldigeEind) {
+        const s = new Date(`${geldigeStart}T00:00:00`);
+        const e = new Date(`${geldigeEind}T00:00:00`);
+        if (!Number.isNaN(s.getTime()) && !Number.isNaN(e.getTime()) && e >= s) {
+          aantalDagen = Math.round((e.getTime() - s.getTime()) / 86400000) + 1;
+        }
+      }
       let datumVelden: Record<string, any> = {};
-      if (geldigeStart) {
+      if (geldigeStart && geldigeEind) {
+        datumVelden = {
+          startDatum: geldigeStart,
+          eindDatum: geldigeEind,
+          datumsFlexibel: false,
+          totaalNachten: Math.max(1, (aantalDagen || 2) - 1),
+        };
+      } else if (geldigeStart) {
         const start = new Date(`${geldigeStart}T00:00:00`);
         let eindDatum: string | undefined;
         if (!Number.isNaN(start.getTime()) && aantalDagen) {

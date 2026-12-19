@@ -2,7 +2,11 @@
 
 import React, { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Van, Car, MapPin, ArrowRight } from 'lucide-react';
+import { DayPicker } from 'react-day-picker';
+import 'react-day-picker/dist/style.css';
+import { format, isValid } from 'date-fns';
+import { nl } from 'date-fns/locale';
+import { Van, Car, MapPin, Users, ArrowRight, CalendarDays, ChevronDown } from 'lucide-react';
 
 const VOERTUIG_TABS = [
   { id: 'camper', label: 'Camper', icon: Van },
@@ -30,26 +34,50 @@ const BESTEMMINGEN = [
   'Nieuw-Zeeland',
 ];
 
-const REISDUUR_OPTIES = [
-  { value: 7, label: '7 dagen' },
-  { value: 10, label: '10 dagen' },
-  { value: 14, label: '14 dagen' },
-  { value: 21, label: '21 dagen' },
-];
+const KALENDER_CLASSNAMES = {
+  root: 'rdp',
+  month: 'space-y-2',
+  months: 'relative flex flex-row gap-4 justify-center',
+  month_caption: 'flex items-center justify-center py-1 px-14',
+  caption_label: 'font-bold text-sm text-[#0B2735]',
+  nav: 'absolute top-0 left-0 right-0 flex items-center justify-between px-1 pointer-events-none',
+  button_previous: 'pointer-events-auto p-1.5 rounded-lg hover:bg-gray-100 text-[#0B7A7B] transition',
+  button_next: 'pointer-events-auto p-1.5 rounded-lg hover:bg-gray-100 text-[#0B7A7B] transition',
+  weeks: 'flex flex-col gap-1.5 min-h-[15rem]',
+  week: 'flex gap-[2px]',
+  weekdays: 'flex gap-[2px]',
+  weekday: 'w-[1.75rem] sm:w-[2rem] md:w-[2.2rem] text-center text-[10px] font-bold text-gray-500 uppercase',
+  day: 'w-[1.75rem] sm:w-[2rem] md:w-[2.2rem] h-[1.75rem] sm:h-[2rem] md:h-[2.2rem] flex items-center justify-center text-xs font-medium text-[#0B2735] rounded-lg hover:bg-[#0B7A7B]/10 transition',
+  day_button: 'w-full h-full flex items-center justify-center',
+  selected: 'bg-[#0B7A7B] text-white hover:bg-[#0B4455]',
+  range_start: 'bg-[#0B7A7B] text-white rounded-l-lg',
+  range_end: 'bg-[#0B7A7B] text-white rounded-r-lg',
+  range_middle: 'bg-[#0B7A7B]/20 text-[#0B7A7B] rounded-none',
+  today: 'ring-2 ring-[#D6A23A]',
+  outside: 'text-gray-300',
+  disabled: 'text-gray-300 cursor-not-allowed opacity-50 line-through',
+};
 
 export default function RexHeroSearch() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<(typeof VOERTUIG_TABS)[number]['id']>('camper');
   const [destination, setDestination] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const [startDate, setStartDate] = useState('');
-  const [todayString, setTodayString] = useState('');
-  const [days, setDays] = useState(14);
+  const [dateRange, setDateRange] = useState<{ from?: Date; to?: Date }>({});
+  const [showDatePicker, setShowDatePicker] = useState(false);
   const [travelers, setTravelers] = useState(2);
+  const [vandaag, setVandaag] = useState<Date | null>(null);
   const blurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const datePickerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    setTodayString(new Date().toISOString().slice(0, 10));
+    setVandaag(new Date());
+    const onPointerDown = (e: PointerEvent) => {
+      if (!datePickerRef.current) return;
+      if (!datePickerRef.current.contains(e.target as Node)) setShowDatePicker(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
   }, []);
 
   const suggesties = useMemo(() => {
@@ -58,13 +86,29 @@ export default function RexHeroSearch() {
     return BESTEMMINGEN.filter((land) => land.toLowerCase().includes(q)).slice(0, 6);
   }, [destination]);
 
+  const datumLabel = useMemo(() => {
+    const { from, to } = dateRange;
+    if (!from) return 'Kies je datums';
+    if (!to) return `${format(from, 'd MMM', { locale: nl })} – kies einddatum`;
+    const zelfdeJaar = from.getFullYear() === to.getFullYear();
+    const start = format(from, zelfdeJaar ? 'd MMM' : 'd MMM yyyy', { locale: nl });
+    const eind = format(to, 'd MMM yyyy', { locale: nl });
+    return `${start} – ${eind}`;
+  }, [dateRange]);
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
+    const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLElement | null;
+    if (submitter && submitter.id !== 'hero-rex-submit') {
+      return;
+    }
     const params = new URLSearchParams();
     params.set('vehicle', activeTab);
     if (destination.trim()) params.set('destination', destination.trim());
-    if (startDate) params.set('startDate', startDate);
-    params.set('days', String(days));
+    const from = dateRange.from;
+    const to = dateRange.to || dateRange.from;
+    if (from && isValid(from)) params.set('startDate', format(from, 'yyyy-MM-dd'));
+    if (to && isValid(to)) params.set('endDate', format(to, 'yyyy-MM-dd'));
     params.set('travelers', String(travelers));
     router.push(`/reisplanner?${params.toString()}`);
   };
@@ -100,7 +144,7 @@ export default function RexHeroSearch() {
         onSubmit={handleSubmit}
         className="rounded-2xl border border-white/15 bg-[#071B25]/60 p-2 backdrop-blur-xl shadow-[0_18px_50px_-18px_rgba(0,0,0,0.75)]"
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.85fr)_minmax(0,1fr)_auto] gap-2 items-stretch">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1.3fr)_minmax(0,0.85fr)_auto] gap-2 items-stretch">
           {/* Bestemming */}
           <div className="relative sm:col-span-2 lg:col-span-1 rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2">
             <label htmlFor="hero-destination-input" className="block text-[9px] font-black uppercase tracking-[0.14em] text-white/50 mb-0.5">
@@ -115,7 +159,7 @@ export default function RexHeroSearch() {
                 onChange={(e) => { setDestination(e.target.value); setShowSuggestions(true); }}
                 onFocus={() => setShowSuggestions(true)}
                 onBlur={() => { blurTimerRef.current = setTimeout(() => setShowSuggestions(false), 150); }}
-                placeholder="Bijv. Noorwegen"
+                placeholder="Noorwegen, Schotland..."
                 autoComplete="off"
                 className="w-full min-w-0 bg-transparent text-xs font-semibold text-white placeholder:text-white/45 outline-none"
               />
@@ -141,37 +185,70 @@ export default function RexHeroSearch() {
             )}
           </div>
 
-          {/* Wanneer (date picker) */}
-          <div className="rounded-xl bg-white/[0.04] border border-white/10 px-2.5 py-2">
-            <label htmlFor="hero-date-input" className="block text-[9px] font-black uppercase tracking-[0.14em] text-white/50 mb-0.5">
+          {/* Wanneer — datumrange-picker zoals in de chatwizard */}
+          <div ref={datePickerRef} className="relative rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2">
+            <label className="block text-[9px] font-black uppercase tracking-[0.14em] text-white/50 mb-0.5">
               Wanneer
             </label>
-            <input
-              id="hero-date-input"
-              type="date"
-              value={startDate}
-              min={todayString || undefined}
-              onChange={(e) => setStartDate(e.target.value)}
-              aria-label="Startdatum van de reis"
-              className="w-full min-w-0 bg-transparent text-[11px] font-semibold text-white outline-none cursor-pointer [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer"
-            />
-          </div>
-
-          {/* Reisduur */}
-          <div className="rounded-xl bg-white/[0.04] border border-white/10 px-2.5 py-2">
-            <label htmlFor="hero-days-select" className="block text-[9px] font-black uppercase tracking-[0.14em] text-white/50 mb-0.5">
-              Reisduur
-            </label>
-            <select
-              id="hero-days-select"
-              value={days}
-              onChange={(e) => setDays(Number(e.target.value))}
-              className="w-full min-w-0 bg-transparent text-xs font-semibold text-white outline-none cursor-pointer [&>option]:text-[#0B2735]"
+            <button
+              type="button"
+              onClick={() => setShowDatePicker((v) => !v)}
+              aria-haspopup="dialog"
+              aria-expanded={showDatePicker}
+              className="flex w-full items-center gap-2 text-left cursor-pointer"
             >
-              {REISDUUR_OPTIES.map((optie) => (
-                <option key={optie.value} value={optie.value}>{optie.label}</option>
-              ))}
-            </select>
+              <CalendarDays className="w-4 h-4 text-[#E9C16F] shrink-0" />
+              <span className={`min-w-0 flex-1 truncate text-xs font-semibold ${dateRange.from ? 'text-white' : 'text-white/45'}`}>
+                {datumLabel}
+              </span>
+              <ChevronDown className={`w-3.5 h-3.5 text-white/40 shrink-0 transition-transform ${showDatePicker ? 'rotate-180' : ''}`} />
+            </button>
+            {showDatePicker && (
+              <div
+                role="dialog"
+                aria-label="Kies je reisdatums"
+                className="absolute left-0 top-full mt-2 z-50 rounded-2xl border border-gray-200 bg-white p-3 shadow-2xl w-[310px] max-w-[calc(100vw-2rem)]"
+              >
+                <DayPicker
+                  mode="range"
+                  numberOfMonths={1}
+                  locale={nl}
+                  weekStartsOn={1}
+                  selected={{ from: dateRange.from, to: dateRange.to }}
+                  onSelect={(range) => {
+                    const from = range?.from;
+                    const to = range?.to;
+                    const zelfdeDag = from && to && format(from, 'yyyy-MM-dd') === format(to, 'yyyy-MM-dd');
+                    if (from && to && !zelfdeDag) {
+                      setDateRange({ from, to });
+                      setShowDatePicker(false);
+                      return;
+                    }
+                    setDateRange({ from, to: undefined });
+                  }}
+                  disabled={vandaag ? { before: vandaag } : undefined}
+                  showOutsideDays={false}
+                  formatters={{
+                    formatWeekdayName: (date) => ['Zo', 'Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za'][date.getDay()],
+                  }}
+                  classNames={KALENDER_CLASSNAMES}
+                />
+                {dateRange.from && (
+                  <div className="mt-2 flex items-center justify-between gap-2 border-t border-gray-100 pt-2">
+                    <span className="text-[10px] font-semibold text-gray-500">
+                      {dateRange.to ? `${datumLabel}` : 'Kies nu je einddatum'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => { setDateRange({}); setShowDatePicker(false); }}
+                      className="text-[10px] font-bold text-[#0B7A7B] hover:underline cursor-pointer"
+                    >
+                      Wis
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Reizigers */}
@@ -194,6 +271,7 @@ export default function RexHeroSearch() {
           {/* Submit */}
           <div className="sm:col-span-2 lg:col-span-1 min-w-[150px]">
             <button
+              id="hero-rex-submit"
               type="submit"
               className="w-full h-full min-h-[52px] rounded-xl bg-[#D6A23A] hover:bg-[#e3b453] text-[#0B2735] font-black text-xs sm:text-sm px-3 transition shadow-lg shadow-black/20 flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
             >

@@ -216,7 +216,7 @@ function HeaderContent() {
 
   return (
     <>
-      <header className="bg-gradient-to-b from-white via-white to-[#F8FAFB] backdrop-blur-md border-b border-gray-100 sticky top-0 z-50 shadow-sm">
+      <header className="bg-gradient-to-r from-[#0B2735]/15 via-white via-35% to-white backdrop-blur-md border-b border-gray-100 sticky top-0 z-50 shadow-sm">
         <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-3 flex items-center justify-between gap-2 lg:gap-4">
 
           {/* Logo & Titel */}
@@ -250,7 +250,6 @@ function HeaderContent() {
               <span className="text-[10px] bg-[#D6A23A]/20 text-[#0B2735] font-extrabold px-1.5 py-0.2 rounded-full">AI</span>
             </button>
             <Link href="/#inspiratie" className={navClass('/#inspiratie')} title="Populaire routes">Populaire routes</Link>
-            <Link href="/#over-ons" className={navClass('/#over-ons')} title="Over ons">Over ons</Link>
           </nav>
 
           {/* Actieknoppen rechts (Alleen zichtbaar op PC >= 1280px) */}
@@ -367,10 +366,6 @@ function HeaderContent() {
               </button>
               <Link href="/#inspiratie" className="py-3 border-b border-gray-50 flex items-center justify-between touch-target tap-highlight-none">
                 <span>Populaire routes</span>
-                <span>&rarr;</span>
-              </Link>
-              <Link href="/#over-ons" className="py-3 border-b border-gray-50 flex items-center justify-between touch-target tap-highlight-none">
-                <span>Over ons</span>
                 <span>&rarr;</span>
               </Link>
             </nav>
