@@ -137,9 +137,14 @@ export default function Home() {
             sizes="100vw"
             className="object-cover object-center"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#04151E]/95 via-[#051A24]/72 to-[#04151E]/20" />
-          <div className="absolute inset-y-0 right-0 w-[55%] bg-gradient-to-l from-[#072F45]/90 via-[#082C40]/55 to-transparent" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#04151E]/85 via-transparent to-[#04151E]/35" />
+          <div
+            className="absolute inset-0"
+            style={{
+              background: 'linear-gradient(90deg, rgba(4,21,30,0.97) 0%, rgba(5,26,36,0.86) 30%, rgba(5,26,36,0.42) 52%, rgba(5,26,36,0.06) 74%, rgba(5,26,36,0) 88%)',
+            }}
+          />
+          <div className="absolute inset-y-0 right-0 w-[48%] bg-gradient-to-l from-[#072F45]/30 via-[#082C40]/10 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#04151E]/78 via-transparent to-[#04151E]/22" />
         </div>
 
         {/* Gouden topografische contourlijnen links */}
