@@ -272,7 +272,7 @@ async function geocodeLocatie(locatie: string, wereldwijd = false): Promise<{ la
   }
 }
 
-const WORLD_DESTINATIONS = [
+export const WORLD_DESTINATIONS = [
   // Europa — rijvakantie met eigen of gehuurde voertuig
   { code: 'NO', naam: 'Noorwegen', regio: 'Europa', flyDrive: false },
   { code: 'FR', naam: 'Frankrijk', regio: 'Europa', flyDrive: false },

@@ -11,7 +11,7 @@ import { Sparkles, Lock, MessageSquare, Map, Plus, ArrowRight, CheckCircle2, Loa
 
 import AuthModal from './components/authmodal';
 import DagDetailModal from './components/dagdetailmodal';
-import ChatWizard from './components/chatwizard';
+import ChatWizard, { WORLD_DESTINATIONS } from './components/chatwizard';
 import ReisDashboard from './components/reisdashboard';
 import InteractieveKaart from './components/interactievekaart';
 import { PrivacyConsentBanner, hasAIConsent } from './components/PrivacyConsentBanner';
@@ -267,6 +267,7 @@ export default function ReisplannerPage() {
   // Eigen reiscode (persoonlijke opgeslagen reis) — openen via ?c= of genereren na AI-run
   const [eigenReiscode, setEigenReiscode] = useState<string | null>(null);
   const reiscodeUitUrlRef = useRef('');
+  const prefillUitUrlRef = useRef(false);
   const [reiscodeFout, setReiscodeFout] = useState<string | null>(null);
   const [showHerstel, setShowHerstel] = useState(false);
   const [herstelEmail, setHerstelEmail] = useState('');
@@ -297,6 +298,29 @@ export default function ReisplannerPage() {
           setReiscodeFout('Kon de reis niet laden. Probeer het opnieuw.');
         }
       })();
+    }
+    // Prefill vanuit de homepage-zoekbalk (Plan met ReX)
+    const vehicleParam = params.get('vehicle');
+    const destParam = params.get('destination');
+    const daysParam = Number(params.get('days'));
+    const travelersParam = Number(params.get('travelers'));
+    if (!tokenFromUrl && !codeUitUrl && (vehicleParam || destParam || daysParam || travelersParam)) {
+      prefillUitUrlRef.current = true;
+      setAlleenPlannen(true);
+      const vehicleMap: Record<string, string> = { camper: 'eigen_camper', caravan: 'eigen_caravan', auto: 'huur_auto' };
+      const gekozenVoertuig = vehicleParam ? vehicleMap[String(vehicleParam).toLowerCase()] : undefined;
+      const landMatch = destParam
+        ? WORLD_DESTINATIONS.find((l) => l.naam.toLowerCase() === String(destParam).trim().toLowerCase())
+        : undefined;
+      setProfiel((prev: any) => ({
+        ...prev,
+        ...(destParam ? { bestemming: landMatch ? landMatch.naam : String(destParam).trim(), ...(landMatch ? { multiCountryLijst: [landMatch.naam] } : {}) } : {}),
+        ...(Number.isFinite(daysParam) && daysParam > 1 ? { datumsFlexibel: true, totaalNachten: Math.max(1, Math.round(daysParam) - 1) } : {}),
+        ...(Number.isFinite(travelersParam) && travelersParam >= 1 ? { aantalPersonen: Math.max(1, Math.round(travelersParam)) } : {}),
+        ...(gekozenVoertuig ? { reisStijl: 'rijvakantie', voertuigType: gekozenVoertuig } : {}),
+      }));
+      setStap('gezelschap');
+      window.history.replaceState({}, document.title, window.location.pathname);
     }
     let nieuwGemaakt = params.get('nieuw') === '1';
     if (!nieuwGemaakt && tokenFromUrl) {
@@ -668,7 +692,7 @@ export default function ReisplannerPage() {
           let naam = user.user_metadata?.full_name || user.email?.split('@')[0] || 'Reiziger';
           if (naam.toLowerCase() === 'rx') naam = 'Reiziger';
 
-          if (sharedTokenFromUrlRef.current || reiscodeUitUrlRef.current) {
+          if (sharedTokenFromUrlRef.current || reiscodeUitUrlRef.current || prefillUitUrlRef.current) {
             // Gedeelde reis via ?t= of opgeslagen reis via ?c= wordt door de loader geladen — niet resetten
             setProfiel((prev) => ({ ...prev, username: naam }));
           } else {
@@ -682,7 +706,7 @@ export default function ReisplannerPage() {
           }
         } else {
           setIngelogdeUser(null);
-          if (!sharedTokenFromUrlRef.current && !reiscodeUitUrlRef.current) setStap('intro');
+          if (!sharedTokenFromUrlRef.current && !reiscodeUitUrlRef.current && !prefillUitUrlRef.current) setStap('intro');
         }
 
         const { data: voertuigenData, error } = await supabase
@@ -735,7 +759,7 @@ export default function ReisplannerPage() {
         setStap((prev) => (prev === 'intro' ? 'gezelschap' : prev));
       } else {
         setIngelogdeUser(null);
-        if (!sharedTokenFromUrlRef.current && !reiscodeUitUrlRef.current) setStap('intro');
+        if (!sharedTokenFromUrlRef.current && !reiscodeUitUrlRef.current && !prefillUitUrlRef.current) setStap('intro');
       }
     });
 

@@ -71,6 +71,19 @@ function HeaderContent() {
     router.push('/reisplanner');
   };
 
+  const handleHeaderSearch = () => {
+    if (pathname === '/') {
+      const el = document.getElementById('reisplanner-search');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const input = el.querySelector('input');
+        window.setTimeout(() => (input as HTMLInputElement | null)?.focus(), 280);
+        return;
+      }
+    }
+    window.dispatchEvent(new Event('open-command-palette'));
+  };
+
   // Luisteren naar "open-rex" van andere componenten/pagina's
   useEffect(() => {
     const handler = () => handleOpenReisplanner();
@@ -203,7 +216,7 @@ function HeaderContent() {
 
   return (
     <>
-      <header className="bg-white border-b border-gray-100 sticky top-0 z-50 shadow-sm">
+      <header className="bg-gradient-to-b from-white via-white to-[#F8FAFB] backdrop-blur-md border-b border-gray-100 sticky top-0 z-50 shadow-sm">
         <div className="w-full mx-auto px-3 sm:px-4 lg:px-6 py-3 flex items-center justify-between gap-2 lg:gap-4">
 
           {/* Logo & Titel */}
@@ -224,7 +237,7 @@ function HeaderContent() {
           </Link>
 
           {/* Desktop Navigatiemenu (Alleen zichtbaar op PC / grote schermen >= 1280px) */}
-          <nav className="hidden xl:flex items-center justify-center flex-1 min-w-0 gap-3 2xl:gap-5 text-xs 2xl:text-sm font-medium whitespace-nowrap">
+          <nav className="hidden xl:flex items-center justify-center flex-1 min-w-0 gap-4 2xl:gap-6 text-xs 2xl:text-sm font-medium whitespace-nowrap">
             <Link href="/" className={navClass('/')} title="Home">Home</Link>
             {SHOW_VOERTUIGEN_UITRUSTING && <Link href="/voertuigen" className={navClass('/voertuigen')} title="Voertuigen">Voertuigen</Link>}
             <button
@@ -236,9 +249,8 @@ function HeaderContent() {
               <span className="hidden 2xl:inline">(ReX)</span>
               <span className="text-[10px] bg-[#D6A23A]/20 text-[#0B2735] font-extrabold px-1.5 py-0.2 rounded-full">AI</span>
             </button>
-            <Link href="/#campings" className={navClass('/#campings')} title="Campings">Campings</Link>
-            {SHOW_VOERTUIGEN_UITRUSTING && <Link href="/#uitrusting" className={navClass('/#uitrusting')} title="Uitrusting">Uitrusting</Link>}
-            <Link href="/#inspiratie" className={navClass('/#inspiratie')} title="Inspiratie">Inspiratie</Link>
+            <Link href="/#inspiratie" className={navClass('/#inspiratie')} title="Populaire routes">Populaire routes</Link>
+            <Link href="/#hoe-het-werkt" className={navClass('/#hoe-het-werkt')} title="Hoe het werkt">Hoe het werkt</Link>
             <Link href="/#over-ons" className={navClass('/#over-ons')} title="Over ons">Over ons</Link>
           </nav>
 
@@ -247,7 +259,7 @@ function HeaderContent() {
             <div className="flex items-center gap-1.5 2xl:gap-2 text-navy text-base 2xl:pr-2 2xl:border-r 2xl:border-gray-200">
               <button
                 title="Zoeken"
-                onClick={() => window.dispatchEvent(new Event('open-command-palette'))}
+                onClick={handleHeaderSearch}
                 className="hover:text-gold transition touch-target p-1.5 tap-highlight-none cursor-pointer"
               >
                 <Search className="w-5 h-5" />
@@ -304,7 +316,7 @@ function HeaderContent() {
               onClick={handleOpenReisplanner}
               className="flex items-center space-x-1 px-4 py-2.5 rounded-full bg-gold text-navy text-xs font-semibold hover:bg-yellow-500 transition shadow-sm cursor-pointer touch-target tap-highlight-none"
             >
-              <span className="hidden 2xl:inline">Start jouw reis</span>
+              <span>Start jouw reis</span>
               <span>&rarr;</span>
             </button>
 
@@ -354,18 +366,12 @@ function HeaderContent() {
                 <span>Reisplanner (ReX AI)</span>
                 <span>🤖</span>
               </button>
-              <Link href="/#campings" className="py-3 border-b border-gray-50 flex items-center justify-between touch-target tap-highlight-none">
-                <span>Campings</span>
+              <Link href="/#inspiratie" className="py-3 border-b border-gray-50 flex items-center justify-between touch-target tap-highlight-none">
+                <span>Populaire routes</span>
                 <span>&rarr;</span>
               </Link>
-              {SHOW_VOERTUIGEN_UITRUSTING && (
-                <Link href="/#uitrusting" className="py-3 border-b border-gray-50 flex items-center justify-between touch-target tap-highlight-none">
-                  <span>Uitrusting</span>
-                  <span>&rarr;</span>
-                </Link>
-              )}
-              <Link href="/#inspiratie" className="py-3 border-b border-gray-50 flex items-center justify-between touch-target tap-highlight-none">
-                <span>Inspiratie</span>
+              <Link href="/#hoe-het-werkt" className="py-3 border-b border-gray-50 flex items-center justify-between touch-target tap-highlight-none">
+                <span>Hoe het werkt</span>
                 <span>&rarr;</span>
               </Link>
               <Link href="/#over-ons" className="py-3 border-b border-gray-50 flex items-center justify-between touch-target tap-highlight-none">
