@@ -25,6 +25,7 @@ import {
   Trash2,
   X,
   ChevronRight,
+  ChevronDown,
   Camera,
   Layers,
   FileText,
@@ -1804,6 +1805,100 @@ export default function ReisDashboard({
         </div>
       </div>
       </div>
+
+      {/* Waarom deze route? — uitleg pas ná de gegenereerde planning */}
+      {Array.isArray(dagLijst) && dagLijst.length > 0 && (
+        <details className="group rounded-2xl border border-[#0B7A7B]/20 bg-white shadow-sm open:shadow-md transition-all print:hidden">
+          <summary className="list-none cursor-pointer px-4 py-3 flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#0B2735] to-[#0B4455] text-[#E9C16F] flex items-center justify-center shrink-0 shadow-sm">
+              <Sparkles className="w-4 h-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[9px] font-black uppercase tracking-[0.16em] text-[#0B7A7B]">ReX-uitleg</p>
+              <p className="text-sm font-black text-[#0B2735] leading-tight">Waarom deze route?</p>
+            </div>
+            <ChevronDown className="w-4 h-4 text-[#0B7A7B] transition-transform group-open:rotate-180 shrink-0" />
+          </summary>
+          <div className="px-4 pb-4 pt-1 space-y-3 border-t border-gray-100">
+            <p className="text-[11px] text-gray-500 leading-relaxed">
+              Deze uitleg is samengesteld uit jullie eigen invoer en de door ReX gegenereerde dagplanning — geen losse aannames.
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B4455]">
+                <MapPin className="w-3 h-3" /> {vertrek} → {bestemming}
+              </span>
+              {kilometers > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B4455]">
+                  ± {Math.round(kilometers)} km totaal
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B4455]">
+                <Clock className="w-3 h-3" /> {dagLijst.length} dagen
+              </span>
+              {profiel?.camperType && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B4455]">
+                  <Car className="w-3 h-3" /> {String(profiel.camperType)}
+                </span>
+              )}
+              {profiel?.reisritme && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B4455]">
+                  Tempo: {String(profiel.reisritme)}
+                </span>
+              )}
+              {profiel?.budgetNiveau && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B4455]">
+                  Budget: {String(profiel.budgetNiveau)}
+                </span>
+              )}
+              {Array.isArray(profiel?.sfeer) && profiel.sfeer.length > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B4455]">
+                  Sfeer: {profiel.sfeer.join(' & ')}
+                </span>
+              )}
+            </div>
+            <ul className="space-y-2">
+              {dagLijst.map((dag: any, idx: number) => (
+                <li key={idx} className="rounded-xl bg-[#F8FAFB] border border-gray-100 px-3 py-2">
+                  <p className="text-[11px] font-black text-[#0B2735]">
+                    {dag?.dagNr || `Dag ${idx + 1}`}{dag?.titel ? ` · ${dag.titel}` : ''}
+                  </p>
+                  {dag?.beschrijving ? (
+                    <p className="text-[11px] text-gray-600 leading-relaxed mt-0.5">{dag.beschrijving}</p>
+                  ) : null}
+                  <div className="flex flex-wrap gap-1.5 mt-1.5">
+                    {Number(dag?.rijAfstandKm) > 0 && (
+                      <span className="text-[9px] font-bold text-[#0B7A7B] bg-white border border-teal-100 rounded-full px-2 py-0.5">
+                        {Math.round(Number(dag.rijAfstandKm))} km
+                      </span>
+                    )}
+                    {dag?.acsiCamping?.naam && (
+                      <span className="text-[9px] font-bold text-[#0B4455] bg-white border border-teal-100 rounded-full px-2 py-0.5">
+                        Camping: {dag.acsiCamping.naam}
+                      </span>
+                    )}
+                    {dag?.ochtendActiviteit && (
+                      <span className="text-[9px] font-semibold text-gray-600 bg-white border border-gray-100 rounded-full px-2 py-0.5">
+                        {dag.ochtendActiviteit}
+                      </span>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {(profiel?.specifiekeWensen?.trim() || (Array.isArray(profiel?.specifiekeInteresses) && profiel.specifiekeInteresses.length > 0)) && (
+              <div className="rounded-xl bg-amber-50/70 border border-amber-200/70 px-3 py-2">
+                <p className="text-[9px] font-black uppercase tracking-wider text-amber-800">Jullie must-sees &amp; wensen</p>
+                <p className="text-[11px] font-semibold text-amber-900/90 mt-0.5 leading-snug">
+                  {[
+                    ...(Array.isArray(profiel?.specifiekeInteresses) ? profiel.specifiekeInteresses : []),
+                    profiel?.specifiekeWensen?.trim() || '',
+                  ].filter(Boolean).join(' · ')}
+                </p>
+              </div>
+            )}
+          </div>
+        </details>
+      )}
 
       {/* Slimme aandachtspunten — net onder de hero */}
       {aandachtspunten.length > 0 && (

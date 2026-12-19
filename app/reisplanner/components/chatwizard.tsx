@@ -357,6 +357,7 @@ export default function ChatWizard({
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const [gebezigdeTekst, setGebezigdeTekst] = useState('');
   const [isPlanningGenereren, setIsPlanningGenereren] = useState(false);
+  const [showReviewModal, setShowReviewModal] = useState(false);
   // Het fullscreen "live reisverslag" (ReXLiveJourney) verschijnt pas zodra
   // iedereen heeft bevestigd en de generatie echt loopt (status 'generating').
   const toonGeneratieScherm = Boolean(isPlanningGenereren || (isSharedMode && generationInfo?.status === 'generating'));
@@ -1538,6 +1539,15 @@ rexReactie,
     ));
   };
 
+  const wijzigVanuitReview = (target: string) => {
+    setShowReviewModal(false);
+    setReturnToStap('genereren_klaar');
+    setStap(target);
+    if (isPenHolder && sharedToken && broadcastInteractie) {
+      broadcastInteractie(sharedToken, 'stap_wijziging', { stap: target, by: eigenNaam || penHolderNaam || null });
+    }
+  };
+
   const handleStartGeneratie = async () => {
     if (isPlanningGenereren || wachtOpGeneratieBevestiging) return;
     try {
@@ -1550,6 +1560,95 @@ rexReactie,
   };
 
   const totaalReizigers = (Number(profiel.aantalPersonen) || 2) + (Number(profiel.aantalKinderen) || 0);
+
+  // ----- Review-samenvatting vóór de AI-run (premium check-out) -----
+  const formatReviewDatum = (iso?: string) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' });
+  };
+  const reviewNachten = (() => {
+    if (profiel.datumsFlexibel) return Math.max(0, Number(profiel.totaalNachten) || 0);
+    if (profiel.startDatum && profiel.eindDatum) {
+      const start = new Date(profiel.startDatum).getTime();
+      const eind = new Date(profiel.eindDatum).getTime();
+      if (Number.isFinite(start) && Number.isFinite(eind) && eind > start) {
+        return Math.round((eind - start) / (1000 * 60 * 60 * 24));
+      }
+    }
+    return Math.max(0, Number(profiel.totaalNachten) || 0);
+  })();
+  const reviewGezelschap = profiel.gezelschap === 'Stel'
+    ? `Stel · ${Number(profiel.aantalPersonen) || 2} volwassenen`
+    : profiel.gezelschap === 'Gezin'
+      ? `Gezin · ${Number(profiel.aantalPersonen) || 2} volwassenen${Number(profiel.aantalKinderen) ? `, ${profiel.aantalKinderen} kinderen` : ''}`
+      : profiel.gezelschap === 'Solo'
+        ? 'Solo'
+        : profiel.gezelschap === 'Persoonlijk'
+          ? `Cadeau-reis${profiel.voorWie ? ` voor ${profiel.voorWie}` : ''}`
+          : 'Nog niet gekozen';
+  const reviewPeriode = profiel.datumsFlexibel
+    ? `Flexibel · circa ${reviewNachten || '?'} nachten`
+    : (profiel.startDatum && profiel.eindDatum
+      ? `${formatReviewDatum(profiel.startDatum)} – ${formatReviewDatum(profiel.eindDatum)} · ${reviewNachten} nachten`
+      : (reviewNachten ? `${reviewNachten} nachten` : 'Nog niet gekozen'));
+  const reviewVoertuig = profiel.gekozenHuurVoertuig?.title
+    || (profiel.voertuigType === 'eigen_camper'
+      ? `Eigen camper${profiel.camperType ? ` · ${profiel.camperType}` : ''}`
+      : profiel.voertuigType === 'eigen_caravan'
+        ? `Eigen caravan${profiel.autoMerkModel ? ` · ${profiel.autoMerkModel}` : ''}`
+        : profiel.voertuigType === 'huur_camper'
+          ? 'Huurcamper via RoadXplorer'
+          : profiel.voertuigType === 'huur_caravan'
+            ? 'Huurcaravan via RoadXplorer'
+            : profiel.voertuigType === 'huur_auto'
+              ? 'Auto'
+              : profiel.voertuigType === 'fly_drive'
+                ? 'Vlieg & Huur ter plekke'
+                : 'Nog niet gekozen');
+  const reviewSfeer = Array.isArray(profiel.sfeer) && profiel.sfeer.length > 0 ? profiel.sfeer.join(' & ') : 'Nog niet gekozen';
+  const reviewTempoBudget = [
+    profiel.reisritme ? `Tempo: ${profiel.reisritme}` : null,
+    profiel.budgetNiveau ? `Budget: ${profiel.budgetNiveau}` : null,
+    reviewSfeer !== 'Nog niet gekozen' ? `Sfeer: ${reviewSfeer}` : null,
+  ].filter(Boolean).join(' · ') || 'Nog niet gekozen';
+
+  const reviewBudgetBand = profiel.budgetNiveau === 'Budget'
+    ? { min: 45, max: 75 }
+    : profiel.budgetNiveau === 'Comfort'
+      ? { min: 90, max: 150 }
+      : profiel.budgetNiveau === 'Luxe'
+        ? { min: 180, max: null as number | null }
+        : null;
+  const reviewBudgetIndicatie = reviewBudgetBand && reviewNachten > 0
+    ? reviewBudgetBand.max
+      ? `€ ${reviewBudgetBand.min * reviewNachten} – € ${reviewBudgetBand.max * reviewNachten}`
+      : `vanaf € ${reviewBudgetBand.min * reviewNachten}`
+    : null;
+
+  // Alleen feitelijke waarschuwingen op basis van wat de gebruiker zelf invulde.
+  const reviewVoertuigWaarschuwingen: string[] = [];
+  {
+    const hoogte = Number(profiel.hoogteMeter) || Number(profiel.gekozenHuurVoertuig?.hoogte) || 0;
+    const lengte = Number(profiel.lengteMeter) || Number(profiel.gekozenHuurVoertuig?.lengte) || 0;
+    const gewicht = Number(profiel.gewichtKg) || 0;
+    const maxTrek = Number(profiel.maxTrekgewichtKg) || 0;
+    const isCamperOfCaravan = ['eigen_camper', 'huur_camper', 'eigen_caravan', 'huur_caravan'].includes(profiel.voertuigType);
+    if (isCamperOfCaravan && hoogte >= 3) {
+      reviewVoertuigWaarschuwingen.push(`Hoogte ${hoogte} m: lage tunnels en bruggen kunnen een probleem zijn; ReX houdt hier bij de route rekening mee.`);
+    }
+    if (isCamperOfCaravan && lengte >= 6) {
+      reviewVoertuigWaarschuwingen.push(`Lengte ${lengte} m: smalle bergwegen en kleine campings kunnen lastig zijn; ReX zoekt geschikte alternatieven.`);
+    }
+    if (profiel.voertuigType === 'eigen_caravan' && gewicht > 0 && maxTrek > 0 && gewicht > maxTrek) {
+      reviewVoertuigWaarschuwingen.push(`Caravangewicht (${gewicht} kg) ligt boven het opgegeven max trekgewicht (${maxTrek} kg). Controleer dit voordat je gaat rijden.`);
+    }
+    if (isCamperOfCaravan && hoogte === 0 && lengte === 0) {
+      reviewVoertuigWaarschuwingen.push('Vul hoogte en lengte in bij het voertuig voor scherpere voertuigwaarschuwingen in de route.');
+    }
+  }
+
   const geschikteVoertuigen = intelligenteVoertuigen.filter((v) =>
     Number(v.personen) >= totaalReizigers &&
     Number(v.slaapplaatsen) >= totaalReizigers
@@ -2837,7 +2936,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
 
                 {!(isSharedMode && shareRole === 'view') && (
                   <button
-                    onClick={handleStartGeneratie}
+                    onClick={() => setShowReviewModal(true)}
                     disabled={isPlanningGenereren || wachtOpGeneratieBevestiging}
                     aria-busy={isPlanningGenereren || wachtOpGeneratieBevestiging}
                     className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md flex items-center justify-center gap-2 cursor-pointer transition disabled:opacity-70 disabled:cursor-default"
@@ -3178,6 +3277,166 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
         </div>
         )}
       </div>
+
+      {/* PREMIUM REVIEW-MODAL — controleer alles vóór de AI-reisplanning start */}
+      {showReviewModal && (
+        <div
+          className="fixed inset-0 z-[10002] flex items-center justify-center bg-[#061923]/80 p-3 sm:p-5 backdrop-blur-md animate-fade-in"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Controleer je reis vóór de AI-generatie"
+        >
+          <div className="relative w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-[28px] bg-gradient-to-br from-[#0B2735] via-[#0B3445] to-[#071F29] text-white shadow-2xl border border-white/15 animate-unfold">
+            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[#D6A23A] to-transparent" />
+            <div className="p-5 sm:p-7 space-y-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <div className="w-11 h-11 rounded-2xl bg-[#D6A23A]/20 border border-[#D6A23A]/40 flex items-center justify-center shrink-0">
+                    <Sparkles className="w-5 h-5 text-[#E9C16F]" />
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#E9C16F]">Laatste controle</p>
+                    <h3 className="text-lg sm:text-xl font-black leading-tight">Klaar voor jullie AI-reisplanning?</h3>
+                    <p className="text-[11px] sm:text-xs text-teal-100/75 mt-1 leading-snug">
+                      Controleer jullie keuzes. ReX (Gemini) start pas nadat {isSharedMode ? 'alle reisgenoten hebben bevestigd' : 'jij bevestigt'}.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowReviewModal(false)}
+                  aria-label="Review sluiten"
+                  className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/70 hover:text-white transition cursor-pointer text-lg leading-none"
+                >
+                  &times;
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {[
+                  { icon: Users, label: 'Gezelschap', value: reviewGezelschap, target: 'gezelschap' },
+                  { icon: MapPin, label: 'Bestemming', value: bestemmingLabel || "Nog niet gekozen", target: 'reisstijl' },
+                  { icon: Calendar, label: 'Reisperiode', value: reviewPeriode, target: 'datums' },
+                  { icon: Van, label: 'Vervoermiddel', value: reviewVoertuig, target: 'voertuig_keuze' },
+                  { icon: Gauge, label: 'Tempo, sfeer & budget', value: reviewTempoBudget, target: 'tempo_budget' },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  const kanWijzigen = !isSharedMode || (isPenHolder === true && shareRole !== 'view');
+                  return (
+                    <div key={item.label} className="rounded-2xl bg-white/[0.06] border border-white/10 px-3.5 py-3 flex items-start gap-3">
+                      <div className="w-8 h-8 rounded-xl bg-[#0B7A7B]/25 border border-teal-300/20 flex items-center justify-center shrink-0">
+                        <Icon className="w-4 h-4 text-[#7EE3DD]" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[9px] font-black uppercase tracking-wider text-teal-200/60">{item.label}</p>
+                        <p className="text-xs font-bold leading-snug mt-0.5 break-words">{item.value}</p>
+                      </div>
+                      {kanWijzigen && (
+                        <button
+                          type="button"
+                          onClick={() => wijzigVanuitReview(item.target)}
+                          className="text-[10px] font-black text-[#E9C16F] hover:text-[#D6A23A] underline underline-offset-2 shrink-0 cursor-pointer"
+                        >
+                          Wijzig
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+                {Array.isArray(profiel.specifiekeInteresses) && profiel.specifiekeInteresses.length > 0 && (
+                  <div className="rounded-2xl bg-white/[0.06] border border-white/10 px-3.5 py-3 sm:col-span-2">
+                    <p className="text-[9px] font-black uppercase tracking-wider text-teal-200/60">Interesses &amp; must-sees</p>
+                    <p className="text-xs font-bold leading-snug mt-1">
+                      {profiel.specifiekeInteresses.join(', ')}
+                      {profiel.specifiekeWensen?.trim() ? ` · ${profiel.specifiekeWensen.trim()}` : ''}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Transparante indicatie: alleen rekenwerk op basis van jullie eigen invoer */}
+              <div className="rounded-2xl bg-white/[0.07] border border-white/10 p-4 space-y-2">
+                <p className="text-[10px] font-black uppercase tracking-[0.14em] text-[#E9C16F] flex items-center gap-1.5">
+                  <Fuel className="w-3.5 h-3.5" /> Indicatieve budgetindicatie
+                </p>
+                {reviewBudgetIndicatie ? (
+                  <p className="text-sm font-black">
+                    {reviewBudgetIndicatie} <span className="text-[11px] font-semibold text-teal-100/70">voor {reviewNachten} nachten</span>
+                  </p>
+                ) : (
+                  <p className="text-xs font-semibold text-teal-100/70">
+                    {profiel.budgetNiveau ? 'Vul het aantal nachten in voor een indicatie.' : 'Kies een dagbudget in de vorige stap voor een indicatie.'}
+                  </p>
+                )}
+                <p className="text-[10px] leading-relaxed text-teal-100/65">
+                  Dit is een indicatieve bandbreedte op basis van jullie invoer en de dagbudgetten uit de wizard (€45–75 / €90–150 / €180+ per dag). Geen AI-schatting en exclusief brandstof, tol, veerboten{profiel.reisStijl === 'fly_drive' || reisStijl === 'fly_drive' ? ', vluchten en huur van het voertuig' : ''}. De definitieve kostenraming volgt in het reisdashboard nadat de route gegenereerd is.
+                </p>
+              </div>
+
+              {reviewVoertuigWaarschuwingen.length > 0 && (
+                <div className="rounded-2xl bg-amber-400/10 border border-amber-300/30 p-4 space-y-2">
+                  <p className="text-[10px] font-black uppercase tracking-[0.14em] text-amber-200 flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5" /> Voertuig-aandachtspunten
+                  </p>
+                  <ul className="space-y-1.5">
+                    {reviewVoertuigWaarschuwingen.map((waarschuwing, i) => (
+                      <li key={i} className="text-[11px] leading-snug text-amber-50/90 flex items-start gap-2">
+                        <span className="mt-1 w-1.5 h-1.5 rounded-full bg-amber-300 shrink-0" />
+                        <span>{waarschuwing}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-[10px] text-amber-100/60">Deze aandachtspunten zijn afgeleid van de gegevens die jullie zelf invulden en worden meegenomen in de routeopdracht aan ReX.</p>
+                </div>
+              )}
+
+              {isSharedMode && (
+                <div className="rounded-2xl bg-white/[0.05] border border-white/10 p-4 space-y-2">
+                  <p className="text-[10px] font-black uppercase tracking-[0.14em] text-teal-200/70">Bevestiging reisgenoten</p>
+                  <div className="space-y-1.5">
+                    {(generationInfo?.requiredBy || [eigenNaam || 'Jij']).map((naam: string) => {
+                      const bevestigd = Boolean(generationInfo?.confirmedBy?.includes(naam));
+                      return (
+                        <div key={naam} className="flex items-center justify-between text-xs">
+                          <span className="font-bold text-white/85">{naam}</span>
+                          <span className={`font-black text-[11px] flex items-center gap-1 ${bevestigd ? 'text-emerald-300' : 'text-amber-300'}`}>
+                            {bevestigd ? <><Check className="w-3 h-3" /> bevestigd</> : 'wacht op bevestiging'}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-col-reverse sm:flex-row gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowReviewModal(false)}
+                  className="flex-1 py-3 rounded-2xl bg-white/10 hover:bg-white/15 text-white font-black text-xs transition cursor-pointer"
+                >
+                  Terug naar wizard
+                </button>
+                <button
+                  type="button"
+                  disabled={isPlanningGenereren || wachtOpGeneratieBevestiging}
+                  onClick={() => {
+                    setShowReviewModal(false);
+                    void handleStartGeneratie();
+                  }}
+                  className="flex-[1.4] py-3 rounded-2xl bg-[#D6A23A] hover:bg-[#e0ad45] text-[#0B2735] font-black text-xs shadow-lg transition flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-default cursor-pointer"
+                >
+                  {wachtOpGeneratieBevestiging ? (
+                    <><Loader2 className="w-4 h-4 animate-spin" /> Wachten op bevestiging van je reisgenoot…</>
+                  ) : (
+                    <><Sparkles className="w-4 h-4" /> Bevestig &amp; start AI-reisplanning</>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <style jsx global>{`
         @keyframes ping-slow {

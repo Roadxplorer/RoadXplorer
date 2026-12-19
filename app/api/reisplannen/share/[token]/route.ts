@@ -1006,7 +1006,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             penHolderGeweigerd = null;
             if (presenceOnly === true) {
               // Alleen aanwezigheid/startstatus bijwerken; planinhoud onaangeroerd laten
-              const pres = mergePresence(huidigPlan, participantNaam, !!startRequested, !!beginNu, stap || null, (draft && typeof draft === 'object' ? draft : undefined), { penTakeover: veiligePenTakeover, penVanParticipant: shareRole !== 'view' }, veiligeTypt);
+              const pres = mergePresence(huidigPlan, participantNaam, !!startRequested, !!beginNu, stap || null, (draft && typeof draft === 'object' ? draft : undefined), { penTakeover: veiligePenTakeover, penVanParticipant: shareRole !== 'view' }, veiligeTypt, veiligeStapClientAt);
               return { ...huidigPlan, _participants: pres.participants, _session: pres.session };
             }
             // Pen-handhaving: alleen de penhouder schrijft inhoud (steal-on-click:

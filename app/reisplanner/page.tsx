@@ -298,6 +298,7 @@ export default function ReisplannerPage() {
   const [shareError, setShareError] = useState<string | null>(null);
   const [sharePayError, setSharePayError] = useState<string | null>(null);
   const [showShareModal, setShowShareModal] = useState(false);
+  const [showSharedActivity, setShowSharedActivity] = useState(false);
   // True wanneer de deelcode-modal direct na aanmaken van een gedeelde reis
   // verschijnt: 'Sluiten' brengt je dan terug naar de oorspronkelijke pagina.
   const [shareModalVanAanmaak, setShareModalVanAanmaak] = useState(false);
@@ -2411,6 +2412,9 @@ export default function ReisplannerPage() {
 
   // Banner in gedeelde modus: wie paste wat aan + activiteitenlijst
   const sharedLastChange = (profiel as any)._lastChange || sharedPlanData?._lastChange || null;
+  const sharedActivity: any[] = Array.isArray((sharedPlanData as any)?._activity)
+    ? (sharedPlanData as any)._activity
+    : (Array.isArray((profiel as any)._activity) ? (profiel as any)._activity : []);
   // Samengevoegde ReX-intro voor gedeelde reizen: de gewone introductie plus
   // context over de gedeelde reis (bestemming, dagen, laatste wijziging).
   const gedeeldeIntroTekst = (() => {
@@ -2499,6 +2503,14 @@ export default function ReisplannerPage() {
             ))}
             <button
               type="button"
+              onClick={() => setShowSharedActivity((v) => !v)}
+              aria-expanded={showSharedActivity}
+              className="inline-flex items-center gap-1.5 text-[11px] font-black bg-white border border-[#0B7A7B]/30 hover:border-[#0B7A7B] text-[#0B4455] px-3 py-1.5 rounded-lg transition cursor-pointer"
+            >
+              Activiteit{sharedActivity.length > 0 ? ` (${Math.min(sharedActivity.length, 25)})` : ''}
+            </button>
+            <button
+              type="button"
               onClick={() => { setNaamInput(eigenNaam); setShowNaamModal(true); }}
               className="text-[11px] font-black bg-[#0B7A7B]/10 hover:bg-[#0B7A7B]/20 text-[#0B7A7B] px-3 py-1.5 rounded-lg transition cursor-pointer"
             >
@@ -2506,6 +2518,33 @@ export default function ReisplannerPage() {
             </button>
           </div>
         </div>
+        {showSharedActivity && (
+          <div className="mt-3 pt-3 border-t border-gray-100">
+            <p className="text-[10px] font-black uppercase tracking-[0.14em] text-[#0B7A7B] mb-2">Activiteitengeschiedenis</p>
+            {sharedActivity.length === 0 ? (
+              <p className="text-[11px] text-gray-500">Nog geen wijzigingen vastgelegd.</p>
+            ) : (
+              <ul className="max-h-56 overflow-y-auto divide-y divide-gray-100 pr-1">
+                {sharedActivity.slice(0, 15).map((entry: any, idx: number) => (
+                  <li key={`${entry?.at || idx}-${idx}`} className="py-2 flex items-start gap-2.5 text-[11px]">
+                    <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[#0B7A7B] shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold text-[#0B2735] leading-snug">
+                        {eigenNaam && entry?.by === eigenNaam ? 'Jij' : (entry?.by || 'Reisgenoot')}
+                        {Array.isArray(entry?.changes) && entry.changes.length > 0 ? (
+                          <span className="font-semibold text-gray-600"> · {entry.changes.join(', ')}</span>
+                        ) : null}
+                      </p>
+                      {entry?.at && (
+                        <p className="text-[10px] text-gray-400 mt-0.5">{relatieveTijd(entry.at)}</p>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
       </div>
     </div>
   ) : null;
