@@ -275,6 +275,22 @@ export default function ReisplannerPage() {
   const [herstelMelding, setHerstelMelding] = useState<string | null>(null);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    // Expliciete verse start (bv. via header "Reisplanner" of homepage CTA):
+    // wist een eventueel eerder geopend dashboard/gedeelde reis en start de wizard.
+    if (params.get('start') === '1') {
+      prefillUitUrlRef.current = true;
+      sharedTokenFromUrlRef.current = '';
+      reiscodeUitUrlRef.current = '';
+      setAlleenPlannen(true);
+      setProfiel({ ...DEFAULT_PROFIEL, reisId: generateReisId() });
+      setEigenReiscode(null);
+      setSharedToken(null);
+      setSharedTokenFromUrl('');
+      setIsSharedMode(false);
+      setStap('gezelschap');
+      window.history.replaceState({}, document.title, window.location.pathname);
+      return;
+    }
     const tokenFromUrl = params.get('t') || params.get('token') || '';
     const codeUitUrl = params.get('c') || params.get('code') || '';
     const voorbeeldParam = params.get('voorbeeld') || params.get('demo') || '';

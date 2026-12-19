@@ -200,7 +200,7 @@ export default function Home() {
 
               <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
                 <Link
-                  href="/reisplanner"
+                  href="/reisplanner?start=1"
                   className="inline-flex items-center justify-center gap-2 rounded-full bg-[#D6A23A] hover:bg-[#e3b453] text-[#0B2735] font-black text-sm px-6 py-3.5 shadow-lg shadow-black/25 transition"
                 >
                   Plan jouw reis met ReX

@@ -68,7 +68,13 @@ function HeaderContent() {
   }, [pathname]);
 
   const handleOpenReisplanner = () => {
-    router.push('/reisplanner');
+    // Altijd een schone ReX-chatwizard starten, ook als je al in een bestaande
+    // reis of voorbeeld-dashboard zit.
+    if (typeof window !== 'undefined') {
+      window.location.href = '/reisplanner?start=1';
+    } else {
+      router.push('/reisplanner?start=1');
+    }
   };
 
   const handleHeaderSearch = () => {
