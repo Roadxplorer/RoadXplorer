@@ -1224,13 +1224,13 @@ export default function ChatWizard({
     // Contextual ReX response based on group type
     let rexReactie = '';
     if (gezelschap === 'Gezin' && profiel.aantalKinderen > 0) {
-      rexReactie = `Perfect! Een gezin met ${profiel.aantalKinderen} kind${profiel.aantalKinderen > 1 ? 'eren' : ''} — ik selecteer (bij voorkeur) kindvriendelijke campings met zwemplassen, korte etappes en genoeg avontuur voor iedereen. Kies eerst hoe jullie reizen: zelf rijden of vliegen en ter plaatse reizen.`;
+      rexReactie = `Perfect! Een gezin met ${profiel.aantalKinderen} kind${profiel.aantalKinderen > 1 ? 'eren' : ''} — ik selecteer (bij voorkeur) kindvriendelijke campings met zwemplassen, korte etappes en genoeg avontuur voor iedereen. Kies eerst jullie reisstijl en bestemming: zelf rijden of vliegen en ter plaatse reizen. De periode volgt daarna.`;
     } else if (gezelschap === 'Solo') {
-      rexReactie = `Lekker! Solo op pad — dan heb je alle vrijheid. Ik zoek de meest avontuurlijke routes en solo-vriendelijke campings voor je uit. Kies je reisdata of geef aan dat die flexibel zijn.`;
+      rexReactie = `Lekker! Solo op pad â€” dan heb je alle vrijheid. Ik zoek de meest avontuurlijke routes en solo-vriendelijke campings voor je uit. Kies eerst je reisstijl en bestemming: zelf rijden of vliegen en ter plaatse een voertuig huren. De periode volgt daarna.`;
     } else if (gezelschap === 'Persoonlijk' && profiel.voorWie) {
-      rexReactie = `Wat een mooi gebaar — een roadtrip voor ${profiel.voorWie}! Ik maak er iets speciaals van. Kies de reisdata of geef aan dat die flexibel zijn.`;
+      rexReactie = `Wat een mooi gebaar â€” een roadtrip voor ${profiel.voorWie}! Ik maak er iets bijzonders van. Kies eerst de reisstijl en bestemming; daarna bepalen we de periode.`;
     } else {
-      rexReactie = `Mooi! ${totaalPers} personen aan boord${profiel.huisdierenMee ? ' — inclusief huisdier(en) 🐾, ik zoek alleen huisdiervriendelijke overnachtingslocaties en activiteiten' : ''}. Welke periode hebben jullie in gedachten? Precieze data nog niet bekend? Je kunt ook flexibele data kiezen.`;
+      rexReactie = `Mooi! ${totaalPers} personen aan boord${profiel.huisdierenMee ? ' â€” inclusief huisdier(en) ðŸ¾, ik zoek alleen huisdiervriendelijke overnachtingslocaties en activiteiten' : ''}. Kies eerst jullie reisstijl en bestemming: zelf rijden of vliegen en ter plaatse een voertuig huren, en waar jullie naartoe gaan. De periode volgt daarna.`;
     }
     
     void gaVerderNaBevestiging('gezelschap', profiel, () => reageerLokaal(
@@ -1544,13 +1544,13 @@ rexReactie,
 
     if (isFlyDriveHuur) {
       if (optie === 'huur_camper') {
-        rexReactie = `Goed gekozen! Jullie huren een camper ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis. Ik stel nu een route op die past bij ${aantal} personen en een gehuurde camper:`;
+        rexReactie = `Goed gekozen! Jullie huren een camper ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis. Kies nu jullie sfeer, reistempo en dagbudget:`;
       } else if (optie === 'huur_caravan') {
-        rexReactie = `Goed gekozen! Jullie huren een caravan ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis. Ik stel nu een route op die past bij ${aantal} personen en een gehuurde caravan:`;
+        rexReactie = `Goed gekozen! Jullie huren een caravan ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis. Kies nu jullie sfeer, reistempo en dagbudget:`;
       } else if (optie === 'huur_auto') {
-        rexReactie = `Goed gekozen! Jullie huren een auto ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis. Ik stel nu een route op die past bij ${aantal} personen en een gehuurde auto:`;
+        rexReactie = `Goed gekozen! Jullie huren een auto ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis. Kies nu jullie sfeer, reistempo en dagbudget:`;
       } else {
-        rexReactie = `Goed gekozen! Jullie huren een voertuig ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis. Ik stel nu een route op die past bij ${aantal} personen:`;
+        rexReactie = `Goed gekozen! Jullie huren een voertuig ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis. Kies nu jullie sfeer, reistempo en dagbudget:`;
       }
     } else if (optie === 'huur_camper') {
       rexReactie = `Goed gekozen! Ik koppel een huurcamper aan jullie profiel — volledig uitgerust en direct rijgereed. De AI-matchscore baseert zich op jullie reisinput: ${profiel.sfeer?.join(', ') || 'natuur & vrijheid'}, ${aantal} personen, route naar ${bestemming}. Ik bereken welk model optimaal past bij jullie reisdoel:`;
@@ -1563,7 +1563,7 @@ rexReactie,
     } else if (optie === 'huur_auto') {
       rexReactie = `Auto huren ter plekke! Jullie vliegen naar ${bestemming} en huren daar een auto. Ik bereken de route op basis van een auto:`;
     } else {
-      rexReactie = `Fly & Drive gekozen! Jullie vliegen naar ${bestemming} en huren daar een voertuig. Geen lange heenreis — de rondreis start op locatie. Ik stel nu een route op die past bij ${aantal} personen:`;
+      rexReactie = `Fly & Drive gekozen! Jullie vliegen naar ${bestemming} en huren daar een voertuig. Geen lange heenreis — de rondreis start op locatie. Kies nu jullie sfeer, reistempo en dagbudget:`;
     }
     
     const isEigenVoertuig = optie === 'eigen_camper' || optie === 'eigen_caravan' || optie === 'eigen_auto';
@@ -1602,13 +1602,13 @@ rexReactie,
     
     let rexReactie = '';
     if (voertuig) {
-      rexReactie = `Uitstekende keuze${naam}! De ${voertuig.title} heeft een ${voertuig.matchPct}% match met jullie reisprofiel. Nu heb ik alle informatie om 4 unieke route-stijlen voor ${bestemming} samen te stellen. Kies de stijl die het beste bij jullie past:`;
+      rexReactie = `Uitstekende keuze${naam}! De ${voertuig.title} heeft een ${voertuig.matchPct}% match met jullie reisprofiel. Ik heb alle voertuiggegevens voor ${bestemming}. Kies nu jullie sfeer, reistempo en dagbudget:`;
     } else if (huurTerPlekke) {
-      rexReactie = `Goed gekozen${naam}! Jullie huren een ${huurTerPlekke} ter plekke bij ${bestemming}. Ik heb deze informatie opgeslagen en stel nu 4 unieke route-stijlen voor jullie samen. Kies de stijl die het beste bij jullie past:`;
+      rexReactie = `Goed gekozen${naam}! Jullie huren een ${huurTerPlekke} ter plekke bij ${bestemming}. Ik heb deze informatie opgeslagen. Kies nu jullie sfeer, reistempo en dagbudget:`;
     } else if (profiel.voertuigType === 'eigen_caravan') {
-      rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen en houd rekening met jullie caravantype${profiel.caravanType ? ` (${profiel.caravanType})` : ''} bij de route. Welke reis-stijl spreekt jullie aan?`;
+      rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen en houd rekening met jullie caravantype${profiel.caravanType ? ` (${profiel.caravanType})` : ''} bij de route. Kies nu jullie sfeer, reistempo en dagbudget:`;
     } else {
-      rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen en houd rekening met jullie campertype${profiel.camperType ? ` (${profiel.camperType})` : ''} bij de route. Welke reis-stijl spreekt jullie aan?`;
+      rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen en houd rekening met jullie campertype${profiel.camperType ? ` (${profiel.camperType})` : ''} bij de route. Kies nu jullie sfeer, reistempo en dagbudget:`;
     }
     
     void gaVerderNaBevestiging('voertuig_details', profiel, () => reageerLokaal(
@@ -1872,7 +1872,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
     gezelschap: { label: 'voertuigcapaciteit, campingtype, etappelengte', vraag: 'Met wie ga je op avontuur?' },
     datums: { label: 'Aantal etappes, haalbaarheid, seizoensadvies', vraag: 'Wanneer wil je vertrekken?' },
     reisstijl: { label: 'routes, grensovergangen en regionale highlights', vraag: 'Kies je reisstijl en bestemming' },
-    tempo_budget: { label: 'campings, dagafstanden, highlights per sfeer', vraag: 'Wat is jullie reistijl & budget?' },
+    tempo_budget: { label: 'campings, dagafstanden, highlights per sfeer', vraag: 'Kies jullie sfeer, reistempo & budget' },
     voertuig_keuze: { label: 'ReX matcht: campings op voertuigtype, routes op toegankelijkheid', vraag: 'Met welk voertuig gaan jullie?' },
     voertuig_details: { label: 'ReX analyseert: camper type, capaciteit en match met route', vraag: 'Kies het meest passende voertuig' },
     genereren_klaar: { label: 'ReX is klaar: alle info is verwerkt, planning kan starten', vraag: 'Start jullie AI-reisplanning' },
