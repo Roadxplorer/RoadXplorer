@@ -134,6 +134,19 @@ const KEUZE_VELDEN = [
   'specifiekeWensen', 'voertuigEigenVoorkeuren', 'milieuklasse', 'camperErvaring',
 ] as const;
 
+// ReX-introbericht ("Hoi, Naam! ... Ik ben ReX ..."). In gedeelde modus speelt
+// elke browser zijn eigen intro met zijn eigen naam; deze berichten worden
+// daarom niet tussen browsers gesynchroniseerd.
+function isRexIntroBericht(m: any): boolean {
+  return Boolean(
+    m
+    && m.afzender === 'rex'
+    && typeof m.tekst === 'string'
+    && m.tekst.startsWith('Hoi')
+    && m.tekst.includes('Ik ben ReX')
+  );
+}
+
 // Weergavenaam per deelcode (sessionStorage, geen account nodig).
 function getShareNaam(token: string | null): string {
   if (!token || typeof window === 'undefined') return '';
@@ -447,6 +460,8 @@ export default function ReisplannerPage() {
     : null;
   const penHolderNaamRef = useRef<string | null>(null);
   useEffect(() => { penHolderNaamRef.current = penHolderNaamServer; }, [penHolderNaamServer]);
+  const isSharedModeRef = useRef(false);
+  useEffect(() => { isSharedModeRef.current = isSharedMode; }, [isSharedMode]);
   const isPenHolder = shareRole === 'view'
     ? false
     : (!isSharedMode || !penHolderNaamServer || penHolderNaamServer === eigenNaam);
@@ -767,13 +782,17 @@ export default function ReisplannerPage() {
   // elke gebruiker lokaal met een eigen id — zonder tekst-dedupe zou hij
   // dubbel verschijnen zodra de penhouder-versie binnenkomt). Servervolgorde
   // wint; alleen-lokale (nog niet-gesyncede) berichten blijven achteraan.
-  const syncWizardBerichten = useCallback((nieuw: any[]) => {
+  const syncWizardBerichten = useCallback((nieuw: any[], filterIntro = false) => {
     if (!Array.isArray(nieuw) || nieuw.length === 0) return;
+    // In gedeelde modus nooit de intro van een ander doorgeven: elke browser
+    // speelt en toont zijn eigen "Hoi, <eigen naam>!"-intro.
+    const bron = filterIntro ? nieuw.filter((m: any) => !isRexIntroBericht(m)) : nieuw;
+    if (bron.length === 0) return;
     setBerichten((prev) => {
       const gezienId = new Set<string>();
       const gezienTekst = new Set<string>();
       const uit: ChatBericht[] = [];
-      for (const m of [...nieuw, ...prev] as any[]) {
+      for (const m of [...bron, ...prev] as any[]) {
         if (!m?.id || typeof m.tekst !== 'string') continue;
         // Canonieke dedupe-sleutel: ReX-berichten bevatten soms de lokale naam
         // ("Hoi, Roel!", "Uitstekende keuze, Stan!") — bij pen-overname maakt
@@ -848,7 +867,7 @@ export default function ReisplannerPage() {
       return nieuwPlan;
     });
     if (Array.isArray(nieuwPlan._chat)) syncChatBerichten(nieuwPlan._chat);
-    if (Array.isArray(nieuwPlan._wizardChat)) syncWizardBerichten(nieuwPlan._wizardChat);
+    if (Array.isArray(nieuwPlan._wizardChat)) syncWizardBerichten(nieuwPlan._wizardChat, isSharedModeRef.current);
 
     if (nieuwSerialized === lastSyncedRef.current) {
       // Geen inhoudelijke wijziging — alleen activiteitsinfo bijwerken als die echt veranderd is
@@ -1244,7 +1263,7 @@ export default function ReisplannerPage() {
   // daarna elke 5 seconden voor het geval een realtime-bericht verloren gaat.
   useEffect(() => {
     if (!isSharedMode || !sharedToken) return;
-    const interval = setInterval(() => { void verversGedeeldeReis(); }, sharedGestart ? 5000 : 2000);
+    const interval = setInterval(() => { void verversGedeeldeReis(); }, sharedGestart ? 2000 : 1000);
     return () => clearInterval(interval);
   }, [isSharedMode, sharedToken, sharedGestart, verversGedeeldeReis]);
 
@@ -1463,7 +1482,14 @@ export default function ReisplannerPage() {
     if (!isSharedMode || !sharedToken || shareRole === 'view') return;
     if (!isPenHolderRef.current && !penPendingRef.current) return;
     if (berichten.length === 0) return;
-    const ser = canoniekStringify(berichten.slice(-50));
+    // Gedeelde modus: sla de lokale intro niet op (elke browser heeft zijn
+    // eigen naam-intro), zodat een andere browser nooit andermans naam ziet.
+    const teSyncen = isSharedMode ? berichten.filter((m) => !isRexIntroBericht(m)) : berichten;
+    if (teSyncen.length === 0) {
+      wizardChatVerstuurdRef.current = '';
+      return;
+    }
+    const ser = canoniekStringify(teSyncen.slice(-50));
     if (ser === wizardChatVerstuurdRef.current) return;
     const timer = setTimeout(() => {
       wizardChatVerstuurdRef.current = ser;
@@ -1471,13 +1497,13 @@ export default function ReisplannerPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          wizardBerichten: berichten.slice(-50),
+          wizardBerichten: teSyncen.slice(-50),
           participant: getShareNaam(sharedToken) || undefined,
           editedBy: getShareNaam(sharedToken) || undefined,
           clientId: getClientId(),
         }),
       }).catch(() => null);
-    }, 400);
+    }, 150);
     return () => clearTimeout(timer);
   }, [berichten, isSharedMode, sharedToken, shareRole]);
 
@@ -1627,7 +1653,7 @@ export default function ReisplannerPage() {
           setSharedOpslagStatus('idle');
         }
       };
-      timeoutIdShared = setTimeout(slaOpShared, 300); // 300ms debounce: voelt live
+      timeoutIdShared = setTimeout(slaOpShared, 180); // korte debounce: voelt direct
       sharedAutosaveTimerRef.current = timeoutIdShared;
       return () => {
         clearTimeout(timeoutIdShared);

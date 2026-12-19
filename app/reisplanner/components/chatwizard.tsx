@@ -954,7 +954,8 @@ export default function ChatWizard({
     setGebezigdeTekst('');
     voegBerichtToe('rex', pending.tekst);
     if (pending.isIntro) setIntroVoltooid(true);
-    if (isSharedMode && sharedToken && broadcastTypt) {
+    // De persoonlijke intro wordt niet als remote-typstatus gedeeld.
+    if (!pending.isIntro && isSharedMode && sharedToken) {
       void broadcastTypt(sharedToken, false);
     }
   };
@@ -969,11 +970,20 @@ export default function ChatWizard({
     setRexTypt(true);
     setGebezigdeTekst('');
     // Live typindicator naar alle gedeelde-reis tabs (penhouder stuurt,
-    // viewers ontvangen via typt_wijziging broadcast).
-    if (isSharedMode && sharedToken && broadcastTypt) {
-      void broadcastTypt(sharedToken, true);
-    }
-    const duurMs = Math.min(5000, Math.max(1000, volledigeTekst.length * 22));
+    // viewers ontvangen via typt_wijziging broadcast). Niet voor de intro:
+    // elke browser typt zijn eigen intro met zijn eigen naam.
+    const stuurTyptBroadcast = Boolean(isSharedMode && sharedToken && !isIntro);
+    const zendTypt = (typt: boolean, tekst?: string) => {
+      if (stuurTyptBroadcast && sharedToken) {
+        void broadcastTypt(sharedToken, typt, tekst);
+      }
+    };
+    zendTypt(true);
+    // In gedeelde modus sneller typen: medereizigers wachten op de
+    // stapwissel die pas na deze animatie volgt.
+    const duurMs = isSharedMode
+      ? Math.min(1600, Math.max(500, volledigeTekst.length * 9))
+      : Math.min(5000, Math.max(1000, volledigeTekst.length * 22));
     const gestartOp = Date.now();
     const interval = setInterval(() => {
       const voortgang = Math.min(1, (Date.now() - gestartOp) / duurMs);
@@ -981,11 +991,11 @@ export default function ChatWizard({
       setGebezigdeTekst(nieuweTekst);
       // Throttled broadcast van de incrementele typ-tekst zodat medereizigers
       // dezelfde typ-animatie zien (niet pas de finale tekst).
-      if (isSharedMode && sharedToken && broadcastTypt) {
+      if (stuurTyptBroadcast) {
         const nu = Date.now();
         if (nu - typtThrottleRef.current.t > 100) {
           typtThrottleRef.current.t = nu;
-          void broadcastTypt(sharedToken, true, nieuweTekst);
+          zendTypt(true, nieuweTekst);
         }
       }
       if (voortgang >= 1) {
@@ -999,10 +1009,8 @@ export default function ChatWizard({
         if (volgendeStap) {
           setStap(volgendeStap);
         }
-        // Typindicator uitzetten voor alle andere tabs.
-        if (isSharedMode && sharedToken && broadcastTypt) {
-          void broadcastTypt(sharedToken, false);
-        }
+        // Typindicator uitzetten voor alle andere tabs (niet voor de intro).
+        zendTypt(false);
       }
     }, 50);
     typingIntervalRef.current = interval;
@@ -1704,23 +1712,36 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
             </div>
           ))}
 
-          {(rexTypt && gebezigdeTekst) || (isSharedMode && rexTyptRemote && remoteTyptTekst) ? (
-            <div className="flex items-start gap-3">
-              <div className="w-11 h-11 rounded-full bg-white flex items-center justify-center text-sm shrink-0 shadow-lg overflow-hidden"><img src="/chat-avatar.jpg" alt="ReX" className="w-full h-full object-contain" /></div>
-              <div className="max-w-[85%] bg-white/90 backdrop-blur-sm text-[#0B2735] rounded-3xl rounded-tl-sm px-4 py-3 text-xs sm:text-sm border border-white/80">
-                <p>{isSharedMode && rexTyptRemote ? remoteTyptTekst : gebezigdeTekst}<span className="inline-block w-1.5 h-3.5 bg-gradient-to-b from-[#0B7A7B] to-[#054849] ml-1 animate-pulse"></span></p>
-              </div>
-            </div>
-          ) : !rexTypt && penHolderTypt ? (
-            // Viewer in gedeelde modus: ReX typt bij de penhouder (presence-flag),
-            // zodat ook de meekijker ziet dat ReX bezig is.
-            <div className="flex items-start gap-3">
-              <div className="w-11 h-11 rounded-full bg-white flex items-center justify-center text-sm shrink-0 shadow-lg overflow-hidden"><img src="/chat-avatar.jpg" alt="ReX" className="w-full h-full object-contain" /></div>
-              <div className="max-w-[85%] bg-white/90 backdrop-blur-sm text-[#0B2735] rounded-3xl rounded-tl-sm px-4 py-3 text-xs sm:text-sm border border-white/80">
-                <p>ReX typt<span className="animate-pulse">.</span><span className="animate-pulse" style={{ animationDelay: '0.2s' }}>.</span><span className="animate-pulse" style={{ animationDelay: '0.4s' }}>.</span></p>
-              </div>
-            </div>
-          ) : null}
+          {(() => {
+            // Eigen typ-animatie (bijv. de persoonlijke intro) gaat altijd
+            // vóór een remote typindicator, anders kan de naam van de
+            // reisgenoot kort in jouw ReX-bubbel verschijnen.
+            const toonLokaleTyp = Boolean(rexTypt && gebezigdeTekst);
+            const toonRemoteTyp = !toonLokaleTyp && Boolean(isSharedMode && rexTyptRemote && remoteTyptTekst);
+            if (toonLokaleTyp || toonRemoteTyp) {
+              return (
+                <div className="flex items-start gap-3">
+                  <div className="w-11 h-11 rounded-full bg-white flex items-center justify-center text-sm shrink-0 shadow-lg overflow-hidden"><img src="/chat-avatar.jpg" alt="ReX" className="w-full h-full object-contain" /></div>
+                  <div className="max-w-[85%] bg-white/90 backdrop-blur-sm text-[#0B2735] rounded-3xl rounded-tl-sm px-4 py-3 text-xs sm:text-sm border border-white/80">
+                    <p>{toonLokaleTyp ? gebezigdeTekst : remoteTyptTekst}<span className="inline-block w-1.5 h-3.5 bg-gradient-to-b from-[#0B7A7B] to-[#054849] ml-1 animate-pulse"></span></p>
+                  </div>
+                </div>
+              );
+            }
+            if (!rexTypt && penHolderTypt) {
+              // Viewer in gedeelde modus: ReX typt bij de penhouder (presence-flag),
+              // zodat ook de meekijker ziet dat ReX bezig is.
+              return (
+                <div className="flex items-start gap-3">
+                  <div className="w-11 h-11 rounded-full bg-white flex items-center justify-center text-sm shrink-0 shadow-lg overflow-hidden"><img src="/chat-avatar.jpg" alt="ReX" className="w-full h-full object-contain" /></div>
+                  <div className="max-w-[85%] bg-white/90 backdrop-blur-sm text-[#0B2735] rounded-3xl rounded-tl-sm px-4 py-3 text-xs sm:text-sm border border-white/80">
+                    <p>ReX typt<span className="animate-pulse">.</span><span className="animate-pulse" style={{ animationDelay: '0.2s' }}>.</span><span className="animate-pulse" style={{ animationDelay: '0.4s' }}>.</span></p>
+                  </div>
+                </div>
+              );
+            }
+            return null;
+          })()}
           <div ref={chatEindeRef} />
         </div>
 
