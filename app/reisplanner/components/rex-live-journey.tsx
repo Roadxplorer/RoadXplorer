@@ -292,7 +292,7 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
     <div
       ref={mapFrameRef}
       aria-busy={isGenerating}
-      className="relative overflow-hidden rounded-3xl border border-white/15 bg-[#092B38] shadow-2xl sm:rounded-[2rem]"
+      className={`relative overflow-hidden rounded-3xl border border-white/15 bg-[#092B38] shadow-2xl sm:rounded-[2rem] ${isGenerating ? 'rex-generating' : ''}`}
       style={{ height: '100%', minHeight: 520 }}
     >
       <div className="absolute inset-0">
@@ -524,6 +524,12 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
         @keyframes rexMetricIn {
           from { opacity: 0.35; transform: translateY(5px) scale(0.96); }
           to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .rex-generating .leaflet-control-attribution,
+        .rex-generating .leaflet-control-scale,
+        .rex-generating .leaflet-control-container {
+          display: none !important;
         }
 
         .rex-planning-progress {

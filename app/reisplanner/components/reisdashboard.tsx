@@ -2061,7 +2061,7 @@ export default function ReisDashboard({
           </div>
 
           <div className="flex flex-col sm:items-end gap-2.5">
-            <div className="flex flex-nowrap items-center gap-2 print:hidden" data-html2canvas-ignore="true">
+            <div className="flex flex-wrap justify-end items-center gap-2 print:hidden" data-html2canvas-ignore="true">
               <button
                 type="button"
                 onClick={openTripEditModal}
@@ -2251,7 +2251,7 @@ export default function ReisDashboard({
 
       {/* Reisbrief — normaal website-onderdeel (geen hero) */}
       <div className="relative z-10 -mt-2 -mb-1 lg:-mb-2 bg-[#092B38] rounded-xl border border-white/10 shadow-sm p-0.5 sm:p-1 text-white">
-        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2">
+        <div className="flex gap-2 overflow-x-auto snap-x snap-mandatory pb-1 sm:grid sm:grid-cols-3 xl:grid-cols-5 sm:overflow-visible [&>*]:min-w-[250px] [&>*]:snap-start sm:[&>*]:min-w-0">
         <button
           type="button"
           onClick={openTripEditModal}
@@ -2263,7 +2263,7 @@ export default function ReisDashboard({
             key={heroFotoSrc}
             src={heroFotoSrc}
             alt=""
-            className="h-16 w-16 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-[0.5cm]"
+            className="h-16 w-16 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-1.5 sm:ml-2"
             onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
           />
           <div className="min-w-0 flex-1 px-2.5 py-2">
@@ -2290,7 +2290,7 @@ export default function ReisDashboard({
           <img
             src={voertuigFoto}
             alt=""
-            className="h-16 w-16 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-[0.5cm]"
+            className="h-16 w-16 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-1.5 sm:ml-2"
             onError={(e) => { (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=200&q=80'; }}
           />
           <div className="min-w-0 flex-1 px-2.5 py-2">
@@ -2361,7 +2361,7 @@ export default function ReisDashboard({
             <img
               src={voertuigFoto}
               alt=""
-              className="h-16 w-16 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-[0.5cm]"
+              className="h-16 w-16 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-1.5 sm:ml-2"
               onError={(e) => { (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=200&q=80'; }}
             />
             <div className="min-w-0 flex-1 px-2.5 py-2">
@@ -2401,7 +2401,7 @@ export default function ReisDashboard({
           <img
             src="https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=200&q=80"
             alt=""
-            className="h-16 w-16 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-[0.5cm]"
+            className="h-16 w-16 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-1.5 sm:ml-2"
             onError={(e) => { (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=200&q=80'; }}
           />
           <div className="min-w-0 flex-1 px-2.5 py-2">
@@ -2424,7 +2424,7 @@ export default function ReisDashboard({
           <img
             src="https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=200&q=80"
             alt=""
-            className="h-16 w-16 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-[0.5cm]"
+            className="h-16 w-16 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-1.5 sm:ml-2"
             onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
           />
           <div className="min-w-0 flex-1 px-2.5 py-2">
@@ -2664,7 +2664,7 @@ export default function ReisDashboard({
         </div>
 
         {/* MIDDELSTE KOLOM: INTERACTIEVE KAART */}
-        <div className="space-y-3 order-3 xl:order-2">
+        <div className="min-w-0 space-y-3 order-2 xl:order-2">
           <InteractieveKaart
             vertrek={vertrek}
             bestemming={bestemming}
@@ -2718,7 +2718,7 @@ export default function ReisDashboard({
         </div>
 
         {/* RECHTER KOLOM: REX + WEER + NOTITIES */}
-        <div className="space-y-3 order-2 xl:order-3">
+        <div className="min-w-0 space-y-3 order-3 xl:order-3">
           
           {/* Card 1: ReX (AI Travel Assistant) */}
           <div className={`rounded-xl border ${kKaart} shadow-xs p-4 space-y-3`}>
@@ -2800,7 +2800,7 @@ export default function ReisDashboard({
             )}
 
             {/* 4 Actieknoppen in 2x2 grid */}
-            <div className="grid grid-cols-2 gap-2 text-[11px] font-bold leading-tight print:hidden touch-target" data-html2canvas-ignore="true">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] font-bold leading-tight print:hidden touch-target" data-html2canvas-ignore="true">
               <button
                 type="button"
                 onClick={() => setShowRouteModal(true)}
@@ -3197,14 +3197,28 @@ export default function ReisDashboard({
                           isPlanned ? 'border-emerald-300 bg-emerald-50/20' : 'border-gray-200 hover:border-gray-300'
                         }`}
                       >
-                        <img
-                          src={highlightFotoOverrides[naamKey] || hl.foto || fallbackImage(hl.naam || `highlight-${idx}`, 400, 400)}
-                          alt={hl.naam}
-                          loading="lazy"
-                          decoding="async"
-                          className="w-24 h-24 rounded-xl object-cover shrink-0 border border-black/5 bg-gray-100"
-                          onError={(e) => { (e.target as HTMLImageElement).src = '/homepage background.webp'; }}
-                        />
+                        {(() => {
+                          const hlFoto = highlightFotoOverrides[naamKey]
+                            || (typeof hl.foto === 'string' && /^https?:\/\//.test(hl.foto) && !/1506744038136|picsum|1523987355523/i.test(hl.foto) ? hl.foto : null);
+                          return (
+                            <div className="relative w-24 h-24 rounded-xl overflow-hidden shrink-0 border border-black/5 bg-gradient-to-br from-[#0B2735] via-[#0B4455] to-[#0B7A7B]">
+                              <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 p-2 text-center text-white/90">
+                                <Star className="w-4 h-4 text-[#E9C16F]" />
+                                <span className="text-[8px] font-black leading-tight line-clamp-2">{hl.naam}</span>
+                              </div>
+                              {hlFoto && (
+                                <img
+                                  src={hlFoto}
+                                  alt={hl.naam}
+                                  loading="lazy"
+                                  decoding="async"
+                                  className="relative z-10 w-full h-full object-cover"
+                                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                />
+                              )}
+                            </div>
+                          );
+                        })()}
                         <div className="min-w-0 flex-1 flex flex-col justify-between">
                           <div>
                             <div className="flex items-center justify-between gap-1 mb-0.5">
@@ -3876,7 +3890,7 @@ export default function ReisDashboard({
 
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F0F7F8] border border-teal-100 px-3 py-2">
                 <p className="text-[10px] font-semibold text-[#0B4455]">
-                  Slim herplannen: pas afstand/camping aan � kosten en totalen rekenen direct mee.
+                  Slim herplannen: pas afstand/camping aan — kosten en totalen rekenen direct mee.
                 </p>
                 <button
                   type="button"
@@ -3945,7 +3959,7 @@ export default function ReisDashboard({
                     type="number"
                     min={0}
                     step={1}
-                    placeholder="Prijs per nacht (�)"
+                    placeholder="Prijs per nacht (€)"
                     value={dagLijst[showDayEditModal]?.acsiCamping?.prijs ?? ''}
                     onChange={(e) => {
                       const waarde = e.target.value === '' ? undefined : Number(e.target.value);
@@ -3962,7 +3976,7 @@ export default function ReisDashboard({
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[10px] text-emerald-800/80">
                     {Number(dagLijst[showDayEditModal]?.acsiCamping?.prijs) > 0
-                      ? `Campingkosten: �${(Number(dagLijst[showDayEditModal]?.acsiCamping?.prijs) || 0).toFixed(2).replace('.', ',')}`
+                      ? `Campingkosten: €${(Number(dagLijst[showDayEditModal]?.acsiCamping?.prijs) || 0).toFixed(2).replace('.', ',')}`
                       : 'Vul een prijs in voor de kostenindicatie.'}
                   </p>
                   <a
@@ -3982,7 +3996,7 @@ export default function ReisDashboard({
                 return (
                   <div className="border border-teal-200 bg-teal-50/40 rounded-2xl p-3 space-y-2">
                     <p className="text-[10px] font-extrabold uppercase text-[#0B4455] flex items-center gap-1">
-                      <BookOpen className="w-3.5 h-3.5" /> Dagboek � notitie &amp; foto&apos;s
+                      <BookOpen className="w-3.5 h-3.5" /> Dagboek — notitie &amp; foto&apos;s
                     </p>
                     <textarea
                       rows={2}
@@ -4001,7 +4015,7 @@ export default function ReisDashboard({
                           onChange={(e) => { void voegDagFotoToe(sleutel, e.target.files); e.target.value = ''; }}
                         />
                       </label>
-                      <span className="text-[10px] text-gray-500">{item.fotos.length}/4 foto&apos;s � worden offline bewaard</span>
+                      <span className="text-[10px] text-gray-500">{item.fotos.length}/4 foto&apos;s — worden offline bewaard</span>
                     </div>
                     {item.fotos.length > 0 && (
                       <div className="flex flex-wrap gap-2">
@@ -4014,7 +4028,7 @@ export default function ReisDashboard({
                               aria-label="Foto verwijderen"
                               className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 text-white text-[11px] leading-none flex items-center justify-center shadow cursor-pointer"
                             >
-                              �
+                              &times;
                             </button>
                           </div>
                         ))}
@@ -4394,10 +4408,10 @@ export default function ReisDashboard({
             <div className="p-4 sm:p-5 space-y-3 max-h-[70vh] overflow-y-auto">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="rounded-2xl bg-[#F4F6F7] border border-gray-200 p-3">
-                  <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1.5">Brandstofprijs (�/L)</label>
+                  <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1.5">Brandstofprijs (€/L)</label>
                   <div className="flex items-center gap-2">
                     <button type="button" aria-label="Brandstofprijs verlagen" onClick={() => setBrandstofPrijs((v) => Math.max(1, Math.round((v - 0.05) * 100) / 100))} className="w-10 h-10 rounded-xl bg-white border border-gray-200 flex items-center justify-center cursor-pointer active:scale-95"><Minus className="w-4 h-4" /></button>
-                    <div className="flex-1 text-center text-lg font-black">� {brandstofPrijs.toFixed(2).replace('.', ',')}</div>
+                    <div className="flex-1 text-center text-lg font-black">€ {brandstofPrijs.toFixed(2).replace('.', ',')}</div>
                     <button type="button" aria-label="Brandstofprijs verhogen" onClick={() => setBrandstofPrijs((v) => Math.min(3, Math.round((v + 0.05) * 100) / 100))} className="w-10 h-10 rounded-xl bg-[#0B2735] text-white flex items-center justify-center cursor-pointer active:scale-95"><Plus className="w-4 h-4" /></button>
                   </div>
                 </div>
@@ -4413,14 +4427,14 @@ export default function ReisDashboard({
               <div className="rounded-2xl border border-gray-200 overflow-hidden">
                 <div className="px-4 py-2.5 bg-gray-50 text-[10px] font-black uppercase tracking-wider text-gray-500 flex justify-between"><span>Onderdeel</span><span>Indicatie</span></div>
                 <div className="divide-y divide-gray-100 text-xs">
-                  <div className="px-4 py-3 flex justify-between gap-3"><span className="text-gray-600">Brandstof ({kostenOverzicht.totaalKm} km)</span><span className="font-black">� {kostenOverzicht.brandstof.toFixed(2).replace('.', ',')}</span></div>
-                  <div className="px-4 py-3 flex justify-between gap-3"><span className="text-gray-600">Campings met bekende prijs</span><span className="font-black">� {kostenOverzicht.campingBekend.toFixed(2).replace('.', ',')}</span></div>
+                  <div className="px-4 py-3 flex justify-between gap-3"><span className="text-gray-600">Brandstof ({kostenOverzicht.totaalKm} km)</span><span className="font-black">€ {kostenOverzicht.brandstof.toFixed(2).replace('.', ',')}</span></div>
+                  <div className="px-4 py-3 flex justify-between gap-3"><span className="text-gray-600">Campings met bekende prijs</span><span className="font-black">€ {kostenOverzicht.campingBekend.toFixed(2).replace('.', ',')}</span></div>
                   <div className="px-4 py-3 flex justify-between gap-3"><span className="text-gray-600">Campings zonder prijs</span><span className="font-bold text-amber-700">{kostenOverzicht.campingsZonderPrijs}</span></div>
-                  <div className="px-4 py-3 flex justify-between gap-3 bg-[#F0F7F8]"><span className="font-black text-[#0B2735]">Totaal bekend</span><span className="font-black text-[#0B7A7B] text-sm">� {kostenOverzicht.bekendTotaal.toFixed(2).replace('.', ',')}</span></div>
+                  <div className="px-4 py-3 flex justify-between gap-3 bg-[#F0F7F8]"><span className="font-black text-[#0B2735]">Totaal bekend</span><span className="font-black text-[#0B7A7B] text-sm">€ {kostenOverzicht.bekendTotaal.toFixed(2).replace('.', ',')}</span></div>
                   {kostenOverzicht.dagbudgetMin != null && (
                     <div className="px-4 py-3 flex justify-between gap-3">
                       <span className="text-gray-600">Dagbudget-bandbreedte ({profiel?.budgetNiveau}, {kostenOverzicht.nachten} {kostenOverzicht.nachten === 1 ? 'dag' : 'dagen'})</span>
-                      <span className="font-black">{kostenOverzicht.dagbudgetMax != null ? `� ${kostenOverzicht.dagbudgetMin} � � ${kostenOverzicht.dagbudgetMax}` : `vanaf � ${kostenOverzicht.dagbudgetMin}`}</span>
+                      <span className="font-black">{kostenOverzicht.dagbudgetMax != null ? `€ ${kostenOverzicht.dagbudgetMin} – € ${kostenOverzicht.dagbudgetMax}` : `vanaf € ${kostenOverzicht.dagbudgetMin}`}</span>
                     </div>
                   )}
                 </div>
@@ -4711,11 +4725,11 @@ export default function ReisDashboard({
                   </div>
                   <div className="rounded-xl bg-white/10 border border-white/10 p-2.5">
                     <p className="text-[9px] font-bold uppercase text-white/55">Bekende campingkosten</p>
-                    <p className="text-base font-black">� {bekendeKosten.toFixed(0)}</p>
+                    <p className="text-base font-black">€ {bekendeKosten.toFixed(0)}</p>
                   </div>
                   <div className="rounded-xl bg-white/10 border border-white/10 p-2.5">
                     <p className="text-[9px] font-bold uppercase text-white/55">Dagbudget</p>
-                    <p className="text-base font-black">{profiel?.budgetNiveau || '�'}</p>
+                    <p className="text-base font-black">{profiel?.budgetNiveau || '—'}</p>
                   </div>
                 </div>
               </div>
@@ -4738,9 +4752,9 @@ export default function ReisDashboard({
                             <div className="w-9 h-9 rounded-xl bg-teal-50 border border-teal-100 text-[#0B7A7B] flex items-center justify-center shrink-0"><Tent className="w-4 h-4" /></div>
                             <div className="min-w-0">
                               <p className="font-black text-sm text-[#0B2735] truncate">{c.naam}</p>
-                              <p className="text-[10px] font-semibold text-gray-500">{c.dagLabel}{c.datum ? ` � ${c.datum}` : ''}{c.plaats ? ` � ${c.plaats}` : ''}</p>
+                              <p className="text-[10px] font-semibold text-gray-500">{c.dagLabel}{c.datum ? ` · ${c.datum}` : ''}{c.plaats ? ` · ${c.plaats}` : ''}</p>
                               <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                                <span className="text-[11px] font-black text-[#0B2735]">{c.prijs != null ? `� ${c.prijs.toFixed(2).replace('.', ',')} / nacht` : 'Prijs onbekend'}</span>
+                                <span className="text-[11px] font-black text-[#0B2735]">{c.prijs != null ? `€ ${c.prijs.toFixed(2).replace('.', ',')} / nacht` : 'Prijs onbekend'}</span>
                                 <span className={`text-[9px] font-black px-2 py-0.5 rounded-full border ${badgeKleur}`}>{c.prijsLabel}</span>
                               </div>
                             </div>
@@ -4807,8 +4821,8 @@ export default function ReisDashboard({
                   <div key={sleutel} className="rounded-2xl border border-gray-200 p-3.5 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <div>
-                        <p className="font-black text-xs text-[#0B2735]">{dag?.dagNr || `Dag ${idx + 1}`} � {dag?.titel || ''}</p>
-                        <p className="text-[10px] text-gray-500">{dag?.datum || ''} {dag?.eindpunt ? `� ${dag.eindpunt}` : ''}</p>
+                        <p className="font-black text-xs text-[#0B2735]">{dag?.dagNr || `Dag ${idx + 1}`} · {dag?.titel || ''}</p>
+                        <p className="text-[10px] text-gray-500">{dag?.datum || ''} {dag?.eindpunt ? `· ${dag.eindpunt}` : ''}</p>
                       </div>
                       <button
                         type="button"

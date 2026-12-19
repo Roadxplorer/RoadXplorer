@@ -1455,7 +1455,7 @@ export default function ReisplannerPage() {
         if (remoteTyptTimerRef.current) clearTimeout(remoteTyptTimerRef.current);
         if (signalering.typt) {
           setRexTyptRemote(true);
-          // Alleen een generieke 'ReX typt�'-indicator tonen; de volledige
+          // Alleen een generieke 'ReX typt…-indicator tonen; de volledige
           // tekst komt als definitief bericht binnen. Zo ontstaan geen
           // dubbele of kortstondig verdwijnende ReX-bubbels.
           setRemoteTyptTekst('');

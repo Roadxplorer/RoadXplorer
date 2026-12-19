@@ -9,6 +9,14 @@
   --safe-right: env(safe-area-inset-right, 0px);
 }
 
+/* Tijdens het genereren het Leaflet-attributie-/schaalbalkje verbergen
+   (vooral op mobiel/tablet waar het anders veel ruimte inneemt). */
+.rex-generating .leaflet-control-attribution,
+.rex-generating .leaflet-control-scale,
+.rex-generating .leaflet-control-container {
+  display: none !important;
+}
+
 @theme inline {
   --color-navy: #0b2735;
   --color-teal: #0b7a7b;

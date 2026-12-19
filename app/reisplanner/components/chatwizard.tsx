@@ -104,20 +104,20 @@ function AantalStapper({
   const procent = max > min ? ((veilig - min) / (max - min)) * 100 : 0;
   const weergave = Number.isInteger(veilig) ? String(veilig) : veilig.toFixed(1).replace('.', ',');
   return (
-    <div className="bg-[#F4F6F7] p-3.5 rounded-2xl border border-gray-200">
-      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1.5">{label}</label>
-      <div className="flex items-center gap-2.5">
+    <div className="bg-[#F4F6F7] p-3 rounded-2xl border border-gray-200">
+      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">{label}</label>
+      <div className="flex items-center gap-2">
         <button
           type="button"
           aria-label={`${label} verlagen`}
           disabled={veilig <= min}
           onClick={dec}
-          className="w-12 h-12 shrink-0 rounded-2xl bg-white border border-gray-200 text-[#0B2735] shadow-sm active:scale-95 transition flex items-center justify-center disabled:opacity-35 disabled:cursor-default cursor-pointer touch-manipulation"
+          className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-xl bg-white border border-gray-200 text-[#0B2735] shadow-sm active:scale-95 transition flex items-center justify-center disabled:opacity-35 disabled:cursor-default cursor-pointer touch-manipulation"
         >
-          <Minus className="w-4 h-4" />
+          <Minus className="w-3.5 h-3.5" />
         </button>
         <div className="flex-1 min-w-0 text-center">
-          <span className="text-2xl font-black text-[#0B2735] leading-none">{weergave}</span>
+          <span className="text-lg sm:text-xl font-black text-[#0B2735] leading-none">{weergave}</span>
           {suffix && <span className="ml-1 text-[10px] font-bold text-gray-500">{suffix}</span>}
         </div>
         <button
@@ -125,9 +125,9 @@ function AantalStapper({
           aria-label={`${label} verhogen`}
           disabled={veilig >= max}
           onClick={inc}
-          className="w-12 h-12 shrink-0 rounded-2xl bg-[#0B2735] border border-[#0B2735] text-white shadow-sm active:scale-95 transition flex items-center justify-center disabled:opacity-35 disabled:cursor-default cursor-pointer touch-manipulation"
+          className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-xl bg-[#0B2735] border border-[#0B2735] text-white shadow-sm active:scale-95 transition flex items-center justify-center disabled:opacity-35 disabled:cursor-default cursor-pointer touch-manipulation"
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="w-3.5 h-3.5" />
         </button>
       </div>
       <div className="mt-2.5 h-1.5 w-full rounded-full bg-gray-200 overflow-hidden">
@@ -1128,7 +1128,7 @@ export default function ChatWizard({
       // Throttled broadcast van de incrementele typ-tekst zodat medereizigers
       // dezelfde typ-animatie zien (niet pas de finale tekst).
       // Geen incrementele tekst meer sturen: de viewer toont een nette
-      // generieke 'ReX typt�'-indicator en krijgt de tekst als 1 bericht.
+      // generieke 'ReX typt…-indicator en krijgt de tekst als 1 bericht.
       if (voortgang >= 1) {
         clearInterval(interval);
         if (typingIntervalRef.current === interval) typingIntervalRef.current = null;
@@ -2046,7 +2046,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   }}
                   className="flex items-center gap-1.5 text-[11px] font-bold text-[#0B7A7B] hover:text-[#0B4455] hover:underline cursor-pointer min-h-10 px-1"
                 >
-                  <span className="w-3 h-3">â†</span>
+                  <span className="w-3 h-3">←</span>
                   {returnToStap === 'genereren_klaar' ? 'Terug naar eindcontrole' : 'Terug naar overzicht'}
                 </button>
               </div>

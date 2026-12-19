@@ -292,7 +292,10 @@ export default function InteractieveKaart({
   const [showTankstation, setShowTankstation] = useState(true);
   const [showSupermarkt, setShowSupermarkt] = useState(true);
   const [showCamperplaats, setShowCamperplaats] = useState(true);
-  const [showLegenda, setShowLegenda] = useState(true);
+  const [showLegenda, setShowLegenda] = useState(false);
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth >= 1024) setShowLegenda(true);
+  }, []);
   const [voorzieningenBusy, setVoorzieningenBusy] = useState(false);
   const [scrollZoom, setScrollZoom] = useState(false);
 
@@ -969,11 +972,11 @@ export default function InteractieveKaart({
   /* ---------- Render ---------- */
   if (variant === 'dashboard') {
     return (
-      <div className="relative isolate w-full h-[540px] lg:h-[72vh] lg:min-h-[600px] lg:max-h-[900px] rounded-xl overflow-hidden border border-white/20 shadow-xl bg-[#E5E9EC]">
+      <div className="relative isolate w-full h-[360px] sm:h-[460px] lg:h-[72vh] lg:min-h-[600px] lg:max-h-[900px] rounded-xl overflow-hidden border border-white/20 shadow-xl bg-[#E5E9EC]">
         <div ref={mapRef} className="w-full h-full z-0" />
 
         {/* Top Left: gecombineerde balk (kaartstijl + legenda) */}
-        <div className="absolute top-3 left-3 z-[400] w-[248px] max-w-[70vw] pointer-events-auto">
+        <div className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 z-[400] w-[210px] sm:w-[248px] max-w-[62vw] sm:max-w-[70vw] pointer-events-auto">
             <div className="bg-white/75 backdrop-blur-md rounded-2xl shadow-lg border border-gray-200 text-[11px] font-bold text-[#0B2735] overflow-hidden">
             <div className="flex items-center justify-between gap-2 p-1.5">
               <div className="flex items-center bg-gray-100/80 rounded-lg p-0.5">
@@ -1002,7 +1005,7 @@ export default function InteractieveKaart({
             </div>
 
             {showLegenda && (
-              <div className="p-2.5 border-t border-gray-100 max-h-[60vh] overflow-y-auto">
+              <div className="p-2.5 border-t border-gray-100 max-h-[34dvh] sm:max-h-[60vh] overflow-y-auto">
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2 px-1 py-1 font-bold text-[#0B2735]">
                     <span className="w-4 h-4 rounded-md bg-[#0B7A7B] text-white flex items-center justify-center">
@@ -1089,7 +1092,7 @@ export default function InteractieveKaart({
                       {campingStops.length + onGeplandeCampings.length}
                     </span>
                   </div>
-                  <div className="max-h-[220px] overflow-y-auto space-y-0.5 pr-0.5">
+                  <div className="max-h-[100px] sm:max-h-[220px] overflow-y-auto space-y-0.5 pr-0.5">
                     {campingStops.length === 0 && onGeplandeCampings.length === 0 && (
                       <p className="text-[10px] text-gray-400 px-1">Geen campings gevonden.</p>
                     )}
