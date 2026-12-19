@@ -850,8 +850,9 @@ export default function ReisplannerPage() {
         // de andere client hetzelfde bericht met z'n eigen naam erin. Naam
         // normaliseren zodat zulke dubbels op Ã©Ã©n sleutel vallen.
         let tekstVoorSleutel = m.tekst;
-        tekstVoorSleutel = tekstVoorSleutel.replace(/,\s*[A-Z][\w\u00C0-\u024F' -]{1,30}[,.!]/g, '!');
-        tekstVoorSleutel = tekstVoorSleutel.replace(/\s[A-Z][\w\u00C0-\u024F' -]{1,30}[,.!]\b/g, '!');
+        tekstVoorSleutel = tekstVoorSleutel.replace(/,\s*[A-Z][\p{L}'-]{1,30}[,.!]/gu, '!');
+        tekstVoorSleutel = tekstVoorSleutel.replace(/\s[A-Z][\p{L}'-]{1,30}[,.!]/gu, '!');
+        tekstVoorSleutel = tekstVoorSleutel.replace(/\s+/g, ' ').trim().toLowerCase();
         const tekstSleutel = m.afzender === 'gebruiker'
           ? `${m.afzender}|${m.tekst}`
           : (m.tekst.startsWith('Hoi') && m.tekst.includes('Ik ben ReX'))
@@ -1440,7 +1441,10 @@ export default function ReisplannerPage() {
         if (remoteTyptTimerRef.current) clearTimeout(remoteTyptTimerRef.current);
         if (signalering.typt) {
           setRexTyptRemote(true);
-          if (signalering.tekst) setRemoteTyptTekst(signalering.tekst);
+          // Alleen een generieke 'ReX typt�'-indicator tonen; de volledige
+          // tekst komt als definitief bericht binnen. Zo ontstaan geen
+          // dubbele of kortstondig verdwijnende ReX-bubbels.
+          setRemoteTyptTekst('');
           remoteTyptTimerRef.current = setTimeout(() => {
             remoteTyptTimerRef.current = null;
             setRexTyptRemote(false);
@@ -2459,7 +2463,7 @@ export default function ReisplannerPage() {
     <div className="w-full px-3 sm:px-5 lg:px-8 mt-4">
       <div className="bg-white rounded-2xl border border-[#0B7A7B]/30 shadow-sm px-4 py-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <p className="text-xs font-bold text-[#0B2735] flex-1 min-w-[220px]">
+          <p className="text-xs font-bold text-[#0B2735] flex-1 min-w-0 sm:min-w-[220px]">
             <span
               className={`inline-block w-2 h-2 rounded-full mr-1.5 align-middle ${liveVerbonden ? 'bg-emerald-500 animate-pulse' : 'bg-amber-400'}`}
               title={liveVerbonden ? 'Live verbonden — wijzigingen verschijnen direct' : 'Verbinden met live-updates…'}
@@ -2480,7 +2484,7 @@ export default function ReisplannerPage() {
               <> • Nog geen wijzigingen door reisgenoten</>
             )}
           </p>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 w-full min-w-0 sm:w-auto sm:shrink-0">
             {sharedToken && (
               <button
                 type="button"
@@ -3212,7 +3216,7 @@ export default function ReisplannerPage() {
       {/* NAAM MODAL — eenmalig vragen wat je naam is, zodat reisgenoten je wijzigingen herkennen */}
       {showNaamModal && (
         <div className="fixed inset-0 z-[10000] bg-[#0B2735]/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-gray-100 text-center space-y-4">
+          <div className="bg-white rounded-3xl max-w-sm w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-gray-100 text-center space-y-4">
             <h3 className="text-lg font-extrabold text-[#0B2735]">Wat is je naam?</h3>
             <p className="text-xs text-gray-500 leading-relaxed">
               Je naam verschijnt bij je wijzigingen in de activiteitenlijst, zodat je reisgenoten zien wie wat aanpaste. Optioneel — zonder naam sta je als 'Reisgenoot'.
@@ -3224,21 +3228,20 @@ export default function ReisplannerPage() {
               onChange={(e) => setNaamInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') { bevestigDeelNaam(); } }}
               placeholder="Bijv. Sanne"
-              autoFocus
               className="w-full bg-[#F4F6F7] border border-gray-200 rounded-xl px-3 py-2.5 text-sm font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B]"
             />
-            <div className="flex gap-2">
+            <div className="flex flex-col-reverse sm:flex-row gap-2">
               <button
                 type="button"
                 onClick={() => setShowNaamModal(false)}
-                className="flex-1 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-[#0B2735] font-bold text-sm transition cursor-pointer"
+                className="flex-1 py-3 sm:py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-[#0B2735] font-bold text-sm transition cursor-pointer"
               >
                 Overslaan
               </button>
               <button
                 type="button"
                 onClick={bevestigDeelNaam}
-                className="flex-1 py-2.5 rounded-xl bg-[#0B2735] hover:bg-[#0B4455] text-white font-bold text-sm transition cursor-pointer"
+                className="flex-1 py-3 sm:py-2.5 rounded-xl bg-[#0B2735] hover:bg-[#0B4455] text-white font-bold text-sm transition cursor-pointer"
               >
                 Opslaan
               </button>

@@ -1401,20 +1401,26 @@ export default function ReisDashboard({
   useEffect(() => {
     let actief = true;
     (async () => {
-      const naam = (highlightsLijst || [])
+      const landNaam = [bestemming, destinationImageQuery].find(
+        (n: any) => typeof n === 'string' && n.trim().length > 2 && n !== 'Nog te kiezen'
+      );
+      const highlightNaam = (highlightsLijst || [])
         .map((h: any) => String(h?.naam || h?.titel || '').trim())
         .find((n: string) => n.length > 2);
-      if (!naam) {
+      if (!landNaam && !highlightNaam) {
         if (actief) setHeroHighResFoto(null);
         return;
       }
-      const src = (await fetchHeroImage(naam)) || (await fetchHeroImage(bestemming || destinationImageQuery));
+      // Eerst de hoge-resolutie natuur-/stadsfoto van het gekozen land,
+      // daarna een highlight-foto als fallback.
+      let src: string | null = landNaam ? await fetchHeroImage(landNaam) : null;
+      if (!src && highlightNaam) src = await fetchHeroImage(highlightNaam);
       if (actief) setHeroHighResFoto(src);
     })();
     return () => {
       actief = false;
     };
-  }, [highlightsLijst]);
+  }, [highlightsLijst, bestemming, destinationImageQuery]);
   // Premium bestemmingsfoto: gebruik een echte highlight-foto (die de reis typeert)
   // i.p.v. een willekeurige Wikipedia-afbeelding van de bestemming.
   const bestemmingsHighlightFoto = useMemo(() => {
@@ -1434,7 +1440,7 @@ export default function ReisDashboard({
     highlightsLijst.find((highlight) => highlight.foto)?.foto ||
     'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=2560&q=90';
   const chatwizardFoto = getDestinationImage(bestemming);
-  const heroFotoKandidaten = [chatwizardFoto, heroHighResFoto, bestemmingsHighlightFoto, destinationImage, heroFallback].filter(
+  const heroFotoKandidaten = [heroHighResFoto, destinationImage, bestemmingsHighlightFoto, chatwizardFoto, heroFallback].filter(
     (src): src is string => typeof src === 'string' && src.length > 0
   );
   const heroFotoSrc = heroAchtergrondFoto || heroFotoKandidaten.find((src) => !heroGefaald.has(src)) || heroFallback;
@@ -1667,17 +1673,17 @@ export default function ReisDashboard({
       )}
 
       {/* 1. HERO + REISBRIEF IN ÉÉN KAART */}
-      <div className={`-mt-5 shadow-xl border border-white/15 ${donkereKaarten ? '-ml-1' : ''}`}>
-        <div className="relative min-h-[170px] sm:min-h-[220px] flex flex-col justify-between p-2 sm:p-2.5 text-white select-none bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923]">
+      <div className={`-mt-2 shadow-xl border border-white/15 ${donkereKaarten ? '-ml-1' : ''}`}>
+        <div className="relative min-h-[126px] sm:min-h-[150px] flex flex-col justify-between p-2 sm:p-2.5 text-white select-none bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923]">
           <img
             key={heroFotoSrc}
             src={heroFotoSrc}
             alt={bestemming}
-            className="absolute inset-x-0 top-0 h-[calc(100%+2.5rem)] w-full object-cover"
-            style={{ objectPosition: 'center 42%' }}
+            className="absolute inset-x-0 top-0 h-[calc(100%+2rem)] w-full object-cover"
+            style={{ objectPosition: 'center 50%' }}
             onError={() => setHeroGefaald((prev) => new Set(prev).add(heroFotoSrc))}
           />
-          <div className="absolute inset-x-0 top-0 h-[calc(100%+2.5rem)] bg-gradient-to-r from-[#061923]/85 via-[#061923]/45 to-[#061923]/10" />
+          <div className="absolute inset-x-0 top-0 h-[calc(100%+2rem)] bg-gradient-to-r from-[#061923]/85 via-[#061923]/50 to-[#061923]/15" />
 
         <div className="relative z-10 flex flex-col gap-2 h-full justify-between">
           {/* Breadcrumb + acties — direct onderdeel van de hero (geen aparte balk) */}
@@ -1732,15 +1738,15 @@ export default function ReisDashboard({
             </div>
           </div>
 
-          <div className="flex flex-col gap-4">
-          <div className="space-y-1.5 max-w-3xl">
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-[1.05] text-white drop-shadow-md break-words">
+          <div className="flex flex-col gap-1.5">
+          <div className="space-y-1 max-w-3xl">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-[1.05] text-white drop-shadow-md break-words">
               Mijn Reis
             </h1>
-            <p className="text-sm sm:text-base font-bold text-white/95 drop-shadow-sm">
+            <p className="text-xs sm:text-sm font-bold text-white/95 drop-shadow-sm">
               Alles op één plek. Van droom tot avontuur.
             </p>
-            <p className="text-xs sm:text-sm font-medium text-white/85 drop-shadow-sm max-w-xl leading-snug">
+            <p className="hidden sm:block text-xs font-medium text-white/80 drop-shadow-sm max-w-xl leading-snug">
               Hier vind je al je plannen, boekingen en inspiratie voor een onvergetelijke reis.
             </p>
           </div>
@@ -1856,35 +1862,51 @@ export default function ReisDashboard({
                 </span>
               )}
             </div>
-            <ul className="space-y-2">
-              {dagLijst.map((dag: any, idx: number) => (
-                <li key={idx} className="rounded-xl bg-[#F8FAFB] border border-gray-100 px-3 py-2">
-                  <p className="text-[11px] font-black text-[#0B2735]">
-                    {dag?.dagNr || `Dag ${idx + 1}`}{dag?.titel ? ` · ${dag.titel}` : ''}
+            {(() => {
+              const totaalKmDag = dagLijst.reduce((som: number, dag: any) => som + (Number(dag?.rijAfstandKm) || 0), 0);
+              const totaalUrenDag = dagLijst.reduce((som: number, dag: any) => som + (Number(dag?.rijUren) || 0), 0);
+              const aantalCampings = dagLijst.filter((dag: any) => Boolean(dag?.acsiCamping?.naam || dag?.overnachting)).length;
+              const aantalHighlights = Array.isArray(highlightsLijst) ? highlightsLijst.length : 0;
+              const gemiddeldKm = dagLijst.length > 0 && totaalKmDag > 0 ? Math.round(totaalKmDag / dagLijst.length) : 0;
+              const invoer: string[] = [];
+              if (profiel?.gezelschap) invoer.push(`gezelschap: ${profiel.gezelschap}${profiel.aantalPersonen ? ` (${profiel.aantalPersonen} personen${profiel.aantalKinderen ? `, ${profiel.aantalKinderen} kinderen` : ''})` : ''}`);
+              if (profiel?.voertuigType) invoer.push(`voertuig: ${profiel.camperType ? `${profiel.camperType} (${profiel.voertuigType})` : profiel.voertuigType}`);
+              if (profiel?.reisritme) invoer.push(`reistempo: ${profiel.reisritme}`);
+              if (profiel?.budgetNiveau) invoer.push(`budget: ${profiel.budgetNiveau}`);
+              if (Array.isArray(profiel?.sfeer) && profiel.sfeer.length > 0) invoer.push(`sfeer: ${profiel.sfeer.join(' & ')}`);
+              if (profiel?.maxRijUrenHeenreis) invoer.push(`max ${profiel.maxRijUrenHeenreis} uur rijden per dag op doorreis`);
+              if (profiel?.maxRijUrenOpBestemming) invoer.push(`max ${profiel.maxRijUrenOpBestemming} uur per dag op bestemming`);
+              return (
+                <div className="space-y-2.5 text-[11px] leading-relaxed text-gray-700">
+                  {invoer.length > 0 && (
+                    <p>
+                      <span className="font-black text-[#0B2735]">Waar is de route op gebaseerd?</span>{' '}
+                      ReX heeft jullie invoer gebruikt: {invoer.join('; ')}.
+                    </p>
+                  )}
+                  <p>
+                    <span className="font-black text-[#0B2735]">Wat staat er in de planning?</span>{' '}
+                    De route telt {dagLijst.length} {dagLijst.length === 1 ? 'dag' : 'dagen'}
+                    {aantalCampings > 0 ? `, ${aantalCampings} ${aantalCampings === 1 ? 'overnachting' : 'overnachtingen'}` : ''}
+                    {aantalHighlights > 0 ? ` en ${aantalHighlights} highlights` : ''}.
+                    {totaalKmDag > 0 ? ` De totale rijafstand is ${Math.round(totaalKmDag)} km${gemiddeldKm > 0 ? ` (gemiddeld ${gemiddeldKm} km per dag)` : ''}` : ''}
+                    {totaalUrenDag > 0 ? `, met in totaal ongeveer ${Math.round(totaalUrenDag * 10) / 10} uur rijtijd` : ''}.
                   </p>
-                  {dag?.beschrijving ? (
-                    <p className="text-[11px] text-gray-600 leading-relaxed mt-0.5">{dag.beschrijving}</p>
-                  ) : null}
-                  <div className="flex flex-wrap gap-1.5 mt-1.5">
-                    {Number(dag?.rijAfstandKm) > 0 && (
-                      <span className="text-[9px] font-bold text-[#0B7A7B] bg-white border border-teal-100 rounded-full px-2 py-0.5">
-                        {Math.round(Number(dag.rijAfstandKm))} km
-                      </span>
-                    )}
-                    {dag?.acsiCamping?.naam && (
-                      <span className="text-[9px] font-bold text-[#0B4455] bg-white border border-teal-100 rounded-full px-2 py-0.5">
-                        Camping: {dag.acsiCamping.naam}
-                      </span>
-                    )}
-                    {dag?.ochtendActiviteit && (
-                      <span className="text-[9px] font-semibold text-gray-600 bg-white border border-gray-100 rounded-full px-2 py-0.5">
-                        {dag.ochtendActiviteit}
-                      </span>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
+                  {profiel?.camperType && (
+                    <p>
+                      <span className="font-black text-[#0B2735]">Voertuig:</span>{' '}
+                      Met het opgegeven campertype ({String(profiel.camperType)}) is de route afgestemd op de lengte- en hoogtebeperkingen.
+                    </p>
+                  )}
+                  {typeof profiel?.persoonlijkeFeedback === 'string' && profiel.persoonlijkeFeedback.trim() && (
+                    <blockquote className="rounded-xl border-l-2 border-[#D6A23A] bg-[#FFF9EC] px-3 py-2 text-[11px] font-medium text-[#0B2735]">
+                      <span className="mb-0.5 block text-[9px] font-black uppercase tracking-wider text-[#9A6B18]">ReX-notitie</span>
+                      {profiel.persoonlijkeFeedback.trim()}
+                    </blockquote>
+                  )}
+                </div>
+              );
+            })()}
             {(profiel?.specifiekeWensen?.trim() || (Array.isArray(profiel?.specifiekeInteresses) && profiel.specifiekeInteresses.length > 0)) && (
               <div className="rounded-xl bg-amber-50/70 border border-amber-200/70 px-3 py-2">
                 <p className="text-[9px] font-black uppercase tracking-wider text-amber-800">Jullie must-sees &amp; wensen</p>
@@ -2163,7 +2185,7 @@ export default function ReisDashboard({
         ? 'grid grid-cols-1 xl:grid-cols-[minmax(340px,1fr)_minmax(0,2.5fr)_minmax(0,1fr)] gap-y-4 xl:gap-x-0 items-start'
         : 'grid grid-cols-1 xl:grid-cols-[minmax(340px,1.3fr)_minmax(0,2.3fr)_minmax(300px,1fr)] gap-4 items-start'}>
         {/* LINKER KOLOM: DAGPLANNING TIMELINE - VERGROOT EN PROMINENTER */}
-        <div className="space-y-4 order-1 xl:order-1">
+        <div className="min-w-0 space-y-4 order-1 xl:order-1">
            <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
              <div className="flex flex-col gap-3 mb-4 pb-3 border-b border-gray-200 xl:flex-row xl:items-center xl:justify-between">
                <div>
@@ -2181,7 +2203,7 @@ export default function ReisDashboard({
             </div>
             {/* Timeline lijst - VERGROOT */}
             <div
-              className="relative pl-8 space-y-3 before:absolute before:left-2 before:top-3 before:bottom-3 before:w-[3px] before:bg-white/15 max-h-[700px] overflow-y-auto pr-2 scroll-smooth-touch no-scrollbar"
+              className="relative pl-8 space-y-3 pb-3 pr-1 before:absolute before:left-2 before:top-3 before:bottom-3 before:w-[3px] before:bg-white/15"
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
             >

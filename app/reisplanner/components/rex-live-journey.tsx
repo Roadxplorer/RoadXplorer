@@ -63,6 +63,14 @@ const BUDGET_RANGES: Record<string, string> = {
   Luxe: '€180+ p.d.',
 };
 
+const GENERATIE_FASEN = [
+  'Route en rijafstanden berekenen…',
+  'Campings en overnachtingen selecteren…',
+  'Highlights en bezienswaardigheden inplannen…',
+  'Dagplanning en etappes opbouwen…',
+  'Reisbrief en tips samenstellen…',
+];
+
 const heeftCoordinaten = (value: unknown): value is [number, number] =>
   Array.isArray(value) &&
   value.length === 2 &&
@@ -87,6 +95,18 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
   const headerContentRef = useRef<HTMLDivElement>(null);
   const bottomCardRef = useRef<HTMLDivElement>(null);
   const [mapPadding, setMapPadding] = useState({ top: 180, bottom: 360 });
+  const [generatieFase, setGeneratieFase] = useState(0);
+
+  useEffect(() => {
+    if (!isGenerating) {
+      setGeneratieFase(0);
+      return;
+    }
+    const timer = setInterval(() => {
+      setGeneratieFase((fase) => (fase + 1) % GENERATIE_FASEN.length);
+    }, 1400);
+    return () => clearInterval(timer);
+  }, [isGenerating]);
 
   useEffect(() => {
     const frame = mapFrameRef.current;
@@ -357,16 +377,32 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
               role="status"
               aria-live="polite"
               aria-atomic="true"
-              className="pointer-events-none mt-4 flex max-w-xl items-center gap-3 rounded-2xl border border-[#E9C16F]/30 bg-[#092B38]/90 px-4 py-3 shadow-xl backdrop-blur-xl"
+              className="pointer-events-none mt-4 flex max-w-xl items-center gap-3 rounded-2xl border border-[#E9C16F]/35 bg-[#092B38]/92 px-4 py-3 shadow-[0_12px_40px_-12px_rgba(233,193,111,0.55)] backdrop-blur-xl"
             >
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#E9C16F]/25 bg-[#E9C16F]/10">
-                <Loader2 className="h-5 w-5 animate-spin text-[#E9C16F]" aria-hidden="true" />
+              <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[#E9C16F]/30 bg-[#E9C16F]/10">
+                <span className="rex-planning-ring absolute inset-0 rounded-full border-2 border-transparent border-t-[#55D8CE] border-r-[#E9C16F]" aria-hidden="true" />
+                <Car className="rex-planning-car h-5 w-5 text-[#E9C16F]" aria-hidden="true" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-extrabold text-white sm:text-base">ReX maakt jullie complete reisplanning</span>
-                <span className="mt-0.5 block text-xs leading-relaxed text-white/70">Route, dagetappes, campings en highlights worden samengesteld.</span>
-                <span className="rex-planning-progress-track mt-2 block h-1.5 overflow-hidden rounded-full bg-white/10">
-                  <span className="rex-planning-progress block h-full rounded-full bg-gradient-to-r from-[#55D8CE] to-[#E9C16F]" />
+                <span className="block text-sm font-extrabold text-white sm:text-base">
+                  ReX maakt jullie complete reisplanning
+                  <span className="rex-planning-dots ml-1 inline-flex items-center gap-0.5 align-middle" aria-hidden="true">
+                    <span /><span /><span />
+                  </span>
+                </span>
+                <span key={generatieFase} className="rex-planning-fase mt-0.5 block text-xs font-bold leading-relaxed text-[#BFEFEA]">
+                  {GENERATIE_FASEN[generatieFase]}
+                </span>
+                <span className="rex-planning-progress-track relative mt-2 block h-2 overflow-hidden rounded-full bg-white/10">
+                  <span className="rex-planning-progress absolute inset-y-0 rounded-full bg-gradient-to-r from-[#55D8CE] via-[#8FE3DB] to-[#E9C16F] shadow-[0_0_12px_rgba(85,216,206,0.65)]" />
+                  <span className="rex-planning-shimmer absolute inset-0" aria-hidden="true" />
+                </span>
+                <span className="mt-1.5 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.12em] text-white/55">
+                  <span className="inline-flex items-center gap-1"><Route className="h-3 w-3 text-[#55D8CE]" /> route</span>
+                  <span className="h-1 w-1 rounded-full bg-white/25" />
+                  <span className="inline-flex items-center gap-1"><Tent className="h-3 w-3 text-[#E9C16F]" /> campings</span>
+                  <span className="h-1 w-1 rounded-full bg-white/25" />
+                  <span className="inline-flex items-center gap-1"><Sparkles className="h-3 w-3 text-[#8FE3DB]" /> highlights</span>
                 </span>
               </span>
             </div>
@@ -491,13 +527,66 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
         }
 
         .rex-planning-progress {
-          width: 35%;
-          animation: rexPlanningProgress 1.8s ease-in-out infinite;
+          width: 38%;
+          animation: rexPlanningProgress 1.6s cubic-bezier(0.45, 0, 0.25, 1) infinite;
         }
 
         @keyframes rexPlanningProgress {
           from { transform: translateX(-110%); }
           to { transform: translateX(390%); }
+        }
+
+        .rex-planning-shimmer {
+          background: linear-gradient(105deg, transparent 20%, rgba(255,255,255,0.38) 48%, transparent 76%);
+          background-size: 220% 100%;
+          animation: rexPlanningShimmer 1.4s linear infinite;
+        }
+
+        @keyframes rexPlanningShimmer {
+          from { background-position: 180% 0; }
+          to { background-position: -80% 0; }
+        }
+
+        .rex-planning-ring {
+          animation: rexPlanningRing 1.2s linear infinite;
+        }
+
+        @keyframes rexPlanningRing {
+          to { transform: rotate(360deg); }
+        }
+
+        .rex-planning-car {
+          animation: rexPlanningCar 1.3s ease-in-out infinite;
+        }
+
+        @keyframes rexPlanningCar {
+          0%, 100% { transform: translateY(0) scale(1); }
+          50% { transform: translateY(-2px) scale(1.06); }
+        }
+
+        .rex-planning-fase {
+          animation: rexPlanningFase 360ms cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        @keyframes rexPlanningFase {
+          from { opacity: 0; transform: translateY(4px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+
+        .rex-planning-dots span {
+          width: 4px;
+          height: 4px;
+          border-radius: 9999px;
+          background: #E9C16F;
+          display: inline-block;
+          animation: rexPlanningDot 1s ease-in-out infinite;
+        }
+        .rex-planning-dots span:nth-child(2) { animation-delay: 0.18s; }
+        .rex-planning-dots span:nth-child(3) { animation-delay: 0.36s; }
+
+        @keyframes rexPlanningDot {
+          0%, 100% { opacity: 0.25; transform: translateY(0); }
+          50% { opacity: 1; transform: translateY(-2px); }
         }
       `}</style>
     </div>

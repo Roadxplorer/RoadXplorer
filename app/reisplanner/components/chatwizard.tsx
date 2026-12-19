@@ -358,6 +358,7 @@ export default function ChatWizard({
   const [gebezigdeTekst, setGebezigdeTekst] = useState('');
   const [isPlanningGenereren, setIsPlanningGenereren] = useState(false);
   const [showReviewModal, setShowReviewModal] = useState(false);
+  const reviewHeropenenRef = useRef(false);
   // Het fullscreen "live reisverslag" (ReXLiveJourney) verschijnt pas zodra
   // iedereen heeft bevestigd en de generatie echt loopt (status 'generating').
   const toonGeneratieScherm = Boolean(isPlanningGenereren || (isSharedMode && generationInfo?.status === 'generating'));
@@ -1061,13 +1062,8 @@ export default function ChatWizard({
       setGebezigdeTekst(nieuweTekst);
       // Throttled broadcast van de incrementele typ-tekst zodat medereizigers
       // dezelfde typ-animatie zien (niet pas de finale tekst).
-      if (stuurTyptBroadcast) {
-        const nu = Date.now();
-        if (nu - typtThrottleRef.current.t > 100) {
-          typtThrottleRef.current.t = nu;
-          zendTypt(true, nieuweTekst);
-        }
-      }
+      // Geen incrementele tekst meer sturen: de viewer toont een nette
+      // generieke 'ReX typt�'-indicator en krijgt de tekst als 1 bericht.
       if (voortgang >= 1) {
         clearInterval(interval);
         if (typingIntervalRef.current === interval) typingIntervalRef.current = null;
@@ -1087,6 +1083,12 @@ export default function ChatWizard({
     }, 50);
     typingIntervalRef.current = interval;
   };
+
+  // Bij het wijzigen vanuit de eindcontrole (review) keren we na bevestiging
+  // direct terug naar de eindcontrole in plaats van de hele wizard opnieuw
+  // door te lopen. Alleen de voertuigdetails-stap blijft verplicht.
+  const volgendeStapNaBevestiging = (standaard: string) =>
+    returnToStap === 'genereren_klaar' && standaard !== 'voertuig_details' ? 'genereren_klaar' : standaard;
 
   const reageerLokaal = (gebruikersTekst: string, rexAntwoord: string, volgendeStap?: string) => {
     // Eerst een eventueel nog lopend ReX-bericht afronden, zodat de volgorde
@@ -1139,7 +1141,7 @@ export default function ChatWizard({
     void gaVerderNaBevestiging('gezelschap', profiel, () => reageerLokaal(
       `${gezelschap}: ${profiel.aantalPersonen || 2} volwassenen${profiel.aantalKinderen ? `, ${profiel.aantalKinderen} kinderen` : ''}${profiel.huisdierenMee ? ' 🐾' : ''}`,
       rexReactie,
-      'reisstijl'
+      volgendeStapNaBevestiging('reisstijl')
     ));
   };
 
@@ -1153,7 +1155,7 @@ export default function ChatWizard({
       void gaVerderNaBevestiging('datums', profiel, () => reageerLokaal(
         `Flexibele data (circa ${nachten} nachten)`,
         `Geen probleem, de exacte data kunnen later. Ik houd voorlopig rekening met ongeveer ${nachten} nachten en plan daarop de route. Kies jullie voertuig.`,
-        'voertuig_keuze'
+        volgendeStapNaBevestiging('voertuig_keuze')
       ));
       return;
     }
@@ -1183,7 +1185,7 @@ export default function ChatWizard({
     void gaVerderNaBevestiging('datums', profiel, () => reageerLokaal(
 `Van ${profiel.startDatum} t/m ${profiel.eindDatum} (${nachten} nachten)`,
       rexReactie,
-      'voertuig_keuze'
+      volgendeStapNaBevestiging('voertuig_keuze')
     ));
   };
 
@@ -1381,7 +1383,7 @@ setProfiel((prev: any) => {
     await gaVerderNaBevestiging('bestemming_sfeer', volgendProfiel, () => reageerLokaal(
       gesprekstitel,
       rexTekst,
-      'datums'
+      volgendeStapNaBevestiging('datums')
     ));
     } catch {
       // Bevestiging mislukt (bijv. geocoding): gebruiker kan opnieuw bevestigen.
@@ -1424,7 +1426,7 @@ setProfiel((prev: any) => {
     void gaVerderNaBevestiging('tempo_budget', profiel, () => reageerLokaal(
       `Heenreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag | Budget: ${budget}${sfeer.length ? ` | ${sfeerSamenvatting}` : ''}`,
 rexReactie,
-      'genereren_klaar'
+      volgendeStapNaBevestiging('genereren_klaar')
     ));
   };
 
@@ -1480,10 +1482,10 @@ rexReactie,
       if (isEigenVoertuig) {
         // Zelfde vloeiende flow als bij huren: ReX antwoordt en de volgende
         // stap (met campertype-popup) schuift soepel in beeld.
-        reageerLokaal(label, rexReactie, optie === 'eigen_camper' ? 'voertuig_details' : 'tempo_budget');
+        reageerLokaal(label, rexReactie, volgendeStapNaBevestiging(optie === 'eigen_camper' ? 'voertuig_details' : 'tempo_budget'));
         return;
       }
-      reageerLokaal(label, rexReactie, isFlyDriveHuur ? 'tempo_budget' : 'voertuig_details');
+      reageerLokaal(label, rexReactie, volgendeStapNaBevestiging(isFlyDriveHuur ? 'tempo_budget' : 'voertuig_details'));
     });
   };
 
@@ -1509,7 +1511,7 @@ rexReactie,
     void gaVerderNaBevestiging('voertuig_details', profiel, () => reageerLokaal(
       voertuig ? `${voertuig.title} geselecteerd (${voertuig.matchPct}% match)` : huurTerPlekke ? `Huurtherplekke: ${huurTerPlekke}` : 'Eigen voertuig ingesteld',
       rexReactie,
-      'tempo_budget'
+      volgendeStapNaBevestiging('tempo_budget')
     ));
   };
 
@@ -1535,7 +1537,7 @@ rexReactie,
     void gaVerderNaBevestiging('route_voorstellen', { ...profiel, gekozenRouteOptie: optieNaam }, () => reageerLokaal(
       optieNaam,
       rexReactie,
-      'tempo_budget'
+      volgendeStapNaBevestiging('tempo_budget')
     ));
   };
 
@@ -1558,6 +1560,13 @@ rexReactie,
       setIsPlanningGenereren(false);
     }
   };
+
+  useEffect(() => {
+    if (stap === 'genereren_klaar' && reviewHeropenenRef.current) {
+      reviewHeropenenRef.current = false;
+      setShowReviewModal(true);
+    }
+  }, [stap]);
 
   const totaalReizigers = (Number(profiel.aantalPersonen) || 2) + (Number(profiel.aantalKinderen) || 0);
 
@@ -1636,16 +1645,16 @@ rexReactie,
     const maxTrek = Number(profiel.maxTrekgewichtKg) || 0;
     const isCamperOfCaravan = ['eigen_camper', 'huur_camper', 'eigen_caravan', 'huur_caravan'].includes(profiel.voertuigType);
     if (isCamperOfCaravan && hoogte >= 3) {
-      reviewVoertuigWaarschuwingen.push(`Hoogte ${hoogte} m: lage tunnels en bruggen kunnen een probleem zijn; ReX houdt hier bij de route rekening mee.`);
+      reviewVoertuigWaarschuwingen.push(`Hoogte ${hoogte} m: let onderweg op lage tunnels, bruggen en hoogteborden. Dit is geen beperking voor campings in het algemeen; ReX vermijdt waar mogelijk lage doorgangen.`);
     }
     if (isCamperOfCaravan && lengte >= 6) {
-      reviewVoertuigWaarschuwingen.push(`Lengte ${lengte} m: smalle bergwegen en kleine campings kunnen lastig zijn; ReX zoekt geschikte alternatieven.`);
+      reviewVoertuigWaarschuwingen.push(`Lengte ${lengte} m: op smalle bergwegen, haarspeldbochten en in drukke centra kan manoeuvreren lastiger zijn. Campings zijn meestal geen beperking, maar check vooraf eventueel de laatste toegangsweg.`);
     }
     if (profiel.voertuigType === 'eigen_caravan' && gewicht > 0 && maxTrek > 0 && gewicht > maxTrek) {
       reviewVoertuigWaarschuwingen.push(`Caravangewicht (${gewicht} kg) ligt boven het opgegeven max trekgewicht (${maxTrek} kg). Controleer dit voordat je gaat rijden.`);
     }
     if (isCamperOfCaravan && hoogte === 0 && lengte === 0) {
-      reviewVoertuigWaarschuwingen.push('Vul hoogte en lengte in bij het voertuig voor scherpere voertuigwaarschuwingen in de route.');
+      reviewVoertuigWaarschuwingen.push('Vul hoogte en lengte in bij het voertuig voor gerichtere aandachtspunten. Zonder deze gegevens kan ReX geen specifieke hoogte- of lengtebeperkingen controleren.');
     }
   }
 
@@ -1788,6 +1797,19 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
   // generatie-quorum moet voor iedereen kunnen. De 'view'-rol krijgt van
   // page.tsx isPenHolder=false en neemt via de handler hieronder nooit over.
   const stapInert = isSharedMode === true && isPenHolder === false && stap !== 'genereren_klaar';
+  // Definitieve render-dedupe: identieke ReX/gebruikersteksten nooit dubbel tonen,
+  // ook niet als een server-sync en een lokale animatie even naast elkaar staan.
+  const zichtbareBerichten = (() => {
+    const gezien = new Set<string>();
+    const uniek: typeof berichten = [];
+    for (const m of berichten) {
+      const sleutel = `${m?.afzender || 'rex'}|${String(m?.tekst || '').replace(/\s+/g, ' ').trim().toLowerCase()}`;
+      if (gezien.has(sleutel)) continue;
+      gezien.add(sleutel);
+      uniek.push(m);
+    }
+    return uniek;
+  })();
 
   // Klik/typ in de wizard neemt de pen over. Capture-fase op de root vangt
   // ook kliks op inerte elementen (hit-testing slaat inert over; het doel
@@ -1816,7 +1838,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
     >
 
       {/* LINKER KOLOM: CHAT EN INTERACTIEVE WIZARD (6 COLS) */}
-      <div className={toonGeneratieScherm ? 'hidden' : 'lg:col-span-5 flex flex-col space-y-5 print:hidden min-h-0 h-[calc(100vh-var(--safe-top)-var(--safe-bottom)-60px)] lg:h-auto'}>
+      <div className={toonGeneratieScherm ? 'hidden' : 'w-full min-w-0 lg:col-span-5 flex flex-col space-y-3 sm:space-y-5 print:hidden min-h-0 h-auto pb-24 lg:pb-0'}>
 
         {/* DEELCODE — samen plannen met reisgenoten (gratis, geen account/betaling) */}
         {(onDeelReis || toonDeelcodeInvoer) && (
@@ -1866,11 +1888,11 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
         )}
 
         {/* CHAT BERICHTEN VENSTER */}
-        <div ref={chatContainerRef} data-geen-pen className="relative bg-white/80 backdrop-blur-xl rounded-3xl border border-white/60 shadow-[0_8px_40px_-12px_rgba(11,122,123,0.25)] p-4 sm:p-5 space-y-3 flex-1 min-h-0 h-full lg:max-h-[380px] overflow-y-auto overscroll-contain">
+        <div ref={chatContainerRef} data-geen-pen className="relative w-full bg-white/90 backdrop-blur-xl rounded-2xl sm:rounded-3xl border border-white/60 shadow-[0_8px_40px_-12px_rgba(11,122,123,0.25)] p-3.5 sm:p-5 space-y-3 min-h-[160px] max-h-[44dvh] sm:max-h-[380px] overflow-y-auto overscroll-contain scroll-smooth-touch">
           <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-white/40 via-transparent to-transparent pointer-events-none" />
-          {berichten.map((msg: any) => (
+          {zichtbareBerichten.map((msg: any) => (
             <div key={msg.id} className={`flex items-start gap-3 ${msg.afzender === 'gebruiker' ? 'flex-row-reverse' : ''}`}>
-              <div className={`w-11 h-11 rounded-full flex items-center justify-center text-sm font-bold shrink-0 shadow-lg overflow-hidden ${msg.afzender === 'rex' ? 'bg-white' : 'bg-gradient-to-br from-[#D6A23A] to-[#B8892F] text-[#0B2735]'}`}>
+              <div className={`w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-xs sm:text-sm font-bold shrink-0 shadow-lg overflow-hidden ${msg.afzender === 'rex' ? 'bg-white' : 'bg-gradient-to-br from-[#D6A23A] to-[#B8892F] text-[#0B2735]'}`}>
                 {msg.afzender === 'rex' ? <img src="/chat-avatar.jpg" alt="ReX" className="w-full h-full object-contain" /> : (gebruikersNaam ? gebruikersNaam.charAt(0).toUpperCase() : 'U')}
               </div>
               <div className={`max-w-[85%] rounded-3xl px-4 py-3 text-xs sm:text-sm leading-relaxed shadow-lg ${msg.afzender === 'rex' ? 'bg-white/90 backdrop-blur-sm text-[#0B2735] rounded-tl-sm border border-white/80' : 'bg-gradient-to-br from-[#0B2735] to-[#071F29] text-white rounded-tr-sm'}`}>
@@ -1888,7 +1910,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
             if (toonLokaleTyp || toonRemoteTyp) {
               return (
                 <div className="flex items-start gap-3">
-                  <div className="w-11 h-11 rounded-full bg-white flex items-center justify-center text-sm shrink-0 shadow-lg overflow-hidden"><img src="/chat-avatar.jpg" alt="ReX" className="w-full h-full object-contain" /></div>
+                  <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-white flex items-center justify-center text-xs sm:text-sm shrink-0 shadow-lg overflow-hidden"><img src="/chat-avatar.jpg" alt="ReX" className="w-full h-full object-contain" /></div>
                   <div className="max-w-[85%] bg-white/90 backdrop-blur-sm text-[#0B2735] rounded-3xl rounded-tl-sm px-4 py-3 text-xs sm:text-sm border border-white/80">
                     <p>{toonLokaleTyp ? gebezigdeTekst : remoteTyptTekst}<span className="inline-block w-1.5 h-3.5 bg-gradient-to-b from-[#0B7A7B] to-[#054849] ml-1 animate-pulse"></span></p>
                   </div>
@@ -1932,7 +1954,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
               </div>
             )}
             
-            <div key={stap} className="p-6 space-y-5 animate-unfold">
+            <div key={stap} className="p-4 sm:p-6 space-y-4 sm:space-y-5 animate-unfold">
             
             {/* Terug naar overzicht knop (wordt getoond bij wijzigen vanuit dossier) */}
             {(returnToStap === 'overzicht_afronding' || returnToStap === 'genereren_klaar') && (
@@ -3098,7 +3120,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
       </div>
 
       {/* RECHTER KOLOM: LIVE DOSSIER KAART (6 COLS) */}
-      <div className={toonGeneratieScherm ? 'col-span-full h-full min-h-0 w-full' : 'lg:col-span-7 space-y-4 lg:sticky lg:top-20'}>
+      <div className={toonGeneratieScherm ? 'col-span-full h-full min-h-0 w-full' : 'hidden lg:block lg:col-span-7 space-y-4 lg:sticky lg:top-20'}>
         
         {/* ReX Live Journey - cinematic 3D roadtrip visualisatie */}
         <div className={toonGeneratieScherm ? 'h-full min-h-0' : 'h-[800px] sm:h-[840px] lg:h-[800px]'}>
@@ -3286,7 +3308,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
           aria-modal="true"
           aria-label="Controleer je reis vóór de AI-generatie"
         >
-          <div className="relative w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-[28px] bg-gradient-to-br from-[#0B2735] via-[#0B3445] to-[#071F29] text-white shadow-2xl border border-white/15 animate-unfold">
+          <div className="relative w-full max-w-2xl max-h-[92dvh] overflow-y-auto rounded-2xl sm:rounded-[28px] bg-gradient-to-br from-[#0B2735] via-[#0B3445] to-[#071F29] text-white shadow-2xl border border-white/15 animate-unfold">
             <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[#D6A23A] to-transparent" />
             <div className="p-5 sm:p-7 space-y-5">
               <div className="flex items-start justify-between gap-3">
