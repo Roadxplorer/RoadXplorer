@@ -1084,7 +1084,9 @@ export default function ChatWizard({
       clearInterval(typingIntervalRef.current);
       typingIntervalRef.current = null;
     }
-    if (pending?.volgendeStap && stapOpenTimerRef.current) {
+    if (pending?.volgendeStap === 'genereren_klaar') {
+      setStap(pending.volgendeStap);
+    } else if (pending?.volgendeStap && stapOpenTimerRef.current) {
       clearTimeout(stapOpenTimerRef.current);
       stapOpenTimerRef.current = null;
       setStap(pending.volgendeStap);
@@ -1121,7 +1123,9 @@ export default function ChatWizard({
       clearTimeout(stapOpenTimerRef.current);
       stapOpenTimerRef.current = null;
     }
-    if (volgendeStap) {
+    // De laatste generatiestap pas tonen als ReX volledig is uitgetypt;
+    // overige stappen verschijnen na de korte beat zodat de flow vlot blijft.
+    if (volgendeStap && volgendeStap !== 'genereren_klaar') {
       const korteBeat = Math.min(900, Math.max(450, volledigeTekst.length * 3));
       stapOpenTimerRef.current = setTimeout(() => {
         stapOpenTimerRef.current = null;
@@ -1164,6 +1168,9 @@ export default function ChatWizard({
           setIntroVoltooid(true);
         } else {
           voegBerichtToe('rex', volledigeTekst);
+        }
+        if (volgendeStap === 'genereren_klaar') {
+          setStap(volgendeStap);
         }
         // Typindicator uitzetten voor alle andere tabs (niet voor de intro).
         zendTypt(false);
