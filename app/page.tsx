@@ -57,6 +57,41 @@ const FEATURES = [
   { icon: ShieldCheck, titel: 'Altijd actueel', sub: 'Live tolwegen, ferry & regels' },
 ];
 
+function RoutePin({
+  positionClass,
+  titel,
+  sub,
+  icon: Icon,
+  bgPos,
+}: {
+  positionClass: string;
+  titel: string;
+  sub: string;
+  icon: React.ComponentType<{ className?: string }>;
+  bgPos: string;
+}) {
+  return (
+    <div className={`absolute ${positionClass} z-20 flex flex-col items-center pointer-events-none`}>
+      <div className="relative flex flex-col items-center drop-shadow-[0_6px_14px_rgba(0,0,0,0.5)]">
+        <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/95 border-2 border-white flex items-center justify-center shadow-xl">
+          <Icon className="w-4 h-4 sm:w-5 sm:h-5 text-[#0B7A7B]" />
+        </div>
+        <div className="w-0 h-0 border-l-[6px] border-r-[6px] border-t-[9px] border-l-transparent border-r-transparent border-t-white/95 -mt-px" />
+      </div>
+      <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-white/20 bg-[#071B25]/80 backdrop-blur-xl px-2 py-1.5 shadow-2xl">
+        <span
+          className="w-10 h-10 rounded-lg overflow-hidden border border-white/20 shrink-0 bg-cover"
+          style={{ backgroundImage: "url('/homepage background.webp')", backgroundPosition: bgPos }}
+        />
+        <div className="min-w-0 pr-1">
+          <p className="text-[10px] font-black text-white leading-tight whitespace-nowrap">{titel}</p>
+          <p className="text-[9px] font-medium text-white/65 leading-tight mt-0.5 whitespace-nowrap">{sub}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function Home() {
   const [populaireReizen, setPopulaireReizen] = useState<PopulaireReis[]>(FALLBACK_REIZEN);
   const [bewaardeLanden, setBewaardeLanden] = useState<Set<string>>(new Set());
@@ -107,17 +142,17 @@ export default function Home() {
           <div className="absolute inset-0 bg-gradient-to-t from-[#04151E]/85 via-transparent to-[#04151E]/35" />
         </div>
 
-        <div className="relative z-10 mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 pt-8 sm:pt-12 lg:pt-14 pb-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center min-h-[520px] lg:min-h-[560px]">
+        <div className="relative z-10 mx-auto max-w-[1680px] px-4 sm:px-8 lg:px-12 xl:px-16 pt-8 sm:pt-12 lg:pt-16 pb-10">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-12 items-center min-h-[540px] lg:min-h-[640px]">
             {/* LEFT — tekst, voertuigtabs, ReX search, CTA's */}
-            <div className="lg:col-span-7 space-y-5 sm:space-y-6">
+            <div className="lg:col-span-6 xl:col-span-6 space-y-5 sm:space-y-6 max-w-[860px]">
               <div className="space-y-4">
                 <span className="inline-flex items-center rounded-full border border-white/20 bg-white/5 px-3.5 py-1.5 text-[9px] sm:text-[10px] font-black uppercase tracking-[0.16em] text-white/80 backdrop-blur-sm">
                   De intelligente reisplanner voor camper, caravan &amp; auto
                 </span>
 
                 <h1
-                  className="text-4xl sm:text-5xl xl:text-6xl font-bold leading-[1.04] tracking-tight text-white drop-shadow-lg"
+                  className="text-[clamp(2.25rem,3.6vw,3.9rem)] font-bold leading-[1.05] tracking-tight text-white drop-shadow-lg"
                   style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
                 >
                   Droom. Plan. Ga.
@@ -166,23 +201,29 @@ export default function Home() {
               </div>
             </div>
 
-            {/* RIGHT — decoratieve ReX route-cards & pins (desktop) */}
-            <div className="hidden lg:block lg:col-span-5 relative h-[560px]" aria-hidden="true">
-              <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 520 560" fill="none">
+            {/* RIGHT — routekaart met echte markers, foto-kaartjes en route-lijn */}
+            <div className="hidden lg:block lg:col-span-6 relative h-[600px]" aria-hidden="true">
+              {/* Mini-kaart label */}
+              <div className="absolute left-0 top-1 z-20 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-[#071B25]/65 backdrop-blur-md px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.14em] text-white/80">
+                <Route className="w-3.5 h-3.5 text-[#E9C16F]" /> Routekaart · Noorwegen
+              </div>
+
+              {/* Gestippelde route */}
+              <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 760 600" preserveAspectRatio="none" fill="none">
                 <path
-                  d="M70 450 C 140 385, 175 330, 250 300 S 365 210, 445 130"
+                  d="M95 430 C 190 390, 235 330, 345 315 S 520 245, 610 160"
                   stroke="#E9C16F"
-                  strokeWidth="2"
-                  strokeDasharray="6 9"
+                  strokeWidth="2.2"
+                  strokeDasharray="7 10"
                   strokeLinecap="round"
-                  opacity="0.7"
+                  opacity="0.82"
                 />
-                <circle cx="70" cy="450" r="5" fill="#E9C16F" />
-                <circle cx="445" cy="130" r="5" fill="#E9C16F" />
+                <circle cx="95" cy="430" r="6" fill="#E9C16F" />
+                <circle cx="610" cy="160" r="6" fill="#E9C16F" />
               </svg>
 
               {/* Route status card */}
-              <div className="absolute top-2 right-0 w-[255px] rounded-2xl border border-white/20 bg-[#4B5A5B]/55 backdrop-blur-xl shadow-2xl p-4">
+              <div className="absolute top-0 right-0 z-10 w-[270px] rounded-2xl border border-white/20 bg-[#34484B]/70 backdrop-blur-xl shadow-2xl p-4">
                 <div className="flex items-center gap-2 text-[11px] font-bold text-white/85">
                   <span className="w-6 h-6 rounded-lg bg-white/15 flex items-center justify-center">
                     <Sparkles className="w-3.5 h-3.5 text-[#E9C16F]" />
@@ -194,7 +235,7 @@ export default function Home() {
                 </p>
                 <p className="text-xs font-semibold text-white/75 mt-0.5">1.420 km · 14 dagen · 18 stops</p>
                 <ul className="mt-3 space-y-1.5 text-[11px] font-medium text-white/85">
-                  {['Route berekend voor Camper & Caravan', 'Campings geselecteerd', '12 verborgen parels toegevoegd'].map((t) => (
+                  {['Route berekend voor Camper & Caravan', 'Geschikte campings geselecteerd', '12 verborgen parels toegevoegd'].map((t) => (
                     <li key={t} className="flex items-center gap-2">
                       <Check className="w-3 h-3 text-[#8FE3DB] shrink-0" />
                       {t}
@@ -203,19 +244,31 @@ export default function Home() {
                 </ul>
               </div>
 
-              {/* Map pins */}
-              <div className="absolute left-[2%] top-[52%] inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-[#071B25]/70 backdrop-blur-md px-2.5 py-1.5 text-[10px] font-bold text-white shadow-lg">
-                <Tent className="w-3.5 h-3.5 text-[#8FE3DB]" /> Fjord Camping
-              </div>
-              <div className="absolute left-[18%] top-[40%] inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-[#071B25]/70 backdrop-blur-md px-2.5 py-1.5 text-[10px] font-bold text-white shadow-lg">
-                <Mountain className="w-3.5 h-3.5 text-[#8FE3DB]" /> Verborgen Meer
-              </div>
-              <div className="absolute right-[4%] top-[44%] inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-[#071B25]/70 backdrop-blur-md px-2.5 py-1.5 text-[10px] font-bold text-white shadow-lg">
-                <MapPin className="w-3.5 h-3.5 text-[#E9C16F]" /> Trollstigen Uitzicht
-              </div>
+              {/* Locatie-pins met foto-kaartjes */}
+              <RoutePin
+                positionClass="left-[2%] top-[58%]"
+                titel="Fjord Camping"
+                sub="Camping aan het water"
+                icon={Tent}
+                bgPos="35% 70%"
+              />
+              <RoutePin
+                positionClass="left-[34%] top-[44%]"
+                titel="Verborgen Meer"
+                sub="Verborgen parel"
+                icon={Mountain}
+                bgPos="55% 45%"
+              />
+              <RoutePin
+                positionClass="left-[60%] top-[33%]"
+                titel="Trollstigen Uitzicht"
+                sub="Uitzichtpunt · 85 km"
+                icon={MapPin}
+                bgPos="70% 25%"
+              />
 
-              {/* Day card */}
-              <div className="absolute right-0 bottom-[112px] w-[245px] rounded-2xl border border-white/20 bg-[#4B5A5B]/55 backdrop-blur-xl shadow-2xl p-3.5">
+              {/* Dagkaart */}
+              <div className="absolute right-0 bottom-[92px] z-10 w-[255px] rounded-2xl border border-white/20 bg-[#34484B]/70 backdrop-blur-xl shadow-2xl p-3.5">
                 <p className="text-[11px] font-black text-white">Dag 4: Geiranger naar Trollstigen</p>
                 <p className="mt-1.5 text-[10px] font-medium text-white/80 flex items-center gap-1.5">
                   <Route className="w-3 h-3 text-[#8FE3DB]" /> 85 km · 1u 45m rijden
@@ -225,11 +278,12 @@ export default function Home() {
                 </p>
               </div>
 
-              {/* Review card */}
-              <div className="absolute left-0 bottom-1 w-[240px] rounded-2xl border border-white/20 bg-[#4B5A5B]/55 backdrop-blur-xl shadow-2xl p-3 flex items-center gap-3">
-                <div className="w-11 h-11 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
-                  <Compass className="w-5 h-5 text-[#8FE3DB]" />
-                </div>
+              {/* Review-kaart met foto */}
+              <div className="absolute left-0 bottom-0 z-10 w-[270px] rounded-2xl border border-white/20 bg-[#34484B]/70 backdrop-blur-xl shadow-2xl p-3 flex items-center gap-3">
+                <span
+                  className="w-14 h-14 rounded-xl border border-white/20 shrink-0 bg-cover shadow-inner"
+                  style={{ backgroundImage: "url('/homepage background.webp')", backgroundPosition: '62% 42%' }}
+                />
                 <div className="min-w-0">
                   <p className="text-[11px] font-black text-white">Noorwegen Klassieker</p>
                   <div className="flex items-center gap-0.5 mt-0.5 text-[#E9C16F]">
@@ -244,8 +298,8 @@ export default function Home() {
 
         {/* Donkere featurebalk */}
         <div className="relative z-10 border-t border-white/10 bg-[#04151E]/78 backdrop-blur-md">
-          <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 py-4">
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+          <div className="mx-auto max-w-[1680px] px-4 sm:px-8 lg:px-12 xl:px-16 py-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-5 xl:gap-8">
               {FEATURES.map(({ icon: Icon, titel, sub }) => (
                 <div key={titel} className="flex items-center gap-3 min-w-0">
                   <span className="w-9 h-9 rounded-xl border border-white/15 bg-white/5 flex items-center justify-center text-[#E9C16F] shrink-0">
@@ -265,8 +319,8 @@ export default function Home() {
       {/* ============================================================ */}
       {/* HOE HET WERKT & POPULAIRE REIZEN                              */}
       {/* ============================================================ */}
-      <section className="bg-white py-16 px-4 sm:px-6 border-t border-gray-100">
-        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-12 items-start max-w-[1440px] mx-auto">
+      <section className="bg-white py-16 px-4 sm:px-8 lg:px-12 xl:px-16 border-t border-gray-100">
+        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-12 xl:gap-16 items-start max-w-[1680px] mx-auto">
           <div id="hoe-het-werkt" className="lg:col-span-6 space-y-6 scroll-mt-24">
             <div>
               <span className="inline-block text-[10px] font-black uppercase tracking-widest text-teal bg-teal/10 px-3 py-1 rounded-full mb-3">In 4 stappen</span>

@@ -95,7 +95,7 @@ export default function RexHeroSearch() {
       >
         <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-stretch">
           {/* Bestemming */}
-          <div className="relative md:col-span-5 rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2">
+          <div className="relative md:col-span-4 rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2">
             <label htmlFor="hero-destination-input" className="block text-[9px] font-black uppercase tracking-[0.14em] text-white/50 mb-0.5">
               Bestemming
             </label>
@@ -155,7 +155,7 @@ export default function RexHeroSearch() {
           </div>
 
           {/* Reizigers */}
-          <div className="md:col-span-2 rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2">
+          <div className="md:col-span-3 rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2">
             <label htmlFor="hero-travelers-select" className="block text-[9px] font-black uppercase tracking-[0.14em] text-white/50 mb-0.5">
               Reizigers
             </label>

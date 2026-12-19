@@ -217,7 +217,7 @@ function HeaderContent() {
   return (
     <>
       <header className="bg-gradient-to-b from-white via-white to-[#F8FAFB] backdrop-blur-md border-b border-gray-100 sticky top-0 z-50 shadow-sm">
-        <div className="w-full mx-auto px-3 sm:px-4 lg:px-6 py-3 flex items-center justify-between gap-2 lg:gap-4">
+        <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-3 flex items-center justify-between gap-2 lg:gap-4">
 
           {/* Logo & Titel */}
           <Link href="/" className="flex items-center space-x-2 xl:space-x-3 shrink-0 touch-target tap-highlight-none">
