@@ -6,7 +6,7 @@ import { DayPicker } from 'react-day-picker';
 import 'react-day-picker/dist/style.css';
 import { format, isValid } from 'date-fns';
 import { nl } from 'date-fns/locale';
-import { Van, Car, MapPin, Users, ArrowRight, CalendarDays, ChevronDown, X } from 'lucide-react';
+import { Van, Car, MapPin, ArrowRight, CalendarDays, ChevronDown, X, Check } from 'lucide-react';
 
 const VOERTUIG_TABS = [
   { id: 'camper', label: 'Camper', icon: Van },
@@ -66,11 +66,18 @@ export default function RexHeroSearch() {
   const [dateRange, setDateRange] = useState<{ from?: Date; to?: Date }>({});
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [travelers, setTravelers] = useState(2);
+  const [showTravelers, setShowTravelers] = useState(false);
   const [vandaag, setVandaag] = useState<Date | null>(null);
   const blurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const travelersRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setVandaag(new Date());
+    const onPointerDown = (e: PointerEvent) => {
+      if (travelersRef.current && !travelersRef.current.contains(e.target as Node)) setShowTravelers(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
   }, []);
 
   const suggesties = useMemo(() => {
@@ -103,7 +110,7 @@ export default function RexHeroSearch() {
   };
 
   return (
-    <div id="reisplanner-search" className="w-full max-w-[820px]">
+    <div id="reisplanner-search" className="rex-search w-full max-w-[820px]">
       {/* Voertuigtabs */}
       <div className="flex items-center gap-2 mb-3">
         {VOERTUIG_TABS.map((tab) => {
@@ -194,21 +201,48 @@ export default function RexHeroSearch() {
             </button>
           </div>
 
-          {/* Reizigers */}
-          <div className="rounded-xl bg-white/[0.04] border border-white/10 px-2.5 py-2">
-            <label htmlFor="hero-travelers-select" className="block text-[9px] font-black uppercase tracking-[0.14em] text-white/50 mb-0.5">
+          {/* Reizigers � premium custom dropdown */}
+          <div ref={travelersRef} className="relative rounded-xl bg-white/[0.04] border border-white/10 px-2.5 py-2">
+            <span className="block text-[9px] font-black uppercase tracking-[0.14em] text-white/50 mb-0.5">
               Reizigers
-            </label>
-            <select
-              id="hero-travelers-select"
-              value={travelers}
-              onChange={(e) => setTravelers(Number(e.target.value))}
-              className="w-full min-w-0 bg-transparent text-xs font-semibold text-white outline-none cursor-pointer [&>option]:text-[#0B2735]"
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowTravelers((v) => !v)}
+              aria-haspopup="listbox"
+              aria-expanded={showTravelers}
+              className="flex w-full min-w-0 items-center justify-between gap-1 text-left cursor-pointer touch-manipulation"
             >
-              {[1, 2, 3, 4, 5].map((n) => (
-                <option key={n} value={n}>{n} {n === 1 ? 'reiziger' : 'reizigers'}</option>
-              ))}
-            </select>
+              <span className="truncate text-xs font-semibold text-white">
+                {travelers} {travelers === 1 ? 'reiziger' : 'reizigers'}
+              </span>
+              <ChevronDown className={`w-3.5 h-3.5 shrink-0 text-white/40 transition-transform ${showTravelers ? 'rotate-180' : ''}`} />
+            </button>
+            {showTravelers && (
+              <div
+                role="listbox"
+                aria-label="Aantal reizigers"
+                className="absolute left-0 top-full z-50 mt-2 min-w-[150px] rounded-2xl border border-white/15 bg-[#0B2735]/95 p-1.5 shadow-2xl backdrop-blur-xl"
+              >
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    role="option"
+                    aria-selected={travelers === n}
+                    onClick={() => { setTravelers(n); setShowTravelers(false); }}
+                    className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-xs font-semibold transition cursor-pointer ${
+                      travelers === n
+                        ? 'bg-[#D6A23A]/20 text-[#F3D28A]'
+                        : 'text-white/85 hover:bg-white/10 hover:text-white'
+                    }`}
+                  >
+                    <span>{n} {n === 1 ? 'reiziger' : 'reizigers'}</span>
+                    {travelers === n && <Check className="w-3.5 h-3.5 text-[#E9C16F] shrink-0" />}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Submit */}

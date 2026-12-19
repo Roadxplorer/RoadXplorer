@@ -638,3 +638,27 @@ button, [role="button"] {
 .rex-wizard textarea {
   letter-spacing: 0;
 }
+
+
+/* Zoekbalk homepage: geen standaard blauwe focus-ring/rand bij klikken */
+.rex-search,
+.rex-search * {
+  -webkit-tap-highlight-color: transparent;
+}
+.rex-search input,
+.rex-search select,
+.rex-search textarea,
+.rex-search button {
+  outline: none !important;
+}
+.rex-search input:focus,
+.rex-search select:focus,
+.rex-search textarea:focus,
+.rex-search button:focus,
+.rex-search button:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+.rex-search input[type="date"] {
+  color-scheme: dark;
+}
