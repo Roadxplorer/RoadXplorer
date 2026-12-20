@@ -335,7 +335,7 @@ export default function Home() {
         </div>
 
         {/* Donkere featurebalk */}
-        <div className="relative z-10 border-t border-white/10 backdrop-blur-md" style={{ background: 'linear-gradient(90deg, rgba(4,21,30,0.95) 0%, rgba(4,21,30,0.55) 55%, rgba(4,21,30,0) 100%)' }}>
+        <div className="relative z-10 border-t border-white/10 backdrop-blur-md" style={{ background: 'linear-gradient(90deg, rgba(4,21,30,0.95) 0%, rgba(4,21,30,0.55) 50%, rgba(4,21,30,0) 65%)' }}>
           <div className="mx-auto max-w-[1680px] px-4 sm:px-8 lg:px-12 xl:px-16 py-4">
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-5 xl:gap-8">
               {FEATURES.map(({ icon: Icon, titel, sub }) => (
