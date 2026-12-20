@@ -80,6 +80,8 @@ interface ReisProfiel {
   reisvoorzieningen: Reisvoorziening[];
   rexAdvies: string;
   routeVerhaal?: string;
+  routeKernzin?: string;
+  routeRedenen?: Array<{ thema?: string; titel: string; uitleg: string }>;
   notities: string;
   multiCountryLijst?: string[];
   gekozenRouteOptie?: string;
@@ -762,6 +764,8 @@ export default function ReisplannerPage() {
     reisvoorzieningen: [],
     rexAdvies: '',
     routeVerhaal: '',
+    routeKernzin: '',
+    routeRedenen: [],
     notities: '',
     multiCountryLijst: [],
     gekozenRouteOptie: undefined,
@@ -2475,7 +2479,8 @@ export default function ReisplannerPage() {
             setProfiel((prev) => ({
               ...prev,
               rexAdvies: data.persoonlijkeFeedback || '',
-              routeVerhaal: data.routeVerhaal || prev.routeVerhaal || '',
+              routeKernzin: data.routeKernzin || prev.routeKernzin || '',
+              routeRedenen: Array.isArray(data.routeRedenen) && data.routeRedenen.length > 0 ? data.routeRedenen : prev.routeRedenen || [],
               dagPlanningsLijst: data.dagPlanningsLijst,
               interessanteBezienswaardighedenKaart: data.interessanteBezienswaardighedenKaart || [],
               reisvoorzieningen: data.reisvoorzieningen || [],
@@ -2487,7 +2492,8 @@ export default function ReisplannerPage() {
               const finalPlanData = {
                 ...profiel,
                 rexAdvies: data.persoonlijkeFeedback || '',
-                routeVerhaal: data.routeVerhaal || '',
+                routeKernzin: data.routeKernzin || '',
+                routeRedenen: Array.isArray(data.routeRedenen) ? data.routeRedenen : [],
                 dagPlanningsLijst: data.dagPlanningsLijst,
                 interessanteBezienswaardighedenKaart: data.interesseBezienswaardighedenKaart || data.interessanteBezienswaardighedenKaart || [],
                 reisvoorzieningen: data.reisvoorzieningen || [],

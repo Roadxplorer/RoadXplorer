@@ -311,6 +311,15 @@ body {
   50% { opacity: 0.9; }
 }
 
+/* ReX-routebrief: redenen verschijnen rustig na elkaar */
+.rex-routebrief-row {
+  animation: rexRouteBriefIn 450ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes rexRouteBriefIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 /* Premium order-medaille voor gekozen landen (1, 2, 3 ...) */
 .rex-medaille {
   display: inline-flex;

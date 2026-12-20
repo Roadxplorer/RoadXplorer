@@ -586,33 +586,51 @@ Laat 'dagAanpassingen' leeg en 'dagVolgorde' leeg ([]) als er geen wijziging nod
           .map((h: any) => h?.naam)
           .filter(Boolean),
       };
-      const prompt = `Je bent ReX, de persoonlijke AI-roadtrip-expert van RoadXplorer. Schrijf een warm, meeslepend en persoonlijk verhaal in het Nederlands van 4 tot 6 zinnen (maximaal ~130 woorden) dat uitlegt WAAROM je voor deze route hebt gekozen.
+      const prompt = `Je bent ReX, de persoonlijke AI-roadtrip-expert van RoadXplorer. Vat in het Nederlands kort samen WAAROM je voor dit HELE reisplan hebt gekozen.
 
 REISGEGEVENS (JSON):
 ${JSON.stringify(routeSamenvatting)}
 
 Richtlijnen:
-- Spreek de reizigers aan met "jullie" of "je" en schrijf in de ik-vorm van ReX.
-- Leg uit hoe de gekozen landen, de volgorde van de etappes, de rijafstanden en de highlights aansluiten op hun sfeer, tempo, gezelschap en wensen.
-- Noem 2-3 concrete hoogtepunten of etappes uit de planning als bewijs voor je keuze.
+- Schrijf in "routeKernzin" één kernzin van maximaal 20 woorden die de rode draad van de hele reis samenvat (bijv. "Eén rustige lus door de Alpen, met korte dagen en overnachten dicht bij de mooiste wandelingen.").
+- Zet in "routeRedenen" 3 tot 4 korte redenen waarom je voor dit hele reisplan koos. Elke reden is een object met "thema" (kies uit: route, tempo, overnachting, beleving, praktisch), "titel" (2-4 woorden) en "uitleg" (maximaal 15 woorden).
+- Dek samen de hele reis: route/landen/volgorde, tempo/rijafstanden, overnachtingen (campings/hotels), highlights/sfeer en eventueel voertuig/praktisch.
+- Spreek de reizigers aan met "jullie" of "je"; geen opsomming van losse highlights en geen dubbele redenen.
 - Gebruik uitsluitend feiten uit de bovenstaande reisgegevens; verzin geen nieuwe plaatsen, campings, hotels of highlights.
-- Geen opsomming of bulletpoints; vloeiende, aantrekkelijke lopende tekst.
 
 Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
-{ "routeVerhaal": "..." }`;
+{
+  "routeKernzin": "...",
+  "routeRedenen": [
+    { "thema": "route", "titel": "...", "uitleg": "..." },
+    { "thema": "tempo", "titel": "...", "uitleg": "..." },
+    { "thema": "overnachting", "titel": "...", "uitleg": "..." },
+    { "thema": "beleving", "titel": "...", "uitleg": "..." }
+  ]
+}`;
 
       const data = await vraagGeminiMetFallback(apiKey, {
         contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.7, responseMimeType: 'application/json', maxOutputTokens: 1024 },
+        generationConfig: { temperature: 0.6, responseMimeType: 'application/json', maxOutputTokens: 900 },
       });
       const textResult = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
       const jsonMatch = textResult.match(/\{[\s\S]*\}/);
-      const parsed = jsonMatch ? parseJSONSafe(jsonMatch[0]) : { routeVerhaal: textResult };
-      const routeVerhaal = typeof parsed?.routeVerhaal === 'string' ? parsed.routeVerhaal.trim() : '';
-      if (!routeVerhaal) {
-        return NextResponse.json({ success: false, fout: 'ReX gaf geen routeverhaal terug.' }, { status: 500 });
+      const parsed = jsonMatch ? parseJSONSafe(jsonMatch[0]) : {};
+      const routeKernzin = typeof parsed?.routeKernzin === 'string' ? parsed.routeKernzin.trim() : '';
+      const routeRedenen = Array.isArray(parsed?.routeRedenen)
+        ? parsed.routeRedenen
+            .map((r: any) => ({
+              thema: String(r?.thema || 'route').trim().toLowerCase(),
+              titel: String(r?.titel || '').trim(),
+              uitleg: String(r?.uitleg || '').trim(),
+            }))
+            .filter((r: any) => r.titel && r.uitleg)
+            .slice(0, 4)
+        : [];
+      if (!routeKernzin && routeRedenen.length === 0) {
+        return NextResponse.json({ success: false, fout: 'ReX gaf geen route-uitleg terug.' }, { status: 500 });
       }
-      return NextResponse.json({ success: true, routeVerhaal });
+      return NextResponse.json({ success: true, routeKernzin, routeRedenen });
     }
 
     if (actie === 'genereer_plan') {
@@ -810,12 +828,15 @@ STRIKTE EISEN VOOR RIJKE OUTPUT:
       - Voertuig moet realistisch rijbaar zijn op de geplande route (bergpassen, smalle wegen, campings).
 11. Genereer in "reisvoorzieningen" ruim voldoende praktische, BESTAANDE stops: per rijdag 2-3 tankstations (bij lange etappes > 300 km 3), per overnachting 1-2 supermarkten${metCampings ? ', meerdere ECHTE campings per regio (méér dan alleen de geplande overnachting), MEERDERE (2-3) echte gratis/goedkope camperplaatsen/aires/Stellplätze per overnachting/regio' : ', GEEN campings of camperplaatsen (de reiziger wil geen campingovernachtingen)'} (zet "gratis": true als gratis) en ferryverbindingen alleen als de route écht een overtocht gebruikt. Gebruik herkenbare namen en echte plaatsnamen met reële coördinaten, aanbevolenDag en korte, feitelijke uitleg. Verzin niets; laat onzekere stops weg.
 12. De LAATSTE dag van de reis is de TERUGREIS. Geef voor die laatste dag GEEN acsiCamping/overnachting en GEEN camping in "reisvoorzieningen" (wel tankstations/highlights indien van toepassing). De reis eindigt op de terugreis.
-13. Schrijf in "routeVerhaal" een warm, meeslepend verhaal van 4 tot 6 zinnen (maximaal ~130 woorden) in de ik-vorm van ReX, waarin je uitlegt WAAROM je voor deze route hebt gekozen: hoe de landen, de volgorde van de etappes en de gekozen highlights aansluiten op de sfeer, het tempo, het gezelschap en de wensen van de reizigers. Noem 2-3 concrete etappes of hoogtepunten als bewijs. Gebruik alleen feiten uit deze planning; verzin geen nieuwe plaatsen of highlights. Geen opsomming; vloeiende lopende tekst.
+13. Schrijf in "routeKernzin" één kernzin van maximaal 20 woorden die de rode draad van de hele reis samenvat. Zet in "routeRedenen" 3 tot 4 korte redenen waarom je voor dit HELE reisplan hebt gekozen, elk als object { "thema": "route|tempo|overnachting|beleving|praktisch", "titel": "2-4 woorden", "uitleg": "maximaal 15 woorden" }. Dek samen de route/volgorde, het tempo/afstanden, de overnachtingen, de highlights/sfeer en eventueel voertuig/praktisch. Gebruik alleen feiten uit deze planning; verzin geen nieuwe plaatsen of highlights.
 
 Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
 {
   "persoonlijkeFeedback": "Inspirerend, warm en deskundig advies van ReX over de route door ${landen}, specifiek afgestemd op jullie ${voertuigBeschrijving}, wensen en interesses.",
-  "routeVerhaal": "Warm en persoonlijk verhaal van 4-6 zinnen waarin ReX uitlegt waarom deze route bij jullie past.",
+  "routeKernzin": "Eén kernzin van maximaal 20 woorden die de rode draad van de hele reis samenvat.",
+  "routeRedenen": [
+    { "thema": "route", "titel": "Korte titel", "uitleg": "Maximaal 15 woorden waarom dit onderdeel van de reis is gekozen." }
+  ],
   "dagPlanningsLijst": [
     {
       "dagNr": "Dag 1",
@@ -976,10 +997,22 @@ Verzin niets; gebruik bestaande routes. Lever MINIMAAL ${Math.max(10 - telWandel
         verrijkHighlightsMetFoto(gefilterdeHighlights),
       ]);
 
+      const routeKernzin = typeof parsed.routeKernzin === 'string' ? parsed.routeKernzin.trim() : '';
+      const routeRedenen = Array.isArray(parsed.routeRedenen)
+        ? parsed.routeRedenen
+            .map((r: any) => ({
+              thema: String(r?.thema || 'route').trim().toLowerCase(),
+              titel: String(r?.titel || '').trim(),
+              uitleg: String(r?.uitleg || '').trim(),
+            }))
+            .filter((r: any) => r.titel && r.uitleg)
+            .slice(0, 4)
+        : [];
       return NextResponse.json({
         success: true,
         persoonlijkeFeedback: parsed.persoonlijkeFeedback || '',
-        routeVerhaal: typeof parsed.routeVerhaal === 'string' ? parsed.routeVerhaal.trim() : '',
+        routeKernzin,
+        routeRedenen,
         dagPlanningsLijst: dagen,
         interessanteBezienswaardighedenKaart: highlights,
         reisvoorzieningen: parseReisvoorzieningen(parsed.reisvoorzieningen),

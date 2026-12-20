@@ -1500,11 +1500,6 @@ setProfiel((prev: any) => {
       showToast('Kies een land of vul je bestemming in.');
       return;
     }
-    if ((profiel.multiCountryLijst?.length || 0) >= 2 && !meerlandenAkkoord) {
-      showToast('Bevestig eerst de gekozen landen en de informatie hierboven.');
-      return;
-    }
-    
     // Dubbelklik-guard: de geocode-awaits hieronder kunnen seconden duren;
     // zonder guard zou elke extra klik de handler opnieuw draaien en het
     // gesprek met dubbele berichten vullen.
@@ -1687,7 +1682,7 @@ setProfiel((prev: any) => {
     let rexReactie = `Helder! Ik heb jullie profiel goed begrepen: ${sfeerSamenvatting}, ${metCampings ? `${budget}-budget` : 'zonder campingovernachtingen'}, ${metHotels ? `hotels (${hotelBudget}-budget)` : 'zonder hotels'}, max ${rijLokaal}u rijden per dag op locatie`;
     if (interesseSamenvatting) rexReactie += `, met nadruk op ${interesseSamenvatting}`;
     if (profiel.specifiekeWensen?.trim()) rexReactie += `. En ik heb jullie must-sees genoteerd — die komen zeker terug in de planning`;
-    rexReactie += `. Alle informatie is nu beschikbaar om je reis te genereren.`;
+    rexReactie += `. Jullie reisbrief is compleet — ik ben klaar om jullie route, etappes en overnachtingen uit te werken. Druk hiernaast op 'Genereer mijn reisplanning' om te starten.`;
     
     const isEigenVoertuig = profiel.voertuigType === 'eigen_camper' || profiel.voertuigType === 'eigen_caravan' || profiel.voertuigType === 'eigen_auto';
     void gaVerderNaBevestiging('tempo_budget', profiel, () => reageerLokaal(
@@ -2079,7 +2074,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
     tempo_budget: { label: 'campings, dagafstanden, highlights per sfeer', vraag: 'Kies jullie sfeer, reistempo & budget' },
     voertuig_keuze: { label: 'ReX matcht: campings op voertuigtype, routes op toegankelijkheid', vraag: 'Met welk voertuig gaan jullie?' },
     voertuig_details: { label: 'ReX analyseert: camper type, capaciteit en match met route', vraag: 'Kies het meest passende voertuig' },
-    genereren_klaar: { label: 'ReX is klaar: alle info is verwerkt, planning kan starten', vraag: 'Start jullie AI-reisplanning' },
+    genereren_klaar: { label: 'route, etappes en overnachtingen', vraag: 'Jullie reisbrief is compleet' },
   };
 
   const seizoenWaarschuwingen = seizoenOpgehaald.sleutel === seizoenSleutel ? seizoenOpgehaald.landen : [];
@@ -2276,15 +2271,15 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
             
             {/* Terug naar overzicht knop (wordt getoond bij wijzigen vanuit dossier) */}
             {(returnToStap === 'overzicht_afronding' || returnToStap === 'genereren_klaar') && (
-              <div className="mb-3">
+              <div className="mb-1">
                 <button 
                   onClick={() => {
                     if (returnToStap === 'genereren_klaar') reviewHeropenenRef.current = true;
                     setStap(returnToStap);
                   }}
-                  className="flex items-center gap-1.5 text-[11px] font-bold text-[#0B7A7B] hover:text-[#0B4455] hover:underline cursor-pointer min-h-10 px-1"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#0B7A7B]/20 bg-[#F6FBFB] px-2.5 py-1.5 text-[11px] font-bold text-[#0B7A7B] hover:bg-[#EEF9F9] hover:border-[#0B7A7B]/40 transition cursor-pointer min-h-9"
                 >
-                  <span className="w-3 h-3">←</span>
+                  <span aria-hidden="true">←</span>
                   {returnToStap === 'genereren_klaar' ? 'Terug naar eindcontrole' : 'Terug naar overzicht'}
                 </button>
               </div>
@@ -2918,23 +2913,12 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                         ))}
                       </ul>
                     )}
-                    <label className="flex items-start gap-2.5 rounded-xl bg-white/80 border border-amber-200 p-2.5 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={meerlandenAkkoord}
-                        onChange={(e) => setMeerlandenAkkoord(e.target.checked)}
-                        className="mt-0.5 w-4 h-4 accent-[#0B2735]"
-                      />
-                      <span className="text-[11px] font-bold text-[#0B2735] leading-snug">
-                        Ik begrijp de extra reistijd/kosten en bevestig deze landen en routevolgorde.
-                      </span>
-                    </label>
                   </div>
                 )}
 
                 <button
                   onClick={handleBevestigBestemming}
-                  disabled={bestemmingBezig || Boolean(landenBlokkade) || (meerlandenLijst.length >= 2 && !meerlandenAkkoord)}
+                  disabled={bestemmingBezig || Boolean(landenBlokkade)}
                   className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {bestemmingBezig ? 'Bezig met zoeken…' : <>Bevestig bestemming &rarr;</>}
@@ -3450,11 +3434,6 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
             {/* 7. KLAAR VOOR REALTIME GENERATIE */}
             {stap === 'genereren_klaar' && (
               <div className="space-y-4">
-                <h3 className="font-extrabold text-base text-[#0B2735] flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-[#0B7A7B]" /> Klaar om jullie unieke reisplanning te genereren
-                </h3>
-                <p className="text-sm text-gray-600">Bekijk jullie reisbrief rechts. ReX gebruikt die om de route en etappes uit te werken.</p>
-
                 {landenBlokkade && (
                   <div className="rounded-2xl border border-rose-300/80 bg-rose-50 p-4 space-y-1.5" role="alert">
                     <p className="text-xs font-extrabold text-rose-900 flex items-center gap-1.5">
@@ -3464,9 +3443,82 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   </div>
                 )}
 
+                <div className="relative overflow-hidden rounded-2xl border border-[#0B7A7B]/20 bg-gradient-to-br from-[#F4FBFA] via-white to-[#FFF9EC] p-4 sm:p-5">
+                  <div className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full bg-[#D6A23A]/15 blur-2xl" aria-hidden="true" />
+                  <div className="relative flex items-start gap-3">
+                    <div className="h-11 w-11 shrink-0 overflow-hidden rounded-2xl border border-[#0B7A7B]/20 bg-white shadow-sm">
+                      <img src="/chat-avatar.jpg" alt="ReX" className="h-full w-full object-contain" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[9px] font-black uppercase tracking-[0.16em] text-[#0B7A7B]">ReX · klaar voor vertrek</p>
+                      <p className="mt-1 text-sm font-black leading-snug text-[#0B2735]">
+                        Ik zet jullie reisbrief om in één vloeiend reisplan.
+                      </p>
+                      <p className="mt-1 text-[11px] leading-relaxed text-gray-600">
+                        Eerst de route en etappes, daarna de overnachtingen en highlights. Jullie kunnen alles achteraf nog aanpassen.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="relative mt-4 grid grid-cols-2 gap-2">
+                    {[
+                      { label: 'Route & etappes', icon: Route },
+                      { label: 'Overnachtingen', icon: Building2 },
+                      { label: 'Highlights', icon: Sparkles },
+                      { label: 'Kaart & overzicht', icon: Map },
+                    ].map(({ label, icon: Icon }) => (
+                      <div key={label} className="flex min-w-0 items-center gap-2 rounded-xl border border-[#0B7A7B]/10 bg-white/80 px-2.5 py-2">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#0B2735] text-[#E9C16F]">
+                          <Icon className="h-3.5 w-3.5" />
+                        </span>
+                        <span className="truncate text-[10px] font-extrabold text-[#0B2735]">{label}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  {!(isSharedMode && shareRole === 'view') && (
+                    <div className="relative mt-4">
+                      <button
+                        onClick={() => setShowReviewModal(true)}
+                        disabled={isPlanningGenereren || wachtOpGeneratieBevestiging || Boolean(landenBlokkade)}
+                        aria-busy={isPlanningGenereren || wachtOpGeneratieBevestiging}
+                        className="w-full bg-gradient-to-r from-[#D6A23A] via-[#E9C16F] to-[#D6A23A] hover:brightness-105 text-[#0B2735] font-black py-3.5 rounded-2xl text-xs shadow-[0_12px_28px_-12px_rgba(214,162,58,0.9)] flex items-center justify-center gap-2 cursor-pointer transition disabled:opacity-70 disabled:cursor-default"
+                      >
+                        {wachtOpGeneratieBevestiging ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin text-[#0B2735]" />
+                            <span>Wachten op bevestiging van je reisgenoot…</span>
+                          </>
+                        ) : isPlanningGenereren ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin text-[#0B2735]" />
+                            <span>ReX bouwt jullie reisplanning op...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="w-4 h-4" />
+                            <span>Genereer mijn reisplanning</span>
+                            <span className="text-base leading-none">→</span>
+                          </>
+                        )}
+                      </button>
+                      <p className="mt-2 text-center text-[10px] font-semibold text-gray-500">
+                        ReX bouwt de route stap voor stap op in het live reisverslag.
+                      </p>
+                    </div>
+                  )}
+                  {isSharedMode && shareRole === 'view' && (
+                    <p className="relative mt-4 text-center text-[11px] font-bold text-gray-500">
+                      Genereren kan alleen door een medeplanner met bewerkingsrecht.
+                    </p>
+                  )}
+                </div>
+
                 {isSharedMode && generationInfo && (
-                  <div className="rounded-xl bg-[#EEF9F9] border border-teal-200 px-3 py-2.5 space-y-1.5">
-                    <p className="text-[11px] font-extrabold text-[#0B2735]">Samen bevestigen om te genereren</p>
+                  <div className="rounded-2xl border border-[#0B7A7B]/15 bg-[#F4FBFA] px-3.5 py-3 space-y-1.5">
+                    <p className="text-[11px] font-extrabold text-[#0B2735] flex items-center gap-1.5">
+                      <Users className="w-3.5 h-3.5 text-[#0B7A7B]" /> Samen bevestigen om te genereren
+                    </p>
                     {(generationInfo.requiredBy || []).map((naam: string) => {
                       const heeftBevestigd = (generationInfo.confirmedBy || []).includes(naam);
                       return (
@@ -3488,32 +3540,6 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                       <p className="text-[11px] font-bold text-emerald-700 pt-1">Route is al gegenereerd voor deze versie.</p>
                     )}
                   </div>
-                )}
-
-                {!(isSharedMode && shareRole === 'view') && (
-                  <button
-                    onClick={() => setShowReviewModal(true)}
-                    disabled={isPlanningGenereren || wachtOpGeneratieBevestiging || Boolean(landenBlokkade)}
-                    aria-busy={isPlanningGenereren || wachtOpGeneratieBevestiging}
-                    className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md flex items-center justify-center gap-2 cursor-pointer transition disabled:opacity-70 disabled:cursor-default"
-                  >
-                    {wachtOpGeneratieBevestiging ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin text-[#0B2735]" />
-                        <span>Wachten op bevestiging van je reisgenoot…</span>
-                      </>
-                    ) : isPlanningGenereren ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin text-[#0B2735]" />
-                        <span>ReX berekent je reisroute en verblijven...</span>
-                      </>
-                    ) : (
-                      <span>Genereer complete AI-reisplanning &rarr;</span>
-                    )}
-                  </button>
-                )}
-                {isSharedMode && shareRole === 'view' && (
-                  <p className="text-[11px] text-gray-500 font-bold text-center">Genereren kan alleen door een medeplanner met bewerkingsrecht.</p>
                 )}
               </div>
             )}
