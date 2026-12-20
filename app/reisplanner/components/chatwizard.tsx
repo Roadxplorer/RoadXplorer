@@ -2180,7 +2180,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                     <input 
                       type="checkbox" 
                       checked={profiel.huisdierenMee} 
-                      onChange={(e) => setProfiel((p: any) => ({ ...p, huisdierenMee: e.target.checked }))} 
+                      onChange={(e) => setProfiel((p: any) => ({ ...p, huisdierenMee: e.target.checked, aantalHuisdieren: e.target.checked ? p.aantalHuisdieren : 0 }))}
                       className="w-5 h-5 appearance-none rounded-lg border-2 border-gray-300 bg-white checked:bg-[#0B7A7B] checked:border-[#0B7A7B] checked:after:content-['✓'] checked:after:absolute checked:after:text-white checked:after:text-xs checked:after:font-bold checked:after:top-[-1px] checked:after:left-[4px] cursor-pointer transition-all"
                     />
                   </div>
@@ -2189,7 +2189,18 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   </span>
                 </label>
 
-                <button 
+                {profiel.huisdierenMee && (
+                  <AantalStapper
+                    label="Aantal huisdieren"
+                    value={Number(profiel.aantalHuisdieren) || 0}
+                    min={0}
+                    max={8}
+                    suffix="huisdieren"
+                    onChange={(next) => setProfiel((p: any) => ({ ...p, aantalHuisdieren: next }))}
+                  />
+                )}
+
+                <button
                   onClick={handleBevestigGezelschap} 
                   className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer"
                 >

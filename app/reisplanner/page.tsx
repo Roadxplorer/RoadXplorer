@@ -49,6 +49,7 @@ interface ReisProfiel {
   aantalPersonen: number;
   aantalKinderen: number;
   huisdierenMee: boolean;
+  aantalHuisdieren: number;
   startDatum: string;
   eindDatum: string;
   datumsFlexibel: boolean;
@@ -716,6 +717,7 @@ export default function ReisplannerPage() {
     aantalPersonen: 2,
     aantalKinderen: 0,
     huisdierenMee: false,
+    aantalHuisdieren: 0,
     startDatum: '',
     eindDatum: '',
     datumsFlexibel: false,
