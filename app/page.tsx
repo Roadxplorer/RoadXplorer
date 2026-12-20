@@ -67,12 +67,12 @@ function RoutePin({
   return (
     <div className={`absolute ${positionClass} z-20 flex flex-col items-center pointer-events-none`}>
       <div className="relative flex flex-col items-center">
-        <span className="absolute -top-3 h-16 w-16 rounded-full bg-[#E9C16F]/20 blur-xl" />
-        <span className="relative flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-white via-[#F4FBFA] to-[#D3ECE9] border border-white shadow-[0_10px_28px_rgba(0,0,0,0.55)] ring-2 ring-[#E9C16F]/70">
-          <span className="absolute inset-1 rounded-full border border-[#0B7A7B]/20" />
-          <Icon className="relative w-4 h-4 sm:w-5 sm:h-5 text-[#0B7A7B]" />
+        <span className="absolute -top-3 h-16 w-16 rounded-full bg-[#E9C16F]/35 blur-2xl" />
+        <span className="relative flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-[#04151E]/80 via-[#071B25]/60 to-[#04151E]/80 border border-[#E9C16F]/50 shadow-[0_0_20px_rgba(214,162,58,0.35)] ring-1 ring-[#E9C16F]/60">
+          <span className="absolute inset-1 rounded-full border border-[#E9C16F]/25" />
+          <Icon className="relative w-4 h-4 sm:w-5 sm:h-5 text-[#E9C16F] drop-shadow-[0_0_8px_rgba(214,162,58,0.5)]" />
         </span>
-        <span className="w-2.5 h-2.5 rotate-45 bg-white border-r border-b border-[#E9C16F]/60 -mt-1.5 shadow-md" />
+        <span className="w-2.5 h-2.5 rotate-45 bg-[#E9C16F]/60 border-r border-b border-[#E9C16F]/40 -mt-1.5 shadow-md" />
       </div>
       <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-white/20 bg-[#071B25]/42 backdrop-blur-2xl px-2 py-1.5 shadow-2xl">
         <span
@@ -335,7 +335,7 @@ export default function Home() {
         </div>
 
         {/* Donkere featurebalk */}
-        <div className="relative z-10 border-t border-white/10 bg-[#04151E]/78 backdrop-blur-md">
+        <div className="relative z-10 border-t border-white/10 backdrop-blur-md" style={{ background: 'linear-gradient(90deg, rgba(4,21,30,0.95) 0%, rgba(4,21,30,0.55) 55%, rgba(4,21,30,0) 100%)' }}>
           <div className="mx-auto max-w-[1680px] px-4 sm:px-8 lg:px-12 xl:px-16 py-4">
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-5 xl:gap-8">
               {FEATURES.map(({ icon: Icon, titel, sub }) => (
