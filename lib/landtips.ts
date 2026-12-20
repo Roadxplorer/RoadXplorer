@@ -381,6 +381,27 @@ const WINTER_REGELS: Record<string, { maanden: number[]; tekst: string }> = {
   Hongarije: { maanden: [11, 12, 1, 2, 3], tekst: 'Winterbanden aanbevolen; bij sneeuw/ijs zijn passende banden verplicht.' },
   Canada: { maanden: [11, 12, 1, 2, 3, 4], tekst: 'Winterbanden aanbevolen in sneeuw-/berggebieden; in Quebec verplicht van 1 dec–15 mrt.' },
   'Verenigde Staten': { maanden: [11, 12, 1, 2, 3, 4], tekst: 'Winterbanden aanbevolen in sneeuw-/berggebieden; lokale verplichtingen per staat.' },
+  Japan: { maanden: [12, 1, 2], tekst: 'In Noord-Japan/Hokkaido en berggebieden zijn winterbanden of sneeuwkettingen bij winterse omstandigheden verplicht.' },
+  Turkije: { maanden: [12, 1, 2, 3], tekst: 'In Oost-Turkije zijn winterbanden en sneeuwkettingen op bergwegen verplicht bij winterse omstandigheden.' },
+  Marokko: { maanden: [12, 1, 2], tekst: 'In de Hoge Atlas valt in de winter sneeuw; winterbanden en sneeuwkettingen zijn daar nodig.' },
+  // Zuidelijk halfrond: winter valt in juni–augustus.
+  Australië: { maanden: [6, 7, 8], tekst: 'Australische winter (juni–aug): in alpiene gebieden (Snowy Mountains, Tasmanië) kunnen winterbanden of kettingen nodig zijn.' },
+  'Nieuw-Zeeland': { maanden: [6, 7, 8], tekst: 'Nieuw-Zeelandse winter (juni–aug): sneeuwkettingen op alpine passes (o.a. Milford Road, Crown Range) bij winterse omstandigheden; winterbanden aanbevolen op het Zuidereiland.' },
+  Argentinië: { maanden: [6, 7, 8], tekst: 'Andes/Patagonië winter (juni–aug): sneeuwkettingen verplicht op bergpassen (o.a. Paso Cristo Redentor) bij winterse omstandigheden.' },
+  Chili: { maanden: [6, 7, 8], tekst: 'Andes-winter (juni–aug): sneeuwkettingen verplicht op bergpassen richting Argentinië; winterbanden aanbevolen in Patagonië.' },
+};
+
+// Seizoensgebonden weer/omstandigheden die per klimaatzone verschillen (los van winterbanden).
+const SEIZOEN_REGELS: Record<string, { maanden: number[]; titel: string; tekst: string }> = {
+  'Zuid-Afrika': { maanden: [6, 7, 8], titel: 'Winter op het zuidelijk halfrond', tekst: 'Zuid-Afrikaanse winter (juni–aug): koude nachten (0–8 °C), overdag zonnig; in de Drakensbergen kans op sneeuw.' },
+  Namibië: { maanden: [6, 7, 8], titel: 'Winter op het zuidelijk halfrond', tekst: 'Namibische winter (juni–aug): koude woestijnnachten richting 0 °C, overdag aangenaam; neem warme kleding mee.' },
+  Botswana: { maanden: [6, 7, 8], titel: 'Winter op het zuidelijk halfrond', tekst: 'Botswaanse winter (juni–aug): droog en koel ’s nachts (5–10 °C), overdag zonnig; uitstekend voor wildlife.' },
+  Brazilië: { maanden: [6, 7, 8], titel: 'Winter in het zuiden', tekst: 'Zuid-Brazilië winter (juni–aug): 5–18 °C en kans op regen; de Amazone blijft warm en vochtig.' },
+  Peru: { maanden: [5, 6, 7, 8, 9], titel: 'Droog seizoen Andes', tekst: 'Droog seizoen in Andes/Amazone (mei–sep): koude nachten boven 2.500 m (onder 0 °C), overdag zonnig.' },
+  India: { maanden: [6, 7, 8, 9], titel: 'Moessonseizoen', tekst: 'Moesson (juni–sep): zware regenbuien, kans op overstromingen en beperkte bergtoegang; plan flexibel.' },
+  Nepal: { maanden: [6, 7, 8, 9], titel: 'Moessonseizoen', tekst: 'Moesson (juni–sep): veel regen, modderige trails en aardverschuivingen; wandelroutes kunnen sluiten.' },
+  Thailand: { maanden: [6, 7, 8, 9, 10], titel: 'Regenseizoen', tekst: 'Regenseizoen (juni–okt): korte hevige buien en hoge luchtvochtigheid; ochtendritten zijn het droogst.' },
+  Vietnam: { maanden: [6, 7, 8, 9], titel: 'Regenseizoen', tekst: 'Regenseizoen in Noord-Vietnam (juni–sep): zware buien en kans op overstromingen; Zuid-Vietnam kent juist droog weer.' },
 };
 
 const HITTE_REGELS: Record<string, { maanden: number[]; tekst: string }> = {
@@ -431,6 +452,10 @@ function feitTipsVoorLand(land: string, reisMaanden: number[] | null): LandTip[]
   const hitte = HITTE_REGELS[land];
   if (hitte && reisMaanden && hitte.maanden.some((m) => reisMaanden.includes(m))) {
     tips.push({ categorie: 'seizoen', titel: 'Hitte & weer', tekst: hitte.tekst, maanden: hitte.maanden });
+  }
+  const seizoen = SEIZOEN_REGELS[land];
+  if (seizoen && reisMaanden && seizoen.maanden.some((m) => reisMaanden.includes(m))) {
+    tips.push({ categorie: 'seizoen', titel: seizoen.titel, tekst: seizoen.tekst, maanden: seizoen.maanden });
   }
   return tips;
 }
