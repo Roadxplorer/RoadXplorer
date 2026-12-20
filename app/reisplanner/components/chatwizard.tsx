@@ -1988,15 +1988,16 @@ rexReactie,
     : (profiel.startDatum && profiel.eindDatum
       ? `${formatReviewDatum(profiel.startDatum)} – ${formatReviewDatum(profiel.eindDatum)} · ${reviewNachten} nachten`
       : (reviewNachten ? `${reviewNachten} nachten` : 'Nog niet gekozen'));
+  const isFlyDriveVoertuig = reisStijl === 'fly_drive';
   const reviewVoertuig = profiel.gekozenHuurVoertuig?.title
     || (profiel.voertuigType === 'eigen_camper'
       ? `Eigen camper${profiel.camperType ? ` · ${profiel.camperType}` : ''}`
       : profiel.voertuigType === 'eigen_caravan'
         ? `Eigen caravan${profiel.caravanType ? ` · ${profiel.caravanType}` : ''}${profiel.autoMerkModel ? ` · ${profiel.autoMerkModel}` : ''}`
         : profiel.voertuigType === 'huur_camper'
-          ? 'Huurcamper via RoadXplorer'
+          ? (isFlyDriveVoertuig ? 'Camper huren ter plekke' : 'Huurcamper via RoadXplorer')
           : profiel.voertuigType === 'huur_caravan'
-            ? 'Huurcaravan via RoadXplorer'
+            ? (isFlyDriveVoertuig ? 'Caravan huren ter plekke' : 'Huurcaravan via RoadXplorer')
             : profiel.voertuigType === 'eigen_auto'
               ? 'Eigen auto'
               : profiel.voertuigType === 'huur_auto'
@@ -3337,8 +3338,15 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                     // Zelfde vervoermiddelen voor 'Zelf rijden' en 'Vliegen & rijden ter plaatse'.
                     return v.id !== 'fly_drive' && v.id !== 'huur_auto';
                   }).map((v) => {
-                    const titel = v.titel;
-                    const sub = v.sub;
+                    const isHuurCamperOfCaravan = v.id === 'huur_camper' || v.id === 'huur_caravan';
+                    const titel = reisStijl === 'fly_drive' && isHuurCamperOfCaravan
+                      ? (v.id === 'huur_camper' ? 'Camper huren ter plekke' : 'Caravan huren ter plekke')
+                      : v.titel;
+                    const sub = reisStijl === 'fly_drive' && isHuurCamperOfCaravan
+                      ? (v.id === 'huur_camper'
+                        ? 'Huur op de bestemming een camper en start daar jullie rondreis'
+                        : 'Huur op de bestemming een caravan en start daar jullie rondreis')
+                      : v.sub;
                     const isGekozen = profiel.voertuigType === v.id;
                     return (
                       <button 
