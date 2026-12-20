@@ -207,6 +207,7 @@ const FIELD_LABELS: Record<string, string> = {
   campingOvernachtingen: 'Campings',
   hotelOvernachtingen: 'Hotels',
   hotelComfortNiveau: 'Hotelcomfort',
+  routeVerhaal: 'ReX-routeverhaal',
   voertuigType: 'Voertuigtype',
   gekozenHuurVoertuig: 'Voertuig',
   gekozenRouteOptie: 'Route',

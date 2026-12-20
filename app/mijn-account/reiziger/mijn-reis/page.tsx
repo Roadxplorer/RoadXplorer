@@ -293,6 +293,7 @@ export default function MijnReisPage() {
       const nieuwPlan = {
         ...currentPlan,
         rexAdvies: data.persoonlijkeFeedback || currentPlan.rexAdvies || '',
+        routeVerhaal: data.routeVerhaal || currentPlan.routeVerhaal || '',
         dagPlanningsLijst: data.dagPlanningsLijst,
         interessanteBezienswaardighedenKaart: data.interessanteBezienswaardighedenKaart || currentPlan.interessanteBezienswaardighedenKaart || [],
         reisvoorzieningen: data.reisvoorzieningen || [],

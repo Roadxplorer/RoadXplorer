@@ -442,6 +442,14 @@ export default function ReisDashboard({
   });
 
   const [activeDayIdx, setActiveDayIdx] = useState<number>(2); // Standaard Dag 3 geselecteerd zoals in design
+  const [toonAlleDagen, setToonAlleDagen] = useState(false);
+  const [routeVerhaalBezig, setRouteVerhaalBezig] = useState(false);
+
+  // Als een latere dag actief wordt (bijv. via de kaart of swipe), klap de
+  // dagplanning automatisch open zodat de actieve dag altijd zichtbaar is.
+  useEffect(() => {
+    if (activeDayIdx >= 7) setToonAlleDagen(true);
+  }, [activeDayIdx]);
 
   // Swipe gesture handler for day navigation
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -1766,6 +1774,31 @@ export default function ReisDashboard({
   }, [highlightsLijst, highlightFilter, highlightStatusFilter, highlightSearchQuery, highlightsPlanningStatus]);
 
   const activeDayIndex = dagLijst[activeDayIdx] ? activeDayIdx : 0;
+  const zichtbareDagen = toonAlleDagen ? dagLijst : dagLijst.slice(0, 7);
+  const genereerRouteVerhaal = async () => {
+    if (routeVerhaalBezig) return;
+    setRouteVerhaalBezig(true);
+    try {
+      const res = await fetch('/api/rex', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          actie: 'route_verhaal',
+          profiel: { ...profiel, dagPlanningsLijst: dagLijst },
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success && typeof data.routeVerhaal === 'string' && data.routeVerhaal.trim()) {
+        setProfiel?.((prev: any) => ({ ...prev, routeVerhaal: data.routeVerhaal.trim() }));
+      } else {
+        setToast(data?.fout || 'ReX kon het routeverhaal niet schrijven. Probeer het opnieuw.');
+      }
+    } catch {
+      setToast('Netwerkfout bij het ophalen van het routeverhaal.');
+    } finally {
+      setRouteVerhaalBezig(false);
+    }
+  };
   const activeDay = dagLijst[activeDayIndex] || dagLijst[0];
   const activeForecastDate = useMemo(() => {
     const explicitDate = typeof activeDay?.datum === 'string'
@@ -2075,321 +2108,8 @@ export default function ReisDashboard({
         </div>
       )}
 
-      {/* 1. HERO + REISBRIEF IN ÉÉN KAART */}
-      <div className={`-mt-2 shadow-xl border border-white/15 ${donkereKaarten ? '-ml-1' : ''}`}>
-        <div className="relative min-h-[126px] sm:min-h-[150px] flex flex-col justify-between p-2 sm:p-2.5 text-white select-none bg-gradient-to-br from-[#061923] via-[#0F3A4A] to-[#061923]">
-          <img
-            key={heroFotoSrc}
-            src={heroFotoSrc}
-            alt={bestemming}
-            className="absolute inset-x-0 top-0 h-[calc(100%+2rem)] w-full object-cover"
-            style={{ objectPosition: 'center 50%' }}
-            onError={() => setHeroGefaald((prev) => new Set(prev).add(heroFotoSrc))}
-          />
-          <div className="absolute inset-x-0 top-0 h-[calc(100%+2rem)] bg-gradient-to-r from-[#061923]/85 via-[#061923]/50 to-[#061923]/15" />
-
-        <div className="relative z-10 flex flex-col gap-2 h-full justify-between">
-          {/* Breadcrumb + acties — direct onderdeel van de hero (geen aparte balk) */}
-          <div
-            className="mt-1 flex items-center justify-between gap-3 flex-wrap print:hidden"
-            data-html2canvas-ignore="true"
-          >
-            <nav aria-label="Kruimelpad" className="flex items-center gap-1.5 text-[11px] font-bold text-white/70 min-w-0">
-              <button
-                type="button"
-                onClick={onBackToDossier}
-                className="flex items-center gap-1 text-[#8FE3DB] hover:text-white transition shrink-0 cursor-pointer"
-              >
-                <span aria-hidden="true">←</span> Mijn reis
-              </button>
-              <ChevronRight className="w-3 h-3 text-white/40 shrink-0" />
-              <span className="text-white/90 truncate">Dashboard</span>
-            </nav>
-
-            <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
-              {geschiedenis.length > 0 && (
-                <div className="flex items-center gap-1.5">
-                  <span className="hidden lg:inline text-[10px] font-bold text-white/70 whitespace-nowrap">
-                    Laatste: {geschiedenis[geschiedenis.length - 1]?.label} ({geschiedenis[geschiedenis.length - 1]?.tijd})
-                  </span>
-                  <button
-                    type="button"
-                    onClick={ongedaanMaken}
-                    aria-label="Laatste ReX-wijziging ongedaan maken"
-                    className="text-[11px] font-bold text-[#0B2735] bg-white/90 border border-white/40 hover:bg-white rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 transition cursor-pointer"
-                    title={`Ongedaan maken — laatste: ${geschiedenis[geschiedenis.length - 1]?.label}`}
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" /> Ongedaan maken
-                  </button>
-                </div>
-              )}
-
-              {!isPremium && tripsCount >= 3 && onUpgrade && (
-                <button
-                  type="button"
-                  onClick={onUpgrade}
-                  className="text-[11px] font-black text-[#0B2735] bg-[#D6A23A] hover:bg-[#c2902e] rounded-lg px-3 py-1.5 flex items-center gap-1 transition shadow-sm cursor-pointer whitespace-nowrap"
-                >
-                  <Sparkles className="w-3.5 h-3.5" /> Upgrade Premium €10
-                </button>
-              )}
-              {isPremium && (
-                <span className="text-[11px] font-black text-emerald-800 bg-emerald-100 rounded-lg px-2.5 py-1.5 whitespace-nowrap">
-                  Premium actief
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-          <div className="space-y-1 max-w-3xl">
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-[1.05] text-white drop-shadow-md break-words">
-              Mijn Reis
-            </h1>
-            <p className="text-xs sm:text-sm font-bold text-white/95 drop-shadow-sm">
-              Alles op één plek. Van droom tot avontuur.
-            </p>
-            <p className="hidden sm:block text-xs font-medium text-white/80 drop-shadow-sm max-w-xl leading-snug">
-              Hier vind je al je plannen, boekingen en inspiratie voor een onvergetelijke reis.
-            </p>
-          </div>
-          </div>
-
-          <div className="flex flex-col sm:items-end gap-2.5">
-            <div className="flex flex-wrap justify-end items-center gap-2 print:hidden" data-html2canvas-ignore="true">
-              <button
-                type="button"
-                onClick={openTripEditModal}
-                className="bg-white/20 hover:bg-white/35 text-white font-black text-xs px-3.5 py-2 rounded-xl backdrop-blur-md border border-white/30 transition flex items-center gap-1.5 shadow-sm cursor-pointer"
-                title="Reis aanpassen (bestemming, datums, voertuig)"
-              >
-                <PremiumDashboardIcon icon={Edit3} tone="glass" size="xs" />
-                <span className="hidden md:inline">Reis bewerken</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleShare}
-                className="bg-black/40 hover:bg-black/60 text-white font-bold text-xs px-3.5 py-2 rounded-xl backdrop-blur-md border border-white/20 transition flex items-center gap-1.5 shadow-sm cursor-pointer"
-              >
-                <PremiumDashboardIcon icon={Share2} tone="glass" size="xs" />
-                <span className="hidden md:inline">Reis delen</span>
-                <PremiumDashboardIcon icon={ArrowRight} tone="glass" size="xs" />
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveRoute}
-                disabled={savingRoute}
-                className={`text-xs font-bold px-3.5 py-2 rounded-xl backdrop-blur-md border border-white/20 transition flex items-center gap-1.5 shadow-sm cursor-pointer ${
-                  routeSaved ? 'bg-emerald-600/80 text-white' : 'bg-black/40 hover:bg-black/60 text-white'
-                }`}
-                title="Opslaan in Supabase"
-              >
-                <PremiumDashboardIcon icon={Database} tone="glass" size="xs" />
-                <span className="hidden md:inline">{savingRoute ? 'Opslaan...' : routeSaved ? 'Opgeslagen' : 'Opslaan'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleExportPdf}
-                disabled={exportingPdf}
-                className="bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black text-xs px-3.5 py-2 rounded-xl shadow-md transition flex items-center gap-1.5 cursor-pointer"
-                title="Exporteer als PDF"
-              >
-                <PremiumDashboardIcon icon={DownloadIcon} tone="ink" size="xs" />
-                <span className="hidden md:inline">{exportingPdf ? '...' : 'PDF'}</span>
-              </button>
-              {onDeleteTrip && (
-                <button
-                  type="button"
-                  onClick={onDeleteTrip}
-                  aria-label="Reis verwijderen"
-                  className="bg-white/20 hover:bg-white/35 text-white font-black text-xs px-3.5 py-2 rounded-xl backdrop-blur-md border border-white/30 transition flex items-center gap-1.5 shadow-sm cursor-pointer"
-                  title="Deze reis verwijderen"
-                >
-                  <PremiumDashboardIcon icon={Trash2} tone="glass" size="xs" />
-                  <span className="hidden md:inline">Verwijderen</span>
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-      </div>
-
-      {/* REISCODE — opslaan, delen en bevestigingen sturen */}
-      {reisCode && (
-        <div className="relative z-10 rounded-2xl border border-[#0B7A7B]/25 bg-gradient-to-r from-[#0B2735] via-[#0B3445] to-[#0B2735] text-white p-4 sm:p-5 shadow-lg print:hidden">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div className="flex items-start gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-[#D6A23A]/20 border border-[#D6A23A]/40 flex items-center justify-center shrink-0">
-                <KeyRound className="w-5 h-5 text-[#E9C16F]" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[10px] font-black uppercase tracking-[0.16em] text-[#E9C16F]">Jullie reiscode</p>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xl sm:text-2xl font-black tracking-[0.18em] font-mono">{reiscodeGroep}</span>
-                  <span className="text-[10px] font-semibold text-teal-100/70">Bewaar deze code — hiermee open je de reis op elk apparaat.</span>
-                </div>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => void kopieerReiscode('code')}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 px-3 py-2 text-[11px] font-bold cursor-pointer min-h-10"
-              >
-                {reiscodeGekopieerd === 'code' ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
-                {reiscodeGekopieerd === 'code' ? 'Gekopieerd' : 'Kopieer code'}
-              </button>
-              <button
-                type="button"
-                onClick={deelReiscodeWhatsApp}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/90 hover:bg-emerald-500 text-white px-3 py-2 text-[11px] font-black cursor-pointer min-h-10"
-              >
-                <Phone className="w-3.5 h-3.5" /> WhatsApp
-              </button>
-              <button
-                type="button"
-                onClick={() => { setReiscodeMelding(null); setReiscodeResultaten([]); setShowReiscodeModal(true); }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#D6A23A] hover:bg-[#e0ad45] text-[#0B2735] px-3 py-2 text-[11px] font-black cursor-pointer min-h-10"
-              >
-                <Mail className="w-3.5 h-3.5" /> Bevestigingen naar reizigers
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Waarom deze route? — uitleg pas ná de gegenereerde planning */}
-      {Array.isArray(dagLijst) && dagLijst.length > 0 && (
-        <details className="group rounded-2xl border border-[#0B7A7B]/20 bg-white shadow-sm open:shadow-md transition-all print:hidden">
-          <summary className="list-none cursor-pointer px-4 py-3 flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#0B2735] to-[#0B4455] text-[#E9C16F] flex items-center justify-center shrink-0 shadow-sm">
-              <Sparkles className="w-4 h-4" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[9px] font-black uppercase tracking-[0.16em] text-[#0B7A7B]">ReX-uitleg</p>
-              <p className="text-sm font-black text-[#0B2735] leading-tight">Waarom deze route?</p>
-            </div>
-            <ChevronDown className="w-4 h-4 text-[#0B7A7B] transition-transform group-open:rotate-180 shrink-0" />
-          </summary>
-          <div className="px-4 pb-4 pt-1 space-y-3 border-t border-gray-100">
-            <p className="text-[11px] text-gray-500 leading-relaxed">
-              Deze uitleg is samengesteld uit jullie eigen invoer en de door ReX gegenereerde dagplanning — geen losse aannames.
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B4455]">
-                <MapPin className="w-3 h-3" /> {vertrek} → {bestemming}
-              </span>
-              {kilometers > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B4455]">
-                  ± {Math.round(kilometers)} km totaal
-                </span>
-              )}
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B4455]">
-                <Clock className="w-3 h-3" /> {dagLijst.length} dagen
-              </span>
-              {(profiel?.camperType || profiel?.caravanType) && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B4455]">
-                  <Car className="w-3 h-3" /> {String(profiel.camperType || profiel.caravanType)}
-                </span>
-              )}
-              {profiel?.reisritme && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B4455]">
-                  Tempo: {String(profiel.reisritme)}
-                </span>
-              )}
-              {profiel?.budgetNiveau && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B4455]">
-                  Budget: {String(profiel.budgetNiveau)}
-                </span>
-              )}
-              {Array.isArray(profiel?.sfeer) && profiel.sfeer.length > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B4455]">
-                  Sfeer: {profiel.sfeer.join(' & ')}
-                </span>
-              )}
-            </div>
-            {(() => {
-              const totaalKmDag = dagLijst.reduce((som: number, dag: any) => som + (Number(dag?.rijAfstandKm) || 0), 0);
-              const totaalUrenDag = dagLijst.reduce((som: number, dag: any) => som + (Number(dag?.rijUren) || 0), 0);
-              const aantalCampings = dagLijst.filter((dag: any) => Boolean(dag?.acsiCamping?.naam || dag?.overnachting)).length;
-              const aantalHighlights = Array.isArray(highlightsLijst) ? highlightsLijst.length : 0;
-              const gemiddeldKm = dagLijst.length > 0 && totaalKmDag > 0 ? Math.round(totaalKmDag / dagLijst.length) : 0;
-              const invoer: string[] = [];
-              if (profiel?.gezelschap) invoer.push(`gezelschap: ${profiel.gezelschap}${profiel.aantalPersonen ? ` (${profiel.aantalPersonen} personen${profiel.aantalKinderen ? `, ${profiel.aantalKinderen} kinderen` : ''})` : ''}`);
-              if (profiel?.voertuigType) invoer.push(`voertuig: ${profiel.camperType || profiel.caravanType ? `${profiel.camperType || profiel.caravanType} (${profiel.voertuigType})` : profiel.voertuigType}`);
-              if (profiel?.reisritme) invoer.push(`reistempo: ${profiel.reisritme}`);
-              if (profiel?.budgetNiveau) invoer.push(`budget: ${profiel.budgetNiveau}`);
-              if (Array.isArray(profiel?.sfeer) && profiel.sfeer.length > 0) invoer.push(`sfeer: ${profiel.sfeer.join(' & ')}`);
-              if (profiel?.maxRijUrenHeenreis) invoer.push(`max ${profiel.maxRijUrenHeenreis} uur rijden per dag op doorreis`);
-              if (profiel?.maxRijUrenOpBestemming) invoer.push(`max ${profiel.maxRijUrenOpBestemming} uur per dag op bestemming`);
-              return (
-                <div className="space-y-2.5 text-[11px] leading-relaxed text-gray-700">
-                  {invoer.length > 0 && (
-                    <p>
-                      <span className="font-black text-[#0B2735]">Waar is de route op gebaseerd?</span>{' '}
-                      ReX heeft jullie invoer gebruikt: {invoer.join('; ')}.
-                    </p>
-                  )}
-                  <p>
-                    <span className="font-black text-[#0B2735]">Wat staat er in de planning?</span>{' '}
-                    De route telt {dagLijst.length} {dagLijst.length === 1 ? 'dag' : 'dagen'}
-                    {aantalCampings > 0 ? `, ${aantalCampings} ${aantalCampings === 1 ? 'overnachting' : 'overnachtingen'}` : ''}
-                    {aantalHighlights > 0 ? ` en ${aantalHighlights} highlights` : ''}.
-                    {totaalKmDag > 0 ? ` De totale rijafstand is ${Math.round(totaalKmDag)} km${gemiddeldKm > 0 ? ` (gemiddeld ${gemiddeldKm} km per dag)` : ''}` : ''}
-                    {totaalUrenDag > 0 ? `, met in totaal ongeveer ${Math.round(totaalUrenDag * 10) / 10} uur rijtijd` : ''}.
-                  </p>
-                  {(profiel?.camperType || profiel?.caravanType) && (
-                    <p>
-                      <span className="font-black text-[#0B2735]">Voertuig:</span>{' '}
-                      Met het opgegeven {profiel?.camperType ? 'campertype' : 'caravantype'} ({String(profiel.camperType || profiel.caravanType)}) is de route afgestemd op de lengte- en hoogtebeperkingen.
-                    </p>
-                  )}
-                  {typeof profiel?.persoonlijkeFeedback === 'string' && profiel.persoonlijkeFeedback.trim() && (
-                    <blockquote className="rounded-xl border-l-2 border-[#D6A23A] bg-[#FFF9EC] px-3 py-2 text-[11px] font-medium text-[#0B2735]">
-                      <span className="mb-0.5 block text-[9px] font-black uppercase tracking-wider text-[#9A6B18]">ReX-notitie</span>
-                      {profiel.persoonlijkeFeedback.trim()}
-                    </blockquote>
-                  )}
-                </div>
-              );
-            })()}
-            {(profiel?.specifiekeWensen?.trim() || (Array.isArray(profiel?.specifiekeInteresses) && profiel.specifiekeInteresses.length > 0)) && (
-              <div className="rounded-xl bg-amber-50/70 border border-amber-200/70 px-3 py-2">
-                <p className="text-[9px] font-black uppercase tracking-wider text-amber-800">Jullie must-sees &amp; wensen</p>
-                <p className="text-[11px] font-semibold text-amber-900/90 mt-0.5 leading-snug">
-                  {[
-                    ...(Array.isArray(profiel?.specifiekeInteresses) ? profiel.specifiekeInteresses : []),
-                    profiel?.specifiekeWensen?.trim() || '',
-                  ].filter(Boolean).join(' · ')}
-                </p>
-              </div>
-            )}
-          </div>
-        </details>
-      )}
-
-      {/* Slimme aandachtspunten — net onder de hero */}
-      {aandachtspunten.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50/70 px-3 py-2 print:hidden">
-          <span className="text-[11px] font-black uppercase tracking-wider text-amber-800 flex items-center gap-1">
-            <Lightbulb className="w-3.5 h-3.5" /> Aandacht
-          </span>
-          {aandachtspunten.map((a, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={a.run}
-              className="text-[11px] font-bold text-amber-900 bg-white border border-amber-200 rounded-full px-2.5 py-1 hover:border-amber-400 transition cursor-pointer"
-            >
-              {a.tekst} <span className="text-[#0B7A7B]">· {a.label}</span>
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Reisbrief — normaal website-onderdeel (geen hero) */}
-      <div className="relative z-10 -mt-2 -mb-1 lg:-mb-2 bg-[#092B38] rounded-xl border border-white/10 shadow-sm p-0.5 sm:p-1 text-white">
+      {/* Reisbrief — 5 kaarten + reiscode in één premium container */}
+      <div className="relative z-10 bg-gradient-to-br from-[#092B38] via-[#0B3345] to-[#092B38] rounded-2xl border border-white/10 shadow-xl p-1 sm:p-1.5 text-white">
         <div className="flex gap-2 overflow-x-auto snap-x snap-mandatory pb-1 sm:grid sm:grid-cols-3 xl:grid-cols-5 sm:overflow-visible [&>*]:min-w-[250px] [&>*]:snap-start sm:[&>*]:min-w-0">
         <button
           type="button"
@@ -2625,7 +2345,320 @@ export default function ReisDashboard({
             />
           </div>
         </div>
+
+        {/* Jullie reiscode — geïntegreerd in dezelfde container als de 5 kaarten */}
+        {reisCode && (
+          <div className="mt-1.5 flex flex-col gap-2.5 rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2.5 md:flex-row md:items-center md:justify-between print:hidden">
+            <div className="flex min-w-0 items-start gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#D6A23A]/15 border border-[#D6A23A]/35 text-[#E9C16F]">
+                <KeyRound className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[9px] font-black uppercase tracking-[0.16em] text-[#E9C16F]">Jullie reiscode</p>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span className="font-mono text-lg font-black tracking-[0.18em] text-white sm:text-xl">{reiscodeGroep}</span>
+                  <span className="text-[10px] font-semibold text-teal-100/70">Bewaar deze code — hiermee open je de reis op elk apparaat.</span>
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => void kopieerReiscode('code')}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 px-3 py-2 text-[11px] font-bold cursor-pointer min-h-9"
+              >
+                {reiscodeGekopieerd === 'code' ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
+                {reiscodeGekopieerd === 'code' ? 'Gekopieerd' : 'Kopieer code'}
+              </button>
+              <button
+                type="button"
+                onClick={deelReiscodeWhatsApp}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/90 hover:bg-emerald-500 text-white px-3 py-2 text-[11px] font-black cursor-pointer min-h-9"
+              >
+                <Phone className="w-3.5 h-3.5" /> WhatsApp
+              </button>
+              <button
+                type="button"
+                onClick={() => { setReiscodeMelding(null); setReiscodeResultaten([]); setShowReiscodeModal(true); }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#D6A23A] hover:bg-[#e0ad45] text-[#0B2735] px-3 py-2 text-[11px] font-black cursor-pointer min-h-9"
+              >
+                <Mail className="w-3.5 h-3.5" /> Bevestigingen naar reizigers
+              </button>
+            </div>
+          </div>
+        )}
         </div>
+
+      {/* Acties + navigatie — verplaatst uit de oude hero naar direct onder de 5 kaarten */}
+      <div className="flex flex-col gap-2.5 rounded-2xl border border-gray-200/80 bg-white/95 p-2.5 shadow-sm backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between print:hidden" data-html2canvas-ignore="true">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {onBackToDossier && (
+            <button
+              type="button"
+              onClick={onBackToDossier}
+              className="inline-flex items-center gap-1 rounded-xl border border-gray-200 bg-white px-3 py-2 text-[11px] font-extrabold text-[#0B2735] hover:border-[#0B7A7B] hover:text-[#0B7A7B] transition cursor-pointer"
+            >
+              <span aria-hidden="true">←</span> Mijn reis
+            </button>
+          )}
+          {geschiedenis.length > 0 && (
+            <button
+              type="button"
+              onClick={ongedaanMaken}
+              aria-label="Laatste ReX-wijziging ongedaan maken"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-[11px] font-bold text-[#0B2735] hover:border-[#0B7A7B] transition cursor-pointer"
+              title={`Ongedaan maken — laatste: ${geschiedenis[geschiedenis.length - 1]?.label}`}
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> Ongedaan maken
+            </button>
+          )}
+          {!isPremium && tripsCount >= 3 && onUpgrade && (
+            <button
+              type="button"
+              onClick={onUpgrade}
+              className="inline-flex items-center gap-1 rounded-xl bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] px-3 py-2 text-[11px] font-black shadow-sm transition cursor-pointer whitespace-nowrap"
+            >
+              <Sparkles className="w-3.5 h-3.5" /> Upgrade Premium €10
+            </button>
+          )}
+          {isPremium && (
+            <span className="inline-flex items-center rounded-xl bg-emerald-50 border border-emerald-200 px-2.5 py-2 text-[11px] font-black text-emerald-800 whitespace-nowrap">
+              Premium actief
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+          <button
+            type="button"
+            onClick={openTripEditModal}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white hover:border-[#0B7A7B] hover:bg-[#F0F7F8] text-[#0B2735] font-bold text-[11px] px-3 py-2 transition cursor-pointer"
+            title="Reis aanpassen (bestemming, datums, voertuig)"
+          >
+            <PremiumDashboardIcon icon={Edit3} tone="teal" size="xs" />
+            <span>Reis bewerken</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleShare}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white hover:border-[#0B7A7B] hover:bg-[#F0F7F8] text-[#0B2735] font-bold text-[11px] px-3 py-2 transition cursor-pointer"
+          >
+            <PremiumDashboardIcon icon={Share2} tone="teal" size="xs" />
+            <span>Reis delen</span>
+            <PremiumDashboardIcon icon={ArrowRight} tone="ink" size="xs" />
+          </button>
+          <button
+            type="button"
+            onClick={handleSaveRoute}
+            disabled={savingRoute}
+            className={`inline-flex items-center gap-1.5 rounded-xl border text-[11px] font-bold px-3 py-2 transition cursor-pointer disabled:opacity-50 ${
+              routeSaved
+                ? 'bg-emerald-600 border-emerald-600 text-white'
+                : 'bg-white border-gray-200 hover:border-[#0B7A7B] hover:bg-[#F0F7F8] text-[#0B2735]'
+            }`}
+            title="Opslaan in Supabase"
+          >
+            <PremiumDashboardIcon icon={Database} tone={routeSaved ? 'glass' : 'teal'} size="xs" />
+            <span>{savingRoute ? 'Opslaan...' : routeSaved ? 'Opgeslagen' : 'Opslaan'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleExportPdf}
+            disabled={exportingPdf}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black text-[11px] px-3 py-2 shadow-sm transition cursor-pointer disabled:opacity-50"
+            title="Exporteer als PDF"
+          >
+            <PremiumDashboardIcon icon={DownloadIcon} tone="ink" size="xs" />
+            <span>{exportingPdf ? '...' : 'PDF'}</span>
+          </button>
+          {onDeleteTrip && (
+            <button
+              type="button"
+              onClick={onDeleteTrip}
+              aria-label="Reis verwijderen"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 font-bold text-[11px] px-3 py-2 transition cursor-pointer"
+              title="Deze reis verwijderen"
+            >
+              <PremiumDashboardIcon icon={Trash2} tone="rose" size="xs" />
+              <span>Verwijderen</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* ReX-uitleg — Waarom deze route? (AI-verhaal + onderbouwing) */}
+      {Array.isArray(dagLijst) && dagLijst.length > 0 && (
+        <div className="rounded-2xl border border-[#0B7A7B]/20 bg-white shadow-sm overflow-hidden print:hidden">
+          <div className="flex flex-wrap items-center gap-3 px-4 py-3 bg-gradient-to-r from-[#0B2735] via-[#0B3445] to-[#0B2735] text-white">
+            <div className="w-9 h-9 rounded-xl bg-white/10 border border-white/15 text-[#E9C16F] flex items-center justify-center shrink-0 shadow-sm">
+              <Sparkles className="w-4 h-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[9px] font-black uppercase tracking-[0.16em] text-[#E9C16F]">ReX-uitleg</p>
+              <p className="text-sm font-black leading-tight">Waarom deze route?</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void genereerRouteVerhaal()}
+              disabled={routeVerhaalBezig}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#D6A23A] hover:bg-[#e0ad45] text-[#0B2735] px-3 py-2 text-[11px] font-black transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {routeVerhaalBezig ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+              {routeVerhaalBezig
+                ? 'ReX schrijft...'
+                : profiel?.routeVerhaal?.trim()
+                  ? 'Opnieuw laten schrijven'
+                  : 'Laat ReX het verhaal vertellen'}
+            </button>
+          </div>
+          <div className="px-4 pb-4 pt-4 space-y-3.5">
+            {routeVerhaalBezig && !profiel?.routeVerhaal?.trim() ? (
+              <div className="rounded-2xl border border-[#D6A23C]/30 bg-gradient-to-br from-[#FFF9EC] via-white to-[#F2FAFA] p-4 animate-pulse space-y-2">
+                <div className="skeleton h-2.5 w-24 rounded-full" />
+                <div className="skeleton h-2.5 w-full rounded-full" />
+                <div className="skeleton h-2.5 w-11/12 rounded-full" />
+                <div className="skeleton h-2.5 w-3/4 rounded-full" />
+              </div>
+            ) : profiel?.routeVerhaal?.trim() ? (
+              <div className="relative overflow-hidden rounded-2xl border border-[#D6A23C]/30 bg-gradient-to-br from-[#FFF9EC] via-white to-[#F2FAFA] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]">
+                <span className="absolute left-0 top-0 h-full w-1 bg-gradient-to-b from-[#D6A23A] via-[#E9C16F] to-[#0B7A7B]" aria-hidden="true" />
+                <div className="flex items-start gap-3">
+                  <img
+                    src="/chat-avatar.jpg"
+                    alt="ReX"
+                    className="h-9 w-9 shrink-0 rounded-xl object-cover border border-[#0B7A7B]/20 shadow-sm"
+                    onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                  />
+                  <div className="min-w-0">
+                    <p className="text-[9px] font-black uppercase tracking-[0.16em] text-[#0B7A7B]">ReX vertelt</p>
+                    <p className="mt-1 whitespace-pre-line text-[12px] sm:text-[13px] font-medium leading-relaxed text-[#0B2735]">
+                      {profiel.routeVerhaal.trim()}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-dashed border-[#0B7A7B]/25 bg-[#F6FBFB] p-4">
+                <p className="text-xs font-extrabold text-[#0B2735]">Benieuwd waarom ReX deze route koos?</p>
+                <p className="mt-1 text-[11px] leading-relaxed text-gray-600">
+                  Laat ReX een persoonlijk verhaal schrijven over de gekozen landen, etappes en hoogtepunten — afgestemd op jullie wensen.
+                </p>
+              </div>
+            )}
+            <p className="text-[11px] text-gray-500 leading-relaxed">
+              De onderbouwing hieronder komt rechtstreeks uit jullie eigen invoer en de door ReX gegenereerde dagplanning — geen losse aannames.
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B4455]">
+                <MapPin className="w-3 h-3" /> {vertrek} → {bestemming}
+              </span>
+              {kilometers > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B4455]">
+                  ± {Math.round(kilometers)} km totaal
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B4455]">
+                <Clock className="w-3 h-3" /> {dagLijst.length} dagen
+              </span>
+              {(profiel?.camperType || profiel?.caravanType) && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B4455]">
+                  <Car className="w-3 h-3" /> {String(profiel.camperType || profiel.caravanType)}
+                </span>
+              )}
+              {profiel?.reisritme && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B4455]">
+                  Tempo: {String(profiel.reisritme)}
+                </span>
+              )}
+              {profiel?.budgetNiveau && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B4455]">
+                  Budget: {String(profiel.budgetNiveau)}
+                </span>
+              )}
+              {Array.isArray(profiel?.sfeer) && profiel.sfeer.length > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B4455]">
+                  Sfeer: {profiel.sfeer.join(' & ')}
+                </span>
+              )}
+            </div>
+            {(() => {
+              const totaalKmDag = dagLijst.reduce((som: number, dag: any) => som + (Number(dag?.rijAfstandKm) || 0), 0);
+              const totaalUrenDag = dagLijst.reduce((som: number, dag: any) => som + (Number(dag?.rijUren) || 0), 0);
+              const aantalCampings = dagLijst.filter((dag: any) => Boolean(dag?.acsiCamping?.naam || dag?.overnachting)).length;
+              const aantalHighlights = Array.isArray(highlightsLijst) ? highlightsLijst.length : 0;
+              const gemiddeldKm = dagLijst.length > 0 && totaalKmDag > 0 ? Math.round(totaalKmDag / dagLijst.length) : 0;
+              const invoer: string[] = [];
+              if (profiel?.gezelschap) invoer.push(`gezelschap: ${profiel.gezelschap}${profiel.aantalPersonen ? ` (${profiel.aantalPersonen} personen${profiel.aantalKinderen ? `, ${profiel.aantalKinderen} kinderen` : ''})` : ''}`);
+              if (profiel?.voertuigType) invoer.push(`voertuig: ${profiel.camperType || profiel.caravanType ? `${profiel.camperType || profiel.caravanType} (${profiel.voertuigType})` : profiel.voertuigType}`);
+              if (profiel?.reisritme) invoer.push(`reistempo: ${profiel.reisritme}`);
+              if (profiel?.budgetNiveau) invoer.push(`budget: ${profiel.budgetNiveau}`);
+              if (Array.isArray(profiel?.sfeer) && profiel.sfeer.length > 0) invoer.push(`sfeer: ${profiel.sfeer.join(' & ')}`);
+              if (profiel?.maxRijUrenHeenreis) invoer.push(`max ${profiel.maxRijUrenHeenreis} uur rijden per dag op doorreis`);
+              if (profiel?.maxRijUrenOpBestemming) invoer.push(`max ${profiel.maxRijUrenOpBestemming} uur per dag op bestemming`);
+              return (
+                <div className="space-y-2.5 text-[11px] leading-relaxed text-gray-700">
+                  {invoer.length > 0 && (
+                    <p>
+                      <span className="font-black text-[#0B2735]">Waar is de route op gebaseerd?</span>{' '}
+                      ReX heeft jullie invoer gebruikt: {invoer.join('; ')}.
+                    </p>
+                  )}
+                  <p>
+                    <span className="font-black text-[#0B2735]">Wat staat er in de planning?</span>{' '}
+                    De route telt {dagLijst.length} {dagLijst.length === 1 ? 'dag' : 'dagen'}
+                    {aantalCampings > 0 ? `, ${aantalCampings} ${aantalCampings === 1 ? 'overnachting' : 'overnachtingen'}` : ''}
+                    {aantalHighlights > 0 ? ` en ${aantalHighlights} highlights` : ''}.
+                    {totaalKmDag > 0 ? ` De totale rijafstand is ${Math.round(totaalKmDag)} km${gemiddeldKm > 0 ? ` (gemiddeld ${gemiddeldKm} km per dag)` : ''}` : ''}
+                    {totaalUrenDag > 0 ? `, met in totaal ongeveer ${Math.round(totaalUrenDag * 10) / 10} uur rijtijd` : ''}.
+                  </p>
+                  {(profiel?.camperType || profiel?.caravanType) && (
+                    <p>
+                      <span className="font-black text-[#0B2735]">Voertuig:</span>{' '}
+                      Met het opgegeven {profiel?.camperType ? 'campertype' : 'caravantype'} ({String(profiel.camperType || profiel.caravanType)}) is de route afgestemd op de lengte- en hoogtebeperkingen.
+                    </p>
+                  )}
+                  {typeof profiel?.persoonlijkeFeedback === 'string' && profiel.persoonlijkeFeedback.trim() && (
+                    <blockquote className="rounded-xl border-l-2 border-[#D6A23A] bg-[#FFF9EC] px-3 py-2 text-[11px] font-medium text-[#0B2735]">
+                      <span className="mb-0.5 block text-[9px] font-black uppercase tracking-wider text-[#9A6B18]">ReX-notitie</span>
+                      {profiel.persoonlijkeFeedback.trim()}
+                    </blockquote>
+                  )}
+                </div>
+              );
+            })()}
+            {(profiel?.specifiekeWensen?.trim() || (Array.isArray(profiel?.specifiekeInteresses) && profiel.specifiekeInteresses.length > 0)) && (
+              <div className="rounded-xl bg-amber-50/70 border border-amber-200/70 px-3 py-2">
+                <p className="text-[9px] font-black uppercase tracking-wider text-amber-800">Jullie must-sees &amp; wensen</p>
+                <p className="text-[11px] font-semibold text-amber-900/90 mt-0.5 leading-snug">
+                  {[
+                    ...(Array.isArray(profiel?.specifiekeInteresses) ? profiel.specifiekeInteresses : []),
+                    profiel?.specifiekeWensen?.trim() || '',
+                  ].filter(Boolean).join(' · ')}
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Slimme aandachtspunten */}
+      {aandachtspunten.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50/70 px-3 py-2 print:hidden">
+          <span className="text-[11px] font-black uppercase tracking-wider text-amber-800 flex items-center gap-1">
+            <Lightbulb className="w-3.5 h-3.5" /> Aandacht
+          </span>
+          {aandachtspunten.map((a, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={a.run}
+              className="text-[11px] font-bold text-amber-900 bg-white border border-amber-200 rounded-full px-2.5 py-1 hover:border-amber-400 transition cursor-pointer"
+            >
+              {a.tekst} <span className="text-[#0B7A7B]">· {a.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* 3. MAIN CONTENT: ITINERARY, MAP AND TRIP ASSISTANT */}
       <div className={kaartTegenRanden
@@ -2654,7 +2687,7 @@ export default function ReisDashboard({
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
             >
-              {dagLijst.map((dag, idx) => {
+              {zichtbareDagen.map((dag, idx) => {
                 const isSelected = activeDayIdx === idx;
                 const extraCount = Array.isArray(dag.extraHighlights) ? dag.extraHighlights.length : 0;
                 const eersteWandeling = getConcreteWandelingen(dag.wandeling)[0];
@@ -2777,6 +2810,21 @@ export default function ReisDashboard({
                     </div>
                   ))}
                   <p className="text-center text-[11px] text-gray-500 pt-1">ReX stelt je dagplanning samen…</p>
+                </div>
+              )}
+
+              {dagLijst.length > 7 && (
+                <div className="pt-1 print:hidden" data-html2canvas-ignore="true">
+                  <button
+                    type="button"
+                    onClick={() => setToonAlleDagen((v) => !v)}
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#0B7A7B]/25 bg-white/90 px-3 py-2 text-[11px] font-extrabold text-[#0B4455] hover:border-[#0B7A7B] hover:bg-[#F0F9F9] transition cursor-pointer"
+                  >
+                    <span>
+                      {toonAlleDagen ? 'Minder dagen tonen' : `Toon alle ${dagLijst.length} dagen (${dagLijst.length - 7} meer)`}
+                    </span>
+                    <ChevronDown className={`w-3.5 h-3.5 transition-transform ${toonAlleDagen ? 'rotate-180' : ''}`} />
+                  </button>
                 </div>
               )}
             </div>
@@ -3014,7 +3062,7 @@ export default function ReisDashboard({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3">
             <DailyWeatherForecastCard
               location={activeDay?.eindpunt || bestemming}
               date={activeForecastDate}
@@ -3039,6 +3087,36 @@ export default function ReisDashboard({
                 </div>
               );
             })()}
+          </div>
+
+          {/* Start reisverhaal — hoger op de pagina, in de rechterkolom */}
+          <div
+            className="relative rounded-2xl overflow-hidden shadow-sm border border-black/10 flex flex-col justify-between p-3.5 text-white select-none group min-h-[136px]"
+            style={{
+              backgroundImage: `url('https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=600&q=80')`,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+            }}
+          >
+            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/35 to-black/15" />
+            <div className="relative z-10 space-y-0.5">
+              <p className="font-script text-lg text-white/95 leading-tight drop-shadow-sm">
+                Elke kilometer<br />een herinnering ♡
+              </p>
+              <p className="text-[10px] font-semibold text-white/75">Leg jullie mooiste momenten vast.</p>
+            </div>
+            <div className="relative z-10 pt-3">
+              <button
+                type="button"
+                onClick={() => setShowVerhaalModal(true)}
+                className="w-full bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-extrabold text-[11px] py-2 px-2 rounded-xl shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <span>Start reisverhaal</span>
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-br from-[#0B2735] to-[#0B4455] text-[#E9C16F] shadow-sm ring-1 ring-white/10">
+                  <Sparkles className="h-3 w-3" />
+                </span>
+              </button>
+            </div>
           </div>
 
           {/* Card 3: Notities */}
@@ -3068,128 +3146,6 @@ export default function ReisDashboard({
           </div>
 
         </div>
-      </div>
-
-      {/* 4. QUICK LINKS */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2">
-          <div 
-            onClick={() => setShowVoertuigModal(true)}
-            className={`card-premium rounded-2xl border ${kKaart} shadow-xs overflow-hidden flex flex-col justify-between p-2.5 hover:shadow-md cursor-pointer group focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1`}
-          >
-            <img
-              src="https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?auto=format&fit=crop&w=400&q=80"
-              alt="Mijn voertuig"
-              className="w-full h-20 rounded-xl object-cover mb-2 group-hover:scale-[1.02] transition" loading="lazy" decoding="async"
-            />
-            <div>
-              <p className="font-extrabold text-xs text-[#0B2735] truncate">Mijn voertuig</p>
-              <p className="text-[10px] text-gray-600 truncate">{voertuigNaam}</p>
-              <p className="text-[9px] text-gray-500">{startDatum} - {eindDatum.split(' ')[0]}</p>
-            </div>
-            <div className="flex justify-end pt-1">
-              <PremiumDashboardIcon icon={ArrowRight} tone="teal" size="xs" />
-            </div>
-          </div>
-
-          <div 
-            onClick={() => setShowCampingsModal(true)}
-            className="card-premium rounded-2xl border border-white bg-white shadow-xs overflow-hidden flex flex-col justify-between p-2.5 hover:shadow-md cursor-pointer group focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1"
-          >
-            <img
-              src="https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=400&q=80"
-              alt="Mijn campings"
-              className="w-full h-20 rounded-xl object-cover mb-2 group-hover:scale-[1.02] transition" loading="lazy" decoding="async"
-            />
-            <div>
-              <p className="font-extrabold text-xs text-[#0B2735] truncate">Mijn campings ({campingsCount})</p>
-              <p className="text-[10px] text-gray-600 truncate">Bekijk en beheer</p>
-            </div>
-            <div className="flex justify-end pt-1">
-              <PremiumDashboardIcon icon={ArrowRight} tone="teal" size="xs" />
-            </div>
-          </div>
-
-          <div 
-            onClick={() => setShowUitrustingModal(true)}
-            className={`card-premium rounded-2xl border ${kKaart} shadow-xs overflow-hidden flex flex-col justify-between p-2.5 hover:shadow-md cursor-pointer group focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1`}
-          >
-            <img
-              src="https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=400&q=80"
-              alt="Mijn uitrusting"
-              className="w-full h-20 rounded-xl object-cover mb-2 group-hover:scale-[1.02] transition" loading="lazy" decoding="async"
-            />
-            <div>
-              <p className="font-extrabold text-xs text-[#0B2735] truncate">Mijn uitrusting</p>
-              <p className="text-[10px] text-gray-600 truncate">{uitrustingNaam}</p>
-            </div>
-            <div className="flex justify-end pt-1">
-              <PremiumDashboardIcon icon={ArrowRight} tone="teal" size="xs" />
-            </div>
-          </div>
-
-          <div 
-            onClick={() => setShowBoekingenModal(true)}
-            className={`card-premium rounded-2xl border ${kKaart} shadow-xs overflow-hidden flex flex-col justify-between p-2.5 hover:shadow-md cursor-pointer group focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1`}
-          >
-            <img
-              src="https://images.unsplash.com/photo-1488190211105-8b0e65b80b4e?auto=format&fit=crop&w=400&q=80"
-              alt="Mijn boekingen"
-              className="w-full h-20 rounded-xl object-cover mb-2 group-hover:scale-[1.02] transition" loading="lazy" decoding="async"
-            />
-            <div>
-              <p className="font-extrabold text-xs text-[#0B2735] truncate">Mijn boekingen</p>
-              <p className="text-[10px] text-gray-600 truncate">Alles op een rij</p>
-            </div>
-            <div className="flex justify-end pt-1">
-              <PremiumDashboardIcon icon={ArrowRight} tone="teal" size="xs" />
-            </div>
-          </div>
-
-          <div 
-            onClick={() => setShowVerhaalModal(true)}
-            className={`card-premium rounded-2xl border ${kKaart} shadow-xs overflow-hidden flex flex-col justify-between p-2.5 hover:shadow-md cursor-pointer group focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1`}
-          >
-            <img
-              src="https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=400&q=80"
-              alt="Mijn reisverhaal"
-              className="w-full h-20 rounded-xl object-cover mb-2 group-hover:scale-[1.02] transition" loading="lazy" decoding="async"
-            />
-            <div>
-              <p className="font-extrabold text-xs text-[#0B2735] truncate">Mijn reisverhaal</p>
-              <p className="text-[10px] text-gray-600 truncate">Documenteer je reis</p>
-            </div>
-            <div className="flex justify-end pt-1">
-              <PremiumDashboardIcon icon={ArrowRight} tone="teal" size="xs" />
-            </div>
-          </div>
-
-          <div 
-            className="relative rounded-2xl overflow-hidden shadow-xs border border-black/10 flex flex-col justify-between p-3 text-white select-none group"
-            style={{ 
-              backgroundImage: `url('https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=600&q=80')`,
-              backgroundSize: 'cover',
-              backgroundPosition: 'center'
-            }}
-          >
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/20" />
-            <div className="relative z-10 space-y-0.5">
-              <p className="font-script text-base text-white/95 leading-tight drop-shadow-sm">
-                Elke kilometer<br />een herinnering ♡
-              </p>
-            </div>
-            <div className="relative z-10 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowVerhaalModal(true)}
-                className="w-full bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-extrabold text-[10px] py-1.5 px-2 rounded-lg shadow-sm transition flex items-center justify-center gap-1 cursor-pointer"
-              >
-                <span>Start reisverhaal</span>
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-br from-[#0B2735] to-[#0B4455] text-[#E9C16F] shadow-sm ring-1 ring-white/10">
-                  <Sparkles className="h-3 w-3" />
-                </span>
-              </button>
-            </div>
-          </div>
       </div>
 
       {/* ============================================================== */}

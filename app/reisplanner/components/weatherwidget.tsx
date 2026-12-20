@@ -78,6 +78,12 @@ function formatDate(isoDate: string): string {
   return d.toLocaleDateString('nl-NL', options);
 }
 
+function formatKorteDatum(isoDate: string): string {
+  const d = new Date(isoDate + 'T00:00:00');
+  const options: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric' };
+  return d.toLocaleDateString('nl-NL', options);
+}
+
 /* ---------- Weerkaart voor het overzicht of de geselecteerde etappe ---------- */
 function WeatherCard({
   land,
@@ -208,17 +214,18 @@ function WeatherCard({
   }, [land, useGps]);
 
   if (variant === 'daily') {
-    const kKaart = donker ? 'bg-white/5 border-white/10 backdrop-blur-sm' : 'bg-white border-gray-200/90';
-    const kTitel = 'text-[#0B2735]';
-    const kSub = 'text-gray-600';
-    const kLaden = donker ? 'bg-white/5 border-white/10 backdrop-blur-sm' : 'bg-white border-gray-200';
+    const kaartStijl = 'relative overflow-hidden rounded-3xl border border-[#0B7A7B]/15 bg-gradient-to-br from-white via-[#FCFEFE] to-[#EEF7F7] shadow-sm';
     if (loading) {
       return (
-        <div className={`${kLaden} rounded-3xl p-4 flex items-center gap-3 animate-pulse`}>
-          <PremiumDashboardIcon icon={Compass} tone="teal" size="sm" />
-          <div className="space-y-1">
-            <p className={`text-[10px] font-extrabold ${kTitel}`}>Echte weersverwachting ophalen...</p>
-            <p className={`text-[10px] ${kSub}`}>{land}</p>
+        <div className={`${kaartStijl} p-4 animate-pulse`}>
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#0B2735]/90 text-[#E9C16F]">
+              <Compass className="h-4 w-4" />
+            </span>
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#0B7A7B]">Weer ophalen...</p>
+              <p className="truncate text-[10px] text-gray-500">{land}</p>
+            </div>
           </div>
         </div>
       );
@@ -226,11 +233,13 @@ function WeatherCard({
 
     if (error) {
       return (
-        <div role="status" className={`${kLaden} rounded-3xl p-4 flex items-center gap-3`}>
-          <PremiumDashboardIcon icon={AlertCircle} tone="rose" size="sm" />
-          <div className="space-y-1">
-            <p className={`text-[10px] font-extrabold ${kTitel}`}>Weer niet beschikbaar</p>
-            <p className={`text-[10px] ${kSub}`}>{error}</p>
+        <div role="status" className={`${kaartStijl} p-4`}>
+          <div className="flex items-start gap-3">
+            <PremiumDashboardIcon icon={AlertCircle} tone="rose" size="sm" />
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-extrabold text-[#0B2735]">Weer niet beschikbaar</p>
+              <p className="mt-0.5 break-words text-[10px] leading-snug text-gray-500">{error}</p>
+            </div>
           </div>
         </div>
       );
@@ -243,62 +252,93 @@ function WeatherCard({
     const komendeDagen = datumVoorbij ? forecast.slice(0, 4) : [];
 
     return (
-      <div className={`${kKaart} rounded-3xl shadow-sm p-4 space-y-3`}>
-        <div className="flex items-center gap-3">
-          <PremiumDashboardIcon icon={Compass} tone="teal" size="sm" />
-          <div className="min-w-0">
-            <p className="text-[10px] font-bold text-[#0B7A7B] uppercase tracking-wider">
-              {datumVoorbij ? 'Weer op je bestemming' : 'Weer op je etappe'}
-            </p>
-            <h4 className={`font-extrabold text-sm ${kTitel} truncate`}>
-              {datumVoorbij ? 'Verwachting komende dagen' : forecastLabel}
-            </h4>
-            <p className={`text-[11px] ${kSub} truncate`}>{land}</p>
+      <div className={`${kaartStijl} p-4 space-y-3 min-w-0`}>
+        <div className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full bg-[#D6A23A]/10 blur-2xl" aria-hidden="true" />
+
+        {/* Header */}
+        <div className="relative flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-2.5">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#0B2735] to-[#0B4455] text-[#E9C16F] shadow-sm">
+              <Compass className="h-4 w-4" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[9px] font-black uppercase tracking-[0.16em] text-[#0B7A7B]">
+                {datumVoorbij ? 'Weer op je bestemming' : 'Weer op je etappe'}
+              </p>
+              <h4 className="mt-0.5 truncate text-sm font-black leading-tight text-[#0B2735]">
+                {datumVoorbij ? 'Verwachting komende dagen' : forecastLabel}
+              </h4>
+              <p className="mt-0.5 truncate text-[10px] font-semibold text-gray-500">{land}</p>
+            </div>
           </div>
+          {dagverwachting && (
+            <div className="shrink-0 text-right">
+              <p className="text-2xl font-black leading-none text-[#0B2735]">{dagverwachting.tempMax}°</p>
+              <p className="mt-1 text-[10px] font-bold text-gray-500">min {dagverwachting.tempMin}°</p>
+            </div>
+          )}
         </div>
 
         {dagverwachting ? (
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-[#F8FAFB] p-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FBF4E4] ring-1 ring-inset ring-[#D6A23A]/20">
+          <div className="relative space-y-2.5 rounded-2xl border border-[#0B7A7B]/15 bg-white/85 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FFF8E8] to-[#F4DFB5] ring-1 ring-inset ring-[#D6A23A]/30 shadow-sm">
                 {weatherCodeToIcon(dagverwachting.weathercode)}
               </span>
-              <div className="min-w-0">
-                <p className="text-xs font-extrabold text-[#0B2735]">{weatherCodeToLabel(dagverwachting.weathercode)}</p>
-                <p className="text-[10px] text-gray-500">{formatDate(dagverwachting.date)}</p>
-                <p className="text-[10px] text-gray-500">
-                  Neerslagkans {dagverwachting.precipProb === null ? 'onbekend' : `${dagverwachting.precipProb}%`}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-black leading-tight text-[#0B2735]">
+                  {weatherCodeToLabel(dagverwachting.weathercode)}
+                </p>
+                <p className="mt-0.5 text-[10px] font-semibold text-gray-500">{formatDate(dagverwachting.date)}</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              <div className="min-w-0 rounded-xl border border-gray-200/80 bg-[#F8FAFB] px-1.5 py-1.5 text-center">
+                <p className="text-[8px] font-black uppercase tracking-wider text-gray-400">Max</p>
+                <p className="truncate text-xs font-black text-[#0B2735]">{dagverwachting.tempMax}°</p>
+              </div>
+              <div className="min-w-0 rounded-xl border border-gray-200/80 bg-[#F8FAFB] px-1.5 py-1.5 text-center">
+                <p className="text-[8px] font-black uppercase tracking-wider text-gray-400">Min</p>
+                <p className="truncate text-xs font-black text-[#0B2735]">{dagverwachting.tempMin}°</p>
+              </div>
+              <div className="min-w-0 rounded-xl border border-[#0B7A7B]/15 bg-[#EEF9F9] px-1.5 py-1.5 text-center">
+                <p className="text-[8px] font-black uppercase tracking-wider text-[#0B7A7B]/70">Neerslag</p>
+                <p className="truncate text-xs font-black text-[#0B7A7B]">
+                  {dagverwachting.precipProb === null ? '—' : `${dagverwachting.precipProb}%`}
                 </p>
               </div>
             </div>
-            <div className="shrink-0 text-right">
-              <p className="text-xl font-black text-[#0B2735]">{dagverwachting.tempMax}°</p>
-              <p className="text-[10px] font-semibold text-gray-500">max</p>
-              <p className="text-xs font-bold text-gray-600">{dagverwachting.tempMin}° min</p>
-            </div>
           </div>
         ) : datumVoorbij ? (
-          <div className="grid grid-cols-4 gap-1 rounded-2xl border border-gray-200 bg-[#F8FAFB] p-2">
+          <div className="grid grid-cols-2 gap-1.5">
             {komendeDagen.map((dag) => (
-              <div key={dag.date} className="min-w-0 rounded-xl bg-white px-1 py-2 text-center">
-                <p className="truncate text-[9px] font-bold text-gray-500">{formatDate(dag.date)}</p>
-                <div className="my-1 flex justify-center">{weatherCodeToIcon(dag.weathercode)}</div>
-                <p className="text-xs font-extrabold text-[#0B2735]">{dag.tempMax}°</p>
-                <p className="text-[9px] font-semibold text-gray-500">{dag.tempMin}°</p>
-                {dag.precipProb !== null && dag.precipProb > 0 && (
-                  <p className="text-[8px] font-bold text-[#0B7A7B]">{dag.precipProb}% neerslag</p>
-                )}
+              <div
+                key={dag.date}
+                className="flex min-w-0 items-center gap-2 rounded-xl border border-gray-200/80 bg-white/90 px-2 py-1.5 shadow-[0_1px_0_rgba(255,255,255,0.9)_inset]"
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#FFF8E8] to-[#F4DFB5] ring-1 ring-inset ring-[#D6A23A]/25">
+                  {weatherCodeToIcon(dag.weathercode)}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[9px] font-bold text-gray-500">{formatKorteDatum(dag.date)}</p>
+                  <p className="truncate text-[11px] font-black text-[#0B2735]">
+                    {dag.tempMax}° <span className="text-[9px] font-semibold text-gray-400">/ {dag.tempMin}°</span>
+                  </p>
+                  {dag.precipProb !== null && dag.precipProb > 0 && (
+                    <p className="truncate text-[8px] font-bold text-[#0B7A7B]">{dag.precipProb}% regen</p>
+                  )}
+                </div>
               </div>
             ))}
           </div>
         ) : (
-          <p className="rounded-2xl border border-gray-200 bg-[#F8FAFB] p-3 text-[11px] leading-relaxed text-gray-600">
+          <p className="rounded-2xl border border-[#0B7A7B]/15 bg-white/80 p-3 text-[11px] leading-relaxed text-gray-600">
             {!targetDate
               ? 'Vul een reisdatum in om de verwachting voor deze etappe te bekijken.'
               : `Een betrouwbare verwachting is beschikbaar tot ${laatsteVoorspelling ? formatDate(laatsteVoorspelling) : '16 dagen vooruit'}. Kom dichter bij vertrek terug.`}
           </p>
         )}
-        <p className={`text-right text-[9px] ${donker ? 'text-white/50' : 'text-gray-400'}`}>Weerdata: Open-Meteo</p>
+        <p className="relative text-right text-[9px] font-semibold text-gray-400">Weerdata: Open-Meteo</p>
       </div>
     );
   }

@@ -542,6 +542,79 @@ Laat 'dagAanpassingen' leeg en 'dagVolgorde' leeg ([]) als er geen wijziging nod
       });
     }
 
+    if (actie === 'route_verhaal') {
+      const p = profiel || {};
+      const dagen = Array.isArray(p.dagPlanningsLijst) ? p.dagPlanningsLijst : [];
+      if (dagen.length === 0) {
+        return NextResponse.json(
+          { success: false, fout: 'Er is eerst een dagplanning nodig voordat ReX het routeverhaal kan schrijven.' },
+          { status: 400 }
+        );
+      }
+      const landen = Array.isArray(p.multiCountryLijst) && p.multiCountryLijst.length > 0
+        ? p.multiCountryLijst.join(', ')
+        : (p.bestemming || 'de bestemming');
+      const routeSamenvatting = {
+        vertrek: p.vertrekLocatie || '',
+        bestemming: p.bestemming || '',
+        landen,
+        reisstijl: p.reisStijl || '',
+        aantalNachten: p.totaalNachten || null,
+        gezelschap: p.gezelschap || '',
+        aantalPersonen: p.aantalPersonen || null,
+        aantalKinderen: p.aantalKinderen || null,
+        voertuig: p.gekozenHuurVoertuig?.title || p.camperType || p.caravanType || p.autoMerkModel || '',
+        sfeer: Array.isArray(p.sfeer) ? p.sfeer : [],
+        interesses: Array.isArray(p.specifiekeInteresses) ? p.specifiekeInteresses : [],
+        reisritme: p.reisritme || '',
+        budget: p.budgetNiveau || '',
+        hotels: p.hotelOvernachtingen === true ? (p.hotelComfortNiveau || 'Comfort') : false,
+        dagen: dagen.slice(0, 30).map((d: any, i: number) => ({
+          dag: d?.dagNr || `Dag ${i + 1}`,
+          titel: d?.titel || '',
+          start: d?.startpunt || '',
+          eind: d?.eindpunt || '',
+          rijAfstandKm: d?.rijAfstandKm || null,
+          overnachting: d?.acsiCamping?.naam || '',
+          highlights: (Array.isArray(d?.extraHighlights) ? d.extraHighlights : [])
+            .slice(0, 5)
+            .map((h: any) => h?.naam)
+            .filter(Boolean),
+        })),
+        topHighlights: (Array.isArray(p.interessanteBezienswaardighedenKaart) ? p.interessanteBezienswaardighedenKaart : [])
+          .slice(0, 15)
+          .map((h: any) => h?.naam)
+          .filter(Boolean),
+      };
+      const prompt = `Je bent ReX, de persoonlijke AI-roadtrip-expert van RoadXplorer. Schrijf een warm, meeslepend en persoonlijk verhaal in het Nederlands van 4 tot 6 zinnen (maximaal ~130 woorden) dat uitlegt WAAROM je voor deze route hebt gekozen.
+
+REISGEGEVENS (JSON):
+${JSON.stringify(routeSamenvatting)}
+
+Richtlijnen:
+- Spreek de reizigers aan met "jullie" of "je" en schrijf in de ik-vorm van ReX.
+- Leg uit hoe de gekozen landen, de volgorde van de etappes, de rijafstanden en de highlights aansluiten op hun sfeer, tempo, gezelschap en wensen.
+- Noem 2-3 concrete hoogtepunten of etappes uit de planning als bewijs voor je keuze.
+- Gebruik uitsluitend feiten uit de bovenstaande reisgegevens; verzin geen nieuwe plaatsen, campings, hotels of highlights.
+- Geen opsomming of bulletpoints; vloeiende, aantrekkelijke lopende tekst.
+
+Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
+{ "routeVerhaal": "..." }`;
+
+      const data = await vraagGeminiMetFallback(apiKey, {
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.7, responseMimeType: 'application/json', maxOutputTokens: 1024 },
+      });
+      const textResult = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      const jsonMatch = textResult.match(/\{[\s\S]*\}/);
+      const parsed = jsonMatch ? parseJSONSafe(jsonMatch[0]) : { routeVerhaal: textResult };
+      const routeVerhaal = typeof parsed?.routeVerhaal === 'string' ? parsed.routeVerhaal.trim() : '';
+      if (!routeVerhaal) {
+        return NextResponse.json({ success: false, fout: 'ReX gaf geen routeverhaal terug.' }, { status: 500 });
+      }
+      return NextResponse.json({ success: true, routeVerhaal });
+    }
+
     if (actie === 'genereer_plan') {
       // Sanitize profiel: alleen velden die nodig zijn voor routeplanning, geen PII
       const p = profiel || {};
@@ -737,10 +810,12 @@ STRIKTE EISEN VOOR RIJKE OUTPUT:
       - Voertuig moet realistisch rijbaar zijn op de geplande route (bergpassen, smalle wegen, campings).
 11. Genereer in "reisvoorzieningen" ruim voldoende praktische, BESTAANDE stops: per rijdag 2-3 tankstations (bij lange etappes > 300 km 3), per overnachting 1-2 supermarkten${metCampings ? ', meerdere ECHTE campings per regio (méér dan alleen de geplande overnachting), MEERDERE (2-3) echte gratis/goedkope camperplaatsen/aires/Stellplätze per overnachting/regio' : ', GEEN campings of camperplaatsen (de reiziger wil geen campingovernachtingen)'} (zet "gratis": true als gratis) en ferryverbindingen alleen als de route écht een overtocht gebruikt. Gebruik herkenbare namen en echte plaatsnamen met reële coördinaten, aanbevolenDag en korte, feitelijke uitleg. Verzin niets; laat onzekere stops weg.
 12. De LAATSTE dag van de reis is de TERUGREIS. Geef voor die laatste dag GEEN acsiCamping/overnachting en GEEN camping in "reisvoorzieningen" (wel tankstations/highlights indien van toepassing). De reis eindigt op de terugreis.
+13. Schrijf in "routeVerhaal" een warm, meeslepend verhaal van 4 tot 6 zinnen (maximaal ~130 woorden) in de ik-vorm van ReX, waarin je uitlegt WAAROM je voor deze route hebt gekozen: hoe de landen, de volgorde van de etappes en de gekozen highlights aansluiten op de sfeer, het tempo, het gezelschap en de wensen van de reizigers. Noem 2-3 concrete etappes of hoogtepunten als bewijs. Gebruik alleen feiten uit deze planning; verzin geen nieuwe plaatsen of highlights. Geen opsomming; vloeiende lopende tekst.
 
 Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
 {
   "persoonlijkeFeedback": "Inspirerend, warm en deskundig advies van ReX over de route door ${landen}, specifiek afgestemd op jullie ${voertuigBeschrijving}, wensen en interesses.",
+  "routeVerhaal": "Warm en persoonlijk verhaal van 4-6 zinnen waarin ReX uitlegt waarom deze route bij jullie past.",
   "dagPlanningsLijst": [
     {
       "dagNr": "Dag 1",
@@ -904,6 +979,7 @@ Verzin niets; gebruik bestaande routes. Lever MINIMAAL ${Math.max(10 - telWandel
       return NextResponse.json({
         success: true,
         persoonlijkeFeedback: parsed.persoonlijkeFeedback || '',
+        routeVerhaal: typeof parsed.routeVerhaal === 'string' ? parsed.routeVerhaal.trim() : '',
         dagPlanningsLijst: dagen,
         interessanteBezienswaardighedenKaart: highlights,
         reisvoorzieningen: parseReisvoorzieningen(parsed.reisvoorzieningen),

@@ -79,6 +79,7 @@ interface ReisProfiel {
   interessanteBezienswaardighedenKaart: any[];
   reisvoorzieningen: Reisvoorziening[];
   rexAdvies: string;
+  routeVerhaal?: string;
   notities: string;
   multiCountryLijst?: string[];
   gekozenRouteOptie?: string;
@@ -760,6 +761,7 @@ export default function ReisplannerPage() {
     interessanteBezienswaardighedenKaart: [],
     reisvoorzieningen: [],
     rexAdvies: '',
+    routeVerhaal: '',
     notities: '',
     multiCountryLijst: [],
     gekozenRouteOptie: undefined,
@@ -2473,6 +2475,7 @@ export default function ReisplannerPage() {
             setProfiel((prev) => ({
               ...prev,
               rexAdvies: data.persoonlijkeFeedback || '',
+              routeVerhaal: data.routeVerhaal || prev.routeVerhaal || '',
               dagPlanningsLijst: data.dagPlanningsLijst,
               interessanteBezienswaardighedenKaart: data.interessanteBezienswaardighedenKaart || [],
               reisvoorzieningen: data.reisvoorzieningen || [],
@@ -2484,6 +2487,7 @@ export default function ReisplannerPage() {
               const finalPlanData = {
                 ...profiel,
                 rexAdvies: data.persoonlijkeFeedback || '',
+                routeVerhaal: data.routeVerhaal || '',
                 dagPlanningsLijst: data.dagPlanningsLijst,
                 interessanteBezienswaardighedenKaart: data.interesseBezienswaardighedenKaart || data.interessanteBezienswaardighedenKaart || [],
                 reisvoorzieningen: data.reisvoorzieningen || [],
