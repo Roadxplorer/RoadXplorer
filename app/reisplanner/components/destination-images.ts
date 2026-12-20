@@ -1,7 +1,7 @@
 export const LANDMARK_BY_DESTINATION: Record<string, string> = {
   // Europa - natuur/stad per land
   Noorwegen: 'Geirangerfjord',           // natuur ✓
-  Frankrijk: 'Mont Saint-Michel',        // natuur/stad ✓
+  Frankrijk: 'Parijs',                   // stad ✓
   Italië: 'Dolomites',                   // natuur ✓
   Spanje: 'Cíes Islands',                // natuur ✓
   Oostenrijk: 'Hallstatt',               // natuur/dorp ✓
@@ -11,7 +11,7 @@ export const LANDMARK_BY_DESTINATION: Record<string, string> = {
   Zweden: 'Abisko National Park',        // natuur ✓
   Denemarken: 'Møns Klint',              // natuur ✓
   Portugal: 'Benagil Cave',              // natuur ✓
-  België: 'Hallerbos',                   // natuur ✓
+  België: 'Brugge',                      // stad ✓
   Finland: 'Koli National Park',         // natuur ✓
   IJsland: 'Jökulsárlón',                // natuur ✓
   Ierland: 'Cliffs of Moher',            // natuur ✓
@@ -38,25 +38,73 @@ export const LANDMARK_BY_DESTINATION: Record<string, string> = {
   'Nieuw-Zeeland': 'Milford Sound',      // natuur ✓
 
   // Afrika
-  'Zuid-Afrika': 'Blyde River Canyon',   // natuur ✓
+  'Zuid-Afrika': 'Tafelberg (Kaapstad)', // natuur/stad ✓
   Namibië: 'Sossusvlei',                 // natuur ✓
-  Marokko: 'Sahara Desert',              // natuur ✓
+  Marokko: 'Chefchaouen',                // stad ✓
   Egypte: 'White Desert',                // natuur ✓
   Kenia: 'Maasai Mara',                  // natuur ✓
   Tanzania: 'Ngorongoro Crater',         // natuur ✓
   Botswana: 'Okavango Delta',            // natuur ✓
-  Malawi: 'Lake Malawi',                 // natuur ✓
+  Malawi: 'Cape Maclear',                // natuur ✓
 
   // Azië
   Thailand: 'Maya Bay',                  // natuur ✓
   Japan: 'Mount Fuji',                   // natuur ✓
   India: 'Valley of Flowers',            // natuur ✓
   Vietnam: 'Ha Long Bay',                // natuur ✓
-  Indonesië: 'Raja Ampat',               // natuur ✓
+  Indonesië: 'Nusa Penida',              // natuur ✓
   Maleisië: 'Cameron Highlands',         // natuur ✓
   'Sri Lanka': 'Ella Nine Arch Bridge',  // natuur ✓
-  Nepal: 'Annapurna Range',              // natuur ✓
+  Nepal: 'Phewa Lake',                   // natuur ✓
 };
+
+// Met de hand geselecteerde, gecontroleerde lanschapsfoto's (Wikimedia Commons,
+// hoge resolutie) voor bestemmingen waar de dynamische Wikipedia-hoofdafbeelding
+// geen goede representatieve foto opleverde (kaart, satellietbeeld, verkeerd
+// onderwerp of laagwaardige opname). Deze gaan vóór de Wikipedia-lookup.
+export const CURATED_DESTINATION_FOTOS: Record<string, string> = {
+  Frankrijk: 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4b/La_Tour_Eiffel_vue_de_la_Tour_Saint-Jacques%2C_Paris_ao%C3%BBt_2014_%282%29.jpg/1280px-La_Tour_Eiffel_vue_de_la_Tour_Saint-Jacques%2C_Paris_ao%C3%BBt_2014_%282%29.jpg',
+  België: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9a/Br%C3%BCgge_Blick_vom_Belfried_4.jpg/1280px-Br%C3%BCgge_Blick_vom_Belfried_4.jpg',
+  'Zuid-Afrika': 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/47/Stolov%C3%A1_hora_z_Milnerton_Rural%2C_Kapsk%C3%A9_M%C4%9Bsto%2C_Jihoafrick%C3%A1_republika_-_panoramio.jpg/1280px-Stolov%C3%A1_hora_z_Milnerton_Rural%2C_Kapsk%C3%A9_M%C4%9Bsto%2C_Jihoafrick%C3%A1_republika_-_panoramio.jpg',
+  Marokko: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7c/Chefchaouen-the-blue-city-of-morocco-with-palm-trees-and-the-mountain-view-in-the-backrgound.jpg/1280px-Chefchaouen-the-blue-city-of-morocco-with-palm-trees-and-the-mountain-view-in-the-backrgound.jpg',
+  Botswana: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Cebras_de_Burchell_%28Equus_quagga_burchellii%29%2C_vista_a%C3%A9rea_del_delta_del_Okavango%2C_Botsuana%2C_2018-08-01%2C_DD_30.jpg/1280px-Cebras_de_Burchell_%28Equus_quagga_burchellii%29%2C_vista_a%C3%A9rea_del_delta_del_Okavango%2C_Botsuana%2C_2018-08-01%2C_DD_30.jpg',
+  Malawi: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/74/Cape_McLear%2C_Malawi_%282498445835%29.jpg/1280px-Cape_McLear%2C_Malawi_%282498445835%29.jpg',
+  Indonesië: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c9/Broken_Bay%2C_Nusa_Penida.jpg/1280px-Broken_Bay%2C_Nusa_Penida.jpg',
+  Nepal: 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b7/Phewa_lake%2C_Pokhara.jpg/1280px-Phewa_lake%2C_Pokhara.jpg',
+};
+
+// Ook herkenbare highlight-/landmarknamen verwijzen naar dezelfde gecureerde foto.
+const CURATED_FOTO_LANDMARK: Record<string, string> = {
+  Parijs: 'Frankrijk',
+  Brugge: 'België',
+  Tafelberg: 'Zuid-Afrika',
+  'Tafelberg (Kaapstad)': 'Zuid-Afrika',
+  Kaapstad: 'Zuid-Afrika',
+  'Cape Town': 'Zuid-Afrika',
+  Chefchaouen: 'Marokko',
+  Okavango: 'Botswana',
+  'Okavango Delta': 'Botswana',
+  Okavangodelta: 'Botswana',
+  'Cape Maclear': 'Malawi',
+  'Lake Malawi': 'Malawi',
+  'Meer Malawi': 'Malawi',
+  'Nusa Penida': 'Indonesië',
+  'Broken Bay': 'Indonesië',
+  'Phewa Lake': 'Nepal',
+  'Phewa-meer': 'Nepal',
+  Pokhara: 'Nepal',
+};
+
+export function getCuratedDestinationFoto(naam: string): string | null {
+  const key = String(naam || '').trim();
+  if (!key) return null;
+  const lower = key.toLowerCase();
+  const direct = Object.keys(CURATED_DESTINATION_FOTOS).find((land) => land.toLowerCase() === lower);
+  if (direct) return CURATED_DESTINATION_FOTOS[direct];
+  const viaLandmark = Object.keys(CURATED_FOTO_LANDMARK).find((plek) => plek.toLowerCase() === lower);
+  if (viaLandmark) return CURATED_DESTINATION_FOTOS[CURATED_FOTO_LANDMARK[viaLandmark]] || null;
+  return null;
+}
 
 // Wikimedia staat alleen een vaste set miniatuurbreedtes toe (o.a. 1280/1920);
 // andere waarden (zoals 1600) geven een 400. Vraag daarom een toegestane, ruime versie.
@@ -172,7 +220,10 @@ async function wikipediaSearchFoto(query: string, lang: string, breedte = 1280):
 }
 
 export async function fetchDestinationImage(destination: string, breedte = 1920): Promise<string | null> {
-  // Zoek eerst een echte Wikipedia-foto van de specifieke natuur/stad-landmark
+  // Handmatig gecureerde foto's voor bekende bestemmingen gaan altijd voor.
+  const curated = getCuratedDestinationFoto(destination);
+  if (curated) return vergrootWikimediaThumb(curated, breedte);
+  // Zoek anders een echte Wikipedia-foto van de specifieke natuur/stad-landmark
   // van de bestemming (LANDMARK_BY_DESTINATION), met filter tegen vlaggen/kaarten/personen.
   const wikiFoto = await fetchPlaceImage(destination, breedte);
   if (wikiFoto) return wikiFoto;
@@ -204,9 +255,13 @@ export async function fetchHeroImage(place: string): Promise<string | null> {
   laadFotoCache();
   const naam = (place || '').trim();
   if (naam.length < 2) return null;
-  const key = `hero|${naam.toLowerCase()}`;
-  if (PLAATS_FOTO_CACHE.has(key)) return PLAATS_FOTO_CACHE.get(key)!;
+  const curated = getCuratedDestinationFoto(naam);
+  if (curated) return vergrootWikimediaThumb(curated, 1920);
   const mapped = LANDMARK_BY_DESTINATION[naam];
+  // Landmark in de cachesleutel: zo wint een nieuwe/verbeterde mapping direct
+  // over een oud gecachet beeld van dezelfde plek.
+  const key = `hero|${naam.toLowerCase()}|${(mapped || '').toLowerCase()}`;
+  if (PLAATS_FOTO_CACHE.has(key)) return PLAATS_FOTO_CACHE.get(key)!;
   // Eerst de specifieke landmark (natuur/stad), daarna de exacte plek zelf.
   const fasen: string[][] = [...(mapped ? [normaliseerNamen(mapped)] : []), normaliseerNamen(naam)];
   let gevonden: string | null = null;
@@ -230,7 +285,7 @@ export async function fetchHeroImage(place: string): Promise<string | null> {
 // maar één keer wordt opgezocht. Gebruikt voor dag- en highlight-afbeeldingen.
 // Succesvolle foto's worden ook in localStorage bewaard (deelsessies delen de
 // cache), en gelijktijdige aanvragen voor dezelfde plek delen één request.
-const FOTO_CACHE_KEY = 'roadxplorer_foto_cache_v1';
+const FOTO_CACHE_KEY = 'roadxplorer_foto_cache_v2';
 const PLAATS_FOTO_CACHE = new Map<string, string | null>();
 const PLAATS_FOTO_INFLIGHT = new Map<string, Promise<string | null>>();
 let fotoCacheGeladen = false;
@@ -277,13 +332,16 @@ export async function fetchPlaceImage(place: string, breedte = 1280): Promise<st
   const naam = (place || '').trim();
   if (naam.length < 2) return null;
 
-  const key = `${naam.toLowerCase()}|${breedte}`;
+  const curated = getCuratedDestinationFoto(naam);
+  if (curated) return vergrootWikimediaThumb(curated, breedte);
+
+  const mapped = LANDMARK_BY_DESTINATION[naam];
+  const key = `${naam.toLowerCase()}|${breedte}|${(mapped || '').toLowerCase()}`;
   if (PLAATS_FOTO_CACHE.has(key)) return PLAATS_FOTO_CACHE.get(key)!;
   const lopend = PLAATS_FOTO_INFLIGHT.get(key);
   if (lopend) return lopend;
 
   const taak = (async (): Promise<string | null> => {
-    const mapped = LANDMARK_BY_DESTINATION[naam];
     // Zoekvolgorde per fase: eerst de specifieke landmark (natuur/stad), daarna
     // de exacte plek zelf (stad/regio/land). Per fase: directe samenvatting
     // (nl → en), daarna zoekopdracht (nl → en) als fallback.
@@ -345,6 +403,8 @@ const DESTINATION_CODE_MAP: Record<string, string> = {
 };
 
 export function getDestinationImage(naam: string): string | null {
+  const curated = getCuratedDestinationFoto(naam);
+  if (curated) return curated;
   const code = DESTINATION_CODE_MAP[naam.trim()];
   if (code && IMAGE_MAP[code]) return IMAGE_MAP[code];
   return null;
@@ -436,7 +496,7 @@ export function fallbackImage(name: string, _w = 800, _h = 600): string {
 export const IMAGE_MAP: Record<string, string> = {
   // Tijdelijke werkende natuur/stad-fallbacks totdat de Wikipedia-landmarkfoto van het land geladen is.
   NO: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=85',
-  FR: 'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=600&q=85',
+  FR: CURATED_DESTINATION_FOTOS.Frankrijk,
   IT: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=600&q=85',
   ES: 'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=600&q=85',
   AT: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=600&q=85',
@@ -446,7 +506,7 @@ export const IMAGE_MAP: Record<string, string> = {
   SE: 'https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=600&q=85',
   DK: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=85',
   PT: 'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=600&q=85',
-  BE: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=600&q=85',
+  BE: CURATED_DESTINATION_FOTOS.België,
   FI: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=600&q=85',
   IS: 'https://images.unsplash.com/photo-1476610182048-b716b8518aae?auto=format&fit=crop&w=600&q=85',
   IE: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=600&q=85',
@@ -465,20 +525,20 @@ export const IMAGE_MAP: Record<string, string> = {
   EC: 'https://images.unsplash.com/photo-1508193638397-1c4234db14d8?auto=format&fit=crop&w=600&q=85',
   AU: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=85',
   NZ: 'https://images.unsplash.com/photo-1469521669194-babb45599def?auto=format&fit=crop&w=600&q=85',
-  ZA: 'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=600&q=85',
+  ZA: CURATED_DESTINATION_FOTOS['Zuid-Afrika'],
   NA: 'https://images.unsplash.com/photo-1547471080-7cc2caa01a7e?auto=format&fit=crop&w=600&q=85',
-  MA: 'https://images.unsplash.com/photo-1518548419970-58e3b5a3c4b4?auto=format&fit=crop&w=600&q=85',
+  MA: CURATED_DESTINATION_FOTOS.Marokko,
   EG: 'https://images.unsplash.com/photo-1572252009286-268acec5ca0a?auto=format&fit=crop&w=600&q=85',
   KE: 'https://images.unsplash.com/photo-1523805009345-7448845a9e53?auto=format&fit=crop&w=600&q=85',
   TZ: 'https://images.unsplash.com/photo-1516426122078-c23e76319801?auto=format&fit=crop&w=600&q=85',
-  BW: 'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=600&q=85',
-  MW: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=85',
+  BW: CURATED_DESTINATION_FOTOS.Botswana,
+  MW: CURATED_DESTINATION_FOTOS.Malawi,
   TH: 'https://images.unsplash.com/photo-1528181304800-259b04052508?auto=format&fit=crop&w=600&q=85',
   JP: 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=600&q=85',
   IN: 'https://images.unsplash.com/photo-1587474260584-136574528ed5?auto=format&fit=crop&w=600&q=85',
   VN: 'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=600&q=85',
-  ID: 'https://images.unsplash.com/photo-1537996194471-e657df975ab4?auto=format&fit=crop&w=600&q=85',
+  ID: CURATED_DESTINATION_FOTOS.Indonesië,
   MY: 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=600&q=85',
   LK: 'https://images.unsplash.com/photo-1552465011-b4e21bf6e79a?auto=format&fit=crop&w=600&q=85',
-  NP: 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=600&q=85',
+  NP: CURATED_DESTINATION_FOTOS.Nepal,
 };
