@@ -2958,7 +2958,7 @@ export default function ReisDashboard({
                   <PremiumDashboardIcon icon={Info} tone="gold" size="sm" />
                   <div>
                     <p className={`text-xs font-black ${donkereKaarten ? 'text-white' : 'text-[#0B2735]'}`}>Praktische tips</p>
-                    <p className={`text-[10px] font-semibold ${donkereKaarten ? 'text-white/55' : 'text-gray-500'}`}>Per geselecteerd land · check actuele regels vóór vertrek</p>
+                    <p className={`text-[10px] font-semibold ${donkereKaarten ? 'text-white/55' : 'text-gray-500'}`}>Per geselecteerd land · concrete reisinformatie</p>
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -2993,7 +2993,7 @@ export default function ReisDashboard({
                             : tip.categorie === 'huisdier' ? Heart
                               : tip.categorie === 'uitrusting' ? Car
                                 : tip.categorie === 'winteruitrusting' ? Snowflake
-                                  : tip.categorie === 'rijbewijs' ? FileText
+                                  : tip.categorie === 'rijbewijs' ? Car
                                     : tip.categorie === 'geld' ? CreditCard
                                       : tip.categorie === 'verkeersregels' ? Shield
                                         : tip.categorie === 'documenten' ? FileText
@@ -3030,7 +3030,7 @@ export default function ReisDashboard({
                 </div>
               )}
               <div className={`px-3.5 pb-2.5 text-[9px] font-semibold ${donkereKaarten ? 'text-white/40' : 'text-gray-400'}`}>
-                Bijgewerkt: {actieveLandTips.bijgewerkt} · Bronnen: ANWB, RDW, ADAC en officiële lokale instanties
+                Bijgewerkt: {actieveLandTips.bijgewerkt} · Bronnen: Rijksoverheid, ANWB, GGD-reisadvies en lokale overheden
               </div>
             </div>
           )}
