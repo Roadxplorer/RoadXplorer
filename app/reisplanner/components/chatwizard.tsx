@@ -1354,6 +1354,11 @@ setProfiel((prev: any) => {
         return;
       }
     }
+
+    if (!profiel.bestemming || profiel.bestemming.trim().length === 0) {
+      showToast('Vul eerst je bestemming in.');
+      return;
+    }
     
     // Dubbelklik-guard: de geocode-awaits hieronder kunnen seconden duren;
     // zonder guard zou elke extra klik de handler opnieuw draaien en het
