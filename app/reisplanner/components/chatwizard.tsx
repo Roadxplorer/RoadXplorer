@@ -97,6 +97,7 @@ function AantalStapper({
   suffix,
   onChange,
   beschrijving,
+  verplichtPositief = false,
 }: {
   label: string;
   value: number;
@@ -106,16 +107,31 @@ function AantalStapper({
   suffix?: string;
   onChange: (next: number) => void;
   beschrijving?: string;
+  /** Alleen voor velden zoals max rij-uren waar 0 niet geldig is. */
+  verplichtPositief?: boolean;
 }) {
   const ruwe = Number(value);
-  const geldig = Number.isFinite(ruwe) && ruwe > 0;
-  const veilig = Math.min(max, Math.max(min, Number.isFinite(ruwe) ? ruwe : min));
-  const dec = () => onChange(Math.min(max, Math.max(min, Number(((geldig ? veilig : min) - step).toFixed(2)))));
-  const inc = () => onChange(geldig ? Math.min(max, Math.max(min, Number((veilig + step).toFixed(2)))) : min);
-  const procent = geldig && max > min ? ((veilig - min) / (max - min)) * 100 : 0;
-  const weergave = !geldig ? '0' : (Number.isInteger(veilig) ? String(veilig) : veilig.toFixed(1).replace('.', ','));
+  const geldig = Number.isFinite(ruwe) && (verplichtPositief ? ruwe > 0 : ruwe >= min);
+  const basis = Number.isFinite(ruwe) ? ruwe : min;
+  const veilig = Math.min(max, Math.max(min, basis));
+  const dec = () => {
+    const start = geldig ? veilig : min;
+    onChange(Math.min(max, Math.max(min, Number((start - step).toFixed(2)))));
+  };
+  const inc = () => {
+    if (!geldig) {
+      onChange(verplichtPositief ? Math.max(min, step) : Math.min(max, Math.max(min, 0)));
+      return;
+    }
+    onChange(Math.min(max, Number((veilig + step).toFixed(2))));
+  };
+  const procent = max > min ? ((geldig ? veilig : min) - min) / (max - min) * 100 : 0;
+  const weergave = !Number.isFinite(ruwe)
+    ? '0'
+    : (Number.isInteger(basis) ? String(basis) : basis.toFixed(1).replace('.', ','));
+  const toonFout = verplichtPositief && !geldig;
   return (
-    <div className={`p-3 rounded-2xl border ${geldig ? 'bg-[#F4F6F7] border-gray-200' : 'bg-rose-50 border-rose-300'}`}>
+    <div className={`p-3 rounded-2xl border ${toonFout ? 'bg-rose-50 border-rose-300' : 'bg-[#F4F6F7] border-gray-200'}`}>
       <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">{label}</label>
       <div className="flex items-center gap-2">
         <button
@@ -128,7 +144,7 @@ function AantalStapper({
           <Minus className="w-3.5 h-3.5" />
         </button>
         <div className="flex-1 min-w-0 text-center">
-          <span className={`text-lg sm:text-xl font-black leading-none ${geldig ? 'text-[#0B2735]' : 'text-rose-600'}`}>{weergave}</span>
+          <span className={`text-lg sm:text-xl font-black leading-none ${toonFout ? 'text-rose-600' : 'text-[#0B2735]'}`}>{weergave}</span>
           {suffix && <span className="ml-1 text-[10px] font-bold text-gray-500">{suffix}</span>}
         </div>
         <button
@@ -144,8 +160,8 @@ function AantalStapper({
       <div className="mt-2.5 h-1.5 w-full rounded-full bg-gray-200 overflow-hidden">
         <div className="h-full rounded-full bg-gradient-to-r from-[#0B7A7B] to-[#D6A23A] transition-all duration-200" style={{ width: `${procent}%` }} />
       </div>
-      {!geldig && <p className="mt-1.5 text-[10px] font-bold text-rose-700">Verplicht veld: kies een waarde groter dan 0.</p>}
-      {geldig && beschrijving && <p className="mt-1.5 text-[10px] font-semibold text-[#0B7A7B]">{beschrijving}</p>}
+      {toonFout && <p className="mt-1.5 text-[10px] font-bold text-rose-700">Verplicht veld: kies een waarde groter dan 0.</p>}
+      {!toonFout && beschrijving && <p className="mt-1.5 text-[10px] font-semibold text-[#0B7A7B]">{beschrijving}</p>}
     </div>
   );
 }
@@ -3085,6 +3101,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                       max={16}
                       suffix="uur/dag"
                       onChange={(next) => setProfiel((p: any) => ({ ...p, maxRijUrenHeenreis: next }))}
+                      verplichtPositief
                       beschrijving={Number(profiel.maxRijUrenHeenreis) > 0 ? `Max ${profiel.maxRijUrenHeenreis} uur per dag rijden tijdens de doorreis` : undefined}
                     />
                     <AantalStapper
@@ -3095,6 +3112,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                       step={0.5}
                       suffix="uur/dag"
                       onChange={(next) => setProfiel((p: any) => ({ ...p, maxRijUrenOpBestemming: next }))}
+                      verplichtPositief
                       beschrijving={Number(profiel.maxRijUrenOpBestemming) > 0 ? `Max ${profiel.maxRijUrenOpBestemming} uur per dag op locatie` : undefined}
                     />
                   </div>
@@ -3316,12 +3334,10 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                     { id: 'eigen_auto', titel: 'Eigen auto', sub: 'Reizen met je eigen auto' },
                   ].filter((v) => {
                     if (!HUUR_OPTIES_ZICHTBAAR && (v.id === 'huur_camper' || v.id === 'huur_caravan')) return false;
-                    if (reisStijl === 'fly_drive') return v.id === 'huur_camper' || v.id === 'huur_caravan' || v.id === 'huur_auto' || v.id === 'eigen_auto';
+                    // Zelfde vervoermiddelen voor 'Zelf rijden' en 'Vliegen & rijden ter plaatse'.
                     return v.id !== 'fly_drive' && v.id !== 'huur_auto';
                   }).map((v) => {
-                    const titel = reisStijl === 'fly_drive'
-                      ? v.id === 'huur_camper' ? 'Camper' : v.id === 'huur_caravan' ? 'Caravan' : v.id === 'eigen_auto' ? 'Eigen auto (mee op reis)' : 'Auto'
-                      : v.titel;
+                    const titel = v.titel;
                     const sub = v.sub;
                     const isGekozen = profiel.voertuigType === v.id;
                     return (
@@ -3331,9 +3347,9 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                         onClick={() => handleKiesVoertuig(v.id, titel)} 
                         className={`p-4 rounded-2xl border text-left transition cursor-pointer ${isGekozen ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-md' : 'bg-[#F4F6F7] text-[#0B2735] hover:border-[#0B7A7B]'}`}
                       >
-                        {reisStijl !== 'fly_drive' && <span className={`text-[9px] font-extrabold uppercase tracking-wider ${isGekozen ? 'text-[#D6A23A]' : 'text-[#0B7A7B]'}`}>Selectie</span>}
+                        <span className={`text-[9px] font-extrabold uppercase tracking-wider ${isGekozen ? 'text-[#D6A23A]' : 'text-[#0B7A7B]'}`}>Selectie</span>
                         <p className="font-extrabold text-sm mt-0.5">{titel}</p>
-                        {reisStijl !== 'fly_drive' && <p className={`text-[11px] mt-1 ${isGekozen ? 'text-gray-300' : 'text-gray-500'}`}>{sub}</p>}
+                        <p className={`text-[11px] mt-1 ${isGekozen ? 'text-gray-300' : 'text-gray-500'}`}>{sub}</p>
                       </button>
                     );
                   })}
