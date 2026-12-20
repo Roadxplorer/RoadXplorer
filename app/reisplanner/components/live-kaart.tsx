@@ -348,6 +348,14 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
     [routeLegs]
   );
   const tileUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+  // Cache divIcons per marker-signatuur zodat re-renders (bijv. na een
+  // bevestiging in de wizard) de markers niet opnieuw hoeven aan te maken.
+  const iconCacheRef = useRef<Record<string, L.DivIcon>>({});
+  const cachedIcon = (key: string, maak: () => L.DivIcon) => {
+    const cache = iconCacheRef.current;
+    if (!cache[key]) cache[key] = maak();
+    return cache[key];
+  };
 
   return (
     <div className="absolute inset-0 overflow-hidden lo-mapreveal">
@@ -357,9 +365,8 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
         {routeLegs.length > 0 && (
           <>
             {routeLegs.map((leg, index) => {
-              const legSleutel = `${index}-${leg[0][0].toFixed(3)}-${leg[0][1].toFixed(3)}-${leg[leg.length - 1][0].toFixed(3)}-${leg[leg.length - 1][1].toFixed(3)}`;
               return (
-              <React.Fragment key={legSleutel}>
+              <React.Fragment key={`leg-${index}`}>
                 <Polyline positions={leg} className={`lo-route-seg lo-route-seg-${index}`} pathOptions={{ color: '#D6A23A', opacity: 0.36, weight: 20, lineCap: 'round', lineJoin: 'round' }} />
                 <Polyline positions={leg} className={`lo-route-seg lo-route-seg-${index}`} pathOptions={{ color: '#092B38', opacity: 0.96, weight: 10, lineCap: 'round', lineJoin: 'round' }} />
                 <Polyline positions={leg} className={`lo-route-seg lo-route-seg-${index}`} pathOptions={{ color: ROUTE_LEG_KLEUREN[index % ROUTE_LEG_KLEUREN.length], weight: 4, lineCap: 'round', lineJoin: 'round' }} />
@@ -372,7 +379,7 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
         {origin && (
           <Marker
             position={origin.coords}
-            icon={premiumMarker('#0B2735', MAP_MARKER_SVG.home, 36)}
+            icon={cachedIcon(`origin-${origin.naam}`, () => premiumMarker('#0B2735', MAP_MARKER_SVG.home, 36))}
           >
             <Tooltip permanent direction="top" offset={[0, -13]} className="!rounded-full !border-white/20 !bg-[#092B38]/90 !px-2 !py-1 !text-[10px] !font-extrabold !text-white">
               {origin.naam}
@@ -383,11 +390,11 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
           <Marker
             key={s.i}
             position={s.coords}
-            icon={medallionMarker(
+            icon={cachedIcon(`stop-${s.i}-${s.isDestination ? 'dest' : 'stop'}-${s.naam}`, () => medallionMarker(
               s.isDestination ? MAP_MARKER_SVG.destination : String(s.i + 1),
               s.isDestination ? 38 : 34,
               s.i * 450
-            )}
+            ))}
           >
             <Popup><span className="text-xs font-bold text-[#0B2735]">{s.naam}</span></Popup>
             {(s.isDestination || toonAlleLabels) && (
@@ -401,7 +408,7 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
           <Marker
             key={`h-${h.i}`}
             position={h.coords}
-            icon={medallionMarker(MAP_MARKER_SVG.star, 30)}
+            icon={cachedIcon(`hl-${h.i}-${h.naam}`, () => medallionMarker(MAP_MARKER_SVG.star, 30))}
           >
             <Popup><span className="text-xs font-bold text-[#0B2735]">★ {h.naam}</span></Popup>
           </Marker>

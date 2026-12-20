@@ -128,16 +128,18 @@ export default function RexChat({ profiel, onApply, variant = 'inline', open = t
   );
 
   const suggestiesBlok = (
-    <div className="px-3 pt-2 pb-1 flex flex-wrap gap-1.5 bg-white shrink-0">
+    <div className="px-3 pt-2.5 pb-2 flex flex-wrap gap-1.5 bg-gradient-to-b from-white to-[#F7FBFB] shrink-0 border-t border-gray-100/80">
       {(suggesties && suggesties.length ? suggesties : SUGGESTIES).map((s) => (
         <button
           key={s}
           type="button"
           onClick={() => verstuur(s)}
           disabled={bezig}
-          className="inline-flex items-center gap-1.5 text-[9px] font-bold text-[#0B7A7B] bg-gradient-to-br from-teal-50 to-white border border-teal-200 rounded-full px-2.5 py-1 hover:border-[#0B7A7B] hover:shadow-sm disabled:opacity-50 transition cursor-pointer"
+          className="group inline-flex items-center gap-1.5 rounded-full border border-[#D6A23A]/35 bg-gradient-to-br from-white via-[#FFFDF8] to-[#F3FAFA] pl-1.5 pr-3 py-1.5 text-[10px] font-extrabold text-[#0B2735] shadow-[0_4px_12px_-6px_rgba(11,39,53,0.35)] hover:border-[#D6A23A]/70 hover:shadow-[0_8px_18px_-8px_rgba(11,39,53,0.45)] hover:-translate-y-0.5 active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7A7B] disabled:opacity-50 disabled:pointer-events-none transition cursor-pointer"
         >
-          <Sparkles className="w-3 h-3 opacity-70" />
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#0B2735] to-[#0B4455] text-[#E9C16F] shadow-sm ring-1 ring-inset ring-white/10">
+            <Sparkles className="w-2.5 h-2.5" />
+          </span>
           {s}
         </button>
       ))}
@@ -150,19 +152,19 @@ export default function RexChat({ profiel, onApply, variant = 'inline', open = t
         e.preventDefault();
         verstuur(invoer);
       }}
-      className="p-2 flex items-center gap-2 bg-white border-t border-gray-100 shrink-0"
+      className="p-2.5 flex items-center gap-2 bg-gradient-to-t from-[#F7FBFB] to-white border-t border-gray-100 shrink-0"
     >
       <input
         value={invoer}
         onChange={(e) => setInvoer(e.target.value)}
         placeholder="Typ je bericht…"
         style={{ fontSize: '11px' }}
-        className="flex-1 min-w-0 bg-gray-100 border border-transparent focus:border-[#0B7A7B] focus:bg-white rounded-lg px-2.5 py-1.5 outline-none transition"
+        className="flex-1 min-w-0 rounded-xl bg-white border border-gray-200/90 px-3 py-2 outline-none shadow-[inset_0_1px_2px_rgba(11,39,53,0.06)] focus:border-[#0B7A7B] focus:ring-2 focus:ring-[#0B7A7B]/15 transition"
       />
       <button
         type="submit"
         disabled={bezig || !invoer.trim()}
-        className="w-8 h-8 rounded-lg bg-[#0B7A7B] hover:bg-teal-700 text-white flex items-center justify-center disabled:opacity-40 transition cursor-pointer shrink-0"
+        className="h-9 w-9 rounded-xl bg-gradient-to-br from-[#E9C16F] to-[#D6A23A] hover:brightness-105 text-[#0B2735] shadow-[0_6px_14px_-6px_rgba(214,162,58,0.8)] flex items-center justify-center disabled:opacity-40 active:scale-95 transition cursor-pointer shrink-0"
         aria-label="Versturen"
       >
         <Send className="w-3.5 h-3.5" />
@@ -173,7 +175,7 @@ export default function RexChat({ profiel, onApply, variant = 'inline', open = t
   // Inline variant: past direct in het ReX-kaartje op het dashboard.
   if (variant === 'inline') {
     return (
-      <div className="rounded-2xl border border-gray-200 overflow-hidden flex flex-col">
+      <div className="rounded-2xl border border-[#0B7A7B]/15 bg-white shadow-[0_16px_40px_-28px_rgba(11,39,53,0.5)] overflow-hidden flex flex-col">
         {bezig && (
           <div className="h-0.5 w-full bg-teal-100 overflow-hidden" aria-hidden="true">
             <div className="h-full w-1/3 bg-[#0B7A7B] animate-[progress_1.2s_ease-in-out_infinite]" />

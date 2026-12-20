@@ -359,6 +359,13 @@ body {
 .rex-popup-select option { color: #0b2735; background: #fff; }
 .rex-popup-photo { width: 100%; height: 112px; object-fit: cover; border-radius: 14px; margin-bottom: 9px; border: 1px solid rgba(255, 255, 255, 0.12); display: block; }
 
+/* Doorlopende generatie-voortgangsbalk (dashboard loading) */
+.rex-gen-progress { animation: rexGenProgress 1.8s cubic-bezier(0.45, 0, 0.25, 1) infinite; }
+@keyframes rexGenProgress {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(260%); }
+}
+
 /* ReX-routebrief: redenen verschijnen rustig na elkaar */
 .rex-routebrief-row {
   animation: rexRouteBriefIn 450ms cubic-bezier(0.22, 1, 0.36, 1) both;

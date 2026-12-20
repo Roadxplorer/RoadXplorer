@@ -1028,6 +1028,32 @@ export default function InteractieveKaart({
                     </span>
                     Reis &amp; route
                   </div>
+                  <div className="grid grid-cols-2 gap-x-2 gap-y-1 px-1 py-1 text-[10px] font-semibold text-gray-600">
+                    <span className="flex items-center gap-1.5">
+                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-[#122F3C] to-[#0B2735] text-[#F3D58A] ring-1 ring-[#E9C16F]/70"><Flag className="w-2 h-2" /></span> Startpunt
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-[#0F5C68] to-[#0A3B46] text-[9px] font-black text-[#F7E7B8] ring-1 ring-[#E9C16F]/70">1</span> Dagstop
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-[#122F3C] to-[#0B2735] text-[#F3D58A] ring-1 ring-[#E9C16F]/70"><MapPin className="w-2 h-2" /></span> Bestemming
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-[#F1CE7E] to-[#D6A23A] text-[#0B2735] ring-1 ring-white/50"><Star className="w-2.5 h-2.5 fill-current" /></span> Highlight gepland
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-[#122F3C] to-[#0B2735] text-[#E9C16F] ring-1 ring-[#E9C16F]/70"><Star className="w-2.5 h-2.5 fill-current" /></span> Highlight beschikbaar
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-[#14836B] to-[#0B5446] text-[#F7E7B8] ring-1 ring-[#E9C16F]/65"><Tent className="w-2.5 h-2.5" /></span> Camping
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-[#1790AC] to-[#0B6177] text-[#ECFEFF] ring-1 ring-white/25"><Tent className="w-2.5 h-2.5" /></span> Campingsuggestie
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-[#122F3C] to-[#0B2735] text-[#E9C16F] ring-1 ring-[#E9C16F]/60"><Caravan className="w-2.5 h-2.5" /></span> Gratis camperplaats
+                    </span>
+                  </div>
                 </div>
 
                 <div className="border-t border-gray-100 mt-1.5 pt-1.5 space-y-0.5">

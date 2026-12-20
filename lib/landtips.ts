@@ -6,12 +6,24 @@ export type LandTipCategorie =
   | 'brandstof'
   | 'seizoen'
   | 'huisdier'
-  | 'uitrusting';
+  | 'uitrusting'
+  | 'winteruitrusting'
+  | 'rijbewijs'
+  | 'geld'
+  | 'verkeersregels'
+  | 'documenten'
+  | 'gezondheid'
+  | 'noodnummer'
+  | 'stroom'
+  | 'internet'
+  | 'taal';
 
 export type LandTip = {
   categorie: LandTipCategorie;
   titel: string;
   tekst: string;
+  /** Alleen tonen als de reismaanden (1-12) overlappen met deze maanden. */
+  maanden?: number[];
 };
 
 export type LandTips = {
@@ -204,12 +216,110 @@ const GENERIEK: LandTips = {
   ],
 };
 
-export function getLandTips(naam: string): LandTips {
+const WINTER_MAANDEN = [11, 12, 1, 2, 3, 4];
+const ZOMER_MAANDEN = [6, 7, 8, 9];
+
+const LAND_META: Record<string, {
+  valuta: string;
+  stekker: string;
+  nood: string;
+  taal: string;
+  fooi: string;
+  winter?: boolean;
+  hitte?: boolean;
+  internationaalRijbewijs?: boolean;
+}> = {
+  Frankrijk: { valuta: 'euro (EUR); pinnen en contactloos betalen zijn breed geaccepteerd', stekker: 'type C/E, 230V', nood: '112 (politie 17, ambulance 15)', taal: 'Frans; “bonjour” en “merci” worden zeer gewaardeerd', fooi: 'service is inbegrepen; een kleine fooi voor extra service is gebruikelijk', winter: true },
+  Zwitserland: { valuta: 'Zwitserse frank (CHF); kaart en contactloos zijn gangbaar', stekker: 'type C/J, 230V', nood: '112 (politie 117, ambulance 144)', taal: 'Duits/Frans/Italiaans per regio; begroet altijd vriendelijk', fooi: 'service is inbegrepen; rond af of geef 5-10% bij goede service', winter: true },
+  Duitsland: { valuta: 'euro (EUR); contant geld is op sommige plekken nog handig', stekker: 'type C/F, 230V', nood: '112', taal: 'Duits; “hallo” en “danke” helpen', fooi: '5-10% is gebruikelijk bij restaurants', winter: true },
+  Oostenrijk: { valuta: 'euro (EUR)', stekker: 'type C/F, 230V', nood: '112', taal: 'Duits; vriendelijke begroeting wordt gewaardeerd', fooi: 'rond af of geef 5-10%', winter: true },
+  Italië: { valuta: 'euro (EUR); klein contant geld is handig voor kleine bars/parrkeren', stekker: 'type C/F/L, 230V', nood: '112', taal: 'Italiaans; “ciao” en “grazie”', fooi: 'coperto staat vaak op de rekening; extra fooi is optioneel', winter: true, hitte: true },
+  Spanje: { valuta: 'euro (EUR)', stekker: 'type C/F, 230V', nood: '112', taal: 'Spaans; “hola” en “gracias”', fooi: 'rond af of geef 5-10% bij goede service', hitte: true },
+  Portugal: { valuta: 'euro (EUR)', stekker: 'type C/F, 230V', nood: '112', taal: 'Portugees; “olá” en “obrigado/a”', fooi: 'rond af of geef 5-10%', hitte: true },
+  Noorwegen: { valuta: 'Noorse kroon (NOK); bijna alles gaat contactloos', stekker: 'type C/F, 230V', nood: '112 (politie 112, ambulance 113)', taal: 'Noors; Engels wordt breed gesproken', fooi: 'service is inbegrepen; fooi is niet verwacht', winter: true },
+  Zweden: { valuta: 'Zweedse kroon (SEK); vrijwel volledig cashless', stekker: 'type C/F, 230V', nood: '112', taal: 'Zweeds; Engels is gangbaar', fooi: 'meestal niet nodig; rond af bij goede service', winter: true },
+  Denemarken: { valuta: 'Deense kroon (DKK); kaart wordt bijna overal geaccepteerd', stekker: 'type C/K, 230V', nood: '112', taal: 'Deens; Engels is gangbaar', fooi: 'service is inbegrepen; fooi is optioneel', winter: true },
+  Finland: { valuta: 'euro (EUR)', stekker: 'type C/F, 230V', nood: '112', taal: 'Fins/Zweeds; Engels is gangbaar', fooi: 'niet gebruikelijk', winter: true },
+  België: { valuta: 'euro (EUR)', stekker: 'type C/E, 230V', nood: '112', taal: 'Nederlands/Frans; begroet in de taal van de regio', fooi: 'rond af of geef 5-10%', winter: true },
+  Kroatië: { valuta: 'euro (EUR)', stekker: 'type C/F, 230V', nood: '112', taal: 'Kroatisch; “dobar dan” en “hvala”', fooi: 'rond af of geef 5-10%', hitte: true },
+  Griekenland: { valuta: 'euro (EUR)', stekker: 'type C/F, 230V', nood: '112', taal: 'Grieks; Engels in toeristische gebieden', fooi: 'rond af of geef 5-10%', hitte: true },
+  Turkije: { valuta: 'Turkse lira (TRY); kaart en contant worden beide gebruikt', stekker: 'type C/F, 230V', nood: '112', taal: 'Turks; “merhaba” en “teşekkürler”', fooi: '5-10% is gebruikelijk', hitte: true },
+  Ierland: { valuta: 'euro (EUR)', stekker: 'type G, 230V', nood: '112 of 999', taal: 'Engels/Iers', fooi: 'rond af of geef 5-10%', winter: true },
+  IJsland: { valuta: 'IJslandse kroon (ISK); contactloos is de norm', stekker: 'type C/F, 230V', nood: '112', taal: 'IJslands; Engels is gangbaar', fooi: 'service is inbegrepen; fooi is optioneel', winter: true },
+  Marokko: { valuta: 'Marokkaanse dirham (MAD); wissel lokaal en houd contant geld bij de hand', stekker: 'type C/E, 220V', nood: '112 (politie 19, ambulance 15)', taal: 'Arabisch/Frans; “salam” en “shukran”', fooi: 'kleine fooien zijn gebruikelijk', hitte: true },
+  Canada: { valuta: 'Canadese dollar (CAD); kaart en contant', stekker: 'type A/B, 120V', nood: '911', taal: 'Engels/Frans', fooi: '15-20% bij restaurants is gebruikelijk', winter: true, internationaalRijbewijs: true },
+  'Verenigde Staten': { valuta: 'Amerikaanse dollar (USD); kaart wordt breed geaccepteerd', stekker: 'type A/B, 120V', nood: '911', taal: 'Engels', fooi: '15-20% bij restaurants is gebruikelijk', winter: true, internationaalRijbewijs: true },
+  'Zuid-Afrika': { valuta: 'Zuid-Afrikaanse rand (ZAR); kaart en contant', stekker: 'type M/D/N, 230V', nood: '112 of 10111', taal: 'Engels/Afrikaans; “hallo” werkt', fooi: '10-15% is gebruikelijk', internationaalRijbewijs: true },
+  Indonesië: { valuta: 'Indonesische roepia (IDR); contant geld is op veel plekken nodig', stekker: 'type C/F, 230V', nood: '112', taal: 'Bahasa Indonesia; “terima kasih”', fooi: '5-10% is gebruikelijk', hitte: true, internationaalRijbewijs: true },
+  Nepal: { valuta: 'Nepalese roepie (NPR); contant geld is essentieel buiten de steden', stekker: 'type C/D/M, 230V', nood: '112 of 100', taal: 'Nepali; “namaste”', fooi: '10% is gebruikelijk', internationaalRijbewijs: true },
+  Japan: { valuta: 'Japanse yen (JPY); contant geld blijft belangrijk', stekker: 'type A/B, 100V', nood: '119 (ambulance), 110 (politie)', taal: 'Japans; “konnichiwa” en “arigatou”', fooi: 'niet gebruikelijk', hitte: true, internationaalRijbewijs: true },
+  Thailand: { valuta: 'Thaise baht (THB); contant en QR-betaling', stekker: 'type A/B/C, 230V', nood: '112 of 191', taal: 'Thai; “sawadee” en “khop khun”', fooi: 'kleine fooien zijn gebruikelijk', hitte: true, internationaalRijbewijs: true },
+  Australië: { valuta: 'Australische dollar (AUD); kaart is gangbaar', stekker: 'type I, 230V', nood: '112 of 000', taal: 'Engels', fooi: 'niet verplicht; 5-10% bij goede service', hitte: true, internationaalRijbewijs: true },
+  'Nieuw-Zeeland': { valuta: 'Nieuw-Zeelandse dollar (NZD); kaart is gangbaar', stekker: 'type I, 230V', nood: '111', taal: 'Engels/Maori', fooi: 'niet gebruikelijk', winter: true, internationaalRijbewijs: true },
+};
+
+function overlapMaanden(tipMaanden: number[], reisMaanden: number[] | null): boolean {
+  if (!tipMaanden || tipMaanden.length === 0) return true;
+  if (!reisMaanden || reisMaanden.length === 0) return false;
+  return tipMaanden.some((m) => reisMaanden.includes(m));
+}
+
+function standaardTipsVoorLand(land: string): LandTip[] {
+  const meta = LAND_META[land];
+  if (!meta) {
+    return [
+      { categorie: 'documenten', titel: 'Reisdocumenten', tekst: 'Check paspoort/ID-geldigheid (vaak minimaal 6 maanden), visum en reisverzekering ruim voor vertrek.' },
+      { categorie: 'rijbewijs', titel: 'Rijbewijs', tekst: 'Controleer of je rijbewijs geldig is en of een internationaal rijbewijs wordt gevraagd.' },
+      { categorie: 'gezondheid', titel: 'Gezondheid', tekst: 'Check vaccinaties, reisapotheek en voldoende water; raadpleeg officiële reisadviezen.' },
+      { categorie: 'noodnummer', titel: 'Noodnummers', tekst: 'Bewaar lokale noodnummers en je verzekeringsgegevens offline op je telefoon.' },
+      { categorie: 'noodnummer', titel: 'Europese noodhulp', tekst: 'Binnen de EU geldt 112; buiten de EU verschilt het noodnummer per land.' },
+      { categorie: 'stroom', titel: 'Stekkers & stroom', tekst: 'Check het stekkertype en de netspanning van het land en neem zo nodig een reisadapter mee.' },
+      { categorie: 'internet', titel: 'Mobiel internet', tekst: 'Regel een eSIM of lokale simkaart en zet data-roaming alleen aan als je bundel het toelaat.' },
+      { categorie: 'taal', titel: 'Taal & beleefdheid', tekst: 'Leer een paar basiswoorden van de landstaal; een vriendelijke begroeting wordt gewaardeerd.' },
+      { categorie: 'geld', titel: 'Geld & betalen', tekst: 'Check de lokale valuta, of pinnen kan en of contactloos betalen breed wordt geaccepteerd.' },
+      { categorie: 'verkeersregels', titel: 'Verkeersregels', tekst: 'Bekijk vooraf de snelheidslimieten, alcoholregels en tol- of milieuzones van het land.' },
+    ];
+  }
+  const tips: LandTip[] = [
+    { categorie: 'geld', titel: 'Geld & betalen', tekst: `${meta.valuta}.` },
+    { categorie: 'geld', titel: 'Fooien', tekst: `${meta.fooi}.` },
+    { categorie: 'noodnummer', titel: 'Noodnummer', tekst: `Algemeen noodnummer: ${meta.nood}.` },
+    { categorie: 'stroom', titel: 'Stekkers & stroom', tekst: `Stekkers: ${meta.stekker}. Neem zo nodig een reisadapter mee.` },
+    { categorie: 'internet', titel: 'Mobiel internet', tekst: land === 'Noorwegen' || land === 'Zwitserland' || land === 'IJsland' ? 'Noorwegen, Zwitserland en IJsland vallen niet onder EU-roaming; regel een eSIM of lokale simkaart.' : 'Check je bundel voor data-roaming; een eSIM is vaak handig.' },
+    { categorie: 'taal', titel: 'Taal & beleefdheid', tekst: `${meta.taal}.` },
+    { categorie: 'documenten', titel: 'Reisdocumenten', tekst: 'Check geldigheid van paspoort/ID (vaak minimaal 6 maanden), verzekering en eventuele visa.' },
+    { categorie: 'gezondheid', titel: 'Gezondheid', tekst: 'Neem een basisreisapotheek mee, check vaccinaties en drink alleen veilig water waar nodig.' },
+    { categorie: 'verkeersregels', titel: 'Verkeersregels', tekst: 'Rijd rechts (behalve in Ierland en het VK) en check lokale snelheidslimieten, alcoholgrenzen en milieuzones.' },
+  ];
+  if (meta.internationaalRijbewijs) {
+    tips.push({ categorie: 'rijbewijs', titel: 'Internationaal rijbewijs', tekst: 'Neem naast je Nederlandse rijbewijs een internationaal rijbewijs en eventueel een vertaling mee.' });
+  } else {
+    tips.push({ categorie: 'rijbewijs', titel: 'Rijbewijs', tekst: 'Je Nederlandse rijbewijs is in de EU geldig; check bij camper/caravan of je combinatie binnen je rijbewijs valt.' });
+  }
+  if (meta.winter) {
+    tips.push({ categorie: 'winteruitrusting', titel: 'Winterbanden & kettingen', tekst: 'In winterse maanden kunnen winterbanden of sneeuwkettingen verplicht zijn; check de lokale regels en het weerbericht.', maanden: WINTER_MAANDEN });
+  }
+  if (meta.hitte) {
+    tips.push({ categorie: 'seizoen', titel: 'Hitte & water', tekst: 'In de zomermaanden kan het erg heet worden; plan ritten vroeg, neem extra water mee en bescherm je tegen de zon.', maanden: ZOMER_MAANDEN });
+  }
+  return tips;
+}
+
+export function getLandTips(naam: string, opties?: { maanden?: number[] | null }): LandTips {
   const key = String(naam || '').trim();
-  if (!key) return GENERIEK;
-  const direct = Object.keys(TIPS).find((land) => land.toLowerCase() === key.toLowerCase());
-  if (direct) return TIPS[direct];
-  return { ...GENERIEK, land: key };
+  const reisMaanden = opties?.maanden && opties.maanden.length > 0 ? opties.maanden : null;
+  if (!key) return { ...GENERIEK, tips: GENERIEK.tips.filter((t) => overlapMaanden(t.maanden || [], reisMaanden)) };
+  const directKey = Object.keys(TIPS).find((land) => land.toLowerCase() === key.toLowerCase());
+  const basis = directKey ? TIPS[directKey] : { ...GENERIEK, land: key };
+  const aanvulling = standaardTipsVoorLand(directKey || key);
+  const gezien = new Set<string>();
+  const alleTips = [...basis.tips, ...aanvulling].filter((tip) => {
+    const sleutel = `${tip.categorie}|${tip.titel}`;
+    if (gezien.has(sleutel)) return false;
+    gezien.add(sleutel);
+    return overlapMaanden(tip.maanden || [], reisMaanden);
+  });
+  return { ...basis, tips: alleTips };
 }
 
 export function getBeschikbareLandTips(landen: string[]): LandTips[] {

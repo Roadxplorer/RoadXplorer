@@ -56,7 +56,14 @@ import {
   Copy,
   Mail,
   Phone,
-  Link2
+  Link2,
+  CreditCard,
+  Globe,
+  Smartphone,
+  Languages,
+  Plug,
+  Snowflake,
+  Wallet
 } from 'lucide-react';
 import InteractieveKaart from './interactievekaart';
 import RexChat from './rexchat';
@@ -69,6 +76,13 @@ import { ReserveringModal } from './voertuig-reservering';
 import { berekenBetalingSchema, type BetalingSchema } from '@/lib/betalingen';
 import { getCampingLinks } from '@/lib/campinglinks';
 import { getLandTips, type LandTipCategorie } from '@/lib/landtips';
+import {
+  berekenReisbudget,
+  normaliseerReisbudget,
+  maakReisbudgetKosten,
+  REISBUDGET_CATEGORIEEN,
+  type ReisbudgetCategorie,
+} from '@/lib/reisbudget';
 import { haalReserveringenVoorReiziger, type Reservering } from '@/lib/reserveringen';
 
 interface ReisDashboardProps {
@@ -204,6 +218,13 @@ export default function ReisDashboard({
     : 0;
 
   const [showKostenModal, setShowKostenModal] = useState(false);
+  const [showBudgetSplitser, setShowBudgetSplitser] = useState(false);
+  const [nieuweDeelnemer, setNieuweDeelnemer] = useState('');
+  const [kostOmschrijving, setKostOmschrijving] = useState('');
+  const [kostBedrag, setKostBedrag] = useState('');
+  const [kostCategorie, setKostCategorie] = useState<ReisbudgetCategorie>('overig');
+  const [kostBetaaldDoor, setKostBetaaldDoor] = useState('');
+  const [kostGedeeldMet, setKostGedeeldMet] = useState<string[]>([]);
   const [showReiscodeModal, setShowReiscodeModal] = useState(false);
   const [reiscodeEmails, setReiscodeEmails] = useState('');
   const [reiscodeOwnerEmail, setReiscodeOwnerEmail] = useState('');
@@ -450,7 +471,66 @@ export default function ReisDashboard({
   const [toonAlleDagen, setToonAlleDagen] = useState(false);
   const [routeVerhaalBezig, setRouteVerhaalBezig] = useState(false);
   const [dagHighlightFotos, setDagHighlightFotos] = useState<Record<number, string>>({});
+  const reisbudgetSamenvatting = useMemo(() => berekenReisbudget(profiel?.reisbudget), [profiel?.reisbudget]);
+  const reisbudget = reisbudgetSamenvatting.reisbudget;
+  const updateReisbudget = (next: any) => {
+    setProfiel?.((prev: any) => ({ ...prev, reisbudget: normaliseerReisbudget(next) }));
+  };
+  const voegDeelnemerToe = () => {
+    const naam = nieuweDeelnemer.trim();
+    if (!naam || reisbudget.deelnemers.some((d: string) => d.toLowerCase() === naam.toLowerCase())) return;
+    updateReisbudget({ ...reisbudget, deelnemers: [...reisbudget.deelnemers, naam] });
+    if (!kostBetaaldDoor) setKostBetaaldDoor(naam);
+    setNieuweDeelnemer('');
+  };
+  const verwijderDeelnemer = (naam: string) => {
+    if (reisbudget.kosten.some((k: any) => k.betaaldDoor === naam)) {
+      setToast('Deze deelnemer heeft kosten betaald. Wijzig of verwijder eerst die kosten.');
+      return;
+    }
+    const rest = reisbudget.deelnemers.filter((d: string) => d !== naam);
+    updateReisbudget({
+      ...reisbudget,
+      deelnemers: rest,
+      kosten: reisbudget.kosten.map((k: any) => {
+        const gedeeld = (k.gedeeldMet || []).filter((d: string) => d !== naam);
+        return { ...k, gedeeldMet: gedeeld.length > 0 ? gedeeld : rest };
+      }),
+    });
+    if (kostBetaaldDoor === naam) setKostBetaaldDoor(rest[0] || '');
+    setKostGedeeldMet((prev) => prev.filter((d) => d !== naam));
+  };
+  const voegKostToe = () => {
+    const bedrag = Number(String(kostBedrag).replace(',', '.'));
+    const betaler = kostBetaaldDoor || reisbudget.deelnemers[0] || '';
+    if (!kostOmschrijving.trim() || !(bedrag > 0) || !betaler) {
+      setToast('Vul een omschrijving, een bedrag groter dan 0 en kies wie het betaalde.');
+      return;
+    }
+    const gedeeld = kostGedeeldMet.length > 0 ? kostGedeeldMet : reisbudget.deelnemers;
+    updateReisbudget({
+      ...reisbudget,
+      kosten: [
+        ...reisbudget.kosten,
+        maakReisbudgetKosten({
+          omschrijving: kostOmschrijving,
+          bedrag,
+          categorie: kostCategorie,
+          betaaldDoor: betaler,
+          gedeeldMet: gedeeld,
+        }),
+      ],
+    });
+    setKostOmschrijving('');
+    setKostBedrag('');
+    setKostCategorie('overig');
+    setKostGedeeldMet([]);
+  };
+  const verwijderKost = (id: string) => {
+    updateReisbudget({ ...reisbudget, kosten: reisbudget.kosten.filter((k: any) => k.id !== id) });
+  };
   const [actieveTipLand, setActieveTipLand] = useState('');
+  const [toonAlleTips, setToonAlleTips] = useState(false);
 
   // Als een latere dag actief wordt (bijv. via de kaart of swipe), klap de
   // dagplanning automatisch open zodat de actieve dag altijd zichtbaar is.
@@ -1846,7 +1926,28 @@ export default function ReisDashboard({
     return uniek.slice(0, 4);
   }, [profiel?.multiCountryLijst, bestemming]);
   const actieveTipLandNaam = tipLanden.find((land) => land.toLowerCase() === actieveTipLand.toLowerCase()) || tipLanden[0] || '';
-  const actieveLandTips = getLandTips(actieveTipLandNaam);
+  const reisMaanden = useMemo<number[] | null>(() => {
+    const van = profiel?.startDatum ? new Date(String(profiel.startDatum) + 'T00:00:00') : null;
+    const tot = profiel?.eindDatum ? new Date(String(profiel.eindDatum) + 'T00:00:00') : null;
+    if (van && !Number.isNaN(van.getTime())) {
+      const eind = tot && !Number.isNaN(tot.getTime()) ? tot : van;
+      const maanden = new Set<number>();
+      const cursor = new Date(van.getFullYear(), van.getMonth(), 1);
+      const eindM = new Date(eind.getFullYear(), eind.getMonth(), 1);
+      let guard = 0;
+      while (cursor <= eindM && guard < 24) {
+        maanden.add(cursor.getMonth() + 1);
+        cursor.setMonth(cursor.getMonth() + 1);
+        guard += 1;
+      }
+      return Array.from(maanden);
+    }
+    return null;
+  }, [profiel?.startDatum, profiel?.eindDatum]);
+  const actieveLandTips = useMemo(
+    () => getLandTips(actieveTipLandNaam, { maanden: reisMaanden }),
+    [actieveTipLandNaam, reisMaanden]
+  );
 
   const genereerRouteVerhaal = async () => {
     if (routeVerhaalBezig) return;
@@ -2044,13 +2145,19 @@ export default function ReisDashboard({
           </div>
 
           {autoGenereerPlanning ? (
-            <div className="flex items-center gap-3 text-[11px] font-bold text-[#0B7A7B] bg-[#EBF5F6] border border-teal-200 px-4 py-2.5 rounded-full">
-              <div className="flex gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-[#0B7A7B] animate-pulse" style={{ animationDelay: '0ms' }} />
-                <span className="w-2 h-2 rounded-full bg-[#0B7A7B] animate-pulse" style={{ animationDelay: '150ms' }} />
-                <span className="w-2 h-2 rounded-full bg-[#0B7A7B] animate-pulse" style={{ animationDelay: '300ms' }} />
+            <div className="flex w-full max-w-sm flex-col items-center gap-3">
+              <div className="flex items-center gap-3 text-[11px] font-bold text-[#0B7A7B] bg-[#EBF5F6] border border-teal-200 px-4 py-2.5 rounded-full">
+                <div className="flex gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#0B7A7B] animate-pulse" style={{ animationDelay: '0ms' }} />
+                  <span className="w-2 h-2 rounded-full bg-[#0B7A7B] animate-pulse" style={{ animationDelay: '150ms' }} />
+                  <span className="w-2 h-2 rounded-full bg-[#0B7A7B] animate-pulse" style={{ animationDelay: '300ms' }} />
+                </div>
+                <span>{planPoging > 0 ? `Opnieuw proberen… (poging ${planPoging})` : 'Verbinden met ReX…'}</span>
               </div>
-              <span>{planPoging > 0 ? `Opnieuw proberen… (poging ${planPoging})` : 'Verbinden met ReX…'}</span>
+              <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-[#0B2735]/10 ring-1 ring-inset ring-[#0B7A7B]/15" role="progressbar" aria-label="Reisplanning wordt gegenereerd" aria-valuetext={planPoging > 0 ? `Opnieuw proberen, poging ${planPoging}` : 'Bezig met plannen'}>
+                <div className="rex-gen-progress absolute inset-y-0 w-[42%] rounded-full bg-gradient-to-r from-[#0B7A7B] via-[#55D8CE] to-[#E9C16F] shadow-[0_0_12px_rgba(11,122,123,0.45)]" />
+              </div>
+              <p className="text-[9px] font-black uppercase tracking-[0.14em] text-[#0B7A7B]/65">Route · overnachtingen · highlights · dagplanning</p>
             </div>
           ) : (
             <button
@@ -2415,14 +2522,14 @@ export default function ReisDashboard({
           </ul>
         </button>
         </div>
-        <div className="mt-1.5 flex flex-col gap-2 px-1 sm:flex-row sm:items-center sm:gap-3">
+        <div className="mt-1.5 flex flex-col gap-2 px-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
           {dagenTotVertrek !== null && dagenTotVertrek >= 0 && (
             <span className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full bg-gradient-to-r from-[#E9C16F] to-[#D6A637] px-2.5 py-0.5 text-[10px] font-black text-[#0B2735] shadow-sm sm:self-auto">
               <Clock className="h-3 w-3" />
               {dagenTotVertrek === 0 ? 'Vertrek vandaag!' : `Nog ${dagenTotVertrek} ${dagenTotVertrek === 1 ? 'dag' : 'dagen'} tot vertrek`}
             </span>
           )}
-          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <div className="ml-auto flex w-full min-w-0 shrink-0 items-center gap-2.5 sm:w-[320px]">
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2 text-[10px] font-bold">
                 <span className="uppercase tracking-[0.12em] text-[#E9C16F]">Reisvoortgang</span>
@@ -2581,244 +2688,6 @@ export default function ReisDashboard({
           </div>
         </div>
         </div>
-
-      {/* ReX-uitleg — Waarom deze route? (premium routebrief met korte redenen) */}
-      {Array.isArray(dagLijst) && dagLijst.length > 0 && (
-        <div className="space-y-3 print:hidden">
-          <div className="grid overflow-hidden rounded-3xl border border-[#0B7A7B]/20 bg-white shadow-[0_24px_60px_-38px_rgba(11,39,53,0.45)] lg:grid-cols-[minmax(270px,0.85fr)_minmax(0,1.65fr)]">
-            {/* Links: ReX-routebrief in navy */}
-            <div className="relative overflow-hidden bg-gradient-to-br from-[#0B2735] via-[#0B3345] to-[#0C3E4D] p-5 text-white">
-              <div className="pointer-events-none absolute -right-14 -top-16 h-48 w-48 rounded-full bg-[#D6A23A]/20 blur-3xl" aria-hidden="true" />
-              <div className="pointer-events-none absolute -bottom-16 -left-10 h-40 w-40 rounded-full bg-[#55D8CE]/10 blur-3xl" aria-hidden="true" />
-              <div className="relative flex h-full flex-col">
-                <div className="flex items-center gap-3">
-                  <div className="h-11 w-11 shrink-0 overflow-hidden rounded-2xl border border-white/15 bg-white/10 shadow-sm">
-                    <img
-                      src="/chat-avatar.jpg"
-                      alt="ReX"
-                      className="h-full w-full object-contain"
-                      onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-[9px] font-black uppercase tracking-[0.18em] text-[#E9C16F]">ReX-uitleg · Reislogica</p>
-                    <h3 className="mt-0.5 text-base font-black leading-tight">Waarom deze route?</h3>
-                  </div>
-                </div>
-
-                <div className="mt-4 flex-1">
-                  {routeKernzin ? (
-                    <p className="text-sm font-semibold leading-relaxed text-white/95">“{routeKernzin}”</p>
-                  ) : (
-                    <p className="text-[12px] leading-relaxed text-white/70">
-                      Laat ReX in een paar korte punten samenvatten waarom dit hele reisplan bij jullie past.
-                    </p>
-                  )}
-                </div>
-
-                <div className="mt-4 space-y-2 border-t border-white/10 pt-3">
-                  {routebriefMeta.length > 0 && (
-                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] font-semibold text-white/65">
-                      {routebriefMeta.map((meta) => (
-                        <span key={meta} className="inline-flex items-center gap-1.5">
-                          <span className="h-1 w-1 rounded-full bg-[#E9C16F]" />
-                          {meta}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => void genereerRouteVerhaal()}
-                    disabled={routeVerhaalBezig}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.08] hover:bg-white/[0.16] px-2.5 py-1.5 text-[10px] font-bold text-white/90 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-                  >
-                    {routeVerhaalBezig ? <Loader2 className="h-3.5 w-3.5 animate-spin text-[#E9C16F]" /> : <RefreshCw className="h-3 w-3 text-[#E9C16F]" />}
-                    {routeVerhaalBezig
-                      ? 'ReX vat samen...'
-                      : routeRedenen.length > 0
-                        ? 'Opnieuw laten samenvatten'
-                        : 'Laat ReX dit samenvatten'}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Rechts: korte redenen in warm ivoor */}
-            <div className="relative bg-gradient-to-br from-[#FFFDF8] via-white to-[#F2FAFA] p-5 sm:p-6">
-              {routeVerhaalBezig && routeRedenen.length === 0 ? (
-                <div className="space-y-4 animate-pulse">
-                  <div className="skeleton h-2.5 w-24 rounded-full" />
-                  {[0, 1, 2].map((i) => (
-                    <div key={i} className="flex items-start gap-3.5">
-                      <div className="skeleton h-9 w-9 rounded-xl" />
-                      <div className="flex-1 space-y-2">
-                        <div className="skeleton h-2.5 w-32 rounded-full" />
-                        <div className="skeleton h-2.5 w-full rounded-full" />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : routeRedenen.length > 0 ? (
-                <div>
-                  <p className="mb-1 text-[9px] font-black uppercase tracking-[0.18em] text-[#0B7A7B]">In het kort</p>
-                  {routeRedenen.map((reden, idx) => {
-                    const thema = String(reden.thema || '').toLowerCase();
-                    const Icoon = thema === 'tempo' ? Navigation
-                      : thema === 'overnachting' ? Tent
-                        : thema === 'beleving' ? Sparkles
-                          : thema === 'praktisch' ? Car
-                            : Route;
-                    return (
-                      <div
-                        key={reden.titel + '-' + idx}
-                        className="rex-routebrief-row flex gap-3.5 border-b border-[#0B2735]/8 py-3 last:border-b-0"
-                        style={{ animationDelay: (idx * 70) + 'ms' }}
-                      >
-                        <div className="flex shrink-0 flex-col items-center gap-1.5">
-                          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#0B2735] to-[#0B4455] text-[#E9C16F] shadow-[0_6px_14px_-8px_rgba(11,39,53,0.7)] ring-1 ring-inset ring-white/10">
-                            <Icoon className="h-4 w-4" />
-                          </span>
-                          <span className="text-[9px] font-black tracking-[0.12em] text-[#B8892F]">
-                            {String(idx + 1).padStart(2, '0')}
-                          </span>
-                        </div>
-                        <div className="min-w-0 pt-0.5">
-                          <p className="text-xs font-black leading-snug text-[#0B2735]">{reden.titel}</p>
-                          <p className="mt-0.5 text-[11px] font-medium leading-relaxed text-gray-600">{reden.uitleg}</p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="flex h-full min-h-[170px] flex-col items-center justify-center text-center">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0B2735] text-[#E9C16F] shadow-sm">
-                    <Sparkles className="h-5 w-5" />
-                  </span>
-                  <p className="mt-3 text-sm font-black text-[#0B2735]">Waarom deze route?</p>
-                  <p className="mt-1 max-w-sm text-[11px] leading-relaxed text-gray-600">
-                    ReX vat in 3–4 korte punten samen waarom de route, etappes, overnachtingen en highlights bij jullie reisbrief passen.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => void genereerRouteVerhaal()}
-                    disabled={routeVerhaalBezig}
-                    className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#D6A23A] hover:bg-[#e0ad45] px-3 py-2 text-[11px] font-black text-[#0B2735] shadow-sm transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-                  >
-                    {routeVerhaalBezig ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-                    {routeVerhaalBezig ? 'ReX vat samen...' : 'Laat ReX de redenen samenvatten'}
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Onderbouwing — standaard ingeklapt */}
-          <details className="group rounded-2xl border border-gray-200 bg-white/85 px-4 py-3 print:hidden">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-[11px] font-extrabold text-[#0B4455]">
-              <span className="inline-flex items-center gap-1.5">
-                <Info className="h-3.5 w-3.5 text-[#0B7A7B]" /> Bekijk de onderbouwing van deze route
-              </span>
-              <ChevronDown className="h-3.5 w-3.5 text-[#0B7A7B] transition-transform group-open:rotate-180 shrink-0" />
-            </summary>
-            <div className="mt-3 space-y-3 border-t border-gray-100 pt-3">
-              <p className="text-[11px] text-gray-500 leading-relaxed">
-                De onderbouwing hieronder komt rechtstreeks uit jullie eigen invoer en de door ReX gegenereerde dagplanning — geen losse aannames.
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B4455]">
-                  <MapPin className="w-3 h-3" /> {vertrek} → {bestemming}
-                </span>
-                {kilometers > 0 && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B4455]">
-                    ± {Math.round(kilometers)} km totaal
-                  </span>
-                )}
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B4455]">
-                  <Clock className="w-3 h-3" /> {dagLijst.length} dagen
-                </span>
-                {(profiel?.camperType || profiel?.caravanType) && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B4455]">
-                    <Car className="w-3 h-3" /> {String(profiel.camperType || profiel.caravanType)}
-                  </span>
-                )}
-                {profiel?.reisritme && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B4455]">
-                    Tempo: {String(profiel.reisritme)}
-                  </span>
-                )}
-                {profiel?.budgetNiveau && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B4455]">
-                    Budget: {String(profiel.budgetNiveau)}
-                  </span>
-                )}
-                {Array.isArray(profiel?.sfeer) && profiel.sfeer.length > 0 && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF9F9] border border-teal-200 px-2.5 py-1 text-[10px] font-bold text-[#0B4455]">
-                    Sfeer: {profiel.sfeer.join(' & ')}
-                  </span>
-                )}
-              </div>
-              {(() => {
-                const totaalKmDag = dagLijst.reduce((som: number, dag: any) => som + (Number(dag?.rijAfstandKm) || 0), 0);
-                const totaalUrenDag = dagLijst.reduce((som: number, dag: any) => som + (Number(dag?.rijUren) || 0), 0);
-                const aantalCampings = dagLijst.filter((dag: any) => Boolean(dag?.acsiCamping?.naam || dag?.overnachting)).length;
-                const aantalHighlights = Array.isArray(highlightsLijst) ? highlightsLijst.length : 0;
-                const gemiddeldKm = dagLijst.length > 0 && totaalKmDag > 0 ? Math.round(totaalKmDag / dagLijst.length) : 0;
-                const invoer: string[] = [];
-                if (profiel?.gezelschap) invoer.push('gezelschap: ' + profiel.gezelschap + (profiel.aantalPersonen ? ' (' + profiel.aantalPersonen + ' personen' + (profiel.aantalKinderen ? ', ' + profiel.aantalKinderen + ' kinderen' : '') + ')' : ''));
-                if (profiel?.voertuigType) invoer.push('voertuig: ' + (profiel.camperType || profiel.caravanType ? (profiel.camperType || profiel.caravanType) + ' (' + profiel.voertuigType + ')' : profiel.voertuigType));
-                if (profiel?.reisritme) invoer.push('reistempo: ' + profiel.reisritme);
-                if (profiel?.budgetNiveau) invoer.push('budget: ' + profiel.budgetNiveau);
-                if (Array.isArray(profiel?.sfeer) && profiel.sfeer.length > 0) invoer.push('sfeer: ' + profiel.sfeer.join(' & '));
-                if (profiel?.maxRijUrenHeenreis) invoer.push('max ' + profiel.maxRijUrenHeenreis + ' uur rijden per dag op doorreis');
-                if (profiel?.maxRijUrenOpBestemming) invoer.push('max ' + profiel.maxRijUrenOpBestemming + ' uur per dag op bestemming');
-                return (
-                  <div className="space-y-2.5 text-[11px] leading-relaxed text-gray-700">
-                    {invoer.length > 0 && (
-                      <p>
-                        <span className="font-black text-[#0B2735]">Waar is de route op gebaseerd?</span>{' '}
-                        ReX heeft jullie invoer gebruikt: {invoer.join('; ')}.
-                      </p>
-                    )}
-                    <p>
-                      <span className="font-black text-[#0B2735]">Wat staat er in de planning?</span>{' '}
-                      De route telt {dagLijst.length} {dagLijst.length === 1 ? 'dag' : 'dagen'}
-                      {aantalCampings > 0 ? ', ' + aantalCampings + ' ' + (aantalCampings === 1 ? 'overnachting' : 'overnachtingen') : ''}
-                      {aantalHighlights > 0 ? ' en ' + aantalHighlights + ' highlights' : ''}.
-                      {totaalKmDag > 0 ? ' De totale rijafstand is ' + Math.round(totaalKmDag) + ' km' + (gemiddeldKm > 0 ? ' (gemiddeld ' + gemiddeldKm + ' km per dag)' : '') : ''}
-                      {totaalUrenDag > 0 ? ', met in totaal ongeveer ' + (Math.round(totaalUrenDag * 10) / 10) + ' uur rijtijd' : ''}.
-                    </p>
-                    {(profiel?.camperType || profiel?.caravanType) && (
-                      <p>
-                        <span className="font-black text-[#0B2735]">Voertuig:</span>{' '}
-                        Met het opgegeven {profiel?.camperType ? 'campertype' : 'caravantype'} ({String(profiel.camperType || profiel.caravanType)}) is de route afgestemd op de lengte- en hoogtebeperkingen.
-                      </p>
-                    )}
-                    {typeof profiel?.persoonlijkeFeedback === 'string' && profiel.persoonlijkeFeedback.trim() && (
-                      <blockquote className="rounded-xl border-l-2 border-[#D6A23A] bg-[#FFF9EC] px-3 py-2 text-[11px] font-medium text-[#0B2735]">
-                        <span className="mb-0.5 block text-[9px] font-black uppercase tracking-wider text-[#9A6B18]">ReX-notitie</span>
-                        {profiel.persoonlijkeFeedback.trim()}
-                      </blockquote>
-                    )}
-                  </div>
-                );
-              })()}
-              {(profiel?.specifiekeWensen?.trim() || (Array.isArray(profiel?.specifiekeInteresses) && profiel.specifiekeInteresses.length > 0)) && (
-                <div className="rounded-xl bg-amber-50/70 border border-amber-200/70 px-3 py-2">
-                  <p className="text-[9px] font-black uppercase tracking-wider text-amber-800">Jullie must-sees &amp; wensen</p>
-                  <p className="text-[11px] font-semibold text-amber-900/90 mt-0.5 leading-snug">
-                    {[
-                      ...(Array.isArray(profiel?.specifiekeInteresses) ? profiel.specifiekeInteresses : []),
-                      profiel?.specifiekeWensen?.trim() || '',
-                    ].filter(Boolean).join(' · ')}
-                  </p>
-                </div>
-              )}
-            </div>
-          </details>
-        </div>
-      )}
 
       {/* Slimme aandachtspunten */}
       {aandachtspunten.length > 0 && (
@@ -3064,7 +2933,7 @@ export default function ReisDashboard({
                       <button
                         key={land}
                         type="button"
-                        onClick={() => setActieveTipLand(land)}
+                        onClick={() => { setActieveTipLand(land); setToonAlleTips(false); }}
                         className={`rounded-full border px-2.5 py-1 text-[10px] font-extrabold transition cursor-pointer ${
                           actief
                             ? 'border-transparent bg-gradient-to-r from-[#E9C16F] to-[#D6A23A] text-[#0B2735] shadow-sm'
@@ -3080,7 +2949,7 @@ export default function ReisDashboard({
                 </div>
               </div>
               <div className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2">
-                {actieveLandTips.tips.slice(0, 4).map((tip) => {
+                {actieveLandTips.tips.slice(0, toonAlleTips ? 99 : 4).map((tip) => {
                   const Icoon = tip.categorie === 'tol' ? Route
                     : tip.categorie === 'milieu' ? Shield
                       : tip.categorie === 'overnachten' ? Tent
@@ -3088,7 +2957,16 @@ export default function ReisDashboard({
                           : tip.categorie === 'seizoen' ? CalendarDays
                             : tip.categorie === 'huisdier' ? Heart
                               : tip.categorie === 'uitrusting' ? Car
-                                : AlertCircle;
+                                : tip.categorie === 'winteruitrusting' ? Snowflake
+                                  : tip.categorie === 'rijbewijs' ? FileText
+                                    : tip.categorie === 'geld' ? CreditCard
+                                      : tip.categorie === 'verkeersregels' ? Shield
+                                        : tip.categorie === 'documenten' ? FileText
+                                          : tip.categorie === 'gezondheid' ? Heart
+                                            : tip.categorie === 'stroom' ? Plug
+                                              : tip.categorie === 'internet' ? Smartphone
+                                                : tip.categorie === 'taal' ? Languages
+                                                  : AlertCircle;
                   return (
                     <div
                       key={tip.titel}
@@ -3105,6 +2983,17 @@ export default function ReisDashboard({
                   );
                 })}
               </div>
+              {actieveLandTips.tips.length > 4 && (
+                <div className="px-3 pb-2 print:hidden">
+                  <button
+                    type="button"
+                    onClick={() => setToonAlleTips((v) => !v)}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[10px] font-extrabold transition cursor-pointer ${donkereKaarten ? 'border-white/15 bg-white/[0.06] text-white/80 hover:bg-white/[0.12]' : 'border-[#0B7A7B]/20 bg-white text-[#0B4455] hover:bg-[#EEF9F9]'}`}
+                  >
+                    {toonAlleTips ? 'Minder tips tonen' : `Toon alle tips (${actieveLandTips.tips.length})`}
+                  </button>
+                </div>
+              )}
               <div className={`px-3.5 pb-2.5 text-[9px] font-semibold ${donkereKaarten ? 'text-white/40' : 'text-gray-400'}`}>
                 Bijgewerkt: {actieveLandTips.bijgewerkt} · Bronnen: ANWB, RDW, ADAC en officiële lokale instanties
               </div>
@@ -3331,6 +3220,50 @@ export default function ReisDashboard({
                 </div>
               );
             })()}
+          </div>
+
+          {/* Premium: Budget & kosten splitser */}
+          <div className="relative overflow-hidden rounded-2xl border border-[#D6A23A]/35 bg-gradient-to-br from-white via-[#FFFDF8] to-[#F2FAFA] p-3.5 shadow-sm space-y-2.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#0B2735] to-[#0B4455] text-[#E9C16F] ring-1 ring-[#D6A23A]/40 shadow-sm">
+                  <Wallet className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[9px] font-black uppercase tracking-[0.16em] text-[#0B7A7B]">Premium feature</p>
+                  <p className="text-xs font-black leading-tight text-[#0B2735]">Budget &amp; kosten splitser</p>
+                </div>
+              </div>
+              <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[8px] font-black uppercase tracking-wider ${isPremium ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-[#D6A23A]/40 bg-[#FFF6E3] text-[#9A6B18]'}`}>
+                {isPremium ? 'Actief' : 'Premium'}
+              </span>
+            </div>
+            <p className="text-[10px] leading-relaxed text-gray-600">
+              Houd jullie reisbudget bij en verdeel kosten eerlijk: wie betaalde wat en wie betaalt wie terug.
+            </p>
+            {isPremium && reisbudget.kosten.length > 0 && (
+              <div className="flex items-center justify-between rounded-xl border border-gray-200/70 bg-white/90 px-2.5 py-1.5 text-[10px] font-extrabold text-[#0B2735]">
+                <span>Uitgegeven: € {reisbudgetSamenvatting.totaalUitgegeven.toFixed(2).replace('.', ',')}</span>
+                {reisbudget.totaalBudget ? (
+                  <span className="text-gray-500">budget € {Math.round(reisbudget.totaalBudget)}</span>
+                ) : null}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                if (!isPremium) {
+                  if (onUpgrade) onUpgrade();
+                  else setToast('Budget & kosten splitser is een Premium-feature.');
+                  return;
+                }
+                setKostBetaaldDoor(reisbudget.deelnemers[0] || '');
+                setShowBudgetSplitser(true);
+              }}
+              className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-[11px] font-black transition cursor-pointer ${isPremium ? 'bg-gradient-to-r from-[#D6A23A] to-[#E9C16F] hover:brightness-105 text-[#0B2735] shadow-sm' : 'bg-[#0B2735] hover:bg-[#0B4455] text-white'}`}
+            >
+              {isPremium ? 'Open budget & splitser' : 'Upgrade voor €10 →'}
+            </button>
           </div>
 
           {/* Start reisverhaal — hoger op de pagina, in de rechterkolom */}
@@ -5273,6 +5206,240 @@ export default function ReisDashboard({
             </div>
             <div className="px-5 py-3 bg-gray-50 border-t border-gray-200 text-[10px] text-gray-500">
               Notities en foto&apos;s worden lokaal op dit apparaat bewaard en meegenomen in de offline reisbundel.
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* MODAL: PREMIUM BUDGET & KOSTEN SPLITSER                        */}
+      {/* ============================================================== */}
+      {showBudgetSplitser && (
+        <div className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md p-3 sm:p-6 overflow-y-auto print:hidden" data-html2canvas-ignore="true">
+          <div className="bg-white rounded-2xl max-w-3xl w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
+            <div className="p-5 bg-gradient-to-r from-[#0B2735] via-[#0B3445] to-[#0B2735] text-white flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/10 border border-white/15 text-[#E9C16F]">
+                  <Wallet className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[10px] uppercase font-extrabold tracking-[0.16em] text-[#E9C16F]">Premium feature</p>
+                  <h3 className="text-lg font-black leading-tight">Budget &amp; kosten splitser</h3>
+                </div>
+              </div>
+              <button type="button" onClick={() => setShowBudgetSplitser(false)} aria-label="Budget sluiten" className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer shrink-0"><X className="w-4 h-4 text-white" /></button>
+            </div>
+
+            <div className="p-4 sm:p-5 space-y-5 max-h-[75vh] overflow-y-auto">
+              {!isPremium ? (
+                <div className="rounded-2xl border border-[#D6A23A]/40 bg-gradient-to-br from-[#FFF9EC] to-white p-5 text-center space-y-3">
+                  <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0B2735] text-[#E9C16F] shadow-sm">
+                    <Sparkles className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-black text-[#0B2735]">Houd jullie reisbudget en kosten samen bij</p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-gray-600">
+                      Stel een totaalbudget in, leg uitgaven vast per categorie en zie automatisch wie hoeveel aan wie terugbetaalt. Jullie gegevens worden meegenomen in de opgeslagen reis.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => { if (onUpgrade) onUpgrade(); else setToast('Upgrade naar Xplorer pro om deze functie te gebruiken.'); }}
+                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#D6A23A] to-[#E9C16F] hover:brightness-105 text-[#0B2735] font-black text-xs px-4 py-2.5 shadow-sm transition cursor-pointer"
+                  >
+                    <Sparkles className="w-4 h-4" /> Upgrade Premium €10
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <div className="rounded-2xl border border-gray-200 bg-[#F8FAFB] p-3.5 space-y-2.5">
+                      <p className="text-[10px] font-black uppercase tracking-[0.14em] text-[#0B7A7B]">Totaalbudget</p>
+                      <div className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 focus-within:border-[#0B7A7B]">
+                        <span className="text-xs font-black text-gray-500">€</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="10"
+                          value={reisbudget.totaalBudget ?? ''}
+                          onChange={(e) => updateReisbudget({ ...reisbudget, totaalBudget: e.target.value === '' ? null : Number(e.target.value) })}
+                          placeholder="Bijv. 1500"
+                          className="w-full bg-transparent text-sm font-black text-[#0B2735] outline-none"
+                        />
+                      </div>
+                      {reisbudget.totaalBudget ? (
+                        <div className="space-y-1.5">
+                          <div className="h-2 w-full overflow-hidden rounded-full bg-gray-200">
+                            <div
+                              className={`h-full rounded-full transition-all ${reisbudgetSamenvatting.totaalUitgegeven > reisbudget.totaalBudget ? 'bg-rose-500' : 'bg-gradient-to-r from-[#0B7A7B] to-[#D6A23A]'}`}
+                              style={{ width: `${Math.min(100, (reisbudgetSamenvatting.totaalUitgegeven / reisbudget.totaalBudget) * 100)}%` }}
+                            />
+                          </div>
+                          <div className="flex justify-between text-[10px] font-bold text-gray-600">
+                            <span>Uitgegeven: € {reisbudgetSamenvatting.totaalUitgegeven.toFixed(2).replace('.', ',')}</span>
+                            <span className={reisbudgetSamenvatting.resterend !== null && reisbudgetSamenvatting.resterend < 0 ? 'text-rose-600' : 'text-[#0B7A7B]'}>
+                              {reisbudgetSamenvatting.resterend !== null && reisbudgetSamenvatting.resterend < 0 ? 'Over: ' : 'Resterend: '}€ {Math.abs(reisbudgetSamenvatting.resterend ?? 0).toFixed(2).replace('.', ',')}
+                            </span>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="text-[10px] text-gray-500 font-semibold">Optioneel: stel een totaalbudget in om je besteding te volgen.</p>
+                      )}
+                    </div>
+
+                    <div className="rounded-2xl border border-gray-200 bg-[#F8FAFB] p-3.5 space-y-2.5">
+                      <p className="text-[10px] font-black uppercase tracking-[0.14em] text-[#0B7A7B]">Deelnemers</p>
+                      <div className="flex flex-wrap gap-1.5 min-h-6">
+                        {reisbudget.deelnemers.map((naam: string) => (
+                          <span key={naam} className="inline-flex items-center gap-1.5 rounded-full border border-[#0B7A7B]/25 bg-white px-2.5 py-1 text-[10px] font-extrabold text-[#0B2735]">
+                            {naam}
+                            <button type="button" onClick={() => verwijderDeelnemer(naam)} aria-label={`${naam} verwijderen`} className="text-gray-400 hover:text-rose-600 cursor-pointer">×</button>
+                          </span>
+                        ))}
+                        {reisbudget.deelnemers.length === 0 && <span className="text-[10px] text-gray-500 font-semibold">Nog geen deelnemers toegevoegd.</span>}
+                      </div>
+                      <div className="flex gap-2">
+                        <input
+                          value={nieuweDeelnemer}
+                          onChange={(e) => setNieuweDeelnemer(e.target.value)}
+                          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); voegDeelnemerToe(); } }}
+                          placeholder="Naam toevoegen…"
+                          className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-white px-2.5 py-2 text-[11px] font-semibold text-[#0B2735] outline-none focus:border-[#0B7A7B]"
+                        />
+                        <button type="button" onClick={voegDeelnemerToe} disabled={!nieuweDeelnemer.trim()} className="inline-flex items-center gap-1 rounded-xl bg-[#0B2735] hover:bg-[#0B4455] text-white text-[10px] font-extrabold px-3 py-2 disabled:opacity-40 cursor-pointer transition">
+                          <Plus className="w-3 h-3" /> Toevoegen
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-gray-200 p-3.5 space-y-3">
+                    <p className="text-[10px] font-black uppercase tracking-[0.14em] text-[#0B7A7B]">Kosten toevoegen</p>
+                    <div className="grid gap-2 sm:grid-cols-12">
+                      <input
+                        value={kostOmschrijving}
+                        onChange={(e) => setKostOmschrijving(e.target.value)}
+                        placeholder="Omschrijving (bijv. camping, brandstof, diner)"
+                        className="sm:col-span-4 rounded-xl border border-gray-200 bg-white px-2.5 py-2 text-[11px] font-semibold text-[#0B2735] outline-none focus:border-[#0B7A7B]"
+                      />
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={kostBedrag}
+                        onChange={(e) => setKostBedrag(e.target.value)}
+                        placeholder="Bedrag €"
+                        className="sm:col-span-2 rounded-xl border border-gray-200 bg-white px-2.5 py-2 text-[11px] font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B]"
+                      />
+                      <select
+                        value={kostCategorie}
+                        onChange={(e) => setKostCategorie(e.target.value as ReisbudgetCategorie)}
+                        className="sm:col-span-3 rounded-xl border border-gray-200 bg-white px-2 py-2 text-[11px] font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B]"
+                      >
+                        {REISBUDGET_CATEGORIEEN.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                      </select>
+                      <select
+                        value={kostBetaaldDoor || reisbudget.deelnemers[0] || ''}
+                        onChange={(e) => setKostBetaaldDoor(e.target.value)}
+                        className="sm:col-span-3 rounded-xl border border-gray-200 bg-white px-2 py-2 text-[11px] font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B]"
+                        disabled={reisbudget.deelnemers.length === 0}
+                      >
+                        {reisbudget.deelnemers.length === 0 && <option value="">Geen deelnemers</option>}
+                        {reisbudget.deelnemers.map((naam: string) => <option key={naam} value={naam}>{naam} betaalde</option>)}
+                      </select>
+                    </div>
+                    {reisbudget.deelnemers.length > 0 && (
+                      <div className="space-y-1.5">
+                        <p className="text-[10px] font-bold text-gray-500">Gedeeld met <span className="font-semibold text-gray-400">(standaard iedereen)</span></p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {reisbudget.deelnemers.map((naam: string) => {
+                            const actief = kostGedeeldMet.includes(naam);
+                            return (
+                              <button
+                                key={naam}
+                                type="button"
+                                onClick={() => setKostGedeeldMet((prev) => actief ? prev.filter((n) => n !== naam) : [...prev, naam])}
+                                className={`rounded-full border px-2.5 py-1 text-[10px] font-extrabold transition cursor-pointer ${actief ? 'border-transparent bg-[#0B2735] text-white' : 'border-gray-200 bg-white text-gray-600 hover:border-[#0B7A7B]'}`}
+                              >
+                                {naam}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={voegKostToe}
+                      disabled={reisbudget.deelnemers.length === 0}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#D6A23A] to-[#E9C16F] hover:brightness-105 text-[#0B2735] font-black text-[11px] px-3.5 py-2 shadow-sm transition cursor-pointer disabled:opacity-50"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Kosten toevoegen
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[10px] font-black uppercase tracking-[0.14em] text-[#0B7A7B]">Kosten ({reisbudget.kosten.length})</p>
+                      <p className="text-[11px] font-black text-[#0B2735]">Totaal € {reisbudgetSamenvatting.totaalUitgegeven.toFixed(2).replace('.', ',')}</p>
+                    </div>
+                    {reisbudget.kosten.length === 0 ? (
+                      <p className="rounded-2xl border border-dashed border-gray-200 bg-[#F8FAFB] p-4 text-center text-[11px] font-semibold text-gray-500">
+                        Voeg jullie eerste kostenpost toe om de verdeling te berekenen.
+                      </p>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {reisbudget.kosten.map((kost: any) => (
+                          <div key={kost.id} className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2">
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-[11px] font-extrabold text-[#0B2735]">{kost.omschrijving}</p>
+                              <p className="truncate text-[9px] font-semibold text-gray-500">
+                                {REISBUDGET_CATEGORIEEN.find((c) => c.id === kost.categorie)?.label || 'Overig'} · betaald door {kost.betaaldDoor} · gedeeld met {(kost.gedeeldMet?.length ? kost.gedeeldMet : reisbudget.deelnemers).join(', ')}
+                              </p>
+                            </div>
+                            <span className="shrink-0 text-[11px] font-black text-[#0B2735]">€ {Number(kost.bedrag).toFixed(2).replace('.', ',')}</span>
+                            <button type="button" onClick={() => verwijderKost(kost.id)} aria-label={`${kost.omschrijving} verwijderen`} className="shrink-0 rounded-lg p-1 text-gray-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer transition">
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="rounded-2xl border border-[#0B7A7B]/20 bg-gradient-to-br from-[#F6FBFB] to-[#FFFDF8] p-3.5 space-y-2">
+                    <p className="text-[10px] font-black uppercase tracking-[0.14em] text-[#0B7A7B]">Wie betaalt wie?</p>
+                    {reisbudgetSamenvatting.overdrachten.length === 0 ? (
+                      <p className="text-[11px] font-semibold text-gray-600">
+                        {reisbudget.kosten.length === 0 ? 'Voeg kosten toe om de verrekening te zien.' : 'Iedereen is quitte — er hoeft niets verrekend te worden.'}
+                      </p>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {reisbudgetSamenvatting.overdrachten.map((o: any, idx: number) => (
+                          <div key={`${o.van}-${o.naar}-${idx}`} className="flex items-center justify-between gap-2 rounded-xl border border-[#0B7A7B]/15 bg-white px-3 py-2 text-[11px]">
+                            <span className="min-w-0 truncate font-semibold text-[#0B2735]">
+                              <strong>{o.van}</strong> betaalt <strong>{o.naar}</strong>
+                            </span>
+                            <span className="shrink-0 font-black text-[#0B7A7B]">€ {o.bedrag.toFixed(2).replace('.', ',')}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {reisbudgetSamenvatting.saldi.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {reisbudgetSamenvatting.saldi.map((s: any) => (
+                          <span key={s.naam} className={`rounded-full border px-2.5 py-1 text-[9px] font-extrabold ${s.saldo >= 0 ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-amber-200 bg-amber-50 text-amber-800'}`}>
+                            {s.naam}: {s.saldo >= 0 ? '+' : '−'} € {Math.abs(s.saldo).toFixed(2).replace('.', ',')}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+            <div className="px-5 py-3 bg-gray-50 border-t border-gray-200 text-[10px] text-gray-500">
+              Budget en kosten worden opgeslagen in de reis en meegenomen in gedeelde reizen. Bedragen in euro.
             </div>
           </div>
         </div>

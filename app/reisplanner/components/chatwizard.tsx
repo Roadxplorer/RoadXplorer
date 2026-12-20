@@ -107,32 +107,34 @@ function AantalStapper({
   onChange: (next: number) => void;
   beschrijving?: string;
 }) {
-  const veilig = Math.min(max, Math.max(min, Number.isFinite(value) ? value : min));
-  const dec = () => onChange(Math.min(max, Math.max(min, Number((veilig - step).toFixed(2)))));
-  const inc = () => onChange(Math.min(max, Math.max(min, Number((veilig + step).toFixed(2)))));
-  const procent = max > min ? ((veilig - min) / (max - min)) * 100 : 0;
-  const weergave = Number.isInteger(veilig) ? String(veilig) : veilig.toFixed(1).replace('.', ',');
+  const ruwe = Number(value);
+  const geldig = Number.isFinite(ruwe) && ruwe > 0;
+  const veilig = Math.min(max, Math.max(min, Number.isFinite(ruwe) ? ruwe : min));
+  const dec = () => onChange(Math.min(max, Math.max(min, Number(((geldig ? veilig : min) - step).toFixed(2)))));
+  const inc = () => onChange(geldig ? Math.min(max, Math.max(min, Number((veilig + step).toFixed(2)))) : min);
+  const procent = geldig && max > min ? ((veilig - min) / (max - min)) * 100 : 0;
+  const weergave = !geldig ? '0' : (Number.isInteger(veilig) ? String(veilig) : veilig.toFixed(1).replace('.', ','));
   return (
-    <div className="bg-[#F4F6F7] p-3 rounded-2xl border border-gray-200">
+    <div className={`p-3 rounded-2xl border ${geldig ? 'bg-[#F4F6F7] border-gray-200' : 'bg-rose-50 border-rose-300'}`}>
       <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">{label}</label>
       <div className="flex items-center gap-2">
         <button
           type="button"
           aria-label={`${label} verlagen`}
-          disabled={veilig <= min}
+          disabled={!geldig || veilig <= min}
           onClick={dec}
           className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-xl bg-white border border-gray-200 text-[#0B2735] shadow-sm active:scale-95 transition flex items-center justify-center disabled:opacity-35 disabled:cursor-default cursor-pointer touch-manipulation"
         >
           <Minus className="w-3.5 h-3.5" />
         </button>
         <div className="flex-1 min-w-0 text-center">
-          <span className="text-lg sm:text-xl font-black text-[#0B2735] leading-none">{weergave}</span>
+          <span className={`text-lg sm:text-xl font-black leading-none ${geldig ? 'text-[#0B2735]' : 'text-rose-600'}`}>{weergave}</span>
           {suffix && <span className="ml-1 text-[10px] font-bold text-gray-500">{suffix}</span>}
         </div>
         <button
           type="button"
           aria-label={`${label} verhogen`}
-          disabled={veilig >= max}
+          disabled={geldig && veilig >= max}
           onClick={inc}
           className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-xl bg-[#0B2735] border border-[#0B2735] text-white shadow-sm active:scale-95 transition flex items-center justify-center disabled:opacity-35 disabled:cursor-default cursor-pointer touch-manipulation"
         >
@@ -142,7 +144,8 @@ function AantalStapper({
       <div className="mt-2.5 h-1.5 w-full rounded-full bg-gray-200 overflow-hidden">
         <div className="h-full rounded-full bg-gradient-to-r from-[#0B7A7B] to-[#D6A23A] transition-all duration-200" style={{ width: `${procent}%` }} />
       </div>
-      {beschrijving && <p className="mt-1.5 text-[10px] font-semibold text-[#0B7A7B]">{beschrijving}</p>}
+      {!geldig && <p className="mt-1.5 text-[10px] font-bold text-rose-700">Verplicht veld: kies een waarde groter dan 0.</p>}
+      {geldig && beschrijving && <p className="mt-1.5 text-[10px] font-semibold text-[#0B7A7B]">{beschrijving}</p>}
     </div>
   );
 }
@@ -431,6 +434,11 @@ export default function ChatWizard({
   const [isPlanningGenereren, setIsPlanningGenereren] = useState(false);
   const [showReviewModal, setShowReviewModal] = useState(false);
   const reviewHeropenenRef = useRef(false);
+  const directNaarReviewRef = useRef(false);
+  const tempoBevestigdRef = useRef(false);
+  useEffect(() => {
+    if (stap === 'tempo_budget') tempoBevestigdRef.current = false;
+  }, [stap]);
   const [meerlandenAkkoord, setMeerlandenAkkoord] = useState(false);
   const landenSanitatieRef = useRef('');
   const meerlandenAkkoordSleutel = `${(profiel.multiCountryLijst || []).join('|')}::${profiel.totaalNachten || 0}::${profiel.startDatum || ''}::${profiel.eindDatum || ''}::${profiel.datumsFlexibel ? 'f' : 'v'}`;
@@ -909,6 +917,11 @@ export default function ChatWizard({
     };
   }, [profiel, bestemmingCoords, reisStartCoords, displayBestemming, displayVertrek, countryImages, reisStijl, bestemmingLabel, eindpuntQuery, startpuntQuery, meerlandenLijst]);
 
+  // Houd de kaartreferentie stabiel zolang de inhoud gelijk blijft: voorkomt
+  // flikker/herstart van route-, camper- en markeranimaties bij bevestigingen.
+  const journeyDataSleutel = React.useMemo(() => JSON.stringify(journeyData), [journeyData]);
+  const stabieleJourneyData = React.useMemo(() => journeyData, [journeyDataSleutel]);
+
   const handleJourneyEdit = (section: JourneyEditSection) => {
     if (toonGeneratieScherm) return;
 
@@ -1189,9 +1202,7 @@ export default function ChatWizard({
       clearInterval(typingIntervalRef.current);
       typingIntervalRef.current = null;
     }
-    if (pending?.volgendeStap === 'genereren_klaar') {
-      setStap(pending.volgendeStap);
-    } else if (pending?.volgendeStap && stapOpenTimerRef.current) {
+    if (pending?.volgendeStap && pending.volgendeStap !== 'genereren_klaar' && stapOpenTimerRef.current) {
       clearTimeout(stapOpenTimerRef.current);
       stapOpenTimerRef.current = null;
       setStap(pending.volgendeStap);
@@ -1288,7 +1299,63 @@ export default function ChatWizard({
   // direct terug naar de eindcontrole in plaats van de hele wizard opnieuw
   // door te lopen. Alleen de voertuigdetails-stap blijft verplicht.
   const volgendeStapNaBevestiging = (standaard: string) =>
-    returnToStap === 'genereren_klaar' && standaard !== 'voertuig_details' ? 'genereren_klaar' : standaard;
+    directNaarReviewRef.current && returnToStap === 'genereren_klaar' && standaard !== 'voertuig_details' ? 'genereren_klaar' : standaard;
+
+  const vorigeStapVoor = (huidige: string): string | null => {
+    if (huidige === 'reisstijl') return 'gezelschap';
+    if (huidige === 'datums') return 'reisstijl';
+    if (huidige === 'voertuig_keuze') return 'datums';
+    if (huidige === 'voertuig_details') return 'voertuig_keuze';
+    if (huidige === 'tempo_budget') {
+      const vt = profiel.voertuigType;
+      const heeftDetails = vt === 'eigen_camper' || vt === 'eigen_caravan'
+        || ((vt === 'huur_camper' || vt === 'huur_caravan') && reisStijl !== 'fly_drive');
+      return heeftDetails ? 'voertuig_details' : 'voertuig_keuze';
+    }
+    if (huidige === 'genereren_klaar') return 'tempo_budget';
+    return null;
+  };
+
+  const vraagTekstVoorStap = (doel: string): string => {
+    if (doel === 'gezelschap') {
+      return 'Laten we het gezelschap opnieuw bekijken: met wie gaan jullie op avontuur?';
+    }
+    if (doel === 'reisstijl') {
+      return `Jullie kozen eerder voor ${profiel.bestemming || displayBestemming || 'deze bestemming'}. Willen jullie de reisstijl of bestemming aanpassen?`;
+    }
+    if (doel === 'datums') {
+      const periode = profiel.datumsFlexibel
+        ? (Number(profiel.totaalNachten) > 0 ? `flexibel, circa ${profiel.totaalNachten} nachten` : 'nog flexibel')
+        : (profiel.startDatum && profiel.eindDatum ? `${profiel.startDatum} t/m ${profiel.eindDatum}` : 'nog niet gekozen');
+      return `Jullie reisperiode stond op ${periode}. Klopt dat nog, of passen we de datums aan?`;
+    }
+    if (doel === 'voertuig_keuze') {
+      return `Jullie voertuig stond eerder op ${profiel.voertuigType || 'nog geen keuze'}. Willen jullie een ander voertuig kiezen?`;
+    }
+    if (doel === 'voertuig_details') {
+      return 'Laten we de voertuigdetails opnieuw bekijken. Kies het type dat het beste bij jullie past.';
+    }
+    if (doel === 'tempo_budget') {
+      return 'Jullie sfeer, reistempo en budget zijn bijna rond. Willen jullie hier nog iets aan aanpassen?';
+    }
+    if (doel === 'genereren_klaar') {
+      return 'Jullie wensen zijn compleet. Kijk de laatste controle na of pas iets aan.';
+    }
+    return 'Laten we de vorige keuze nog eens bekijken.';
+  };
+
+  const gaNaarVorigeVraag = () => {
+    const vorige = vorigeStapVoor(stap);
+    if (!vorige) return;
+    if (typingIntervalRef.current || typeBerichtRef.current) finaliseerTypAnimatie();
+    directNaarReviewRef.current = false;
+    reviewHeropenenRef.current = false;
+    setStap(vorige);
+    startTypeAnimatie(vraagTekstVoorStap(vorige));
+    if (isPenHolder && sharedToken && broadcastInteractie) {
+      broadcastInteractie(sharedToken, 'stap_wijziging', { stap: vorige, by: eigenNaam || penHolderNaam || null });
+    }
+  };
 
   const reageerLokaal = (gebruikersTekst: string, rexAntwoord: string, volgendeStap?: string) => {
     // Eerst een eventueel nog lopend ReX-bericht afronden, zodat de volgorde
@@ -1641,6 +1708,7 @@ setProfiel((prev: any) => {
   };
 
   const handleBevestigTempoBudget = () => {
+    if (tempoBevestigdRef.current) return;
     const sfeerArr = Array.isArray(profiel.sfeer) && profiel.sfeer.length ? profiel.sfeer : [];
     if (sfeerArr.length === 0) {
       showToast('Kies eerst de sfeer van jullie reis.');
@@ -1666,8 +1734,15 @@ setProfiel((prev: any) => {
       showToast('Kies het hotelcomfort & dagbudget.');
       return;
     }
-    const rijHeen = profiel.maxRijUrenHeenreis || 6;
-    const rijLokaal = profiel.maxRijUrenOpBestemming || 2;
+    const isFlyDriveReis = reisStijl === 'fly_drive';
+    const rijHeenNummer = Number(profiel.maxRijUrenHeenreis);
+    const rijLokaalNummer = Number(profiel.maxRijUrenOpBestemming);
+    if (!isFlyDriveReis && (!(rijHeenNummer > 0) || !(rijLokaalNummer > 0))) {
+      showToast('Vul bij beide velden een maximaal aantal rij-uren groter dan 0 in.');
+      return;
+    }
+    const rijHeen = isFlyDriveReis ? 4 : rijHeenNummer;
+    const rijLokaal = isFlyDriveReis ? 2 : rijLokaalNummer;
     const sfeer = sfeerArr;
     const interesses = Array.isArray(profiel.specifiekeInteresses) && profiel.specifiekeInteresses.length ? profiel.specifiekeInteresses : [];
     const metCampings = profiel.campingOvernachtingen === true;
@@ -1682,9 +1757,10 @@ setProfiel((prev: any) => {
     let rexReactie = `Helder! Ik heb jullie profiel goed begrepen: ${sfeerSamenvatting}, ${metCampings ? `${budget}-budget` : 'zonder campingovernachtingen'}, ${metHotels ? `hotels (${hotelBudget}-budget)` : 'zonder hotels'}, max ${rijLokaal}u rijden per dag op locatie`;
     if (interesseSamenvatting) rexReactie += `, met nadruk op ${interesseSamenvatting}`;
     if (profiel.specifiekeWensen?.trim()) rexReactie += `. En ik heb jullie must-sees genoteerd — die komen zeker terug in de planning`;
-    rexReactie += `. Jullie reisbrief is compleet — ik ben klaar om jullie route, etappes en overnachtingen uit te werken. Druk hiernaast op 'Genereer mijn reisplanning' om te starten.`;
+    rexReactie += `. Jullie wensen zijn compleet — ik ben klaar om jullie route, etappes en overnachtingen uit te werken. Druk hiernaast op 'Genereer mijn reisplanning' om te starten.`;
     
     const isEigenVoertuig = profiel.voertuigType === 'eigen_camper' || profiel.voertuigType === 'eigen_caravan' || profiel.voertuigType === 'eigen_auto';
+    tempoBevestigdRef.current = true;
     void gaVerderNaBevestiging('tempo_budget', profiel, () => reageerLokaal(
       `Heenreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag | ${metCampings ? `Campings: ${budget}` : 'Geen campingovernachtingen'} | ${metHotels ? `Hotels: ${hotelBudget}` : 'Geen hotels'}${sfeer.length ? ` | ${sfeerSamenvatting}` : ''}`,
 rexReactie,
@@ -1825,6 +1901,7 @@ rexReactie,
     }
     setShowReviewModal(false);
     reviewHeropenenRef.current = true;
+    directNaarReviewRef.current = true;
     setReturnToStap('genereren_klaar');
     setStap(target);
     if (isPenHolder && sharedToken && broadcastInteractie) {
@@ -1941,26 +2018,62 @@ rexReactie,
       ? `€ ${reviewBudgetBand.min * reviewNachten} – € ${reviewBudgetBand.max * reviewNachten}`
       : `vanaf € ${reviewBudgetBand.min * reviewNachten}`
     : null;
+  const reviewBudgetKeuzes = [
+    profiel.campingOvernachtingen !== false && profiel.budgetNiveau
+      ? `Campings: ${profiel.budgetNiveau} (${profiel.budgetNiveau === 'Budget' ? '€20–€75' : '€75–€150'} p.d.)`
+      : null,
+    profiel.hotelOvernachtingen === true && profiel.hotelComfortNiveau
+      ? `Hotels: ${profiel.hotelComfortNiveau} (${profiel.hotelComfortNiveau === 'Budget' ? '€45–€75' : profiel.hotelComfortNiveau === 'Comfort' ? '€90–€150' : '€180+'} p.d.)`
+      : null,
+  ].filter(Boolean) as string[];
 
-  // Alleen feitelijke waarschuwingen op basis van wat de gebruiker zelf invulde.
+  // Aandachtspunten op basis van het gekozen voertuigtype; afmetingen alleen
+  // als de gebruiker (of het gekozen huurvoertuig) die daadwerkelijk opgaf.
   const reviewVoertuigWaarschuwingen: string[] = [];
   {
-    const hoogte = Number(profiel.hoogteMeter) || Number(profiel.gekozenHuurVoertuig?.hoogte) || 0;
-    const lengte = Number(profiel.lengteMeter) || Number(profiel.gekozenHuurVoertuig?.lengte) || 0;
+    const vt = String(profiel.voertuigType || '');
+    const gekozen = profiel.gekozenHuurVoertuig || null;
+    const hoogte = Number(profiel.hoogteMeter) || Number(gekozen?.hoogte) || 0;
+    const lengte = Number(profiel.lengteMeter) || Number(gekozen?.lengte) || 0;
     const gewicht = Number(profiel.gewichtKg) || 0;
     const maxTrek = Number(profiel.maxTrekgewichtKg) || 0;
-    const isCamperOfCaravan = ['eigen_camper', 'huur_camper', 'eigen_caravan', 'huur_caravan'].includes(profiel.voertuigType);
-    if (isCamperOfCaravan && hoogte >= 3) {
-      reviewVoertuigWaarschuwingen.push(`Hoogte ${hoogte} m: let onderweg op lage tunnels, bruggen en hoogteborden. Dit is geen beperking voor campings in het algemeen; ReX vermijdt waar mogelijk lage doorgangen.`);
+    const camperType = String(profiel.camperType || '').toLowerCase();
+    const caravanType = String(profiel.caravanType || '').toLowerCase();
+
+    if (reisStijl === 'fly_drive') {
+      reviewVoertuigWaarschuwingen.push('Fly & drive: check je rijbewijs (soms is een internationaal rijbewijs verplicht), bagageregels van de vlucht en de huurvoorwaarden/borg van het huurvoertuig.');
+    } else if (vt === 'eigen_auto' || vt === 'huur_auto') {
+      reviewVoertuigWaarschuwingen.push('Auto: let in steden op milieuzones, parkeertarieven en tolwegen; snelheidsregels en alcoholgrenzen verschillen per land.');
+      if (vt === 'huur_auto') reviewVoertuigWaarschuwingen.push('Huurauto: controleer verzekering, borg, brandstofregeling en of je het voertuig in een ander land mag gebruiken.');
+    } else if (vt === 'eigen_camper' || vt === 'huur_camper') {
+      if (camperType.includes('bus')) {
+        reviewVoertuigWaarschuwingen.push('Buscamper: lekker wendbaar, maar let op parkeren in steden, smalle bergwegen en beperkte stahoogte/lengte.');
+      } else if (camperType.includes('alkoof') || camperType.includes('half') || camperType.includes('integraal')) {
+        reviewVoertuigWaarschuwingen.push('Camper: let op doorrijhoogte (tunnels, bruggen, campings), smalle bergwegen en manoeuvreren in oudere stadscentra.');
+      } else {
+        reviewVoertuigWaarschuwingen.push('Camper: let onderweg op doorrijhoogte, smalle bergwegen en parkeergelegenheid in oude steden.');
+      }
+      if (vt === 'huur_camper') reviewVoertuigWaarschuwingen.push('Huurcamper: check borg, verzekering, inleverlocatie en de voorwaarden voor campings/veerboten.');
+    } else if (vt === 'eigen_caravan' || vt === 'huur_caravan') {
+      if (caravanType.includes('vouw')) {
+        reviewVoertuigWaarschuwingen.push('Vouwwagen: licht en makkelijk, maar let op stabiliteit bij wind en voldoende trekgewicht van de auto.');
+      } else {
+        reviewVoertuigWaarschuwingen.push('Caravan: let op trekgewicht, snelheid en hellingen op bergpassen, extra spiegels en ruimte op veerboten/campings.');
+      }
+      if (gewicht > 0 && maxTrek > 0 && gewicht > maxTrek) {
+        reviewVoertuigWaarschuwingen.push(`Caravangewicht (${gewicht} kg) ligt boven het opgegeven max trekgewicht (${maxTrek} kg). Controleer dit voordat je gaat rijden.`);
+      }
+      reviewVoertuigWaarschuwingen.push('Controleer of je rijbewijs het combinatiegewicht van auto en caravan dekt.');
+      if (vt === 'huur_caravan') reviewVoertuigWaarschuwingen.push('Huurcaravan: check borg, verzekering en inleverlocatie.');
     }
-    if (isCamperOfCaravan && lengte >= 6) {
-      reviewVoertuigWaarschuwingen.push(`Lengte ${lengte} m: op smalle bergwegen, haarspeldbochten en in drukke centra kan manoeuvreren lastiger zijn. Campings zijn meestal geen beperking, maar check vooraf eventueel de laatste toegangsweg.`);
-    }
-    if (profiel.voertuigType === 'eigen_caravan' && gewicht > 0 && maxTrek > 0 && gewicht > maxTrek) {
-      reviewVoertuigWaarschuwingen.push(`Caravangewicht (${gewicht} kg) ligt boven het opgegeven max trekgewicht (${maxTrek} kg). Controleer dit voordat je gaat rijden.`);
-    }
-    if (isCamperOfCaravan && hoogte === 0 && lengte === 0) {
-      reviewVoertuigWaarschuwingen.push('Vul hoogte en lengte in bij het voertuig voor gerichtere aandachtspunten. Zonder deze gegevens kan ReX geen specifieke hoogte- of lengtebeperkingen controleren.');
+
+    if ((vt === 'eigen_camper' || vt === 'huur_camper' || vt === 'eigen_caravan' || vt === 'huur_caravan')) {
+      if (hoogte >= 3) {
+        reviewVoertuigWaarschuwingen.push(`Opgegeven hoogte ${hoogte} m: let op lage tunnels, bruggen en hoogteborden.`);
+      }
+      if (lengte >= 6) {
+        reviewVoertuigWaarschuwingen.push(`Opgegeven lengte ${lengte} m: smalle bergwegen en drukke centra vragen extra aandacht bij het manoeuvreren.`);
+      }
     }
   }
 
@@ -1993,7 +2106,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
         (profiel.datumsFlexibel ? Number(profiel.totaalNachten) > 0 : Boolean(profiel.startDatum && profiel.eindDatum)) ? 1 : 0,
         (profiel.multiCountryLijst?.length || 0) > 0 || profiel.bestemming ? 1 : 0,
         profiel.voertuigType ? 1 : 0,
-        profiel.maxRijUrenHeenreis
+        (reisStijl === 'fly_drive' || (Number(profiel.maxRijUrenHeenreis) > 0 && Number(profiel.maxRijUrenOpBestemming) > 0))
           && (profiel.campingOvernachtingen === false || ['Budget', 'Comfort'].includes(String(profiel.budgetNiveau || '')))
           && (profiel.hotelOvernachtingen === false || Boolean(profiel.hotelComfortNiveau)) ? 1 : 0,
         profiel.gekozenRouteOptie ? 1 : 0,
@@ -2074,7 +2187,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
     tempo_budget: { label: 'campings, dagafstanden, highlights per sfeer', vraag: 'Kies jullie sfeer, reistempo & budget' },
     voertuig_keuze: { label: 'ReX matcht: campings op voertuigtype, routes op toegankelijkheid', vraag: 'Met welk voertuig gaan jullie?' },
     voertuig_details: { label: 'ReX analyseert: camper type, capaciteit en match met route', vraag: 'Kies het meest passende voertuig' },
-    genereren_klaar: { label: 'route, etappes en overnachtingen', vraag: 'Jullie reisbrief is compleet' },
+    genereren_klaar: { label: 'route, etappes en overnachtingen', vraag: 'Jullie wensen zijn compleet' },
   };
 
   const seizoenWaarschuwingen = seizoenOpgehaald.sleutel === seizoenSleutel ? seizoenOpgehaald.landen : [];
@@ -2269,18 +2382,15 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
             
             <div key={stap} className="p-4 sm:p-6 space-y-4 sm:space-y-5 animate-unfold">
             
-            {/* Terug naar overzicht knop (wordt getoond bij wijzigen vanuit dossier) */}
-            {(returnToStap === 'overzicht_afronding' || returnToStap === 'genereren_klaar') && (
+            {/* Terug naar de vorige vraag (alleen in de wijzig-flow) */}
+            {returnToStap && vorigeStapVoor(stap) && (
               <div className="mb-1">
                 <button 
-                  onClick={() => {
-                    if (returnToStap === 'genereren_klaar') reviewHeropenenRef.current = true;
-                    setStap(returnToStap);
-                  }}
+                  onClick={gaNaarVorigeVraag}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-[#0B7A7B]/20 bg-[#F6FBFB] px-2.5 py-1.5 text-[11px] font-bold text-[#0B7A7B] hover:bg-[#EEF9F9] hover:border-[#0B7A7B]/40 transition cursor-pointer min-h-9"
                 >
                   <span aria-hidden="true">←</span>
-                  {returnToStap === 'genereren_klaar' ? 'Terug naar eindcontrole' : 'Terug naar overzicht'}
+                  Vorige vraag
                 </button>
               </div>
             )}
@@ -2970,22 +3080,22 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   <div className="space-y-3">
                     <AantalStapper
                       label="Max rij-uren per dag naar de bestemming (heenreis)"
-                      value={Number(profiel.maxRijUrenHeenreis) || 6}
+                      value={Number(profiel.maxRijUrenHeenreis) || 0}
                       min={4}
                       max={16}
                       suffix="uur/dag"
                       onChange={(next) => setProfiel((p: any) => ({ ...p, maxRijUrenHeenreis: next }))}
-                      beschrijving={`Max ${Number(profiel.maxRijUrenHeenreis) || 6} uur per dag rijden tijdens de doorreis`}
+                      beschrijving={Number(profiel.maxRijUrenHeenreis) > 0 ? `Max ${profiel.maxRijUrenHeenreis} uur per dag rijden tijdens de doorreis` : undefined}
                     />
                     <AantalStapper
                       label="Max rij-uren per dag eenmaal op bestemming"
-                      value={Number(profiel.maxRijUrenOpBestemming) || 2}
+                      value={Number(profiel.maxRijUrenOpBestemming) || 0}
                       min={1}
                       max={5}
                       step={0.5}
                       suffix="uur/dag"
                       onChange={(next) => setProfiel((p: any) => ({ ...p, maxRijUrenOpBestemming: next }))}
-                      beschrijving={`Max ${Number(profiel.maxRijUrenOpBestemming) || 2} uur per dag op locatie`}
+                      beschrijving={Number(profiel.maxRijUrenOpBestemming) > 0 ? `Max ${profiel.maxRijUrenOpBestemming} uur per dag op locatie` : undefined}
                     />
                   </div>
                 )}
@@ -3173,7 +3283,11 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
 
                 <button
                   onClick={handleBevestigTempoBudget}
-                  disabled={profiel.campingOvernachtingen === undefined || profiel.hotelOvernachtingen === undefined}
+                  disabled={
+                    profiel.campingOvernachtingen === undefined
+                    || profiel.hotelOvernachtingen === undefined
+                    || (reisStijl !== 'fly_drive' && (!(Number(profiel.maxRijUrenHeenreis) > 0) || !(Number(profiel.maxRijUrenOpBestemming) > 0)))
+                  }
                   className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Bevestig tempo &amp; voorkeuren &rarr;
@@ -3432,7 +3546,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
             )}
 
             {/* 7. KLAAR VOOR REALTIME GENERATIE */}
-            {stap === 'genereren_klaar' && (
+            {stap === 'genereren_klaar' && !rexTypt && !gebezigdeTekst && (
               <div className="space-y-4">
                 {landenBlokkade && (
                   <div className="rounded-2xl border border-rose-300/80 bg-rose-50 p-4 space-y-1.5" role="alert">
@@ -3686,7 +3800,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
         <div className={toonGeneratieScherm ? 'h-full min-h-0' : 'h-[800px] sm:h-[840px] lg:h-[800px]'}>
           <ReXLiveJourney
             key={toonGeneratieScherm ? 'generating' : 'preview'}
-            data={journeyData}
+            data={stabieleJourneyData}
             onEdit={handleJourneyEdit}
             isGenerating={toonGeneratieScherm}
           />
@@ -3971,6 +4085,11 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                     {profiel.campingOvernachtingen === false && profiel.hotelOvernachtingen === false
                       ? 'Geen campings of hotels meegenomen — er is daarom geen dagbudget-indicatie.'
                       : (reviewBudgetBand ? 'Vul het aantal nachten in voor een indicatie.' : 'Kies een camping- of hotelcomfort/dagbudget in de vorige stap voor een indicatie.')}
+                  </p>
+                )}
+                {reviewBudgetKeuzes.length > 0 && (
+                  <p className="text-[10px] font-semibold leading-relaxed text-teal-100/70">
+                    Gekozen budget: {reviewBudgetKeuzes.join(' · ')}
                   </p>
                 )}
                 <p className="text-[10px] leading-relaxed text-teal-100/65">

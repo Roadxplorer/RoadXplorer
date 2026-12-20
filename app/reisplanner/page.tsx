@@ -242,6 +242,7 @@ function eersteOnvolledigeStap(p: any): Stap {
   if (p.campingOvernachtingen === true && !['Budget', 'Comfort'].includes(String(p.budgetNiveau || ''))) return 'tempo_budget';
   if (p.hotelOvernachtingen === undefined) return 'tempo_budget';
   if (p.hotelOvernachtingen === true && !p.hotelComfortNiveau) return 'tempo_budget';
+  if (p.reisStijl !== 'fly_drive' && (!(Number(p.maxRijUrenHeenreis) > 0) || !(Number(p.maxRijUrenOpBestemming) > 0))) return 'tempo_budget';
   if (!p.voertuigType) return 'voertuig_keuze';
   return 'gezelschap';
 }
@@ -259,7 +260,7 @@ export default function ReisplannerPage() {
   const [showIntroPopup, setShowIntroPopup] = useState(false);
   const [privacyPopupShown, setPrivacyPopupShown] = useState(false);
   const [stap, setStap] = useState<Stap>('intro');
-  const [returnToStap, setReturnToStap] = useState<Stap>('overzicht_afronding');
+  const [returnToStap, setReturnToStap] = useState<Stap | ''>('');
   const [berichten, setBerichten] = useState<ChatBericht[]>([]);
   const [rexTypt, setRexTypt] = useState(false);
   const [dbVoertuigen, setDbVoertuigen] = useState<any[]>([]);
@@ -3110,6 +3111,8 @@ export default function ReisplannerPage() {
                 genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
                 onUpdateDag={handleUpdateDag}
                 onOpenAuth={() => setShowIntroPopup(true)}
+                isPremium={Boolean(ingelogdeUser && getUserPlan(ingelogdeUser) === 'xplorer-pro')}
+                onUpgrade={handleUpgradePremium}
                 autoGenereerPlanning={false}
                 isSharedMode={isSharedMode}
                 shareRole={shareRole}
@@ -3376,6 +3379,8 @@ export default function ReisplannerPage() {
             genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
             onUpdateDag={handleUpdateDag}
             onOpenAuth={() => setShowIntroPopup(true)}
+            isPremium={Boolean(ingelogdeUser && getUserPlan(ingelogdeUser) === 'xplorer-pro')}
+            onUpgrade={handleUpgradePremium}
                 reisCode={isSharedMode ? sharedToken : eigenReiscode}
                 reisModus={isSharedMode ? 'shared' : 'personal'}
                 onSaveReiscode={!isSharedMode && eigenReiscode ? async (planData: any) => {
