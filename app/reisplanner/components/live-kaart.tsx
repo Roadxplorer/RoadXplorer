@@ -17,6 +17,7 @@ interface LiveKaartProps {
   topPadding?: number;
   bottomPadding?: number;
   isRoundTripPreview?: boolean;
+  toonAlleLabels?: boolean;
 }
 
 const MAP_MARKER_SVG = {
@@ -29,6 +30,15 @@ function premiumMarker(color: string, content: string, size: number, foreground 
   return L.divIcon({
     className: '',
     html: `<div style="position:relative;display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border:2px solid rgba(255,255,255,.96);border-radius:50%;background:linear-gradient(145deg,rgba(255,255,255,.22),rgba(255,255,255,0) 48%),${color};box-shadow:0 5px 14px rgba(0,0,0,.42),0 0 0 3px rgba(255,255,255,.16),inset 0 1px 2px rgba(255,255,255,.45);color:${foreground};font-size:12px;font-weight:800;">${content}<span style="position:absolute;inset:3px;border:1px solid rgba(255,255,255,.2);border-radius:50%;pointer-events:none;"></span></div>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+  });
+}
+
+function medallionMarker(content: string, size: number, pulseDelayMs = 0) {
+  return L.divIcon({
+    className: '',
+    html: `<div class="rex-medaille rex-map-medaille" style="position:relative;width:${size}px;height:${size}px;--rex-pulse-delay:${pulseDelayMs}ms;"><span class="rex-medaille-inner" style="font-size:${Math.round(size * 0.4)}px;">${content}</span></div>`,
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
   });
@@ -86,30 +96,34 @@ function getRouteWindingOffset(
   return [normalY * offset, normalX * offset / longitudeScale];
 }
 
-function createRouteGeometry(points: [number, number][], isRoundTripPreview: boolean): [number, number][] {
-  if (points.length < 2) return points;
+function createRouteLegs(points: [number, number][], isRoundTripPreview: boolean, decorativeWinding = true): [number, number][][] {
+  if (points.length < 2) return [];
 
-  const geometry: [number, number][] = [points[0]];
+  const legs: [number, number][][] = [];
 
   for (let index = 0; index < points.length - 1; index += 1) {
     const start = points[index];
     const end = points[index + 1];
+    const leg: [number, number][] = [start];
 
     if (points.length === 2) {
       // Keep endpoint-only previews visual; generated stop coordinates remain the route anchors.
       const longitudeScale = Math.max(Math.cos(((start[0] + end[0]) / 2) * Math.PI / 180), 0.2);
       const dx = (end[1] - start[1]) * longitudeScale;
       const dy = end[0] - start[0];
-      if (Math.hypot(dx, dy) < 0.02) return points;
+      if (Math.hypot(dx, dy) < 0.02) return [points];
 
       for (let step = 1; step <= 120; step += 1) {
         const t = step / 120;
-        const [latitudeOffset, longitudeOffset] = getRouteWindingOffset(start, end, t, 10, 0.45, 0.11);
-        geometry.push([
+        const [latitudeOffset, longitudeOffset] = decorativeWinding
+          ? getRouteWindingOffset(start, end, t, 10, 0.45, 0.11)
+          : getRouteWindingOffset(start, end, t, 1, 0.35, 0.09);
+        leg.push([
           start[0] + dy * t + latitudeOffset,
           start[1] + dx * t / longitudeScale + longitudeOffset,
         ]);
       }
+      legs.push(leg);
       continue;
     }
 
@@ -131,18 +145,75 @@ function createRouteGeometry(points: [number, number][], isRoundTripPreview: boo
       const controlOneWeight = 3 * inverseT ** 2 * t;
       const controlTwoWeight = 3 * inverseT * t ** 2;
       const endWeight = t ** 3;
-      const [latitudeOffset, longitudeOffset] = isRoundTripPreview
+      const [latitudeOffset, longitudeOffset] = isRoundTripPreview || !decorativeWinding
         ? [0, 0]
         : getRouteWindingOffset(start, end, t, 8, 0.1, 0.18);
-      geometry.push([
+      leg.push([
         startWeight * start[0] + controlOneWeight * controlOne[0] + controlTwoWeight * controlTwo[0] + endWeight * end[0] + latitudeOffset,
         startWeight * start[1] + controlOneWeight * controlOne[1] + controlTwoWeight * controlTwo[1] + endWeight * end[1] + longitudeOffset,
       ]);
     }
+    legs.push(leg);
   }
 
-  return geometry;
+  return legs;
 }
+
+const ROUTE_LEG_KLEUREN = ['#FFE7AC', '#F7DB92', '#FFF1CC', '#EAC97B', '#FBE3A4'];
+
+const CAMPER_SVG = `
+  <svg viewBox="0 0 72 44" fill="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="rexCamperBody" x1="12" y1="12" x2="58" y2="32" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#FFFDF7"/>
+        <stop offset="0.5" stop-color="#F4F7F6"/>
+        <stop offset="1" stop-color="#CBDDE2"/>
+      </linearGradient>
+      <linearGradient id="rexCamperGlass" x1="44" y1="15" x2="58" y2="28" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#B6F3F5"/>
+        <stop offset="0.55" stop-color="#55C6CF"/>
+        <stop offset="1" stop-color="#1D6F7E"/>
+      </linearGradient>
+      <linearGradient id="rexCamperRoof" x1="16" y1="17" x2="44" y2="27" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#163B4C"/>
+        <stop offset="0.5" stop-color="#0B2735"/>
+        <stop offset="1" stop-color="#081E29"/>
+      </linearGradient>
+      <linearGradient id="rexCamperBeam" x1="60" y1="22" x2="72" y2="22" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#FFF3C4" stop-opacity="0.7"/>
+        <stop offset="1" stop-color="#FFF3C4" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="rexCamperGold" x1="10" y1="15" x2="58" y2="29" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#F5DC9C"/>
+        <stop offset="0.5" stop-color="#D6A637"/>
+        <stop offset="1" stop-color="#A97C1F"/>
+      </linearGradient>
+    </defs>
+    <ellipse cx="35" cy="33.4" rx="25" ry="5.2" fill="#04151E" opacity="0.42"/>
+    <path class="rex-camper-beam" d="M60 16.5 72 11v22L60 27.5Z" fill="url(#rexCamperBeam)"/>
+    <rect x="17" y="11.6" width="8.5" height="3.2" rx="1.6" fill="#061923"/>
+    <rect x="40" y="11.6" width="8.5" height="3.2" rx="1.6" fill="#061923"/>
+    <rect x="17" y="29.2" width="8.5" height="3.2" rx="1.6" fill="#061923"/>
+    <rect x="40" y="29.2" width="8.5" height="3.2" rx="1.6" fill="#061923"/>
+    <rect x="10" y="13.6" width="49" height="17.2" rx="5.6" fill="url(#rexCamperBody)" stroke="#0B2735" stroke-width="1.7"/>
+    <rect x="11.8" y="21.3" width="45.4" height="1.6" rx="0.8" fill="url(#rexCamperGold)"/>
+    <rect x="13.2" y="15" width="27.5" height="5" rx="1.5" fill="url(#rexCamperRoof)"/>
+    <path d="M15.6 16.4h22.7M15.6 18.6h22.7M21.6 15.4v4.2M30.6 15.4v4.2M36.7 15.4v4.2" stroke="#4FBBC4" stroke-opacity="0.45" stroke-width="0.7"/>
+    <rect x="19.8" y="23.9" width="12.8" height="5.6" rx="1.4" fill="url(#rexCamperRoof)"/>
+    <circle cx="26.2" cy="26.7" r="1.5" fill="#E9C16F" opacity="0.9"/>
+    <rect x="34.2" y="23.9" width="5.6" height="5.6" rx="1.2" fill="#BFEFF1" stroke="#0B2735" stroke-width="0.9"/>
+    <path d="M49.4 15.2 56.9 16.1c1 .1 1.8.9 2 1.9l.4 2.1H49.4Z" fill="url(#rexCamperGlass)" stroke="#0B2735" stroke-width="1"/>
+    <path d="M49.4 24.1h9.9l-.4 2.1c-.2 1-1 1.8-2 1.9l-7.5.9Z" fill="url(#rexCamperGlass)" stroke="#0B2735" stroke-width="1"/>
+    <path d="M42.8 15.6h4.2M42.8 28.9h4.2" stroke="#55D8CE" stroke-width="1.4" stroke-linecap="round"/>
+    <rect x="57.6" y="15.9" width="2.1" height="3.2" rx="1" fill="#FFF3C4"/>
+    <rect x="57.6" y="25.9" width="2.1" height="3.2" rx="1" fill="#FFF3C4"/>
+    <circle cx="59.1" cy="17.5" r="2.2" fill="#FFE7AC" opacity="0.35" class="rex-camper-headlight"/>
+    <circle cx="59.1" cy="27.5" r="2.2" fill="#FFE7AC" opacity="0.35" class="rex-camper-headlight"/>
+    <rect x="9.2" y="16.7" width="1.7" height="2.7" rx="0.8" fill="#E55B5B"/>
+    <rect x="9.2" y="25.6" width="1.7" height="2.7" rx="0.8" fill="#E55B5B"/>
+    <path d="M15.2 13.6h7.2" stroke="#E9C16F" stroke-width="1.1" stroke-linecap="round" opacity="0.85"/>
+  </svg>
+`;
 
 function MovingCamper({ routeCoords }: { routeCoords: [number, number][] }) {
   const map = useMap();
@@ -162,92 +233,103 @@ function MovingCamper({ routeCoords }: { routeCoords: [number, number][] }) {
     if (!startPositie) return;
     const icon = L.divIcon({
       className: 'rex-camper-marker-icon',
-      html: `<div class="rex-route-camper" style="width:48px;height:34px;display:grid;place-items:center;transform-origin:center;transition:transform 140ms ease-out;filter:drop-shadow(0 3px 4px rgba(0,0,0,.45));">
-        <svg viewBox="0 0 56 34" width="48" height="34" fill="none" aria-hidden="true">
-          <rect x="12" y="4" width="7" height="4.5" rx="1.6" fill="#092B38"/>
-          <rect x="12" y="25.5" width="7" height="4.5" rx="1.6" fill="#092B38"/>
-          <rect x="39" y="4" width="7" height="4.5" rx="1.6" fill="#092B38"/>
-          <rect x="39" y="25.5" width="7" height="4.5" rx="1.6" fill="#092B38"/>
-          <rect x="7" y="8" width="42" height="18" rx="5" fill="#F8FAFC" stroke="#092B38" stroke-width="2"/>
-          <path d="M37 10.5h6.2c1.2 0 2.3.7 3 1.8l1.6 2.7H37Z" fill="#65C7D0"/>
-          <path d="M37 23.5h6.2c1.2 0 2.3-.7 3-1.8l1.6-2.7H37Z" fill="#65C7D0"/>
-          <rect x="12" y="11" width="7" height="3.4" rx="1.2" fill="#9AE6EB"/>
-          <rect x="21" y="11" width="7" height="3.4" rx="1.2" fill="#9AE6EB"/>
-          <rect x="12" y="19.6" width="7" height="3.4" rx="1.2" fill="#9AE6EB"/>
-          <rect x="21" y="19.6" width="7" height="3.4" rx="1.2" fill="#9AE6EB"/>
-          <path d="M10 17h39" stroke="#55D8CE" stroke-width="1.6"/>
-          <rect x="30.5" y="13.5" width="5" height="7" rx="1.4" fill="#C7D6DC"/>
-        </svg>
+      html: `<div class="rex-route-camper" style="width:64px;height:39px;position:relative;display:grid;place-items:center;transform-origin:center;transition:transform 90ms linear,opacity 200ms ease;opacity:1;">
+        <span class="rex-route-camper-aura" aria-hidden="true"></span>
+        <span class="rex-route-camper-bob" aria-hidden="true">${CAMPER_SVG}</span>
       </div>`,
-      iconSize: [48, 34],
-      iconAnchor: [24, 17],
+      iconSize: [64, 39],
+      iconAnchor: [32, 20],
     });
-    markerRef.current = L.marker(startPositie, { icon }).addTo(map);
-    const timer = setInterval(() => {
+    markerRef.current = L.marker(startPositie, { icon, zIndexOffset: 900 }).addTo(map);
+    let animatieId = 0;
+    let vorigeTijd = performance.now();
+    let fadeTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const frame = (nu: number) => {
       const marker = markerRef.current;
-      if (!marker) return;
       const geo = geometrieRef.current;
-      if (geo.length < 2) return;
-      const maxProgress = geo.length - 1;
+      if (marker && geo.length >= 2) {
+        const dt = Math.min(48, Math.max(0, nu - vorigeTijd));
+        vorigeTijd = nu;
+        const maxProgress = geo.length - 1;
 
-      // Alleen resetten als de route zelf wijzigt (nieuwe endpoints), niet bij
-      // elke nieuwe geometry-array met dezelfde route.
-      const eerste = geo[0];
-      const laatste = geo[geo.length - 1];
-      const signatuur = `${eerste[0].toFixed(4)},${eerste[1].toFixed(4)}|${laatste[0].toFixed(4)},${laatste[1].toFixed(4)}`;
-      if (signatuur !== signatuurRef.current) {
-        signatuurRef.current = signatuur;
-        voortgangRef.current = 0;
-        hoekRef.current = 0;
-      }
-
-      let progress = voortgangRef.current + maxProgress * 0.0016;
-      if (progress >= maxProgress) progress = 0;
-      voortgangRef.current = progress;
-      const segment = Math.min(Math.floor(progress), maxProgress - 1);
-      const t = progress - segment;
-      const a = geo[segment];
-      const b = geo[segment + 1];
-      const lat = a[0] + (b[0] - a[0]) * t;
-      const lng = a[1] + (b[1] - a[1]) * t;
-      marker.setLatLng([lat, lng]);
-
-      // Camper-element lui (her)zoeken: getElement() kan direct na addTo nog null
-      // zijn; wie dan eenmalig vastlegt roteert daarna nooit meer.
-      if (camperElRef.current && !camperElRef.current.isConnected) camperElRef.current = null;
-      if (!camperElRef.current) {
-        camperElRef.current = marker.getElement()?.querySelector<HTMLElement>('.rex-route-camper') ?? null;
-      }
-      const camperElement = camperElRef.current;
-      if (camperElement) {
-        // Rijhoek uit de lokale wegtangens (±2 segmenten, licht gesmootht):
-        // de camper volgt de getekende weg ook in haarspeldbochten. Een brede
-        // chord (±12% van de route) wees daarentegen tot >90° af van de lokale
-        // rijrichting, waardoor de camper achteruit leek te rijden. De sprite
-        // is een bovenaanzicht met de voorkant naar rechts (+x), dus elke
-        // rijhoek oogt correct — een zijaanzicht oogde bij westelijke koersen
-        // onderste boven. In schermcoördinaten is x = oost en y = zuid
-        // (omgekeerd aan latitude), dus de rijhoek is atan2(zuid, oost):
-        // oost = 0 graden, zuid = 90, west = 180, noord = -90.
-        const idxA = Math.max(0, segment - 2);
-        const idxB = Math.min(geo.length - 1, segment + 3);
-        const pA = geo[idxA];
-        const pB = geo[idxB];
-        const gemiddeldeBreedte = ((pA[0] + pB[0]) / 2) * Math.PI / 180;
-        const oost = (pB[1] - pA[1]) * Math.cos(gemiddeldeBreedte);
-        const zuid = -(pB[0] - pA[0]);
-        if (oost !== 0 || zuid !== 0) {
-          const doelHoek = Math.atan2(zuid, oost) * 180 / Math.PI;
-          // Hoek continu bijhouden met genormaliseerd verschil ([-180, 180]):
-          // de camper draait altijd de kortste kant op en maakt nooit een looping.
-          const verschil = (((doelHoek - hoekRef.current) % 360) + 540) % 360 - 180;
-          hoekRef.current += verschil;
-          camperElement.style.transform = `rotate(${hoekRef.current}deg)`;
+        // Alleen resetten als de route zelf wijzigt (nieuwe endpoints), niet bij
+        // elke nieuwe geometry-array met dezelfde route.
+        const eerste = geo[0];
+        const laatste = geo[geo.length - 1];
+        const signatuur = `${eerste[0].toFixed(4)},${eerste[1].toFixed(4)}|${laatste[0].toFixed(4)},${laatste[1].toFixed(4)}`;
+        if (signatuur !== signatuurRef.current) {
+          signatuurRef.current = signatuur;
+          voortgangRef.current = 0;
+          hoekRef.current = 0;
+          vorigeTijd = nu;
         }
+
+        const duurMs = Math.max(12000, Math.min(24000, maxProgress * 200));
+        let progress = voortgangRef.current + (dt / duurMs) * maxProgress;
+        if (progress >= maxProgress) {
+          // Zachte herstart: camper vervaagt kort bij de bestemming en komt
+          // daarna weer op het vertrekpunt op.
+          progress = 0;
+          const camperEl = camperElRef.current;
+          if (camperEl) {
+            camperEl.style.opacity = '0';
+            if (fadeTimer) clearTimeout(fadeTimer);
+            fadeTimer = setTimeout(() => {
+              if (camperElRef.current) camperElRef.current.style.opacity = '1';
+            }, 180);
+          }
+        }
+        voortgangRef.current = progress;
+        const segment = Math.min(Math.floor(progress), maxProgress - 1);
+        const t = progress - segment;
+        const a = geo[segment];
+        const b = geo[segment + 1];
+        const lat = a[0] + (b[0] - a[0]) * t;
+        const lng = a[1] + (b[1] - a[1]) * t;
+        marker.setLatLng([lat, lng]);
+
+        // Camper-element lui (her)zoeken: getElement() kan direct na addTo nog null
+        // zijn; wie dan eenmalig vastlegt roteert daarna nooit meer.
+        if (camperElRef.current && !camperElRef.current.isConnected) camperElRef.current = null;
+        if (!camperElRef.current) {
+          camperElRef.current = marker.getElement()?.querySelector<HTMLElement>('.rex-route-camper') ?? null;
+        }
+        const camperElement = camperElRef.current;
+        if (camperElement) {
+          // Rijhoek uit de lokale wegtangens (±2 segmenten, licht gesmootht):
+          // de camper volgt de getekende weg ook in haarspeldbochten. Een brede
+          // chord (±12% van de route) wees daarentegen tot >90° af van de lokale
+          // rijrichting, waardoor de camper achteruit leek te rijden. De sprite
+          // is een bovenaanzicht met de voorkant naar rechts (+x), dus elke
+          // rijhoek oogt correct — een zijaanzicht oogde bij westelijke koersen
+          // onderste boven. In schermcoördinaten is x = oost en y = zuid
+          // (omgekeerd aan latitude), dus de rijhoek is atan2(zuid, oost):
+          // oost = 0 graden, zuid = 90, west = 180, noord = -90.
+          const idxA = Math.max(0, segment - 2);
+          const idxB = Math.min(geo.length - 1, segment + 3);
+          const pA = geo[idxA];
+          const pB = geo[idxB];
+          const gemiddeldeBreedte = ((pA[0] + pB[0]) / 2) * Math.PI / 180;
+          const oost = (pB[1] - pA[1]) * Math.cos(gemiddeldeBreedte);
+          const zuid = -(pB[0] - pA[0]);
+          if (oost !== 0 || zuid !== 0) {
+            const doelHoek = Math.atan2(zuid, oost) * 180 / Math.PI;
+            const verschil = (((doelHoek - hoekRef.current) % 360) + 540) % 360 - 180;
+            hoekRef.current += verschil;
+            camperElement.style.transform = `rotate(${hoekRef.current}deg)`;
+          }
+        }
+      } else {
+        vorigeTijd = nu;
       }
-    }, 40);
+      animatieId = requestAnimationFrame(frame);
+    };
+
+    animatieId = requestAnimationFrame(frame);
     return () => {
-      clearInterval(timer);
+      cancelAnimationFrame(animatieId);
+      if (fadeTimer) clearTimeout(fadeTimer);
       markerRef.current?.remove();
       markerRef.current = null;
       camperElRef.current = null;
@@ -256,10 +338,14 @@ function MovingCamper({ routeCoords }: { routeCoords: [number, number][] }) {
   return null;
 }
 
-export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7, highlights = [], dagen = 0, topPadding = 64, bottomPadding = 128, isRoundTripPreview = false }: LiveKaartProps) {
-  const routeGeometry = useMemo(
-    () => createRouteGeometry(routeCoords, isRoundTripPreview),
-    [routeCoords, isRoundTripPreview]
+export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7, highlights = [], dagen = 0, topPadding = 64, bottomPadding = 128, isRoundTripPreview = false, toonAlleLabels = false }: LiveKaartProps) {
+  const routeLegs = useMemo(
+    () => createRouteLegs(routeCoords, isRoundTripPreview, !toonAlleLabels),
+    [routeCoords, isRoundTripPreview, toonAlleLabels]
+  );
+  const routeGeometry = useMemo<[number, number][]>(
+    () => routeLegs.flatMap((leg, index) => (index === 0 ? leg : leg.slice(1))),
+    [routeLegs]
   );
   const tileUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 
@@ -268,11 +354,19 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
       <MapContainer center={center} zoom={zoom} scrollWheelZoom={false} zoomControl={false} style={{ height: '100%', width: '100%' }}>
         <TileLayer url={tileUrl} attribution='Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community' />
         <FitRoute routeCoords={routeGeometry} topPadding={topPadding} bottomPadding={bottomPadding} />
-        {routeCoords.length >= 2 && (
+        {routeLegs.length > 0 && (
           <>
-            <Polyline positions={routeGeometry} pathOptions={{ color: '#D6A23A', opacity: 0.38, weight: 20, lineCap: 'round', lineJoin: 'round' }} />
-            <Polyline positions={routeGeometry} pathOptions={{ color: '#092B38', opacity: 0.96, weight: 10, lineCap: 'round', lineJoin: 'round' }} />
-            <Polyline positions={routeGeometry} pathOptions={{ color: '#FFE7AC', weight: 4, lineCap: 'round', lineJoin: 'round' }} className="lo-polyline" />
+            {routeLegs.map((leg, index) => {
+              const legSleutel = `${index}-${leg[0][0].toFixed(3)}-${leg[0][1].toFixed(3)}-${leg[leg.length - 1][0].toFixed(3)}-${leg[leg.length - 1][1].toFixed(3)}`;
+              return (
+              <React.Fragment key={legSleutel}>
+                <Polyline positions={leg} className={`lo-route-seg lo-route-seg-${index}`} pathOptions={{ color: '#D6A23A', opacity: 0.36, weight: 20, lineCap: 'round', lineJoin: 'round' }} />
+                <Polyline positions={leg} className={`lo-route-seg lo-route-seg-${index}`} pathOptions={{ color: '#092B38', opacity: 0.96, weight: 10, lineCap: 'round', lineJoin: 'round' }} />
+                <Polyline positions={leg} className={`lo-route-seg lo-route-seg-${index}`} pathOptions={{ color: ROUTE_LEG_KLEUREN[index % ROUTE_LEG_KLEUREN.length], weight: 4, lineCap: 'round', lineJoin: 'round' }} />
+                <Polyline positions={leg} className={`lo-route-flow lo-route-flow-${index}`} pathOptions={{ color: '#FFF8E4', opacity: 0.92, weight: 2.2, dashArray: '1 18', lineCap: 'round', lineJoin: 'round' }} />
+              </React.Fragment>
+              );
+            })}
           </>
         )}
         {origin && (
@@ -289,15 +383,14 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
           <Marker
             key={s.i}
             position={s.coords}
-            icon={premiumMarker(
-              s.isDestination ? '#D6A637' : '#0B7A7B',
+            icon={medallionMarker(
               s.isDestination ? MAP_MARKER_SVG.destination : String(s.i + 1),
-              s.isDestination ? 36 : 32,
-              s.isDestination ? '#0B2735' : '#fff'
+              s.isDestination ? 38 : 34,
+              s.i * 450
             )}
           >
             <Popup><span className="text-xs font-bold text-[#0B2735]">{s.naam}</span></Popup>
-            {s.isDestination && (
+            {(s.isDestination || toonAlleLabels) && (
               <Tooltip permanent direction="top" offset={[0, -10]} className="!rounded-full !border-white/20 !bg-[#092B38]/90 !px-2 !py-1 !text-[10px] !font-extrabold !text-white">
                 {s.naam}
               </Tooltip>
@@ -308,7 +401,7 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
           <Marker
             key={`h-${h.i}`}
             position={h.coords}
-            icon={premiumMarker('#D6A637', MAP_MARKER_SVG.star, 28, '#0B2735')}
+            icon={medallionMarker(MAP_MARKER_SVG.star, 30)}
           >
             <Popup><span className="text-xs font-bold text-[#0B2735]">★ {h.naam}</span></Popup>
           </Marker>

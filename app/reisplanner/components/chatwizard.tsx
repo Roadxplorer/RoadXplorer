@@ -23,7 +23,13 @@ import Link from 'next/link';
 import LiveReisOverzicht from './live-reis-overzicht';
 import type { JourneyData, JourneyEditSection, JourneyStop } from './rex-live-journey';
 import { fetchDestinationImage, fallbackImage, IMAGE_MAP } from './destination-images';
-import { meerlandenWaarschuwingen } from '@/lib/landgrenzen';
+import {
+  meerlandenWaarschuwingen,
+  controleerLandenCombinatie,
+  kanLandToevoegen,
+  landReisgebied,
+  LAND_CENTRA,
+} from '@/lib/landgrenzen';
 
 const ReXLiveJourney = dynamic(() => import('./rex-live-journey'), { ssr: false });
 import {
@@ -66,6 +72,7 @@ import {
   Share2,
   Plus,
   Minus,
+  Lock,
 } from 'lucide-react';
 
 // Verberg de betaalde huuropties (camper/caravan via RoadXplorer) via een
@@ -424,6 +431,7 @@ export default function ChatWizard({
   const [showReviewModal, setShowReviewModal] = useState(false);
   const reviewHeropenenRef = useRef(false);
   const [meerlandenAkkoord, setMeerlandenAkkoord] = useState(false);
+  const landenSanitatieRef = useRef('');
   const meerlandenAkkoordSleutel = `${(profiel.multiCountryLijst || []).join('|')}::${profiel.totaalNachten || 0}::${profiel.startDatum || ''}::${profiel.eindDatum || ''}::${profiel.datumsFlexibel ? 'f' : 'v'}`;
   const meerlandenAkkoordSleutelRef = useRef(meerlandenAkkoordSleutel);
   useEffect(() => {
@@ -645,6 +653,30 @@ export default function ChatWizard({
     ? geocodeReisStart.coords
     : null;
 
+  const meerlandenLijst: string[] = React.useMemo(
+    () => (Array.isArray(profiel.multiCountryLijst) ? profiel.multiCountryLijst : []),
+    [profiel.multiCountryLijst],
+  );
+  const meerlandenWaarschuwingenLijst = meerlandenWaarschuwingen(meerlandenLijst, {
+    nachten: Number(profiel.totaalNachten) || null,
+    isFlyDrive: reisStijl === 'fly_drive',
+  });
+  const landenCombinatie = controleerLandenCombinatie(meerlandenLijst);
+  const gekozenReisgebied = landReisgebied(meerlandenLijst[0] || '');
+  const autoDetectGebied = autoDetectedCountry ? landReisgebied(autoDetectedCountry.naam) : null;
+  const autoDetectConflicten = autoDetectGebied
+    ? meerlandenLijst.filter((naam: string) => {
+        const gebied = landReisgebied(naam);
+        return gebied !== null && gebied.id !== autoDetectGebied.id;
+      })
+    : [];
+  const autoDetectConflictMelding = autoDetectedCountry && autoDetectConflicten.length > 0
+    ? `Je start- en eindpunt liggen in ${autoDetectedCountry.naam} (${autoDetectGebied?.label}). De gekozen landen ${autoDetectConflicten.join(', ')} vallen buiten dit reisgebied. Verwijder ${autoDetectConflicten.length === 1 ? 'dit land' : 'deze landen'} of pas je locaties aan.`
+    : null;
+  const landenBlokkade = !landenCombinatie.compatibel
+    ? landenCombinatie.melding
+    : autoDetectConflictMelding;
+
   // Geocode bestemming voor de live journey-kaart
   useEffect(() => {
     let cancelled = false;
@@ -763,6 +795,31 @@ export default function ChatWizard({
       });
     });
 
+    // Meerlanden-routepreview: zolang er nog geen dagplanning is, teken een
+    // route door alle gekozen landen in routevolgorde (met bewegende camper).
+    let landenPreviewActief = false;
+    if (stops.length === 0 && lijst.length === 0 && meerlandenLijst.length >= 2) {
+      const landStops: JourneyStop[] = [];
+      meerlandenLijst.forEach((naam: string, index: number) => {
+        const land = WORLD_DESTINATIONS.find((item) => item.naam === naam);
+        const centrum = land ? LAND_CENTRA[land.code] : undefined;
+        if (!centrum) return;
+        landStops.push({
+          id: `land-${index}-${land?.code ?? naam}`,
+          name: naam,
+          coordinates: [centrum[1], centrum[0]],
+          type: index === meerlandenLijst.length - 1 ? 'destination' : 'stop',
+          image: land
+            ? countryImages[land.code] || IMAGE_MAP[land.code] || fallbackImage(naam)
+            : fallbackImage(naam),
+        });
+      });
+      if (landStops.length >= 2) {
+        stops.push(...landStops);
+        landenPreviewActief = true;
+      }
+    }
+
     if (stops.length === 0 && lijst.length === 0) {
       highlights.forEach((highlight, index) => {
         const coordinates = readCoordinates(highlight);
@@ -784,7 +841,7 @@ export default function ChatWizard({
       Math.abs(lastStop.coordinates[0] - bestemmingCoords[0]) < 0.01 &&
       Math.abs(lastStop.coordinates[1] - bestemmingCoords[1]) < 0.01
     );
-    if (bestemmingCoords && (isFlyDrive || stops.length === 0) && !bestemmingIsLaatsteStop) {
+    if (bestemmingCoords && !landenPreviewActief && (isFlyDrive || stops.length === 0) && !bestemmingIsLaatsteStop) {
       stops.push({
         id: 'destination-endpoint',
         name: routeEndName || 'Bestemming',
@@ -843,9 +900,10 @@ export default function ChatWizard({
       },
       stops,
       previewRouteCoordinates,
+      multiCountryPreview: landenPreviewActief,
       nextStop: previewRouteCoordinates ? undefined : stops[0]?.name,
     };
-  }, [profiel, bestemmingCoords, reisStartCoords, displayBestemming, displayVertrek, countryImages, reisStijl, bestemmingLabel, eindpuntQuery, startpuntQuery]);
+  }, [profiel, bestemmingCoords, reisStartCoords, displayBestemming, displayVertrek, countryImages, reisStijl, bestemmingLabel, eindpuntQuery, startpuntQuery, meerlandenLijst]);
 
   const handleJourneyEdit = (section: JourneyEditSection) => {
     if (toonGeneratieScherm) return;
@@ -951,6 +1009,32 @@ export default function ChatWizard({
       setToasts(prev => prev.filter(t => t.id !== id));
     }, 4000);
   };
+
+  // Vangnet: ook bij geladen, gedeelde of razendsnel gekozen profielen mag er
+  // nooit een onlogische landencombinatie in de state blijven staan.
+  useEffect(() => {
+    if (meerlandenLijst.length < 2 || landenCombinatie.compatibel) return;
+    const eersteGebied = landReisgebied(meerlandenLijst[0]);
+    if (!eersteGebied) return;
+    const behouden = meerlandenLijst.filter((naam, index) => index === 0 || landReisgebied(naam)?.id === eersteGebied.id);
+    const verwijderd = meerlandenLijst.filter((naam) => !behouden.includes(naam));
+    if (verwijderd.length === 0) return;
+    const sleutel = meerlandenLijst.join('|');
+    if (landenSanitatieRef.current === sleutel) return;
+    landenSanitatieRef.current = sleutel;
+    setProfiel((prev: any) => {
+      const vorigeLijst: string[] = Array.isArray(prev.multiCountryLijst) ? prev.multiCountryLijst : [];
+      const magBlijven = (naam: string) => behouden.includes(naam);
+      const nieuweLijst = vorigeLijst.filter(magBlijven);
+      const vorigeAlsTekst = vorigeLijst.join(', ');
+      return {
+        ...prev,
+        multiCountryLijst: nieuweLijst,
+        bestemming: String(prev.bestemming || '').trim() === vorigeAlsTekst ? nieuweLijst.join(', ') : prev.bestemming,
+      };
+    });
+    showToast(`${verwijderd.join(', ')} ${verwijderd.length === 1 ? 'valt' : 'vallen'} buiten het reisgebied van ${meerlandenLijst[0]} en ${verwijderd.length === 1 ? 'is' : 'zijn'} verwijderd.`, 'info');
+  }, [meerlandenLijst, landenCombinatie.compatibel]);
 
   // Swipe gesture handler for step navigation
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -1258,6 +1342,10 @@ export default function ChatWizard({
   };
 
   const handleBevestigDatums = () => {
+    if (landenBlokkade) {
+      showToast(landenBlokkade);
+      return;
+    }
     if (profiel.datumsFlexibel) {
       const nachten = Number(profiel.totaalNachten) || 0;
       if (nachten < 1) {
@@ -1322,14 +1410,23 @@ setProfiel((prev: any) => {
   };
 
   const toggleLand = (landNaam: string) => {
-    setProfiel((prev: any) => {
-      const huidigeLijst: string[] = Array.isArray(prev.multiCountryLijst) ? [...prev.multiCountryLijst] : [];
-      let nieuweLijst: string[];
-      if (huidigeLijst.includes(landNaam)) {
-        nieuweLijst = huidigeLijst.filter((l) => l !== landNaam);
-      } else {
-        nieuweLijst = [...huidigeLijst, landNaam];
+    const huidigeLijst: string[] = Array.isArray(profiel.multiCountryLijst) ? profiel.multiCountryLijst : [];
+    if (!huidigeLijst.includes(landNaam)) {
+      const check = kanLandToevoegen(huidigeLijst, landNaam);
+      if (!check.toegestaan) {
+        showToast(check.melding || 'Dit land valt buiten het gekozen reisgebied.');
+        return;
       }
+    }
+    setProfiel((prev: any) => {
+      const lijst: string[] = Array.isArray(prev.multiCountryLijst) ? [...prev.multiCountryLijst] : [];
+      if (!lijst.includes(landNaam)) {
+        const check = kanLandToevoegen(lijst, landNaam);
+        if (!check.toegestaan) return prev;
+      }
+      const nieuweLijst = lijst.includes(landNaam)
+        ? lijst.filter((l) => l !== landNaam)
+        : [...lijst, landNaam];
       return {
         ...prev,
         multiCountryLijst: nieuweLijst,
@@ -1376,6 +1473,10 @@ setProfiel((prev: any) => {
   };
 
   const handleBevestigBestemming = async () => {
+    if (landenBlokkade) {
+      showToast(landenBlokkade);
+      return;
+    }
     if (reisStijl === 'fly_drive') {
       if (!profiel.vertrekLocatie || profiel.vertrekLocatie.trim().length === 0) {
         showToast('Vul eerst je vertreklocatie in.');
@@ -1726,6 +1827,14 @@ rexReactie,
 
   const handleStartGeneratie = async () => {
     if (isPlanningGenereren || wachtOpGeneratieBevestiging) return;
+    if (landenBlokkade) {
+      showToast(landenBlokkade);
+      return;
+    }
+    if ((profiel.multiCountryLijst?.length || 0) >= 2 && !meerlandenAkkoord) {
+      showToast('Bevestig eerst de waarschuwing over jullie landenkeuze en reisduur.');
+      return;
+    }
     // Bij opnieuw proberen vanuit de foutmelding direct het generatiescherm
     // vasthouden (geen flits terug naar de chatwizard).
     if (generationError) setIsPlanningGenereren(true);
@@ -1746,11 +1855,6 @@ rexReactie,
   }, [stap]);
 
   const totaalReizigers = (Number(profiel.aantalPersonen) || 2) + (Number(profiel.aantalKinderen) || 0);
-  const meerlandenLijst: string[] = Array.isArray(profiel.multiCountryLijst) ? profiel.multiCountryLijst : [];
-  const meerlandenWaarschuwingenLijst = meerlandenWaarschuwingen(meerlandenLijst, {
-    nachten: Number(profiel.totaalNachten) || null,
-    isFlyDrive: reisStijl === 'fly_drive',
-  });
 
   // ----- Review-samenvatting vóór de AI-run (premium check-out) -----
   const formatReviewDatum = (iso?: string) => {
@@ -2407,7 +2511,16 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
 
                 {seizoenKaarten}
 
-                {meerlandenLijst.length >= 2 && meerlandenWaarschuwingenLijst.length > 0 && (
+                {landenBlokkade && (
+                  <div className="rounded-2xl border border-rose-300/80 bg-rose-50 p-4 space-y-1.5" role="alert">
+                    <p className="text-xs font-extrabold text-rose-900 flex items-center gap-1.5">
+                      <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600" /> Landen niet combineerbaar
+                    </p>
+                    <p className="text-[11px] font-semibold text-rose-900/90 leading-snug">{landenBlokkade}</p>
+                  </div>
+                )}
+
+                {!landenBlokkade && meerlandenLijst.length >= 2 && meerlandenWaarschuwingenLijst.length > 0 && (
                   <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 space-y-2.5">
                     <p className="text-xs font-extrabold text-[#0B2735]">Let op: reisduur en landen</p>
                     <ul className="space-y-1.5">
@@ -2434,7 +2547,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
 
                 <button 
                   onClick={handleBevestigDatums} 
-                  disabled={meerlandenLijst.length >= 2 && meerlandenWaarschuwingenLijst.length > 0 && !meerlandenAkkoord}
+                  disabled={Boolean(landenBlokkade) || (meerlandenLijst.length >= 2 && meerlandenWaarschuwingenLijst.length > 0 && !meerlandenAkkoord)}
                   className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Bevestig reisperiode &rarr;
@@ -2635,8 +2748,10 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                       </div>
                       <div className="flex flex-wrap gap-2">
                         {meerlandenLijst.map((landNaam, idx) => (
-                          <span key={landNaam} className="inline-flex items-center gap-1.5 rounded-full border border-[#0B7A7B]/25 bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#0B2735] shadow-xs">
-                            <span className="w-4 h-4 rounded-full bg-[#0B2735] text-white text-[9px] font-black flex items-center justify-center">{idx + 1}</span>
+                          <span key={landNaam} className="inline-flex items-center gap-1.5 rounded-full border border-[#D6A637]/40 bg-white/95 px-2 py-1.5 text-[11px] font-extrabold text-[#0B2735] shadow-[0_6px_16px_-8px_rgba(11,39,53,0.35)]">
+                            <span className="rex-medaille rex-medaille--sm relative shrink-0" aria-hidden="true">
+                              <span className="rex-medaille-inner">{idx + 1}</span>
+                            </span>
                             {landNaam}
                             <button type="button" onClick={() => verplaatsMeerland(idx, -1)} disabled={idx === 0} aria-label="Land naar voren" className="text-gray-400 hover:text-[#0B2735] disabled:opacity-25 cursor-pointer px-0.5">↑</button>
                             <button type="button" onClick={() => verplaatsMeerland(idx, 1)} disabled={idx === meerlandenLijst.length - 1} aria-label="Land naar achteren" className="text-gray-400 hover:text-[#0B2735] disabled:opacity-25 cursor-pointer px-0.5">↓</button>
@@ -2652,24 +2767,35 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                     </div>
                   )}
 
+                  {gekozenReisgebied && landenCombinatie.compatibel && !autoDetectConflictMelding && (
+                    <p className="flex items-center gap-2 rounded-xl border border-[#0B7A7B]/20 bg-[#F0F9F9] px-3 py-2 text-[11px] font-bold text-[#0B4455]">
+                      <Globe className="h-3.5 w-3.5 shrink-0 text-[#0B7A7B]" />
+                      Reisgebied: {gekozenReisgebied.label}. Je kunt alleen landen binnen dit reisgebied toevoegen.
+                    </p>
+                  )}
+
                   {/* Destination Cards */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
                     {filteredDestinations.map((land) => {
                       const isAutomatischGekozen = autoDetectedCountry?.code === land.code;
                       const isGekozen = isAutomatischGekozen || (profiel.multiCountryLijst || []).includes(land.naam);
                       const volgordeNummer = meerlandenLijst.indexOf(land.naam) + 1;
-                      const isFlyDrive = land.flyDrive;
+                      const toevoegCheck = isGekozen ? { toegestaan: true } : kanLandToevoegen(meerlandenLijst, land.naam);
+                      const isNietCombineerbaar = !isGekozen && !toevoegCheck.toegestaan;
                       return (
                         <button
                           key={land.code}
                           type="button"
                           aria-pressed={isGekozen}
-                          disabled={isAutomatischGekozen}
+                          disabled={isAutomatischGekozen || isNietCombineerbaar}
+                          title={isNietCombineerbaar ? (toevoegCheck.melding || 'Niet combineerbaar met de gekozen landen') : undefined}
                           onClick={() => toggleLand(land.naam)}
                           className={`relative group rounded-2xl overflow-hidden border transition-all duration-200 ${
-                            isGekozen
-                              ? 'border-[#0B7A7B] shadow-[0_0_0_2px_rgba(11,122,123,0.3)]'
-                              : 'border-gray-100 hover:border-[#0B7A7B]/50 hover:shadow-md'
+                            isNietCombineerbaar
+                              ? 'border-gray-100 opacity-45 saturate-50 cursor-not-allowed'
+                              : isGekozen
+                                ? 'border-[#D6A637] shadow-[0_0_0_2px_rgba(214,166,55,0.45),0_18px_34px_-20px_rgba(6,25,35,0.55)]'
+                                : 'border-gray-100 hover:border-[#0B7A7B]/50 hover:shadow-md'
                           }`}
                         >
                           <img
@@ -2693,9 +2819,19 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                              </div>
                           </div>
                           {isGekozen && (
-                            <div className="absolute top-2 right-2 w-7 h-7 rounded-full bg-[#10B981]/95 text-white text-xs font-black flex items-center justify-center shadow-md backdrop-blur-sm">
-                              {volgordeNummer > 0 ? volgordeNummer : <Check className="w-4 h-4" />}
-                            </div>
+                            <span
+                              className="rex-medaille absolute top-2.5 right-2.5"
+                              aria-label={volgordeNummer > 0 ? `${volgordeNummer}e land in de route` : 'Gekozen'}
+                            >
+                              <span className="rex-medaille-inner">
+                                {volgordeNummer > 0 ? volgordeNummer : <Check className="w-4 h-4" />}
+                              </span>
+                            </span>
+                          )}
+                          {isNietCombineerbaar && (
+                            <span className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-full border border-white/15 bg-[#061923]/80 px-2 py-1 text-[9px] font-extrabold uppercase tracking-[0.08em] text-white/85 backdrop-blur-sm">
+                              <Lock className="h-3 w-3 text-[#E9C16F]" /> Ander gebied
+                            </span>
                           )}
                         </button>
                       );
@@ -2731,7 +2867,16 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
 
                 {seizoenKaarten}
 
-                {meerlandenLijst.length >= 2 && (
+                {landenBlokkade && (
+                  <div className="rounded-2xl border border-rose-300/80 bg-rose-50 p-4 space-y-1.5" role="alert">
+                    <p className="text-xs font-extrabold text-rose-900 flex items-center gap-1.5">
+                      <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600" /> Landen niet combineerbaar
+                    </p>
+                    <p className="text-[11px] font-semibold text-rose-900/90 leading-snug">{landenBlokkade}</p>
+                  </div>
+                )}
+
+                {!landenBlokkade && meerlandenLijst.length >= 2 && (
                   <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 space-y-2.5">
                     <p className="text-xs font-extrabold text-[#0B2735]">Meerdere landen: controleer de route</p>
                     <p className="text-[11px] text-amber-900/90 leading-snug">
@@ -2763,7 +2908,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
 
                 <button
                   onClick={handleBevestigBestemming}
-                  disabled={bestemmingBezig || (meerlandenLijst.length >= 2 && !meerlandenAkkoord)}
+                  disabled={bestemmingBezig || Boolean(landenBlokkade) || (meerlandenLijst.length >= 2 && !meerlandenAkkoord)}
                   className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {bestemmingBezig ? 'Bezig met zoeken…' : <>Bevestig bestemming &rarr;</>}
@@ -3228,6 +3373,15 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                 </h3>
                 <p className="text-sm text-gray-600">Bekijk jullie reisbrief rechts. ReX gebruikt die om de route en etappes uit te werken.</p>
 
+                {landenBlokkade && (
+                  <div className="rounded-2xl border border-rose-300/80 bg-rose-50 p-4 space-y-1.5" role="alert">
+                    <p className="text-xs font-extrabold text-rose-900 flex items-center gap-1.5">
+                      <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600" /> Landen niet combineerbaar
+                    </p>
+                    <p className="text-[11px] font-semibold text-rose-900/90 leading-snug">{landenBlokkade}</p>
+                  </div>
+                )}
+
                 {isSharedMode && generationInfo && (
                   <div className="rounded-xl bg-[#EEF9F9] border border-teal-200 px-3 py-2.5 space-y-1.5">
                     <p className="text-[11px] font-extrabold text-[#0B2735]">Samen bevestigen om te genereren</p>
@@ -3257,7 +3411,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                 {!(isSharedMode && shareRole === 'view') && (
                   <button
                     onClick={() => setShowReviewModal(true)}
-                    disabled={isPlanningGenereren || wachtOpGeneratieBevestiging}
+                    disabled={isPlanningGenereren || wachtOpGeneratieBevestiging || Boolean(landenBlokkade)}
                     aria-busy={isPlanningGenereren || wachtOpGeneratieBevestiging}
                     className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md flex items-center justify-center gap-2 cursor-pointer transition disabled:opacity-70 disabled:cursor-default"
                   >
@@ -3752,7 +3906,16 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                 </div>
               )}
 
-              {meerlandenLijst.length >= 2 && (
+              {landenBlokkade && (
+                <div className="rounded-2xl border border-rose-300/40 bg-rose-500/10 p-4 space-y-1.5" role="alert">
+                  <p className="text-[10px] font-black uppercase tracking-[0.14em] text-rose-200 flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5" /> Landen niet combineerbaar
+                  </p>
+                  <p className="text-[11px] font-semibold text-rose-50/90 leading-snug">{landenBlokkade}</p>
+                </div>
+              )}
+
+              {!landenBlokkade && meerlandenLijst.length >= 2 && (
                 <div className="rounded-2xl bg-white/[0.05] border border-white/10 p-4 space-y-2">
                   <p className="text-[10px] font-black uppercase tracking-[0.14em] text-teal-200/70">Landen &amp; routevolgorde</p>
                   <p className="text-xs font-bold text-white">
@@ -3785,7 +3948,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                 </button>
                 <button
                   type="button"
-                  disabled={isPlanningGenereren || wachtOpGeneratieBevestiging || (meerlandenLijst.length >= 2 && !meerlandenAkkoord)}
+                  disabled={isPlanningGenereren || wachtOpGeneratieBevestiging || Boolean(landenBlokkade) || (meerlandenLijst.length >= 2 && !meerlandenAkkoord)}
                   onClick={() => {
                     setShowReviewModal(false);
                     void handleStartGeneratie();

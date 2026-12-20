@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getConcreteWandelingen } from '../../reisplanner/wandelingen';
 import { parseReisvoorzieningen } from '../../reisplanner/reisvoorzieningen';
 import { isVlagOfKaartBeeld, LANDMARK_BY_DESTINATION } from '../../reisplanner/components/destination-images';
+import { controleerLandenCombinatie } from '@/lib/landgrenzen';
 import { createClient } from '@supabase/supabase-js';
 
 export const maxDuration = 300;
@@ -596,6 +597,13 @@ Laat 'dagAanpassingen' leeg en 'dagVolgorde' leeg ([]) als er geen wijziging nod
       const gekozenLandenRoute: string[] = Array.isArray(sanitizedProfiel?.multiCountryLijst)
         ? sanitizedProfiel.multiCountryLijst.map((l: any) => String(l || '').trim()).filter(Boolean)
         : [];
+      const landenCombinatie = controleerLandenCombinatie(gekozenLandenRoute);
+      if (!landenCombinatie.compatibel) {
+        return NextResponse.json(
+          { success: false, fout: landenCombinatie.melding || 'De gekozen landen kunnen niet in één autoreis worden gecombineerd.' },
+          { status: 400 }
+        );
+      }
       const landen = gekozenLandenRoute.length > 0 ? gekozenLandenRoute.join(', ') : bestemming;
       const landenVolgordeTekst = gekozenLandenRoute.length > 0
         ? gekozenLandenRoute.map((l: string, i: number) => `${i + 1}. ${l}`).join(' → ')

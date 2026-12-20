@@ -255,6 +255,132 @@ body {
 .lo-polyline { stroke-dasharray: 3000; stroke-dashoffset: 3000; animation: loPolyDraw 2.2s ease-in-out 0.3s forwards; }
 @keyframes loPolyDraw { to { stroke-dashoffset: 0; } }
 
+.lo-polyline-flow { stroke-dasharray: 1 18; animation: loRouteFlow 1.6s linear infinite; }
+@keyframes loRouteFlow { to { stroke-dashoffset: -38; } }
+
+/* Meerlanden-route: elke leg tekent na elkaar, zodat je land voor land ziet verschijnen */
+.lo-route-seg { stroke-dasharray: 3000; stroke-dashoffset: 3000; animation: loPolyDraw 1.15s ease-in-out forwards; }
+.lo-route-seg.lo-route-seg-0 { animation-delay: 0.25s; }
+.lo-route-seg.lo-route-seg-1 { animation-delay: 0.95s; }
+.lo-route-seg.lo-route-seg-2 { animation-delay: 1.65s; }
+.lo-route-seg.lo-route-seg-3 { animation-delay: 2.35s; }
+.lo-route-seg.lo-route-seg-4 { animation-delay: 3.05s; }
+.lo-route-seg.lo-route-seg-5 { animation-delay: 3.75s; }
+.lo-route-seg.lo-route-seg-6 { animation-delay: 4.45s; }
+.lo-route-seg.lo-route-seg-7 { animation-delay: 5.15s; }
+.lo-route-flow { stroke-dasharray: 1 18; opacity: 0; animation: loRouteFlowIn 0.5s ease forwards, loRouteFlow 1.6s linear infinite; }
+.lo-route-flow.lo-route-flow-0 { animation-delay: 1.1s; }
+.lo-route-flow.lo-route-flow-1 { animation-delay: 1.8s; }
+.lo-route-flow.lo-route-flow-2 { animation-delay: 2.5s; }
+.lo-route-flow.lo-route-flow-3 { animation-delay: 3.2s; }
+.lo-route-flow.lo-route-flow-4 { animation-delay: 3.9s; }
+.lo-route-flow.lo-route-flow-5 { animation-delay: 4.6s; }
+.lo-route-flow.lo-route-flow-6 { animation-delay: 5.3s; }
+.lo-route-flow.lo-route-flow-7 { animation-delay: 6s; }
+@keyframes loRouteFlowIn { to { opacity: 0.92; } }
+
+/* Premium rijdende camper in het live reisverslag */
+.rex-route-camper { filter: drop-shadow(0 5px 7px rgba(0, 0, 0, 0.45)); }
+.rex-route-camper-bob { display: block; width: 100%; height: 100%; animation: rexCamperBob 1.8s ease-in-out infinite; }
+.rex-route-camper-bob svg { display: block; width: 100%; height: 100%; }
+@keyframes rexCamperBob {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-0.8px) scale(1.015); }
+}
+.rex-route-camper-aura {
+  position: absolute;
+  inset: 12% 18%;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(233, 193, 111, 0.5) 0%, rgba(233, 193, 111, 0) 68%);
+  filter: blur(5px);
+  pointer-events: none;
+  animation: rexCamperAura 2.4s ease-in-out infinite;
+}
+@keyframes rexCamperAura {
+  0%, 100% { opacity: 0.55; transform: scale(0.9); }
+  50% { opacity: 0.95; transform: scale(1.12); }
+}
+.rex-camper-headlight { animation: rexCamperHeadlight 1.9s ease-in-out infinite; }
+@keyframes rexCamperHeadlight {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.55; }
+}
+.rex-camper-beam { animation: rexCamperBeam 1.9s ease-in-out infinite; transform-origin: 60px 22px; }
+@keyframes rexCamperBeam {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 0.9; }
+}
+
+/* Premium order-medaille voor gekozen landen (1, 2, 3 ...) */
+.rex-medaille {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.65rem;
+  height: 2.65rem;
+  padding: 2.5px;
+  border-radius: 9999px;
+  background: conic-gradient(from 205deg, #fff6de 0deg, #d6a637 78deg, #8d6a22 150deg, #f7df9e 228deg, #c7952e 300deg, #fff6de 360deg);
+  box-shadow: 0 14px 30px rgba(2, 15, 22, 0.5), 0 0 0 1.5px rgba(255, 255, 255, 0.62), 0 0 0 3.5px rgba(6, 25, 35, 0.32), 0 0 26px rgba(233, 193, 111, 0.45);
+  animation: rexMedalIn 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.rex-medaille::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 9999px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.28), transparent 42%);
+  pointer-events: none;
+}
+.rex-map-medaille::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(233, 193, 111, 0.6);
+  opacity: 0;
+  pointer-events: none;
+  animation: rexMedalPulse 2.8s ease-out infinite;
+  animation-delay: var(--rex-pulse-delay, 0ms);
+}
+@keyframes rexMedalPulse {
+  0% { transform: scale(0.78); opacity: 0.8; }
+  70% { transform: scale(1.5); opacity: 0; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+.rex-medaille-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 32% 24%, #204b5d 0%, #0b2735 58%, #061923 100%);
+  color: #f3d58a;
+  font-family: var(--font-heading), sans-serif;
+  font-size: 1rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55), 0 0 12px rgba(233, 193, 111, 0.35);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.28), inset 0 -2px 6px rgba(0, 0, 0, 0.55);
+}
+.rex-medaille--sm {
+  width: 1.45rem;
+  height: 1.45rem;
+  padding: 1.5px;
+  box-shadow: 0 4px 10px rgba(2, 15, 22, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.3), 0 0 10px rgba(233, 193, 111, 0.25);
+}
+.rex-medaille--sm::after { inset: 1.5px; }
+.rex-medaille--sm .rex-medaille-inner { font-size: 0.68rem; }
+@keyframes rexMedalIn {
+  0% { opacity: 0; transform: scale(0.4) rotate(-25deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0); }
+}
+
 .lo-stat { opacity: 0; animation: loStatPop 0.5s cubic-bezier(0.34,1.56,0.64,1) forwards; }
 .lo-stat:nth-child(1) { animation-delay: 0.1s; }
 .lo-stat:nth-child(2) { animation-delay: 0.2s; }

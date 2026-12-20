@@ -38,6 +38,7 @@ export interface JourneyData {
   };
   stops: JourneyStop[];
   previewRouteCoordinates?: [number, number][];
+  multiCountryPreview?: boolean;
   nextStop?: string;
 }
 
@@ -204,11 +205,13 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
   const routeLineStops = (
     journey?.previewRouteCoordinates?.length
       ? [journey.trip.origin.name || 'Vertrekpunt', 'Rondreis']
-      : [
-          journey?.trip.origin.name || 'Vertrekpunt',
-          ...(journey?.stops.filter((stop) => stop.type !== 'destination').slice(0, 2).map((stop) => stop.name) || []),
-          journey?.trip.routeEndName || journey?.trip.destination || 'Bestemming',
-        ]
+      : journey?.multiCountryPreview
+        ? [journey.trip.origin.name || 'Vertrekpunt', ...journey.stops.map((stop) => stop.name)]
+        : [
+            journey?.trip.origin.name || 'Vertrekpunt',
+            ...(journey?.stops.filter((stop) => stop.type !== 'destination').slice(0, 2).map((stop) => stop.name) || []),
+            journey?.trip.routeEndName || journey?.trip.destination || 'Bestemming',
+          ]
   ).filter((name, index, stops) => index === 0 || name !== stops[index - 1]);
   const ingevuldeOnderdelen = [
     heeftStartpunt,
@@ -306,6 +309,7 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
           topPadding={mapPadding.top}
           bottomPadding={mapPadding.bottom}
           isRoundTripPreview={Boolean(journey?.previewRouteCoordinates?.length)}
+          toonAlleLabels={Boolean(journey?.multiCountryPreview)}
         />
       </div>
 
