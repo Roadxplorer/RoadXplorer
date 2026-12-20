@@ -67,6 +67,8 @@ import { getConcreteWandelingen } from '../wandelingen';
 import { parseReisvoorzieningen, type Reisvoorziening } from '../reisvoorzieningen';
 import { ReserveringModal } from './voertuig-reservering';
 import { berekenBetalingSchema, type BetalingSchema } from '@/lib/betalingen';
+import { getCampingLinks } from '@/lib/campinglinks';
+import { getLandTips, type LandTipCategorie } from '@/lib/landtips';
 import { haalReserveringenVoorReiziger, type Reservering } from '@/lib/reserveringen';
 
 interface ReisDashboardProps {
@@ -270,8 +272,12 @@ export default function ReisDashboard({
       if (!naam) return;
       const sleutel = `${idx}-${naam}`;
       const prijs = Number(camping?.prijs);
-      const url = camping?.affiliateUrl || camping?.url || camping?.boekingsUrl
-        || `https://www.google.com/search?q=${encodeURIComponent(naam + ' camping boeken')}`;
+      const campingLinks = getCampingLinks(
+        naam,
+        String(camping?.plaats || camping?.regio || dag?.eindpunt || ''),
+        camping?.affiliateUrl || camping?.url || camping?.boekingsUrl || camping?.website || null
+      );
+      const url = campingLinks.directUrl || campingLinks.zoekUrl;
       let prijsLabel = 'Prijs onbekend';
       if (Number.isFinite(prijs) && prijs > 0 && budgetBand) {
         if (budgetBand[1] != null && prijs > budgetBand[1]) prijsLabel = 'Boven dagbudget';
@@ -443,6 +449,8 @@ export default function ReisDashboard({
   const [activeDayIdx, setActiveDayIdx] = useState<number>(2); // Standaard Dag 3 geselecteerd zoals in design
   const [toonAlleDagen, setToonAlleDagen] = useState(false);
   const [routeVerhaalBezig, setRouteVerhaalBezig] = useState(false);
+  const [dagHighlightFotos, setDagHighlightFotos] = useState<Record<number, string>>({});
+  const [actieveTipLand, setActieveTipLand] = useState('');
 
   // Als een latere dag actief wordt (bijv. via de kaart of swipe), klap de
   // dagplanning automatisch open zodat de actieve dag altijd zichtbaar is.
@@ -911,7 +919,34 @@ export default function ReisDashboard({
     });
   }, [dagLijst, highlightsLijst, highlightFotoOverrides]);
 
-  // Unieke premium afbeelding per dag (geen dubbele foto's zolang de pool toereikend is).
+  // Zoek per dag de foto van de belangrijkste highlight van die dag (stad of natuur).
+  useEffect(() => {
+    let actief = true;
+    const dagen = Array.isArray(dagLijst) ? dagLijst : [];
+    (async () => {
+      for (let idx = 0; idx < dagen.length && actief; idx += 1) {
+        const dag: any = dagen[idx];
+        const extra = Array.isArray(dag?.extraHighlights) ? dag.extraHighlights : [];
+        const heeftLokaleFoto = extra.some((h: any) => typeof h?.foto === 'string' && /^https?:\/\//.test(h.foto));
+        const primair = extra.find((h: any) => String(h?.naam || h?.titel || '').trim());
+        const naam = String(primair?.naam || primair?.titel || '').trim();
+        if (!naam) continue;
+        if (heeftLokaleFoto || highlightFotoOverrides[naam.toLowerCase()]) continue;
+        try {
+          const url = await fetchPlaceImage(naam, 400);
+          if (!actief) return;
+          if (url) {
+            setDagHighlightFotos((prev) => (prev[idx] === url ? prev : { ...prev, [idx]: url }));
+          }
+        } catch {
+          // stille fallback naar de overige fotostrategieën
+        }
+      }
+    })();
+    return () => { actief = false; };
+  }, [dagLijst, highlightFotoOverrides]);
+
+  // Unieke premium afbeelding per dag (alleen als laatste terugvaloptie).
   const dagPremiumReeks = useMemo(
     () =>
       premiumUniekeReeks(
@@ -1799,6 +1834,19 @@ export default function ReisDashboard({
       : null,
     routebriefVoertuig ? String(routebriefVoertuig) : null,
   ].filter(Boolean) as string[];
+
+  const tipLanden = useMemo(() => {
+    const raw: string[] = Array.isArray(profiel?.multiCountryLijst) && profiel.multiCountryLijst.length > 0
+      ? profiel.multiCountryLijst.map((l: any) => String(l || '').trim())
+      : [String(bestemming || '').trim()];
+    const uniek: string[] = [];
+    raw.filter(Boolean).forEach((land) => {
+      if (!uniek.some((bestaand) => bestaand.toLowerCase() === land.toLowerCase())) uniek.push(land);
+    });
+    return uniek.slice(0, 4);
+  }, [profiel?.multiCountryLijst, bestemming]);
+  const actieveTipLandNaam = tipLanden.find((land) => land.toLowerCase() === actieveTipLand.toLowerCase()) || tipLanden[0] || '';
+  const actieveLandTips = getLandTips(actieveTipLandNaam);
 
   const genereerRouteVerhaal = async () => {
     if (routeVerhaalBezig) return;
@@ -2838,13 +2886,13 @@ export default function ReisDashboard({
                       aria-label={`Open ${dag.dagNr || `Dag ${idx + 1}`}: ${dag.titel || `${dag.startpunt} → ${dag.eindpunt}`}`}
                       onClick={() => {
                         setActiveDayIdx(idx);
-                        setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: dagPremiumReeks[idx] || dagHighlightFoto(dag) || dagHighlightAssignatie[idx] || fotoOverrides[`dag-${idx}`] || dag.foto });
+                        setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: dagHighlightFoto(dag) || dagHighlightAssignatie[idx] || dagHighlightFotos[idx] || fotoOverrides[`dag-${idx}`] || dag.foto });
                       }}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
                           setActiveDayIdx(idx);
-                          setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: dagPremiumReeks[idx] || dagHighlightFoto(dag) || dagHighlightAssignatie[idx] || fotoOverrides[`dag-${idx}`] || dag.foto });
+                          setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: dagHighlightFoto(dag) || dagHighlightAssignatie[idx] || dagHighlightFotos[idx] || fotoOverrides[`dag-${idx}`] || dag.foto });
                         }
                       }}
                       className={`card-premium p-3 sm:p-4 rounded-xl border border-white cursor-pointer flex items-center gap-3 sm:gap-4 touch-target focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1 bg-white shadow-sm transition ${
@@ -2854,7 +2902,7 @@ export default function ReisDashboard({
                       }`}
                     >
                       <img
-                        src={dagPremiumReeks[idx] || dagHighlightFoto(dag) || dagHighlightAssignatie[idx] || fotoOverrides[`dag-${idx}`] || dag.foto || destinationImage || fallbackImage(dag.titel || dag.eindpunt || `dag-${idx + 1}`, 400, 400)}
+                        src={dagHighlightFoto(dag) || dagHighlightAssignatie[idx] || dagHighlightFotos[idx] || fotoOverrides[`dag-${idx}`] || dag.foto || destinationImage || fallbackImage(dag.titel || dag.eindpunt || `dag-${idx + 1}`, 400, 400)}
                         alt={dag.titel || `Dag ${idx + 1}`}
                         loading="lazy"
                         decoding="async"
@@ -2997,6 +3045,71 @@ export default function ReisDashboard({
             variant="dashboard"
             landen={profiel?.multiCountryLijst || []}
           />
+
+          {/* PRAKTISCHE TIPS PER GESELECTEERD LAND */}
+          {tipLanden.length > 0 && actieveTipLandNaam && (
+            <div className={`overflow-hidden rounded-2xl border shadow-sm print:hidden ${donkereKaarten ? 'bg-[#092B38] border-white/10 text-white' : 'bg-white border-[#0B7A7B]/15'}`}>
+              <div className={`flex flex-wrap items-center justify-between gap-2 border-b px-3.5 py-3 ${donkereKaarten ? 'border-white/10' : 'border-gray-100'}`}>
+                <div className="flex items-center gap-2.5">
+                  <PremiumDashboardIcon icon={Info} tone="gold" size="sm" />
+                  <div>
+                    <p className={`text-xs font-black ${donkereKaarten ? 'text-white' : 'text-[#0B2735]'}`}>Praktische tips</p>
+                    <p className={`text-[10px] font-semibold ${donkereKaarten ? 'text-white/55' : 'text-gray-500'}`}>Per geselecteerd land · check actuele regels vóór vertrek</p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {tipLanden.map((land) => {
+                    const actief = land === actieveTipLandNaam;
+                    return (
+                      <button
+                        key={land}
+                        type="button"
+                        onClick={() => setActieveTipLand(land)}
+                        className={`rounded-full border px-2.5 py-1 text-[10px] font-extrabold transition cursor-pointer ${
+                          actief
+                            ? 'border-transparent bg-gradient-to-r from-[#E9C16F] to-[#D6A23A] text-[#0B2735] shadow-sm'
+                            : donkereKaarten
+                              ? 'border-white/15 bg-white/[0.06] text-white/75 hover:bg-white/[0.12]'
+                              : 'border-gray-200 bg-white text-gray-600 hover:border-[#0B7A7B] hover:text-[#0B2735]'
+                        }`}
+                      >
+                        {land}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2">
+                {actieveLandTips.tips.slice(0, 4).map((tip) => {
+                  const Icoon = tip.categorie === 'tol' ? Route
+                    : tip.categorie === 'milieu' ? Shield
+                      : tip.categorie === 'overnachten' ? Tent
+                        : tip.categorie === 'brandstof' ? Fuel
+                          : tip.categorie === 'seizoen' ? CalendarDays
+                            : tip.categorie === 'huisdier' ? Heart
+                              : tip.categorie === 'uitrusting' ? Car
+                                : AlertCircle;
+                  return (
+                    <div
+                      key={tip.titel}
+                      className={`flex items-start gap-2.5 rounded-xl border p-2.5 ${donkereKaarten ? 'bg-white/[0.05] border-white/10' : 'bg-[#F8FAFB] border-gray-200/70'}`}
+                    >
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#0B2735] to-[#0B4455] text-[#E9C16F] ring-1 ring-white/10 shadow-sm">
+                        <Icoon className="h-3.5 w-3.5" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className={`text-[11px] font-extrabold ${donkereKaarten ? 'text-white' : 'text-[#0B2735]'}`}>{tip.titel}</p>
+                        <p className={`mt-0.5 text-[10px] leading-relaxed ${donkereKaarten ? 'text-white/65' : 'text-gray-600'}`}>{tip.tekst}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className={`px-3.5 pb-2.5 text-[9px] font-semibold ${donkereKaarten ? 'text-white/40' : 'text-gray-400'}`}>
+                Bijgewerkt: {actieveLandTips.bijgewerkt} · Bronnen: ANWB, RDW, ADAC en officiële lokale instanties
+              </div>
+            </div>
+          )}
 
           {/* ONDER DE KAART: SNELLE BALK VOOR BEZIENSWAARDIGHEDEN OP BESTEMMING */}
           <div className={`rounded-xl border ${donkereKaarten ? 'bg-[#092B38] border-white/10' : kKaart} shadow-xs p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3`}>

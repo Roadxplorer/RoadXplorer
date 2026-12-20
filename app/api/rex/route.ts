@@ -828,7 +828,8 @@ STRIKTE EISEN VOOR RIJKE OUTPUT:
       - Voertuig moet realistisch rijbaar zijn op de geplande route (bergpassen, smalle wegen, campings).
 11. Genereer in "reisvoorzieningen" ruim voldoende praktische, BESTAANDE stops: per rijdag 2-3 tankstations (bij lange etappes > 300 km 3), per overnachting 1-2 supermarkten${metCampings ? ', meerdere ECHTE campings per regio (méér dan alleen de geplande overnachting), MEERDERE (2-3) echte gratis/goedkope camperplaatsen/aires/Stellplätze per overnachting/regio' : ', GEEN campings of camperplaatsen (de reiziger wil geen campingovernachtingen)'} (zet "gratis": true als gratis) en ferryverbindingen alleen als de route écht een overtocht gebruikt. Gebruik herkenbare namen en echte plaatsnamen met reële coördinaten, aanbevolenDag en korte, feitelijke uitleg. Verzin niets; laat onzekere stops weg.
 12. De LAATSTE dag van de reis is de TERUGREIS. Geef voor die laatste dag GEEN acsiCamping/overnachting en GEEN camping in "reisvoorzieningen" (wel tankstations/highlights indien van toepassing). De reis eindigt op de terugreis.
-13. Schrijf in "routeKernzin" één kernzin van maximaal 20 woorden die de rode draad van de hele reis samenvat. Zet in "routeRedenen" 3 tot 4 korte redenen waarom je voor dit HELE reisplan hebt gekozen, elk als object { "thema": "route|tempo|overnachting|beleving|praktisch", "titel": "2-4 woorden", "uitleg": "maximaal 15 woorden" }. Dek samen de route/volgorde, het tempo/afstanden, de overnachtingen, de highlights/sfeer en eventueel voertuig/praktisch. Gebruik alleen feiten uit deze planning; verzin geen nieuwe plaatsen of highlights.
+13. Vul "affiliateUrl" alleen in als je 100% zeker weet dat dit een bestaande, specifieke camping- of boekingspagina-URL is. Gebruik nooit een generieke homepage (zoals https://www.acsi.eu) of verzonnen URL; laat het veld anders leeg — de app maakt dan zelf veilige zoek- en boeklinks.
+14. Schrijf in "routeKernzin" één kernzin van maximaal 20 woorden die de rode draad van de hele reis samenvat. Zet in "routeRedenen" 3 tot 4 korte redenen waarom je voor dit HELE reisplan hebt gekozen, elk als object { "thema": "route|tempo|overnachting|beleving|praktisch", "titel": "2-4 woorden", "uitleg": "maximaal 15 woorden" }. Dek samen de route/volgorde, het tempo/afstanden, de overnachtingen, de highlights/sfeer en eventueel voertuig/praktisch. Gebruik alleen feiten uit deze planning; verzin geen nieuwe plaatsen of highlights.
 
 Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
 {
@@ -878,7 +879,7 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
         "lat": 60.1234,
         "lng": 6.5678,
         "kenmerk": "${metHotels ? 'Hotel • ' + hotelComfort + ' • bestaande voorzieningen' : `Geschikt voor ${isCaravan ? 'caravan' : 'camper'} • kernvoorzieningen`}",
-        "affiliateUrl": "https://www.acsi.eu"
+        "affiliateUrl": ""
       }
     }
   ],

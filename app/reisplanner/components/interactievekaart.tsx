@@ -22,6 +22,7 @@ import {
   Mouse
 } from 'lucide-react';
 import PremiumDashboardIcon from './premium-dashboard-icon';
+import { getCampingLinks } from '@/lib/campinglinks';
 import { fallbackImage } from './destination-images';
 import { parseReisvoorzieningen, type Reisvoorziening, type ReisvoorzieningType } from '../reisvoorzieningen';
 
@@ -653,22 +654,24 @@ export default function InteractieveKaart({
       moon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>',
     };
 
-    /* Premium map-pin: gradient bol met lichte highlight en puntje */
+    /* Premium map-pin: gelaagde glasbol met gouden ring, zachte glans en schaduw */
     const premiumMarker = (
       bg: string,
       content: string,
       size = 34,
-      border = '#fff',
-      glow = 'rgba(11,39,53,0.35)',
-      foreground = '#fff'
+      border = 'rgba(255,255,255,0.92)',
+      glow = 'rgba(2,15,22,0.45)',
+      foreground = '#fff',
+      ring = 'rgba(233,193,111,0.72)'
     ) => {
       const tail = Math.round(size * 0.42);
       const total = size + tail;
       return L.divIcon({
         className: 'custom-div-icon',
-        html: `<div style="position:relative;width:${size}px;height:${total}px;">
-            <div style="position:absolute;left:50%;top:${Math.round(size - tail * 0.28)}px;transform:translateX(-50%);width:0;height:0;border-left:${Math.round(tail * 0.6)}px solid transparent;border-right:${Math.round(tail * 0.6)}px solid transparent;border-top:${tail}px solid ${adjustColor(bg, -14)};filter:drop-shadow(0 5px 5px ${glow});"></div>
-            <div style="position:absolute;left:0;top:0;width:${size}px;height:${size}px;border-radius:50%;background:radial-gradient(circle at 50% 30%, ${adjustColor(bg, 22)}, ${bg} 58%, ${adjustColor(bg, -20)} 100%);color:${foreground};display:flex;align-items:center;justify-content:center;font-weight:900;font-size:${Math.round(size * 0.44)}px;border:2.5px solid ${border};box-shadow:0 8px 18px ${glow}, inset 0 1px 1px rgba(255,255,255,0.5);">
+        html: `<div class="rex-map-pin" style="position:relative;width:${size}px;height:${total}px;--rex-pin-size:${size}px;">
+            <div style="position:absolute;left:50%;top:${Math.round(size - tail * 0.3)}px;transform:translateX(-50%);width:0;height:0;border-left:${Math.round(tail * 0.58)}px solid transparent;border-right:${Math.round(tail * 0.58)}px solid transparent;border-top:${tail}px solid ${adjustColor(bg, -18)};filter:drop-shadow(0 5px 5px ${glow});"></div>
+            <div style="position:absolute;left:0;top:0;width:${size}px;height:${size}px;border-radius:50%;background:radial-gradient(circle at 32% 24%, ${adjustColor(bg, 26)}, ${bg} 55%, ${adjustColor(bg, -24)} 100%);color:${foreground};display:flex;align-items:center;justify-content:center;font-weight:900;font-size:${Math.round(size * 0.42)}px;border:2px solid ${border};box-shadow:0 10px 22px ${glow}, 0 0 0 2px ${ring}, inset 0 1px 2px rgba(255,255,255,0.55), inset 0 -3px 7px rgba(0,0,0,0.28);">
+              <span style="position:absolute;inset:3px;border-radius:50%;border:1px solid rgba(255,255,255,0.22);pointer-events:none;"></span>
               ${content}
             </div>
           </div>`,
@@ -678,23 +681,26 @@ export default function InteractieveKaart({
       });
     };
 
-    const startMarker = () => premiumMarker('#0B2735', markerIcons.home, 36, '#F4F6F7');
-    const destMarker = () => premiumMarker('#0B2735', markerIcons.destination, 36, '#F4F6F7');
-    const campingMarker = () => premiumMarker('#10B981', markerIcons.tent, 34, '#F4F6F7');
-    const dayMarker = (n: number) => premiumMarker('#0B7A7B', String(n), 32, '#F4F6F7');
+    const startMarker = () => premiumMarker('#0B2735', markerIcons.home, 36, 'rgba(243,213,138,0.9)', 'rgba(2,15,22,0.5)', '#F3D58A', 'rgba(233,193,111,0.85)');
+    const destMarker = () => premiumMarker('#0B2735', markerIcons.destination, 36, 'rgba(243,213,138,0.9)', 'rgba(2,15,22,0.5)', '#F3D58A', 'rgba(233,193,111,0.85)');
+    const campingMarker = () => premiumMarker('#0E7C66', markerIcons.tent, 34, 'rgba(255,255,255,0.92)', 'rgba(2,15,22,0.45)', '#FFF8E7', 'rgba(233,193,111,0.65)');
+    const dayMarker = (n: number) => premiumMarker('#0B6470', String(n), 32, 'rgba(243,213,138,0.88)', 'rgba(2,15,22,0.45)', '#FFF5DA', 'rgba(233,193,111,0.7)');
     const highlightPlannedMarker = (dag?: number) =>
       premiumMarker(
-        '#059669',
-        `${markerIcons.star}${dag !== undefined ? `<span style="position:absolute;top:-7px;right:-7px;min-width:16px;height:16px;padding:0 4px;border-radius:9999px;background:#0B2735;color:#fff;font-size:9px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 4px rgba(0,0,0,0.3);">${dag}</span>` : ''}`,
+        '#D6A23A',
+        `${markerIcons.star}${dag !== undefined ? `<span style="position:absolute;top:-7px;right:-7px;min-width:17px;height:17px;padding:0 4px;border-radius:9999px;background:#0B2735;color:#F3D58A;font-size:9px;font-weight:900;display:flex;align-items:center;justify-content:center;border:1.5px solid rgba(233,193,111,0.8);box-shadow:0 3px 6px rgba(0,0,0,0.35);">${dag}</span>` : ''}`,
         30,
-        '#F4F6F7'
+        'rgba(255,249,232,0.95)',
+        'rgba(2,15,22,0.45)',
+        '#0B2735',
+        'rgba(255,255,255,0.55)'
       );
-    const highlightAvailableMarker = () => premiumMarker('#D6A23A', markerIcons.star, 30, '#F4F6F7', 'rgba(0,0,0,0.35)', '#0B2735');
-    const tankstationMarker = () => premiumMarker('#DC2626', markerIcons.fuel, 30, '#F4F6F7');
-    const supermarktMarker = () => premiumMarker('#7C3AED', markerIcons.grocery, 30, '#F4F6F7');
-    const ferryMarker = () => premiumMarker('#0891B2', markerIcons.ferry, 32, '#F4F6F7');
-    const campingSuggestieMarker = () => premiumMarker('#0E7490', markerIcons.tent, 30, '#F4F6F7');
-    const camperplaatsMarker = () => premiumMarker('#16A34A', markerIcons.moon, 30, '#F4F6F7');
+    const highlightAvailableMarker = () => premiumMarker('#0B2735', markerIcons.star, 30, 'rgba(233,193,111,0.85)', 'rgba(0,0,0,0.4)', '#E9C16F', 'rgba(233,193,111,0.5)');
+    const tankstationMarker = () => premiumMarker('#B4533A', markerIcons.fuel, 27, 'rgba(255,255,255,0.82)', 'rgba(2,15,22,0.35)', '#FFF3E8', 'rgba(255,255,255,0.28)');
+    const supermarktMarker = () => premiumMarker('#5B5470', markerIcons.grocery, 27, 'rgba(255,255,255,0.82)', 'rgba(2,15,22,0.35)', '#F5F0FF', 'rgba(255,255,255,0.25)');
+    const ferryMarker = () => premiumMarker('#0E7490', markerIcons.ferry, 30, 'rgba(255,255,255,0.88)', 'rgba(2,15,22,0.4)', '#ECFEFF', 'rgba(233,193,111,0.45)');
+    const campingSuggestieMarker = () => premiumMarker('#0E7490', markerIcons.tent, 27, 'rgba(255,255,255,0.82)', 'rgba(2,15,22,0.35)', '#F0FDFA', 'rgba(255,255,255,0.25)');
+    const camperplaatsMarker = () => premiumMarker('#167A5B', markerIcons.moon, 27, 'rgba(255,255,255,0.82)', 'rgba(2,15,22,0.35)', '#F0FDF4', 'rgba(255,255,255,0.25)');
 
     // Helper: make color slightly darker for gradient
     function adjustColor(hex: string, amount: number): string {
@@ -728,7 +734,7 @@ export default function InteractieveKaart({
       let popup = '';
       if (s.kind === 'start') {
         icon = startMarker();
-        popup = `<b style="color:#0B2735">Start:</b> ${esc(s.label)}`;
+        popup = `<div class="rex-popup-kicker">Startpunt</div><div class="rex-popup-title">${esc(s.label)}</div>`;
       } else if (s.kind === 'camping') {
         icon = campingMarker();
         const camping = (s.raw && typeof s.raw === 'object') ? s.raw : {};
@@ -744,34 +750,39 @@ export default function InteractieveKaart({
               .map((t: string) => t.trim())
               .filter(Boolean)
               .slice(0, 5)
-              .map(
-                (t: string) =>
-                  `<span style="display:inline-block;background:#ECFDF5;color:#065F46;font-weight:700;font-size:10px;padding:2px 7px;border-radius:9999px;margin:3px 4px 0 0;">${esc(t)}</span>`
-              )
+              .map((t: string) => `<span class="rex-popup-chip">${esc(t)}</span>`)
               .join('')
           : '';
-        const acsiLink = camping.affiliateUrl
-          ? `<a href="${esc(camping.affiliateUrl)}" target="_blank" rel="noreferrer" style="display:inline-block;background:#0B7A7B;color:#fff;font-weight:800;font-size:11px;padding:6px 10px;border-radius:8px;text-decoration:none;">Bekijk camping ↗</a>`
+        const links = getCampingLinks(campingNaam, campingPlaats, camping.affiliateUrl);
+        const boekLink = links.directUrl
+          ? `<a class="rex-popup-btn rex-popup-btn--gold" href="${esc(links.directUrl)}" target="_blank" rel="noreferrer">Boek camping ↗</a>`
+          : `<a class="rex-popup-btn rex-popup-btn--gold" href="${esc(links.zoekUrl)}" target="_blank" rel="noreferrer">Zoek &amp; boek camping ↗</a>`;
+        const extraZoek = links.directUrl
+          ? `<a class="rex-popup-btn" href="${esc(links.zoekUrl)}" target="_blank" rel="noreferrer">ACSI zoeken ↗</a>`
           : '';
-        popup = `<div style="font-family:inherit;font-size:12px;min-width:230px;max-width:275px;">
-            <img src="${esc(campingFoto)}" alt="${esc(campingNaam)}" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=800&q=85'" style="width:100%;height:108px;object-fit:cover;border-radius:10px;margin-bottom:8px;" />
-            <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:0.05em;color:#0B7A7B;">
+        popup = `<div style="font-family:inherit;font-size:12px;width:268px;max-width:100%;">
+            <img class="rex-popup-photo" src="${esc(campingFoto)}" alt="${esc(campingNaam)}" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=800&q=85'" />
+            <div class="rex-popup-kicker">
               ${esc(dayLabels[s.dayIdx ?? 0] || 'Overnachting')}${typeof nachten === 'number' ? ` · ${nachten} ${nachten === 1 ? 'nacht' : 'nachten'}` : ''}
             </div>
-            <div style="font-weight:800;font-size:13px;color:#0B2735;margin-top:2px;line-height:1.2;">${esc(campingNaam)}</div>
-            ${campingPlaats ? `<div style="color:#4B5563;font-size:11px;margin-top:3px;">📍 ${esc(campingPlaats)}</div>` : ''}
-            ${kenmerkChips ? `<div style="margin-top:6px;">${kenmerkChips}</div>` : ''}
-            <div style="display:flex;align-items:center;gap:8px;margin-top:9px;flex-wrap:wrap;">
-              ${acsiLink}
-              <a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(campingNaam + ' ' + campingPlaats)}" target="_blank" rel="noreferrer" style="display:inline-block;background:#0B2735;color:#fff;font-weight:800;font-size:11px;padding:6px 10px;border-radius:8px;text-decoration:none;">Navigeer ↗</a>
+            <div class="rex-popup-title">${esc(campingNaam)}</div>
+            ${campingPlaats ? `<div class="rex-popup-sub">📍 ${esc(campingPlaats)}</div>` : ''}
+            ${kenmerkChips ? `<div style="margin-top:5px;">${kenmerkChips}</div>` : ''}
+            <div class="rex-popup-actions">
+              ${boekLink}
+              ${extraZoek}
+              <a class="rex-popup-btn" href="${esc(links.mapsUrl)}" target="_blank" rel="noreferrer">Navigeer ↗</a>
+            </div>
+            <div class="rex-popup-sub" style="margin-top:7px;font-weight:600;">
+              ${links.boekbaar ? 'Beschikbaarheid en prijzen bij de partner.' : 'Zoek de camping op ACSI/Eurocampings en boek bij de aanbieder.'}
             </div>
           </div>`;
       } else {
         const isLaatsteDag = (s.dayIdx ?? -1) === dagLijst.length - 1;
         icon = isLaatsteDag
-          ? premiumMarker('#0B7A7B', markerIcons.home, 32, '#F4F6F7')
+          ? premiumMarker('#0B2735', markerIcons.home, 32, 'rgba(243,213,138,0.9)', 'rgba(2,15,22,0.5)', '#F3D58A', 'rgba(233,193,111,0.85)')
           : dayMarker(s.dayIdx ?? 0);
-        popup = `<b style="color:#0B2735">${esc(dayLabels[s.dayIdx ?? 0])}</b><br><span style="color:#4B5563;font-size:11px;">${esc(s.label)}</span>`;
+        popup = `<div class="rex-popup-kicker">${esc(dayLabels[s.dayIdx ?? 0])}</div><div class="rex-popup-title">${esc(s.label)}</div>`;
       }
       const m = L.marker(s.pos, { icon }).addTo(group).bindPopup(popup).bindTooltip(esc(s.label), { direction: 'top', offset: [0, -12] });
       markerRefs.current[s.key] = m;
@@ -806,25 +817,25 @@ export default function InteractieveKaart({
       const highlightFallback = fallbackImage(h.naam, 400, 375);
       el.innerHTML = `
         <div style="font-family: inherit; font-size:12px;">
-          <div style="display:flex; gap:10px; align-items:flex-start; margin-bottom:8px;">
-            <img src="${highlightImg}" onerror="this.onerror=null;this.src='${highlightFallback}'" style="width:80px; height:75px; object-fit:cover; border-radius:10px; shrink-0; box-shadow:0 1px 3px rgba(0,0,0,0.1);" alt="${esc(h.naam)}" />
+          <div style="display:flex; gap:11px; align-items:flex-start; margin-bottom:8px;">
+            <img src="${highlightImg}" onerror="this.onerror=null;this.src='${highlightFallback}'" style="width:84px; height:84px; object-fit:cover; border-radius:14px; flex-shrink:0; border:1px solid rgba(255,255,255,0.14);" alt="${esc(h.naam)}" />
             <div style="flex:1; min-width:0;">
-              <div style="font-weight:800; font-size:13px; color:#0B2735; line-height:1.2;">${esc(h.naam)}</div>
-              <div style="font-size:10px; font-weight:700; color:#0B7A7B; margin-top:2px;">${esc(h.raw?.categorie || 'Bezienswaardigheid')}</div>
-              <div style="margin-top:4px;">
-                <span style="display:inline-block; font-size:11px; font-weight:800; padding:2px 8px; border-radius:9999px; ${isPlanned ? 'background:#DCFCE7; color:#166534;' : 'background:#FEF3C7; color:#92400E;'}">
+              <div class="rex-popup-kicker">${esc(h.raw?.categorie || 'Bezienswaardigheid')}</div>
+              <div class="rex-popup-title">${esc(h.naam)}</div>
+              <div style="margin-top:6px;">
+                <span class="rex-popup-chip" style="${isPlanned ? 'background:rgba(233,193,111,0.18);border-color:rgba(233,193,111,0.5);color:#F7E7B8;' : ''}">
                   ${isPlanned ? `★ Gepland in ${esc(dayLabels[plannedDay] || `Dag ${plannedDay + 1}`)}` : '★ Voeg toe aan een dag'}
                 </span>
               </div>
             </div>
           </div>
-          <div style="font-size:11px; color:#4B5563; line-height:1.35; margin-bottom:10px;">${esc(h.beschrijving || 'Mooie bezienswaardigheid op de bestemming.')}</div>
-          <div style="display:flex; gap:6px; align-items:center;">
-            <select data-role="day" style="flex:1; font-size:11px; padding:5px 6px; border:1px solid #d1d5db; border-radius:8px; background:#fff; font-weight:700; color:#0B2735;">${options}</select>
-            <button data-role="add" style="background:#057A55; color:#fff; font-weight:700; font-size:11px; padding:6px 10px; border-radius:8px; border:none; cursor:pointer; white-space:nowrap;">
+          <div class="rex-popup-text">${esc(h.beschrijving || 'Mooie bezienswaardigheid op de bestemming.')}</div>
+          <div style="display:flex; gap:6px; align-items:center; margin-top:9px;">
+            <select class="rex-popup-select" data-role="day">${options}</select>
+            <button class="rex-popup-btn rex-popup-btn--gold" data-role="add" style="white-space:nowrap;">
               ${isPlanned ? 'Verplaats' : '+ Voeg toe'}
             </button>
-            <button data-role="info" style="background:#fff; color:#0B2735; font-weight:700; font-size:11px; padding:5px 8px; border-radius:8px; border:1px solid #d1d5db; cursor:pointer;" title="Maps">Maps ↗</button>
+            <button class="rex-popup-btn" data-role="info" title="Maps">Maps ↗</button>
           </div>
         </div>`;
       const btnAdd = el.querySelector('[data-role="add"]') as HTMLButtonElement;
@@ -878,27 +889,31 @@ export default function InteractieveKaart({
           ? (v.gratis ? 'Gratis camperplaats' : 'Camperplaats')
           : 'Ferry';
       const dag = typeof v.aanbevolenDag === 'number' && dayLabels[v.aanbevolenDag - 1]
-        ? `<div style="color:#4B5563;font-size:11px;margin-top:3px;">${esc(dayLabels[v.aanbevolenDag - 1])}</div>`
-        : '';
-      const boekLink = v.type === 'ferry'
-        ? `<a href="https://www.google.com/search?q=${encodeURIComponent('veerboot boeken ' + v.naam + ' ' + (v.plaats || ''))}" target="_blank" rel="noreferrer" style="display:inline-block;margin-top:6px;margin-right:12px;background:#0891B2;color:#fff;font-weight:800;font-size:11px;padding:5px 9px;border-radius:8px;">Boek online ↗</a>`
+        ? `<div class="rex-popup-sub" style="margin-top:4px;">${esc(dayLabels[v.aanbevolenDag - 1])}</div>`
         : '';
       const isKamperen = v.type === 'camping' || v.type === 'camperplaats';
+      const vLinks = isKamperen
+        ? getCampingLinks(v.naam, v.plaats || '', (v as any).affiliateUrl || (v as any).website || null)
+        : null;
+      const boekLink = v.type === 'ferry'
+        ? `<a class="rex-popup-btn rex-popup-btn--teal" href="https://www.google.com/search?q=${encodeURIComponent('veerboot boeken ' + v.naam + ' ' + (v.plaats || ''))}" target="_blank" rel="noreferrer">Boek online ↗</a>`
+        : vLinks
+          ? `<a class="rex-popup-btn rex-popup-btn--gold" href="${esc(vLinks.directUrl || vLinks.zoekUrl)}" target="_blank" rel="noreferrer">${vLinks.directUrl ? 'Boek camping ↗' : 'Zoek &amp; boek ↗'}</a>`
+          : '';
       const kampeerFoto = isKamperen ? 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=800&q=85' : '';
-      const popup = `<div style="font-family:inherit;font-size:12px;min-width:210px;max-width:270px;">
-          ${isKamperen ? `<img src="${esc(kampeerFoto)}" alt="${esc(v.naam)}" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=800&q=85'" style="width:100%;height:96px;object-fit:cover;border-radius:10px;margin-bottom:7px;" />` : ''}
-          <b style="color:#0B2735;font-size:13px;">${esc(v.naam)}</b>
-          <div style="color:${kleur};font-weight:800;font-size:10px;text-transform:uppercase;letter-spacing:0.04em;margin-top:1px;">${label}${v.gratis ? ' · Gratis' : ''}</div>
-          ${v.plaats ? `<div style="color:#4B5563;font-size:11px;margin-top:2px;">📍 ${esc(v.plaats)}</div>` : ''}
-          ${v.beschrijving ? `<div style="color:#4B5563;font-size:11px;line-height:1.35;margin-top:4px;">${esc(v.beschrijving)}</div>` : ''}
+      const mapsUrl = vLinks
+        ? vLinks.mapsUrl
+        : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.naam + ' ' + (v.plaats || ''))}`;
+      const popup = `<div style="font-family:inherit;font-size:12px;width:250px;max-width:100%;">
+          ${isKamperen ? `<img class="rex-popup-photo" src="${esc(kampeerFoto)}" alt="${esc(v.naam)}" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=800&q=85'" />` : ''}
+          <div class="rex-popup-kicker" style="color:#E9C16F;">${label}${v.gratis ? ' · Gratis' : ''}</div>
+          <div class="rex-popup-title">${esc(v.naam)}</div>
+          ${v.plaats ? `<div class="rex-popup-sub">📍 ${esc(v.plaats)}</div>` : ''}
+          ${v.beschrijving ? `<div class="rex-popup-text">${esc(v.beschrijving)}</div>` : ''}
           ${dag}
-          <div style="margin-top:7px;display:flex;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div class="rex-popup-actions">
             ${boekLink}
-            ${
-              isKamperen
-                ? `<a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(v.naam + ' ' + (v.plaats || ''))}" target="_blank" rel="noreferrer" style="display:inline-block;background:#0B2735;color:#fff;font-weight:800;font-size:11px;padding:6px 10px;border-radius:8px;text-decoration:none;">Navigeer ↗</a>`
-                : `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.naam + ' ' + (v.plaats || ''))}" target="_blank" rel="noreferrer" style="color:#0B7A7B;font-weight:700;font-size:11px;">Open in Maps ↗</a>`
-            }
+            <a class="rex-popup-btn" href="${esc(mapsUrl)}" target="_blank" rel="noreferrer">${isKamperen ? 'Navigeer ↗' : 'Open in Maps ↗'}</a>
           </div>
         </div>`;
       const m = L.marker([v.lat, v.lng], { icon }).addTo(group).bindPopup(popup).bindTooltip(esc(v.naam), { direction: 'top', offset: [0, -12] });
@@ -1008,7 +1023,7 @@ export default function InteractieveKaart({
               <div className="p-2.5 border-t border-gray-100 max-h-[34dvh] sm:max-h-[60vh] overflow-y-auto">
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2 px-1 py-1 font-bold text-[#0B2735]">
-                    <span className="w-4 h-4 rounded-md bg-[#0B7A7B] text-white flex items-center justify-center">
+                    <span className="w-5 h-5 rounded-full bg-gradient-to-br from-[#122F3C] to-[#0B2735] text-[#F3D58A] ring-2 ring-[#E9C16F]/70 shadow-sm flex items-center justify-center">
                       <Route className="w-2.5 h-2.5" />
                     </span>
                     Reis &amp; route
@@ -1023,7 +1038,7 @@ export default function InteractieveKaart({
                     title={showTankstation ? 'Tankstations verbergen' : 'Tankstations tonen'}
                   >
                     <span className="flex items-center gap-2">
-                      <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showTankstation ? 'bg-[#DC2626] text-white' : 'bg-gray-200 text-gray-400'}`}>
+                      <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showTankstation ? 'bg-gradient-to-br from-[#C9664B] to-[#9A4330] text-[#FFF3E8] ring-1 ring-white/30' : 'bg-gray-200 text-gray-400'}`}>
                         <Fuel className="w-2.5 h-2.5" />
                       </span>
                       Tankstations
@@ -1037,7 +1052,7 @@ export default function InteractieveKaart({
                     title={showSupermarkt ? 'Supermarkten verbergen' : 'Supermarkten tonen'}
                   >
                     <span className="flex items-center gap-2">
-                      <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showSupermarkt ? 'bg-[#7C3AED] text-white' : 'bg-gray-200 text-gray-400'}`}>
+                      <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showSupermarkt ? 'bg-gradient-to-br from-[#756D8C] to-[#4E4762] text-[#F5F0FF] ring-1 ring-white/30' : 'bg-gray-200 text-gray-400'}`}>
                         <ShoppingCart className="w-2.5 h-2.5" />
                       </span>
                       Supermarkten
@@ -1051,7 +1066,7 @@ export default function InteractieveKaart({
                     title={showFerry ? 'Ferries verbergen' : 'Ferries tonen'}
                   >
                     <span className="flex items-center gap-2">
-                      <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showFerry ? 'bg-[#0891B2] text-white' : 'bg-gray-200 text-gray-400'}`}>
+                      <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showFerry ? 'bg-gradient-to-br from-[#1790AC] to-[#0B6177] text-[#ECFEFF] ring-1 ring-white/30' : 'bg-gray-200 text-gray-400'}`}>
                         <Ship className="w-2.5 h-2.5" />
                       </span>
                       Ferries
@@ -1065,7 +1080,7 @@ export default function InteractieveKaart({
                     title={showCamperplaats ? 'Gratis camperplaatsen verbergen' : 'Gratis camperplaatsen tonen'}
                   >
                     <span className="flex items-center gap-2">
-                      <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showCamperplaats ? 'bg-[#16A34A] text-white' : 'bg-gray-200 text-gray-400'}`}>
+                      <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showCamperplaats ? 'bg-gradient-to-br from-[#1D906C] to-[#135F48] text-[#F0FDF4] ring-1 ring-white/30' : 'bg-gray-200 text-gray-400'}`}>
                         <Caravan className="w-2.5 h-2.5" />
                       </span>
                       Gratis overnachten
@@ -1323,19 +1338,22 @@ export default function InteractieveKaart({
           </div>
 
           <div className="p-3 space-y-3">
-            <section className="p-3 rounded-xl bg-white/5 border border-white/10">
-              <p className="font-extrabold text-[10px] text-[#D6A23A] uppercase tracking-wider mb-3">Route</p>
+            <section className="p-3 rounded-xl bg-white/[0.045] border border-white/10">
+              <p className="font-black text-[10px] text-[#E9C16F] uppercase tracking-[0.14em] mb-3">Route</p>
               <ul className="space-y-2">
                 <li className="flex items-center gap-2 font-bold text-[11px]">
-                  <Flag className="w-4 h-4 text-[#0B7A7B]" /> {vertrek || 'Start'}
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-br from-[#122F3C] to-[#0B2735] text-[#F3D58A] ring-2 ring-[#E9C16F]/70 shadow-sm">
+                    <Flag className="w-2.5 h-2.5" />
+                  </span>
+                  {vertrek || 'Start'}
                 </li>
                 {dagStops.map((s) => (
                   <li key={s.key}>
                     <button
                       onClick={() => focusMarker(s.key, s.pos)}
-                      className="w-full text-left flex items-center gap-2 hover:bg-white/10 rounded-lg px-2 py-1.5"
+                      className="w-full text-left flex items-center gap-2 hover:bg-white/10 rounded-lg px-2 py-1.5 transition cursor-pointer"
                     >
-                      <span className="w-5 h-5 rounded-full bg-[#0B7A7B] text-[10px] font-extrabold flex items-center justify-center">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#0F5C68] to-[#0A3B46] text-[9px] font-black text-[#F7E7B8] ring-1 ring-[#E9C16F]/70 shadow-sm">
                         {(s.dayIdx ?? 0) + 1}
                       </span>
                       <span className="truncate text-[10px]">{s.label}</span>
@@ -1343,14 +1361,17 @@ export default function InteractieveKaart({
                   </li>
                 ))}
                 <li className="flex items-center gap-2 font-bold text-[11px]">
-                  <MapPin className="w-4 h-4 text-[#0B7A7B]" /> {bestemming || 'Bestemming'}
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-br from-[#122F3C] to-[#0B2735] text-[#F3D58A] ring-2 ring-[#E9C16F]/70 shadow-sm">
+                    <MapPin className="w-2.5 h-2.5" />
+                  </span>
+                  {bestemming || 'Bestemming'}
                 </li>
               </ul>
             </section>
 
-            <section className="p-3 rounded-xl bg-white/5 border border-white/10">
-              <p className="font-extrabold text-[10px] text-emerald-300 uppercase tracking-wider mb-3 flex items-center gap-1">
-                <Tent className="w-3.5 h-3.5" /> Geselecteerde campings ({campingStops.length})
+            <section className="p-3 rounded-xl bg-white/[0.045] border border-white/10">
+              <p className="font-black text-[10px] text-[#E9C16F] uppercase tracking-[0.14em] mb-3 flex items-center gap-1.5">
+                <Tent className="w-3.5 h-3.5 text-[#55D8CE]" /> Geselecteerde campings ({campingStops.length})
               </p>
               {campingStops.length === 0 && <p className="text-gray-400 text-[10px]">Nog geen campings geselecteerd.</p>}
               <ul className="space-y-1.5">
@@ -1360,7 +1381,9 @@ export default function InteractieveKaart({
                       onClick={() => focusStop(s.key, s.pos, s.query)}
                       className="w-full text-left flex items-start gap-2 hover:bg-white/10 rounded-lg px-2 py-1.5 cursor-pointer"
                     >
-                      <PremiumDashboardIcon icon={Tent} tone="emerald" size="xs" />
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#14836B] to-[#0B5446] text-[#F7E7B8] ring-1 ring-[#E9C16F]/65 shadow-sm">
+                        <Tent className="w-3 h-3" />
+                      </span>
                       <span className="min-w-0">
                         <span className="block font-bold truncate text-[10px]">{s.label}</span>
                         <span className="block text-[9px] text-gray-400">{s.dayIdx !== undefined ? dayLabels[s.dayIdx] : ''}</span>
@@ -1371,9 +1394,9 @@ export default function InteractieveKaart({
               </ul>
             </section>
 
-            <section className="p-3 rounded-xl bg-white/5 border border-white/10">
-              <p className="font-extrabold text-[10px] text-amber-200 uppercase tracking-wider mb-3 flex items-center gap-1">
-                <Star className="w-3.5 h-3.5" /> Highlights in de regio ({highlights.length})
+            <section className="p-3 rounded-xl bg-white/[0.045] border border-white/10">
+              <p className="font-black text-[10px] text-[#E9C16F] uppercase tracking-[0.14em] mb-3 flex items-center gap-1.5">
+                <Star className="w-3.5 h-3.5 text-[#E9C16F]" /> Highlights in de regio ({highlights.length})
               </p>
               {highlights.length === 0 && <p className="text-gray-400 text-[10px]">Geen highlights beschikbaar.</p>}
               <ul className="space-y-1.5">
@@ -1388,8 +1411,10 @@ export default function InteractieveKaart({
                         className="w-full text-left flex items-start gap-2 hover:bg-white/10 rounded-lg px-2 py-1.5 disabled:opacity-50"
                       >
                         <span
-                          className={`mt-0.5 w-5 h-5 shrink-0 rounded-full flex items-center justify-center ${
-                            isPlanned ? 'bg-emerald-600 text-white' : 'bg-[#D6A23A] text-[#0B2735]'
+                          className={`mt-0.5 w-5 h-5 shrink-0 rounded-full flex items-center justify-center ring-1 shadow-sm ${
+                            isPlanned
+                              ? 'bg-gradient-to-br from-[#F1CE7E] to-[#D6A23A] text-[#0B2735] ring-white/40'
+                              : 'bg-gradient-to-br from-[#122F3C] to-[#0B2735] text-[#E9C16F] ring-[#E9C16F]/70'
                           }`}
                         >
                           <Star className="w-3 h-3 fill-current" />
@@ -1420,7 +1445,7 @@ export default function InteractieveKaart({
                   className={`w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 transition cursor-pointer ${showTankstation ? 'text-white/90 hover:bg-white/10' : 'text-gray-500 hover:bg-white/5'}`}
                 >
                   <span className="flex items-center gap-2 text-[10px] font-bold">
-                    <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showTankstation ? 'bg-[#DC2626] text-white' : 'bg-white/10 text-gray-400'}`}>
+                    <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showTankstation ? 'bg-gradient-to-br from-[#C9664B] to-[#9A4330] text-[#FFF3E8] ring-1 ring-white/25' : 'bg-white/10 text-gray-400'}`}>
                       <Fuel className="w-2.5 h-2.5" />
                     </span>
                     Tankstations
@@ -1433,7 +1458,7 @@ export default function InteractieveKaart({
                   className={`w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 transition cursor-pointer ${showSupermarkt ? 'text-white/90 hover:bg-white/10' : 'text-gray-500 hover:bg-white/5'}`}
                 >
                   <span className="flex items-center gap-2 text-[10px] font-bold">
-                    <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showSupermarkt ? 'bg-[#7C3AED] text-white' : 'bg-white/10 text-gray-400'}`}>
+                    <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showSupermarkt ? 'bg-gradient-to-br from-[#756D8C] to-[#4E4762] text-[#F5F0FF] ring-1 ring-white/25' : 'bg-white/10 text-gray-400'}`}>
                       <ShoppingCart className="w-2.5 h-2.5" />
                     </span>
                     Supermarkten
@@ -1446,7 +1471,7 @@ export default function InteractieveKaart({
                   className={`w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 transition cursor-pointer ${showFerry ? 'text-white/90 hover:bg-white/10' : 'text-gray-500 hover:bg-white/5'}`}
                 >
                   <span className="flex items-center gap-2 text-[10px] font-bold">
-                    <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showFerry ? 'bg-[#0891B2] text-white' : 'bg-white/10 text-gray-400'}`}>
+                    <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showFerry ? 'bg-gradient-to-br from-[#1790AC] to-[#0B6177] text-[#ECFEFF] ring-1 ring-white/25' : 'bg-white/10 text-gray-400'}`}>
                       <Ship className="w-2.5 h-2.5" />
                     </span>
                     Ferries
@@ -1459,7 +1484,7 @@ export default function InteractieveKaart({
                   className={`w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 transition cursor-pointer ${showCamperplaats ? 'text-white/90 hover:bg-white/10' : 'text-gray-500 hover:bg-white/5'}`}
                 >
                   <span className="flex items-center gap-2 text-[10px] font-bold">
-                    <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showCamperplaats ? 'bg-[#16A34A] text-white' : 'bg-white/10 text-gray-400'}`}>
+                    <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showCamperplaats ? 'bg-gradient-to-br from-[#1D906C] to-[#135F48] text-[#F0FDF4] ring-1 ring-white/25' : 'bg-white/10 text-gray-400'}`}>
                       <Caravan className="w-2.5 h-2.5" />
                     </span>
                     Gratis overnachten
