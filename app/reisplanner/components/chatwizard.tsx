@@ -23,6 +23,7 @@ import Link from 'next/link';
 import LiveReisOverzicht from './live-reis-overzicht';
 import type { JourneyData, JourneyEditSection, JourneyStop } from './rex-live-journey';
 import { fetchDestinationImage, fallbackImage, IMAGE_MAP } from './destination-images';
+import { meerlandenWaarschuwingen } from '@/lib/landgrenzen';
 
 const ReXLiveJourney = dynamic(() => import('./rex-live-journey'), { ssr: false });
 import {
@@ -165,6 +166,7 @@ interface ChatWizardProps {
   onBevestigStap?: (stapSleutel: string, profiel?: any) => Promise<any>;
   /** Generatiestatus uit gedeelde plan (_generation + quorum). */
   generationInfo?: any | null;
+  generationError?: string | null;
   /** Of we in gedeelde modus draaien. */
   isSharedMode?: boolean;
   /** Rol van de huidige deelnemer ('edit'|'view'). */
@@ -396,6 +398,7 @@ export default function ChatWizard({
   introTekst,
   onBevestigStap,
   generationInfo,
+  generationError = null,
   isSharedMode,
   shareRole,
   isPenHolder = true,
@@ -420,9 +423,18 @@ export default function ChatWizard({
   const [isPlanningGenereren, setIsPlanningGenereren] = useState(false);
   const [showReviewModal, setShowReviewModal] = useState(false);
   const reviewHeropenenRef = useRef(false);
+  const [meerlandenAkkoord, setMeerlandenAkkoord] = useState(false);
+  const meerlandenAkkoordSleutel = `${(profiel.multiCountryLijst || []).join('|')}::${profiel.totaalNachten || 0}::${profiel.startDatum || ''}::${profiel.eindDatum || ''}::${profiel.datumsFlexibel ? 'f' : 'v'}`;
+  const meerlandenAkkoordSleutelRef = useRef(meerlandenAkkoordSleutel);
+  useEffect(() => {
+    if (meerlandenAkkoordSleutelRef.current !== meerlandenAkkoordSleutel) {
+      meerlandenAkkoordSleutelRef.current = meerlandenAkkoordSleutel;
+      setMeerlandenAkkoord(false);
+    }
+  }, [meerlandenAkkoordSleutel]);
   // Het fullscreen "live reisverslag" (ReXLiveJourney) verschijnt pas zodra
   // iedereen heeft bevestigd en de generatie echt loopt (status 'generating').
-  const toonGeneratieScherm = Boolean(isPlanningGenereren || (isSharedMode && generationInfo?.status === 'generating'));
+  const toonGeneratieScherm = Boolean(isPlanningGenereren || (isSharedMode && generationInfo?.status === 'generating') || generationError);
   const eigenGeneratieNaam = (eigenNaam || '').trim();
   const eigenGeneratieBevestigd = Boolean(
     isSharedMode
@@ -680,7 +692,7 @@ export default function ChatWizard({
     if (!country) return;
 
     setProfiel((previous: { multiCountryLijst?: string[]; [key: string]: unknown }) => (
-      previous.multiCountryLijst?.length === 1 && previous.multiCountryLijst[0] === country.naam
+      previous.multiCountryLijst && previous.multiCountryLijst.length > 0
         ? previous
         : { ...previous, multiCountryLijst: [country.naam] }
     ));
@@ -855,8 +867,6 @@ export default function ChatWizard({
   };
 
   const filteredDestinations = React.useMemo(() => {
-    if (autoDetectedCountry) return [autoDetectedCountry];
-
     let lijst = WORLD_DESTINATIONS;
     if (!showAllCountries) {
       if (activeTab === 'populair') {
@@ -1254,6 +1264,11 @@ export default function ChatWizard({
         showToast('Vul een geschatte reisduur van minimaal 1 nacht in.');
         return;
       }
+      const waarschuwingenNachten = meerlandenWaarschuwingen(profiel.multiCountryLijst || [], { nachten, isFlyDrive: reisStijl === 'fly_drive' });
+      if ((profiel.multiCountryLijst?.length || 0) >= 2 && waarschuwingenNachten.length > 0 && !meerlandenAkkoord) {
+        showToast('Bevestig eerst de waarschuwing over jullie landenkeuze en reisduur.');
+        return;
+      }
       void gaVerderNaBevestiging('datums', profiel, () => reageerLokaal(
         `Flexibele data (circa ${nachten} nachten)`,
         `Geen probleem, de exacte data kunnen later. Ik houd voorlopig rekening met ongeveer ${nachten} nachten en plan daarop de route. Kies jullie voertuig.`,
@@ -1274,6 +1289,11 @@ export default function ChatWizard({
       return;
     }
     const nachten = profiel.totaalNachten || 0;
+    const waarschuwingenNachten = meerlandenWaarschuwingen(profiel.multiCountryLijst || [], { nachten, isFlyDrive: reisStijl === 'fly_drive' });
+    if ((profiel.multiCountryLijst?.length || 0) >= 2 && waarschuwingenNachten.length > 0 && !meerlandenAkkoord) {
+      showToast('Bevestig eerst de waarschuwing over jullie landenkeuze en reisduur.');
+      return;
+    }
     let rexReactie = '';
     if (nachten >= 21) {
       rexReactie = `${nachten} nachten — dat is genoeg voor een lange reis. Kies jullie voertuig:`;
@@ -1331,6 +1351,22 @@ setProfiel((prev: any) => {
     });
   };
 
+  const verplaatsMeerland = (index: number, richting: -1 | 1) => {
+    setProfiel((prev: any) => {
+      const lijst: string[] = Array.isArray(prev.multiCountryLijst) ? [...prev.multiCountryLijst] : [];
+      const doel = index + richting;
+      if (doel < 0 || doel >= lijst.length) return prev;
+      [lijst[index], lijst[doel]] = [lijst[doel], lijst[index]];
+      return { ...prev, multiCountryLijst: lijst };
+    });
+  };
+  const verwijderMeerland = (landNaam: string) => {
+    setProfiel((prev: any) => ({
+      ...prev,
+      multiCountryLijst: (Array.isArray(prev.multiCountryLijst) ? prev.multiCountryLijst : []).filter((l: string) => l !== landNaam),
+    }));
+  };
+
   const toggleInteresse = (item: string) => {
     setProfiel((prev: any) => {
       const huidig: string[] = Array.isArray(prev.specifiekeInteresses) ? [...prev.specifiekeInteresses] : [];
@@ -1355,8 +1391,14 @@ setProfiel((prev: any) => {
       }
     }
 
-    if (!profiel.bestemming || profiel.bestemming.trim().length === 0) {
-      showToast('Vul eerst je bestemming in.');
+    const heeftLandKaart = Array.isArray(profiel.multiCountryLijst) && profiel.multiCountryLijst.length > 0;
+    const heeftVrijeBestemming = typeof profiel.bestemming === 'string' && profiel.bestemming.trim().length > 0;
+    if (!heeftLandKaart && !heeftVrijeBestemming && !autoDetectedCountry) {
+      showToast('Kies een land of vul je bestemming in.');
+      return;
+    }
+    if ((profiel.multiCountryLijst?.length || 0) >= 2 && !meerlandenAkkoord) {
+      showToast('Bevestig eerst de gekozen landen en de informatie hierboven.');
       return;
     }
     
@@ -1397,7 +1439,7 @@ setProfiel((prev: any) => {
     const landVanEindpunt = routeEnd?.countryCode
       ? WORLD_DESTINATIONS.find((land) => land.code === routeEnd.countryCode)?.naam
       : undefined;
-    if (landVanEindpunt) {
+    if (landVanEindpunt && !(profiel.multiCountryLijst && profiel.multiCountryLijst.length > 0)) {
       setProfiel((prev: { multiCountryLijst?: string[]; [key: string]: unknown }) => ({
         ...prev,
         multiCountryLijst: [landVanEindpunt],
@@ -1484,7 +1526,7 @@ setProfiel((prev: any) => {
       ...profiel,
       bestemming: profiel.bestemming && profiel.bestemming.trim().length > 0 ? profiel.bestemming : (profiel.multiCountryLijst?.length > 0 ? profiel.multiCountryLijst.join(', ') : landVanEindpunt || 'Noorwegen'),
       reisStijl,
-      multiCountryLijst: landVanEindpunt ? [landVanEindpunt] : profiel.multiCountryLijst,
+      multiCountryLijst: profiel.multiCountryLijst && profiel.multiCountryLijst.length > 0 ? profiel.multiCountryLijst : (landVanEindpunt ? [landVanEindpunt] : []),
       ...(vertrekCoords ? { vertrekLat: vertrekCoords.lat, vertrekLng: vertrekCoords.lng } : {}),
     };
     await gaVerderNaBevestiging('bestemming_sfeer', volgendProfiel, () => reageerLokaal(
@@ -1510,28 +1552,33 @@ setProfiel((prev: any) => {
       showToast('Kies het reistempo.');
       return;
     }
-    if (!profiel.budgetNiveau) {
-      showToast('Kies het dagbudget voor campings & uitgaven.');
+    if (profiel.campingOvernachtingen !== true && profiel.campingOvernachtingen !== false) {
+      showToast('Geef eerst aan of campings meegenomen moeten worden in de planning.');
+      return;
+    }
+    if (profiel.campingOvernachtingen === true && !profiel.budgetNiveau) {
+      showToast('Kies het comfortniveau & dagbudget.');
       return;
     }
     const rijHeen = profiel.maxRijUrenHeenreis || 6;
     const rijLokaal = profiel.maxRijUrenOpBestemming || 2;
     const sfeer = sfeerArr;
     const interesses = Array.isArray(profiel.specifiekeInteresses) && profiel.specifiekeInteresses.length ? profiel.specifiekeInteresses : [];
-    const budget = profiel.budgetNiveau || 'Comfort';
+    const metCampings = profiel.campingOvernachtingen === true;
+    const budget = metCampings ? (profiel.budgetNiveau || 'Comfort') : '';
     
     // Build a genuinely personalized summary
     let sfeerSamenvatting = sfeer.length > 0 ? sfeer.join(' & ') : 'Avontuur';
     let interesseSamenvatting = interesses.length > 0 ? interesses.slice(0, 3).join(', ') : '';
     
-    let rexReactie = `Helder! Ik heb jullie profiel goed begrepen: ${sfeerSamenvatting}, ${budget}-budget, max ${rijLokaal}u rijden per dag op locatie`;
+    let rexReactie = `Helder! Ik heb jullie profiel goed begrepen: ${sfeerSamenvatting}, ${metCampings ? `${budget}-budget` : 'zonder campingovernachtingen'}, max ${rijLokaal}u rijden per dag op locatie`;
     if (interesseSamenvatting) rexReactie += `, met nadruk op ${interesseSamenvatting}`;
     if (profiel.specifiekeWensen?.trim()) rexReactie += `. En ik heb jullie must-sees genoteerd — die komen zeker terug in de planning`;
     rexReactie += `. Alle informatie is nu beschikbaar om je reis te genereren.`;
     
-    const isEigenVoertuig = profiel.voertuigType === 'eigen_camper' || profiel.voertuigType === 'eigen_caravan';
+    const isEigenVoertuig = profiel.voertuigType === 'eigen_camper' || profiel.voertuigType === 'eigen_caravan' || profiel.voertuigType === 'eigen_auto';
     void gaVerderNaBevestiging('tempo_budget', profiel, () => reageerLokaal(
-      `Heenreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag | Budget: ${budget}${sfeer.length ? ` | ${sfeerSamenvatting}` : ''}`,
+      `Heenreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag | ${metCampings ? `Budget: ${budget}` : 'Geen campingovernachtingen'}${sfeer.length ? ` | ${sfeerSamenvatting}` : ''}`,
 rexReactie,
       volgendeStapNaBevestiging('genereren_klaar')
     ));
@@ -1589,6 +1636,11 @@ rexReactie,
     };
     void gaVerderNaBevestiging('voertuig_keuze', volgendProfiel, () => {
       if (isEigenVoertuig) {
+        // Eigen auto heeft geen voertuigdetails-popup of camperlijst nodig.
+        if (optie === 'eigen_auto') {
+          setStap(volgendeStapNaBevestiging('tempo_budget'));
+          return;
+        }
         // Geen ReX-chat ertussen: direct vloeiend doorschuiven naar de
         // voertuigtype-popup (campertype of caravantype).
         setStap(volgendeStapNaBevestiging('voertuig_details'));
@@ -1674,6 +1726,9 @@ rexReactie,
 
   const handleStartGeneratie = async () => {
     if (isPlanningGenereren || wachtOpGeneratieBevestiging) return;
+    // Bij opnieuw proberen vanuit de foutmelding direct het generatiescherm
+    // vasthouden (geen flits terug naar de chatwizard).
+    if (generationError) setIsPlanningGenereren(true);
     try {
       // onStart wordt pas aangeroepen als alle deelnemers bevestigd hebben en
       // de AI-generatie echt start; daarvoor blijft de wizard gewoon zichtbaar.
@@ -1691,6 +1746,11 @@ rexReactie,
   }, [stap]);
 
   const totaalReizigers = (Number(profiel.aantalPersonen) || 2) + (Number(profiel.aantalKinderen) || 0);
+  const meerlandenLijst: string[] = Array.isArray(profiel.multiCountryLijst) ? profiel.multiCountryLijst : [];
+  const meerlandenWaarschuwingenLijst = meerlandenWaarschuwingen(meerlandenLijst, {
+    nachten: Number(profiel.totaalNachten) || null,
+    isFlyDrive: reisStijl === 'fly_drive',
+  });
 
   // ----- Review-samenvatting vóór de AI-run (premium check-out) -----
   const formatReviewDatum = (iso?: string) => {
@@ -1733,19 +1793,23 @@ rexReactie,
           ? 'Huurcamper via RoadXplorer'
           : profiel.voertuigType === 'huur_caravan'
             ? 'Huurcaravan via RoadXplorer'
-            : profiel.voertuigType === 'huur_auto'
-              ? 'Auto'
-              : profiel.voertuigType === 'fly_drive'
+            : profiel.voertuigType === 'eigen_auto'
+              ? 'Eigen auto'
+              : profiel.voertuigType === 'huur_auto'
+                ? 'Auto'
+                : profiel.voertuigType === 'fly_drive'
                 ? 'Vlieg & Huur ter plekke'
                 : 'Nog niet gekozen');
   const reviewSfeer = Array.isArray(profiel.sfeer) && profiel.sfeer.length > 0 ? profiel.sfeer.join(' & ') : 'Nog niet gekozen';
   const reviewTempoBudget = [
     profiel.reisritme ? `Tempo: ${profiel.reisritme}` : null,
-    profiel.budgetNiveau ? `Budget: ${profiel.budgetNiveau}` : null,
+    profiel.campingOvernachtingen === false
+      ? 'Geen campingovernachtingen'
+      : (profiel.budgetNiveau ? `Campingcomfort/budget: ${profiel.budgetNiveau}` : null),
     reviewSfeer !== 'Nog niet gekozen' ? `Sfeer: ${reviewSfeer}` : null,
   ].filter(Boolean).join(' · ') || 'Nog niet gekozen';
 
-  const reviewBudgetBand = profiel.budgetNiveau === 'Budget'
+  const reviewBudgetBand = profiel.campingOvernachtingen === false ? null : profiel.budgetNiveau === 'Budget'
     ? { min: 45, max: 75 }
     : profiel.budgetNiveau === 'Comfort'
       ? { min: 90, max: 150 }
@@ -1809,7 +1873,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
         (profiel.datumsFlexibel ? Number(profiel.totaalNachten) > 0 : Boolean(profiel.startDatum && profiel.eindDatum)) ? 1 : 0,
         (profiel.multiCountryLijst?.length || 0) > 0 || profiel.bestemming ? 1 : 0,
         profiel.voertuigType ? 1 : 0,
-        profiel.maxRijUrenHeenreis && profiel.budgetNiveau ? 1 : 0,
+        profiel.maxRijUrenHeenreis && (profiel.campingOvernachtingen === false || profiel.budgetNiveau) ? 1 : 0,
         profiel.gekozenRouteOptie ? 1 : 0,
         profiel.specifiekeWensen?.trim() ? 1 : 0,
       ].reduce((a, b) => a + b, 0) / 6 * 100
@@ -2343,9 +2407,35 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
 
                 {seizoenKaarten}
 
+                {meerlandenLijst.length >= 2 && meerlandenWaarschuwingenLijst.length > 0 && (
+                  <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 space-y-2.5">
+                    <p className="text-xs font-extrabold text-[#0B2735]">Let op: reisduur en landen</p>
+                    <ul className="space-y-1.5">
+                      {meerlandenWaarschuwingenLijst.map((w) => (
+                        <li key={w.id} className="text-[11px] text-amber-950 flex items-start gap-2">
+                          <span className="mt-1 w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                          <span><strong>{w.titel}:</strong> {w.tekst}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <label className="flex items-start gap-2.5 rounded-xl bg-white/80 border border-amber-200 p-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={meerlandenAkkoord}
+                        onChange={(e) => setMeerlandenAkkoord(e.target.checked)}
+                        className="mt-0.5 w-4 h-4 accent-[#0B2735]"
+                      />
+                      <span className="text-[11px] font-bold text-[#0B2735] leading-snug">
+                        Ik begrijp dat er weinig nachten per land zijn; ReX plant kortere stops en verdeelt de dagen zo goed mogelijk.
+                      </span>
+                    </label>
+                  </div>
+                )}
+
                 <button 
                   onClick={handleBevestigDatums} 
-                  className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer"
+                  disabled={meerlandenLijst.length >= 2 && meerlandenWaarschuwingenLijst.length > 0 && !meerlandenAkkoord}
+                  className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Bevestig reisperiode &rarr;
                 </button>
@@ -2533,11 +2623,41 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                     </div>
                   )}
 
+                  {/* Geselecteerde landen in routevolgorde */}
+                  {meerlandenLijst.length > 0 && (
+                    <div className="rounded-2xl border border-[#0B7A7B]/25 bg-[#F0F9F9] p-3.5 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-[10px] font-black uppercase tracking-wider text-[#0B7A7B]">Gekozen landen · routevolgorde</p>
+                        <span className="text-[10px] font-bold text-gray-500">
+                          {meerlandenLijst.length} {meerlandenLijst.length === 1 ? 'land' : 'landen'}
+                          {Number(profiel.totaalNachten) > 0 ? ` · ${profiel.totaalNachten} nachten · ±${Math.max(1, Math.floor(Number(profiel.totaalNachten) / meerlandenLijst.length))} per land` : ''}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {meerlandenLijst.map((landNaam, idx) => (
+                          <span key={landNaam} className="inline-flex items-center gap-1.5 rounded-full border border-[#0B7A7B]/25 bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#0B2735] shadow-xs">
+                            <span className="w-4 h-4 rounded-full bg-[#0B2735] text-white text-[9px] font-black flex items-center justify-center">{idx + 1}</span>
+                            {landNaam}
+                            <button type="button" onClick={() => verplaatsMeerland(idx, -1)} disabled={idx === 0} aria-label="Land naar voren" className="text-gray-400 hover:text-[#0B2735] disabled:opacity-25 cursor-pointer px-0.5">↑</button>
+                            <button type="button" onClick={() => verplaatsMeerland(idx, 1)} disabled={idx === meerlandenLijst.length - 1} aria-label="Land naar achteren" className="text-gray-400 hover:text-[#0B2735] disabled:opacity-25 cursor-pointer px-0.5">↓</button>
+                            <button type="button" onClick={() => verwijderMeerland(landNaam)} aria-label={`${landNaam} verwijderen`} className="text-gray-400 hover:text-rose-600 cursor-pointer px-0.5">×</button>
+                          </span>
+                        ))}
+                      </div>
+                      {meerlandenLijst.length >= 2 && (
+                        <p className="text-[10px] text-[#0B4455] leading-snug">
+                          De volgorde hierboven is de routevolgorde die ReX aanhoudt. Gebruik ↑↓ om te wisselen.
+                        </p>
+                      )}
+                    </div>
+                  )}
+
                   {/* Destination Cards */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
                     {filteredDestinations.map((land) => {
                       const isAutomatischGekozen = autoDetectedCountry?.code === land.code;
                       const isGekozen = isAutomatischGekozen || (profiel.multiCountryLijst || []).includes(land.naam);
+                      const volgordeNummer = meerlandenLijst.indexOf(land.naam) + 1;
                       const isFlyDrive = land.flyDrive;
                       return (
                         <button
@@ -2545,17 +2665,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                           type="button"
                           aria-pressed={isGekozen}
                           disabled={isAutomatischGekozen}
-                          onClick={() => {
-                            if (isFlyDrive) {
-                              if ((profiel.multiCountryLijst || []).includes(land.naam)) {
-                                setProfiel((p: any) => ({ ...p, multiCountryLijst: [] }));
-                              } else {
-                                setProfiel((p: any) => ({ ...p, multiCountryLijst: [land.naam] }));
-                              }
-                            } else {
-                              toggleLand(land.naam);
-                            }
-                          }}
+                          onClick={() => toggleLand(land.naam)}
                           className={`relative group rounded-2xl overflow-hidden border transition-all duration-200 ${
                             isGekozen
                               ? 'border-[#0B7A7B] shadow-[0_0_0_2px_rgba(11,122,123,0.3)]'
@@ -2583,8 +2693,8 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                              </div>
                           </div>
                           {isGekozen && (
-                            <div className="absolute top-2 right-2 bg-[#10B981]/90 backdrop-blur-sm">
-                              <Check className="w-5 h-5 text-white" />
+                            <div className="absolute top-2 right-2 w-7 h-7 rounded-full bg-[#10B981]/95 text-white text-xs font-black flex items-center justify-center shadow-md backdrop-blur-sm">
+                              {volgordeNummer > 0 ? volgordeNummer : <Check className="w-4 h-4" />}
                             </div>
                           )}
                         </button>
@@ -2621,10 +2731,40 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
 
                 {seizoenKaarten}
 
+                {meerlandenLijst.length >= 2 && (
+                  <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 space-y-2.5">
+                    <p className="text-xs font-extrabold text-[#0B2735]">Meerdere landen: controleer de route</p>
+                    <p className="text-[11px] text-amber-900/90 leading-snug">
+                      Jullie bezoeken: {meerlandenLijst.map((l, i) => `${i + 1}. ${l}`).join(' → ')}. ReX plant logische grensovergangen en verdeelt de dagen over deze landen.
+                    </p>
+                    {meerlandenWaarschuwingenLijst.length > 0 && (
+                      <ul className="space-y-1.5">
+                        {meerlandenWaarschuwingenLijst.map((w) => (
+                          <li key={w.id} className="text-[11px] text-amber-950 flex items-start gap-2">
+                            <span className="mt-1 w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                            <span><strong>{w.titel}:</strong> {w.tekst}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <label className="flex items-start gap-2.5 rounded-xl bg-white/80 border border-amber-200 p-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={meerlandenAkkoord}
+                        onChange={(e) => setMeerlandenAkkoord(e.target.checked)}
+                        className="mt-0.5 w-4 h-4 accent-[#0B2735]"
+                      />
+                      <span className="text-[11px] font-bold text-[#0B2735] leading-snug">
+                        Ik begrijp de extra reistijd/kosten en bevestig deze landen en routevolgorde.
+                      </span>
+                    </label>
+                  </div>
+                )}
+
                 <button
                   onClick={handleBevestigBestemming}
-                  disabled={bestemmingBezig}
-                  className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                  disabled={bestemmingBezig || (meerlandenLijst.length >= 2 && !meerlandenAkkoord)}
+                  className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {bestemmingBezig ? 'Bezig met zoeken…' : <>Bevestig bestemming &rarr;</>}
                 </button>
@@ -2695,30 +2835,83 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   </div>
                 )}
 
-                {/* Budget */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-gray-600 block">Kies jullie dagbudget (campings &amp; uitgaven)</label>
-                  <div className="grid grid-cols-3 gap-2.5">
-                    {[
-                      { niveau: 'Budget', prijs: '€45 - €75 p.d.', desc: 'Eenvoudige campings' },
-                      { niveau: 'Comfort', prijs: '€90 - €150 p.d.', desc: 'Goede campings' },
-                      { niveau: 'Luxe', prijs: '€180+ p.d.', desc: 'Luxe plekken & culinair' },
-                    ].map((item) => (
+                {/* Campings meenemen? — eerst deze keuze, daarna pas comfort/budget */}
+                <div className="space-y-3 rounded-2xl border border-gray-200 bg-[#F8FAFB] p-4">
+                  <label className="block text-xs leading-snug font-bold text-gray-700">Campings meenemen in de planning?</label>
+                  <div className="flex gap-3">
+                    {['Ja', 'Nee'].map((opt) => (
                       <button
-                        key={item.niveau}
+                        key={opt}
                         type="button"
-                        onClick={() => setProfiel((p: any) => ({ ...p, budgetNiveau: item.niveau }))}
-                        className={`p-3 rounded-2xl border text-left transition cursor-pointer ${profiel.budgetNiveau === item.niveau ? 'bg-[#0B2735] text-white border-[#0B7A7B]' : 'bg-[#F4F6F7] text-[#0B2735] hover:border-[#0B7A7B]'}`}
+                        onClick={() => setProfiel((p: any) => {
+                          const ja = opt === 'Ja';
+                          const updatedProfile: any = {
+                            ...p,
+                            campingOvernachtingen: ja,
+                            ...(ja ? {} : { budgetNiveau: '', campingVoorkeur: undefined }),
+                          };
+                          if (!ja && Array.isArray(p.specifiekeInteresses)) {
+                            updatedProfile.specifiekeInteresses = p.specifiekeInteresses.filter(
+                              (interesse: string) => interesse !== 'Rustdagen op camping'
+                            );
+                          }
+                          return updatedProfile;
+                        })}
+                        className={`flex-1 py-2.5 rounded-xl border text-xs font-bold transition cursor-pointer ${profiel.campingOvernachtingen === (opt === 'Ja') ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-xs' : 'bg-white text-[#0B2735] border-gray-200 hover:border-[#0B7A7B]'}`}
                       >
-                        <p className="font-extrabold text-xs">{item.niveau}</p>
-                        <p className={`text-[11px] font-bold mt-0.5 ${profiel.budgetNiveau === item.niveau ? 'text-[#D6A23A]' : 'text-[#0B7A7B]'}`}>{item.prijs}</p>
-                        <p className={`text-[10px] mt-1 ${profiel.budgetNiveau === item.niveau ? 'text-gray-300' : 'text-gray-500'}`}>{item.desc}</p>
+                        {opt}
                       </button>
                     ))}
                   </div>
-</div>
+                  {profiel.campingOvernachtingen === false && (
+                    <p className="text-[10px] leading-relaxed text-[#0B7A7B] font-semibold">
+                      ReX plant dan alleen de route, etappes en highlights — zonder campingovernachtingen of campings in de dagplanning.
+                    </p>
+                  )}
+                  {profiel.campingOvernachtingen === undefined && (
+                    <p className="text-[10px] leading-relaxed text-gray-500 font-medium">
+                      Kies Ja als je campings in de planning wilt, of Nee als je alleen route en bezienswaardigheden wilt.
+                    </p>
+                  )}
+                </div>
 
-{/* Extra voorkeuren voor rijkere AI-output */}
+                {profiel.campingOvernachtingen === true && (
+                  <>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-gray-600 block">Welk campingcomfort en dagbudget past bij jullie?</label>
+                      <div className="grid grid-cols-3 gap-2.5">
+                        {[
+                          { niveau: 'Budget', prijs: '€45 - €75 p.d.', desc: 'Eenvoudige campings' },
+                          { niveau: 'Comfort', prijs: '€90 - €150 p.d.', desc: 'Goede campings' },
+                          { niveau: 'Luxe', prijs: '€180+ p.d.', desc: 'Luxe plekken & culinair' },
+                        ].map((item) => (
+                          <button
+                            key={item.niveau}
+                            type="button"
+                            onClick={() => setProfiel((p: any) => ({ ...p, budgetNiveau: item.niveau }))}
+                            className={`p-3 rounded-2xl border text-left transition cursor-pointer ${profiel.budgetNiveau === item.niveau ? 'bg-[#0B2735] text-white border-[#0B7A7B]' : 'bg-[#F4F6F7] text-[#0B2735] hover:border-[#0B7A7B]'}`}
+                          >
+                            <p className="font-extrabold text-xs">{item.niveau}</p>
+                            <p className={`text-[11px] font-bold mt-0.5 ${profiel.budgetNiveau === item.niveau ? 'text-[#D6A23A]' : 'text-[#0B7A7B]'}`}>{item.prijs}</p>
+                            <p className={`text-[10px] mt-1 ${profiel.budgetNiveau === item.niveau ? 'text-gray-300' : 'text-gray-500'}`}>{item.desc}</p>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Campingvoorkeur</label>
+                      <select value={profiel.campingVoorkeur || 'Kwaliteitscampings met goede faciliteiten'} onChange={(e) => setProfiel((p: any) => ({ ...p, campingVoorkeur: e.target.value }))} className="chatwizard-select w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]" style={{ fontSize: '12px' }}>
+                        <option>Kleine Natuurcampings</option>
+                        <option>Familiecampings</option>
+                        <option>Luxe campings</option>
+                        <option>Camperplaatsen</option>
+                        <option>Mix van campings & Camperplaatsen</option>
+                      </select>
+                    </div>
+                  </>
+                )}
+
+                {/* Extra voorkeuren voor rijkere AI-output */}
                 <div className="space-y-3 bg-[#F8FAFB] p-4 rounded-2xl border border-gray-200">
                   <p className="text-xs font-extrabold text-[#0B2735]">Deze voorkeuren maken jullie route persoonlijker</p>
                   <div className="space-y-3">
@@ -2731,45 +2924,6 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                         <option>Actief (Ik plan meer highlights per dag in en beperk langere rustdagen.)</option>
                       </select>
                     </div>
-                    {/* Camping overnachtingen ja/nee */}
-                    {reisStijl !== 'fly_drive' && (
-                      <div>
-                        <label className="block text-xs leading-snug font-bold text-gray-600 mb-2">Camping overnachtingen meenemen in de planning?</label>
-                        <div className="flex gap-3 mb-2">
-                          {['Ja', 'Nee'].map((opt) => (
-                            <button
-                              key={opt}
-                              type="button"
-                              onClick={() => setProfiel((p: any) => {
-                                const updatedProfile = { ...p, campingOvernachtingen: opt === 'Ja' };
-                                if (opt === 'Nee' && Array.isArray(p.specifiekeInteresses)) {
-                                  updatedProfile.specifiekeInteresses = p.specifiekeInteresses.filter(
-                                    (interesse: string) => interesse !== 'Rustdagen op camping'
-                                  );
-                                }
-                                return updatedProfile;
-                              })}
-                              className={`flex-1 py-2.5 rounded-xl border text-xs font-bold transition cursor-pointer ${profiel.campingOvernachtingen === (opt === 'Ja') ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-xs' : 'bg-white text-[#0B2735] border-gray-200 hover:border-[#0B7A7B]'}`}
-                            >
-                              {opt}
-                            </button>
-                          ))}
-                        </div>
-                        {/* Campingvoorkeur - alleen tonen als camping overnachtingen = Ja */}
-                        {profiel.campingOvernachtingen && (
-                          <div>
-                            <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Campingvoorkeur</label>
-                            <select value={profiel.campingVoorkeur || 'Kwaliteitscampings met goede faciliteiten'} onChange={(e) => setProfiel((p: any) => ({ ...p, campingVoorkeur: e.target.value }))} className="chatwizard-select w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]" style={{ fontSize: '12px' }}>
-                              <option>Kleine Natuurcampings</option>
-                              <option>Familiecampings</option>
-                              <option>Luxe campings</option>
-                              <option>Camperplaatsen</option>
-                              <option>Mix van campings & Camperplaatsen</option>
-                            </select>
-                          </div>
-                        )}
-                      </div>
-                    )}
                     {reisStijl !== 'fly_drive' && (
                       <div>
                         <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Tolwegen/vignetten</label>
@@ -2808,7 +2962,8 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
 
                 <button
                   onClick={handleBevestigTempoBudget}
-                  className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer"
+                  disabled={profiel.campingOvernachtingen === undefined}
+                  className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Bevestig tempo &amp; voorkeuren &rarr;
                 </button>
@@ -2833,15 +2988,16 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                     { id: 'eigen_caravan', titel: 'Eigen caravan', sub: 'Op pad met je eigen caravan achter de auto' },
                     { id: 'fly_drive', titel: 'Vlieg &amp; Huur ter plekke', sub: 'Vlieg naar bestemming en huur een camper ter plekke' },
                     { id: 'huur_auto', titel: 'Auto', sub: 'Huur een auto ter plekke' },
+                    { id: 'eigen_auto', titel: 'Eigen auto', sub: 'Reizen met je eigen auto' },
                   ].filter((v) => {
                     if (!HUUR_OPTIES_ZICHTBAAR && (v.id === 'huur_camper' || v.id === 'huur_caravan')) return false;
-                    if (reisStijl === 'fly_drive') return v.id === 'huur_camper' || v.id === 'huur_caravan' || v.id === 'huur_auto';
-                    return v.id !== 'fly_drive';
+                    if (reisStijl === 'fly_drive') return v.id === 'huur_camper' || v.id === 'huur_caravan' || v.id === 'huur_auto' || v.id === 'eigen_auto';
+                    return v.id !== 'fly_drive' && v.id !== 'huur_auto';
                   }).map((v) => {
                     const titel = reisStijl === 'fly_drive'
-                      ? v.id === 'huur_camper' ? 'Camper' : v.id === 'huur_caravan' ? 'Caravan' : 'Auto'
-                      : v.id === 'huur_auto' ? 'Eigen auto' : v.titel;
-                    const sub = v.id === 'huur_auto' && reisStijl !== 'fly_drive' ? 'Reizen met je eigen auto' : v.sub;
+                      ? v.id === 'huur_camper' ? 'Camper' : v.id === 'huur_caravan' ? 'Caravan' : v.id === 'eigen_auto' ? 'Eigen auto (mee op reis)' : 'Auto'
+                      : v.titel;
+                    const sub = v.sub;
                     const isGekozen = profiel.voertuigType === v.id;
                     return (
                       <button 
@@ -3262,7 +3418,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
       </div>
 
       {/* RECHTER KOLOM: LIVE DOSSIER KAART (6 COLS) */}
-      <div className={toonGeneratieScherm ? 'col-span-full h-full min-h-0 w-full' : 'hidden lg:block lg:col-span-7 space-y-4 lg:sticky lg:top-20'}>
+      <div className={toonGeneratieScherm ? 'relative col-span-full h-full min-h-0 w-full' : 'hidden lg:block lg:col-span-7 space-y-4 lg:sticky lg:top-20'}>
         
         {/* ReX Live Journey - cinematic 3D roadtrip visualisatie */}
         <div className={toonGeneratieScherm ? 'h-full min-h-0' : 'h-[800px] sm:h-[840px] lg:h-[800px]'}>
@@ -3273,6 +3429,26 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
             isGenerating={toonGeneratieScherm}
           />
         </div>
+        {generationError && (
+          <div className="absolute inset-0 z-[700] flex items-center justify-center bg-[#04151E]/78 backdrop-blur-md p-4">
+            <div className="w-full max-w-md rounded-3xl border border-amber-300/30 bg-[#0B2735] p-6 text-center text-white shadow-2xl">
+              <div className="mx-auto w-12 h-12 rounded-2xl bg-amber-400/15 border border-amber-300/30 flex items-center justify-center text-amber-200">
+                <AlertTriangle className="w-6 h-6" />
+              </div>
+              <h3 className="mt-4 text-lg font-black">ReX kon de planning niet afronden</h3>
+              <p className="mt-2 text-xs leading-relaxed text-white/75">{generationError}</p>
+              <p className="mt-1.5 text-[11px] text-teal-100/60">Tijdens een storing proberen we het automatisch opnieuw. Je blijft op dit scherm.</p>
+              <button
+                type="button"
+                onClick={() => { void handleStartGeneratie(); }}
+                disabled={isPlanningGenereren}
+                className="mt-5 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#D6A23A] hover:bg-[#e3b453] text-[#0B2735] font-black text-sm px-6 py-3 disabled:opacity-60 cursor-pointer"
+              >
+                {isPlanningGenereren ? 'ReX probeert het opnieuw�' : 'Opnieuw proberen'}
+              </button>
+            </div>
+          </div>
+        )}
         {false && (
         <div>
           <LiveReisOverzicht
@@ -3530,7 +3706,9 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   </p>
                 ) : (
                   <p className="text-xs font-semibold text-teal-100/70">
-                    {profiel.budgetNiveau ? 'Vul het aantal nachten in voor een indicatie.' : 'Kies een dagbudget in de vorige stap voor een indicatie.'}
+                    {profiel.campingOvernachtingen === false
+                      ? 'Geen campings meegenomen — er is daarom geen dagbudget-indicatie.'
+                      : (profiel.budgetNiveau ? 'Vul het aantal nachten in voor een indicatie.' : 'Kies een campingcomfort/dagbudget in de vorige stap voor een indicatie.')}
                   </p>
                 )}
                 <p className="text-[10px] leading-relaxed text-teal-100/65">
@@ -3574,6 +3752,29 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                 </div>
               )}
 
+              {meerlandenLijst.length >= 2 && (
+                <div className="rounded-2xl bg-white/[0.05] border border-white/10 p-4 space-y-2">
+                  <p className="text-[10px] font-black uppercase tracking-[0.14em] text-teal-200/70">Landen &amp; routevolgorde</p>
+                  <p className="text-xs font-bold text-white">
+                    {meerlandenLijst.map((l, i) => `${i + 1}. ${l}`).join(' → ')}
+                    {Number(profiel.totaalNachten) > 0 ? ` · ${profiel.totaalNachten} nachten · ±${Math.max(1, Math.floor(Number(profiel.totaalNachten) / meerlandenLijst.length))} per land` : ''}
+                  </p>
+                  {meerlandenWaarschuwingenLijst.length > 0 && (
+                    <ul className="space-y-1">
+                      {meerlandenWaarschuwingenLijst.map((w) => (
+                        <li key={w.id} className="text-[10px] text-amber-100/90 leading-snug"><strong>{w.titel}:</strong> {w.tekst}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {!meerlandenAkkoord && (
+                    <label className="flex items-start gap-2.5 rounded-xl bg-white/10 border border-white/10 p-2.5 cursor-pointer">
+                      <input type="checkbox" checked={meerlandenAkkoord} onChange={(e) => setMeerlandenAkkoord(e.target.checked)} className="mt-0.5 w-4 h-4 accent-[#E9C16F]" />
+                      <span className="text-[11px] font-bold text-white leading-snug">Ik begrijp de waarschuwingen en bevestig deze landen en volgorde.</span>
+                    </label>
+                  )}
+                </div>
+              )}
+
               <div className="flex flex-col-reverse sm:flex-row gap-2.5 pt-1">
                 <button
                   type="button"
@@ -3584,7 +3785,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                 </button>
                 <button
                   type="button"
-                  disabled={isPlanningGenereren || wachtOpGeneratieBevestiging}
+                  disabled={isPlanningGenereren || wachtOpGeneratieBevestiging || (meerlandenLijst.length >= 2 && !meerlandenAkkoord)}
                   onClick={() => {
                     setShowReviewModal(false);
                     void handleStartGeneratie();

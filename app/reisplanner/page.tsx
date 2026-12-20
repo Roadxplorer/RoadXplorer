@@ -31,7 +31,7 @@ type Stap =
   | 'genereren_klaar'
   | 'overzicht_afronding';
 
-type VoertuigKeuzeType = 'huur_camper' | 'huur_caravan' | 'eigen_camper' | 'eigen_caravan';
+type VoertuigKeuzeType = 'huur_camper' | 'huur_caravan' | 'eigen_camper' | 'eigen_caravan' | 'eigen_auto' | 'huur_auto' | 'fly_drive';
 type VerwachtLuxeNiveau = 'Zelfvoorzienend' | 'Luxe' | 'Basic' | 'Offgrid' | '';
 
 interface ChatBericht {
@@ -85,6 +85,7 @@ interface ReisProfiel {
   camperErvaring?: string;
   reisritme?: string;
   campingVoorkeur?: string;
+  campingOvernachtingen?: boolean;
   tolwegenVoorkeur?: string;
   specifiekeInteresses?: string[];
   maxAfstandVerhuurder?: number;
@@ -129,7 +130,7 @@ const KEUZE_VELDEN = [
   'gezelschap', 'voorWie', 'aantalPersonen', 'aantalKinderen', 'huisdierenMee',
   'startDatum', 'eindDatum', 'totaalNachten', 'datumsFlexibel',
   'bestemming', 'vertrekLocatie', 'aankomstLocatie', 'locatiesZelfde', 'multiCountryLijst', 'reisStijl',
-  'sfeer', 'specifiekeInteresses', 'budgetNiveau', 'reisritme', 'campingVoorkeur',
+  'sfeer', 'specifiekeInteresses', 'budgetNiveau', 'reisritme', 'campingVoorkeur', 'campingOvernachtingen',
   'tolwegenVoorkeur', 'maxRijUrenHeenreis', 'maxRijUrenOpBestemming',
   'voertuigType', 'gekozenHuurVoertuig', 'gekozenRouteOptie', 'autoMerkModel',
   'lengteMeter', 'hoogteMeter', 'gewichtKg', 'camperType', 'caravanType', 'maxAfstandVerhuurder', 'verwachtLuxeNiveau',
@@ -225,12 +226,15 @@ function relatieveTijd(iso?: string | null | undefined): string {
 
 // Eerste onvolledige wizardstap o.b.v. een (gedeeld) profiel.
 function eersteOnvolledigeStap(p: any): Stap {
+  // Bestaande (gegenereerde) planning → altijd direct het dashboard, ook voor
+  // oudere opgeslagen reizen zonder nieuwere velden zoals campingOvernachtingen.
+  if (Array.isArray(p?.dagPlanningsLijst) && p.dagPlanningsLijst.length > 0) return 'overzicht_afronding';
   if (!p?.gezelschap) return 'gezelschap';
   if (!p.datumsFlexibel && !(p.startDatum && p.eindDatum) && !(p.totaalNachten > 0)) return 'datums';
   if (!(typeof p.bestemming === 'string' && p.bestemming.trim()) && !(Array.isArray(p.multiCountryLijst) && p.multiCountryLijst.length > 0)) return 'reisstijl';
-  if (!p.budgetNiveau) return 'tempo_budget';
+  if (p.campingOvernachtingen === undefined) return 'tempo_budget';
+  if (p.campingOvernachtingen === true && !p.budgetNiveau) return 'tempo_budget';
   if (!p.voertuigType) return 'voertuig_keuze';
-  if (Array.isArray(p.dagPlanningsLijst) && p.dagPlanningsLijst.length > 0) return 'overzicht_afronding';
   return 'gezelschap';
 }
 
@@ -267,6 +271,7 @@ export default function ReisplannerPage() {
   const nieuwShareRef = useRef(false);
   // Eigen reiscode (persoonlijke opgeslagen reis) — openen via ?c= of genereren na AI-run
   const [eigenReiscode, setEigenReiscode] = useState<string | null>(null);
+  const [generationError, setGenerationError] = useState<string | null>(null);
   const reiscodeUitUrlRef = useRef('');
   const prefillUitUrlRef = useRef(false);
   const forceerIntroRef = useRef(false);
@@ -349,7 +354,7 @@ export default function ReisplannerPage() {
     if (!tokenFromUrl && !codeUitUrl && (vehicleParam || destParam || daysParam || travelersParam || startDateParam || endDateParam)) {
       prefillUitUrlRef.current = true;
       setAlleenPlannen(true);
-      const vehicleMap: Record<string, string> = { camper: 'eigen_camper', caravan: 'eigen_caravan', auto: 'huur_auto' };
+      const vehicleMap: Record<string, string> = { camper: 'eigen_camper', caravan: 'eigen_caravan', auto: 'eigen_auto' };
       const gekozenVoertuig = vehicleParam ? vehicleMap[String(vehicleParam).toLowerCase()] : undefined;
       const landMatch = destParam
         ? WORLD_DESTINATIONS.find((l) => l.naam.toLowerCase() === String(destParam).trim().toLowerCase())
@@ -655,6 +660,7 @@ export default function ReisplannerPage() {
   const sharedGenerationWatchRef = useRef<{ actief: boolean; hadDagen: boolean; genId: string | null }>({
     actief: false, hadDagen: false, genId: null,
   });
+  const vorigeGenStatusRef = useRef<string | null>(null);
   // Laatst toegepaste penhouder-stap (met server-tijdstempel) voor de viewer,
   // zodat een trage poll geen oudere stap terugzet.
   const lastFollowedStepRef = useRef<{ token: string | null; houder: string | null; stapAt: string }>({
@@ -733,6 +739,7 @@ export default function ReisplannerPage() {
     maxRijUrenHeenreis: 0,
     maxRijUrenOpBestemming: 0,
     budgetNiveau: '',
+    campingOvernachtingen: undefined,
     voertuigType: '',
     verwachtLuxeNiveau: '',
     voertuigEigenVoorkeuren: '',
@@ -1537,6 +1544,24 @@ export default function ReisplannerPage() {
     }
   }, [isSharedMode, sharedGestart, stap, profiel.dagPlanningsLijst, sharedPlanData, returnToStap, sharedToken]);
 
+  // Als de generatie voor een viewer van 'generating' naar 'idle' springt
+  // zonder dagplanning (bijv. AI-crash of weggevallen claimer), blijft hij op
+  // het generatiescherm met een duidelijke fout/opnieuw-proberen-melding in
+  // plaats van terug te vallen in de chatwizard.
+  useEffect(() => {
+    if (!isSharedMode || !sharedGestart) {
+      vorigeGenStatusRef.current = null;
+      return;
+    }
+    const g = (sharedPlanData as any)?._generation;
+    const status = typeof g?.status === 'string' ? g.status : null;
+    const dagen = Array.isArray(profiel.dagPlanningsLijst) ? profiel.dagPlanningsLijst.length : 0;
+    if (vorigeGenStatusRef.current === 'generating' && status === 'idle' && dagen === 0 && g?.quorumComplete) {
+      setGenerationError('De generatie is onverwacht gestopt of overgenomen. Probeer het opnieuw.');
+    }
+    vorigeGenStatusRef.current = status;
+  }, [isSharedMode, sharedGestart, sharedPlanData, profiel.dagPlanningsLijst]);
+
   // Klik-logboek bijhouden: zodra een keuzeveld lokaal afwijkt van de laatst
   // gesynchroniseerde baseline, onthouden we de ser + het tijdstip. Zo kan
   // mergeRemotePlan een recent eigen klikje kan beschermen tegen overschrijven.
@@ -2279,6 +2304,8 @@ export default function ReisplannerPage() {
       setPrivacyPopupShown(true);
       return;
     }
+    setGenerationError(null);
+    const wacht = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
     const claimActief: { gedeeld: boolean; generationId: string | null; heartbeatTimer: ReturnType<typeof setInterval> | null; verloren: boolean } =
       { gedeeld: false, generationId: null, heartbeatTimer: null, verloren: false };
@@ -2299,28 +2326,36 @@ export default function ReisplannerPage() {
           setShowNaamModal(true);
           return;
         }
-        await syncSharedProfielNaarServer('genereren_klaar', profiel).catch(() => false);
-        const conf = await genereerActie('confirm');
-        if (!conf.ok) {
-          console.warn('Confirmeren van generatie mislukt:', conf.data?.fout, conf.data?.foutCode);
+        // 1) Eigen bevestiging met retries voor gelijktijdige updates.
+        let conf: any = null;
+        for (let poging = 0; poging < 5; poging++) {
+          await syncSharedProfielNaarServer('genereren_klaar', profiel).catch(() => false);
+          conf = await genereerActie('confirm');
+          if (conf.ok) break;
+          const code = conf.data?.foutCode;
+          if (code === 'VERSIE_CONFLICT' || code === 'PROFIEL_GE_CHANGED') {
+            await verversGedeeldeReis();
+            await wacht(300 + poging * 250);
+            continue;
+          }
+          break;
+        }
+        if (!conf?.ok) {
+          console.warn('Confirmeren van generatie mislukt:', conf?.data?.fout, conf?.data?.foutCode);
+          setGenerationError(conf?.data?.fout || 'Bevestiging van de generatie mislukte. Probeer het opnieuw.');
           return;
         }
         // Nog niet iedereen heeft bevestigd: geen claim en zeker geen AI-call.
-        // De gebruiker ziet in de wizard wie nog moet bevestigen; de laatste
-        // bevestiger start de generatie automatisch.
         if (!conf.data?.quorumComplete) {
           return;
         }
 
         // 2) Claim proberen. Alleen de claimende tab roept de AI aan.
-        const claim = await genereerActie('claim');
-        if (!claim.ok) {
+        let claim: any = null;
+        for (let poging = 0; poging < 8; poging++) {
+          claim = await genereerActie('claim');
+          if (claim.ok) break;
           const code = claim.data?.foutCode;
-          if (code === 'AL_BEZIG' || code === 'WACHT_OP_BEVESTIGING') {
-            // Nog niet aan de beurt: lokale UI laat via generationInfo zien
-            // wie er moet bevestigen / al bezig is.
-            return;
-          }
           if (code === 'AL_KLAAR') {
             const laatstePlan = await verversGedeeldeReis();
             if (Array.isArray(laatstePlan?.dagPlanningsLijst) && laatstePlan.dagPlanningsLijst.length > 0) {
@@ -2328,12 +2363,21 @@ export default function ReisplannerPage() {
             }
             return;
           }
-          if (code === 'PROFIEL_GE_CHANGED' || code === 'VERSIE_CONFLICT') {
+          if (code === 'AL_BEZIG' || code === 'WACHT_OP_BEVESTIGING' || code === 'VERSIE_CONFLICT' || code === 'PROFIEL_GE_CHANGED' || code === 'GEEN_CLAIM') {
             await verversGedeeldeReis();
+            await wacht(Math.min(1200 + poging * 500, 3000));
+            continue;
+          }
+          await wacht(500 + poging * 300);
+        }
+        if (!claim?.ok) {
+          const code = claim?.data?.foutCode;
+          if (code === 'AL_BEZIG' || code === 'WACHT_OP_BEVESTIGING') {
+            setGenerationError(`${claim?.data?.fout || 'Een reisgenoot is nog aan het genereren.'} Probeer het opnieuw als de andere tab niet doorgaat.`);
             return;
           }
-          // Netwerkfout zonder code: niet claimen, niet de AI aanroepen.
-          console.warn('Claim mislukt zonder code:', claim.data?.fout);
+          console.warn('Claim mislukt zonder code:', claim?.data?.fout);
+          setGenerationError(claim?.data?.fout || 'Kon de generatie niet starten. Probeer het opnieuw.');
           return;
         }
         claimActief.generationId = claim.data?.generation?.generationId ?? claim.data?.plan_data?._generation?.generationId ?? null;
@@ -2352,7 +2396,7 @@ export default function ReisplannerPage() {
             claimActief.verloren = true;
             stopHartslag();
           }
-        }, 30000);
+        }, 15000);
       }
 
       // Lokale (niet-gedeelde) modus: één gebruiker, dus direct starten.
@@ -2372,22 +2416,35 @@ export default function ReisplannerPage() {
       // vaste voorbeelddata en stoppen niet bij een (tijdelijke) AI-fout: de wizard
       // blijft laden en probeert opnieuw met een korte backoff tot de planning klaar is.
       let poging = 0;
+      let laatsteAiFout = '';
+      const MAX_AI_POGINGEN = 4;
       for (;;) {
         if (claimActief.verloren) {
-          // Hartslag verloren (claim is overgenomen): geen verdere AI-calls
-          // vanuit deze tab. De UI toont via generationInfo wie er genereert.
+          setGenerationError('Een andere reisgenoot heeft de generatie overgenomen. Probeer het opnieuw als de andere tab niet doorgaat.');
+          return;
+        }
+        if (poging >= MAX_AI_POGINGEN) {
+          setGenerationError(laatsteAiFout || 'ReX kon de planning niet afronden. Probeer het opnieuw.');
           return;
         }
         poging += 1;
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 180000);
         try {
           const response = await fetch('/api/rex', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
             body: JSON.stringify({
               actie: 'genereer_plan',
               profiel: aiProfiel,
             }),
           });
+          clearTimeout(timeoutId);
+          if (!response.ok) {
+            const foutData = await response.json().catch(() => null);
+            throw new Error(foutData?.fout || foutData?.error || `Serverfout (${response.status})`);
+          }
 
           const responseText = await response.text();
           let data: any;
@@ -2448,13 +2505,20 @@ export default function ReisplannerPage() {
             }
             return;
           }
+          laatsteAiFout = data?.fout || 'ReX gaf geen geldige planning terug.';
           console.warn(`ReX planning poging ${poging}: geen (geldige) planning ontvangen, opnieuw proberen...`);
         } catch (e: any) {
-          console.error(`AI fetch error (poging ${poging}):`, e?.message || e);
+          clearTimeout(timeoutId);
+          laatsteAiFout = e?.name === 'AbortError'
+            ? 'De AI-aanvraag duurde te lang.'
+            : (e?.message || 'Netwerkfout bij de AI-aanvraag.');
+          console.error(`AI fetch error (poging ${poging}):`, laatsteAiFout);
         }
 
-        // Korte backoff (max ~12s) en probeer opnieuw.
-        await new Promise((resolve) => setTimeout(resolve, Math.min(3000 + poging * 1000, 12000)));
+        // Korte backoff en automatisch opnieuw proberen; het generatiescherm blijft staan.
+        if (poging < MAX_AI_POGINGEN) {
+          await new Promise((resolve) => setTimeout(resolve, Math.min(2000 + poging * 1500, 8000)));
+        }
       }
     } finally {
       stopHartslag();
@@ -2623,6 +2687,7 @@ export default function ReisplannerPage() {
   const getGekozenVoertuigLabel = () => {
     if (profiel.gekozenHuurVoertuig?.title) return profiel.gekozenHuurVoertuig.title;
     if (profiel.voertuigType === 'eigen_camper') return `Eigen camper - ${profiel.camperType || 'camper'}`;
+    if (profiel.voertuigType === 'eigen_auto') return 'Eigen auto';
     if (profiel.voertuigType === 'eigen_caravan') return `Eigen caravan - ${profiel.caravanType || profiel.autoMerkModel || 'caravan'}`;
     return 'Nog te kiezen';
   };
@@ -2967,6 +3032,7 @@ export default function ReisplannerPage() {
                 skipIntro={false}
                 onBevestigStap={syncSharedProfielNaarServer}
                 generationInfo={generationInfo}
+                generationError={generationError}
                 isSharedMode={isSharedMode}
                 shareRole={shareRole}
                 isPenHolder={isPenHolder}
@@ -3327,6 +3393,7 @@ export default function ReisplannerPage() {
               genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
               displayVertrek={displayVertrek}
               displayBestemming={displayBestemming}
+              generationError={generationError}
               onDeelReis={alleenPlannen ? undefined : () => { setSharePayError(null); initieerShareBetaling(); }}
               skipIntro={false}
             deelcodeWaarde={tokenInput}

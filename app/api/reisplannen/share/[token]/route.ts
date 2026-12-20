@@ -153,7 +153,7 @@ const GENERATION_STALE_MS = 90_000;
 const GENERATION_SNAPSHOT_FIELDS = [
   'bestemming', 'vertrekLocatie', 'aankomstLocatie', 'locatiesZelfde', 'totaalNachten',
   'startDatum', 'eindDatum', 'datumsFlexibel', 'gezelschap', 'voorWie', 'aantalPersonen',
-  'aantalKinderen', 'huisdierenMee', 'sfeer', 'specifiekeInteresses', 'budgetNiveau',
+  'aantalKinderen', 'huisdierenMee', 'sfeer', 'specifiekeInteresses', 'budgetNiveau', 'campingOvernachtingen',
   'reisritme', 'campingVoorkeur', 'tolwegenVoorkeur', 'maxRijUrenHeenreis',
   'maxRijUrenOpBestemming', 'voertuigType', 'gekozenHuurVoertuig', 'gekozenRouteOptie',
   'autoMerkModel', 'lengteMeter', 'hoogteMeter', 'gewichtKg', 'maxTrekgewichtKg', 'milieuklasse', 'camperType', 'caravanType', 'multiCountryLijst',
@@ -164,7 +164,7 @@ const CORE_CONFIRM_FIELDS = [
   'gezelschap', 'voorWie', 'aantalPersonen', 'aantalKinderen', 'huisdierenMee',
   'startDatum', 'eindDatum', 'totaalNachten', 'datumsFlexibel',
   'bestemming', 'vertrekLocatie', 'aankomstLocatie', 'locatiesZelfde', 'multiCountryLijst', 'reisStijl',
-  'sfeer', 'specifiekeInteresses', 'budgetNiveau', 'reisritme', 'campingVoorkeur',
+  'sfeer', 'specifiekeInteresses', 'budgetNiveau', 'reisritme', 'campingVoorkeur', 'campingOvernachtingen',
   'tolwegenVoorkeur', 'maxRijUrenHeenreis', 'maxRijUrenOpBestemming',
   'voertuigType', 'gekozenHuurVoertuig', 'gekozenRouteOptie', 'autoMerkModel',
   'lengteMeter', 'hoogteMeter', 'gewichtKg', 'camperType', 'caravanType', 'maxAfstandVerhuurder', 'verwachtLuxeNiveau',
@@ -175,7 +175,7 @@ const STEP_CONFIRMATION_FIELDS: Record<string, string[]> = {
   datums: ['startDatum', 'eindDatum', 'totaalNachten', 'datumsFlexibel'],
   reisstijl: ['reisStijl', 'bestemming', 'vertrekLocatie', 'aankomstLocatie', 'locatiesZelfde', 'multiCountryLijst'],
   bestemming_sfeer: ['reisStijl', 'bestemming', 'vertrekLocatie', 'aankomstLocatie', 'locatiesZelfde', 'multiCountryLijst'],
-  tempo_budget: ['sfeer', 'specifiekeInteresses', 'budgetNiveau', 'reisritme', 'campingVoorkeur', 'tolwegenVoorkeur', 'maxRijUrenHeenreis', 'maxRijUrenOpBestemming'],
+  tempo_budget: ['sfeer', 'specifiekeInteresses', 'budgetNiveau', 'campingOvernachtingen', 'reisritme', 'campingVoorkeur', 'tolwegenVoorkeur', 'maxRijUrenHeenreis', 'maxRijUrenOpBestemming'],
   voertuig_keuze: ['voertuigType', 'gekozenHuurVoertuig', 'camperType', 'caravanType'],
   voertuig_details: ['gekozenHuurVoertuig', 'verwachtLuxeNiveau', 'voertuigEigenVoorkeuren', 'camperType', 'caravanType', 'maxAfstandVerhuurder', 'autoMerkModel', 'lengteMeter', 'hoogteMeter', 'gewichtKg'],
   route_voorstellen: ['gekozenRouteOptie'],
@@ -903,7 +903,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         // Generatiequorum + server-lock: meerdere tabs mogen bevestigen, maar
         // precies één tab krijgt de claim om de AI aan te roepen.
         if (generatieActie) {
-          if (!['confirm', 'claim', 'heartbeat', 'complete', 'release'].includes(generatieActie)) {
+          if (!['confirm', 'claim', 'heartbeat', 'complete', 'release', 'fail'].includes(generatieActie)) {
             return NextResponse.json({ success: false, foutCode: 'ONBEKENDE_ACTIE', fout: 'Onbekende generatieactie.' }, { status: 400 });
           }
           if (!participantNaam) {
@@ -1144,7 +1144,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   if (generatieActie) {
-    if (!['confirm', 'claim', 'heartbeat', 'complete', 'release'].includes(generatieActie)) {
+    if (!['confirm', 'claim', 'heartbeat', 'complete', 'release', 'fail'].includes(generatieActie)) {
       return NextResponse.json({ success: false, foutCode: 'ONBEKENDE_ACTIE', fout: 'Onbekende generatieactie.' }, { status: 400 });
     }
     if (!participantNaam) {

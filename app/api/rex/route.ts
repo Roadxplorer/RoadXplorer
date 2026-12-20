@@ -575,6 +575,7 @@ Laat 'dagAanpassingen' leeg en 'dagVolgorde' leeg ([]) als er geen wijziging nod
         camperErvaring: p.camperErvaring,
         reisritme: p.reisritme,
         campingVoorkeur: p.campingVoorkeur,
+        campingOvernachtingen: p.campingOvernachtingen,
         tolwegenVoorkeur: p.tolwegenVoorkeur,
         specifiekeInteresses: p.specifiekeInteresses,
         budgetNiveau: p.budgetNiveau,
@@ -592,10 +593,14 @@ Laat 'dagAanpassingen' leeg en 'dagVolgorde' leeg ([]) als er geen wijziging nod
       const vertrek = sanitizedProfiel?.vertrekLocatie || 'Nederland (Utrecht)';
       const aankomst = sanitizedProfiel?.aankomstLocatie || sanitizedProfiel?.bestemming || 'Noorwegen';
       const bestemming = sanitizedProfiel?.bestemming || 'Noorwegen';
-      const landen = Array.isArray(sanitizedProfiel?.multiCountryLijst) && sanitizedProfiel.multiCountryLijst.length > 0
-        ? sanitizedProfiel.multiCountryLijst.join(', ')
+      const gekozenLandenRoute: string[] = Array.isArray(sanitizedProfiel?.multiCountryLijst)
+        ? sanitizedProfiel.multiCountryLijst.map((l: any) => String(l || '').trim()).filter(Boolean)
+        : [];
+      const landen = gekozenLandenRoute.length > 0 ? gekozenLandenRoute.join(', ') : bestemming;
+      const landenVolgordeTekst = gekozenLandenRoute.length > 0
+        ? gekozenLandenRoute.map((l: string, i: number) => `${i + 1}. ${l}`).join(' → ')
         : bestemming;
-      const isMultiCountry = (sanitizedProfiel?.multiCountryLijst?.length > 1) || landen.includes(',') || landen.includes('&');
+      const isMultiCountry = gekozenLandenRoute.length > 1 || landen.includes(',') || landen.includes('&');
       const isFlyDrive = sanitizedProfiel?.reisStijl === 'fly_drive' || sanitizedProfiel?.voertuigType === 'fly_drive';
       const introRegio = isFlyDrive
         ? `van ${vertrek} naar ${aankomst} via ${landen} (Fly & Drive: huur een voertuig ter plekke, start de rondreis bij ${vertrek} en eindig bij ${aankomst})`
@@ -621,6 +626,7 @@ Laat 'dagAanpassingen' leeg en 'dagVolgorde' leeg ([]) als er geen wijziging nod
         eigen_camper: 'Eigen camper',
         eigen_caravan: 'Eigen caravan achter de auto',
         huur_auto: 'Auto',
+        eigen_auto: 'Eigen auto',
         fly_drive: 'Vlieg & Huur ter plekke',
       };
       const voertuigTypeLabel = voertuigTypeLabels[String(voertuigType)] || (isCaravan ? 'Caravan' : 'Camper');
@@ -641,7 +647,10 @@ Laat 'dagAanpassingen' leeg en 'dagVolgorde' leeg ([]) als er geen wijziging nod
 
       const camperErvaring = sanitizedProfiel?.camperErvaring || 'Ervaren';
       const reisritme = sanitizedProfiel?.reisritme || 'Evenwichtig tempo (afwisselend reizen en rustdagen)';
-      const campingVoorkeur = sanitizedProfiel?.campingVoorkeur || 'Kwaliteitscampings met goede faciliteiten';
+      const metCampings = sanitizedProfiel?.campingOvernachtingen !== false;
+      const campingVoorkeur = metCampings
+        ? (sanitizedProfiel?.campingVoorkeur || 'Kwaliteitscampings met goede faciliteiten')
+        : 'Geen campings meegenomen in de planning';
       const tolwegenVoorkeur = sanitizedProfiel?.tolwegenVoorkeur || 'Snelste en meest comfortabele route';
       const interesses = Array.isArray(sanitizedProfiel?.specifiekeInteresses) && sanitizedProfiel.specifiekeInteresses.length > 0
         ? sanitizedProfiel.specifiekeInteresses.join(', ')
@@ -654,8 +663,12 @@ Genereer een ultra-realistische, zeer gedetailleerde en complete dag-tot-dag cam
 BELANGRIJK: NIETS VERZINNEN. ALLE PLAATSNAMEN, WEGEN, BEZIENSWAARDIGHEDEN, WANDELROUTES EN CAMPINGS MOETEN ECHT BESTAAN IN DE WERKELIJKHEID MET REËLE AFSTANDEN EN (ZO GOED MOGELIJK) REËLE COÖRDINATEN.
 
 ${isMultiCountry ? `MULTI-COUNTRY ROUTE INSTRUCTIE:
-De reiziger bezoekt meerdere landen: ${landen}.
-Stippel een aaneengesloten, logische camperroute uit die deze landen soepel met elkaar verbindt. Houd rekening met reële grensovergangen, tolwegen/vignetten (zoals in Oostenrijk/Zwitserland) en zorg dat de ${aantalDagen} dagen evenwichtig verdeeld worden over de etappes in deze landen.` : `BESTEMMING: ${bestemming}`}
+De reiziger bezoekt meerdere landen in deze bevestigde routevolgorde: ${landenVolgordeTekst}.
+- Bezoek de landen in exact deze volgorde en plan logische grensovergangen tussen de landen.
+- Vermijd onnodig heen-en-weer reizen; elke dag/etappe hoort bij één land/regio.
+- Respecteer het totaal van ${aantalDagen} dagen. Verdeel de dagen evenwichtig over de landen op basis van de beschikbare nachten; als er weinig nachten per land zijn (door de gebruiker bevestigd), plan dan kortere stops en meer reisdagen in plaats van een land over te slaan.
+- Houd rekening met tolwegen/vignetten (zoals in Oostenrijk/Zwitserland) en ferry's waar nodig.
+- Alle highlights en campings moeten binnen de gekozen landen liggen.` : `BESTEMMING: ${bestemming}`}
 
 GEKOZEN ROUTESTIJL & SFEER:
 - Stijl: ${routeStijl}
@@ -675,12 +688,12 @@ REISGEZELSCHAP & VOERTUIG:
 - VOERTUIGAFSTEMMING (verplicht): Stem de route, wegtipes en campings af op dit specifieke voertuig (${voertuigTypeLabel}${camperTypeTekst}${caravanTypeTekst}${autoModelTekst}).${isCaravan ? ' Houd rekening met de caravantrekker, trekgewicht en lengte van de combinatie bij de route en wegtipes (vermijd smalle steile straatjes in historische centra). Sluit campings niet standaard uit op grootte: de meeste campings zijn prima geschikt; noem alleen concreet als de laatste toegangsweg of inrit aandacht vraagt.' : ' Houd rekening met de lengte, hoogte en het gewicht van deze camper bij de route en wegtipes: vermijd lage tunnels/bruggen, smalle bergwegen en steile haarspeldbochten waar dat nodig is. Sluit campings niet standaard uit op grootte: de meeste campings zijn goed bereikbaar; noem alleen concreet als de laatste toegangsweg of inrit aandacht vraagt.'}
 - Max rij-uren per dag tijdens doorreis/heenreis: ${isFlyDrive ? 'Geen — vliegtuig & Drive, start direct op bestemming' : `maximaal ${maxRijHeen} uur`}.
 - Max rij-uren per dag op bestemming: maximaal ${maxRijLokaal} uur.
-- Budgetniveau: ${sanitizedProfiel?.budgetNiveau || 'Comfort'}
+${metCampings ? `- Campingcomfort & budgetniveau: ${sanitizedProfiel?.budgetNiveau || 'Comfort'}` : '- Campings: NIET meenemen in de planning (geen acsiCamping/overnachtingen; alleen route, etappes en highlights).'}
 
 STRIKTE EISEN VOOR RIJKE OUTPUT:
 1. Exact ${aantalDagen} opeenvolgende dagen in "dagPlanningsLijst". Dag 1 start in ${isFlyDrive ? aankomst : vertrek}. Eindpunt is ${isFlyDrive ? vertrek : landen}.
 2. Reële afstanden in kilometers en reële camper-reistijden in uren (campers rijden gemiddeld 75-90 km/u op hoofdwegen).
-3. GEEN LEGE STOPPLAATSEN: elke bestemming/etappe-eindpunt moet een concrete camping/overnachting EN/OF concrete highlight(s) met co�rdinaten hebben, zodat er op de kaart altijd een zichtbare camping of bezienswaardigheid bij de stop hoort. Vermijd tussenstops naar een plaats zonder camping of highlight. Echte campings ${isFlyDrive ? 'en camperparken ter plekke' : '(liefst ACSI of bekende campings)'} met bestaande namen. ELKE dag krijgt een camping, BEHALVE de laatste dag (dan rijd je naar huis, geen camping nodig). Geef per camping de ECHTE plaats/regio en ECHTE GPS-coördinaten (lat/lng). Verzin NOOIT een campingnaam of coördinaat: gebruik uitsluitend bestaande, verifieerbare campings. Weet je de coördinaten niet 100% zeker, laat lat/lng dan weg (de locatie wordt dan opgezocht) — maar verzin nooit een locatie.
+3. ${metCampings ? `CAMPINGS & STOPPLAATSEN: elke bestemming/etappe-eindpunt moet een concrete camping/overnachting EN/OF concrete highlight(s) met coördinaten hebben, zodat er op de kaart altijd een zichtbare camping of bezienswaardigheid bij de stop hoort. Echte campings ${isFlyDrive ? 'en camperparken ter plekke' : '(liefst ACSI of bekende campings)'} met bestaande namen. ELKE dag krijgt een camping, BEHALVE de laatste dag (dan rijd je naar huis). Geef per camping de ECHTE plaats/regio en ECHTE GPS-coördinaten (lat/lng). Verzin NOOIT een campingnaam of coördinaat.` : `GEEN CAMPINGS: de reiziger wil geen campingovernachtingen in de planning. Laat 'acsiCamping' en overnachting-campingvelden weg (of null) en noem geen campings in 'reisvoorzieningen'. Elke dag moet wel concrete highlight(s)/activiteiten met coördinaten hebben, zodat de kaart zichtbare stops toont. Verzin niets.`}
 4. Echte, herkenbare wandelroutes met de officiële trailnaam, een concreet trailhead/startpunt (parkeerplaats of nabijgelegen dorp), reële afstand (km), wandeltijd en intensiteit. Gebruik geen generieke namen zoals "Natuurwandeling" of "Alternatieve wandeling" en verzin geen routes.
 5. PER DAG: voeg in "extraHighlights" minimaal 2 tot 4 concrete, ECHTE bezienswaardigheden/stops/viewpoints toe die bij die dag/etappe horen (naam + korte beschrijving + categorie). Voeg per highlight een realistische "bezoektijd" (bijv. "30 min", "1 uur", "1.5 uur") toe die aangeeft hoeveel tijd een camperreiziger daar realistisch spendeert.
 6. PER DAG: voeg 3 tot 4 "wandeling" objecten toe (dus meerdere opties per dag). Elke route heeft een bestaande, specifieke naam, startpunt, korte routeomschrijving, afstand in km, duur in uren/minuten, intensiteit en wandeltijd. Kies routes die daadwerkelijk bij de plaats/regio van die dag liggen. Als je geen concrete route kunt noemen, laat die wandeling weg in plaats van een naam of afstand te verzinnen. Varieer tussen eenvoudige en uitdagende routes. **BELANGRIJK: genereer over de HELE reis MINIMAAL 20 concrete wandelroutes in totaal (verdeel ze over de dagen; 3-4 per dag waar mogelijk). Het totale aantal wandelingen in de response mag nooit onder de 20 komen.**
@@ -693,7 +706,7 @@ STRIKTE EISEN VOOR RIJKE OUTPUT:
       - Natuur & off-grid: voertuigen met zonnepaneel/offgrid krijgen hogere score bij natuur & avontuur sfeer.
       - Comfortniveau: premium voertuigen hoger bij comfortbudget, eenvoudigere bij laag budget.
       - Voertuig moet realistisch rijbaar zijn op de geplande route (bergpassen, smalle wegen, campings).
-11. Genereer in "reisvoorzieningen" ruim voldoende praktische, BESTAANDE stops: per rijdag 2-3 tankstations (bij lange etappes > 300 km 3), per overnachting 1-2 supermarkten, meerdere ECHTE campings per regio (méér dan alleen de geplande overnachting), MEERDERE (2-3) echte gratis/goedkope camperplaatsen/aires/Stellplätze per overnachting/regio (zet "gratis": true als gratis) en ferryverbindingen alleen als de route écht een overtocht gebruikt. Gebruik herkenbare namen en echte plaatsnamen met reële coördinaten, aanbevolenDag en korte, feitelijke uitleg. Verzin niets; laat onzekere stops weg.
+11. Genereer in "reisvoorzieningen" ruim voldoende praktische, BESTAANDE stops: per rijdag 2-3 tankstations (bij lange etappes > 300 km 3), per overnachting 1-2 supermarkten${metCampings ? ', meerdere ECHTE campings per regio (méér dan alleen de geplande overnachting), MEERDERE (2-3) echte gratis/goedkope camperplaatsen/aires/Stellplätze per overnachting/regio' : ', GEEN campings of camperplaatsen (de reiziger wil geen campingovernachtingen)'} (zet "gratis": true als gratis) en ferryverbindingen alleen als de route écht een overtocht gebruikt. Gebruik herkenbare namen en echte plaatsnamen met reële coördinaten, aanbevolenDag en korte, feitelijke uitleg. Verzin niets; laat onzekere stops weg.
 12. De LAATSTE dag van de reis is de TERUGREIS. Geef voor die laatste dag GEEN acsiCamping/overnachting en GEEN camping in "reisvoorzieningen" (wel tankstations/highlights indien van toepassing). De reis eindigt op de terugreis.
 
 Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):

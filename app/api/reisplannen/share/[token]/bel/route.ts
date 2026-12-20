@@ -125,8 +125,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     // LiveKit-token: identiteit is de deelnamer, kamer is gekoppeld aan het
     // share-token (zelfde hash als in de share-route).
     const roomNaam = `rx-${createHash('sha256').update(`bel:${token}`).digest('hex').slice(0, 20)}`;
+    const uniekeIdentiteit = `${naam}-${(bronId || Math.random().toString(36).slice(2, 8)).slice(0, 48)}`;
     const at = new AccessToken(apiKey, apiSecret, {
-      identity: naam,
+      identity: uniekeIdentiteit,
+      name: naam,
       ttl: 2 * 60 * 60,
     });
     at.addGrant({ room: roomNaam, roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: false } as VideoGrant);

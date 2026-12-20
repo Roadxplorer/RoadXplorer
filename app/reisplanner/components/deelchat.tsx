@@ -3,8 +3,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MessageCircle, X, Send, Phone, PhoneOff, Mic, MicOff } from 'lucide-react';
 import { getClientId, type DeelChatBericht } from '@/lib/realtime-reisplannen';
-import { Room, createLocalAudioTrack, RoomEvent } from 'livekit-client';
-import type { RemoteParticipant } from 'livekit-client';
+import { Room, RoomEvent, Track } from 'livekit-client';
+import type { RemoteParticipant, RemoteTrack, RemoteTrackPublication } from 'livekit-client';
 import { DisconnectReason } from '@livekit/protocol';
 
 function vibrate(pattern: number[]) {
@@ -55,6 +55,8 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
   const [actieveSpreker, setActieveSpreker] = useState<string | null>(null);
   const belCallRef = useRef<any>(null);
   const belHeartbeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const audioContainerRef = useRef<HTMLDivElement | null>(null);
+  const remoteAudioElsRef = useRef<Map<string, HTMLAudioElement>>(new Map());
 
   useEffect(() => {
     if (belActiefNaam) vibrate([200, 100, 200]);
@@ -165,6 +167,47 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
   }
 };
 
+const koppelRemoteAudio = (track: RemoteTrack | any, publication?: RemoteTrackPublication | any) => {
+    try {
+      if (!track || track.kind !== Track.Kind.Audio) return;
+      const sleutel = String(publication?.trackSid || track.sid || track.mediaStreamTrack?.id || `${Date.now()}-${Math.random()}`);
+      if (remoteAudioElsRef.current.has(sleutel)) return;
+      const element = track.attach() as HTMLAudioElement;
+      element.autoplay = true;
+      element.volume = 1;
+      element.setAttribute('playsinline', '');
+      element.style.display = 'none';
+      audioContainerRef.current?.appendChild(element);
+      remoteAudioElsRef.current.set(sleutel, element);
+      void element.play().catch(() => { /* autoplay geblokkeerd; startAudio hieronder probeert het opnieuw */ });
+      console.log('[BEL] Remote audio attached', { sleutel, kind: track.kind });
+    } catch (e: any) {
+      console.warn('[BEL] Remote audio attach mislukt:', e?.message || e);
+    }
+  };
+
+  const koppelBestaandeRemoteAudio = (room: Room | null) => {
+    if (!room) return;
+    try {
+      room.remoteParticipants.forEach((participant: RemoteParticipant) => {
+        participant.audioTrackPublications.forEach((publication: RemoteTrackPublication) => {
+          if (publication.track) {
+            koppelRemoteAudio(publication.track, publication);
+          } else if (publication.isSubscribed) {
+            publication.setSubscribed(true);
+          }
+        });
+      });
+    } catch { /* informatief */ }
+  };
+
+  const ruimRemoteAudioOp = () => {
+    remoteAudioElsRef.current.forEach((el) => {
+      try { el.pause(); el.srcObject = null; el.remove(); } catch { /* al weg */ }
+    });
+    remoteAudioElsRef.current.clear();
+  };
+
 const stopBelRef = useRef<() => Promise<void>>(async () => {});
 
 const stopBel = useCallback(async () => {
@@ -252,11 +295,20 @@ const startBel = async () => {
       room.on(RoomEvent.ConnectionStateChanged, (state: import('livekit-client').ConnectionState) => {
         console.log('[BEL] RoomEvent.ConnectionStateChanged', { state });
       });
-      room.on(RoomEvent.TrackPublished, (publication: import('livekit-client').RemoteTrackPublication, participant: RemoteParticipant) => {
-        // Microfoon/audio track here if needed
+      room.on(RoomEvent.TrackPublished, () => {
+        // Remote publicatie; audio wordt gekoppeld zodra de track gesubscribeerd is.
       });
-      room.on(RoomEvent.TrackSubscribed, (track: import('livekit-client').RemoteTrack, publication: import('livekit-client').RemoteTrackPublication, participant: RemoteParticipant) => {
-        // Audio track subscribed here
+      room.on(RoomEvent.TrackSubscribed, (track: RemoteTrack, publication: RemoteTrackPublication) => {
+        console.log('[BEL] TrackSubscribed', { kind: track.kind, sid: track.sid });
+        koppelRemoteAudio(track, publication);
+      });
+      room.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack, publication: RemoteTrackPublication) => {
+        const sleutel = String(publication?.trackSid || track?.sid || '');
+        const el = remoteAudioElsRef.current.get(sleutel);
+        if (el) {
+          try { el.pause(); el.remove(); } catch { /* al weg */ }
+          remoteAudioElsRef.current.delete(sleutel);
+        }
       });
       room.on(RoomEvent.ActiveSpeakersChanged, (speakers: import('livekit-client').Participant[]) => {
         if (speakers && speakers.length > 0) {
@@ -271,16 +323,16 @@ const startBel = async () => {
         console.error('[BEL] Encryption error:', error);
         setBelMelding(`Er ging iets mis met het gesprek. ${error.message}`);
       });
-      // Local audio track toevoegen (microfoon)
-      const localTrack = await createLocalAudioTrack({});
-      // Verbind EERST met de LiveKit-server; pas dan publiceren we de track.
       console.log('[BEL] LiveKit URL configured:', !!liveKitUrl);
       console.log('🔗 Connecting to LiveKit at:', liveKitUrl);
       console.log('📋 Room:', data.roomName, '| Token preview:', data.token?.slice(0, 40) + '…');
       await room.connect(liveKitUrl, data.token);
       console.log('[BEL] LiveKit connected successfully');
-      await room.localParticipant.publishTrack(localTrack);
-      console.log('[BEL] Local track published');
+      // Microfoon via de officiële LocalParticipant API zodat mute dezelfde track schakelt.
+      await room.localParticipant.setMicrophoneEnabled(true);
+      console.log('[BEL] Microphone enabled');
+      try { await room.startAudio(); } catch { /* autoplay kan door gebruiker nog worden gestart */ }
+      koppelBestaandeRemoteAudio(room);
       setBelStatus('in-gesprek');
       vibrate([200, 100, 200]);
       verversBelDeelnemers(room!);
@@ -289,6 +341,7 @@ const startBel = async () => {
     } catch (e: any) {
       console.error('[BEL] startBel failed:', e?.message || e);
       belCallRef.current = null;
+      ruimRemoteAudioOp();
       if (room) {
         try { await room.disconnect(); } catch { /* al weg */ }
       }
@@ -313,6 +366,8 @@ const wisselGeluid = () => {
 
   return (
     <>
+      {/* Verborgen container voor remote audio-elementen (LiveKit bellen) */}
+      <div ref={audioContainerRef} className="hidden" aria-hidden="true" />
       {/* Uitklapbaar chatpaneel */}
       {open && (
         <div className="fixed right-3 sm:right-4 bottom-20 sm:bottom-24 z-[70] w-[min(92vw,350px)] h-[min(65dvh,500px)] flex flex-col bg-white rounded-3xl shadow-2xl border border-[#0B7A7B]/25 overflow-hidden animate-in slide-in-from-bottom-2 fade-in duration-150" role="dialog" aria-label="Chat met reisgenoten">
