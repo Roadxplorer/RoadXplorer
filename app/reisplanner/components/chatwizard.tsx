@@ -28,6 +28,7 @@ import {
   controleerLandenCombinatie,
   kanLandToevoegen,
   landReisgebied,
+  heeftEchtTeWeinigNachten,
   LAND_CENTRA,
 } from '@/lib/landgrenzen';
 
@@ -661,6 +662,7 @@ export default function ChatWizard({
     nachten: Number(profiel.totaalNachten) || null,
     isFlyDrive: reisStijl === 'fly_drive',
   });
+  const heeftWeinigNachten = meerlandenWaarschuwingenLijst.some((w) => w.id === 'weinig-nachten');
   const landenCombinatie = controleerLandenCombinatie(meerlandenLijst);
   const gekozenReisgebied = landReisgebied(meerlandenLijst[0] || '');
   const autoDetectGebied = autoDetectedCountry ? landReisgebied(autoDetectedCountry.naam) : null;
@@ -894,6 +896,8 @@ export default function ChatWizard({
         comfortLevel: profiel.verwachtLuxeNiveau || null,
         vehiclePreferences: profiel.voertuigEigenVoorkeuren?.trim() || null,
         campingIncluded: typeof profiel.campingOvernachtingen === 'boolean' ? profiel.campingOvernachtingen : null,
+        hotelIncluded: typeof profiel.hotelOvernachtingen === 'boolean' ? profiel.hotelOvernachtingen : null,
+        hotelComfortLevel: profiel.hotelComfortNiveau || null,
         mustHaves: Array.isArray(profiel.specifiekeInteresses) ? profiel.specifiekeInteresses : [],
         specificWishes: profiel.specifiekeWensen?.trim() || null,
         routeStyle: profiel.gekozenRouteOptie || null,
@@ -1352,9 +1356,8 @@ export default function ChatWizard({
         showToast('Vul een geschatte reisduur van minimaal 1 nacht in.');
         return;
       }
-      const waarschuwingenNachten = meerlandenWaarschuwingen(profiel.multiCountryLijst || [], { nachten, isFlyDrive: reisStijl === 'fly_drive' });
-      if ((profiel.multiCountryLijst?.length || 0) >= 2 && waarschuwingenNachten.length > 0 && !meerlandenAkkoord) {
-        showToast('Bevestig eerst de waarschuwing over jullie landenkeuze en reisduur.');
+      if ((profiel.multiCountryLijst?.length || 0) >= 2 && heeftEchtTeWeinigNachten(profiel.multiCountryLijst || [], nachten) && !meerlandenAkkoord) {
+        showToast('Bevestig eerst dat je begrijpt dat er weinig nachten per land zijn.');
         return;
       }
       void gaVerderNaBevestiging('datums', profiel, () => reageerLokaal(
@@ -1377,9 +1380,8 @@ export default function ChatWizard({
       return;
     }
     const nachten = profiel.totaalNachten || 0;
-    const waarschuwingenNachten = meerlandenWaarschuwingen(profiel.multiCountryLijst || [], { nachten, isFlyDrive: reisStijl === 'fly_drive' });
-    if ((profiel.multiCountryLijst?.length || 0) >= 2 && waarschuwingenNachten.length > 0 && !meerlandenAkkoord) {
-      showToast('Bevestig eerst de waarschuwing over jullie landenkeuze en reisduur.');
+    if ((profiel.multiCountryLijst?.length || 0) >= 2 && heeftEchtTeWeinigNachten(profiel.multiCountryLijst || [], nachten) && !meerlandenAkkoord) {
+      showToast('Bevestig eerst dat je begrijpt dat er weinig nachten per land zijn.');
       return;
     }
     let rexReactie = '';
@@ -1657,8 +1659,16 @@ setProfiel((prev: any) => {
       showToast('Geef eerst aan of campings meegenomen moeten worden in de planning.');
       return;
     }
-    if (profiel.campingOvernachtingen === true && !profiel.budgetNiveau) {
-      showToast('Kies het comfortniveau & dagbudget.');
+    if (profiel.campingOvernachtingen === true && !['Budget', 'Comfort'].includes(String(profiel.budgetNiveau || ''))) {
+      showToast('Kies het campingcomfort & dagbudget (Budget of Comfort).');
+      return;
+    }
+    if (profiel.hotelOvernachtingen !== true && profiel.hotelOvernachtingen !== false) {
+      showToast('Geef eerst aan of hotels meegenomen moeten worden in de planning.');
+      return;
+    }
+    if (profiel.hotelOvernachtingen === true && !profiel.hotelComfortNiveau) {
+      showToast('Kies het hotelcomfort & dagbudget.');
       return;
     }
     const rijHeen = profiel.maxRijUrenHeenreis || 6;
@@ -1667,19 +1677,21 @@ setProfiel((prev: any) => {
     const interesses = Array.isArray(profiel.specifiekeInteresses) && profiel.specifiekeInteresses.length ? profiel.specifiekeInteresses : [];
     const metCampings = profiel.campingOvernachtingen === true;
     const budget = metCampings ? (profiel.budgetNiveau || 'Comfort') : '';
+    const metHotels = profiel.hotelOvernachtingen === true;
+    const hotelBudget = metHotels ? (profiel.hotelComfortNiveau || 'Comfort') : '';
     
     // Build a genuinely personalized summary
     let sfeerSamenvatting = sfeer.length > 0 ? sfeer.join(' & ') : 'Avontuur';
     let interesseSamenvatting = interesses.length > 0 ? interesses.slice(0, 3).join(', ') : '';
     
-    let rexReactie = `Helder! Ik heb jullie profiel goed begrepen: ${sfeerSamenvatting}, ${metCampings ? `${budget}-budget` : 'zonder campingovernachtingen'}, max ${rijLokaal}u rijden per dag op locatie`;
+    let rexReactie = `Helder! Ik heb jullie profiel goed begrepen: ${sfeerSamenvatting}, ${metCampings ? `${budget}-budget` : 'zonder campingovernachtingen'}, ${metHotels ? `hotels (${hotelBudget}-budget)` : 'zonder hotels'}, max ${rijLokaal}u rijden per dag op locatie`;
     if (interesseSamenvatting) rexReactie += `, met nadruk op ${interesseSamenvatting}`;
     if (profiel.specifiekeWensen?.trim()) rexReactie += `. En ik heb jullie must-sees genoteerd — die komen zeker terug in de planning`;
     rexReactie += `. Alle informatie is nu beschikbaar om je reis te genereren.`;
     
     const isEigenVoertuig = profiel.voertuigType === 'eigen_camper' || profiel.voertuigType === 'eigen_caravan' || profiel.voertuigType === 'eigen_auto';
     void gaVerderNaBevestiging('tempo_budget', profiel, () => reageerLokaal(
-      `Heenreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag | ${metCampings ? `Budget: ${budget}` : 'Geen campingovernachtingen'}${sfeer.length ? ` | ${sfeerSamenvatting}` : ''}`,
+      `Heenreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag | ${metCampings ? `Campings: ${budget}` : 'Geen campingovernachtingen'} | ${metHotels ? `Hotels: ${hotelBudget}` : 'Geen hotels'}${sfeer.length ? ` | ${sfeerSamenvatting}` : ''}`,
 rexReactie,
       volgendeStapNaBevestiging('genereren_klaar')
     ));
@@ -1831,8 +1843,8 @@ rexReactie,
       showToast(landenBlokkade);
       return;
     }
-    if ((profiel.multiCountryLijst?.length || 0) >= 2 && !meerlandenAkkoord) {
-      showToast('Bevestig eerst de waarschuwing over jullie landenkeuze en reisduur.');
+    if (heeftEchtTeWeinigNachten(profiel.multiCountryLijst || [], profiel.totaalNachten) && !meerlandenAkkoord) {
+      showToast('Bevestig eerst dat je begrijpt dat er weinig nachten per land zijn.');
       return;
     }
     // Bij opnieuw proberen vanuit de foutmelding direct het generatiescherm
@@ -1910,16 +1922,25 @@ rexReactie,
     profiel.campingOvernachtingen === false
       ? 'Geen campingovernachtingen'
       : (profiel.budgetNiveau ? `Campingcomfort/budget: ${profiel.budgetNiveau}` : null),
+    profiel.hotelOvernachtingen === true
+      ? `Hotels: ${profiel.hotelComfortNiveau || 'Comfort'}`
+      : profiel.hotelOvernachtingen === false ? 'Geen hotels' : null,
     reviewSfeer !== 'Nog niet gekozen' ? `Sfeer: ${reviewSfeer}` : null,
   ].filter(Boolean).join(' · ') || 'Nog niet gekozen';
 
-  const reviewBudgetBand = profiel.campingOvernachtingen === false ? null : profiel.budgetNiveau === 'Budget'
+  const reviewCampingBand = profiel.campingOvernachtingen !== false && profiel.budgetNiveau === 'Budget'
+    ? { min: 20, max: 75 }
+    : profiel.campingOvernachtingen !== false && profiel.budgetNiveau === 'Comfort'
+      ? { min: 75, max: 150 }
+      : null;
+  const reviewHotelBand = profiel.hotelOvernachtingen === true && profiel.hotelComfortNiveau === 'Budget'
     ? { min: 45, max: 75 }
-    : profiel.budgetNiveau === 'Comfort'
+    : profiel.hotelOvernachtingen === true && profiel.hotelComfortNiveau === 'Comfort'
       ? { min: 90, max: 150 }
-      : profiel.budgetNiveau === 'Luxe'
+      : profiel.hotelOvernachtingen === true && profiel.hotelComfortNiveau === 'Luxe'
         ? { min: 180, max: null as number | null }
         : null;
+  const reviewBudgetBand = reviewCampingBand || reviewHotelBand;
   const reviewBudgetIndicatie = reviewBudgetBand && reviewNachten > 0
     ? reviewBudgetBand.max
       ? `€ ${reviewBudgetBand.min * reviewNachten} – € ${reviewBudgetBand.max * reviewNachten}`
@@ -1977,7 +1998,9 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
         (profiel.datumsFlexibel ? Number(profiel.totaalNachten) > 0 : Boolean(profiel.startDatum && profiel.eindDatum)) ? 1 : 0,
         (profiel.multiCountryLijst?.length || 0) > 0 || profiel.bestemming ? 1 : 0,
         profiel.voertuigType ? 1 : 0,
-        profiel.maxRijUrenHeenreis && (profiel.campingOvernachtingen === false || profiel.budgetNiveau) ? 1 : 0,
+        profiel.maxRijUrenHeenreis
+          && (profiel.campingOvernachtingen === false || ['Budget', 'Comfort'].includes(String(profiel.budgetNiveau || '')))
+          && (profiel.hotelOvernachtingen === false || Boolean(profiel.hotelComfortNiveau)) ? 1 : 0,
         profiel.gekozenRouteOptie ? 1 : 0,
         profiel.specifiekeWensen?.trim() ? 1 : 0,
       ].reduce((a, b) => a + b, 0) / 6 * 100
@@ -2027,8 +2050,9 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
     if (stap === 'tempo_budget') {
       const sfeer = profiel.sfeer || [];
       const budget = profiel.budgetNiveau || 'Comfort';
-      if (sfeer.length === 0) return 'Je sfeerkeuze bepaalt welke highlights en campings ik voor je selecteer.';
-      return `${sfeer.join(' + ')} met ${budget}-budget — ik zoek nu campings die hier perfect bij passen.`;
+      const hotelDeel = profiel.hotelOvernachtingen === true ? ` en hotels (${profiel.hotelComfortNiveau || 'Comfort'})` : '';
+      if (sfeer.length === 0) return 'Je sfeerkeuze bepaalt welke highlights en overnachtingen ik voor je selecteer.';
+      return `${sfeer.join(' + ')} met ${budget}-budget${hotelDeel} — ik zoek nu overnachtingen die hier perfect bij passen.`;
     }
     if (stap === 'voertuig_keuze') {
       return 'Het voertuig bepaalt mee welke routes en campings geschikt zijn — brede voertuigen kunnen niet overal.';
@@ -2531,23 +2555,25 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                         </li>
                       ))}
                     </ul>
-                    <label className="flex items-start gap-2.5 rounded-xl bg-white/80 border border-amber-200 p-2.5 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={meerlandenAkkoord}
-                        onChange={(e) => setMeerlandenAkkoord(e.target.checked)}
-                        className="mt-0.5 w-4 h-4 accent-[#0B2735]"
-                      />
-                      <span className="text-[11px] font-bold text-[#0B2735] leading-snug">
-                        Ik begrijp dat er weinig nachten per land zijn; ReX plant kortere stops en verdeelt de dagen zo goed mogelijk.
-                      </span>
-                    </label>
+                    {heeftWeinigNachten && (
+                      <label className="flex items-start gap-2.5 rounded-xl bg-white/80 border border-amber-200 p-2.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={meerlandenAkkoord}
+                          onChange={(e) => setMeerlandenAkkoord(e.target.checked)}
+                          className="mt-0.5 w-4 h-4 accent-[#0B2735]"
+                        />
+                        <span className="text-[11px] font-bold text-[#0B2735] leading-snug">
+                          Ik begrijp dat er weinig nachten per land zijn; ReX plant kortere stops en verdeelt de dagen zo goed mogelijk.
+                        </span>
+                      </label>
+                    )}
                   </div>
                 )}
 
                 <button 
                   onClick={handleBevestigDatums} 
-                  disabled={Boolean(landenBlokkade) || (meerlandenLijst.length >= 2 && meerlandenWaarschuwingenLijst.length > 0 && !meerlandenAkkoord)}
+                  disabled={Boolean(landenBlokkade) || (heeftWeinigNachten && !meerlandenAkkoord)}
                   className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Bevestig reisperiode &rarr;
@@ -3023,12 +3049,11 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                 {profiel.campingOvernachtingen === true && (
                   <>
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-gray-600 block">Welk campingcomfort en dagbudget past bij jullie?</label>
-                      <div className="grid grid-cols-3 gap-2.5">
+                          <label className="text-xs font-bold text-gray-600 block">Welk campingcomfort en dagbudget past bij jullie?</label>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         {[
-                          { niveau: 'Budget', prijs: '€45 - €75 p.d.', desc: 'Eenvoudige campings' },
-                          { niveau: 'Comfort', prijs: '€90 - €150 p.d.', desc: 'Goede campings' },
-                          { niveau: 'Luxe', prijs: '€180+ p.d.', desc: 'Luxe plekken & culinair' },
+                          { niveau: 'Budget', prijs: '€20 - €75 p.d.', desc: 'Eenvoudige campings' },
+                          { niveau: 'Comfort', prijs: '€75 - €150 p.d.', desc: 'Goede campings' },
                         ].map((item) => (
                           <button
                             key={item.niveau}
@@ -3055,6 +3080,63 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                     </div>
                   </>
                 )}
+
+                {/* Hotels meenemen in de planning */}
+                <div className="space-y-3 rounded-2xl border border-gray-200 bg-[#F8FAFB] p-4">
+                  <label className="text-xs font-extrabold text-[#0B2735] block">Hotels meenemen in de planning?</label>
+                  <div className="flex gap-3">
+                    {['Ja', 'Nee'].map((opt) => (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => {
+                          const ja = opt === 'Ja';
+                          setProfiel((p: any) => ({
+                            ...p,
+                            hotelOvernachtingen: ja,
+                            ...(ja ? {} : { hotelComfortNiveau: '' }),
+                          }));
+                        }}
+                        className={`flex-1 py-2.5 rounded-xl border text-xs font-bold transition cursor-pointer ${profiel.hotelOvernachtingen === (opt === 'Ja') ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-xs' : 'bg-white text-[#0B2735] border-gray-200 hover:border-[#0B7A7B]'}`}
+                      >
+                        {opt}
+                      </button>
+                    ))}
+                  </div>
+                  {profiel.hotelOvernachtingen === false && (
+                    <p className="text-[10px] leading-relaxed text-[#0B7A7B] font-semibold">
+                      ReX plant dan geen hotelovernachtingen; de gekozen campingvoorkeur blijft leidend.
+                    </p>
+                  )}
+                  {profiel.hotelOvernachtingen === undefined && (
+                    <p className="text-[10px] leading-relaxed text-gray-500 font-medium">
+                      Kies Ja als jullie (deels) in hotels willen overnachten, of Nee als hotels niet nodig zijn.
+                    </p>
+                  )}
+                  {profiel.hotelOvernachtingen === true && (
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-gray-600 block">Welk hotelcomfort en dagbudget past bij jullie?</label>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        {[
+                          { niveau: 'Budget', prijs: '€45 - €75 p.d.', desc: 'Eenvoudige hotels' },
+                          { niveau: 'Comfort', prijs: '€90 - €150 p.d.', desc: 'Goede hotels' },
+                          { niveau: 'Luxe', prijs: '€180+ p.d.', desc: 'Luxe hotels & resorts' },
+                        ].map((item) => (
+                          <button
+                            key={item.niveau}
+                            type="button"
+                            onClick={() => setProfiel((p: any) => ({ ...p, hotelComfortNiveau: item.niveau }))}
+                            className={`p-3 rounded-2xl border text-left transition cursor-pointer ${profiel.hotelComfortNiveau === item.niveau ? 'bg-[#0B2735] text-white border-[#0B7A7B]' : 'bg-white text-[#0B2735] hover:border-[#0B7A7B]'}`}
+                          >
+                            <p className="font-extrabold text-xs">{item.niveau}</p>
+                            <p className={`text-[11px] font-bold mt-0.5 ${profiel.hotelComfortNiveau === item.niveau ? 'text-[#D6A23A]' : 'text-[#0B7A7B]'}`}>{item.prijs}</p>
+                            <p className={`text-[10px] mt-1 ${profiel.hotelComfortNiveau === item.niveau ? 'text-gray-300' : 'text-gray-500'}`}>{item.desc}</p>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
 
                 {/* Extra voorkeuren voor rijkere AI-output */}
                 <div className="space-y-3 bg-[#F8FAFB] p-4 rounded-2xl border border-gray-200">
@@ -3107,7 +3189,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
 
                 <button
                   onClick={handleBevestigTempoBudget}
-                  disabled={profiel.campingOvernachtingen === undefined}
+                  disabled={profiel.campingOvernachtingen === undefined || profiel.hotelOvernachtingen === undefined}
                   className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Bevestig tempo &amp; voorkeuren &rarr;
@@ -3716,12 +3798,12 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                 <div className="min-w-0">
                   <span className="text-[9px] font-bold text-gray-400 uppercase block">Reistempo & Budget</span>
                   <div className="space-y-0.5">
-                    {!profiel.reisritme && !profiel.budgetNiveau && !profiel.maxRijUrenHeenreis && !profiel.maxRijUrenOpBestemming ? (
+                    {!profiel.reisritme && !profiel.budgetNiveau && !profiel.maxRijUrenHeenreis && !profiel.maxRijUrenOpBestemming && !profiel.hotelOvernachtingen && !profiel.hotelComfortNiveau ? (
                       <div className="font-extrabold text-[#0B2735] text-xs font-sans">Nog te kiezen</div>
                     ) : (
                       <>
-                        <div key={`${profiel.maxRijUrenHeenreis}-${profiel.maxRijUrenOpBestemming}-${profiel.budgetNiveau}`} className="font-extrabold text-[#0B2735] text-xs font-sans animate-dossier-in">
-                          {reisStijl === 'fly_drive' ? `Vliegtuig | ${profiel.budgetNiveau}` : `Heen: max ${profiel.maxRijUrenHeenreis}u | Lokaal: max ${profiel.maxRijUrenOpBestemming}u | ${profiel.budgetNiveau}`}
+                        <div key={`${profiel.maxRijUrenHeenreis}-${profiel.maxRijUrenOpBestemming}-${profiel.budgetNiveau}-${profiel.hotelOvernachtingen}-${profiel.hotelComfortNiveau}`} className="font-extrabold text-[#0B2735] text-xs font-sans animate-dossier-in">
+                          {reisStijl === 'fly_drive' ? `Vliegtuig | ${profiel.budgetNiveau || 'Geen camping'}${profiel.hotelOvernachtingen === true ? ` | Hotels: ${profiel.hotelComfortNiveau || 'Comfort'}` : ''}` : `Heen: max ${profiel.maxRijUrenHeenreis}u | Lokaal: max ${profiel.maxRijUrenOpBestemming}u | ${profiel.budgetNiveau || 'Geen camping'}${profiel.hotelOvernachtingen === true ? ` | Hotels: ${profiel.hotelComfortNiveau || 'Comfort'}` : ''}`}
                         </div>
                         {profiel.reisritme && (
                           <div key={profiel.reisritme} className="text-[10px] font-medium text-gray-500 font-sans animate-dossier-in">{profiel.reisritme}</div>
@@ -3860,13 +3942,13 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   </p>
                 ) : (
                   <p className="text-xs font-semibold text-teal-100/70">
-                    {profiel.campingOvernachtingen === false
-                      ? 'Geen campings meegenomen — er is daarom geen dagbudget-indicatie.'
-                      : (profiel.budgetNiveau ? 'Vul het aantal nachten in voor een indicatie.' : 'Kies een campingcomfort/dagbudget in de vorige stap voor een indicatie.')}
+                    {profiel.campingOvernachtingen === false && profiel.hotelOvernachtingen === false
+                      ? 'Geen campings of hotels meegenomen — er is daarom geen dagbudget-indicatie.'
+                      : (reviewBudgetBand ? 'Vul het aantal nachten in voor een indicatie.' : 'Kies een camping- of hotelcomfort/dagbudget in de vorige stap voor een indicatie.')}
                   </p>
                 )}
                 <p className="text-[10px] leading-relaxed text-teal-100/65">
-                  Dit is een indicatieve bandbreedte op basis van jullie invoer en de dagbudgetten uit de wizard (€45–75 / €90–150 / €180+ per dag). Geen AI-schatting en exclusief brandstof, tol, veerboten{profiel.reisStijl === 'fly_drive' || reisStijl === 'fly_drive' ? ', vluchten en huur van het voertuig' : ''}. De definitieve kostenraming volgt in het reisdashboard nadat de route gegenereerd is.
+                  Dit is een indicatieve bandbreedte op basis van jullie invoer en de dagbudgetten uit de wizard (campings €20–75 / €75–150 per dag; hotels €45–75 / €90–150 / €180+ per dag). Geen AI-schatting en exclusief brandstof, tol, veerboten{profiel.reisStijl === 'fly_drive' || reisStijl === 'fly_drive' ? ', vluchten en huur van het voertuig' : ''}. De definitieve kostenraming volgt in het reisdashboard nadat de route gegenereerd is.
                 </p>
               </div>
 
@@ -3929,10 +4011,10 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                       ))}
                     </ul>
                   )}
-                  {!meerlandenAkkoord && (
+                  {heeftWeinigNachten && !meerlandenAkkoord && (
                     <label className="flex items-start gap-2.5 rounded-xl bg-white/10 border border-white/10 p-2.5 cursor-pointer">
                       <input type="checkbox" checked={meerlandenAkkoord} onChange={(e) => setMeerlandenAkkoord(e.target.checked)} className="mt-0.5 w-4 h-4 accent-[#E9C16F]" />
-                      <span className="text-[11px] font-bold text-white leading-snug">Ik begrijp de waarschuwingen en bevestig deze landen en volgorde.</span>
+                      <span className="text-[11px] font-bold text-white leading-snug">Ik begrijp dat er weinig nachten per land zijn; ReX plant kortere stops en verdeelt de dagen zo goed mogelijk.</span>
                     </label>
                   )}
                 </div>
@@ -3948,7 +4030,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                 </button>
                 <button
                   type="button"
-                  disabled={isPlanningGenereren || wachtOpGeneratieBevestiging || Boolean(landenBlokkade) || (meerlandenLijst.length >= 2 && !meerlandenAkkoord)}
+                  disabled={isPlanningGenereren || wachtOpGeneratieBevestiging || Boolean(landenBlokkade) || (heeftWeinigNachten && !meerlandenAkkoord)}
                   onClick={() => {
                     setShowReviewModal(false);
                     void handleStartGeneratie();

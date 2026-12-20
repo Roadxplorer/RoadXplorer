@@ -223,10 +223,19 @@ export default function ReisDashboard({
   const standaardVerbruik = isCaravanVoertuig ? 10 : (['eigen_camper', 'huur_camper'].includes(String(profiel?.voertuigType || '')) ? 11 : 7);
   const effectiefVerbruik = verbruikPer100 ?? standaardVerbruik;
   const budgetBand: [number, number | null] | null =
-    profiel?.budgetNiveau === 'Budget' ? [45, 75]
-    : profiel?.budgetNiveau === 'Comfort' ? [90, 150]
-    : profiel?.budgetNiveau === 'Luxe' ? [180, null]
+    profiel?.campingOvernachtingen !== false && profiel?.budgetNiveau === 'Budget' ? [20, 75]
+    : profiel?.campingOvernachtingen !== false && profiel?.budgetNiveau === 'Comfort' ? [75, 150]
+    : profiel?.campingOvernachtingen !== false && profiel?.budgetNiveau === 'Luxe' ? [180, null]
+    : profiel?.hotelOvernachtingen === true && profiel?.hotelComfortNiveau === 'Budget' ? [45, 75]
+    : profiel?.hotelOvernachtingen === true && profiel?.hotelComfortNiveau === 'Comfort' ? [90, 150]
+    : profiel?.hotelOvernachtingen === true && profiel?.hotelComfortNiveau === 'Luxe' ? [180, null]
     : null;
+  const budgetBandLabel =
+    profiel?.campingOvernachtingen !== false && profiel?.budgetNiveau
+      ? profiel.budgetNiveau
+      : profiel?.hotelOvernachtingen === true && profiel?.hotelComfortNiveau
+        ? `${profiel.hotelComfortNiveau} (hotels)`
+        : '';
   const kostenOverzicht = useMemo(() => {
     const totaalKm = dagLijst.reduce((som: number, d: any) => som + (Number(d?.rijAfstandKm) || 0), 0) || kilometers;
     const brandstof = (totaalKm / 100) * effectiefVerbruik * brandstofPrijs;
@@ -4646,7 +4655,7 @@ export default function ReisDashboard({
                   <div className="px-4 py-3 flex justify-between gap-3 bg-[#F0F7F8]"><span className="font-black text-[#0B2735]">Totaal bekend</span><span className="font-black text-[#0B7A7B] text-sm">€ {kostenOverzicht.bekendTotaal.toFixed(2).replace('.', ',')}</span></div>
                   {kostenOverzicht.dagbudgetMin != null && (
                     <div className="px-4 py-3 flex justify-between gap-3">
-                      <span className="text-gray-600">Dagbudget-bandbreedte ({profiel?.budgetNiveau}, {kostenOverzicht.nachten} {kostenOverzicht.nachten === 1 ? 'dag' : 'dagen'})</span>
+                      <span className="text-gray-600">Dagbudget-bandbreedte ({budgetBandLabel}, {kostenOverzicht.nachten} {kostenOverzicht.nachten === 1 ? 'dag' : 'dagen'})</span>
                       <span className="font-black">{kostenOverzicht.dagbudgetMax != null ? `€ ${kostenOverzicht.dagbudgetMin} – € ${kostenOverzicht.dagbudgetMax}` : `vanaf € ${kostenOverzicht.dagbudgetMin}`}</span>
                     </div>
                   )}

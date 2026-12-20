@@ -86,6 +86,8 @@ interface ReisProfiel {
   reisritme?: string;
   campingVoorkeur?: string;
   campingOvernachtingen?: boolean;
+  hotelOvernachtingen?: boolean;
+  hotelComfortNiveau?: 'Budget' | 'Comfort' | 'Luxe' | '';
   tolwegenVoorkeur?: string;
   specifiekeInteresses?: string[];
   maxAfstandVerhuurder?: number;
@@ -131,6 +133,7 @@ const KEUZE_VELDEN = [
   'startDatum', 'eindDatum', 'totaalNachten', 'datumsFlexibel',
   'bestemming', 'vertrekLocatie', 'aankomstLocatie', 'locatiesZelfde', 'multiCountryLijst', 'reisStijl',
   'sfeer', 'specifiekeInteresses', 'budgetNiveau', 'reisritme', 'campingVoorkeur', 'campingOvernachtingen',
+  'hotelOvernachtingen', 'hotelComfortNiveau',
   'tolwegenVoorkeur', 'maxRijUrenHeenreis', 'maxRijUrenOpBestemming',
   'voertuigType', 'gekozenHuurVoertuig', 'gekozenRouteOptie', 'autoMerkModel',
   'lengteMeter', 'hoogteMeter', 'gewichtKg', 'camperType', 'caravanType', 'maxAfstandVerhuurder', 'verwachtLuxeNiveau',
@@ -233,7 +236,9 @@ function eersteOnvolledigeStap(p: any): Stap {
   if (!p.datumsFlexibel && !(p.startDatum && p.eindDatum) && !(p.totaalNachten > 0)) return 'datums';
   if (!(typeof p.bestemming === 'string' && p.bestemming.trim()) && !(Array.isArray(p.multiCountryLijst) && p.multiCountryLijst.length > 0)) return 'reisstijl';
   if (p.campingOvernachtingen === undefined) return 'tempo_budget';
-  if (p.campingOvernachtingen === true && !p.budgetNiveau) return 'tempo_budget';
+  if (p.campingOvernachtingen === true && !['Budget', 'Comfort'].includes(String(p.budgetNiveau || ''))) return 'tempo_budget';
+  if (p.hotelOvernachtingen === undefined) return 'tempo_budget';
+  if (p.hotelOvernachtingen === true && !p.hotelComfortNiveau) return 'tempo_budget';
   if (!p.voertuigType) return 'voertuig_keuze';
   return 'gezelschap';
 }
@@ -740,6 +745,8 @@ export default function ReisplannerPage() {
     maxRijUrenOpBestemming: 0,
     budgetNiveau: '',
     campingOvernachtingen: undefined,
+    hotelOvernachtingen: undefined,
+    hotelComfortNiveau: '',
     voertuigType: '',
     verwachtLuxeNiveau: '',
     voertuigEigenVoorkeuren: '',
@@ -1927,6 +1934,9 @@ export default function ReisplannerPage() {
         aantalKinderen: profiel.aantalKinderen,
         huisdierenMee: profiel.huisdierenMee,
         budgetNiveau: profiel.budgetNiveau,
+        campingOvernachtingen: profiel.campingOvernachtingen,
+        hotelOvernachtingen: profiel.hotelOvernachtingen,
+        hotelComfortNiveau: profiel.hotelComfortNiveau,
         reisId: profiel.reisId,
         shareToken: profiel.shareToken,
         sharePaid: profiel.sharePaid,

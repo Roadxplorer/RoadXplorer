@@ -205,6 +205,15 @@ function isVerbondenComponent(landen: string[]): boolean {
   return bekend.every((l) => gezien.has(l));
 }
 
+// Echt te kort voor meerdere landen: gemiddeld minder dan 2 nachten per land.
+// Alleen dan vraagt de wizard om expliciete bevestiging van weinig nachten;
+// een krappe maar werkbare verdeling (2-3 nachten per land) blijft informatief.
+export function heeftEchtTeWeinigNachten(landen: string[], nachten?: number | null): boolean {
+  const lijst = (landen || []).map((l) => String(l || '').trim()).filter(Boolean);
+  const aantal = Number(nachten) || 0;
+  return lijst.length >= 2 && aantal > 0 && aantal < lijst.length * 2;
+}
+
 export function meerlandenWaarschuwingen(
   landen: string[],
   opties?: { nachten?: number | null; isFlyDrive?: boolean },
@@ -253,7 +262,7 @@ export function meerlandenWaarschuwingen(
         tekst: `${lijst.length} landen in ${nachten} nachten is ambitieus. ReX plant kortere stops en meer reisdagen.`,
       });
     }
-    if (nachten < lijst.length * 2) {
+    if (heeftEchtTeWeinigNachten(lijst, nachten)) {
       waarschuwingen.push({
         id: 'weinig-nachten',
         titel: 'Weinig nachten per land',

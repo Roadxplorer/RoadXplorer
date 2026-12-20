@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { ArrowRight, CalendarDays, Car, Edit3, Gauge, Loader2, MapPin, Moon, Route, Sparkles, Tent, Users, Wallet } from 'lucide-react';
+import { ArrowRight, BedDouble, CalendarDays, Car, Edit3, Gauge, Loader2, MapPin, Moon, Route, Sparkles, Tent, Users, Wallet } from 'lucide-react';
 import { ReisbriefStatKaart, ReisbriefVoortgang } from './reisbrief-stat';
 
 const LiveKaart = dynamic(() => import('./live-kaart'), { ssr: false });
@@ -32,6 +32,8 @@ export interface JourneyData {
     comfortLevel: string | null;
     vehiclePreferences: string | null;
     campingIncluded: boolean | null;
+    hotelIncluded?: boolean | null;
+    hotelComfortLevel?: string | null;
     mustHaves: string[];
     specificWishes: string | null;
     routeStyle: string | null;
@@ -59,9 +61,8 @@ interface ReXLiveJourneyProps {
 
 const DEFAULT_MAP_CENTER: [number, number] = [50.5, 6.5];
 const BUDGET_RANGES: Record<string, string> = {
-  Budget: '€45-€75 p.d.',
-  Comfort: '€90-€150 p.d.',
-  Luxe: '€180+ p.d.',
+  Budget: '€20-€75 p.d.',
+  Comfort: '€75-€150 p.d.',
 };
 
 const GENERATIE_FASEN = [
@@ -188,9 +189,12 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
   const travelPace = journey?.trip.travelPace || null;
   const paceLabel = travelPace?.split('(')[0].trim() || null;
   const budgetLevel = journey?.trip.budgetLevel || null;
+  const hotelComfortLevel = journey?.trip.hotelIncluded ? journey?.trip.hotelComfortLevel || null : null;
   const budgetRange = budgetLevel
     ? BUDGET_RANGES[budgetLevel] || 'dagbudget gekozen'
-    : 'Kies je budget';
+    : hotelComfortLevel
+      ? `Hotels: ${hotelComfortLevel}`
+      : 'Kies je budget';
   const startDate = formatTripDate(journey?.trip.startDate || null);
   const endDate = formatTripDate(journey?.trip.endDate || null);
   const dateRange = journey?.trip.datesFlexible
@@ -243,6 +247,14 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
           icon: Tent,
         }
       : null,
+    journey?.trip.hotelIncluded === true
+      ? {
+          key: 'hotel',
+          label: `Hotels in de planning${journey.trip.hotelComfortLevel ? ` (${journey.trip.hotelComfortLevel})` : ''}`,
+          section: 'preferences' as const,
+          icon: BedDouble,
+        }
+      : null,
     ...mustHavesTags,
     journey?.trip.vehiclePreferences
       ? { key: 'vehicle-preferences', label: journey.trip.vehiclePreferences, section: 'vehicle' as const, icon: Car }
@@ -284,7 +296,7 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
     {
       id: 'budget',
       icon: Wallet,
-      value: budgetLevel || '—',
+      value: budgetLevel || (hotelComfortLevel ? 'Hotels' : '—'),
       label: 'budget',
       detail: budgetRange,
       editSection: 'pace' as const,
