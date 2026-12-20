@@ -209,10 +209,12 @@ const GENERIEK: LandTips = {
   land: 'Algemeen',
   bijgewerkt: '2026-01',
   tips: [
-    { categorie: 'tol', titel: 'Tol & vignetten', tekst: 'Check voor vertrek welke tolwegen en vignetten gelden voor jouw voertuig en route.' },
-    { categorie: 'overnachten', titel: 'Overnachten', tekst: 'Gebruik campings of officiële camperplaatsen; wildkamperen is niet overal toegestaan.' },
-    { categorie: 'veiligheid', titel: 'Noodnummers', tekst: 'Bewaar lokale noodnummers en verzekeringsgegevens offline op je telefoon.' },
-    { categorie: 'uitrusting', titel: 'Uitrusting', tekst: 'Controleer verplichte veiligheidsuitrusting en documenten van voertuig en reizigers.' },
+    { categorie: 'documenten', titel: 'Reisdocumenten', tekst: 'Controleer de geldigheid van paspoort/ID en of je een visum nodig hebt.' },
+    { categorie: 'noodnummer', titel: 'Noodnummers', tekst: 'Zoek vooraf het lokale noodnummer op (vaak 112) en bewaar verzekeringsgegevens offline.' },
+    { categorie: 'geld', titel: 'Geld & betalen', tekst: 'Check de lokale valuta, pintarieven en of contactloos betalen gangbaar is.' },
+    { categorie: 'stroom', titel: 'Stekkers & stroom', tekst: 'Check stekkertype en netspanning en neem zo nodig een reisadapter mee.' },
+    { categorie: 'rijbewijs', titel: 'Rijbewijs', tekst: 'Controleer of je rijbewijs geldig is en of een internationaal rijbewijs verplicht is.' },
+    { categorie: 'internet', titel: 'Mobiel internet', tekst: 'Check roamingkosten en regel eventueel een eSIM of lokale simkaart.' },
   ],
 };
 
@@ -258,6 +260,18 @@ const LAND_META: Record<string, {
   'Nieuw-Zeeland': { valuta: 'Nieuw-Zeelandse dollar (NZD); kaart is gangbaar', stekker: 'type I, 230V', nood: '111', taal: 'Engels/Maori', fooi: 'niet gebruikelijk', winter: true, internationaalRijbewijs: true },
 };
 
+const EU_LANDEN = new Set([
+  'Frankrijk', 'Zwitserland', 'Duitsland', 'Oostenrijk', 'Italië', 'Spanje', 'Portugal', 'Noorwegen',
+  'Zweden', 'Denemarken', 'Finland', 'België', 'Kroatië', 'Griekenland', 'Ierland', 'IJsland', 'Polen',
+  'Tsjechië', 'Hongarije',
+]);
+const EU_ROAMING_LANDEN = new Set([
+  'Frankrijk', 'Duitsland', 'Oostenrijk', 'Italië', 'Spanje', 'Portugal', 'Noorwegen', 'Zweden',
+  'Denemarken', 'Finland', 'België', 'Kroatië', 'Griekenland', 'Ierland', 'IJsland', 'Polen',
+  'Tsjechië', 'Hongarije',
+]);
+const LINKS_RIJDEN = new Set(['Ierland', 'Zuid-Afrika', 'Indonesië', 'Japan', 'Thailand', 'Australië', 'Nieuw-Zeeland']);
+
 function overlapMaanden(tipMaanden: number[], reisMaanden: number[] | null): boolean {
   if (!tipMaanden || tipMaanden.length === 0) return true;
   if (!reisMaanden || reisMaanden.length === 0) return false;
@@ -266,58 +280,110 @@ function overlapMaanden(tipMaanden: number[], reisMaanden: number[] | null): boo
 
 function standaardTipsVoorLand(land: string): LandTip[] {
   const meta = LAND_META[land];
-  if (!meta) {
-    return [
-      { categorie: 'documenten', titel: 'Reisdocumenten', tekst: 'Check paspoort/ID-geldigheid (vaak minimaal 6 maanden), visum en reisverzekering ruim voor vertrek.' },
-      { categorie: 'rijbewijs', titel: 'Rijbewijs', tekst: 'Controleer of je rijbewijs geldig is en of een internationaal rijbewijs wordt gevraagd.' },
-      { categorie: 'gezondheid', titel: 'Gezondheid', tekst: 'Check vaccinaties, reisapotheek en voldoende water; raadpleeg officiële reisadviezen.' },
-      { categorie: 'noodnummer', titel: 'Noodnummers', tekst: 'Bewaar lokale noodnummers en je verzekeringsgegevens offline op je telefoon.' },
-      { categorie: 'noodnummer', titel: 'Europese noodhulp', tekst: 'Binnen de EU geldt 112; buiten de EU verschilt het noodnummer per land.' },
-      { categorie: 'stroom', titel: 'Stekkers & stroom', tekst: 'Check het stekkertype en de netspanning van het land en neem zo nodig een reisadapter mee.' },
-      { categorie: 'internet', titel: 'Mobiel internet', tekst: 'Regel een eSIM of lokale simkaart en zet data-roaming alleen aan als je bundel het toelaat.' },
-      { categorie: 'taal', titel: 'Taal & beleefdheid', tekst: 'Leer een paar basiswoorden van de landstaal; een vriendelijke begroeting wordt gewaardeerd.' },
-      { categorie: 'geld', titel: 'Geld & betalen', tekst: 'Check de lokale valuta, of pinnen kan en of contactloos betalen breed wordt geaccepteerd.' },
-      { categorie: 'verkeersregels', titel: 'Verkeersregels', tekst: 'Bekijk vooraf de snelheidslimieten, alcoholregels en tol- of milieuzones van het land.' },
-    ];
-  }
+  if (!meta) return [];
+  const inEu = EU_LANDEN.has(land);
+  const roaming = EU_ROAMING_LANDEN.has(land);
+  const zelfdeStekker = /type C\/F|type C\/E|type C\/J/i.test(meta.stekker);
   const tips: LandTip[] = [
-    { categorie: 'geld', titel: 'Geld & betalen', tekst: `${meta.valuta}.` },
-    { categorie: 'geld', titel: 'Fooien', tekst: `${meta.fooi}.` },
-    { categorie: 'noodnummer', titel: 'Noodnummer', tekst: `Algemeen noodnummer: ${meta.nood}.` },
-    { categorie: 'stroom', titel: 'Stekkers & stroom', tekst: `Stekkers: ${meta.stekker}. Neem zo nodig een reisadapter mee.` },
-    { categorie: 'internet', titel: 'Mobiel internet', tekst: land === 'Noorwegen' || land === 'Zwitserland' || land === 'IJsland' ? 'Noorwegen, Zwitserland en IJsland vallen niet onder EU-roaming; regel een eSIM of lokale simkaart.' : 'Check je bundel voor data-roaming; een eSIM is vaak handig.' },
-    { categorie: 'taal', titel: 'Taal & beleefdheid', tekst: `${meta.taal}.` },
-    { categorie: 'documenten', titel: 'Reisdocumenten', tekst: 'Check geldigheid van paspoort/ID (vaak minimaal 6 maanden), verzekering en eventuele visa.' },
-    { categorie: 'gezondheid', titel: 'Gezondheid', tekst: 'Neem een basisreisapotheek mee, check vaccinaties en drink alleen veilig water waar nodig.' },
-    { categorie: 'verkeersregels', titel: 'Verkeersregels', tekst: 'Rijd rechts (behalve in Ierland en het VK) en check lokale snelheidslimieten, alcoholgrenzen en milieuzones.' },
+    { categorie: 'geld', titel: 'Geld & betalen', tekst: meta.valuta + '.' },
+    { categorie: 'geld', titel: 'Fooien', tekst: meta.fooi + '.' },
+    { categorie: 'noodnummer', titel: 'Noodnummer', tekst: 'Algemeen noodnummer: ' + meta.nood + '.' },
+    {
+      categorie: 'stroom',
+      titel: 'Stekkers & stroom',
+      tekst: zelfdeStekker
+        ? 'Stekkers ' + meta.stekker + ' — compatibel met Nederlandse stekkers; meestal geen adapter nodig.'
+        : 'Stekkers ' + meta.stekker + ' — neem een reisadapter mee.',
+    },
+    {
+      categorie: 'internet',
+      titel: 'Mobiel internet',
+      tekst: roaming
+        ? 'EU/EEA-roaming: je Nederlandse bundel werkt meestal; let op de fair-use-limiet.'
+        : 'Geen EU-roaming: regel vooraf een eSIM of lokale simkaart.',
+    },
+    { categorie: 'taal', titel: 'Taal & beleefdheid', tekst: meta.taal + '.' },
+    {
+      categorie: 'documenten',
+      titel: 'Reisdocumenten',
+      tekst: inEu
+        ? 'Binnen de EU/Schengen volstaat een geldige Nederlandse ID-kaart of paspoort; controleer de geldigheidsduur.'
+        : 'Nederlands paspoort nodig; controleer geldigheid (vaak minimaal 6 maanden) en visumregels via de officiële landenpagina.',
+    },
+    {
+      categorie: 'gezondheid',
+      titel: 'Gezondheid',
+      tekst: inEu
+        ? 'Neem een basisapotheek mee; je EHIC/zorgpas en reisverzekering regelen zorg in de EU.'
+        : 'Check vaccinaties en veilig drinkwater via de officiële reisadviezen; neem een basisapotheek mee.',
+    },
+    {
+      categorie: 'rijbewijs',
+      titel: 'Rijbewijs',
+      tekst: meta.internationaalRijbewijs
+        ? 'Neem naast je Nederlandse rijbewijs een internationaal rijbewijs en eventueel officiële vertaling mee.'
+        : 'Je Nederlandse rijbewijs is geldig in de EU/Schengen; check of je camper- of caravancombinatie binnen je rijbewijscategorie valt.',
+    },
   ];
-  if (meta.internationaalRijbewijs) {
-    tips.push({ categorie: 'rijbewijs', titel: 'Internationaal rijbewijs', tekst: 'Neem naast je Nederlandse rijbewijs een internationaal rijbewijs en eventueel een vertaling mee.' });
-  } else {
-    tips.push({ categorie: 'rijbewijs', titel: 'Rijbewijs', tekst: 'Je Nederlandse rijbewijs is in de EU geldig; check bij camper/caravan of je combinatie binnen je rijbewijs valt.' });
+  if (LINKS_RIJDEN.has(land)) {
+    tips.push({ categorie: 'verkeersregels', titel: 'Links rijden', tekst: 'Rijd links; let extra op bij rotondes, inhalen en kruisingen.' });
   }
   if (meta.winter) {
-    tips.push({ categorie: 'winteruitrusting', titel: 'Winterbanden & kettingen', tekst: 'In winterse maanden kunnen winterbanden of sneeuwkettingen verplicht zijn; check de lokale regels en het weerbericht.', maanden: WINTER_MAANDEN });
+    tips.push({
+      categorie: 'winteruitrusting',
+      titel: 'Winterbanden & kettingen',
+      tekst: 'In winterse maanden kunnen winterbanden of sneeuwkettingen verplicht zijn; check lokale regels en het weerbericht.',
+      maanden: WINTER_MAANDEN,
+    });
   }
   if (meta.hitte) {
-    tips.push({ categorie: 'seizoen', titel: 'Hitte & water', tekst: 'In de zomermaanden kan het erg heet worden; plan ritten vroeg, neem extra water mee en bescherm je tegen de zon.', maanden: ZOMER_MAANDEN });
+    tips.push({
+      categorie: 'seizoen',
+      titel: 'Hitte & water',
+      tekst: 'In de zomermaanden kan het erg heet worden; plan ritten vroeg en neem extra water mee.',
+      maanden: ZOMER_MAANDEN,
+    });
   }
   return tips;
+}
+
+function normaliseerTitel(titel: string): string {
+  return titel.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function normaliseerTip(tip: LandTip): LandTip {
+  const titel = tip.titel.toLowerCase();
+  let categorie = tip.categorie;
+  if (titel.includes('noodnummer') || titel.includes('noodhulp')) categorie = 'noodnummer';
+  if (titel.includes('fooien')) categorie = 'geld';
+  return { ...tip, categorie };
 }
 
 export function getLandTips(naam: string, opties?: { maanden?: number[] | null }): LandTips {
   const key = String(naam || '').trim();
   const reisMaanden = opties?.maanden && opties.maanden.length > 0 ? opties.maanden : null;
-  if (!key) return { ...GENERIEK, tips: GENERIEK.tips.filter((t) => overlapMaanden(t.maanden || [], reisMaanden)) };
+  if (!key) {
+    return {
+      ...GENERIEK,
+      tips: GENERIEK.tips.map(normaliseerTip).filter((t) => overlapMaanden(t.maanden || [], reisMaanden)),
+    };
+  }
   const directKey = Object.keys(TIPS).find((land) => land.toLowerCase() === key.toLowerCase());
   const basis = directKey ? TIPS[directKey] : { ...GENERIEK, land: key };
   const aanvulling = standaardTipsVoorLand(directKey || key);
-  const gezien = new Set<string>();
-  const alleTips = [...basis.tips, ...aanvulling].filter((tip) => {
-    const sleutel = `${tip.categorie}|${tip.titel}`;
-    if (gezien.has(sleutel)) return false;
-    gezien.add(sleutel);
-    return overlapMaanden(tip.maanden || [], reisMaanden);
+  const gezienTitels = new Set<string>();
+  const gezienCategorie = new Set<string>();
+  const alleTips: LandTip[] = [];
+  [...basis.tips, ...aanvulling].forEach((ruweTip) => {
+    const tip = normaliseerTip(ruweTip);
+    if (!overlapMaanden(tip.maanden || [], reisMaanden)) return;
+    const titelSleutel = normaliseerTitel(tip.titel);
+    const categorieSleutel = tip.categorie;
+    // Eén tip per onderwerp/categorie; countryspecifieke basis-tips gaan voor.
+    if (gezienTitels.has(titelSleutel) || gezienCategorie.has(categorieSleutel)) return;
+    gezienTitels.add(titelSleutel);
+    gezienCategorie.add(categorieSleutel);
+    alleTips.push(tip);
   });
   return { ...basis, tips: alleTips };
 }

@@ -1277,8 +1277,8 @@ export default function ChatWizard({
     // Rustig type-tempo (±30ms per teken, begrensd) zodat ReX goed leesbaar
     // typt. De intro mag iets vlotter zodat het wachten op het formulier kort blijft.
     const duurMs = isIntro
-      ? Math.min(4800, Math.max(1600, volledigeTekst.length * 26))
-      : Math.min(6000, Math.max(1400, volledigeTekst.length * 30));
+      ? Math.min(4200, Math.max(1400, volledigeTekst.length * 22))
+      : Math.min(1800, Math.max(700, volledigeTekst.length * 9));
     const gestartOp = Date.now();
     const interval = setInterval(() => {
       const voortgang = Math.min(1, (Date.now() - gestartOp) / duurMs);
@@ -1385,9 +1385,11 @@ export default function ChatWizard({
   // Stapbevestiging in gedeelde modus: eerst naar de server (penhouder),
   // daarna altijd door naar de volgende stap. Het pen-model maakt een
   // losse conflictmelding overbodig: wie de pen heeft, beslist.
-  const gaVerderNaBevestiging = async (stapSleutel: string, profielVoorServer: any, gaVerder: () => void) => {
+  const gaVerderNaBevestiging = (stapSleutel: string, profielVoorServer: any, gaVerder: () => void) => {
+    // Serverbevestiging op de achtergrond: de gebruiker ziet direct de volgende
+    // ReX-chat en de stapovergang, zonder te wachten op een netwerkroundtrip.
     if (isSharedMode && shareRole !== 'view' && onBevestigStap) {
-      await onBevestigStap(stapSleutel, profielVoorServer).catch(() => null);
+      void onBevestigStap(stapSleutel, profielVoorServer).catch(() => null);
     }
     // Elke gebruiker die bevestigt, gaat lokaal door naar de volgende stap.
     // De stap_wijziging-broadcast (via useEffect op stap) zorgt ervoor dat
@@ -1995,9 +1997,9 @@ rexReactie,
       : profiel.voertuigType === 'eigen_caravan'
         ? `Eigen caravan${profiel.caravanType ? ` · ${profiel.caravanType}` : ''}${profiel.autoMerkModel ? ` · ${profiel.autoMerkModel}` : ''}`
         : profiel.voertuigType === 'huur_camper'
-          ? (isFlyDriveVoertuig ? 'Camper huren ter plekke' : 'Huurcamper via RoadXplorer')
+          ? (isFlyDriveVoertuig ? 'Camper' : 'Huurcamper via RoadXplorer')
           : profiel.voertuigType === 'huur_caravan'
-            ? (isFlyDriveVoertuig ? 'Caravan huren ter plekke' : 'Huurcaravan via RoadXplorer')
+            ? (isFlyDriveVoertuig ? 'Caravan' : 'Huurcaravan via RoadXplorer')
             : profiel.voertuigType === 'eigen_auto'
               ? 'Eigen auto'
               : profiel.voertuigType === 'huur_auto'
@@ -3327,25 +3329,27 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {[
                     { id: 'huur_camper', titel: 'Camper huren via RoadXplorer', sub: 'Luxe huurcampers met volledige uitrusting' },
+                    { id: 'huur_auto', titel: 'Auto', sub: 'Huur een auto ter plekke' },
                     { id: 'huur_caravan', titel: 'Caravan huren via RoadXplorer', sub: 'Comfortabele huurcaravans voor onderweg' },
                     { id: 'eigen_camper', titel: 'Eigen camper', sub: 'Reizen met je eigen vertrouwde camper' },
                     { id: 'eigen_caravan', titel: 'Eigen caravan', sub: 'Op pad met je eigen caravan achter de auto' },
                     { id: 'fly_drive', titel: 'Vlieg &amp; Huur ter plekke', sub: 'Vlieg naar bestemming en huur een camper ter plekke' },
-                    { id: 'huur_auto', titel: 'Auto', sub: 'Huur een auto ter plekke' },
                     { id: 'eigen_auto', titel: 'Eigen auto', sub: 'Reizen met je eigen auto' },
                   ].filter((v) => {
                     if (!HUUR_OPTIES_ZICHTBAAR && (v.id === 'huur_camper' || v.id === 'huur_caravan')) return false;
-                    // Zelfde vervoermiddelen voor 'Zelf rijden' en 'Vliegen & rijden ter plaatse'.
+                    if (reisStijl === 'fly_drive') return v.id === 'huur_camper' || v.id === 'huur_auto' || v.id === 'huur_caravan';
                     return v.id !== 'fly_drive' && v.id !== 'huur_auto';
                   }).map((v) => {
-                    const isHuurCamperOfCaravan = v.id === 'huur_camper' || v.id === 'huur_caravan';
-                    const titel = reisStijl === 'fly_drive' && isHuurCamperOfCaravan
-                      ? (v.id === 'huur_camper' ? 'Camper huren ter plekke' : 'Caravan huren ter plekke')
+                    const isHuurVoertuig = v.id === 'huur_camper' || v.id === 'huur_auto' || v.id === 'huur_caravan';
+                    const titel = reisStijl === 'fly_drive' && isHuurVoertuig
+                      ? (v.id === 'huur_camper' ? 'Camper' : v.id === 'huur_auto' ? 'Auto' : 'Caravan')
                       : v.titel;
-                    const sub = reisStijl === 'fly_drive' && isHuurCamperOfCaravan
+                    const sub = reisStijl === 'fly_drive' && isHuurVoertuig
                       ? (v.id === 'huur_camper'
-                        ? 'Huur op de bestemming een camper en start daar jullie rondreis'
-                        : 'Huur op de bestemming een caravan en start daar jullie rondreis')
+                        ? 'Huur op de bestemming een camper'
+                        : v.id === 'huur_auto'
+                          ? 'Huur op de bestemming een auto'
+                          : 'Huur op de bestemming een caravan')
                       : v.sub;
                     const isGekozen = profiel.voertuigType === v.id;
                     return (

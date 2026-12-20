@@ -1145,12 +1145,12 @@ export default function InteractieveKaart({
                         className={`w-full flex items-center gap-2 px-1 py-1 rounded-md text-left transition cursor-pointer ${c.pos ? 'hover:bg-gray-50' : 'opacity-90'}`}
                         title={c.pos ? 'Gepland — klik om te tonen' : 'Gepland — klik om de locatie te zoeken'}
                       >
-                        <span className="w-4 h-4 shrink-0 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+                        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#14836B] to-[#0B5446] text-[#F7E7B8] ring-1 ring-[#E9C16F]/65 shadow-sm">
                           <Tent className="w-2.5 h-2.5" />
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[10px] font-bold text-[#0B2735]">{c.label}</span>
-                          <span className="block text-[9px] font-bold text-emerald-700">
+                          <span className="block text-[9px] font-bold text-[#0B7A7B]">
                             {c.dayIdx !== undefined
                               ? `Gepland · ${dayLabels[c.dayIdx] || `Dag ${c.dayIdx + 1}`}`
                               : 'Gepland'}
@@ -1169,12 +1169,12 @@ export default function InteractieveKaart({
                           className="w-full flex items-center gap-2 px-1 py-1 rounded-md text-left hover:bg-gray-50 transition cursor-pointer"
                           title="Suggestie — klik om te tonen"
                         >
-                          <span className="w-4 h-4 shrink-0 rounded-full bg-[#0E7490] text-white flex items-center justify-center">
+                          <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#1790AC] to-[#0B6177] text-[#ECFEFF] ring-1 ring-white/30 shadow-sm">
                             <Tent className="w-2.5 h-2.5" />
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-[10px] font-bold text-[#0B2735]">{v.naam}</span>
-                            <span className="block text-[9px] font-bold text-cyan-700">
+                            <span className="block text-[9px] font-bold text-[#0B6F89]">
                               Suggestie
                               {typeof v.aanbevolenDag === 'number' && dayLabels[v.aanbevolenDag - 1]
                                 ? ` · ${dayLabels[v.aanbevolenDag - 1]}`
@@ -1210,12 +1210,12 @@ export default function InteractieveKaart({
                           onClick={() => focusMarker(`hl-${h.key}`, h.pos)}
                           className="w-full flex items-center gap-2 px-1 py-1 rounded-md hover:bg-gray-50 text-left disabled:opacity-50 transition"
                         >
-                          <span className={`w-4 h-4 shrink-0 rounded-full flex items-center justify-center ${isPlanned ? 'bg-emerald-600 text-white' : 'bg-[#D6A23A] text-[#0B2735]'}`}>
+                          <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full shadow-sm ${isPlanned ? 'bg-gradient-to-br from-[#F1CE7E] to-[#D6A23A] text-[#0B2735] ring-1 ring-white/50' : 'bg-gradient-to-br from-[#122F3C] to-[#0B2735] text-[#E9C16F] ring-1 ring-[#E9C16F]/70'}`}>
                             <Star className="w-2.5 h-2.5 fill-current" />
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-[10px] font-bold text-[#0B2735]">{h.naam}</span>
-                            <span className={`block text-[9px] font-bold ${isPlanned ? 'text-emerald-700' : 'text-amber-700'}`}>
+                            <span className={`block text-[9px] font-bold ${isPlanned ? 'text-[#9A6B18]' : 'text-[#0B4455]'}`}>
                               {isPlanned ? `Gepland in ${dayLabels[dayIdx] || `Dag ${dayIdx + 1}`}` : 'Nog niet gepland'}
                             </span>
                           </span>

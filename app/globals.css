@@ -359,11 +359,53 @@ body {
 .rex-popup-select option { color: #0b2735; background: #fff; }
 .rex-popup-photo { width: 100%; height: 112px; object-fit: cover; border-radius: 14px; margin-bottom: 9px; border: 1px solid rgba(255, 255, 255, 0.12); display: block; }
 
-/* Doorlopende generatie-voortgangsbalk (dashboard loading) */
-.rex-gen-progress { animation: rexGenProgress 1.8s cubic-bezier(0.45, 0, 0.25, 1) infinite; }
+/* Doorlopende generatie-voortgangsbalk (dashboard loading + ReX live journey) */
+.rex-gen-progress { animation: rexGenProgress 1.8s cubic-bezier(0.45, 0, 0.25, 1) infinite; will-change: transform; }
 @keyframes rexGenProgress {
   0% { transform: translateX(-110%); }
   100% { transform: translateX(260%); }
+}
+.rex-ai-progress-track {
+  position: relative;
+  display: block;
+  height: 0.5rem;
+  margin-top: 0.5rem;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.rex-ai-progress-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #55d8ce, #8fe3db, #e9c16f);
+  box-shadow: 0 0 12px rgba(85, 216, 206, 0.65);
+  animation: rexAiProgress 1.8s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+  will-change: transform;
+}
+.rex-ai-progress-shimmer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.38) 48%, transparent 76%);
+  background-size: 220% 100%;
+  animation: rexAiProgressShimmer 1.4s linear infinite;
+}
+@keyframes rexAiProgress {
+  0% { transform: translateX(-115%); }
+  100% { transform: translateX(365%); }
+}
+@keyframes rexAiProgressShimmer {
+  from { background-position: 180% 0; }
+  to { background-position: -80% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* De voortgangsbalk is essentiële statusfeedback; blijf rustig bewegen. */
+  .rex-ai-progress-fill { animation-duration: 2.6s !important; animation-iteration-count: infinite !important; }
+  .rex-gen-progress { animation-duration: 2.6s !important; animation-iteration-count: infinite !important; }
 }
 
 /* ReX-routebrief: redenen verschijnen rustig na elkaar */

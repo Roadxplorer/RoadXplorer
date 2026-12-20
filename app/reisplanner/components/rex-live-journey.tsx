@@ -409,9 +409,9 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
                 <span key={generatieFase} className="rex-planning-fase mt-0.5 block text-xs font-bold leading-relaxed text-[#BFEFEA]">
                   {GENERATIE_FASEN[generatieFase]}
                 </span>
-                <span className="rex-planning-progress-track relative mt-2 block h-2 overflow-hidden rounded-full bg-white/10">
-                  <span className="rex-planning-progress absolute inset-y-0 rounded-full bg-gradient-to-r from-[#55D8CE] via-[#8FE3DB] to-[#E9C16F] shadow-[0_0_12px_rgba(85,216,206,0.65)]" />
-                  <span className="rex-planning-shimmer absolute inset-0" aria-hidden="true" />
+                <span className="rex-ai-progress-track" role="progressbar" aria-label="Reisplanning wordt opgebouwd">
+                  <span className="rex-ai-progress-fill" />
+                  <span className="rex-ai-progress-shimmer" aria-hidden="true" />
                 </span>
                 <span className="mt-1.5 hidden sm:flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.12em] text-white/55">
                   <span className="inline-flex items-center gap-1"><Route className="h-3 w-3 text-[#55D8CE]" /> route</span>

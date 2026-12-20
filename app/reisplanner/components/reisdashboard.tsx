@@ -2915,7 +2915,42 @@ export default function ReisDashboard({
             landen={profiel?.multiCountryLijst || []}
           />
 
-          {/* PRAKTISCHE TIPS PER GESELECTEERD LAND */}
+          {/* ONDER DE KAART: SNELLE BALK VOOR BEZIENSWAARDIGHEDEN OP BESTEMMING */}
+          <div className={`rounded-xl border ${donkereKaarten ? 'bg-[#092B38] border-white/10' : kKaart} shadow-xs p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3`}>
+            <div className="flex items-center gap-2.5">
+              <PremiumDashboardIcon icon={Star} tone="gold" size="sm" />
+              <div>
+                <p className={`text-xs font-extrabold ${kTitel}`}>
+                  {highlightsLijst.length} bezienswaardigheden
+                  {profiel?.multiCountryLijst?.length ? ` in ${profiel.multiCountryLijst.join(', ')}` : ` in ${bestemming}`}
+                </p>
+                <p className={`text-[11px] ${kSub}`}>
+                  Bekijk ook niet-geplande highlights en voeg ze toe met één klik.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={fetchAIHighlights}
+                disabled={aiLoadingHighlights}
+                className="bg-[#EBF5F6] hover:bg-teal-100 text-[#0B7A7B] font-extrabold text-xs px-3 py-1.5 rounded-xl border border-teal-200 transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
+              >
+                {aiLoadingHighlights ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <PremiumDashboardIcon icon={Bot} tone="teal" size="xs" />}
+                <span>{aiLoadingHighlights ? 'ReX zoekt...' : 'Vraag AI meer'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowHighlightModal(true)}
+                className="bg-[#0B7A7B] hover:bg-teal-700 text-white font-extrabold text-xs px-3.5 py-1.5 rounded-xl transition flex items-center gap-1 cursor-pointer"
+              >
+                <span>Bekijk alle ({highlightsLijst.length})</span>
+                <PremiumDashboardIcon icon={ChevronRight} tone="glass" size="xs" />
+              </button>
+            </div>
+          </div>
+{/* PRAKTISCHE TIPS PER GESELECTEERD LAND */}
           {tipLanden.length > 0 && actieveTipLandNaam && (
             <div className={`overflow-hidden rounded-2xl border shadow-sm print:hidden ${donkereKaarten ? 'bg-[#092B38] border-white/10 text-white' : 'bg-white border-[#0B7A7B]/15'}`}>
               <div className={`flex flex-wrap items-center justify-between gap-2 border-b px-3.5 py-3 ${donkereKaarten ? 'border-white/10' : 'border-gray-100'}`}>
@@ -3000,42 +3035,7 @@ export default function ReisDashboard({
             </div>
           )}
 
-          {/* ONDER DE KAART: SNELLE BALK VOOR BEZIENSWAARDIGHEDEN OP BESTEMMING */}
-          <div className={`rounded-xl border ${donkereKaarten ? 'bg-[#092B38] border-white/10' : kKaart} shadow-xs p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3`}>
-            <div className="flex items-center gap-2.5">
-              <PremiumDashboardIcon icon={Star} tone="gold" size="sm" />
-              <div>
-                <p className={`text-xs font-extrabold ${kTitel}`}>
-                  {highlightsLijst.length} bezienswaardigheden
-                  {profiel?.multiCountryLijst?.length ? ` in ${profiel.multiCountryLijst.join(', ')}` : ` in ${bestemming}`}
-                </p>
-                <p className={`text-[11px] ${kSub}`}>
-                  Bekijk ook niet-geplande highlights en voeg ze toe met één klik.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={fetchAIHighlights}
-                disabled={aiLoadingHighlights}
-                className="bg-[#EBF5F6] hover:bg-teal-100 text-[#0B7A7B] font-extrabold text-xs px-3 py-1.5 rounded-xl border border-teal-200 transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
-              >
-                {aiLoadingHighlights ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <PremiumDashboardIcon icon={Bot} tone="teal" size="xs" />}
-                <span>{aiLoadingHighlights ? 'ReX zoekt...' : 'Vraag AI meer'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowHighlightModal(true)}
-                className="bg-[#0B7A7B] hover:bg-teal-700 text-white font-extrabold text-xs px-3.5 py-1.5 rounded-xl transition flex items-center gap-1 cursor-pointer"
-              >
-                <span>Bekijk alle ({highlightsLijst.length})</span>
-                <PremiumDashboardIcon icon={ChevronRight} tone="glass" size="xs" />
-              </button>
-            </div>
-          </div>
-        </div>
+                  </div>
 
         {/* RECHTER KOLOM: REX + WEER + NOTITIES */}
         <div className="min-w-0 space-y-3 order-3 xl:order-3">
@@ -3222,47 +3222,56 @@ export default function ReisDashboard({
             })()}
           </div>
 
-          {/* Premium: Budget & kosten splitser */}
-          <div className="relative overflow-hidden rounded-2xl border border-[#D6A23A]/35 bg-gradient-to-br from-white via-[#FFFDF8] to-[#F2FAFA] p-3.5 shadow-sm space-y-2.5">
-            <div className="flex items-start justify-between gap-2">
+          {/* Budget & kosten splitser — premium uitstraling, voor iedereen beschikbaar */}
+          <div className="relative overflow-hidden rounded-2xl border border-[#D6A23A]/35 bg-gradient-to-br from-[#0B2735] via-[#0B3345] to-[#0C3E4D] p-4 text-white shadow-[0_18px_40px_-24px_rgba(11,39,53,0.6)] space-y-3">
+            <div className="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full bg-[#D6A23A]/25 blur-2xl" aria-hidden="true" />
+            <div className="relative flex items-start justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2.5">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#0B2735] to-[#0B4455] text-[#E9C16F] ring-1 ring-[#D6A23A]/40 shadow-sm">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-[#E9C16F] shadow-sm">
                   <Wallet className="h-4 w-4" />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-[9px] font-black uppercase tracking-[0.16em] text-[#0B7A7B]">Premium feature</p>
-                  <p className="text-xs font-black leading-tight text-[#0B2735]">Budget &amp; kosten splitser</p>
+                  <p className="text-[9px] font-black uppercase tracking-[0.16em] text-[#E9C16F]">Reisbudget</p>
+                  <p className="text-sm font-black leading-tight">Budget &amp; kosten splitser</p>
                 </div>
               </div>
-              <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[8px] font-black uppercase tracking-wider ${isPremium ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-[#D6A23A]/40 bg-[#FFF6E3] text-[#9A6B18]'}`}>
-                {isPremium ? 'Actief' : 'Premium'}
-              </span>
+              {reisbudget.kosten.length > 0 && (
+                <span className="shrink-0 rounded-full border border-emerald-300/25 bg-emerald-400/15 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-emerald-100">
+                  Actief
+                </span>
+              )}
             </div>
-            <p className="text-[10px] leading-relaxed text-gray-600">
+            <p className="relative text-[10px] leading-relaxed text-white/70">
               Houd jullie reisbudget bij en verdeel kosten eerlijk: wie betaalde wat en wie betaalt wie terug.
             </p>
-            {isPremium && reisbudget.kosten.length > 0 && (
-              <div className="flex items-center justify-between rounded-xl border border-gray-200/70 bg-white/90 px-2.5 py-1.5 text-[10px] font-extrabold text-[#0B2735]">
-                <span>Uitgegeven: € {reisbudgetSamenvatting.totaalUitgegeven.toFixed(2).replace('.', ',')}</span>
-                {reisbudget.totaalBudget ? (
-                  <span className="text-gray-500">budget € {Math.round(reisbudget.totaalBudget)}</span>
-                ) : null}
+            {reisbudget.kosten.length > 0 && (
+              <div className="relative grid grid-cols-2 gap-2">
+                <div className="rounded-xl border border-white/10 bg-white/[0.07] px-2.5 py-2">
+                  <p className="text-[8px] font-black uppercase tracking-wider text-white/45">Uitgegeven</p>
+                  <p className="mt-0.5 text-xs font-black">€ {reisbudgetSamenvatting.totaalUitgegeven.toFixed(2).replace('.', ',')}</p>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-white/[0.07] px-2.5 py-2">
+                  <p className="text-[8px] font-black uppercase tracking-wider text-white/45">
+                    {reisbudget.totaalBudget ? 'Resterend' : 'Deelnemers'}
+                  </p>
+                  <p className={`mt-0.5 text-xs font-black ${reisbudgetSamenvatting.resterend !== null && reisbudgetSamenvatting.resterend < 0 ? 'text-rose-300' : ''}`}>
+                    {reisbudget.totaalBudget
+                      ? `€ ${Math.abs(reisbudgetSamenvatting.resterend ?? 0).toFixed(2).replace('.', ',')}`
+                      : `${reisbudget.deelnemers.length}`}
+                  </p>
+                </div>
               </div>
             )}
             <button
               type="button"
               onClick={() => {
-                if (!isPremium) {
-                  if (onUpgrade) onUpgrade();
-                  else setToast('Budget & kosten splitser is een Premium-feature.');
-                  return;
-                }
                 setKostBetaaldDoor(reisbudget.deelnemers[0] || '');
                 setShowBudgetSplitser(true);
               }}
-              className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-[11px] font-black transition cursor-pointer ${isPremium ? 'bg-gradient-to-r from-[#D6A23A] to-[#E9C16F] hover:brightness-105 text-[#0B2735] shadow-sm' : 'bg-[#0B2735] hover:bg-[#0B4455] text-white'}`}
+              className="relative inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#D6A23A] to-[#E9C16F] hover:brightness-105 text-[#0B2735] px-3 py-2.5 text-[11px] font-black shadow-[0_10px_22px_-12px_rgba(233,193,111,0.9)] transition cursor-pointer"
             >
-              {isPremium ? 'Open budget & splitser' : 'Upgrade voor €10 →'}
+              Open budget &amp; splitser
+              <span aria-hidden="true">→</span>
             </button>
           </div>
 
@@ -5212,7 +5221,7 @@ export default function ReisDashboard({
       )}
 
       {/* ============================================================== */}
-      {/* MODAL: PREMIUM BUDGET & KOSTEN SPLITSER                        */}
+      {/* MODAL: BUDGET & KOSTEN SPLITSER                                 */}
       {/* ============================================================== */}
       {showBudgetSplitser && (
         <div className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md p-3 sm:p-6 overflow-y-auto print:hidden" data-html2canvas-ignore="true">
@@ -5223,7 +5232,7 @@ export default function ReisDashboard({
                   <Wallet className="h-5 w-5" />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-[10px] uppercase font-extrabold tracking-[0.16em] text-[#E9C16F]">Premium feature</p>
+                  <p className="text-[10px] uppercase font-extrabold tracking-[0.16em] text-[#E9C16F]">Reisbudget &amp; kosten</p>
                   <h3 className="text-lg font-black leading-tight">Budget &amp; kosten splitser</h3>
                 </div>
               </div>
@@ -5231,27 +5240,6 @@ export default function ReisDashboard({
             </div>
 
             <div className="p-4 sm:p-5 space-y-5 max-h-[75vh] overflow-y-auto">
-              {!isPremium ? (
-                <div className="rounded-2xl border border-[#D6A23A]/40 bg-gradient-to-br from-[#FFF9EC] to-white p-5 text-center space-y-3">
-                  <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0B2735] text-[#E9C16F] shadow-sm">
-                    <Sparkles className="h-5 w-5" />
-                  </span>
-                  <div>
-                    <p className="text-sm font-black text-[#0B2735]">Houd jullie reisbudget en kosten samen bij</p>
-                    <p className="mt-1 text-[11px] leading-relaxed text-gray-600">
-                      Stel een totaalbudget in, leg uitgaven vast per categorie en zie automatisch wie hoeveel aan wie terugbetaalt. Jullie gegevens worden meegenomen in de opgeslagen reis.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => { if (onUpgrade) onUpgrade(); else setToast('Upgrade naar Xplorer pro om deze functie te gebruiken.'); }}
-                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#D6A23A] to-[#E9C16F] hover:brightness-105 text-[#0B2735] font-black text-xs px-4 py-2.5 shadow-sm transition cursor-pointer"
-                  >
-                    <Sparkles className="w-4 h-4" /> Upgrade Premium €10
-                  </button>
-                </div>
-              ) : (
-                <>
                   <div className="grid gap-4 md:grid-cols-2">
                     <div className="rounded-2xl border border-gray-200 bg-[#F8FAFB] p-3.5 space-y-2.5">
                       <p className="text-[10px] font-black uppercase tracking-[0.14em] text-[#0B7A7B]">Totaalbudget</p>
@@ -5435,8 +5423,6 @@ export default function ReisDashboard({
                       </div>
                     )}
                   </div>
-                </>
-              )}
             </div>
             <div className="px-5 py-3 bg-gray-50 border-t border-gray-200 text-[10px] text-gray-500">
               Budget en kosten worden opgeslagen in de reis en meegenomen in gedeelde reizen. Bedragen in euro.
