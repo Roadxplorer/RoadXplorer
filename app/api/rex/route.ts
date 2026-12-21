@@ -668,6 +668,13 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
         reisritme: p.reisritme,
         campingVoorkeur: p.campingVoorkeur,
         campingOvernachtingen: p.campingOvernachtingen,
+        campingStrategie: ['alles', 'mix', 'afwisselend'].includes(String(p.campingStrategie)) ? p.campingStrategie : undefined,
+        campingSpecifiekeDagen: (Array.isArray(p.campingSpecifiekeDagen)
+          ? Array.from(new Set<number>(p.campingSpecifiekeDagen.map((d: any) => Number(d)).filter((d: number) => Number.isInteger(d) && d >= 1))).sort((a, b) => a - b)
+          : []) as number[],
+        andereAccommodaties: (Array.isArray(p.andereAccommodaties)
+          ? Array.from(new Set<string>(p.andereAccommodaties.filter((t: any) => t === 'hotel' || t === 'bnb' || t === 'vakantiehuis')))
+          : []) as string[],
         hotelOvernachtingen: p.hotelOvernachtingen,
         hotelComfortNiveau: p.hotelComfortNiveau,
         tolwegenVoorkeur: p.tolwegenVoorkeur,
@@ -748,26 +755,62 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
 
       const camperErvaring = sanitizedProfiel?.camperErvaring || 'Ervaren';
       const reisritme = sanitizedProfiel?.reisritme || 'Evenwichtig tempo (afwisselend reizen en rustdagen)';
-      const metCampings = sanitizedProfiel?.campingOvernachtingen !== false;
-      const metHotels = sanitizedProfiel?.hotelOvernachtingen === true;
+      const campingStrategie = (['alles', 'mix', 'afwisselend'].includes(String(sanitizedProfiel?.campingStrategie))
+        ? sanitizedProfiel.campingStrategie
+        : null) as 'alles' | 'mix' | 'afwisselend' | null;
+      const andereTypes = (Array.isArray(sanitizedProfiel?.andereAccommodaties) ? sanitizedProfiel.andereAccommodaties : [])
+        .filter((t: string) => t === 'hotel' || t === 'bnb' || t === 'vakantiehuis') as string[];
+      const andereTypeLabels: Record<string, string> = { hotel: 'hotels', bnb: 'B&B', vakantiehuis: 'vakantiehuizen' };
+      const andereTypeKenmerken: Record<string, string> = { hotel: 'Hotel', bnb: 'B&B', vakantiehuis: 'Vakantiehuis' };
+      const andereTypeTekst = andereTypes.map((t) => andereTypeLabels[t]).join(' / ') || 'hotels';
+      const metCampings = campingStrategie ? true : sanitizedProfiel?.campingOvernachtingen !== false;
+      const metHotels = campingStrategie ? campingStrategie !== 'alles' : sanitizedProfiel?.hotelOvernachtingen === true;
       const hotelComfort = sanitizedProfiel?.hotelComfortNiveau || 'Comfort';
+      const maxOvernachtingsDag = Math.max(1, aantalDagen - 1);
+      const campingDagen = Array.isArray(sanitizedProfiel?.campingSpecifiekeDagen)
+        ? sanitizedProfiel.campingSpecifiekeDagen.filter((d: number) => d >= 1 && d <= maxOvernachtingsDag)
+        : [];
+      const overigeOvernachtingsDagen = Array.from({ length: maxOvernachtingsDag }, (_, index) => index + 1)
+        .filter((dag) => !campingDagen.includes(dag));
       const campingVoorkeur = metCampings
         ? (sanitizedProfiel?.campingVoorkeur || 'Kwaliteitscampings met goede faciliteiten')
         : 'Geen campings meegenomen in de planning';
-      const overnachtingStatus = metCampings && metHotels
-        ? `zowel campings als hotels (hotelcomfort & budget: ${hotelComfort})`
-        : metHotels
-          ? `hotels (hotelcomfort & budget: ${hotelComfort}); geen campings`
+      const campingVoorzieningenInstructie = campingStrategie === 'mix'
+        ? ', meerdere ECHTE campings per regio (vooral voor campingdagen) en MEERDERE (2-3) echte gratis/goedkope camperplaatsen/aires/Stellplätze per overnachting/regio'
+        : campingStrategie === 'afwisselend'
+          ? `, meerdere ECHTE campings per regio voor de campingdagen (dag ${campingDagen.join(', ')}) en ECHTE gratis/goedkope camperplaatsen/aires/Stellplätze langs de route`
           : metCampings
-            ? 'campings'
-            : 'geen campings en geen hotels';
-      const overnachtingEis = metCampings && metHotels
-        ? `CAMPINGS & HOTELS: de reiziger wil zowel campings als hotels meenemen in de planning (hotelcomfort: ${hotelComfort}). Kies per dag/etappe een passende overnachting: een camping waar dat past bij de sfeer/regio, of een hotel voor stedelijke/comfortdagen. Elke dag (behalve de laatste dag) krijgt één overnachting in "acsiCamping": bij een camping een bestaande campingnaam, bij een hotel een bestaand hotel met in "kenmerk" o.a. "Hotel • ${hotelComfort}". Geef altijd de ECHTE plaats/regio en ECHTE GPS-coördinaten (lat/lng). Verzin NOOIT een naam of coördinaat.`
-        : metHotels
-          ? `HOTELS & OVERNACHTINGEN: de reiziger wil geen campings, maar hotels meenemen in de planning (hotelcomfort: ${hotelComfort}). Elke bestemming/etappe-eindpunt (behalve de laatste dag) krijgt een concreet, bestaand hotel met ECHTE naam, plaats en ECHTE GPS-coördinaten (lat/lng) in het "acsiCamping"-overnachtingsobject, met in "kenmerk" o.a. "Hotel • ${hotelComfort}". Verzin NOOIT een hotelnaam of coördinaat en noem geen campings.`
-          : metCampings
-            ? `CAMPINGS & STOPPLAATSEN: elke bestemming/etappe-eindpunt moet een concrete camping/overnachting EN/OF concrete highlight(s) met coördinaten hebben, zodat er op de kaart altijd een zichtbare camping of bezienswaardigheid bij de stop hoort. Echte campings ${isFlyDrive ? 'en camperparken ter plekke' : '(liefst ACSI of bekende campings)'} met bestaande namen. ELKE dag krijgt een camping, BEHALVE de laatste dag (dan rijd je naar huis). Geef per camping de ECHTE plaats/regio en ECHTE GPS-coördinaten (lat/lng). Verzin NOOIT een campingnaam of coördinaat.`
-            : `GEEN CAMPINGS OF HOTELS: de reiziger wil geen campings en geen hotels in de planning. Laat 'acsiCamping' en overnachting-velden weg (of null) en noem geen campings of hotels in 'reisvoorzieningen'. Elke dag moet wel concrete highlight(s)/activiteiten met coördinaten hebben, zodat de kaart zichtbare stops toont. Verzin niets.`;
+            ? ', meerdere ECHTE campings per regio (méér dan alleen de geplande overnachting), MEERDERE (2-3) echte gratis/goedkope camperplaatsen/aires/Stellplätze per overnachting/regio'
+            : ', GEEN campings of camperplaatsen (de reiziger wil geen campingovernachtingen)';
+      const overnachtingStatus = campingStrategie === 'alles'
+        ? 'alle nachten op campings (behalve de terugreisdag)'
+        : campingStrategie === 'mix'
+          ? `evenwichtige mix van campings en ${andereTypeTekst} (comfort & budget andere accommodaties: ${hotelComfort}); ReX bepaalt de verdeling`
+          : campingStrategie === 'afwisselend'
+            ? `afwisselend: campings op dag ${campingDagen.join(', ')} en ${andereTypeTekst} op de overige nachten (comfort & budget: ${hotelComfort})`
+            : metCampings && metHotels
+              ? `zowel campings als hotels (hotelcomfort & budget: ${hotelComfort})`
+              : metHotels
+                ? `hotels (hotelcomfort & budget: ${hotelComfort}); geen campings`
+                : metCampings
+                  ? 'campings'
+                  : 'geen campings en geen hotels';
+      const andereKenmerkVoorbeeld = andereTypes.length > 0
+        ? `${andereTypeKenmerken[andereTypes[0]]} • ${hotelComfort} • bestaande voorzieningen`
+        : `Hotel • ${hotelComfort} • bestaande voorzieningen`;
+      const overnachtingEis = campingStrategie === 'mix'
+        ? `MIX CAMPINGS & ANDERE ACCOMMODATIES: de reiziger wil een evenwichtige mix van campings en ${andereTypeTekst} (comfort & budget andere accommodaties: ${hotelComfort}). Kies per dag/etappe een passende overnachting: een camping bij natuur/rust, of een ${andereTypeTekst} bij steden/comfortdagen; streef naar een redelijke verdeling over de reis. Elke dag (behalve de laatste terugreisdag) krijgt één overnachting in "acsiCamping": bij een camping een bestaande campingnaam, bij een andere accommodatie een bestaande naam met in "kenmerk" o.a. "${andereKenmerkVoorbeeld}". Geef altijd de ECHTE plaats/regio en ECHTE GPS-coördinaten (lat/lng). Verzin NOOIT een naam of coördinaat.`
+        : campingStrategie === 'afwisselend'
+          ? `AFWISSELEN CAMPING & ANDERE ACCOMMODATIES: de reiziger wil op dag ${campingDagen.join(', ')} overnachten op een camping en op de overige overnachtingsdagen (dag ${overigeOvernachtingsDagen.join(', ')}) in ${andereTypeTekst} (comfort & budget: ${hotelComfort}). Volg deze dagverdeling strikt (de laatste dag is terugreis zonder overnachting). Zet elke overnachting in "acsiCamping": op campingdagen een bestaande campingnaam, op de andere dagen een bestaande ${andereTypeTekst}-naam met in "kenmerk" o.a. "${andereKenmerkVoorbeeld}". Geef altijd de ECHTE plaats/regio en ECHTE GPS-coördinaten (lat/lng). Verzin NOOIT een naam of coördinaat.`
+          : campingStrategie === 'alles'
+            ? `CAMPINGS & STOPPLAATSEN: de reiziger wil alle nachten op een camping doorbrengen. Elke bestemming/etappe-eindpunt moet een concrete camping/overnachting EN/OF concrete highlight(s) met coördinaten hebben, zodat er op de kaart altijd een zichtbare camping of bezienswaardigheid bij de stop hoort. Echte campings ${isFlyDrive ? 'en camperparken ter plekke' : '(liefst ACSI of bekende campings)'} met bestaande namen. ELKE dag krijgt een camping, BEHALVE de laatste dag (dan rijd je naar huis). Geef per camping de ECHTE plaats/regio en ECHTE GPS-coördinaten (lat/lng). Verzin NOOIT een campingnaam of coördinaat. Noem geen hotels, B&B's of vakantiehuizen als overnachting.`
+            : metCampings && metHotels
+              ? `CAMPINGS & HOTELS: de reiziger wil zowel campings als hotels meenemen in de planning (hotelcomfort: ${hotelComfort}). Kies per dag/etappe een passende overnachting: een camping waar dat past bij de sfeer/regio, of een hotel voor stedelijke/comfortdagen. Elke dag (behalve de laatste dag) krijgt één overnachting in "acsiCamping": bij een camping een bestaande campingnaam, bij een hotel een bestaand hotel met in "kenmerk" o.a. "Hotel • ${hotelComfort}". Geef altijd de ECHTE plaats/regio en ECHTE GPS-coördinaten (lat/lng). Verzin NOOIT een naam of coördinaat.`
+              : metHotels
+                ? `HOTELS & OVERNACHTINGEN: de reiziger wil geen campings, maar hotels meenemen in de planning (hotelcomfort: ${hotelComfort}). Elke bestemming/etappe-eindpunt (behalve de laatste dag) krijgt een concreet, bestaand hotel met ECHTE naam, plaats en ECHTE GPS-coördinaten (lat/lng) in het "acsiCamping"-overnachtingsobject, met in "kenmerk" o.a. "Hotel • ${hotelComfort}". Verzin NOOIT een hotelnaam of coördinaat en noem geen campings.`
+                : metCampings
+                  ? `CAMPINGS & STOPPLAATSEN: elke bestemming/etappe-eindpunt moet een concrete camping/overnachting EN/OF concrete highlight(s) met coördinaten hebben, zodat er op de kaart altijd een zichtbare camping of bezienswaardigheid bij de stop hoort. Echte campings ${isFlyDrive ? 'en camperparken ter plekke' : '(liefst ACSI of bekende campings)'} met bestaande namen. ELKE dag krijgt een camping, BEHALVE de laatste dag (dan rijd je naar huis). Geef per camping de ECHTE plaats/regio en ECHTE GPS-coördinaten (lat/lng). Verzin NOOIT een campingnaam of coördinaat.`
+                  : `GEEN CAMPINGS OF HOTELS: de reiziger wil geen campings en geen hotels in de planning. Laat 'acsiCamping' en overnachting-velden weg (of null) en noem geen campings of hotels in 'reisvoorzieningen'. Elke dag moet wel concrete highlight(s)/activiteiten met coördinaten hebben, zodat de kaart zichtbare stops toont. Verzin niets.`;
       const tolwegenVoorkeur = sanitizedProfiel?.tolwegenVoorkeur || 'Snelste en meest comfortabele route';
       const interesses = Array.isArray(sanitizedProfiel?.specifiekeInteresses) && sanitizedProfiel.specifiekeInteresses.length > 0
         ? sanitizedProfiel.specifiekeInteresses.join(', ')
@@ -807,7 +850,8 @@ REISGEZELSCHAP & VOERTUIG:
 - Max rij-uren per dag op bestemming: maximaal ${maxRijLokaal} uur.
 - Overnachtingen: ${overnachtingStatus}
 ${metCampings ? `- Campingcomfort & budgetniveau: ${sanitizedProfiel?.budgetNiveau || 'Comfort'}` : ''}
-${metHotels ? `- Hotelcomfort & budgetniveau: ${hotelComfort}` : ''}
+${metHotels ? `- Comfort & dagbudget overige accommodaties (${andereTypeTekst}): ${hotelComfort}` : ''}
+${campingStrategie === 'afwisselend' ? `- Campingdagen: dag ${campingDagen.join(', ')}; overige accommodatiedagen: dag ${overigeOvernachtingsDagen.join(', ')}` : ''}
 ${!metCampings && !metHotels ? '- Campings en hotels: NIET meenemen in de planning (geen acsiCamping/overnachtingen; alleen route, etappes en highlights).' : ''}
 
 STRIKTE EISEN VOOR RIJKE OUTPUT:
@@ -826,7 +870,7 @@ STRIKTE EISEN VOOR RIJKE OUTPUT:
       - Natuur & off-grid: voertuigen met zonnepaneel/offgrid krijgen hogere score bij natuur & avontuur sfeer.
       - Comfortniveau: premium voertuigen hoger bij comfortbudget, eenvoudigere bij laag budget.
       - Voertuig moet realistisch rijbaar zijn op de geplande route (bergpassen, smalle wegen, campings).
-11. Genereer in "reisvoorzieningen" ruim voldoende praktische, BESTAANDE stops: per rijdag 2-3 tankstations (bij lange etappes > 300 km 3), per overnachting 1-2 supermarkten${metCampings ? ', meerdere ECHTE campings per regio (méér dan alleen de geplande overnachting), MEERDERE (2-3) echte gratis/goedkope camperplaatsen/aires/Stellplätze per overnachting/regio' : ', GEEN campings of camperplaatsen (de reiziger wil geen campingovernachtingen)'} (zet "gratis": true als gratis) en ferryverbindingen alleen als de route écht een overtocht gebruikt. Gebruik herkenbare namen en echte plaatsnamen met reële coördinaten, aanbevolenDag en korte, feitelijke uitleg. Verzin niets; laat onzekere stops weg.
+11. Genereer in "reisvoorzieningen" ruim voldoende praktische, BESTAANDE stops: per rijdag 2-3 tankstations (bij lange etappes > 300 km 3), per overnachting 1-2 supermarkten${campingVoorzieningenInstructie} (zet "gratis": true als gratis) en ferryverbindingen alleen als de route écht een overtocht gebruikt. Gebruik herkenbare namen en echte plaatsnamen met reële coördinaten, aanbevolenDag en korte, feitelijke uitleg. Verzin niets; laat onzekere stops weg.
 12. De LAATSTE dag van de reis is de TERUGREIS. Geef voor die laatste dag GEEN acsiCamping/overnachting en GEEN camping in "reisvoorzieningen" (wel tankstations/highlights indien van toepassing). De reis eindigt op de terugreis.
 13. Vul "affiliateUrl" alleen in als je 100% zeker weet dat dit een bestaande, specifieke camping- of boekingspagina-URL is. Gebruik nooit een generieke homepage (zoals https://www.acsi.eu) of verzonnen URL; laat het veld anders leeg — de app maakt dan zelf veilige zoek- en boeklinks.
 14. Schrijf in "routeKernzin" één kernzin van maximaal 20 woorden die de rode draad van de hele reis samenvat. Zet in "routeRedenen" 3 tot 4 korte redenen waarom je voor dit HELE reisplan hebt gekozen, elk als object { "thema": "route|tempo|overnachting|beleving|praktisch", "titel": "2-4 woorden", "uitleg": "maximaal 15 woorden" }. Dek samen de route/volgorde, het tempo/afstanden, de overnachtingen, de highlights/sfeer en eventueel voertuig/praktisch. Gebruik alleen feiten uit deze planning; verzin geen nieuwe plaatsen of highlights.
@@ -874,11 +918,11 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       "rijUren": 3.5,
       "rijAfstandKm": 260,
       "acsiCamping": {
-        "naam": "Bestaande campingnaam (of bestaande hotelnaam als hotels zijn meegenomen)",
+        "naam": "Bestaande campingnaam (of bestaande hotel-, B&B- of vakantiehuisnaam op een niet-campingdag)",
         "plaats": "Plaats/regio",
         "lat": 60.1234,
         "lng": 6.5678,
-        "kenmerk": "${metHotels ? 'Hotel • ' + hotelComfort + ' • bestaande voorzieningen' : `Geschikt voor ${isCaravan ? 'caravan' : 'camper'} • kernvoorzieningen`}",
+        "kenmerk": "${metHotels ? andereKenmerkVoorbeeld : `Geschikt voor ${isCaravan ? 'caravan' : 'camper'} • kernvoorzieningen`}",
         "affiliateUrl": ""
       }
     }

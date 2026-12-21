@@ -154,6 +154,7 @@ const GENERATION_SNAPSHOT_FIELDS = [
   'bestemming', 'vertrekLocatie', 'aankomstLocatie', 'locatiesZelfde', 'totaalNachten',
   'startDatum', 'eindDatum', 'datumsFlexibel', 'gezelschap', 'voorWie', 'aantalPersonen',
   'aantalKinderen', 'huisdierenMee', 'sfeer', 'specifiekeInteresses', 'budgetNiveau', 'campingOvernachtingen',
+  'campingStrategie', 'campingSpecifiekeDagen', 'andereAccommodaties',
   'hotelOvernachtingen', 'hotelComfortNiveau',
   'reisritme', 'campingVoorkeur', 'tolwegenVoorkeur', 'maxRijUrenHeenreis',
   'maxRijUrenOpBestemming', 'voertuigType', 'gekozenHuurVoertuig', 'gekozenRouteOptie',
@@ -166,6 +167,7 @@ const CORE_CONFIRM_FIELDS = [
   'startDatum', 'eindDatum', 'totaalNachten', 'datumsFlexibel',
   'bestemming', 'vertrekLocatie', 'aankomstLocatie', 'locatiesZelfde', 'multiCountryLijst', 'reisStijl',
   'sfeer', 'specifiekeInteresses', 'budgetNiveau', 'reisritme', 'campingVoorkeur', 'campingOvernachtingen',
+  'campingStrategie', 'campingSpecifiekeDagen', 'andereAccommodaties',
   'hotelOvernachtingen', 'hotelComfortNiveau',
   'tolwegenVoorkeur', 'maxRijUrenHeenreis', 'maxRijUrenOpBestemming',
   'voertuigType', 'gekozenHuurVoertuig', 'gekozenRouteOptie', 'autoMerkModel',
@@ -177,7 +179,7 @@ const STEP_CONFIRMATION_FIELDS: Record<string, string[]> = {
   datums: ['startDatum', 'eindDatum', 'totaalNachten', 'datumsFlexibel'],
   reisstijl: ['reisStijl', 'bestemming', 'vertrekLocatie', 'aankomstLocatie', 'locatiesZelfde', 'multiCountryLijst'],
   bestemming_sfeer: ['reisStijl', 'bestemming', 'vertrekLocatie', 'aankomstLocatie', 'locatiesZelfde', 'multiCountryLijst'],
-  tempo_budget: ['sfeer', 'specifiekeInteresses', 'budgetNiveau', 'campingOvernachtingen', 'hotelOvernachtingen', 'hotelComfortNiveau', 'reisritme', 'campingVoorkeur', 'tolwegenVoorkeur', 'maxRijUrenHeenreis', 'maxRijUrenOpBestemming'],
+  tempo_budget: ['sfeer', 'specifiekeInteresses', 'budgetNiveau', 'campingOvernachtingen', 'campingStrategie', 'campingSpecifiekeDagen', 'andereAccommodaties', 'hotelOvernachtingen', 'hotelComfortNiveau', 'reisritme', 'campingVoorkeur', 'tolwegenVoorkeur', 'maxRijUrenHeenreis', 'maxRijUrenOpBestemming'],
   voertuig_keuze: ['voertuigType', 'gekozenHuurVoertuig', 'camperType', 'caravanType'],
   voertuig_details: ['gekozenHuurVoertuig', 'verwachtLuxeNiveau', 'voertuigEigenVoorkeuren', 'camperType', 'caravanType', 'maxAfstandVerhuurder', 'autoMerkModel', 'lengteMeter', 'hoogteMeter', 'gewichtKg'],
   route_voorstellen: ['gekozenRouteOptie'],
@@ -205,6 +207,9 @@ const FIELD_LABELS: Record<string, string> = {
   specifiekeInteresses: 'Interesses',
   budgetNiveau: 'Budget',
   campingOvernachtingen: 'Campings',
+  campingStrategie: 'Overnachtingsstrategie',
+  campingSpecifiekeDagen: 'Campingdagen',
+  andereAccommodaties: 'Andere accommodaties',
   hotelOvernachtingen: 'Hotels',
   hotelComfortNiveau: 'Hotelcomfort',
   routeVerhaal: 'ReX-routeverhaal',
@@ -307,7 +312,7 @@ function generationSnapshotObject(plan: any): Record<string, any> {
     if (veld === 'gekozenHuurVoertuig' && p.gekozenHuurVoertuig) {
       const v = p.gekozenHuurVoertuig;
       out[veld] = { id: v.id ?? null, title: v.title ?? null, lengte: v.lengte ?? null, hoogte: v.hoogte ?? null };
-    } else if (['sfeer', 'specifiekeInteresses', 'multiCountryLijst'].includes(veld)) {
+    } else if (['sfeer', 'specifiekeInteresses', 'multiCountryLijst', 'campingSpecifiekeDagen', 'andereAccommodaties'].includes(veld)) {
       out[veld] = gesorteerdeLijst(p[veld]);
     } else {
       out[veld] = p[veld];

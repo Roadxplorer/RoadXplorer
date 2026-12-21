@@ -89,6 +89,9 @@ interface ReisProfiel {
   reisritme?: string;
   campingVoorkeur?: string;
   campingOvernachtingen?: boolean;
+  campingStrategie?: 'alles' | 'mix' | 'afwisselend';
+  campingSpecifiekeDagen?: number[];
+  andereAccommodaties?: Array<'hotel' | 'bnb' | 'vakantiehuis'>;
   hotelOvernachtingen?: boolean;
   hotelComfortNiveau?: 'Budget' | 'Comfort' | 'Luxe' | '';
   tolwegenVoorkeur?: string;
@@ -136,6 +139,7 @@ const KEUZE_VELDEN = [
   'startDatum', 'eindDatum', 'totaalNachten', 'datumsFlexibel',
   'bestemming', 'vertrekLocatie', 'aankomstLocatie', 'locatiesZelfde', 'multiCountryLijst', 'reisStijl',
   'sfeer', 'specifiekeInteresses', 'budgetNiveau', 'reisritme', 'campingVoorkeur', 'campingOvernachtingen',
+  'campingStrategie', 'campingSpecifiekeDagen', 'andereAccommodaties',
   'hotelOvernachtingen', 'hotelComfortNiveau',
   'tolwegenVoorkeur', 'maxRijUrenHeenreis', 'maxRijUrenOpBestemming',
   'voertuigType', 'gekozenHuurVoertuig', 'gekozenRouteOptie', 'autoMerkModel',
@@ -238,10 +242,21 @@ function eersteOnvolledigeStap(p: any): Stap {
   if (!p?.gezelschap) return 'gezelschap';
   if (!p.datumsFlexibel && !(p.startDatum && p.eindDatum) && !(p.totaalNachten > 0)) return 'datums';
   if (!(typeof p.bestemming === 'string' && p.bestemming.trim()) && !(Array.isArray(p.multiCountryLijst) && p.multiCountryLijst.length > 0)) return 'reisstijl';
-  if (p.campingOvernachtingen === undefined) return 'tempo_budget';
-  if (p.campingOvernachtingen === true && !['Budget', 'Comfort'].includes(String(p.budgetNiveau || ''))) return 'tempo_budget';
-  if (p.hotelOvernachtingen === undefined) return 'tempo_budget';
-  if (p.hotelOvernachtingen === true && !p.hotelComfortNiveau) return 'tempo_budget';
+  const strategie = p.campingStrategie;
+  if (strategie !== 'alles' && strategie !== 'mix' && strategie !== 'afwisselend') return 'tempo_budget';
+  if (!['Budget', 'Comfort'].includes(String(p.budgetNiveau || ''))) return 'tempo_budget';
+  const andere = Array.isArray(p.andereAccommodaties) ? p.andereAccommodaties.filter((t: any) => t === 'hotel' || t === 'bnb' || t === 'vakantiehuis') : [];
+  if (strategie !== 'alles') {
+    if (andere.length === 0) return 'tempo_budget';
+    if (!p.hotelComfortNiveau) return 'tempo_budget';
+  }
+  if (strategie === 'afwisselend') {
+    const maxDagen = Math.max(1, (Number(p.totaalNachten) || 7) - 1);
+    const dagen = Array.isArray(p.campingSpecifiekeDagen)
+      ? Array.from(new Set(p.campingSpecifiekeDagen.map((d: any) => Number(d)).filter((d: number) => Number.isInteger(d) && d >= 1 && d <= maxDagen)))
+      : [];
+    if (dagen.length === 0 || dagen.length >= maxDagen) return 'tempo_budget';
+  }
   if (p.reisStijl !== 'fly_drive' && (!(Number(p.maxRijUrenHeenreis) > 0) || !(Number(p.maxRijUrenOpBestemming) > 0))) return 'tempo_budget';
   if (!p.voertuigType) return 'voertuig_keuze';
   return 'gezelschap';
@@ -749,6 +764,9 @@ export default function ReisplannerPage() {
     maxRijUrenOpBestemming: 0,
     budgetNiveau: '',
     campingOvernachtingen: undefined,
+    campingStrategie: undefined,
+    campingSpecifiekeDagen: [],
+    andereAccommodaties: [],
     hotelOvernachtingen: undefined,
     hotelComfortNiveau: '',
     voertuigType: '',
@@ -1942,6 +1960,9 @@ export default function ReisplannerPage() {
         huisdierenMee: profiel.huisdierenMee,
         budgetNiveau: profiel.budgetNiveau,
         campingOvernachtingen: profiel.campingOvernachtingen,
+        campingStrategie: profiel.campingStrategie,
+        campingSpecifiekeDagen: profiel.campingSpecifiekeDagen,
+        andereAccommodaties: profiel.andereAccommodaties,
         hotelOvernachtingen: profiel.hotelOvernachtingen,
         hotelComfortNiveau: profiel.hotelComfortNiveau,
         reisId: profiel.reisId,

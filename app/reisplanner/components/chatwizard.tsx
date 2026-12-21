@@ -76,6 +76,9 @@ import {
   Plus,
   Minus,
   Lock,
+  Tent,
+  BedDouble,
+  Repeat2,
 } from 'lucide-react';
 
 // Verberg de betaalde huuropties (camper/caravan via RoadXplorer) via een
@@ -90,12 +93,48 @@ const HUUR_OPTIES_ZICHTBAAR = !['false', '0', 'nee', 'off', 'hidden', 'uit'].inc
 // React StrictMode in dev de animatie wel netjes opnieuw kan starten.
 const introGestartPerSessie = new globalThis.Map<string, 'bezig' | 'klaar'>();
 
-function selectieKaartClass(actief: boolean): string {
-  return `rounded-xl border text-left transition-all duration-200 cursor-pointer ${
+function selectieKaartClass(actief: boolean, uitlijning = 'text-left'): string {
+  return `rounded-xl border ${uitlijning} transition-all duration-200 cursor-pointer ${
     actief
       ? 'border-[#D6A637] bg-[#0B2735] text-white shadow-[0_10px_24px_-14px_rgba(11,39,53,0.7)]'
       : 'border-gray-200 bg-white text-[#0B2735] hover:border-[#0B7A7B]/50 hover:bg-[#F8FAFB]'
   }`;
+}
+
+type CampingStrategie = 'alles' | 'mix' | 'afwisselend';
+type AndereAccommodatieType = 'hotel' | 'bnb' | 'vakantiehuis';
+
+const CAMPING_STRATEGIE_OPTIES: { id: CampingStrategie; titel: string; beschrijving: string; Icon: typeof Tent }[] = [
+  { id: 'alles', titel: 'Alle nachten op een camping', beschrijving: 'Elke overnachtingsdag (behalve de terugreis) een camping.', Icon: Tent },
+  { id: 'mix', titel: 'Evenwichtige mix van campings en andere accommodaties', beschrijving: 'ReX bepaalt de verdeling op basis van jullie route en sfeer.', Icon: Sparkles },
+  { id: 'afwisselend', titel: 'Afwisselen tussen camping en andere accommodaties', beschrijving: 'Kies zelf op welke dagen jullie op een camping willen.', Icon: Repeat2 },
+];
+
+const ANDERE_ACCOMMODATIE_OPTIES: { id: AndereAccommodatieType; label: string; Icon: typeof Home }[] = [
+  { id: 'hotel', label: 'Hotels', Icon: Building2 },
+  { id: 'bnb', label: 'B&B', Icon: BedDouble },
+  { id: 'vakantiehuis', label: 'Vakantiehuizen', Icon: Home },
+];
+
+const ANDERE_ACCOMMODATIE_LABELS: Record<AndereAccommodatieType, string> = {
+  hotel: 'hotels',
+  bnb: 'B&B',
+  vakantiehuis: 'vakantiehuizen',
+};
+
+function normaleerAndereAccommodaties(value: unknown): AndereAccommodatieType[] {
+  if (!Array.isArray(value)) return [];
+  const geldig = value.filter((item): item is AndereAccommodatieType => item === 'hotel' || item === 'bnb' || item === 'vakantiehuis');
+  return Array.from(new Set(geldig));
+}
+
+function normaleerCampingDagen(value: unknown, maxDagen: number): number[] {
+  if (!Array.isArray(value)) return [];
+  return Array.from(new Set(
+    value
+      .map((dag) => Number(dag))
+      .filter((dag) => Number.isInteger(dag) && dag >= 1 && dag <= maxDagen)
+  )).sort((a, b) => a - b);
 }
 
 function selectieIcoonClass(actief: boolean, extra: string): string {
@@ -520,6 +559,53 @@ export default function ChatWizard({
   // én viewer live dezelfde stand zien. Lokale state syncde nooit mee.
   const reisStijl = (profiel as any).reisStijl as 'rijvakantie' | 'fly_drive' | undefined;
   const setReisStijl = (stijl: 'rijvakantie' | 'fly_drive') => setProfiel((p: any) => ({ ...p, reisStijl: stijl }));
+  const campingStrategieRaw = (profiel as any).campingStrategie;
+  const campingStrategie: CampingStrategie | undefined = campingStrategieRaw === 'alles' || campingStrategieRaw === 'mix' || campingStrategieRaw === 'afwisselend'
+    ? campingStrategieRaw
+    : undefined;
+  const overnachtingsDagen = Math.max(1, (Number((profiel as any).totaalNachten) || 7) - 1);
+  const andereAccommodaties = normaleerAndereAccommodaties((profiel as any).andereAccommodaties);
+  const campingSpecifiekeDagen = normaleerCampingDagen((profiel as any).campingSpecifiekeDagen, overnachtingsDagen);
+
+  const kiesCampingStrategie = (strategie: CampingStrategie) => {
+    setProfiel((p: any) => ({
+      ...p,
+      campingStrategie: strategie,
+      campingOvernachtingen: true,
+      ...(strategie === 'alles'
+        ? {
+            campingSpecifiekeDagen: [],
+            andereAccommodaties: [],
+            hotelOvernachtingen: false,
+            hotelComfortNiveau: '',
+          }
+        : {
+            hotelOvernachtingen: normaleerAndereAccommodaties(p.andereAccommodaties).length > 0,
+            ...(strategie === 'mix' ? { campingSpecifiekeDagen: [] } : {}),
+          }),
+    }));
+  };
+
+  const toggleAndereAccommodatie = (type: AndereAccommodatieType) => {
+    setProfiel((p: any) => {
+      const huidig = normaleerAndereAccommodaties(p.andereAccommodaties);
+      const next = huidig.includes(type) ? huidig.filter((item) => item !== type) : [...huidig, type];
+      return {
+        ...p,
+        andereAccommodaties: next,
+        hotelOvernachtingen: next.length > 0,
+        ...(next.length === 0 ? { hotelComfortNiveau: '' } : {}),
+      };
+    });
+  };
+
+  const toggleCampingDag = (dag: number) => {
+    setProfiel((p: any) => {
+      const huidig = normaleerCampingDagen(p.campingSpecifiekeDagen, overnachtingsDagen);
+      const next = huidig.includes(dag) ? huidig.filter((item) => item !== dag) : [...huidig, dag].sort((a, b) => a - b);
+      return { ...p, campingSpecifiekeDagen: next };
+    });
+  };
   const [showMatchWarning, setShowMatchWarning] = useState(false);
   const [pendingVoertuig, setPendingVoertuig] = useState<any>(null);
   const [matchDetailVoertuig, setMatchDetailVoertuig] = useState<any>(null);
@@ -1773,21 +1859,31 @@ setProfiel((prev: any) => {
       showToast('Kies het reistempo.');
       return;
     }
-    if (profiel.campingOvernachtingen !== true && profiel.campingOvernachtingen !== false) {
-      showToast('Geef eerst aan of campings meegenomen moeten worden in de planning.');
+    if (!campingStrategie) {
+      showToast('Kies hoe jullie willen overnachten: alle nachten op een camping, een mix of afwisselen.');
       return;
     }
-    if (profiel.campingOvernachtingen === true && !['Budget', 'Comfort'].includes(String(profiel.budgetNiveau || ''))) {
+    if (!['Budget', 'Comfort'].includes(String(profiel.budgetNiveau || ''))) {
       showToast('Kies het campingcomfort & dagbudget (Budget of Comfort).');
       return;
     }
-    if (profiel.hotelOvernachtingen !== true && profiel.hotelOvernachtingen !== false) {
-      showToast('Geef eerst aan of hotels meegenomen moeten worden in de planning.');
+    if (campingStrategie !== 'alles' && andereAccommodaties.length === 0) {
+      showToast('Kies minimaal één andere accommodatie: Hotels, B&B of Vakantiehuizen.');
       return;
     }
-    if (profiel.hotelOvernachtingen === true && !profiel.hotelComfortNiveau) {
-      showToast('Kies het hotelcomfort & dagbudget.');
+    if (campingStrategie !== 'alles' && !profiel.hotelComfortNiveau) {
+      showToast('Kies het comfort & dagbudget voor de andere accommodaties.');
       return;
+    }
+    if (campingStrategie === 'afwisselend') {
+      if (campingSpecifiekeDagen.length === 0) {
+        showToast('Kies minimaal één dag waarop jullie op een camping overnachten.');
+        return;
+      }
+      if (campingSpecifiekeDagen.length >= overnachtingsDagen) {
+        showToast('Kies ook minimaal één dag voor een andere accommodatie, of kies "Alle nachten op een camping".');
+        return;
+      }
     }
     const isFlyDriveReis = reisStijl === 'fly_drive';
     const rijHeenNummer = Number(profiel.maxRijUrenHeenreis);
@@ -1800,25 +1896,45 @@ setProfiel((prev: any) => {
     const rijLokaal = isFlyDriveReis ? 2 : rijLokaalNummer;
     const sfeer = sfeerArr;
     const interesses = Array.isArray(profiel.specifiekeInteresses) && profiel.specifiekeInteresses.length ? profiel.specifiekeInteresses : [];
-    const metCampings = profiel.campingOvernachtingen === true;
-    const budget = metCampings ? (profiel.budgetNiveau || 'Comfort') : '';
-    const metHotels = profiel.hotelOvernachtingen === true;
-    const hotelBudget = metHotels ? (profiel.hotelComfortNiveau || 'Comfort') : '';
+    const strategie: CampingStrategie = campingStrategie;
+    const andereTypes = strategie === 'alles' ? [] : andereAccommodaties;
+    const campingDagen = strategie === 'afwisselend' ? campingSpecifiekeDagen : [];
+    const budget = profiel.budgetNiveau || 'Comfort';
+    const hotelBudget = strategie === 'alles' ? '' : (profiel.hotelComfortNiveau || 'Comfort');
+    const andereSamenvatting = andereTypes.map((type) => ANDERE_ACCOMMODATIE_LABELS[type]).join(' & ');
+    const overnachtingKort = strategie === 'alles'
+      ? `Campings: alle nachten (${budget})`
+      : strategie === 'mix'
+        ? `Mix: campings (${budget}) + ${andereSamenvatting} (${hotelBudget}), ReX bepaalt de verdeling`
+        : `Afwisselend: campings op dag ${campingDagen.join(', ')} + ${andereSamenvatting} (${hotelBudget})`;
+    const overnachtingRex = strategie === 'alles'
+      ? `alle nachten op campings (${budget}-budget)`
+      : strategie === 'mix'
+        ? `een evenwichtige mix van campings (${budget}-budget) en ${andereSamenvatting} (${hotelBudget}-budget), waarvan ik de verdeling afstem op jullie route`
+        : `afwisselend overnachten: campings op dag ${campingDagen.join(', ')} en ${andereSamenvatting} (${hotelBudget}-budget) op de overige nachten`;
     
     // Build a genuinely personalized summary
     let sfeerSamenvatting = sfeer.length > 0 ? sfeer.join(' & ') : 'Avontuur';
     let interesseSamenvatting = interesses.length > 0 ? interesses.slice(0, 3).join(', ') : '';
     
-    let rexReactie = `Helder! Ik heb jullie profiel goed begrepen: ${sfeerSamenvatting}, ${metCampings ? `${budget}-budget` : 'zonder campingovernachtingen'}, ${metHotels ? `hotels (${hotelBudget}-budget)` : 'zonder hotels'}, max ${rijLokaal}u rijden per dag op locatie`;
+    let rexReactie = `Helder! Ik heb jullie profiel goed begrepen: ${sfeerSamenvatting}, ${overnachtingRex}, max ${rijLokaal}u rijden per dag op locatie`;
     if (interesseSamenvatting) rexReactie += `, met nadruk op ${interesseSamenvatting}`;
     if (profiel.specifiekeWensen?.trim()) rexReactie += `. En ik heb jullie must-sees genoteerd — die komen zeker terug in de planning`;
     rexReactie += `. Jullie wensen zijn compleet — ik ben klaar om jullie route, etappes en overnachtingen uit te werken.`;
     
-    const isEigenVoertuig = profiel.voertuigType === 'eigen_camper' || profiel.voertuigType === 'eigen_caravan' || profiel.voertuigType === 'eigen_auto';
+    const bevestigdProfiel = {
+      ...profiel,
+      campingStrategie: strategie,
+      campingOvernachtingen: true,
+      campingSpecifiekeDagen: campingDagen,
+      andereAccommodaties: andereTypes,
+      hotelOvernachtingen: strategie !== 'alles',
+      hotelComfortNiveau: strategie === 'alles' ? '' : (profiel.hotelComfortNiveau || ''),
+    };
     tempoBevestigdRef.current = true;
     setTempoWachtOpRex(true);
-    void gaVerderNaBevestiging('tempo_budget', profiel, () => reageerLokaal(
-      `Heenreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag | ${metCampings ? `Campings: ${budget}` : 'Geen campingovernachtingen'} | ${metHotels ? `Hotels: ${hotelBudget}` : 'Geen hotels'}${sfeer.length ? ` | ${sfeerSamenvatting}` : ''}`,
+    void gaVerderNaBevestiging('tempo_budget', bevestigdProfiel, () => reageerLokaal(
+      `Heenreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag | ${overnachtingKort}${sfeer.length ? ` | ${sfeerSamenvatting}` : ''}`,
 rexReactie,
       volgendeStapNaBevestiging('genereren_klaar')
     ));
@@ -1912,7 +2028,7 @@ rexReactie,
     } else if (profiel.voertuigType === 'eigen_caravan') {
       rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen en houd rekening met jullie caravantype${profiel.caravanType ? ` ${profiel.caravanType}` : ''} bij de route. Kies nu jullie sfeer, reistempo en dagbudget:`;
     } else {
-      rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen en houd rekening met jullie campertype${profiel.camperType ? ` (${profiel.camperType})` : ''} bij de route. Kies nu jullie sfeer, reistempo en dagbudget:`;
+      rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen en houd rekening met jullie campertype${profiel.camperType ? ` ${profiel.camperType}` : ''} bij de route. Kies nu jullie sfeer, reistempo en dagbudget:`;
     }
     
     void gaVerderNaBevestiging('voertuig_details', profiel, () => reageerLokaal(
@@ -2046,14 +2162,29 @@ rexReactie,
                 ? 'Vlieg & Huur ter plekke'
                 : 'Nog niet gekozen');
   const reviewSfeer = Array.isArray(profiel.sfeer) && profiel.sfeer.length > 0 ? profiel.sfeer.join(' & ') : 'Nog niet gekozen';
+  const reviewAndereAccommodaties = andereAccommodaties.map((type) => ANDERE_ACCOMMODATIE_LABELS[type]).join(' & ');
+  const reviewOvernachting = campingStrategie === 'alles'
+    ? `Overnachtingen: alle nachten campings (${profiel.budgetNiveau || 'Comfort'})`
+    : campingStrategie === 'mix'
+      ? `Overnachtingen: mix campings (${profiel.budgetNiveau || 'Comfort'}) + ${reviewAndereAccommodaties || 'andere accommodaties'} (${profiel.hotelComfortNiveau || 'Comfort'}), ReX verdeelt`
+      : campingStrategie === 'afwisselend'
+        ? `Overnachtingen: campings op dag ${campingSpecifiekeDagen.length ? campingSpecifiekeDagen.join(', ') : '—'} + ${reviewAndereAccommodaties || 'andere accommodaties'} (${profiel.hotelComfortNiveau || 'Comfort'})`
+        : profiel.campingOvernachtingen === false
+          ? 'Geen campingovernachtingen'
+          : (profiel.budgetNiveau ? `Campingcomfort/budget: ${profiel.budgetNiveau}` : null);
+  const reviewOvernachtingKort = campingStrategie === 'alles'
+    ? `Alle nachten campings (${profiel.budgetNiveau || 'Comfort'})`
+    : campingStrategie === 'mix'
+      ? `Mix campings + ${reviewAndereAccommodaties || 'andere accommodaties'}`
+      : campingStrategie === 'afwisselend'
+        ? `Afwisselend: camping dag ${campingSpecifiekeDagen.length ? campingSpecifiekeDagen.join(', ') : '—'} + ${reviewAndereAccommodaties || 'andere accommodaties'}`
+        : (profiel.budgetNiveau || 'Geen camping');
   const reviewTempoBudget = [
     profiel.reisritme ? `Tempo: ${profiel.reisritme}` : null,
-    profiel.campingOvernachtingen === false
-      ? 'Geen campingovernachtingen'
-      : (profiel.budgetNiveau ? `Campingcomfort/budget: ${profiel.budgetNiveau}` : null),
-    profiel.hotelOvernachtingen === true
+    reviewOvernachting,
+    campingStrategie ? null : (profiel.hotelOvernachtingen === true
       ? `Hotels: ${profiel.hotelComfortNiveau || 'Comfort'}`
-      : profiel.hotelOvernachtingen === false ? 'Geen hotels' : null,
+      : profiel.hotelOvernachtingen === false ? 'Geen hotels' : null),
     reviewSfeer !== 'Nog niet gekozen' ? `Sfeer: ${reviewSfeer}` : null,
   ].filter(Boolean).join(' · ') || 'Nog niet gekozen';
 
@@ -2080,7 +2211,7 @@ rexReactie,
       ? `Campings: ${profiel.budgetNiveau} (${profiel.budgetNiveau === 'Budget' ? '€20–€75' : '€75–€150'} p.d.)`
       : null,
     profiel.hotelOvernachtingen === true && profiel.hotelComfortNiveau
-      ? `Hotels: ${profiel.hotelComfortNiveau} (${profiel.hotelComfortNiveau === 'Budget' ? '€45–€75' : profiel.hotelComfortNiveau === 'Comfort' ? '€90–€150' : '€180+'} p.d.)`
+      ? `${campingStrategie ? `Overige accommodaties (${reviewAndereAccommodaties || 'hotels'})` : 'Hotels'}: ${profiel.hotelComfortNiveau} (${profiel.hotelComfortNiveau === 'Budget' ? '€45–€75' : profiel.hotelComfortNiveau === 'Comfort' ? '€90–€150' : '€180+'} p.d.)`
       : null,
   ].filter(Boolean) as string[];
 
@@ -2164,8 +2295,10 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
         (profiel.multiCountryLijst?.length || 0) > 0 || profiel.bestemming ? 1 : 0,
         profiel.voertuigType ? 1 : 0,
         (reisStijl === 'fly_drive' || (Number(profiel.maxRijUrenHeenreis) > 0 && Number(profiel.maxRijUrenOpBestemming) > 0))
-          && (profiel.campingOvernachtingen === false || ['Budget', 'Comfort'].includes(String(profiel.budgetNiveau || '')))
-          && (profiel.hotelOvernachtingen === false || Boolean(profiel.hotelComfortNiveau)) ? 1 : 0,
+          && Boolean(campingStrategie)
+          && ['Budget', 'Comfort'].includes(String(profiel.budgetNiveau || ''))
+          && (campingStrategie === 'alles' || (andereAccommodaties.length > 0 && Boolean(profiel.hotelComfortNiveau)))
+          && (campingStrategie !== 'afwisselend' || (campingSpecifiekeDagen.length > 0 && campingSpecifiekeDagen.length < overnachtingsDagen)) ? 1 : 0,
         profiel.gekozenRouteOptie ? 1 : 0,
         profiel.specifiekeWensen?.trim() ? 1 : 0,
       ].reduce((a, b) => a + b, 0) / 6 * 100
@@ -2215,7 +2348,9 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
     if (stap === 'tempo_budget') {
       const sfeer = profiel.sfeer || [];
       const budget = profiel.budgetNiveau || 'Comfort';
-      const hotelDeel = profiel.hotelOvernachtingen === true ? ` en hotels (${profiel.hotelComfortNiveau || 'Comfort'})` : '';
+      const hotelDeel = campingStrategie && campingStrategie !== 'alles'
+        ? ` en ${andereAccommodaties.map((type) => ANDERE_ACCOMMODATIE_LABELS[type]).join(' / ') || 'andere accommodaties'} (${profiel.hotelComfortNiveau || 'Comfort'})`
+        : '';
       if (sfeer.length === 0) return 'Je sfeerkeuze bepaalt welke highlights en overnachtingen ik voor je selecteer.';
       return `${sfeer.join(' + ')} met ${budget}-budget${hotelDeel} — ik zoek nu overnachtingen die hier perfect bij passen.`;
     }
@@ -3152,51 +3287,66 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   </div>
                 )}
 
-                {/* Campings meenemen? — eerst deze keuze, daarna pas comfort/budget */}
+                {/* Overnachtingsstrategie: campings + eventueel andere accommodaties */}
                 <div className={`space-y-3 p-4 ${PREMIUM_PANE_CLASS}`}>
-                  <label className="block text-xs leading-snug font-bold text-[#0B2735]">Campings meenemen in de planning?</label>
-                  <div className="flex gap-3">
-                    {['Ja', 'Nee'].map((opt) => (
-                      <button
-                        key={opt}
-                        type="button"
-                        onClick={() => setProfiel((p: any) => {
-                          const ja = opt === 'Ja';
-                          const updatedProfile: any = {
-                            ...p,
-                            campingOvernachtingen: ja,
-                            ...(ja ? {} : { budgetNiveau: '', campingVoorkeur: undefined }),
-                          };
-                          if (!ja && Array.isArray(p.specifiekeInteresses)) {
-                            updatedProfile.specifiekeInteresses = p.specifiekeInteresses.filter(
-                              (interesse: string) => interesse !== 'Rustdagen op camping'
-                            );
-                          }
-                          return updatedProfile;
-                        })}
-                        className={`flex-1 py-2.5 text-center text-xs font-extrabold ${selectieKaartClass(profiel.campingOvernachtingen === (opt === 'Ja'))}`}
-                      >
-                        {opt}
-                      </button>
-                    ))}
+                  <div>
+                    <label className="block text-xs font-extrabold text-[#0B2735]">Hoe willen jullie overnachten?</label>
+                    <p className="mt-0.5 text-[10px] font-medium text-gray-500">Kies hoe de overnachtingen over de reis verdeeld worden.</p>
                   </div>
-                  {profiel.campingOvernachtingen === false && (
-                    <p className="text-[10px] leading-relaxed text-[#0B7A7B] font-semibold">
-                      ReX plant dan alleen de route, etappes en highlights — zonder campingovernachtingen of campings in de dagplanning.
-                    </p>
-                  )}
-                  {profiel.campingOvernachtingen === undefined && (
-                    <p className="text-[10px] leading-relaxed text-gray-500 font-medium">
-                      Kies Ja als je campings in de planning wilt, of Nee als je alleen route en bezienswaardigheden wilt.
-                    </p>
+                  <div className="space-y-2">
+                    {CAMPING_STRATEGIE_OPTIES.map(({ id, titel, beschrijving, Icon }) => {
+                      const actief = campingStrategie === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => kiesCampingStrategie(id)}
+                          aria-pressed={actief}
+                          className={`flex w-full items-center gap-3 px-3.5 py-3 ${selectieKaartClass(actief)}`}
+                        >
+                          <span className={selectieIcoonClass(actief, 'h-8 w-8')}>
+                            <Icon className="h-4 w-4" strokeWidth={2.2} />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-xs font-extrabold leading-tight">{titel}</span>
+                            <span className={`mt-0.5 block text-[10px] leading-snug ${actief ? 'text-white/60' : 'text-gray-500'}`}>{beschrijving}</span>
+                          </span>
+                          {actief && <Check className="h-3.5 w-3.5 shrink-0 text-[#F1C96B]" strokeWidth={3} />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {campingStrategie === 'afwisselend' && (
+                    <div className="space-y-2 pt-1">
+                      <p className="text-[11px] font-extrabold text-[#0B2735]">Specifieke dagen — op welke dagen op een camping?</p>
+                      <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                        {Array.from({ length: overnachtingsDagen }, (_, index) => index + 1).map((dag) => {
+                          const actief = campingSpecifiekeDagen.includes(dag);
+                          return (
+                            <button
+                              key={dag}
+                              type="button"
+                              onClick={() => toggleCampingDag(dag)}
+                              aria-pressed={actief}
+                              className={`py-2 text-center text-[11px] font-extrabold ${selectieKaartClass(actief, 'text-center')}`}
+                            >
+                              DAG {dag}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="text-[10px] leading-relaxed text-gray-500">
+                        Geselecteerde dagen zijn campingdagen; de overige nachten plannen we in de gekozen andere accommodatie.
+                      </p>
+                    </div>
                   )}
                 </div>
 
-                {profiel.campingOvernachtingen === true && (
+                {campingStrategie && (
                   <>
                     <div className="space-y-1.5">
-                          <label className="text-xs font-bold text-gray-600 block">Welk campingcomfort en dagbudget past bij jullie?</label>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <label className="text-xs font-bold text-[#0B2735] block">Welk campingcomfort en dagbudget past bij jullie?</label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         {[
                           { niveau: 'Budget', prijs: '€20 - €75 p.d.', desc: 'Eenvoudige campings' },
                           { niveau: 'Comfort', prijs: '€75 - €150 p.d.', desc: 'Goede campings' },
@@ -3234,63 +3384,57 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   </>
                 )}
 
-                {/* Hotels meenemen in de planning */}
-                <div className={`space-y-3 p-4 ${PREMIUM_PANE_CLASS}`}>
-                  <label className="text-xs font-extrabold text-[#0B2735] block">Hotels meenemen in de planning?</label>
-                  <div className="flex gap-3">
-                    {['Ja', 'Nee'].map((opt) => (
-                      <button
-                        key={opt}
-                        type="button"
-                        onClick={() => {
-                          const ja = opt === 'Ja';
-                          setProfiel((p: any) => ({
-                            ...p,
-                            hotelOvernachtingen: ja,
-                            ...(ja ? {} : { hotelComfortNiveau: '' }),
-                          }));
-                        }}
-                        className={`flex-1 py-2.5 text-center text-xs font-extrabold ${selectieKaartClass(profiel.hotelOvernachtingen === (opt === 'Ja'))}`}
-                      >
-                        {opt}
-                      </button>
-                    ))}
-                  </div>
-                  {profiel.hotelOvernachtingen === false && (
-                    <p className="text-[10px] leading-relaxed text-[#0B7A7B] font-semibold">
-                      ReX plant dan geen hotelovernachtingen; de gekozen campingvoorkeur blijft leidend.
-                    </p>
-                  )}
-                  {profiel.hotelOvernachtingen === undefined && (
-                    <p className="text-[10px] leading-relaxed text-gray-500 font-medium">
-                      Kies Ja als jullie (deels) in hotels willen overnachten, of Nee als hotels niet nodig zijn.
-                    </p>
-                  )}
-                  {profiel.hotelOvernachtingen === true && (
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-gray-600 block">Welk hotelcomfort en dagbudget past bij jullie?</label>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        {[
-                          { niveau: 'Budget', prijs: '€45 - €75 p.d.', desc: 'Eenvoudige hotels' },
-                          { niveau: 'Comfort', prijs: '€90 - €150 p.d.', desc: 'Goede hotels' },
-                          { niveau: 'Luxe', prijs: '€180+ p.d.', desc: 'Luxe hotels & resorts' },
-                        ].map((item) => (
-                          <button
-                            key={item.niveau}
-                            type="button"
-                            onClick={() => setProfiel((p: any) => ({ ...p, hotelComfortNiveau: item.niveau }))}
-                            className={`relative p-3.5 ${selectieKaartClass(profiel.hotelComfortNiveau === item.niveau)}`}
-                          >
-                            <p className="font-extrabold text-xs">{item.niveau}</p>
-                            <p className={`text-[11px] font-bold mt-0.5 ${profiel.hotelComfortNiveau === item.niveau ? 'text-[#F1C96B]' : 'text-[#0B7A7B]'}`}>{item.prijs}</p>
-                            <p className={`text-[10px] mt-1 ${profiel.hotelComfortNiveau === item.niveau ? 'text-white/60' : 'text-gray-500'}`}>{item.desc}</p>
-                            {profiel.hotelComfortNiveau === item.niveau && <Check className="absolute right-2.5 top-2.5 h-3.5 w-3.5 text-[#F1C96B]" strokeWidth={3} />}
-                          </button>
-                        ))}
-                      </div>
+                {campingStrategie && campingStrategie !== 'alles' && (
+                  <div className={`space-y-3 p-4 ${PREMIUM_PANE_CLASS}`}>
+                    <div>
+                      <label className="block text-xs font-extrabold text-[#0B2735]">Hotels, B&amp;B of vakantiehuizen?</label>
+                      <p className="mt-0.5 text-[10px] font-medium text-gray-500">Kies welke andere accommodaties ReX mag meenemen (meerdere mogelijk).</p>
                     </div>
-                  )}
-                </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {ANDERE_ACCOMMODATIE_OPTIES.map(({ id, label, Icon }) => {
+                        const actief = andereAccommodaties.includes(id);
+                        return (
+                          <button
+                            key={id}
+                            type="button"
+                            onClick={() => toggleAndereAccommodatie(id)}
+                            aria-pressed={actief}
+                            className={`flex items-center justify-center gap-2 px-3 py-2.5 text-xs font-extrabold ${selectieKaartClass(actief, 'text-center')}`}
+                          >
+                            <span className={selectieIcoonClass(actief, 'h-7 w-7')}>
+                              <Icon className="h-3.5 w-3.5" strokeWidth={2.2} />
+                            </span>
+                            {label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {andereAccommodaties.length > 0 && (
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-[#0B2735] block">Welk comfort en dagbudget past bij deze accommodaties?</label>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                          {[
+                            { niveau: 'Budget', prijs: '€45 - €75 p.d.', desc: 'Eenvoudige accommodaties' },
+                            { niveau: 'Comfort', prijs: '€90 - €150 p.d.', desc: 'Goede hotels, B&B & huizen' },
+                            { niveau: 'Luxe', prijs: '€180+ p.d.', desc: 'Luxe hotels & resorts' },
+                          ].map((item) => (
+                            <button
+                              key={item.niveau}
+                              type="button"
+                              onClick={() => setProfiel((p: any) => ({ ...p, hotelComfortNiveau: item.niveau }))}
+                              className={`relative p-3.5 ${selectieKaartClass(profiel.hotelComfortNiveau === item.niveau)}`}
+                            >
+                              <p className="font-extrabold text-xs">{item.niveau}</p>
+                              <p className={`text-[11px] font-bold mt-0.5 ${profiel.hotelComfortNiveau === item.niveau ? 'text-[#F1C96B]' : 'text-[#0B7A7B]'}`}>{item.prijs}</p>
+                              <p className={`text-[10px] mt-1 ${profiel.hotelComfortNiveau === item.niveau ? 'text-white/60' : 'text-gray-500'}`}>{item.desc}</p>
+                              {profiel.hotelComfortNiveau === item.niveau && <Check className="absolute right-2.5 top-2.5 h-3.5 w-3.5 text-[#F1C96B]" strokeWidth={3} />}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Extra voorkeuren voor rijkere AI-output */}
                 <div className={`space-y-3 p-4 ${PREMIUM_PANE_CLASS}`}>
@@ -3352,11 +3496,8 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                 </div>
 
                 <button
+                  type="button"
                   onClick={handleBevestigTempoBudget}
-                  disabled={
-                    profiel.campingOvernachtingen === undefined
-                    || profiel.hotelOvernachtingen === undefined
-                  }
                   className={bevestigKnopClass()}
                 >
                   Bevestig tempo &amp; voorkeuren &rarr;
@@ -4038,8 +4179,8 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                       <div className="font-extrabold text-[#0B2735] text-xs font-sans">Nog te kiezen</div>
                     ) : (
                       <>
-                        <div key={`${profiel.maxRijUrenHeenreis}-${profiel.maxRijUrenOpBestemming}-${profiel.budgetNiveau}-${profiel.hotelOvernachtingen}-${profiel.hotelComfortNiveau}`} className="font-extrabold text-[#0B2735] text-xs font-sans animate-dossier-in">
-                          {reisStijl === 'fly_drive' ? `Vliegtuig | ${profiel.budgetNiveau || 'Geen camping'}${profiel.hotelOvernachtingen === true ? ` | Hotels: ${profiel.hotelComfortNiveau || 'Comfort'}` : ''}` : `Heen: max ${profiel.maxRijUrenHeenreis}u | Lokaal: max ${profiel.maxRijUrenOpBestemming}u | ${profiel.budgetNiveau || 'Geen camping'}${profiel.hotelOvernachtingen === true ? ` | Hotels: ${profiel.hotelComfortNiveau || 'Comfort'}` : ''}`}
+                        <div key={`${profiel.maxRijUrenHeenreis}-${profiel.maxRijUrenOpBestemming}-${campingStrategie}-${profiel.budgetNiveau}-${profiel.hotelComfortNiveau}-${andereAccommodaties.join(',')}-${campingSpecifiekeDagen.join(',')}`} className="font-extrabold text-[#0B2735] text-xs font-sans animate-dossier-in">
+                          {reisStijl === 'fly_drive' ? `Vliegtuig | ${reviewOvernachtingKort}` : `Heen: max ${profiel.maxRijUrenHeenreis}u | Lokaal: max ${profiel.maxRijUrenOpBestemming}u | ${reviewOvernachtingKort}`}
                         </div>
                         {profiel.reisritme && (
                           <div key={profiel.reisritme} className="text-[10px] font-medium text-gray-500 font-sans animate-dossier-in">{profiel.reisritme}</div>
@@ -4180,7 +4321,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   <p className="text-xs font-semibold text-teal-100/70">
                     {profiel.campingOvernachtingen === false && profiel.hotelOvernachtingen === false
                       ? 'Geen campings of hotels meegenomen — er is daarom geen dagbudget-indicatie.'
-                      : (reviewBudgetBand ? 'Vul het aantal nachten in voor een indicatie.' : 'Kies een camping- of hotelcomfort/dagbudget in de vorige stap voor een indicatie.')}
+                      : (reviewBudgetBand ? 'Vul het aantal nachten in voor een indicatie.' : 'Kies een camping- of accommodatiecomfort/dagbudget in de vorige stap voor een indicatie.')}
                   </p>
                 )}
                 {reviewBudgetKeuzes.length > 0 && (
