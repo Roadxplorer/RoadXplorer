@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Button from '@/app/components/Button';
 import { translations } from '@/lib/translations';
 
 export default function Footer() {
@@ -21,12 +22,16 @@ export default function Footer() {
         </nav>
         <div className="mt-6 pt-6 border-t border-gray-100">
           <h4 className="text-xs font-bold text-navy mb-2">{translations.nav.contact}</h4>
-          <p className="text-[11px] text-gray-500 mb-2">
-            <Link href="/contact" className="hover:text-teal transition underline">
-              {translations.nav.contact}
-            </Link>
-          </p>
-          <p className="text-[11px] text-gray-500">
+          <Button
+            variant="secondary"
+            size="md"
+            href="/contact"
+            withArrow={false}
+            className="w-full sm:w-auto"
+          >
+            {translations.nav.contact}
+          </Button>
+          <p className="text-[11px] text-gray-500 mt-2">
             <a href="mailto:info@roadxplorer.com" className="underline hover:text-teal transition">
               info@roadxplorer.com
             </a>
