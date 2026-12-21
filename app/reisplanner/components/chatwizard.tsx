@@ -1414,7 +1414,7 @@ export default function ChatWizard({
     // Contextual ReX response based on group type
     let rexReactie = '';
     if (gezelschap === 'Gezin' && profiel.aantalKinderen > 0) {
-      rexReactie = `Perfect! Een gezin met ${profiel.aantalKinderen} kind${profiel.aantalKinderen > 1 ? 'eren' : ''}ik focus op fijne, korte etappes en kind vriendelijke stops en verblijven  korte etappes en genoeg avontuur voor iedereen.`;
+      rexReactie = `Perfect! Een gezin met ${profiel.aantalKinderen} kind${profiel.aantalKinderen > 1 ? 'eren' : ''} ik focus op fijne, korte etappes en kind vriendelijke stops en verblijven.`;
     } else if (gezelschap === 'Solo') {
       rexReactie = `Lekker! Solo op pad â€” dan heb je alle vrijheid. Ik zoek de meest avontuurlijke routes en solo-vriendelijke campings voor je uit.`;
     } else if (gezelschap === 'Persoonlijk' && profiel.voorWie) {
@@ -2714,9 +2714,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 2 van 7</span>
                 </div>
 
-                <p className="text-sm text-[#0B2735] leading-relaxed">
-                  Kies hoe jullie reizen en waar jullie naartoe gaan: rijden jullie met een voertuig naar de bestemming, of vliegen jullie en reizen jullie daar verder met een huurvoertuig?
-                </p>
+               
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <button
@@ -2732,7 +2730,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                       <Truck className="w-5 h-5 text-[#0B7A7B]" />
                       <div>
                         <p className="font-extrabold text-sm">Zelf rijden naar de bestemming</p>
-                        <p className="text-[10px] text-gray-500">Met een eigen of gehuurd voertuig op weg naar de bestemming.</p>
+                        
                       </div>
                     </div>
                     {reisStijl === 'rijvakantie' && <Check className="w-3.5 h-3.5 text-[#D6A23A] ml-auto" />}
@@ -2751,7 +2749,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                       <span className="w-5 h-5">✈️</span>
                       <div>
                         <p className="font-extrabold text-sm">Vliegen &amp; rijden ter plaatse</p>
-                        <p className="text-[10px] text-gray-500">Jullie vliegen naar de bestemming en huren daar zelf een voertuig.</p>
+                      
                       </div>
                     </div>
                     {reisStijl === 'fly_drive' && <Check className="w-3.5 h-3.5 text-[#D6A23A] ml-auto" />}
