@@ -1414,13 +1414,13 @@ export default function ChatWizard({
     // Contextual ReX response based on group type
     let rexReactie = '';
     if (gezelschap === 'Gezin' && profiel.aantalKinderen > 0) {
-      rexReactie = `Perfect! Een gezin met ${profiel.aantalKinderen} kind${profiel.aantalKinderen > 1 ? 'eren' : ''} — ik selecteer (bij voorkeur) kindvriendelijke campings met zwemplassen, korte etappes en genoeg avontuur voor iedereen. Kies eerst jullie reisstijl en bestemming: zelf rijden of vliegen en ter plaatse reizen. De periode volgt daarna.`;
+      rexReactie = `Perfect! Een gezin met ${profiel.aantalKinderen} kind${profiel.aantalKinderen > 1 ? 'eren' : ''}ik focus op fijne, korte etappes en kind vriendelijke stops en verblijven  korte etappes en genoeg avontuur voor iedereen.`;
     } else if (gezelschap === 'Solo') {
-      rexReactie = `Lekker! Solo op pad â€” dan heb je alle vrijheid. Ik zoek de meest avontuurlijke routes en solo-vriendelijke campings voor je uit. Kies eerst je reisstijl en bestemming: zelf rijden of vliegen en ter plaatse een voertuig huren. De periode volgt daarna.`;
+      rexReactie = `Lekker! Solo op pad â€” dan heb je alle vrijheid. Ik zoek de meest avontuurlijke routes en solo-vriendelijke campings voor je uit.`;
     } else if (gezelschap === 'Persoonlijk' && profiel.voorWie) {
-      rexReactie = `Wat een mooi gebaar â€” een roadtrip voor ${profiel.voorWie}! Ik maak er iets bijzonders van. Kies eerst de reisstijl en bestemming; daarna bepalen we de periode.`;
+      rexReactie = `Wat een mooi gebaar â€” een roadtrip voor ${profiel.voorWie}! Ik maak er iets bijzonders van.`;
     } else {
-      rexReactie = `Mooi! ${totaalPers} personen aan boord${profiel.huisdierenMee ? ' â€” inclusief huisdier(en) ðŸ¾, ik zoek alleen huisdiervriendelijke overnachtingslocaties en activiteiten' : ''}. Kies eerst jullie reisstijl en bestemming: zelf rijden of vliegen en ter plaatse een voertuig huren, en waar jullie naartoe gaan. De periode volgt daarna.`;
+      rexReactie = `Mooi! ${totaalPers} personen aan boord${profiel.huisdierenMee ? ' â€” inclusief huisdier(en) ðŸ¾, ik zoek alleen huisdiervriendelijke overnachtingslocaties en activiteiten' : ''}.`;
     }
     
     void gaVerderNaBevestiging('gezelschap', profiel, () => reageerLokaal(
@@ -1447,7 +1447,7 @@ export default function ChatWizard({
       }
       void gaVerderNaBevestiging('datums', profiel, () => reageerLokaal(
         `Flexibele data (circa ${nachten} nachten)`,
-        `Geen probleem, de exacte data kunnen later. Ik houd voorlopig rekening met ongeveer ${nachten} nachten en plan daarop de route. Kies jullie voertuig.`,
+        `Geen probleem, de exacte data kunnen later. Ik houd voorlopig rekening met ongeveer ${nachten} nachten en plan daarop de route.`,
         volgendeStapNaBevestiging('voertuig_keuze')
       ));
       return;
@@ -1471,13 +1471,13 @@ export default function ChatWizard({
     }
     let rexReactie = '';
     if (nachten >= 21) {
-      rexReactie = `${nachten} nachten — dat is genoeg voor een lange reis. Kies jullie voertuig:`;
+      rexReactie = `${nachten} nachten — dat is genoeg voor een lange reis.`;
     } else if (nachten >= 14) {
-      rexReactie = `${nachten} nachten — de perfecte lengte voor een diepgaande reis. Jullie kunnen comfortabel 2-3 regio's ontdekken. Kies jullie voertuig:`;
+      rexReactie = `${nachten} nachten — de perfecte lengte voor een diepgaande reis. Jullie kunnen comfortabel 2-3 regio's ontdekken.`;
     } else if (nachten >= 7) {
-      rexReactie = `${nachten} nachten — compact maar volwaardig. Ik plan een focusroute met de beste highlights in één regio. Kies jullie voertuig:`;
+      rexReactie = `${nachten} nachten — compact maar volwaardig. Ik plan een focusroute met de beste highlights in één regio.`;
     } else {
-      rexReactie = `${nachten} nachten — een heerlijk kort uitje! Ik houd de etappes kort en de highlights dichtbij. Kies jullie voertuig:`;
+      rexReactie = `${nachten} nachten — een heerlijk kort uitje! Ik houd de etappes kort en de highlights dichtbij.`;
     }
     void gaVerderNaBevestiging('datums', profiel, () => reageerLokaal(
 `Van ${profiel.startDatum} t/m ${profiel.eindDatum} (${nachten} nachten)`,
@@ -2391,7 +2391,6 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-white font-extrabold text-xs leading-none">{STAP_CONTEXT[stap]?.vraag}</p>
-                  <p className="text-teal-300/80 text-[10px] mt-0.5 font-medium truncate">ReX berekent op basis hiervan: {STAP_CONTEXT[stap]?.label}</p>
                 </div>
                 <span className="text-[10px] text-white/40 font-bold shrink-0">
                   {(STAPPEN_LIJST.find(s => s.id === stap)?.nr || 1)} / {STAPPEN_LIJST.length}

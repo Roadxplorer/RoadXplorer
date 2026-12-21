@@ -199,8 +199,8 @@ function HeaderContent() {
   // Stijl voor menu-links (actief = vet + gouden streep)
   const navClass = (href: string) =>
     pathname === href
-      ? 'text-navy font-bold border-b-2 border-gold pb-1'
-      : 'text-gray-600 hover:text-navy transition pb-1';
+      ? 'text-white font-bold border-b-2 border-gold pb-1'
+      : 'text-white/70 hover:text-white transition pb-1';
 
   // Tier-pill in de Mijn-accountknop (alleen zichtbaar als ingelogd)
   const planPill = (
@@ -224,22 +224,25 @@ function HeaderContent() {
 
   return (
     <>
-      <header className="bg-white backdrop-blur-md border-b border-gray-100 sticky top-0 z-50 shadow-sm"
-        style={{ backgroundImage: 'linear-gradient(90deg, rgba(11,39,53,0.26) 0%, rgba(11,39,53,0.12) 26%, rgba(255,255,255,0.97) 52%, #ffffff 100%)' }}>
-        <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-3 flex items-center justify-between gap-2 lg:gap-4">
+      <header className="sticky top-0 z-50 border-b border-white/10 bg-[#04151E]/60 backdrop-blur-2xl backdrop-saturate-150 shadow-[0_12px_40px_-18px_rgba(0,0,0,0.85)]">
+        <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-r from-[#0B7A7B]/20 via-transparent to-[#D6A23A]/10" />
+          <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent" />
+        </div>
+        <div className="relative w-full max-w-[1680px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-3 flex items-center justify-between gap-2 lg:gap-4">
 
           {/* Logo & Titel */}
           <Link href="/" className="flex items-center space-x-2 xl:space-x-3 shrink-0 touch-target tap-highlight-none">
             <img
               src="/logo.png"
               alt="RoadXplorer"
-              className="h-9 sm:h-10 md:h-12 xl:h-14 w-auto object-contain"
+              className="h-9 sm:h-10 md:h-12 xl:h-14 w-auto object-contain rounded-xl"
             />
             <div className="flex flex-col hidden sm:block">
-              <span className="text-base sm:text-lg md:text-xl font-extrabold text-navy tracking-tight leading-none">
-                Road<span className="text-[#0B7A7B]">X</span>plorer
+              <span className="text-base sm:text-lg md:text-xl font-extrabold text-white tracking-tight leading-none">
+                Road<span className="text-[#5FD3CD]">X</span>plorer
               </span>
-              <span className="text-[9px] md:text-[10px] text-gray-500 font-medium tracking-wide mt-1 hidden sm:block">
+              <span className="text-[9px] md:text-[10px] text-white/60 font-medium tracking-wide mt-1 hidden sm:block">
                 Travel smarter. Explore further.
               </span>
             </div>
@@ -252,11 +255,11 @@ function HeaderContent() {
             <button
               type="button"
               onClick={handleOpenReisplanner}
-              className="text-gray-600 hover:text-navy transition pb-1 text-left flex items-center gap-1 cursor-pointer font-medium touch-target tap-highlight-none"
+              className="text-white/70 hover:text-white transition pb-1 text-left flex items-center gap-1 cursor-pointer font-medium touch-target tap-highlight-none"
             >
               <span>Reisplanner</span>
               <span className="hidden 2xl:inline">(ReX)</span>
-              <span className="text-[10px] bg-[#D6A23A]/20 text-[#0B2735] font-extrabold px-1.5 py-0.2 rounded-full">AI</span>
+              <span className="text-[10px] bg-[#D6A23A]/25 text-[#F4D28A] font-extrabold px-1.5 py-0.2 rounded-full">AI</span>
             </button>
             <Link href="/#inspiratie" className={navClass('/#inspiratie')} title="Populaire routes">Populaire routes</Link>
             <Link href="/faq" className={navClass('/faq')} title="Veelgestelde vragen">FAQ</Link>
@@ -265,7 +268,7 @@ function HeaderContent() {
 
           {/* Actieknoppen rechts (Alleen zichtbaar op PC >= 1280px) */}
           <div className="hidden xl:flex items-center gap-1.5 2xl:gap-2 text-sm whitespace-nowrap shrink-0">
-            <div className="flex items-center gap-1.5 2xl:gap-2 text-navy text-base 2xl:pr-2 2xl:border-r 2xl:border-gray-200">
+            <div className="flex items-center gap-1.5 2xl:gap-2 text-white/85 text-base 2xl:pr-2 2xl:border-r 2xl:border-white/15">
               <button
                 title="Zoeken"
                 onClick={handleHeaderSearch}
@@ -287,7 +290,7 @@ function HeaderContent() {
                 <Link
                   href="/mijn-account"
                   aria-label={`Mijn account (${PLAN_INFO[plan].label})`}
-                  className="flex items-center space-x-1 px-4 py-2.5 rounded-full border border-gray-300 text-navy text-xs font-semibold hover:border-navy transition bg-gray-50 shadow-sm touch-target tap-highlight-none"
+                  className="flex items-center space-x-1 px-4 py-2.5 rounded-full border border-white/20 text-white text-xs font-semibold hover:border-white/50 hover:bg-white/15 transition bg-white/10 shadow-sm touch-target tap-highlight-none"
                 >
                   <User className="w-4 h-4" />
                   <span className="hidden sm:inline">Mijn account</span>
@@ -295,7 +298,7 @@ function HeaderContent() {
                 </Link>
                 <button
                   onClick={handleLogout}
-                  className="flex items-center space-x-1 px-3.5 py-2.5 rounded-full border border-gray-200 text-gray-600 hover:text-red-600 hover:border-red-200 hover:bg-red-50 text-xs font-medium transition touch-target tap-highlight-none"
+                  className="flex items-center space-x-1 px-3.5 py-2.5 rounded-full border border-white/15 text-white/70 hover:text-red-200 hover:border-red-300/40 hover:bg-red-500/15 text-xs font-medium transition touch-target tap-highlight-none"
                   title="Uitloggen"
                 >
                   <LogOut className="w-4 h-4" />
@@ -308,11 +311,12 @@ function HeaderContent() {
                   variant="tertiary"
                   onClick={() => openAuthModal('signin')}
                   withArrow={false}
+                  className="text-white hover:text-gold"
                 >
                   <User className="w-4 h-4 shrink-0" />
                   <span className="hidden sm:inline">{translations.cta.login}</span>
                 </Button>
-                <Button variant="secondary" onClick={() => openAuthModal('signup')}>
+                <Button variant="secondary" onClick={() => openAuthModal('signup')} className="border-white/70 text-white hover:bg-white/10">
                   {translations.cta.register}
                 </Button>
               </div>
@@ -326,7 +330,7 @@ function HeaderContent() {
               <ArrowRight className="w-4 h-4" />
             </Button>
 
-            <span className="hidden 2xl:flex text-xs font-bold bg-gray-100 px-2.5 py-1.5 rounded text-navy items-center">
+            <span className="hidden 2xl:flex text-xs font-bold bg-white/10 border border-white/10 px-2.5 py-1.5 rounded text-white/80 items-center">
               <span>NL</span>
             </span>
           </div>
@@ -342,7 +346,7 @@ function HeaderContent() {
             </button>
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2.5 rounded-xl text-navy hover:bg-gray-100 transition focus:outline-none touch-target tap-highlight-none"
+              className="p-2.5 rounded-xl text-white hover:bg-white/10 transition focus:outline-none touch-target tap-highlight-none"
               aria-label="Menu openen"
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
@@ -353,14 +357,14 @@ function HeaderContent() {
 
         {/* Mobiel & Tablet Uitschuifmenu */}
         {mobileMenuOpen && (
-          <div className="xl:hidden bg-white border-t border-gray-100 px-6 py-6 space-y-5 shadow-xl animate-in slide-in-from-top duration-200">
-            <nav className="flex flex-col space-y-3 font-semibold text-sm text-navy">
-              <Link href="/" className="py-3 border-b border-gray-50 flex items-center justify-between touch-target tap-highlight-none">
+          <div className="relative xl:hidden bg-[#04151E]/95 backdrop-blur-2xl border-t border-white/10 px-6 py-6 space-y-5 shadow-2xl animate-in slide-in-from-top duration-200">
+            <nav className="flex flex-col space-y-3 font-semibold text-sm text-white">
+              <Link href="/" className="py-3 border-b border-white/10 flex items-center justify-between touch-target tap-highlight-none">
                 <span>Home</span>
                 <span>&rarr;</span>
               </Link>
               {SHOW_VOERTUIGEN_UITRUSTING && (
-                <Link href="/voertuigen" className="py-3 border-b border-gray-50 flex items-center justify-between touch-target tap-highlight-none">
+                <Link href="/voertuigen" className="py-3 border-b border-white/10 flex items-center justify-between touch-target tap-highlight-none">
                   <span>Voertuigen</span>
                   <span>&rarr;</span>
                 </Link>
@@ -372,15 +376,15 @@ function HeaderContent() {
               >
                 {translations.cta.planWithRex}
               </Button>
-              <Link href="/#inspiratie" className="py-3 border-b border-gray-50 flex items-center justify-between touch-target tap-highlight-none">
+              <Link href="/#inspiratie" className="py-3 border-b border-white/10 flex items-center justify-between touch-target tap-highlight-none">
                 <span>Populaire routes</span>
                 <span>&rarr;</span>
               </Link>
-              <Link href="/faq" className="py-3 border-b border-gray-50 flex items-center justify-between touch-target tap-highlight-none">
+              <Link href="/faq" className="py-3 border-b border-white/10 flex items-center justify-between touch-target tap-highlight-none">
                 <span>FAQ</span>
                 <span>&rarr;</span>
               </Link>
-              <Link href="/over-ons" className="py-3 border-b border-gray-50 flex items-center justify-between touch-target tap-highlight-none">
+              <Link href="/over-ons" className="py-3 border-b border-white/10 flex items-center justify-between touch-target tap-highlight-none">
                 <span>{translations.nav.overOns}</span>
                 <span>&rarr;</span>
               </Link>
@@ -392,7 +396,7 @@ function HeaderContent() {
                   <Link
                     href="/mijn-account"
                     aria-label={`Mijn account (${PLAN_INFO[plan].label})`}
-                    className="flex items-center justify-center space-x-2 py-3.5 rounded-xl border border-gray-300 text-navy text-xs font-bold bg-gray-50 shadow-sm touch-target tap-highlight-none"
+                    className="flex items-center justify-center space-x-2 py-3.5 rounded-xl border border-white/20 text-white text-xs font-bold bg-white/10 shadow-sm touch-target tap-highlight-none"
                   >
                     <User className="w-4 h-4" />
                     <span>Mijn account</span>
@@ -400,7 +404,7 @@ function HeaderContent() {
                   </Link>
                   <button
                     onClick={() => { handleLogout(); setMobileMenuOpen(false); }}
-                    className="flex items-center justify-center space-x-2 py-3.5 rounded-xl border border-red-200 text-red-600 bg-red-50 text-xs font-bold transition touch-target tap-highlight-none"
+                    className="flex items-center justify-center space-x-2 py-3.5 rounded-xl border border-red-300/30 text-red-200 bg-red-500/15 text-xs font-bold transition touch-target tap-highlight-none"
                   >
                     <LogOut className="w-4 h-4" />
                     <span>Uitloggen</span>
@@ -410,14 +414,14 @@ function HeaderContent() {
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     onClick={() => openAuthModal('signin')}
-                    className="flex items-center justify-center space-x-1 py-3.5 rounded-xl border border-gray-300 text-navy text-xs font-bold bg-white shadow-sm touch-target tap-highlight-none"
+                    className="flex items-center justify-center space-x-1 py-3.5 rounded-xl border border-white/20 text-white text-xs font-bold bg-white/10 shadow-sm touch-target tap-highlight-none"
                   >
                     <User className="w-4 h-4" />
                     <span>Inloggen</span>
                   </button>
                   <button
                     onClick={() => openAuthModal('signup')}
-                    className="flex items-center justify-center space-x-1 py-3.5 rounded-xl bg-navy text-white text-xs font-bold shadow-sm touch-target tap-highlight-none"
+                    className="flex items-center justify-center space-x-1 py-3.5 rounded-xl bg-white text-navy text-xs font-bold shadow-sm touch-target tap-highlight-none"
                   >
                     <span>Registreren</span>
                   </button>
@@ -638,7 +642,7 @@ function HeaderContent() {
 
 export default function Header() {
   return (
-    <Suspense fallback={<div className="h-16 bg-white border-b border-gray-100" />}>
+    <Suspense fallback={<div className="h-16 bg-[#04151E]/80 border-b border-white/10" />}>
       <HeaderContent />
     </Suspense>
   );

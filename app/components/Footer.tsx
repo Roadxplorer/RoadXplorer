@@ -1,5 +1,12 @@
 import Link from 'next/link';
+import { cacheLife } from 'next/cache';
 import { translations } from '@/lib/translations';
+
+async function getCopyrightYear() {
+  'use cache';
+  cacheLife('days');
+  return new Date().getFullYear();
+}
 
 const FOOTER_LINKS = [
   { label: translations.footer.home, href: '/' },
@@ -9,8 +16,8 @@ const FOOTER_LINKS = [
   { label: translations.footer.contact, href: 'https://road-xplorer.vercel.app/contact' },
 ];
 
-export default function Footer() {
-  const year = new Date().getFullYear();
+export default async function Footer() {
+  const year = await getCopyrightYear();
   const copyright = translations.footer.copyright.replace('{year}', String(year));
 
   return (
