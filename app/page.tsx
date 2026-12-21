@@ -5,6 +5,8 @@ import Link from 'next/link';
 import Image from 'next/image';
 import RexHeroSearch from '@/app/components/rex-hero-search';
 import ReisCodeOpen from '@/app/components/reis-code-open';
+import Button from '@/app/components/Button';
+import { translations } from '@/lib/translations';
 import {
   Compass,
   Van,
@@ -204,22 +206,18 @@ export default function Home() {
               <RexHeroSearch />
 
               <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
-                <Link
-                  href="/reisplanner?start=1"
-                  className="inline-flex items-center justify-center gap-2 rounded-full bg-[#D6A23A] hover:bg-[#e3b453] text-[#0B2735] font-black text-sm px-6 py-3.5 shadow-lg shadow-black/25 transition"
-                >
-                  Plan jouw reis met ReX
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-                <a
+                <Button
+                  variant="secondary"
+                  size="lg"
                   href="#inspiratie"
-                  className="inline-flex items-center justify-center gap-2 rounded-full border border-white/25 bg-white/10 hover:bg-white/15 text-white font-bold text-sm px-6 py-3.5 backdrop-blur-md transition"
+                  withArrow={false}
+                  className="border-white text-white hover:bg-white/10"
                 >
-                  <span className="w-6 h-6 rounded-full bg-white/15 flex items-center justify-center">
+                  <span className="w-6 h-6 rounded-full bg-white/15 flex items-center justify-center shrink-0">
                     <Play className="w-3 h-3 fill-current" />
                   </span>
-                  Bekijk de video
-                </a>
+                  {translations.cta.watchVideo}
+                </Button>
               </div>
 
               <ul className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] font-semibold text-white/80">
@@ -446,12 +444,13 @@ export default function Home() {
               <p className="mt-1 text-xs text-gray-500 max-w-md mx-auto">
                 Zodra reizigers hun reis opslaan, verschijnen de meest gekozen bestemmingen hier automatisch.
               </p>
-              <Link
+              <Button
+                variant="secondary"
                 href="/reisplanner?start=1"
-                className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#D6A23A] hover:bg-[#e3b453] text-[#0B2735] font-black text-xs px-5 py-3 transition"
+                className="mt-5"
               >
-                Plan de eerste reis <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
+                {translations.cta.planWithRex}
+              </Button>
             </div>
           )}
         </div>

@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { getUserPlan, PLAN_INFO, type UserPlan } from '@/lib/plan';
-import { Search, Heart, User, X, Lock, Mail, LogOut, Menu, MapPin, MessageSquare, Settings, Home, Crown, Ticket } from 'lucide-react';
+import { Search, Heart, User, X, Lock, Mail, LogOut, Menu, MapPin, MessageSquare, Settings, Home, Crown, Ticket, ArrowRight } from 'lucide-react';
+import Button from './Button';
+import { translations } from '@/lib/translations';
 
 type AuthMode = 'signin' | 'signup';
 
@@ -13,7 +15,7 @@ type AuthMode = 'signin' | 'signup';
  * Open de ReX-reisplanner vanaf ELKE pagina (bijv. een knop in de hero):
  *
  *   import { openRex } from '@/components/Header';
- *   <button onClick={openRex}>Plan jouw reis met ReX</button>
+ *   <button onClick={openRex}>Plan met ReX</button>
  */
 export const openRex = () => {
   if (typeof window !== 'undefined') {
@@ -301,30 +303,27 @@ function HeaderContent() {
               </div>
             ) : (
               <div className="flex items-center space-x-2">
-                <button
+                <Button
+                  variant="tertiary"
                   onClick={() => openAuthModal('signin')}
-                  className="flex items-center space-x-1 px-4 py-2.5 rounded-full border border-gray-300 text-navy text-xs font-semibold hover:border-navy transition touch-target tap-highlight-none"
+                  withArrow={false}
                 >
-                  <User className="w-4 h-4" />
-                  <span className="hidden sm:inline">Inloggen</span>
-                </button>
-                <button
-                  onClick={() => openAuthModal('signup')}
-                  className="flex items-center px-4 py-2.5 rounded-full bg-navy text-white text-xs font-semibold hover:bg-navy/90 transition shadow-sm touch-target tap-highlight-none"
-                >
-                  <span>Registreren</span>
-                </button>
+                  <User className="w-4 h-4 shrink-0" />
+                  <span className="hidden sm:inline">{translations.cta.login}</span>
+                </Button>
+                <Button variant="secondary" onClick={() => openAuthModal('signup')}>
+                  {translations.cta.register}
+                </Button>
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={handleOpenReisplanner}
-              className="flex items-center space-x-1 px-4 py-2.5 rounded-full bg-gold text-navy text-xs font-semibold hover:bg-yellow-500 transition shadow-sm cursor-pointer touch-target tap-highlight-none"
+            <Button
+              variant="primary"
+              href="/reisplanner?start=1"
             >
-              <span>Start jouw reis</span>
-              <span>&rarr;</span>
-            </button>
+              {translations.cta.planWithRex}
+              <ArrowRight className="w-4 h-4" />
+            </Button>
 
             <span className="hidden 2xl:flex text-xs font-bold bg-gray-100 px-2.5 py-1.5 rounded text-navy items-center">
               <span>NL</span>
@@ -365,13 +364,13 @@ function HeaderContent() {
                   <span>&rarr;</span>
                 </Link>
               )}
-              <button 
-                onClick={() => { handleOpenReisplanner(); setMobileMenuOpen(false); }} 
-                className="py-3 border-b border-gray-50 text-left flex items-center justify-between text-teal font-bold touch-target tap-highlight-none"
+              <Button
+                variant="primary"
+                onClick={() => { handleOpenReisplanner(); setMobileMenuOpen(false); }}
+                className="w-full"
               >
-                <span>Reisplanner (ReX AI)</span>
-                <span>🤖</span>
-              </button>
+                {translations.cta.planWithRex}
+              </Button>
               <Link href="/#inspiratie" className="py-3 border-b border-gray-50 flex items-center justify-between touch-target tap-highlight-none">
                 <span>Populaire routes</span>
                 <span>&rarr;</span>

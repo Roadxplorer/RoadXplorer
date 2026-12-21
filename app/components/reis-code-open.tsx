@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { KeyRound, ArrowRight, Mail } from 'lucide-react';
+import { ArrowRight, Mail } from 'lucide-react';
+import Button from './Button';
 
 type Props = {
   variant?: 'dark' | 'light';
@@ -69,18 +70,16 @@ export default function ReisCodeOpen({ variant = 'dark', defaultOpen = false }: 
 
   return (
     <div className="w-full max-w-md">
-      <button
-        type="button"
+      <Button
+        variant="tertiary"
         onClick={() => { setOpen((v) => !v); setFout(null); }}
         aria-expanded={open}
-        className={`inline-flex items-center gap-2 text-[11px] sm:text-xs font-bold transition cursor-pointer ${
-          dark ? 'text-white/75 hover:text-white' : 'text-[#0B2735] hover:text-[#0B7A7B]'
-        }`}
+        withArrow={false}
+        className={`${dark ? 'text-white/75 hover:text-white' : ''}`}
       >
-        <KeyRound className="w-3.5 h-3.5 text-[#E9C16F]" />
         Heb je al een reiscode of deelcode? Open je reis
-        <ArrowRight className={`w-3.5 h-3.5 transition-transform ${open ? 'rotate-90' : ''}`} />
-      </button>
+        <ArrowRight className={`w-3.5 h-3.5 shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} />
+      </Button>
 
       {open && (
         <div

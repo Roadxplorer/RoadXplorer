@@ -6,7 +6,9 @@ import { DayPicker } from 'react-day-picker';
 import 'react-day-picker/dist/style.css';
 import { format, isValid } from 'date-fns';
 import { nl } from 'date-fns/locale';
-import { Van, Car, MapPin, ArrowRight, CalendarDays, ChevronDown, X, Check } from 'lucide-react';
+import { Van, Car, MapPin, CalendarDays, ChevronDown, X, Check } from 'lucide-react';
+import Button from './Button';
+import { translations } from '@/lib/translations';
 
 const VOERTUIG_TABS = [
   { id: 'camper', label: 'Camper', icon: Van },
@@ -247,14 +249,15 @@ export default function RexHeroSearch() {
 
           {/* Submit */}
           <div className="sm:col-span-2 lg:col-span-1 min-w-[150px]">
-            <button
+            <Button
               id="hero-rex-submit"
               type="submit"
-              className="w-full h-full min-h-[52px] rounded-xl bg-[#D6A23A] hover:bg-[#e3b453] text-[#0B2735] font-black text-xs sm:text-sm px-3 transition shadow-lg shadow-black/20 flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+              variant="primary"
+              size="lg"
+              className="w-full h-full min-h-[52px]"
             >
-              <span>Plan met ReX</span>
-              <ArrowRight className="w-4 h-4 shrink-0" />
-            </button>
+              {translations.cta.planWithRex}
+            </Button>
           </div>
         </div>
       </form>

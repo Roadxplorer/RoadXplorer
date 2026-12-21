@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import FaqAccordion from './FaqAccordion';
 import { FAQ_ITEMS } from './faq-data';
+import Button from '@/app/components/Button';
+import { translations } from '@/lib/translations';
+import { ArrowRight } from 'lucide-react';
 
 export const metadata: Metadata = {
   title: 'Veelgestelde vragen | RoadXplorer',
@@ -34,13 +36,13 @@ export default function FaqPage() {
         <p className="text-gray-600 max-w-xl mx-auto">
           Alles over ReX, onze AI-reisplanner, reizen delen met medereizigers, betalingen en je account.
         </p>
-        <Link
+        <Button
+          variant="primary"
           href="/reisplanner?start=1"
-          className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-gold text-navy text-sm font-bold shadow-sm hover:bg-yellow-500 transition touch-target tap-highlight-none"
         >
-          <span>Start jouw reis</span>
-          <span>&rarr;</span>
-        </Link>
+          {translations.cta.planWithRex}
+          <ArrowRight className="w-4 h-4" />
+        </Button>
       </section>
 
       <FaqAccordion />
