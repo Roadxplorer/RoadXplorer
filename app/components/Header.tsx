@@ -260,6 +260,7 @@ function HeaderContent() {
             </button>
             <Link href="/#inspiratie" className={navClass('/#inspiratie')} title="Populaire routes">Populaire routes</Link>
             <Link href="/faq" className={navClass('/faq')} title="Veelgestelde vragen">FAQ</Link>
+            <Link href="/over-ons" className={navClass('/over-ons')} title="Over ons">{translations.nav.overOns}</Link>
           </nav>
 
           {/* Actieknoppen rechts (Alleen zichtbaar op PC >= 1280px) */}
@@ -377,6 +378,10 @@ function HeaderContent() {
               </Link>
               <Link href="/faq" className="py-3 border-b border-gray-50 flex items-center justify-between touch-target tap-highlight-none">
                 <span>FAQ</span>
+                <span>&rarr;</span>
+              </Link>
+              <Link href="/over-ons" className="py-3 border-b border-gray-50 flex items-center justify-between touch-target tap-highlight-none">
+                <span>{translations.nav.overOns}</span>
                 <span>&rarr;</span>
               </Link>
             </nav>

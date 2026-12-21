@@ -6,6 +6,10 @@ export const translations = {
     watchVideo: 'Bekijk de video',
     openReis: 'Open je reis',
   },
+  nav: {
+    overOns: 'Over ons',
+    populaireRoutes: 'Bekijk populaire routes',
+  },
 } as const;
 
 export type Translations = typeof translations;
