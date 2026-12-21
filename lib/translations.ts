@@ -28,29 +28,11 @@ export const translations = {
   },
   footer: {
     tagline: 'Travel smarter. Explore further.',
-    groups: {
-      product: {
-        title: 'Product',
-        links: {
-          reisplanner: 'Reisplanner (ReX)',
-          populaireRoutes: 'Populaire routes',
-        },
-      },
-      bedrijf: {
-        title: 'Bedrijf',
-        links: {
-          overOns: 'Over ons',
-          faq: 'FAQ',
-          contact: 'Contact',
-        },
-      },
-      juridisch: {
-        title: 'Juridisch',
-        links: {
-          privacy: 'Privacy',
-        },
-      },
-    },
+    home: 'Home',
+    populaireRoutes: 'Populaire routes',
+    faq: 'FAQ',
+    overOns: 'Over ons',
+    contact: 'Contact',
     copyright: '© {year} RoadXplorer',
   },
 } as const;
