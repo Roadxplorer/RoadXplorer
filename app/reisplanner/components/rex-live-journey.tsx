@@ -381,7 +381,7 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
           bottomPadding={mapPadding.bottom}
           isRoundTripPreview={Boolean(journey?.previewRouteCoordinates?.length)}
           toonAlleLabels={Boolean(journey?.multiCountryPreview)}
-          destinationLabel={journey?.trip.destination || undefined}
+          destinationLabel={journey?.multiCountryPreview ? undefined : journey?.trip.destination || undefined}
           routeStats={zichtbareRouteStats}
           statsBottom={Math.max(12, mapPadding.bottom - 4)}
         />

@@ -438,18 +438,18 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
             ))}
           >
             <Popup><span className="text-xs font-bold text-[#0B2735]">{s.naam}</span></Popup>
-            {s.isDestination ? (
+            {(s.isDestination || toonAlleLabels) && (
               <Tooltip permanent direction="right" offset={[27, 0]} className="rex-map-chip-root">
                 <div className="rex-map-chip">
-                  <span className="rex-map-chip-title">{destinationLabel || s.naam} — Bestemming</span>
+                  <span className="rex-map-chip-title">{toonAlleLabels ? s.naam : (destinationLabel || s.naam)} — Bestemming</span>
                   <span className="rex-map-chip-sub">
-                    {routeStats?.distanceKm != null ? `${routeStats.estimated ? '± ' : ''}${Math.round(routeStats.distanceKm)} km` : 'Eindpunt'}
+                    {toonAlleLabels && !s.isDestination
+                      ? `Bestemming ${s.i + 1} van ${stops.length}`
+                      : routeStats?.distanceKm != null
+                        ? `${routeStats.estimated ? '± ' : ''}${Math.round(routeStats.distanceKm)} km`
+                        : 'Eindpunt'}
                   </span>
                 </div>
-              </Tooltip>
-            ) : toonAlleLabels && (
-              <Tooltip permanent direction="top" offset={[0, -10]} className="!rounded-full !border-white/20 !bg-[#092B38]/90 !px-2 !py-1 !text-[10px] !font-extrabold !text-white">
-                {s.naam}
               </Tooltip>
             )}
           </Marker>
@@ -468,7 +468,7 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
       </MapContainer>
 
       {(routeStats?.distanceKm != null || routeStats?.durationMin != null) && routeCoords.length >= 2 && (
-        <div className="pointer-events-none absolute inset-x-3 z-[500] flex justify-center" style={{ bottom: statsBottom }}>
+        <div className="pointer-events-none absolute inset-x-3 z-[500] flex justify-start" style={{ bottom: statsBottom }}>
           <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-[#061923]/65 px-4 py-2 text-[11px] font-extrabold text-white shadow-[0_16px_36px_-16px_rgba(0,0,0,0.7)] backdrop-blur-xl">
             {routeStats?.durationMin != null && (
               <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><Clock className="h-3.5 w-3.5 text-[#E9C16F]" />{routeStats.estimated ? '± ' : ''}{formatReistijd(routeStats.durationMin)} rijden</span>
