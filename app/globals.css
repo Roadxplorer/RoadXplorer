@@ -872,6 +872,18 @@ button, [role="button"] {
   letter-spacing: 0;
 }
 
+/* Eén rustige premium focus-ring voor invulvelden en dropdowns in de wizard */
+.rex-wizard select:focus-visible,
+.rex-wizard input:focus-visible,
+.rex-wizard textarea:focus-visible {
+  outline: none;
+}
+.rex-wizard select:focus,
+.rex-wizard textarea:focus {
+  border-color: rgba(11, 122, 123, 0.5);
+  box-shadow: 0 0 0 3px rgba(11, 122, 123, 0.14);
+}
+
 
 /* Zoekbalk homepage: geen standaard blauwe focus-ring/rand bij klikken */
 .rex-search,

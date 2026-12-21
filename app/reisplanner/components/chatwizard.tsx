@@ -110,7 +110,10 @@ function bevestigKnopClass(): string {
   return 'w-full rounded-2xl bg-gradient-to-r from-[#D6A23A] via-[#F1C96B] to-[#D6A23A] px-4 py-3.5 text-xs font-black tracking-wide text-[#0B2735] ring-1 ring-[#B8862B]/30 shadow-[0_14px_30px_-14px_rgba(214,162,58,0.95),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all duration-300 hover:brightness-105 active:scale-[0.99] cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed disabled:active:scale-100';
 }
 
-const PREMIUM_SELECT_CLASS = 'w-full appearance-none rounded-2xl border border-[#0B7A7B]/20 bg-gradient-to-br from-white via-white to-[#F2FAF9] px-4 py-2.5 pr-10 text-xs font-extrabold text-[#0B2735] shadow-[0_10px_24px_-16px_rgba(11,39,53,0.4)] outline-none transition focus:border-[#D6A637] focus:ring-4 focus:ring-[#D6A637]/15 cursor-pointer';
+const PREMIUM_SELECT_CLASS = 'chatwizard-select w-full appearance-none rounded-2xl border border-[#0B2735]/10 bg-gradient-to-br from-white via-white to-[#F4FAF9] px-4 py-2.5 pr-10 text-xs font-extrabold text-[#0B2735] shadow-[0_10px_24px_-18px_rgba(11,39,53,0.45)] outline-none transition-colors duration-200 focus:border-[#0B7A7B]/50 cursor-pointer';
+const PREMIUM_PANE_CLASS = 'rounded-2xl border border-[#0B7A7B]/15 bg-gradient-to-br from-white via-white to-[#F5FBFA] shadow-[0_14px_36px_-26px_rgba(11,39,53,0.45)]';
+const PREMIUM_FIELD_CLASS = 'w-full rounded-2xl border border-[#0B2735]/10 bg-white px-4 py-2.5 text-xs font-bold text-[#0B2735] outline-none transition-colors duration-200 placeholder:text-gray-400 focus:border-[#0B7A7B]/50';
+const PREMIUM_LABEL_CLASS = 'mb-1 block text-[10px] font-bold uppercase tracking-wider text-[#0B7A7B]/80';
 
 function AantalStapper({
   label,
@@ -154,8 +157,8 @@ function AantalStapper({
     ? '0'
     : (Number.isInteger(basis) ? String(basis) : basis.toFixed(1).replace('.', ','));
   return (
-    <div className="p-3 rounded-2xl border bg-[#F4F6F7] border-gray-200">
-      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">{label}</label>
+    <div className={`p-3.5 ${PREMIUM_PANE_CLASS}`}>
+      <label className={PREMIUM_LABEL_CLASS}>{label}</label>
       <div className="flex items-center gap-2">
         <button
           type="button"
@@ -175,7 +178,7 @@ function AantalStapper({
           aria-label={`${label} verhogen`}
           disabled={geldig && veilig >= max}
           onClick={inc}
-          className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-xl bg-[#0B2735] border border-[#0B2735] text-white shadow-sm active:scale-95 transition flex items-center justify-center disabled:opacity-35 disabled:cursor-default cursor-pointer touch-manipulation"
+          className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-xl bg-[#0B2735] border border-[#0B2735] text-[#E9C16F] shadow-[0_8px_18px_-10px_rgba(11,39,53,0.8)] active:scale-95 transition flex items-center justify-center disabled:opacity-35 disabled:cursor-default cursor-pointer touch-manipulation"
         >
           <Plus className="w-3.5 h-3.5" />
         </button>
@@ -608,9 +611,9 @@ export default function ChatWizard({
 
   const isHuurCamperOfCaravan = profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan';
   const huurVoertuigVoorkeurVeld = isHuurCamperOfCaravan && reisStijl !== 'fly_drive' ? (
-    <div className="space-y-3 bg-[#F8FAFB] p-4 rounded-2xl border border-gray-200">
+    <div className={`space-y-3 p-4 ${PREMIUM_PANE_CLASS}`}>
       <div>
-        <label className="block text-xs font-bold text-gray-700 mb-1">
+        <label className="block text-xs font-bold text-[#0B2735] mb-1">
           Welk comfortniveau verwachten jullie van de {profiel.voertuigType === 'huur_caravan' ? 'caravan' : 'camper'}?
         </label>
         <p className="text-[10px] text-gray-500">ReX gebruikt dit om de voertuigmatches beter op jullie wensen af te stemmen.</p>
@@ -624,18 +627,17 @@ export default function ChatWizard({
               type="button"
               aria-pressed={actief}
               onClick={() => setProfiel((p: Record<string, unknown>) => ({ ...p, verwachtLuxeNiveau: optie.label }))}
-              className={`p-3 rounded-xl border text-left transition cursor-pointer ${
-                actief ? 'bg-[#0B2735] text-white border-[#0B7A7B]' : 'bg-white text-[#0B2735] border-gray-200 hover:border-[#0B7A7B]'
-              }`}
+              className={`relative p-3.5 ${selectieKaartClass(actief)}`}
             >
               <span className="block text-xs font-extrabold">{optie.label}</span>
-              <span className={`block text-[10px] mt-1 ${actief ? 'text-gray-300' : 'text-gray-500'}`}>{optie.beschrijving}</span>
+              <span className={`block text-[10px] mt-1 ${actief ? 'text-white/60' : 'text-gray-500'}`}>{optie.beschrijving}</span>
+              {actief && <Check className="absolute right-2.5 top-2.5 h-3.5 w-3.5 text-[#F1C96B]" strokeWidth={3} />}
             </button>
           );
         })}
       </div>
       <div>
-        <label htmlFor="voertuig-eigen-voorkeuren" className="block text-[10px] font-bold text-gray-600 mb-1">
+        <label htmlFor="voertuig-eigen-voorkeuren" className={PREMIUM_LABEL_CLASS}>
           Eigen voorkeuren (optioneel)
         </label>
         <textarea
@@ -650,7 +652,7 @@ export default function ChatWizard({
           }}
           rows={2}
           placeholder="Bijv. eigen douche, zonnepanelen of een ruime koelkast..."
-          className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-[#0B2735] outline-none resize-y placeholder:text-gray-400 focus:border-[#0B7A7B]"
+          className={`${PREMIUM_FIELD_CLASS} resize-y font-medium`}
         />
       </div>
     </div>
@@ -1449,7 +1451,7 @@ export default function ChatWizard({
     } else if (gezelschap === 'Solo') {
       rexReactie = `Lekker! Solo op pad â€” dan heb je alle vrijheid. Ik zoek de meest avontuurlijke routes en solo-vriendelijke campings voor je uit.`;
     } else if (gezelschap === 'Persoonlijk' && profiel.voorWie) {
-      rexReactie = `Wat een mooi gebaar â€” een roadtrip voor ${profiel.voorWie}! Ik maak er iets bijzonders van.`;
+      rexReactie = `Wat een mooi gebaar een roadtrip voor ${profiel.voorWie}! Daar maken we samen een onvergetelijke reis van.`;
     } else {
       rexReactie = `Mooi! ${totaalPers} personen aan boord${profiel.huisdierenMee ? ' â€” inclusief huisdier(en) ðŸ¾, ik zoek alleen huisdiervriendelijke overnachtingslocaties en activiteiten' : ''}.`;
     }
@@ -1810,7 +1812,7 @@ setProfiel((prev: any) => {
     let rexReactie = `Helder! Ik heb jullie profiel goed begrepen: ${sfeerSamenvatting}, ${metCampings ? `${budget}-budget` : 'zonder campingovernachtingen'}, ${metHotels ? `hotels (${hotelBudget}-budget)` : 'zonder hotels'}, max ${rijLokaal}u rijden per dag op locatie`;
     if (interesseSamenvatting) rexReactie += `, met nadruk op ${interesseSamenvatting}`;
     if (profiel.specifiekeWensen?.trim()) rexReactie += `. En ik heb jullie must-sees genoteerd — die komen zeker terug in de planning`;
-    rexReactie += `. Jullie wensen zijn compleet — ik ben klaar om jullie route, etappes en overnachtingen uit te werken. Druk op 'Genereer mijn reisplanning' om te starten.`;
+    rexReactie += `. Jullie wensen zijn compleet — ik ben klaar om jullie route, etappes en overnachtingen uit te werken.`;
     
     const isEigenVoertuig = profiel.voertuigType === 'eigen_camper' || profiel.voertuigType === 'eigen_caravan' || profiel.voertuigType === 'eigen_auto';
     tempoBevestigdRef.current = true;
@@ -1908,7 +1910,7 @@ rexReactie,
     } else if (huurTerPlekke) {
       rexReactie = `Goed gekozen${naam}! Jullie huren een ${huurTerPlekke} ter plekke bij ${bestemming}. Ik heb deze informatie opgeslagen. Kies nu jullie sfeer, reistempo en dagbudget:`;
     } else if (profiel.voertuigType === 'eigen_caravan') {
-      rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen en houd rekening met jullie caravantype${profiel.caravanType ? ` (${profiel.caravanType})` : ''} bij de route. Kies nu jullie sfeer, reistempo en dagbudget:`;
+      rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen en houd rekening met jullie caravantype${profiel.caravanType ? ` ${profiel.caravanType}` : ''} bij de route. Kies nu jullie sfeer, reistempo en dagbudget:`;
     } else {
       rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen en houd rekening met jullie campertype${profiel.camperType ? ` (${profiel.camperType})` : ''} bij de route. Kies nu jullie sfeer, reistempo en dagbudget:`;
     }
@@ -2347,7 +2349,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                     onChange={(e) => onDeelcodeChange?.(e.target.value.replace(/\D/g, ''))}
                     onKeyDown={(e) => { if (e.key === 'Enter') onDeelcodeOpen?.(); }}
                     placeholder="12345678"
-                    className="flex-1 min-w-0 bg-[#F4F6F7] border border-gray-200 rounded-xl px-3 py-2.5 text-xs font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B] font-mono tracking-widest text-center"
+                    className="flex-1 min-w-0 rounded-xl border border-[#0B2735]/10 bg-white px-3 py-2.5 text-xs font-bold text-[#0B2735] outline-none transition-colors focus:border-[#0B7A7B]/50 font-mono tracking-widest text-center"
                   />
                   <button
                     type="button"
@@ -2364,7 +2366,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
         )}
 
         {/* CHAT BERICHTEN VENSTER */}
-        <div ref={chatContainerRef} data-geen-pen className="relative w-full bg-white/90 backdrop-blur-xl rounded-2xl sm:rounded-3xl border border-white/60 shadow-[0_8px_40px_-12px_rgba(11,122,123,0.25)] p-3.5 sm:p-5 space-y-3 min-h-[160px] max-h-[44dvh] sm:max-h-[380px] overflow-y-auto overscroll-contain scroll-smooth-touch">
+          <div ref={chatContainerRef} data-geen-pen className="relative w-full bg-white/90 backdrop-blur-xl rounded-2xl sm:rounded-3xl border border-[#0B7A7B]/10 shadow-[0_10px_40px_-16px_rgba(11,39,53,0.28)] p-3.5 sm:p-5 space-y-3 max-h-[44dvh] sm:max-h-[380px] overflow-y-auto overscroll-contain scroll-smooth-touch">
           <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-white/40 via-transparent to-transparent pointer-events-none" />
           {zichtbareBerichten.map((msg: any) => (
             <div key={msg.id} className={`flex items-start gap-3 ${msg.afzender === 'gebruiker' ? 'flex-row-reverse' : ''}`}>
@@ -2417,11 +2419,11 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
 
         {/* INTERACTIEVE STAP FORMULIEREN — bij de intro pas tonen na ReX' welkom */}
         {stap !== 'intro' && (stap !== 'gezelschap' || introVoltooid) && (
-          <div className="bg-white rounded-3xl border border-[#0B7A7B]/20 shadow-md overflow-hidden min-h-[200px]">
+          <div className="bg-gradient-to-br from-white via-white to-[#F7FCFB] rounded-3xl border border-[#0B7A7B]/15 shadow-[0_20px_52px_-28px_rgba(11,39,53,0.42)] overflow-hidden min-h-[200px]">
             
             {/* AI CONTEXT HEADER — wat ReX op basis van deze stap berekent */}
             {STAP_CONTEXT[stap] && (
-              <div className="bg-gradient-to-r from-[#0B2735] to-[#0B4455] px-5 py-3 flex items-center gap-3">
+              <div className="bg-gradient-to-r from-[#0B2735] via-[#0B3445] to-[#0B4455] px-5 py-3 flex items-center gap-3 border-b border-[#D6A63A]/25">
                 <div className="w-6 h-6 rounded-full bg-[#D6A23A]/20 flex items-center justify-center shrink-0">
                   <Sparkles className="w-3.5 h-3.5 text-[#D6A23A]" />
                 </div>
@@ -2479,15 +2481,15 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                         key={optie.id} 
                         type="button" 
                         onClick={() => setProfiel((p: any) => ({ ...p, gezelschap: optie.id, aantalKinderen: optie.id === 'Stel' ? 0 : p.aantalKinderen }))} 
-                        className={`p-3.5 rounded-2xl border text-xs font-bold transition text-left cursor-pointer relative touch-action-manipulation ${profiel.gezelschap === optie.id ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-sm' : 'bg-[#F4F6F7] text-[#0B2735] hover:border-[#0B7A7B] hover:bg-white'}`}
+                        className={`relative p-3.5 text-xs font-bold cursor-pointer touch-action-manipulation ${selectieKaartClass(profiel.gezelschap === optie.id)}`}
                       >
-                        <div className="flex items-center justify-center mb-1.5">
-                          <Icon className={`w-5 h-5 ${profiel.gezelschap === optie.id ? 'text-[#D6A23A]' : 'text-[#0B7A7B]'}`} />
-                        </div>
+                        <span className={selectieIcoonClass(profiel.gezelschap === optie.id, 'mx-auto mb-2 h-9 w-9')}>
+                          <Icon className="h-4 w-4" strokeWidth={2.2} />
+                        </span>
                         <p className="font-extrabold text-xs">{optie.label}</p>
-                        <span className={`text-[10px] mt-0.5 block ${profiel.gezelschap === optie.id ? 'text-gray-300' : 'text-gray-500'}`}>{optie.desc}</span>
+                        <span className={`text-[10px] mt-0.5 block ${profiel.gezelschap === optie.id ? 'text-white/60' : 'text-gray-500'}`}>{optie.desc}</span>
                         {profiel.gezelschap === optie.id && (
-                          <Check className="w-3.5 h-3.5 absolute top-2 right-2 text-[#D6A23A]" />
+                          <Check className="w-3.5 h-3.5 absolute top-2.5 right-2.5 text-[#F1C96B]" strokeWidth={3} />
                         )}
                       </button>
                     );
@@ -2496,15 +2498,15 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
 
                 {/* Persoonlijk: field for who the trip is for */}
                 {profiel.gezelschap === 'Persoonlijk' && (
-                  <div className="bg-[#F4F6F7] p-3.5 rounded-2xl border border-gray-200">
-                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Voor wie is deze reis?</label>
-<input 
-                        type="text" 
-                        value={profiel.voorWie || ''} 
-                        onChange={(e) => setProfiel((p: any) => ({ ...p, voorWie: e.target.value }))} 
-                        placeholder="Bijv. Mijn partner, ouders, collega..." 
-                        className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735] outline-none placeholder:text-xs placeholder:text-gray-400" 
-                      />
+                  <div className={`p-3.5 ${PREMIUM_PANE_CLASS}`}>
+                    <label className={PREMIUM_LABEL_CLASS}>Voor wie is deze reis?</label>
+                    <input 
+                      type="text" 
+                      value={profiel.voorWie || ''} 
+                      onChange={(e) => setProfiel((p: any) => ({ ...p, voorWie: e.target.value }))} 
+                      placeholder="Bijv. Mijn partner, ouders, collega..." 
+                      className={PREMIUM_FIELD_CLASS}
+                    />
                   </div>
                 )}
 
@@ -2532,13 +2534,13 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   </div>
                 )}
 
-                <label className="flex items-center space-x-3 bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 cursor-pointer">
+                <label className={`flex items-center space-x-3 px-4 py-3 cursor-pointer ${PREMIUM_PANE_CLASS}`}>
                   <div className="relative flex items-center justify-center">
                     <input 
                       type="checkbox" 
                       checked={profiel.huisdierenMee} 
                       onChange={(e) => setProfiel((p: any) => ({ ...p, huisdierenMee: e.target.checked, aantalHuisdieren: e.target.checked ? p.aantalHuisdieren : 0 }))}
-                      className="w-5 h-5 appearance-none rounded-lg border-2 border-gray-300 bg-white checked:bg-[#0B7A7B] checked:border-[#0B7A7B] checked:after:content-['✓'] checked:after:absolute checked:after:text-white checked:after:text-xs checked:after:font-bold checked:after:top-[-1px] checked:after:left-[4px] cursor-pointer transition-all"
+                      className="w-5 h-5 appearance-none rounded-lg border-2 border-[#0B2735]/20 bg-white checked:bg-[#0B7A7B] checked:border-[#0B7A7B] checked:after:content-['✓'] checked:after:absolute checked:after:text-white checked:after:text-xs checked:after:font-bold checked:after:top-[-1px] checked:after:left-[4px] cursor-pointer transition-all"
                     />
                   </div>
                   <span className={`text-xs font-bold ${profiel.huisdierenMee ? 'text-[#0B7A7B]' : 'text-[#0B2735]'}`}>
@@ -2569,12 +2571,12 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
 {/* 2. DATUMS */}
             {stap === 'datums' && (
               <div className="space-y-4">
-                <div className="bg-[#F4F6F7] p-4 rounded-2xl border border-gray-200">
+                <div className={`p-4 ${PREMIUM_PANE_CLASS}`}>
                   <div className="flex items-center gap-2 mb-3">
                     <Calendar className="w-4 h-4 text-[#0B7A7B]" />
-                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-0 shrink-0">Reisdatum</label>
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#0B7A7B]/80 mb-0 shrink-0">Reisdatum</label>
                   </div>
-                  <label className="mb-3 flex items-start gap-3 rounded-xl border border-gray-200 bg-white p-3 cursor-pointer">
+                  <label className="mb-3 flex items-start gap-3 rounded-xl border border-[#0B2735]/10 bg-white p-3 cursor-pointer shadow-[0_8px_20px_-18px_rgba(11,39,53,0.4)]">
                     <input
                       type="checkbox"
                       checked={Boolean(profiel.datumsFlexibel)}
@@ -2597,7 +2599,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   </label>
 
                   {profiel.datumsFlexibel ? (
-                    <div className="rounded-2xl border border-gray-200 bg-white p-4">
+                    <div className="rounded-2xl border border-[#0B2735]/10 bg-white p-4">
                       <label htmlFor="geschatte-reisduur" className="mb-2 block text-xs font-bold text-[#0B2735]">
                         Hoeveel nachten willen jullie ongeveer reizen?
                       </label>
@@ -2616,14 +2618,14 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                               totaalNachten: Math.min(60, Math.max(0, Math.floor(nachten))),
                             }));
                           }}
-                          className="w-24 rounded-xl border border-gray-200 px-3 py-2 text-sm font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B]"
+                          className="w-24 rounded-xl border border-[#0B2735]/10 bg-white px-3 py-2 text-sm font-bold text-[#0B2735] outline-none transition-colors focus:border-[#0B7A7B]/50"
                         />
                         <span className="text-xs font-medium text-gray-600">nachten (1–60)</span>
                       </div>
                       <p className="mt-2 text-[11px] text-gray-500">De route wordt alvast op deze geschatte duur afgestemd; exacte data kun je later toevoegen.</p>
                     </div>
                   ) : (
-                    <div className="bg-white rounded-2xl border border-gray-200 p-3 shadow-sm overflow-x-auto">
+                    <div className="bg-white rounded-2xl border border-[#0B2735]/10 p-3 shadow-[0_10px_26px_-20px_rgba(11,39,53,0.4)] overflow-x-auto">
                     <DayPicker
                       mode="range"
                       numberOfMonths={1}
@@ -2748,7 +2750,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
                     <MapPin className="w-5 h-5 text-[#0B7A7B]" /> Reisstijl en bestemming kiezen
                   </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 2 van 7</span>
+                  <span className="rounded-full border border-[#0B7A7B]/15 bg-[#F4FAF9] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#0B7A7B]">Stap 2 van 7</span>
                 </div>
 
                
@@ -2818,7 +2820,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                       aankomstLocatie: reisStijl === 'fly_drive' && p.locatiesZelfde ? e.target.value : p.aankomstLocatie,
                     }))}
                     placeholder={reisStijl === 'fly_drive' ? 'Bijv. Vancouver' : 'Waar vertrek je vandaan?'}
-                    className="w-full pl-10 bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-sm font-semibold text-[#0B2735] outline-none placeholder:text-sm placeholder:text-gray-500"
+                    className="w-full pl-10 pr-4 py-3 rounded-2xl border border-[#0B2735]/10 bg-gradient-to-br from-white via-white to-[#F4FAF9] text-sm font-bold text-[#0B2735] shadow-[0_10px_24px_-18px_rgba(11,39,53,0.45)] outline-none transition-colors placeholder:text-sm placeholder:text-gray-400 focus:border-[#0B7A7B]/50"
                     style={{ fontSize: '14px' }}
                     required
                   />
@@ -2841,7 +2843,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                         aankomstLocatie: e.target.value,
                       }))}
                       placeholder="Bijv. Calgary"
-                      className={`w-full pl-10 bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 text-sm font-bold text-[#0B2735] outline-none placeholder:text-sm placeholder:text-gray-500 ${profiel.locatiesZelfde ? 'bg-[#F0FDF4] border-[#10B981]/30' : ''}`}
+                      className={`w-full pl-10 pr-4 py-3 rounded-2xl border border-[#0B2735]/10 bg-gradient-to-br from-white via-white to-[#F4FAF9] text-sm font-bold text-[#0B2735] shadow-[0_10px_24px_-18px_rgba(11,39,53,0.45)] outline-none transition-colors placeholder:text-sm placeholder:text-gray-400 focus:border-[#0B7A7B]/50 ${profiel.locatiesZelfde ? 'bg-[#F0FDF4] border-[#10B981]/30' : ''}`}
                       style={{ fontSize: '14px' }}
                       required
                       disabled={profiel.locatiesZelfde}
@@ -2851,7 +2853,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
 
                 {/* Sync checkbox */}
                 {reisStijl === 'fly_drive' && (
-                  <label className="flex items-center space-x-2 bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-3 cursor-pointer">
+                  <label className={`flex items-center space-x-2 px-4 py-3 cursor-pointer ${PREMIUM_PANE_CLASS}`}>
                     <input
                       type="checkbox"
                       checked={profiel.locatiesZelfde}
@@ -2872,7 +2874,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                 {/* Filter & Search */}
                 <div className="space-y-3">
                   {autoDetectedCountry ? (
-                    <div className="flex items-center gap-2 rounded-xl border border-[#0B7A7B]/20 bg-[#0B7A7B]/5 p-3 text-sm text-[#0B2735]">
+                    <div className={`flex items-center gap-2 p-3 text-sm text-[#0B2735] ${PREMIUM_PANE_CLASS}`}>
                       <MapPin className="h-4 w-4 shrink-0 text-[#0B7A7B]" />
                       <span>
                         Land automatisch herkend op basis van start- en eindpunt: <strong>{autoDetectedCountry.naam}</strong>.
@@ -2916,7 +2918,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
                           placeholder="Zoek land of regio..."
-                          className="w-full pl-10 pr-4 bg-[#F4F6F7] border border-gray-200 rounded-xl py-2 font-semibold outline-none placeholder:text-[10px] placeholder:text-gray-400"
+                          className="w-full pl-10 pr-4 py-2 rounded-2xl border border-[#0B2735]/10 bg-gradient-to-br from-white via-white to-[#F4FAF9] font-bold text-[#0B2735] shadow-[0_10px_24px_-18px_rgba(11,39,53,0.45)] outline-none transition-colors placeholder:text-[10px] placeholder:text-gray-400 focus:border-[#0B7A7B]/50"
                           style={{ fontSize: '14px' }}
                         />
                       </div>
@@ -2925,7 +2927,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
 
                   {/* Geselecteerde landen in routevolgorde */}
                   {meerlandenLijst.length > 1 && (
-                    <div className="rounded-2xl border border-[#0B7A7B]/25 bg-[#F0F9F9] p-3.5 space-y-2">
+                    <div className={`p-3.5 space-y-2 ${PREMIUM_PANE_CLASS}`}>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-[10px] font-black uppercase tracking-wider text-[#0B7A7B]">Gekozen landen · routevolgorde</p>
                         <span className="text-[10px] font-bold text-gray-500">
@@ -3021,7 +3023,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   {/* Footer button */}
                   <button
                     onClick={() => { setShowAllCountries(true); setActiveTab('populair'); setSearchQuery(''); }}
-                    className="w-full py-3 rounded-2xl border border-gray-200 bg-gray-50 text-[#0B2735] font-extrabold text-xs hover:bg-gray-100 transition"
+                    className="w-full py-3 rounded-2xl border border-[#0B7A7B]/20 bg-gradient-to-br from-white via-white to-[#F4FAF9] text-[#0B2735] font-extrabold text-xs shadow-[0_10px_24px_-20px_rgba(11,39,53,0.4)] hover:border-[#0B7A7B]/50 hover:bg-white transition cursor-pointer"
                   >
                     Toon alle {WORLD_DESTINATIONS.length} landen
                   </button>
@@ -3029,13 +3031,13 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
 
                 {/* Vrij invoerveld */}
                 <div>
-                  <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Specifieke regio, stad of bestemming (optioneel)</label>
+                  <label className={PREMIUM_LABEL_CLASS}>Specifieke regio, stad of bestemming (optioneel)</label>
                   <input
                     type="text"
                     value={specifiekeRegioWaarde}
                     onChange={(e) => setProfiel((p: any) => ({ ...p, bestemming: e.target.value }))}
                     placeholder={reisStijl === 'fly_drive' ? 'Bijv. Vancouver, Calgary, Kaapstad...' : 'Bijv. Loire-vallei, Dolomieten, Geirangerfjord...'}
-                    className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 font-semibold outline-none placeholder:text-[10px] placeholder:text-gray-400"
+                    className="w-full px-4 py-2.5 rounded-2xl border border-[#0B2735]/10 bg-gradient-to-br from-white via-white to-[#F4FAF9] font-bold text-[#0B2735] shadow-[0_10px_24px_-18px_rgba(11,39,53,0.45)] outline-none transition-colors placeholder:text-[10px] placeholder:text-gray-400 focus:border-[#0B7A7B]/50"
                     style={{ fontSize: '14px' }}
                   />
                   {reisStijl === 'fly_drive' && (
@@ -3092,7 +3094,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
                     <Gauge className="w-5 h-5 text-[#0B7A7B]" /> Sfeervoorkeur &amp; Reistempo
                   </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 6 van 7</span>
+                  <span className="rounded-full border border-[#0B7A7B]/15 bg-[#F4FAF9] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#0B7A7B]">Stap 6 van 7</span>
                 </div>
 
                 {/* Sfeer cards (Natuur vs Steden vs Kust vs Avontuur) */}
@@ -3107,17 +3109,16 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                           key={sf.id}
                           type="button"
                           onClick={() => toggleSfeer(sf.id)}
-                          className={`p-3 rounded-2xl border text-left transition flex items-start gap-3 cursor-pointer ${
-                            isActief 
-                              ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-xs' 
-                              : 'bg-[#F4F6F7] text-[#0B2735] hover:border-[#0B7A7B]'
-                          }`}
+                          className={`relative flex items-start gap-3 p-3.5 ${selectieKaartClass(isActief)}`}
                         >
-                          <Icon className={`w-5 h-5 shrink-0 mt-0.5 ${isActief ? 'text-[#D6A23A]' : 'text-[#0B7A7B]'}`} />
-                          <div>
+                          <span className={selectieIcoonClass(isActief, 'h-8 w-8')}>
+                            <Icon className="h-4 w-4" strokeWidth={2.2} />
+                          </span>
+                          <div className="min-w-0 flex-1">
                             <p className="font-extrabold text-xs">{sf.label}</p>
-                            <p className={`text-[10px] mt-0.5 ${isActief ? 'text-gray-300' : 'text-gray-500'}`}>{sf.desc}</p>
+                            <p className={`text-[10px] mt-0.5 ${isActief ? 'text-white/60' : 'text-gray-500'}`}>{sf.desc}</p>
                           </div>
+                          {isActief && <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#F1C96B]" strokeWidth={3} />}
                         </button>
                       );
                     })}
@@ -3152,8 +3153,8 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                 )}
 
                 {/* Campings meenemen? — eerst deze keuze, daarna pas comfort/budget */}
-                <div className="space-y-3 rounded-2xl border border-gray-200 bg-[#F8FAFB] p-4">
-                  <label className="block text-xs leading-snug font-bold text-gray-700">Campings meenemen in de planning?</label>
+                <div className={`space-y-3 p-4 ${PREMIUM_PANE_CLASS}`}>
+                  <label className="block text-xs leading-snug font-bold text-[#0B2735]">Campings meenemen in de planning?</label>
                   <div className="flex gap-3">
                     {['Ja', 'Nee'].map((opt) => (
                       <button
@@ -3173,7 +3174,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                           }
                           return updatedProfile;
                         })}
-                        className={`flex-1 py-2.5 rounded-xl border text-xs font-bold transition cursor-pointer ${profiel.campingOvernachtingen === (opt === 'Ja') ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-xs' : 'bg-white text-[#0B2735] border-gray-200 hover:border-[#0B7A7B]'}`}
+                        className={`flex-1 py-2.5 text-center text-xs font-extrabold ${selectieKaartClass(profiel.campingOvernachtingen === (opt === 'Ja'))}`}
                       >
                         {opt}
                       </button>
@@ -3204,30 +3205,37 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                             key={item.niveau}
                             type="button"
                             onClick={() => setProfiel((p: any) => ({ ...p, budgetNiveau: item.niveau }))}
-                            className={`p-3 rounded-2xl border text-left transition cursor-pointer ${profiel.budgetNiveau === item.niveau ? 'bg-[#0B2735] text-white border-[#0B7A7B]' : 'bg-[#F4F6F7] text-[#0B2735] hover:border-[#0B7A7B]'}`}
+                            className={`relative p-3.5 ${selectieKaartClass(profiel.budgetNiveau === item.niveau)}`}
                           >
                             <p className="font-extrabold text-xs">{item.niveau}</p>
-                            <p className={`text-[11px] font-bold mt-0.5 ${profiel.budgetNiveau === item.niveau ? 'text-[#D6A23A]' : 'text-[#0B7A7B]'}`}>{item.prijs}</p>
-                            <p className={`text-[10px] mt-1 ${profiel.budgetNiveau === item.niveau ? 'text-gray-300' : 'text-gray-500'}`}>{item.desc}</p>
+                            <p className={`text-[11px] font-bold mt-0.5 ${profiel.budgetNiveau === item.niveau ? 'text-[#F1C96B]' : 'text-[#0B7A7B]'}`}>{item.prijs}</p>
+                            <p className={`text-[10px] mt-1 ${profiel.budgetNiveau === item.niveau ? 'text-white/60' : 'text-gray-500'}`}>{item.desc}</p>
+                            {profiel.budgetNiveau === item.niveau && <Check className="absolute right-2.5 top-2.5 h-3.5 w-3.5 text-[#F1C96B]" strokeWidth={3} />}
                           </button>
                         ))}
                       </div>
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Campingvoorkeur</label>
-                      <select value={profiel.campingVoorkeur || 'Kwaliteitscampings met goede faciliteiten'} onChange={(e) => setProfiel((p: any) => ({ ...p, campingVoorkeur: e.target.value }))} className="chatwizard-select w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]" style={{ fontSize: '12px' }}>
-                        <option>Kleine Natuurcampings</option>
-                        <option>Familiecampings</option>
-                        <option>Luxe campings</option>
-                        <option>Camperplaatsen</option>
-                        <option>Mix van campings & Camperplaatsen</option>
-                      </select>
+                      <label className={PREMIUM_LABEL_CLASS}>Campingvoorkeur</label>
+                      <div className="relative">
+                        <select value={profiel.campingVoorkeur || 'Kwaliteitscampings met goede faciliteiten'} onChange={(e) => setProfiel((p: any) => ({ ...p, campingVoorkeur: e.target.value }))} className={PREMIUM_SELECT_CLASS}>
+                          <option>Kwaliteitscampings met goede faciliteiten</option>
+                          <option>Kleine Natuurcampings</option>
+                          <option>Familiecampings</option>
+                          <option>Luxe campings</option>
+                          <option>Camperplaatsen</option>
+                          <option>Mix van campings & Camperplaatsen</option>
+                        </select>
+                        <span className="pointer-events-none absolute right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-lg bg-[#0B2735] text-[#E9C16F] shadow-sm" aria-hidden="true">
+                          <ChevronDown className="h-3.5 w-3.5" strokeWidth={2.5} />
+                        </span>
+                      </div>
                     </div>
                   </>
                 )}
 
                 {/* Hotels meenemen in de planning */}
-                <div className="space-y-3 rounded-2xl border border-gray-200 bg-[#F8FAFB] p-4">
+                <div className={`space-y-3 p-4 ${PREMIUM_PANE_CLASS}`}>
                   <label className="text-xs font-extrabold text-[#0B2735] block">Hotels meenemen in de planning?</label>
                   <div className="flex gap-3">
                     {['Ja', 'Nee'].map((opt) => (
@@ -3242,7 +3250,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                             ...(ja ? {} : { hotelComfortNiveau: '' }),
                           }));
                         }}
-                        className={`flex-1 py-2.5 rounded-xl border text-xs font-bold transition cursor-pointer ${profiel.hotelOvernachtingen === (opt === 'Ja') ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-xs' : 'bg-white text-[#0B2735] border-gray-200 hover:border-[#0B7A7B]'}`}
+                        className={`flex-1 py-2.5 text-center text-xs font-extrabold ${selectieKaartClass(profiel.hotelOvernachtingen === (opt === 'Ja'))}`}
                       >
                         {opt}
                       </button>
@@ -3271,11 +3279,12 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                             key={item.niveau}
                             type="button"
                             onClick={() => setProfiel((p: any) => ({ ...p, hotelComfortNiveau: item.niveau }))}
-                            className={`p-3 rounded-2xl border text-left transition cursor-pointer ${profiel.hotelComfortNiveau === item.niveau ? 'bg-[#0B2735] text-white border-[#0B7A7B]' : 'bg-white text-[#0B2735] hover:border-[#0B7A7B]'}`}
+                            className={`relative p-3.5 ${selectieKaartClass(profiel.hotelComfortNiveau === item.niveau)}`}
                           >
                             <p className="font-extrabold text-xs">{item.niveau}</p>
-                            <p className={`text-[11px] font-bold mt-0.5 ${profiel.hotelComfortNiveau === item.niveau ? 'text-[#D6A23A]' : 'text-[#0B7A7B]'}`}>{item.prijs}</p>
-                            <p className={`text-[10px] mt-1 ${profiel.hotelComfortNiveau === item.niveau ? 'text-gray-300' : 'text-gray-500'}`}>{item.desc}</p>
+                            <p className={`text-[11px] font-bold mt-0.5 ${profiel.hotelComfortNiveau === item.niveau ? 'text-[#F1C96B]' : 'text-[#0B7A7B]'}`}>{item.prijs}</p>
+                            <p className={`text-[10px] mt-1 ${profiel.hotelComfortNiveau === item.niveau ? 'text-white/60' : 'text-gray-500'}`}>{item.desc}</p>
+                            {profiel.hotelComfortNiveau === item.niveau && <Check className="absolute right-2.5 top-2.5 h-3.5 w-3.5 text-[#F1C96B]" strokeWidth={3} />}
                           </button>
                         ))}
                       </div>
@@ -3284,25 +3293,35 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                 </div>
 
                 {/* Extra voorkeuren voor rijkere AI-output */}
-                <div className="space-y-3 bg-[#F8FAFB] p-4 rounded-2xl border border-gray-200">
+                <div className={`space-y-3 p-4 ${PREMIUM_PANE_CLASS}`}>
                   <p className="text-xs font-extrabold text-[#0B2735]">Deze voorkeuren maken jullie route persoonlijker</p>
                   <div className="space-y-3">
                     <div>
-                      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Reisritme</label>
-                      <select value={profiel.reisritme} onChange={(e) => setProfiel((p: any) => ({ ...p, reisritme: e.target.value }))} className="chatwizard-select w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]" style={{ fontSize: '12px' }}>
-                        <option value="">Selecteer reisritme...</option>
-                        <option>Rustig (veel rustdagen, 2 nachten per plek)</option>
-                        <option>Evenwichtig tempo</option>
-                        <option>Actief (Ik plan meer highlights per dag in en beperk langere rustdagen.)</option>
-                      </select>
+                      <label className={PREMIUM_LABEL_CLASS}>Reisritme</label>
+                      <div className="relative">
+                        <select value={profiel.reisritme} onChange={(e) => setProfiel((p: any) => ({ ...p, reisritme: e.target.value }))} className={PREMIUM_SELECT_CLASS}>
+                          <option value="">Selecteer reisritme...</option>
+                          <option>Rustig (veel rustdagen, 2 nachten per plek)</option>
+                          <option>Evenwichtig tempo</option>
+                          <option>Actief (Ik plan meer highlights per dag in en beperk langere rustdagen.)</option>
+                        </select>
+                        <span className="pointer-events-none absolute right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-lg bg-[#0B2735] text-[#E9C16F] shadow-sm" aria-hidden="true">
+                          <ChevronDown className="h-3.5 w-3.5" strokeWidth={2.5} />
+                        </span>
+                      </div>
                     </div>
                     {reisStijl !== 'fly_drive' && (
                       <div>
-                        <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Tolwegen/vignetten</label>
-                        <select value={profiel.tolwegenVoorkeur || 'Snelste route'} onChange={(e) => setProfiel((p: any) => ({ ...p, tolwegenVoorkeur: e.target.value }))} className="chatwizard-select w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735]" style={{ fontSize: '12px' }}>
-                          <option>Snelste route (tol/vignet mag)</option>
-                          <option>Liever tolwegen vermijden waar mogelijk</option>
-                        </select>
+                        <label className={PREMIUM_LABEL_CLASS}>Tolwegen/vignetten</label>
+                        <div className="relative">
+                          <select value={profiel.tolwegenVoorkeur || 'Snelste route'} onChange={(e) => setProfiel((p: any) => ({ ...p, tolwegenVoorkeur: e.target.value }))} className={PREMIUM_SELECT_CLASS}>
+                            <option>Snelste route (tol/vignet mag)</option>
+                            <option>Liever tolwegen vermijden waar mogelijk</option>
+                          </select>
+                          <span className="pointer-events-none absolute right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-lg bg-[#0B2735] text-[#E9C16F] shadow-sm" aria-hidden="true">
+                            <ChevronDown className="h-3.5 w-3.5" strokeWidth={2.5} />
+                          </span>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -3312,7 +3331,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                       {INTERESSE_OPTIES.filter((item) => item !== 'Rustdagen op camping' || Boolean(profiel.campingOvernachtingen)).map((item) => {
                         const actief = Array.isArray(profiel.specifiekeInteresses) && profiel.specifiekeInteresses.includes(item);
                         return (
-                          <button key={item} type="button" onClick={() => toggleInteresse(item)} className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer ${actief ? 'bg-[#0B7A7B] text-white border-[#0B7A7B]' : 'bg-white text-gray-700 border-gray-200 hover:border-[#0B7A7B]'}`}>
+                          <button key={item} type="button" onClick={() => toggleInteresse(item)} className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer ${actief ? 'bg-[#0B2735] text-white border-[#D6A637] shadow-[0_6px_16px_-10px_rgba(11,39,53,0.6)]' : 'bg-white text-[#0B2735] border-[#0B2735]/10 hover:border-[#0B7A7B]/40 hover:bg-[#F8FAFB]'}`}>
                             {item}
                           </button>
                         );
@@ -3326,7 +3345,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                       value={profiel.specifiekeWensen || ''}
                       onChange={(e) => setProfiel((p: any) => ({ ...p, specifiekeWensen: e.target.value }))}
                       placeholder="Bijv. Geirangerfjord, Trollstigen, bergen/hiken met kinderen, favoriete steden, foodspots, zwemmen..."
-                      className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-[#0B2735] outline-none resize-y placeholder:text-xs placeholder:text-gray-400"
+                      className={`${PREMIUM_FIELD_CLASS} resize-y font-medium placeholder:text-xs`}
                     />
                     <p className="text-[10px] text-gray-500 mt-1">Hoe concreter je wensen, hoe meer passende highlights en bezienswaardigheden per dag ReX kan inplannen.</p>
                   </div>
@@ -3359,10 +3378,10 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
             {stap === 'voertuig_keuze' && (
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B7A7B]">
+                  <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
                     <Van className="w-5 h-5 text-[#0B7A7B]" /> Kies jullie vervoermiddel
                   </h3>
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">Stap 4 van 7</span>
+                  <span className="rounded-full border border-[#0B7A7B]/15 bg-[#F4FAF9] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#0B7A7B]">Stap 4 van 7</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -3416,7 +3435,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                     {/* Max afstand slider - direct na kiezen voertuig type */}
                     {(profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan') && huurVoertuigVoorkeurVeld}
                     {(profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan') && (
-                      <div className="space-y-3 bg-[#F4F6F7] p-4 rounded-2xl border border-gray-200 mb-3">
+                      <div className={`space-y-3 p-4 mb-3 ${PREMIUM_PANE_CLASS}`}>
                         <label className="flex items-center gap-2 text-xs font-bold text-gray-700 block"><MapPin className="w-4 h-4" /> Max afstand tussen vertrek locatie en camperverhuur locatie</label>
                         <input 
                           type="range" 
@@ -3457,7 +3476,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                     </div>
 
                     {voertuigenLaden ? (
-                      <div className="p-6 text-center text-xs text-gray-500 bg-[#F4F6F7] rounded-2xl">Voertuigen ophalen en matches berekenen...</div>
+                      <div className={`p-6 text-center text-xs text-gray-500 ${PREMIUM_PANE_CLASS}`}>Voertuigen ophalen en matches berekenen...</div>
                     ) : geschikteVoertuigen.length === 0 ? (
                       <div className="p-5 bg-amber-50 rounded-2xl text-xs text-amber-900">Geen voertuigen voldoen aan het aantal zitplaatsen en slaapplaatsen voor jullie reisgezelschap.</div>
                     ) : (
@@ -3475,9 +3494,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
   return (
                             <div 
                               key={v.id} 
-                              className={`p-3.5 rounded-2xl border transition flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${
-                                isGekozen ? 'border-[#0B7A7B] bg-[#0B7A7B]/10 shadow-sm' : 'border-gray-200 bg-[#F4F6F7]'
-                              }`}
+                              className={`p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${selectieKaartClass(isGekozen)}`}
                             >
                               <Link
                                 href={`/voertuigen/${v.id}?terug=chatwizard`}
@@ -3537,7 +3554,9 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                                     }
                                   }} 
                                   className={`px-4 py-2.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
-                                    isGekozen ? 'bg-[#0B7A7B] text-white shadow' : 'bg-[#0B2735] text-white hover:bg-[#0B7A7B]'
+                                    isGekozen
+                                      ? 'bg-gradient-to-r from-[#D6A23A] to-[#F1C96B] text-[#0B2735] shadow-[0_10px_22px_-12px_rgba(214,162,58,0.9)]'
+                                      : 'bg-[#0B2735] text-[#E9C16F] hover:bg-[#0B4455]'
                                   }`}
                                 >
                                   {isGekozen ? 'Gekozen ✓' : 'Kies'}
@@ -3565,7 +3584,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     {profiel.voertuigType === 'eigen_camper' && (
                       <div className="col-span-full animate-fade-in">
-                        <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Camper type</label>
+                        <label className={PREMIUM_LABEL_CLASS}>Camper type</label>
                         <div className="relative">
                           <select
                             value={camperType || ''}
@@ -3583,13 +3602,13 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                           </span>
                         </div>
                         {camperType && (
-                          <p className="text-[10px] text-[#0B7A7B] font-bold mt-1">Gekozen: {camperType}</p>
+                          <p className="mt-2 inline-flex items-center rounded-full border border-[#D6A637]/30 bg-[#0B2735] px-2.5 py-1 text-[10px] font-extrabold text-[#F1C96B]">Gekozen: {camperType}</p>
                         )}
                       </div>
                     )}
                     {profiel.voertuigType === 'eigen_caravan' && (
                       <div className="col-span-full animate-fade-in">
-                        <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Caravan type</label>
+                        <label className={PREMIUM_LABEL_CLASS}>Caravan type</label>
                         <div className="relative">
                           <select
                             value={caravanType || ''}
@@ -3606,7 +3625,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                           </span>
                         </div>
                         {caravanType && (
-                          <p className="text-[10px] text-[#0B7A7B] font-bold mt-1">Gekozen: {caravanType}</p>
+                          <p className="mt-2 inline-flex items-center rounded-full border border-[#D6A637]/30 bg-[#0B2735] px-2.5 py-1 text-[10px] font-extrabold text-[#F1C96B]">Gekozen: {caravanType}</p>
                         )}
                       </div>
                     )}
@@ -3759,7 +3778,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   </div>
                   
                   <div className="space-y-3 mb-4">
-                    <div className="bg-[#0B7A7B]/5 border border-[#0B7A7B]/20 rounded-xl p-3">
+                        <div className="rounded-xl border border-[#0B7A7B]/15 bg-gradient-to-br from-white to-[#F4FAF9] p-3">
                       <p className="text-[10px] font-bold text-[#0B7A7B] uppercase mb-1">AI Match Score</p>
                       <p className="text-3xl font-extrabold text-[#0B7A7B]">{matchDetailVoertuig.matchPct || 0}%</p>
                       <p className="text-[11px] text-gray-500 mt-1">{zonderMatchPunten(matchDetailVoertuig.aiReden || 'Geen toelichting beschikbaar')}</p>
@@ -3769,7 +3788,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                       <div className="space-y-2">
                         <p className="text-[10px] font-bold text-gray-500 uppercase">Waarom deze score?</p>
                         {matchDetailVoertuig.alleRedenen.map((redenering: string, idx: number) => (
-                          <div key={idx} className="bg-[#F8FAFB] rounded-xl p-3 border border-gray-200/60">
+                          <div key={idx} className={`rounded-xl p-3 ${PREMIUM_PANE_CLASS}`}>
                             <p className="text-[10px] text-[#0B2735] leading-relaxed">{zonderMatchPunten(redenering)}</p>
                           </div>
                         ))}
@@ -3777,7 +3796,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                     )}
                     
                     {(!matchDetailVoertuig.alleRedenen || matchDetailVoertuig.alleRedenen.length === 0) && (
-                      <div className="bg-[#F4F6F7] rounded-xl p-3 border border-gray-200">
+                      <div className={`rounded-xl p-3 ${PREMIUM_PANE_CLASS}`}>
                         <p className="text-[10px] text-gray-500 text-center">Geen gedetailleerde redeneringen beschikbaar voor dit voertuig.</p>
                       </div>
                     )}
@@ -3812,7 +3831,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   </div>
                   
                   <div className="space-y-3 mb-4">
-                    <div className="bg-[#F4F6F7] rounded-xl p-3 border border-gray-200">
+                    <div className={`rounded-xl p-3 ${PREMIUM_PANE_CLASS}`}>
                       <p className="text-[10px] font-bold text-gray-500 uppercase mb-1">Jouw keuze:</p>
                       <p className="text-xs font-bold text-[#0B2735]">{pendingVoertuig.title}</p>
                       <p className="text-[10px] text-rose-600 font-semibold mt-1">{pendingVoertuig.matchPct || 80}% match</p>
@@ -3938,7 +3957,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
           {/* Dossier kaarten - in logische volgorde */}
           <div className="space-y-2.5">
             {/* 1. Gezelschap */}
-            <div className="bg-[#F8FAFB] p-3.5 rounded-2xl flex items-center justify-between border border-gray-200/60 group">
+            <div className={`p-3.5 flex items-center justify-between group ${PREMIUM_PANE_CLASS}`}>
               <div className="flex items-center gap-3">
                 <div className="w-7 h-7 rounded-xl bg-[#0B7A7B]/10 flex items-center justify-center">
                   <Users className="w-3.5 h-3.5 text-[#0B7A7B]" />
@@ -3955,7 +3974,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
             </div>
 
             {/* 3. Datums */}
-            <div className="bg-[#F8FAFB] p-3.5 rounded-2xl flex items-center justify-between border border-gray-200/60 group">
+            <div className={`p-3.5 flex items-center justify-between group ${PREMIUM_PANE_CLASS}`}>
               <div className="flex items-center gap-3">
                 <div className="w-7 h-7 rounded-xl bg-[#0B7A7B]/10 flex items-center justify-center">
                   <Calendar className="w-3.5 h-3.5 text-[#0B7A7B]" />
@@ -3975,7 +3994,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
             </div>
 
             {/* 2. Bestemming & Landen */}
-            <div className="bg-[#F8FAFB] p-3.5 rounded-2xl flex items-center justify-between border border-gray-200/60 group">
+            <div className={`p-3.5 flex items-center justify-between group ${PREMIUM_PANE_CLASS}`}>
               <div className="flex items-center gap-3">
                 <div className="w-7 h-7 rounded-xl bg-[#0B7A7B]/10 flex items-center justify-center">
                   <Globe className="w-3.5 h-3.5 text-[#0B7A7B]" />
@@ -3991,7 +4010,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
             </div>
 
             {/* 4. Vervoermiddel */}
-            <div className="bg-[#F8FAFB] p-3.5 rounded-2xl flex items-center justify-between border border-gray-200/60 group">
+            <div className={`p-3.5 flex items-center justify-between group ${PREMIUM_PANE_CLASS}`}>
               <div className="flex items-center gap-3">
                 <div className="w-7 h-7 rounded-xl bg-[#0B7A7B]/10 flex items-center justify-center">
                   <Van className="w-3.5 h-3.5 text-[#0B7A7B]" />
@@ -4007,7 +4026,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
             </div>
 
 {/* 5. Reistempo & Budget */}
-            <div className="bg-[#F8FAFB] p-3.5 rounded-2xl flex items-center justify-between border border-gray-200/60 group">
+            <div className={`p-3.5 flex items-center justify-between group ${PREMIUM_PANE_CLASS}`}>
               <div className="flex items-center gap-3">
                 <div className="w-7 h-7 rounded-xl bg-[#0B7A7B]/10 flex items-center justify-center">
                   <Gauge className="w-3.5 h-3.5 text-[#0B7A7B]" />
@@ -4053,7 +4072,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
 
             {/* 7. Specifieke wensen */}
             {(profiel.specifiekeWensen && profiel.specifiekeWensen.trim()) && (
-              <div className="bg-[#F8FAFB] p-3.5 rounded-2xl flex items-center justify-between border border-amber-200/60 group">
+              <div className="p-3.5 rounded-2xl flex items-center justify-between border border-[#D6A637]/25 bg-gradient-to-br from-white via-white to-[#FFF9EC] shadow-[0_14px_36px_-26px_rgba(11,39,53,0.45)] group">
                 <div className="flex items-center gap-3">
                   <div className="w-7 h-7 rounded-xl bg-amber-100 flex items-center justify-center">
                     <Star className="w-3.5 h-3.5 text-amber-600" />
@@ -4257,7 +4276,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                     setShowReviewModal(false);
                     void handleStartGeneratie();
                   }}
-                  className="flex-[1.4] py-3 rounded-2xl bg-[#D6A23A] hover:bg-[#e0ad45] text-[#0B2735] font-black text-xs shadow-lg transition flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-default cursor-pointer"
+                  className="flex-[1.4] py-3.5 rounded-2xl bg-gradient-to-r from-[#D6A23A] via-[#F1C96B] to-[#D6A23A] ring-1 ring-[#B8862B]/30 hover:brightness-105 text-[#0B2735] font-black text-xs shadow-[0_14px_30px_-14px_rgba(214,162,58,0.95),inset_0_1px_0_rgba(255,255,255,0.45)] transition flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-default cursor-pointer"
                 >
                   {wachtOpGeneratieBevestiging ? (
                     <><Loader2 className="w-4 h-4 animate-spin" /> Wachten op bevestiging van je reisgenoot…</>
