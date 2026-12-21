@@ -23,18 +23,14 @@ import TempoBudgetStap from './steps/TempoBudgetStap';
 import VoertuigKeuzeStap from './steps/VoertuigKeuzeStap';
 import VoertuigDetailsStap from './steps/VoertuigDetailsStap';
 import GenereerStap from './steps/GenereerStap';
-import MatchDetailModal from './steps/MatchDetailModal';
-import MatchWarningModal from './steps/MatchWarningModal';
 import DossierKolom from './DossierKolom';
 import ReviewModal from './ReviewModal';
 import { buildJourneyPreview } from './journey-preview';
 import { buildReviewSummary } from './review';
-import { selectieKaartClass, PREMIUM_PANE_CLASS, PREMIUM_FIELD_CLASS, PREMIUM_LABEL_CLASS } from './style-utils';
 import {
   ANDERE_ACCOMMODATIE_LABELS,
   WORLD_DESTINATIONS,
   POPULAIRE_LANDEN,
-  HUUR_VOERTUIG_LUXE_OPTIES,
   STAPPEN_LIJST,
 } from './constants';
 import {
@@ -43,10 +39,7 @@ import {
   geocodeLocatie,
 } from './helpers';
 import type { ChatWizardProps, CampingStrategie, AndereAccommodatieType } from './types';
-import { Sparkles, Check, AlertTriangle } from 'lucide-react';
-
-
-// Verberg de betaalde huuropties (camper/caravan via RoadXplorer) via een
+import { Sparkles, AlertTriangle } from 'lucide-react';
 
 // Houdt per gedeelde reis/sessie bij of de ReX-intro al gestart/klaar is.
 // Zo kan een pen-overname (of remount) de intro nooit opnieuw afspelen, terwijl
@@ -69,8 +62,6 @@ export default function ChatWizard({
   setReturnToStap,
   profiel,
   setProfiel,
-  voertuigenLaden,
-  intelligenteVoertuigen,
   genereerVolledigeDagPlanning,
   displayVertrek,
   displayBestemming,
@@ -125,8 +116,6 @@ export default function ChatWizard({
     }
   }, [meerlandenAkkoordSleutel]);
   // ----- State, refs en gedeelde sessie -----
-  const totaalReizigers = (Number(profiel.aantalPersonen) || 2) + (Number(profiel.aantalKinderen) || 0);
-
   // Het fullscreen "live reisverslag" (ReXLiveJourney) verschijnt pas zodra
   // iedereen heeft bevestigd en de generatie echt loopt (status 'generating').
   const toonGeneratieScherm = Boolean(isPlanningGenereren || (isSharedMode && generationInfo?.status === 'generating') || generationError);
@@ -198,10 +187,6 @@ export default function ChatWizard({
       return { ...p, campingSpecifiekeDagen: next };
     });
   };
-  const [showMatchWarning, setShowMatchWarning] = useState(false);
-  const [pendingVoertuig, setPendingVoertuig] = useState<any>(null);
-  const [matchDetailVoertuig, setMatchDetailVoertuig] = useState<any>(null);
-  const [voertuigPaginering, setVoertuigPaginering] = useState({ sleutel: '', limiet: 5 });
   // Campertype is eveneens een gedeeld profielveld: direct uit profiel lezen
   // (lokale spiegel liep bij medereizigers achter).
   const camperType = ((profiel as any).camperType as string | null) || null;
@@ -279,54 +264,6 @@ export default function ChatWizard({
     };
   }, [seizoenSleutel, profiel.datumsFlexibel, profiel.startDatum, profiel.eindDatum]);
 
-  const isHuurCamperOfCaravan = profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan';
-  const huurVoertuigVoorkeurVeld = isHuurCamperOfCaravan && reisStijl !== 'fly_drive' ? (
-    <div className={`space-y-3 p-4 ${PREMIUM_PANE_CLASS}`}>
-      <div>
-        <label className="block text-xs font-bold text-[#0B2735] mb-1">
-          Welk comfortniveau verwachten jullie van de {profiel.voertuigType === 'huur_caravan' ? 'caravan' : 'camper'}?
-        </label>
-        <p className="text-[10px] text-gray-500">ReX gebruikt dit om de voertuigmatches beter op jullie wensen af te stemmen.</p>
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        {HUUR_VOERTUIG_LUXE_OPTIES.map((optie) => {
-          const actief = profiel.verwachtLuxeNiveau === optie.label;
-          return (
-            <button
-              key={optie.label}
-              type="button"
-              aria-pressed={actief}
-              onClick={() => setProfiel((p: Record<string, unknown>) => ({ ...p, verwachtLuxeNiveau: optie.label }))}
-              className={`relative p-3.5 ${selectieKaartClass(actief)}`}
-            >
-              <span className="block text-xs font-extrabold">{optie.label}</span>
-              <span className={`block text-[10px] mt-1 ${actief ? 'text-white/60' : 'text-gray-500'}`}>{optie.beschrijving}</span>
-              {actief && <Check className="absolute right-2.5 top-2.5 h-3.5 w-3.5 text-[#F1C96B]" strokeWidth={3} />}
-            </button>
-          );
-        })}
-      </div>
-      <div>
-        <label htmlFor="voertuig-eigen-voorkeuren" className={PREMIUM_LABEL_CLASS}>
-          Eigen voorkeuren (optioneel)
-        </label>
-        <textarea
-          key={profiel.voertuigEigenVoorkeuren || ''}
-          id="voertuig-eigen-voorkeuren"
-          defaultValue={profiel.voertuigEigenVoorkeuren || ''}
-          onBlur={(e) => {
-            const voorkeuren = e.currentTarget.value.trim();
-            if (voorkeuren !== (profiel.voertuigEigenVoorkeuren || '')) {
-              setProfiel((p: Record<string, unknown>) => ({ ...p, voertuigEigenVoorkeuren: voorkeuren }));
-            }
-          }}
-          rows={2}
-          placeholder="Bijv. eigen douche, zonnepanelen of een ruime koelkast..."
-          className={`${PREMIUM_FIELD_CLASS} resize-y font-medium`}
-        />
-      </div>
-    </div>
-  ) : null;
   const [geocodeBestemming, setGeocodeBestemming] = useState<{
     query: string;
     coords: [number, number];
@@ -859,8 +796,7 @@ export default function ChatWizard({
     if (huidige === 'voertuig_details') return 'voertuig_keuze';
     if (huidige === 'tempo_budget') {
       const vt = profiel.voertuigType;
-      const heeftDetails = vt === 'eigen_camper' || vt === 'eigen_caravan'
-        || ((vt === 'huur_camper' || vt === 'huur_caravan') && reisStijl !== 'fly_drive');
+      const heeftDetails = vt === 'eigen_camper' || vt === 'eigen_caravan';
       return heeftDetails ? 'voertuig_details' : 'voertuig_keuze';
     }
     if (huidige === 'genereren_klaar') return 'tempo_budget';
@@ -1313,7 +1249,6 @@ rexReactie,
       huurVoertuigTerPlekke: isFlyDriveHuur ? label : p.huurVoertuigTerPlekke,
     }));
     let rexReactie = '';
-    const aantal = profiel.aantalPersonen + (profiel.aantalKinderen || 0);
     const bestemming = profiel.bestemming || displayBestemming || 'de bestemming';
 
     if (isFlyDriveHuur) {
@@ -1326,16 +1261,10 @@ rexReactie,
       } else {
         rexReactie = `Goed gekozen! Jullie huren een voertuig ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis.`;
       }
-    } else if (optie === 'huur_camper') {
-      rexReactie = `Goed gekozen! Ik koppel een huurcamper aan jullie profiel — volledig uitgerust en direct rijgereed. De AI-matchscore baseert zich op jullie reisinput: ${profiel.sfeer?.join(', ') || 'natuur & vrijheid'}, ${aantal} personen, route naar ${bestemming}. Ik bereken welk model optimaal past bij jullie reisdoel:`;
-    } else if (optie === 'huur_caravan') {
-      rexReactie = `Goed gekozen! Een huurcaravan geeft jullie de vrijheid om de auto los te laten op de camping. Ik zoek modellen die geschikt zijn voor jullie groep van ${aantal} personen:`;
     } else if (optie === 'eigen_camper') {
       rexReactie = `Jullie eigen camper — top! Kies hieronder het campertype (buscamper, alkoof, half integraal of integraal). Dan stem ik de route, hoogte- en lengtebeperkingen en campings daarop af:`;
     } else if (optie === 'eigen_caravan') {
       rexReactie = `Eigen caravan, dat geeft veel vrijheid! Dan kies ik zo meteen het reistempo en de sfeer die bij jullie caravanvakantie passen:`;
-    } else if (optie === 'huur_auto') {
-      rexReactie = `Auto huren ter plekke! Jullie vliegen naar ${bestemming} en huren daar een auto. Ik bereken de route op basis van een auto:`;
     } else {
       rexReactie = `Fly & Drive gekozen! Jullie vliegen naar ${bestemming} en huren daar een voertuig. Geen lange heenreis — de rondreis start op locatie. Kies nu jullie sfeer, reistempo en dagbudget:`;
     }
@@ -1375,23 +1304,16 @@ rexReactie,
       return;
     }
     const naam = gebruikersNaam ? ` ${gebruikersNaam}` : '';
-    const voertuig = profiel.gekozenHuurVoertuig;
-    const huurTerPlekke = profiel.huurVoertuigTerPlekke;
-    const bestemming = profiel.bestemming || displayBestemming || 'je bestemming';
     
     let rexReactie = '';
-    if (voertuig) {
-      rexReactie = `Uitstekende keuze${naam}! De ${voertuig.title} heeft een ${voertuig.matchPct}% match met jullie reisprofiel. Ik heb alle voertuiggegevens voor ${bestemming}. Kies nu jullie sfeer, reistempo en dagbudget:`;
-    } else if (huurTerPlekke) {
-      rexReactie = `Goed gekozen${naam}! Jullie huren een ${huurTerPlekke} ter plekke bij ${bestemming}. Ik heb deze informatie opgeslagen. Kies nu jullie sfeer, reistempo en dagbudget:`;
-    } else if (profiel.voertuigType === 'eigen_caravan') {
+    if (profiel.voertuigType === 'eigen_caravan') {
       rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen en houd rekening met jullie caravantype${profiel.caravanType ? ` ${profiel.caravanType}` : ''} bij de route. Kies nu jullie sfeer, reistempo en dagbudget:`;
     } else {
       rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen en houd rekening met jullie campertype${profiel.camperType ? ` ${profiel.camperType}` : ''} bij de route. Kies nu jullie sfeer, reistempo en dagbudget:`;
     }
     
     void gaVerderNaBevestiging('voertuig_details', profiel, () => reageerLokaal(
-      voertuig ? `${voertuig.title} geselecteerd (${voertuig.matchPct}% match)` : huurTerPlekke ? `Huurtherplekke: ${huurTerPlekke}` : 'Eigen voertuig ingesteld',
+      'Eigen voertuig ingesteld',
       rexReactie,
       volgendeStapNaBevestiging('tempo_budget')
     ));
@@ -1456,26 +1378,6 @@ rexReactie,
     reviewVoertuigWaarschuwingen,
     reviewOvernachtingKort,
   } = buildReviewSummary({ profiel, campingStrategie, andereAccommodaties, campingSpecifiekeDagen, reisStijl });
-
-  const geschikteVoertuigen = intelligenteVoertuigen.filter((v) =>
-    Number(v.personen) >= totaalReizigers &&
-    Number(v.slaapplaatsen) >= totaalReizigers
-  );
-  const voertuigLijstSleutel = JSON.stringify([
-    profiel.voertuigType,
-    totaalReizigers,
-    profiel.sfeer,
-    profiel.budgetNiveau,
-    profiel.multiCountryLijst,
-    profiel.bestemming,
-    profiel.gekozenRouteOptie,
-    profiel.camperType,
-    profiel.maxAfstandVerhuurder,
-  ]);
-
-const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleutel
-    ? voertuigPaginering.limiet
-    : 5;
 
   // Compleetheid van het reisprofiel (0-100%)
   const compleetheid = (stap === 'genereren_klaar' || stap === 'overzicht_afronding' || (Array.isArray(profiel.dagPlanningsLijst) && profiel.dagPlanningsLijst.length > 0))
@@ -1704,26 +1606,16 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
               <VoertuigKeuzeStap reisStijl={reisStijl} profiel={profiel} handleKiesVoertuig={handleKiesVoertuig} />
             )}
 
-            {/* 6. INTELLIGENTE VOERTUIG MATCH LIJST */}
+            {/* 6. VOERTUIGDETAILS (eigen camper/caravan) */}
             {stap === 'voertuig_details' && (
               <VoertuigDetailsStap
                 profiel={profiel}
-                setProfiel={setProfiel}
-                huurVoertuigVoorkeurVeld={huurVoertuigVoorkeurVeld}
-                totaalReizigers={totaalReizigers}
-                voertuigenLaden={voertuigenLaden}
-                geschikteVoertuigen={geschikteVoertuigen}
-                aantalVoertuigenGetoond={aantalVoertuigenGetoond}
-                voertuigLijstSleutel={voertuigLijstSleutel}
-                setVoertuigPaginering={setVoertuigPaginering}
-                setMatchDetailVoertuig={setMatchDetailVoertuig}
-                setPendingVoertuig={setPendingVoertuig}
-                setShowMatchWarning={setShowMatchWarning}
                 camperType={camperType}
                 selectCamperType={selectCamperType}
                 caravanType={caravanType}
                 selectCaravanType={selectCaravanType}
                 handleBevestigVoertuigDetails={handleBevestigVoertuigDetails}
+                onTerugNaarVoertuigKeuze={() => setStap('voertuig_keuze')}
               />
             )}
 
@@ -1739,19 +1631,6 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                 generationInfo={generationInfo}
               />
             )}
-
-            <MatchDetailModal matchDetailVoertuig={matchDetailVoertuig} onClose={() => setMatchDetailVoertuig(null)} />
-            <MatchWarningModal
-              showMatchWarning={showMatchWarning}
-              pendingVoertuig={pendingVoertuig}
-              geschikteVoertuigen={geschikteVoertuigen}
-              onAnnuleren={() => { setShowMatchWarning(false); setPendingVoertuig(null); }}
-              onTochKiezen={() => {
-                setProfiel((p: any) => ({ ...p, gekozenHuurVoertuig: pendingVoertuig }));
-                setShowMatchWarning(false);
-                setPendingVoertuig(null);
-              }}
-            />
 
           </StapShell>
         )}

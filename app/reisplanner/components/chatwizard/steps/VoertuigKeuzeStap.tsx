@@ -1,5 +1,4 @@
 import { Van } from 'lucide-react';
-import { HUUR_OPTIES_ZICHTBAAR } from '../constants';
 import { selectieKaartClass } from '../style-utils';
 import type { ReisProfiel } from '../types';
 
@@ -29,9 +28,8 @@ export default function VoertuigKeuzeStap({ reisStijl, profiel, handleKiesVoertu
                         { id: 'fly_drive', titel: 'Vlieg &amp; Huur ter plekke', sub: 'Vlieg naar bestemming en huur een camper ter plekke' },
                         { id: 'eigen_auto', titel: 'Eigen auto'},
                       ].filter((v) => {
-                        if (!HUUR_OPTIES_ZICHTBAAR && (v.id === 'huur_camper' || v.id === 'huur_caravan')) return false;
                         if (reisStijl === 'fly_drive') return v.id === 'huur_camper' || v.id === 'huur_auto' || v.id === 'huur_caravan';
-                        return v.id !== 'fly_drive' && v.id !== 'huur_auto';
+                        return v.id === 'eigen_camper' || v.id === 'eigen_caravan' || v.id === 'eigen_auto';
                       }).map((v) => {
                         const isHuurVoertuig = v.id === 'huur_camper' || v.id === 'huur_auto' || v.id === 'huur_caravan';
                         const titel = reisStijl === 'fly_drive' && isHuurVoertuig

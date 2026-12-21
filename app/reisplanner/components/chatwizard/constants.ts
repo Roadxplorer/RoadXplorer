@@ -1,12 +1,6 @@
 import { Tent, Sparkles, Repeat2, Home, Building2, BedDouble, TreePine, Waves, Zap, User, Users, Gift } from 'lucide-react';
 import type { AndereAccommodatieType, CampingStrategie } from './types';
 
-// Vercel env-parameter. Standaard zichtbaar; zet NEXT_PUBLIC_HUUR_OPTIES_ZICHTBAAR
-// op 'false' (of '0'/'nee'/'off') om ze te verbergen.
-const HUUR_OPTIES_ZICHTBAAR = !['false', '0', 'nee', 'off', 'hidden', 'uit'].includes(
-  String(process.env.NEXT_PUBLIC_HUUR_OPTIES_ZICHTBAAR ?? '').trim().toLowerCase()
-);
-
 const CAMPING_STRATEGIE_OPTIES: { id: CampingStrategie; titel: string; beschrijving: string; Icon: typeof Tent }[] = [
   { id: 'alles', titel: 'Alle nachten op een camping', beschrijving: 'Elke overnachtingsdag (behalve de terugreis) een camping.', Icon: Tent },
   { id: 'mix', titel: 'Evenwichtige mix van campings en andere accommodaties', beschrijving: 'ReX bepaalt de verdeling op basis van jullie route en sfeer.', Icon: Sparkles },
@@ -110,13 +104,6 @@ const INTERESSE_OPTIES = [
   'Wildlife & natuur', 'Stranden', 'Rustdagen op camping', 'Fotogenieke plekken',
 ];
 
-const HUUR_VOERTUIG_LUXE_OPTIES = [
-  { label: 'Zelfvoorzienend', beschrijving: 'Veel eigen voorzieningen aan boord' },
-  { label: 'Luxe', beschrijving: 'Extra comfort en hoogwaardige uitrusting' },
-  { label: 'Basic', beschrijving: 'Praktisch en eenvoudig ingericht' },
-  { label: 'Offgrid', beschrijving: 'Zo onafhankelijk mogelijk van aansluitingen' },
-];
-
 const GEZELSCHAP_OPTIES = [
   { id: 'Solo', label: 'Solo', desc: 'Alleen op reis', icoon: User },
   { id: 'Stel', label: 'Stel', desc: 'Twee samen', icoon: Users },
@@ -125,7 +112,6 @@ const GEZELSCHAP_OPTIES = [
 ];
 
 export {
-  HUUR_OPTIES_ZICHTBAAR,
   CAMPING_STRATEGIE_OPTIES,
   ANDERE_ACCOMMODATIE_OPTIES,
   ANDERE_ACCOMMODATIE_LABELS,
@@ -133,7 +119,6 @@ export {
   POPULAIRE_LANDEN,
   SFEER_OPTIES,
   INTERESSE_OPTIES,
-  HUUR_VOERTUIG_LUXE_OPTIES,
   GEZELSCHAP_OPTIES,
 };
 

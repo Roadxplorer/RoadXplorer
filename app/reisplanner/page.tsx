@@ -278,9 +278,6 @@ export default function ReisplannerPage() {
   const [returnToStap, setReturnToStap] = useState<Stap | ''>('');
   const [berichten, setBerichten] = useState<ChatBericht[]>([]);
   const [rexTypt, setRexTypt] = useState(false);
-  const [dbVoertuigen, setDbVoertuigen] = useState<any[]>([]);
-  const [voertuigenLaden, setVoertuigenLaden] = useState(true);
-  const [voertuigReloadTrigger, setVoertuigReloadTrigger] = useState(0);
 
   const [actieveDagDetail, setActieveDagDetail] = useState<any | null>(null);
   const [premiumLimitReached, setPremiumLimitReached] = useState(false);
@@ -800,7 +797,6 @@ export default function ReisplannerPage() {
 
   useEffect(() => {
     async function initData() {
-      setVoertuigenLaden(true);
       setAuthLoading(true);
       try {
         const { data: { user } } = await supabase.auth.getUser();
@@ -826,42 +822,9 @@ export default function ReisplannerPage() {
           if (!sharedTokenFromUrlRef.current && !reiscodeUitUrlRef.current && !prefillUitUrlRef.current) setStap('intro');
         }
 
-        const { data: voertuigenData, error } = await supabase
-          .from('voertuigen')
-          .select('*')
-          .eq('status', 'Actief');
-
-        if (!error && voertuigenData) {
-          const mapped = voertuigenData.map((v: any) => ({
-            id: v.id,
-            title: v.title || 'Onbekend Voertuig',
-            type: v.type?.toLowerCase().includes('caravan') ? 'caravan' : 'camper',
-            prijs: Number(String(v.prijs || '0').replace(/\D/g, '')) || 0,
-            model: v.model || 'Standaard',
-            personen: Number(v.personen) || 0,
-            slaapplaatsen: Number(v.slaapplaatsen) || 0,
-            luxe: v.model || 'Standaard',
-            offgrid: Boolean(v.zonnepaneel),
-            keuken: typeof v.keuken === 'boolean' ? v.keuken : null,
-            douche: typeof v.douche === 'boolean' ? v.douche : null,
-            toilet: typeof v.toilet === 'boolean' ? v.toilet : null,
-            airco: typeof v.airco === 'boolean' ? v.airco : null,
-            zonnepaneel: typeof v.zonnepaneel === 'boolean' ? v.zonnepaneel : null,
-            verwarming: typeof v.verwarming === 'boolean' ? v.verwarming : null,
-            koelkast: typeof v.koelkast === 'boolean' ? v.koelkast : null,
-            lengte: Number(v.lengte) || 6.0,
-            hoogte: Number(v.hoogte) || 0,
-            maxToegestaanGewicht: Number(v.max_gewicht) || 1350,
-            foto: v.foto_urls?.[0] || '/homepage background.webp',
-            lat: v.lat ? Number(v.lat) : 51.3705,
-            lng: v.lng ? Number(v.lng) : 6.1724,
-          }));
-          setDbVoertuigen(mapped);
-        }
       } catch (err) {
         console.error('Init error:', err);
       } finally {
-        setVoertuigenLaden(false);
         setAuthLoading(false);
       }
     }
@@ -2215,95 +2178,6 @@ export default function ReisplannerPage() {
     }
   }, [sharedToken, isSharedMode, sharedPlanData]);
 
-  const [intelligenteVoertuigen, setIntelligenteVoertuigen] = useState<any[]>([]);
-  const [matchScoresLaden, setMatchScoresLaden] = useState(false);
-  const matchScoreProfiel = useMemo(() => ({
-    voertuigType: profiel.voertuigType,
-    aantalPersonen: profiel.aantalPersonen,
-    aantalKinderen: profiel.aantalKinderen,
-    sfeer: profiel.sfeer,
-    multiCountryLijst: profiel.multiCountryLijst,
-    bestemming: profiel.bestemming,
-    gekozenRouteOptie: profiel.gekozenRouteOptie,
-    verwachtLuxeNiveau: profiel.verwachtLuxeNiveau,
-    voertuigEigenVoorkeuren: profiel.voertuigEigenVoorkeuren,
-    lengteMeter: profiel.lengteMeter,
-    hoogteMeter: profiel.hoogteMeter,
-    maxAfstandVerhuurder: profiel.maxAfstandVerhuurder,
-    vertrekLat: profiel.vertrekLat,
-    vertrekLng: profiel.vertrekLng,
-    vertrekLocatie: profiel.vertrekLocatie,
-  }), [
-    profiel.voertuigType,
-    profiel.aantalPersonen,
-    profiel.aantalKinderen,
-    profiel.sfeer,
-    profiel.multiCountryLijst,
-    profiel.bestemming,
-    profiel.gekozenRouteOptie,
-    profiel.verwachtLuxeNiveau,
-    profiel.voertuigEigenVoorkeuren,
-    profiel.lengteMeter,
-    profiel.hoogteMeter,
-    profiel.maxAfstandVerhuurder,
-    profiel.vertrekLat,
-    profiel.vertrekLng,
-    profiel.vertrekLocatie,
-  ]);
-
-  // Haal AI match scores op wanneer relevante profiel-velden veranderen
-  useEffect(() => {
-    const gewenstType = matchScoreProfiel.voertuigType === 'huur_caravan' ? 'caravan' : 'camper';
-    const beschikbareVoertuigen = dbVoertuigen.filter((v) => v.type === gewenstType);
-    
-    if (beschikbareVoertuigen.length === 0 || !matchScoreProfiel.voertuigType) {
-      setIntelligenteVoertuigen([]);
-      return;
-    }
-
-    const fetchMatchScores = async () => {
-      setMatchScoresLaden(true);
-      try {
-        const response = await fetch('/api/rex', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            actie: 'bereken_matchscores',
-            voertuigen: beschikbareVoertuigen,
-            profiel: matchScoreProfiel,
-          }),
-        });
-
-        const data = await response.json();
-        if (data.success && Array.isArray(data.intelligenteVoertuigen)) {
-          setIntelligenteVoertuigen(data.intelligenteVoertuigen);
-        } else {
-          console.warn('Match scores API error:', data.fout);
-          setIntelligenteVoertuigen([]);
-        }
-      } catch (e) {
-        console.error('Fout bij ophalen match scores:', e);
-        setIntelligenteVoertuigen([]);
-      } finally {
-        setMatchScoresLaden(false);
-      }
-    };
-
-    fetchMatchScores();
-  }, [dbVoertuigen, matchScoreProfiel, voertuigReloadTrigger]);
-
-  // Listen for maxAfstand change to reload vehicle listing
-  useEffect(() => {
-    const handleHerlaad = () => {
-      setVoertuigReloadTrigger(prev => prev + 1);
-    };
-    
-    if (typeof window !== 'undefined') {
-      window.addEventListener('herlaadVoertuigen', handleHerlaad);
-      return () => window.removeEventListener('herlaadVoertuigen', handleHerlaad);
-    }
-  }, []);
-
   // Generatieacties (confirm/claim/heartbeat/complete/release) in gedeelde modus.
   const genereerActie = useCallback(async (
     actie: string,
@@ -3065,8 +2939,6 @@ export default function ReisplannerPage() {
                 setReturnToStap={setReturnToStap}
                 profiel={profiel}
                 setProfiel={setProfiel}
-                voertuigenLaden={matchScoresLaden}
-                intelligenteVoertuigen={intelligenteVoertuigen}
                 genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
                 displayVertrek={displayVertrek}
                 displayBestemming={displayBestemming}
@@ -3434,8 +3306,6 @@ export default function ReisplannerPage() {
               setReturnToStap={setReturnToStap}
               profiel={profiel}
               setProfiel={setProfiel}
-              voertuigenLaden={matchScoresLaden}
-              intelligenteVoertuigen={intelligenteVoertuigen}
               genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
               displayVertrek={displayVertrek}
               displayBestemming={displayBestemming}

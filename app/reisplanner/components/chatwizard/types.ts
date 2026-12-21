@@ -18,8 +18,6 @@ export interface ChatWizardProps {
   setReturnToStap: (stap: any) => void;
   profiel: any;
   setProfiel: React.Dispatch<React.SetStateAction<any>>;
-  voertuigenLaden: boolean;
-  intelligenteVoertuigen: any[];
   genereerVolledigeDagPlanning: (onStart?: () => void) => Promise<void>;
   displayVertrek: string;
   displayBestemming: string;
