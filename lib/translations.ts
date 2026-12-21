@@ -10,7 +10,6 @@ export const translations = {
   nav: {
     overOns: 'Over ons',
     populaireRoutes: 'Bekijk populaire routes',
-    contact: 'Contact',
   },
   contact: {
     title: 'Contact',
@@ -26,6 +25,33 @@ export const translations = {
     copied: 'Gekopieerd',
     responseTime: '[We reageren binnen .. werkdagen]',
     tip: 'Tip: noem in je mail je voertuig en bestemming, dan kunnen we sneller helpen.',
+  },
+  footer: {
+    tagline: 'Travel smarter. Explore further.',
+    groups: {
+      product: {
+        title: 'Product',
+        links: {
+          reisplanner: 'Reisplanner (ReX)',
+          populaireRoutes: 'Populaire routes',
+        },
+      },
+      bedrijf: {
+        title: 'Bedrijf',
+        links: {
+          overOns: 'Over ons',
+          faq: 'FAQ',
+          contact: 'Contact',
+        },
+      },
+      juridisch: {
+        title: 'Juridisch',
+        links: {
+          privacy: 'Privacy',
+        },
+      },
+    },
+    copyright: '© {year} RoadXplorer',
   },
 } as const;
 

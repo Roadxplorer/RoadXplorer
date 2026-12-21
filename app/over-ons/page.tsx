@@ -7,7 +7,6 @@ import ValueCard from '@/app/components/ValueCard';
 import StepList from '@/app/components/StepList';
 import TeamMember from '@/app/components/TeamMember';
 import StatBlock from '@/app/components/StatBlock';
-import Footer from '@/app/components/Footer';
 import Button from '@/app/components/Button';
 import { OVER_ONS_CONTENT } from './over-ons-data';
 import { translations } from '@/lib/translations';
@@ -170,8 +169,6 @@ export default function OverOnsPage() {
           </Button>
         </div>
       </section>
-
-      <Footer />
     </main>
   );
 }
