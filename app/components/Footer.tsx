@@ -6,7 +6,7 @@ const FOOTER_LINKS = [
   { label: translations.footer.populaireRoutes, href: '/#inspiratie' },
   { label: translations.footer.faq, href: '/faq' },
   { label: translations.footer.overOns, href: '/over-ons' },
-  { label: translations.footer.contact, href: '/contact' },
+  { label: translations.footer.contact, href: 'https://road-xplorer.vercel.app/contact' },
 ];
 
 export default function Footer() {
