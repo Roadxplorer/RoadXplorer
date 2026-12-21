@@ -1449,11 +1449,11 @@ export default function ChatWizard({
     if (gezelschap === 'Gezin' && profiel.aantalKinderen > 0) {
       rexReactie = `Perfect! Een gezin met ${profiel.aantalKinderen} kind${profiel.aantalKinderen > 1 ? 'eren' : ''} ik focus op fijne, korte etappes en kind vriendelijke stops en verblijven.`;
     } else if (gezelschap === 'Solo') {
-      rexReactie = `Lekker! Solo op pad â€” dan heb je alle vrijheid. Ik zoek de meest avontuurlijke routes en solo-vriendelijke campings voor je uit.`;
+      rexReactie = `Lekker! Solo op pad — dan heb je alle vrijheid. Ik zoek de meest avontuurlijke routes en solo-vriendelijke campings voor je uit.`;
     } else if (gezelschap === 'Persoonlijk' && profiel.voorWie) {
       rexReactie = `Wat een mooi gebaar een roadtrip voor ${profiel.voorWie}! Daar maken we samen een onvergetelijke reis van.`;
     } else {
-      rexReactie = `Mooi! ${totaalPers} personen aan boord${profiel.huisdierenMee ? ' â€” inclusief huisdier(en) ðŸ¾, ik zoek alleen huisdiervriendelijke overnachtingslocaties en activiteiten' : ''}.`;
+      rexReactie = `Mooi! ${totaalPers} personen aan boord${profiel.huisdierenMee ? ' — inclusief huisdier(en) 🐾, ik zoek alleen huisdiervriendelijke overnachtingslocaties en activiteiten' : ''}.`;
     }
     
     void gaVerderNaBevestiging('gezelschap', profiel, () => reageerLokaal(
@@ -3000,7 +3000,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                                <span className="text-sm font-bold text-white truncate">{land.naam}</span>
                              </div>
                           </div>
-                          {isGekozen && (
+                          {isGekozen && meerlandenLijst.length > 1 && (
                             <span
                               className="rex-medaille absolute top-2.5 right-2.5"
                               aria-label={volgordeNummer > 0 ? `${volgordeNummer}e land in de route` : 'Gekozen'}

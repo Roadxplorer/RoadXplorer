@@ -1046,9 +1046,9 @@ export default function ReisplannerPage() {
       const voegToe = (m: any) => {
         if (!m?.id || typeof m.tekst !== 'string') return;
         // Canonieke dedupe-sleutel: ReX-berichten bevatten soms de lokale naam
-        // ("Hoi, Roel!", "Uitstekende keuze, Stan!") â€” bij pen-overname maakt
+        // ("Hoi, Roel!", "Uitstekende keuze, Stan!") — bij pen-overname maakt
         // de andere client hetzelfde bericht met z'n eigen naam erin. Naam
-        // normaliseren zodat zulke dubbels op Ã©Ã©n sleutel vallen.
+        // normaliseren zodat zulke dubbels op één sleutel vallen.
         let tekstVoorSleutel = m.tekst;
         tekstVoorSleutel = tekstVoorSleutel.replace(/,\s*[A-Z][\p{L}'-]{1,30}[,.!]/gu, '!');
         tekstVoorSleutel = tekstVoorSleutel.replace(/\s[A-Z][\p{L}'-]{1,30}[,.!]/gu, '!');
