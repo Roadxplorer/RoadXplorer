@@ -154,8 +154,8 @@ export default function OverOnsPage() {
         </p>
       </section>
 
-      <section className="bg-navy text-white py-16 px-4 sm:px-6 lg:px-8 text-center rounded-2xl">
-        <h2 className="text-2xl sm:text-3xl font-bold mb-6">{cta.title}</h2>
+      <section className="py-16 px-4 sm:px-6 lg:px-8 text-center rounded-2xl">
+        <h2 className="text-2xl sm:text-3xl font-bold text-navy mb-6">{cta.title}</h2>
         <div className="flex flex-col sm:flex-row justify-center gap-4">
           <Button variant="primary" size="lg" href="/reisplanner?start=1">
             {translations.cta.planWithRex}
