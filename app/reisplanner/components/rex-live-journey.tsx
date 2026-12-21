@@ -42,6 +42,8 @@ export interface JourneyData {
   previewRouteCoordinates?: [number, number][];
   multiCountryPreview?: boolean;
   nextStop?: string;
+  routeDistanceKm?: number;
+  routeDurationMin?: number;
 }
 
 export type JourneyEditSection =
@@ -176,6 +178,63 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
         naam: journey.trip.origin.name || 'Vertrek',
       }
     : undefined;
+
+  const destinationCoords = useMemo<[number, number] | null>(() => {
+    const preview = journey?.previewRouteCoordinates;
+    if (preview?.length) {
+      const last = preview[preview.length - 1];
+      if (heeftCoordinaten(last)) return [last[1], last[0]];
+    }
+    const stopsMetCoords = (journey?.stops || []).filter((stop) => heeftCoordinaten(stop.coordinates));
+    const lastStop = stopsMetCoords[stopsMetCoords.length - 1];
+    return lastStop ? [lastStop.coordinates[1], lastStop.coordinates[0]] : null;
+  }, [journey]);
+
+  const [routeStats, setRouteStats] = useState<{ distanceKm: number; durationMin: number; estimated: boolean } | null>(null);
+  const routeStatsKey = originMarker && destinationCoords
+    ? `${originMarker.coords[0].toFixed(4)},${originMarker.coords[1].toFixed(4)}|${destinationCoords[0].toFixed(4)},${destinationCoords[1].toFixed(4)}`
+    : '';
+  const heeftVasteRouteStats = journey?.routeDistanceKm != null && journey?.routeDurationMin != null;
+
+  useEffect(() => {
+    if (heeftVasteRouteStats || !routeStatsKey) {
+      setRouteStats(null);
+      return;
+    }
+    const [originPart, destinationPart] = routeStatsKey.split('|');
+    const [originLat, originLng] = originPart.split(',').map(Number);
+    const [destinationLat, destinationLng] = destinationPart.split(',').map(Number);
+    if (originPart === destinationPart) {
+      setRouteStats(null);
+      return;
+    }
+    const controller = new AbortController();
+    fetch('/api/route-stats', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        origin: { lat: originLat, lng: originLng },
+        destination: { lat: destinationLat, lng: destinationLng },
+      }),
+      signal: controller.signal,
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (data && Number.isFinite(Number(data.distanceKm)) && Number.isFinite(Number(data.durationMin))) {
+          setRouteStats({
+            distanceKm: Number(data.distanceKm),
+            durationMin: Number(data.durationMin),
+            estimated: data.source === 'estimate',
+          });
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [routeStatsKey, heeftVasteRouteStats]);
+
+  const zichtbareRouteStats = heeftVasteRouteStats
+    ? { distanceKm: journey?.routeDistanceKm ?? null, durationMin: journey?.routeDurationMin ?? null, estimated: false }
+    : routeStats;
 
   const nextStop = journey?.previewRouteCoordinates?.length
     ? undefined
@@ -322,6 +381,9 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
           bottomPadding={mapPadding.bottom}
           isRoundTripPreview={Boolean(journey?.previewRouteCoordinates?.length)}
           toonAlleLabels={Boolean(journey?.multiCountryPreview)}
+          destinationLabel={journey?.trip.destination || undefined}
+          routeStats={zichtbareRouteStats}
+          statsBottom={Math.max(12, mapPadding.bottom - 4)}
         />
       </div>
 

@@ -18,6 +18,9 @@ interface LiveKaartProps {
   bottomPadding?: number;
   isRoundTripPreview?: boolean;
   toonAlleLabels?: boolean;
+  destinationLabel?: string;
+  routeStats?: { distanceKm?: number | null; durationMin?: number | null; estimated?: boolean } | null;
+  statsBottom?: number;
 }
 
 const MAP_MARKER_SVG = {
@@ -75,88 +78,121 @@ function FitRoute({ routeCoords, topPadding, bottomPadding }: { routeCoords: [nu
   return null;
 }
 
-function getRouteWindingOffset(
+function hashRouteSeed(start: [number, number], end: [number, number], salt: number): number {
+  const text = `${start[0].toFixed(3)},${start[1].toFixed(3)}|${end[0].toFixed(3)},${end[1].toFixed(3)}|${salt}`;
+  let hash = 2166136261;
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function mulberry32(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let value = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function catmullRom(points: [number, number][], stepsPerSegment: number): [number, number][] {
+  if (points.length < 3) return points;
+  const result: [number, number][] = [];
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const p0 = points[Math.max(0, index - 1)];
+    const p1 = points[index];
+    const p2 = points[index + 1];
+    const p3 = points[Math.min(points.length - 1, index + 2)];
+    for (let step = 0; step < stepsPerSegment; step += 1) {
+      const t = step / stepsPerSegment;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const lat = 0.5 * (
+        2 * p1[0]
+        + (-p0[0] + p2[0]) * t
+        + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2
+        + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3
+      );
+      const lng = 0.5 * (
+        2 * p1[1]
+        + (-p0[1] + p2[1]) * t
+        + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2
+        + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3
+      );
+      result.push([lat, lng]);
+    }
+  }
+  result.push(points[points.length - 1]);
+  return result;
+}
+
+function createNaturalLeg(
   start: [number, number],
   end: [number, number],
-  t: number,
-  halfWaves: number,
-  maxAmplitude: number,
-  amplitudeRatio: number
-): [number, number] {
+  seed: number,
+  curvature: number
+): [number, number][] {
   const longitudeScale = Math.max(Math.cos(((start[0] + end[0]) / 2) * Math.PI / 180), 0.2);
   const dx = (end[1] - start[1]) * longitudeScale;
   const dy = end[0] - start[0];
   const distance = Math.hypot(dx, dy);
-  if (distance < 0.02) return [0, 0];
+  if (distance < 0.02) return [start, end];
 
-  const amplitude = Math.min(maxAmplitude, distance * amplitudeRatio);
-  const normalX = -dy / distance;
-  const normalY = dx / distance;
-  const offset = Math.sin(halfWaves * Math.PI * t) * Math.sin(Math.PI * t) * amplitude;
-  return [normalY * offset, normalX * offset / longitudeScale];
+  if (curvature <= 0) {
+    return catmullRom([start, end], 1);
+  }
+
+  const random = mulberry32(seed);
+  const maxAmplitude = Math.min(0.5, distance * 0.085) * curvature;
+  const normalLat = dx / distance;
+  const normalLng = -dy / distance / longitudeScale;
+  const waypointCount = Math.min(5, Math.max(3, Math.round(distance * 0.8) + 3));
+  const waypoints: [number, number][] = [start];
+  let drift = (random() * 2 - 1) * 0.45;
+
+  for (let index = 1; index <= waypointCount; index += 1) {
+    const t = index / (waypointCount + 1);
+    const taper = Math.sin(Math.PI * t);
+    drift = drift * 0.5 + (random() * 2 - 1) * 0.85;
+    const offset = Math.max(-1, Math.min(1, drift)) * maxAmplitude * taper;
+    waypoints.push([
+      start[0] + (end[0] - start[0]) * t + normalLat * offset,
+      start[1] + (end[1] - start[1]) * t + normalLng * offset,
+    ]);
+  }
+  waypoints.push(end);
+
+  return catmullRom(waypoints, 22);
 }
 
 function createRouteLegs(points: [number, number][], isRoundTripPreview: boolean, decorativeWinding = true): [number, number][][] {
   if (points.length < 2) return [];
 
-  const legs: [number, number][][] = [];
+  if (isRoundTripPreview || !decorativeWinding) {
+    return [catmullRom(points, isRoundTripPreview ? 1 : 18)];
+  }
 
+  const legs: [number, number][][] = [];
   for (let index = 0; index < points.length - 1; index += 1) {
     const start = points[index];
     const end = points[index + 1];
-    const leg: [number, number][] = [start];
-
-    if (points.length === 2) {
-      // Keep endpoint-only previews visual; generated stop coordinates remain the route anchors.
-      const longitudeScale = Math.max(Math.cos(((start[0] + end[0]) / 2) * Math.PI / 180), 0.2);
-      const dx = (end[1] - start[1]) * longitudeScale;
-      const dy = end[0] - start[0];
-      if (Math.hypot(dx, dy) < 0.02) return [points];
-
-      for (let step = 1; step <= 120; step += 1) {
-        const t = step / 120;
-        const [latitudeOffset, longitudeOffset] = decorativeWinding
-          ? getRouteWindingOffset(start, end, t, 10, 0.45, 0.11)
-          : getRouteWindingOffset(start, end, t, 1, 0.35, 0.09);
-        leg.push([
-          start[0] + dy * t + latitudeOffset,
-          start[1] + dx * t / longitudeScale + longitudeOffset,
-        ]);
-      }
-      legs.push(leg);
-      continue;
-    }
-
-    const previous = points[Math.max(0, index - 1)];
-    const next = points[Math.min(points.length - 1, index + 2)];
-    const controlOne: [number, number] = [
-      start[0] + (end[0] - previous[0]) / 6,
-      start[1] + (end[1] - previous[1]) / 6,
-    ];
-    const controlTwo: [number, number] = [
-      end[0] - (next[0] - start[0]) / 6,
-      end[1] - (next[1] - start[1]) / 6,
-    ];
-
-    for (let step = 1; step <= 40; step += 1) {
-      const t = step / 40;
-      const inverseT = 1 - t;
-      const startWeight = inverseT ** 3;
-      const controlOneWeight = 3 * inverseT ** 2 * t;
-      const controlTwoWeight = 3 * inverseT * t ** 2;
-      const endWeight = t ** 3;
-      const [latitudeOffset, longitudeOffset] = isRoundTripPreview || !decorativeWinding
-        ? [0, 0]
-        : getRouteWindingOffset(start, end, t, 8, 0.1, 0.18);
-      leg.push([
-        startWeight * start[0] + controlOneWeight * controlOne[0] + controlTwoWeight * controlTwo[0] + endWeight * end[0] + latitudeOffset,
-        startWeight * start[1] + controlOneWeight * controlOne[1] + controlTwoWeight * controlTwo[1] + endWeight * end[1] + longitudeOffset,
-      ]);
-    }
+    const seed = hashRouteSeed(start, end, index);
+    const leg = createNaturalLeg(start, end, seed, points.length === 2 ? 1 : 0.75);
     legs.push(leg);
   }
-
   return legs;
+}
+
+function formatReistijd(minutes: number): string {
+  const total = Math.max(1, Math.round(minutes));
+  const uren = Math.floor(total / 60);
+  const minuten = total % 60;
+  if (uren <= 0) return `${minuten}m`;
+  return `${uren}u ${String(minuten).padStart(2, '0')}m`;
 }
 
 const ROUTE_LEG_KLEUREN = ['#FFE7AC', '#F7DB92', '#FFF1CC', '#EAC97B', '#FBE3A4'];
@@ -338,7 +374,7 @@ function MovingCamper({ routeCoords }: { routeCoords: [number, number][] }) {
   return null;
 }
 
-export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7, highlights = [], dagen = 0, topPadding = 64, bottomPadding = 128, isRoundTripPreview = false, toonAlleLabels = false }: LiveKaartProps) {
+export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7, highlights = [], dagen = 0, topPadding = 64, bottomPadding = 128, isRoundTripPreview = false, toonAlleLabels = false, destinationLabel, routeStats = null, statsBottom = 12 }: LiveKaartProps) {
   const routeLegs = useMemo(
     () => createRouteLegs(routeCoords, isRoundTripPreview, !toonAlleLabels),
     [routeCoords, isRoundTripPreview, toonAlleLabels]
@@ -381,8 +417,11 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
             position={origin.coords}
             icon={cachedIcon(`origin-${origin.naam}`, () => premiumMarker('#0B2735', MAP_MARKER_SVG.home, 36))}
           >
-            <Tooltip permanent direction="top" offset={[0, -13]} className="!rounded-full !border-white/20 !bg-[#092B38]/90 !px-2 !py-1 !text-[10px] !font-extrabold !text-white">
-              {origin.naam}
+            <Tooltip permanent direction="top" offset={[0, -20]} className="rex-map-chip-root">
+              <div className="rex-map-chip">
+                <span className="rex-map-chip-title">{origin.naam} — Start</span>
+                <span className="rex-map-chip-sub">{routeStats?.distanceKm != null ? '0 km' : 'Startpunt'}</span>
+              </div>
             </Tooltip>
           </Marker>
         )}
@@ -397,7 +436,16 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
             ))}
           >
             <Popup><span className="text-xs font-bold text-[#0B2735]">{s.naam}</span></Popup>
-            {(s.isDestination || toonAlleLabels) && (
+            {s.isDestination ? (
+              <Tooltip permanent direction="top" offset={[0, -20]} className="rex-map-chip-root">
+                <div className="rex-map-chip">
+                  <span className="rex-map-chip-title">{destinationLabel || s.naam} — Bestemming</span>
+                  <span className="rex-map-chip-sub">
+                    {routeStats?.distanceKm != null ? `${routeStats.estimated ? '± ' : ''}${Math.round(routeStats.distanceKm)} km` : 'Eindpunt'}
+                  </span>
+                </div>
+              </Tooltip>
+            ) : toonAlleLabels && (
               <Tooltip permanent direction="top" offset={[0, -10]} className="!rounded-full !border-white/20 !bg-[#092B38]/90 !px-2 !py-1 !text-[10px] !font-extrabold !text-white">
                 {s.naam}
               </Tooltip>
@@ -417,6 +465,22 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
         <MapUI />
       </MapContainer>
 
+      {(routeStats?.distanceKm != null || routeStats?.durationMin != null) && routeCoords.length >= 2 && (
+        <div className="pointer-events-none absolute inset-x-3 z-[500] flex justify-center" style={{ bottom: statsBottom }}>
+          <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-[#061923]/65 px-4 py-2 text-[11px] font-extrabold text-white shadow-[0_16px_36px_-16px_rgba(0,0,0,0.7)] backdrop-blur-xl">
+            {routeStats?.durationMin != null && (
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><Clock className="h-3.5 w-3.5 text-[#E9C16F]" />{routeStats.estimated ? '± ' : ''}{formatReistijd(routeStats.durationMin)} rijden</span>
+            )}
+            {routeStats?.distanceKm != null && routeStats?.durationMin != null && (
+              <span className="h-3.5 w-px bg-white/20" aria-hidden="true" />
+            )}
+            {routeStats?.distanceKm != null && (
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><Navigation className="h-3.5 w-3.5 text-[#55D8CE]" />{routeStats.estimated ? '± ' : ''}{Math.round(routeStats.distanceKm)} km</span>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Live badges rechtsonder boven schaal */}
       <div className="absolute right-2 bottom-8 z-[500] flex flex-col gap-1 items-end">
         {dagen > 0 && (
@@ -428,6 +492,44 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
       </div>
 
       <style jsx global>{`
+        .rex-map-chip-root {
+          background: transparent !important;
+          border: 0 !important;
+          box-shadow: none !important;
+          padding: 0 !important;
+          white-space: normal !important;
+        }
+        .rex-map-chip-root::before {
+          display: none !important;
+        }
+        .rex-map-chip {
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+          padding: 7px 11px;
+          border-radius: 12px;
+          border: 1px solid rgba(255, 255, 255, 0.16);
+          background: rgba(6, 25, 35, 0.72);
+          backdrop-filter: blur(14px) saturate(140%);
+          -webkit-backdrop-filter: blur(14px) saturate(140%);
+          box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.65);
+          color: #fff;
+          text-align: left;
+          white-space: nowrap;
+        }
+        .rex-map-chip-title {
+          font-size: 11px;
+          font-weight: 800;
+          letter-spacing: 0.01em;
+          line-height: 1.2;
+        }
+        .rex-map-chip-sub {
+          font-size: 9.5px;
+          font-weight: 700;
+          color: rgba(255, 255, 255, 0.65);
+          line-height: 1.2;
+        }
+
         @keyframes loPinPulse {
           0% { box-shadow: 0 0 0 0 rgba(34,211,238,0.6); }
           70% { box-shadow: 0 0 0 10px rgba(34,211,238,0); }

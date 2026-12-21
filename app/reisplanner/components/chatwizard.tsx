@@ -63,6 +63,7 @@ import {
   Sun,
   PawPrint,
   Truck,
+  Plane,
   Fuel,
   Settings,
   CheckCircle,
@@ -245,6 +246,8 @@ interface PlannedDay extends RouteCoordinateSource {
   eindpunt?: string;
   titel?: string;
   foto?: string;
+  rijAfstandKm?: number;
+  rijUren?: number;
 }
 
 interface PlannedHighlight extends RouteCoordinateSource {
@@ -487,7 +490,7 @@ export default function ChatWizard({
   // Reisstijl is een gedeelde keuze (profielveld, zit in KEUZE_VELDEN): direct
   // uit profiel afleiden en bij klikken meteen wegschrijven, zodat penhouder
   // én viewer live dezelfde stand zien. Lokale state syncde nooit mee.
-  const reisStijl = ((profiel as any).reisStijl as 'rijvakantie' | 'fly_drive') || 'rijvakantie';
+  const reisStijl = (profiel as any).reisStijl as 'rijvakantie' | 'fly_drive' | undefined;
   const setReisStijl = (stijl: 'rijvakantie' | 'fly_drive') => setProfiel((p: any) => ({ ...p, reisStijl: stijl }));
   const [showMatchWarning, setShowMatchWarning] = useState(false);
   const [pendingVoertuig, setPendingVoertuig] = useState<any>(null);
@@ -893,6 +896,8 @@ export default function ChatWizard({
     const originName = isFlyDrive
       ? startpuntQuery || selectedDestination
       : profiel.vertrekLocatie || (displayVertrek === 'Nog te kiezen' ? '' : displayVertrek) || '';
+    const dagTotaalKm = lijst.reduce((som, dag) => som + (Number(dag.rijAfstandKm) || 0), 0);
+    const dagTotaalUren = lijst.reduce((som, dag) => som + (Number(dag.rijUren) || 0), 0);
     const vehicleLabels: Record<string, string> = {
       huur_camper: 'Camper huren',
       huur_caravan: 'Caravan huren',
@@ -930,6 +935,8 @@ export default function ChatWizard({
       previewRouteCoordinates,
       multiCountryPreview: landenPreviewActief,
       nextStop: previewRouteCoordinates ? undefined : stops[0]?.name,
+      routeDistanceKm: dagTotaalKm > 0 ? Math.round(dagTotaalKm) : undefined,
+      routeDurationMin: dagTotaalUren > 0 ? Math.round(dagTotaalUren * 60) : undefined,
     };
   }, [profiel, bestemmingCoords, reisStartCoords, displayBestemming, displayVertrek, countryImages, reisStijl, bestemmingLabel, eindpuntQuery, startpuntQuery, meerlandenLijst]);
 
@@ -1560,6 +1567,10 @@ setProfiel((prev: any) => {
   };
 
   const handleBevestigBestemming = async () => {
+    if (!reisStijl) {
+      showToast('Kies eerst je reisstijl: zelf rijden of vliegen & rijden ter plaatse.');
+      return;
+    }
     if (landenBlokkade) {
       showToast(landenBlokkade);
       return;
@@ -1692,10 +1703,10 @@ setProfiel((prev: any) => {
     let rexTekst = '';
     
     if (isMulti) {
-      rexTekst = `Wat een ambitieuze rondreis door ${gekozenBestemming}! Ik stippel een aaneengesloten corridor uit met logische grensovergangen en de mooiste doorgaande routes. Kies jullie reisdata of geef aan dat die flexibel zijn.`;
+      rexTekst = `Wat een ambitieuze rondreis door ${gekozenBestemming}! Ik stippel een aaneengesloten corridor uit met logische grensovergangen en de mooiste doorgaande routes.`;
     } else {
       const insight = destinationInsights[gekozenBestemming] || `${gekozenBestemming} staat op mijn lijst als top bestemming. Ik ken er de mooiste routes en verborgen campingplekken.`;
-      rexTekst = `${insight} Kies jullie reisdata of geef aan dat die flexibel zijn.`;
+     
     }
 
     const vertrekLabel = reisStijl === 'fly_drive'
@@ -2716,45 +2727,50 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
 
                
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <button
-                    type="button"
-                    onClick={() => { setReisStijl('rijvakantie'); setProfiel((p: any) => ({ ...p, voertuigType: '' })) }}
-                    className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
-                      reisStijl === 'rijvakantie'
-                        ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-sm'
-                        : 'bg-[#F4F6F7] text-[#0B2735] hover:border-[#0B7A7B] hover:bg-white'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <Truck className="w-5 h-5 text-[#0B7A7B]" />
-                      <div>
-                        <p className="font-extrabold text-sm">Zelf rijden naar de bestemming</p>
-                        
-                      </div>
-                    </div>
-                    {reisStijl === 'rijvakantie' && <Check className="w-3.5 h-3.5 text-[#D6A23A] ml-auto" />}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => { setReisStijl('fly_drive'); setProfiel((p: any) => ({ ...p, voertuigType: '' })) }}
-                    className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
-                      reisStijl === 'fly_drive'
-                        ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-sm'
-                        : 'bg-[#F4F6F7] text-[#0B2735] hover:border-[#0B7A7B] hover:bg-white'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="w-5 h-5">✈️</span>
-                      <div>
-                        <p className="font-extrabold text-sm">Vliegen &amp; rijden ter plaatse</p>
-                      
-                      </div>
-                    </div>
-                    {reisStijl === 'fly_drive' && <Check className="w-3.5 h-3.5 text-[#D6A23A] ml-auto" />}
-                  </button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Reisstijl">
+                  {[
+                    { id: 'rijvakantie' as const, titel: 'Zelf rijden naar de bestemming', sub: 'Met eigen of huurvoertuig', Icon: Car },
+                    { id: 'fly_drive' as const, titel: 'Vliegen & rijden ter plaatse', sub: 'Vlucht + huurvoertuig op locatie', Icon: Plane },
+                  ].map(({ id, titel, sub, Icon }) => {
+                    const actief = reisStijl === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        role="radio"
+                        aria-checked={actief}
+                        onClick={() => { setReisStijl(id); setProfiel((p: any) => ({ ...p, voertuigType: '' })); }}
+                        className={`group flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-all duration-200 cursor-pointer ${
+                          actief
+                            ? 'border-[#D6A637] bg-[#0B2735] text-white shadow-[0_10px_24px_-14px_rgba(11,39,53,0.7)]'
+                            : 'border-gray-200 bg-white text-[#0B2735] hover:border-[#0B7A7B]/50 hover:bg-[#F8FAFB]'
+                        }`}
+                      >
+                        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 transition ${
+                          actief
+                            ? 'bg-gradient-to-br from-[#F1C96B] to-[#B8862B] text-[#0B2735] ring-white/20 shadow-[0_4px_12px_-4px_rgba(214,166,55,0.8)]'
+                            : 'bg-gradient-to-br from-[#0B7A7B] to-[#0B4455] text-white ring-black/5 shadow-[0_4px_12px_-6px_rgba(11,122,123,0.7)]'
+                        }`}>
+                          <Icon className="h-4 w-4" strokeWidth={2.2} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[13px] font-extrabold leading-tight">{titel}</span>
+                          <span className={`block text-[10px] font-medium ${actief ? 'text-white/60' : 'text-gray-500'}`}>{sub}</span>
+                        </span>
+                        {actief && (
+                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#D6A637]/20 text-[#F4D28A]">
+                            <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
+                {!reisStijl && (
+                  <p className="text-[10px] font-semibold text-amber-700">
+                    Verplicht: kies hoe jullie naar de bestemming reizen.
+                  </p>
+                )}
               </div>
             )}
 
@@ -3044,7 +3060,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
 
                 <button
                   onClick={handleBevestigBestemming}
-                  disabled={bestemmingBezig || Boolean(landenBlokkade)}
+                  disabled={!reisStijl || bestemmingBezig || Boolean(landenBlokkade)}
                   className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {bestemmingBezig ? 'Bezig met zoeken…' : <>Bevestig bestemming &rarr;</>}
@@ -3328,10 +3344,10 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                     { id: 'huur_camper', titel: 'Camper huren via RoadXplorer', sub: 'Luxe huurcampers met volledige uitrusting' },
                     { id: 'huur_auto', titel: 'Auto', sub: 'Huur een auto ter plekke' },
                     { id: 'huur_caravan', titel: 'Caravan huren via RoadXplorer', sub: 'Comfortabele huurcaravans voor onderweg' },
-                    { id: 'eigen_camper', titel: 'Eigen camper', sub: 'Reizen met je eigen vertrouwde camper' },
-                    { id: 'eigen_caravan', titel: 'Eigen caravan', sub: 'Op pad met je eigen caravan achter de auto' },
+                    { id: 'eigen_camper', titel: 'Eigen camper'},
+                    { id: 'eigen_caravan', titel: 'Eigen caravan'},
                     { id: 'fly_drive', titel: 'Vlieg &amp; Huur ter plekke', sub: 'Vlieg naar bestemming en huur een camper ter plekke' },
-                    { id: 'eigen_auto', titel: 'Eigen auto', sub: 'Reizen met je eigen auto' },
+                    { id: 'eigen_auto', titel: 'Eigen auto'},
                   ].filter((v) => {
                     if (!HUUR_OPTIES_ZICHTBAAR && (v.id === 'huur_camper' || v.id === 'huur_caravan')) return false;
                     if (reisStijl === 'fly_drive') return v.id === 'huur_camper' || v.id === 'huur_auto' || v.id === 'huur_caravan';
