@@ -23,7 +23,7 @@ export const translations = {
     collaborationText: 'Voor vragen over samenwerking of persaanvragen.',
     copyEmail: 'Kopieer e-mailadres',
     copied: 'Gekopieerd',
-    responseTime: '[We reageren binnen .. werkdagen]',
+    responseTime: 'We reageren binnen 2 werkdagen',
     tip: 'Tip: noem in je mail je voertuig en bestemming, dan kunnen we sneller helpen.',
   },
   footer: {

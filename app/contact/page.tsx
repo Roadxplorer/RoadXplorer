@@ -13,14 +13,14 @@ export const metadata: Metadata = {
 
 export default function ContactPage() {
   return (
-    <main className="max-w-3xl mx-auto px-4 py-12">
-      <section className="bg-navy text-white py-8 sm:py-12 px-4 sm:px-6 lg:px-8 text-center rounded-2xl mb-12">
-        <h1 className="text-3xl sm:text-4xl font-extrabold mb-4">{translations.contact.title}</h1>
-        <p className="text-lg sm:text-xl max-w-2xl mx-auto text-sand/90">{translations.contact.intro}</p>
+    <main className="max-w-4xl mx-auto px-4 py-12">
+      <section className="py-8 sm:py-12 text-center mb-12">
+        <h1 className="text-3xl sm:text-4xl font-extrabold text-navy mb-4">{translations.contact.title}</h1>
+        <p className="text-lg sm:text-xl max-w-2xl mx-auto text-navy/80">{translations.contact.intro}</p>
       </section>
 
       <section className="bg-sand py-8 sm:py-12 px-4 sm:px-6 lg:px-8 rounded-2xl mb-8">
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
           <ContactCard
             icon={Mail}
             title={translations.contact.mailUsTitle}
@@ -74,7 +74,7 @@ export default function ContactPage() {
         {translations.contact.tip}
       </div>
 
-      <section className="bg-navy text-white py-8 sm:py-12 px-4 sm:px-6 lg:px-8 text-center rounded-2xl">
+      <section className="py-8 sm:py-12 text-center rounded-2xl">
         <Button variant="primary" size="lg" href="/reisplanner?start=1">
           {translations.cta.planWithRex}
         </Button>

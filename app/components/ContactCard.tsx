@@ -10,9 +10,9 @@ export default function ContactCard({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-6 sm:p-8 shadow-sm touch-target">
+    <div className="rounded-2xl border border-gray-200 bg-white p-6 sm:p-8 shadow-sm touch-target text-center">
       {Icon && (
-        <div className="w-10 h-10 rounded-xl bg-teal/10 text-teal flex items-center justify-center mb-4 sm:mb-6">
+        <div className="w-10 h-10 mx-auto rounded-xl bg-teal/10 text-teal flex items-center justify-center mb-4 sm:mb-6">
           <Icon className="w-5 h-5 sm:w-6 sm:h-6" />
         </div>
       )}
