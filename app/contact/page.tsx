@@ -53,16 +53,9 @@ export default function ContactPage() {
           <ContactCard
             icon={Handshake}
             title={translations.contact.collaborationTitle}
-            description={
-              <>
-                {translations.contact.collaborationText}{' '}
-                <a
-                  href="mailto:info@roadxplorer.com?subject=Samenwerking"
-                  className="underline hover:text-teal transition"
-                >
-                  info@roadxplorer.com
-                </a>
-              </>
+            description={translations.contact.collaborationText}
+            action={
+              <CopyEmailButton email="info@roadxplorer.com" />
             }
           />
         </div>
