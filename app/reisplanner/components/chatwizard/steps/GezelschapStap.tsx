@@ -53,8 +53,9 @@ export default function GezelschapStap({ profiel, setProfiel, handleBevestigGeze
     
                     {/* Aantal volwassenen en kinderen (kinderen niet vragen bij Stel) */}
                     {profiel.gezelschap && (
-                      <div className={`grid grid-cols-1 ${profiel.gezelschap !== 'Stel' ? 'sm:grid-cols-2' : ''} gap-3 pt-1`}>
+                      <div className={`grid grid-cols-1 ${profiel.gezelschap !== 'Stel' ? 'sm:grid-cols-2' : ''} gap-2 pt-1`}>
                         <AantalStapper
+                          compact
                           label="Aantal volwassenen"
                           value={Number(profiel.aantalPersonen) || 2}
                           min={1}
@@ -64,6 +65,7 @@ export default function GezelschapStap({ profiel, setProfiel, handleBevestigGeze
                         />
                         {profiel.gezelschap !== 'Stel' && (
                           <AantalStapper
+                            compact
                             label="Aantal kinderen"
                             value={Number(profiel.aantalKinderen) || 0}
                             min={0}
@@ -91,6 +93,7 @@ export default function GezelschapStap({ profiel, setProfiel, handleBevestigGeze
     
                     {profiel.huisdierenMee && (
                       <AantalStapper
+                        compact
                         label="Aantal huisdieren"
                         value={Number(profiel.aantalHuisdieren) || 0}
                         min={0}
