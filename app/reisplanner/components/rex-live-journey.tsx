@@ -179,20 +179,40 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
       }
     : undefined;
 
-  const destinationCoords = useMemo<[number, number] | null>(() => {
+  const routePoints = useMemo<[number, number][]>(() => {
+    const punten: [number, number][] = [];
+    const voegToe = (punt: [number, number] | null | undefined) => {
+      if (!punt) return;
+      const vorige = punten[punten.length - 1];
+      if (!vorige || Math.abs(vorige[0] - punt[0]) > 0.00005 || Math.abs(vorige[1] - punt[1]) > 0.00005) {
+        punten.push(punt);
+      }
+    };
+
     const preview = journey?.previewRouteCoordinates;
     if (preview?.length) {
-      const last = preview[preview.length - 1];
-      if (heeftCoordinaten(last)) return [last[1], last[0]];
+      const geldigePreview = preview.filter((coord) => heeftCoordinaten(coord));
+      const stap = Math.max(1, Math.ceil(geldigePreview.length / 20));
+      for (let i = 0; i < geldigePreview.length; i += stap) {
+        voegToe([geldigePreview[i][1], geldigePreview[i][0]]);
+      }
+      const laatste = geldigePreview[geldigePreview.length - 1];
+      if (laatste) voegToe([laatste[1], laatste[0]]);
+      return punten;
     }
-    const stopsMetCoords = (journey?.stops || []).filter((stop) => heeftCoordinaten(stop.coordinates));
-    const lastStop = stopsMetCoords[stopsMetCoords.length - 1];
-    return lastStop ? [lastStop.coordinates[1], lastStop.coordinates[0]] : null;
-  }, [journey]);
+
+    if (originMarker) voegToe(originMarker.coords);
+    (journey?.stops || []).forEach((stop) => {
+      if (heeftCoordinaten(stop.coordinates)) {
+        voegToe([stop.coordinates[1], stop.coordinates[0]]);
+      }
+    });
+    return punten;
+  }, [journey, originMarker]);
 
   const [routeStats, setRouteStats] = useState<{ distanceKm: number; durationMin: number; estimated: boolean } | null>(null);
-  const routeStatsKey = originMarker && destinationCoords
-    ? `${originMarker.coords[0].toFixed(4)},${originMarker.coords[1].toFixed(4)}|${destinationCoords[0].toFixed(4)},${destinationCoords[1].toFixed(4)}`
+  const routeStatsKey = routePoints.length >= 2
+    ? routePoints.map(([lat, lng]) => `${lat.toFixed(4)},${lng.toFixed(4)}`).join('|')
     : '';
   const heeftVasteRouteStats = journey?.routeDistanceKm != null && journey?.routeDurationMin != null;
 
@@ -201,10 +221,11 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
       setRouteStats(null);
       return;
     }
-    const [originPart, destinationPart] = routeStatsKey.split('|');
-    const [originLat, originLng] = originPart.split(',').map(Number);
-    const [destinationLat, destinationLng] = destinationPart.split(',').map(Number);
-    if (originPart === destinationPart) {
+    const coords = routeStatsKey.split('|').map((paar) => {
+      const [lat, lng] = paar.split(',').map(Number);
+      return { lat, lng };
+    });
+    if (coords.length < 2) {
       setRouteStats(null);
       return;
     }
@@ -212,10 +233,7 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
     fetch('/api/route-stats', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        origin: { lat: originLat, lng: originLng },
-        destination: { lat: destinationLat, lng: destinationLng },
-      }),
+      body: JSON.stringify({ points: coords }),
       signal: controller.signal,
     })
       .then((response) => (response.ok ? response.json() : null))
