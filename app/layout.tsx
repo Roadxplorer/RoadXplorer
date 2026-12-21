@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Caveat, Inter, Montserrat } from "next/font/google";
 import "./globals.css";
 import Header from "./components/Header";
+import Footer from "./components/Footer";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -70,6 +71,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col bg-[#F4F6F7] text-[#0B2735] overflow-x-hidden pb-safe font-sans">
         <Header />
         <main className="flex-grow">{children}</main>
+        <Footer />
       </body>
     </html>
   );

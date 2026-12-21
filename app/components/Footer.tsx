@@ -19,11 +19,19 @@ export default function Footer() {
             {translations.nav.overOns}
           </Link>
         </nav>
-        <p className="mt-6 text-[11px] text-gray-500 text-center sm:text-left">
-          Contact en pers: <a href="mailto:contact@roadxplorer.com" className="underline hover:text-teal transition">
-            contact@roadxplorer.com
-          </a>
-        </p>
+        <div className="mt-6 pt-6 border-t border-gray-100">
+          <h4 className="text-xs font-bold text-navy mb-2">{translations.nav.contact}</h4>
+          <p className="text-[11px] text-gray-500 mb-2">
+            <Link href="/contact" className="hover:text-teal transition underline">
+              {translations.nav.contact}
+            </Link>
+          </p>
+          <p className="text-[11px] text-gray-500">
+            <a href="mailto:info@roadxplorer.com" className="underline hover:text-teal transition">
+              info@roadxplorer.com
+            </a>
+          </p>
+        </div>
       </div>
     </footer>
   );

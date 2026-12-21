@@ -36,13 +36,15 @@ export default function FaqPage() {
         <p className="text-gray-600 max-w-xl mx-auto">
           Alles over ReX, onze AI-reisplanner, reizen delen met medereizigers, betalingen en je account.
         </p>
-        <Button
-          variant="primary"
-          href="/reisplanner?start=1"
-        >
-          {translations.cta.planWithRex}
-          <ArrowRight className="w-4 h-4" />
-        </Button>
+        <div className="flex flex-col sm:flex-row justify-center gap-4">
+          <Button variant="primary" href="/reisplanner?start=1">
+            {translations.cta.planWithRex}
+            <ArrowRight className="w-4 h-4" />
+          </Button>
+          <Button variant="secondary" href="/contact">
+            {translations.cta.contact}
+          </Button>
+        </div>
       </section>
 
       <FaqAccordion />
