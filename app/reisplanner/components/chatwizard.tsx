@@ -56,6 +56,7 @@ import {
   Info,
   Gift,
   ChevronRight,
+  ChevronDown,
   Star,
   Lightbulb,
   AlertTriangle,
@@ -104,6 +105,12 @@ function selectieIcoonClass(actief: boolean, extra: string): string {
       : 'bg-gradient-to-br from-[#0B7A7B] to-[#0B4455] text-white ring-black/5 shadow-[0_4px_12px_-6px_rgba(11,122,123,0.7)]'
   }`;
 }
+
+function bevestigKnopClass(): string {
+  return 'w-full rounded-2xl bg-gradient-to-r from-[#D6A23A] via-[#F1C96B] to-[#D6A23A] px-4 py-3.5 text-xs font-black tracking-wide text-[#0B2735] ring-1 ring-[#B8862B]/30 shadow-[0_14px_30px_-14px_rgba(214,162,58,0.95),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all duration-300 hover:brightness-105 active:scale-[0.99] cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed disabled:active:scale-100';
+}
+
+const PREMIUM_SELECT_CLASS = 'w-full appearance-none rounded-2xl border border-[#0B7A7B]/20 bg-gradient-to-br from-white via-white to-[#F2FAF9] px-4 py-2.5 pr-10 text-xs font-extrabold text-[#0B2735] shadow-[0_10px_24px_-16px_rgba(11,39,53,0.4)] outline-none transition focus:border-[#D6A637] focus:ring-4 focus:ring-[#D6A637]/15 cursor-pointer';
 
 function AantalStapper({
   label,
@@ -469,8 +476,12 @@ export default function ChatWizard({
   const reviewHeropenenRef = useRef(false);
   const directNaarReviewRef = useRef(false);
   const tempoBevestigdRef = useRef(false);
+  const [tempoWachtOpRex, setTempoWachtOpRex] = useState(false);
   useEffect(() => {
-    if (stap === 'tempo_budget') tempoBevestigdRef.current = false;
+    if (stap === 'tempo_budget') {
+      tempoBevestigdRef.current = false;
+      setTempoWachtOpRex(false);
+    }
   }, [stap]);
   const [meerlandenAkkoord, setMeerlandenAkkoord] = useState(false);
   const landenSanitatieRef = useRef('');
@@ -705,7 +716,6 @@ export default function ChatWizard({
   });
   const heeftWeinigNachten = meerlandenWaarschuwingenLijst.some((w) => w.id === 'weinig-nachten');
   const landenCombinatie = controleerLandenCombinatie(meerlandenLijst);
-  const gekozenReisgebied = landReisgebied(meerlandenLijst[0] || '');
   const autoDetectGebied = autoDetectedCountry ? landReisgebied(autoDetectedCountry.naam) : null;
   const autoDetectConflicten = autoDetectGebied
     ? meerlandenLijst.filter((naam: string) => {
@@ -1800,10 +1810,11 @@ setProfiel((prev: any) => {
     let rexReactie = `Helder! Ik heb jullie profiel goed begrepen: ${sfeerSamenvatting}, ${metCampings ? `${budget}-budget` : 'zonder campingovernachtingen'}, ${metHotels ? `hotels (${hotelBudget}-budget)` : 'zonder hotels'}, max ${rijLokaal}u rijden per dag op locatie`;
     if (interesseSamenvatting) rexReactie += `, met nadruk op ${interesseSamenvatting}`;
     if (profiel.specifiekeWensen?.trim()) rexReactie += `. En ik heb jullie must-sees genoteerd — die komen zeker terug in de planning`;
-    rexReactie += `. Jullie wensen zijn compleet — ik ben klaar om jullie route, etappes en overnachtingen uit te werken. Druk hiernaast op 'Genereer mijn reisplanning' om te starten.`;
+    rexReactie += `. Jullie wensen zijn compleet — ik ben klaar om jullie route, etappes en overnachtingen uit te werken. Druk op 'Genereer mijn reisplanning' om te starten.`;
     
     const isEigenVoertuig = profiel.voertuigType === 'eigen_camper' || profiel.voertuigType === 'eigen_caravan' || profiel.voertuigType === 'eigen_auto';
     tempoBevestigdRef.current = true;
+    setTempoWachtOpRex(true);
     void gaVerderNaBevestiging('tempo_budget', profiel, () => reageerLokaal(
       `Heenreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag | ${metCampings ? `Campings: ${budget}` : 'Geen campingovernachtingen'} | ${metHotels ? `Hotels: ${hotelBudget}` : 'Geen hotels'}${sfeer.length ? ` | ${sfeerSamenvatting}` : ''}`,
 rexReactie,
@@ -1830,13 +1841,13 @@ rexReactie,
 
     if (isFlyDriveHuur) {
       if (optie === 'huur_camper') {
-        rexReactie = `Goed gekozen! Jullie huren een camper ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis. Kies nu jullie sfeer, reistempo en dagbudget:`;
+        rexReactie = `Goed gekozen! Jullie huren een camper ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis.`;
       } else if (optie === 'huur_caravan') {
-        rexReactie = `Goed gekozen! Jullie huren een caravan ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis. Kies nu jullie sfeer, reistempo en dagbudget:`;
+        rexReactie = `Goed gekozen! Jullie huren een caravan ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis.`;
       } else if (optie === 'huur_auto') {
-        rexReactie = `Goed gekozen! Jullie huren een auto ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis. Kies nu jullie sfeer, reistempo en dagbudget:`;
+        rexReactie = `Goed gekozen! Jullie huren een auto ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis.`;
       } else {
-        rexReactie = `Goed gekozen! Jullie huren een voertuig ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis. Kies nu jullie sfeer, reistempo en dagbudget:`;
+        rexReactie = `Goed gekozen! Jullie huren een voertuig ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis.`;
       }
     } else if (optie === 'huur_camper') {
       rexReactie = `Goed gekozen! Ik koppel een huurcamper aan jullie profiel — volledig uitgerust en direct rijgereed. De AI-matchscore baseert zich op jullie reisinput: ${profiel.sfeer?.join(', ') || 'natuur & vrijheid'}, ${aantal} personen, route naar ${bestemming}. Ik bereken welk model optimaal past bij jullie reisdoel:`;
@@ -2116,7 +2127,7 @@ rexReactie,
         reviewVoertuigWaarschuwingen.push(`Opgegeven hoogte ${hoogte} m: let op lage tunnels, bruggen en hoogteborden.`);
       }
       if (lengte >= 6) {
-        reviewVoertuigWaarschuwingen.push(`Opgegeven lengte ${lengte} m: smalle bergwegen en drukke centra vragen extra aandacht bij het manoeuvreren.`);
+        reviewVoertuigWaarschuwingen.push(`smalle bergwegen en drukke centra vragen extra aandacht bij het manoeuvreren.`);
       }
     }
   }
@@ -2425,10 +2436,11 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
             
             <div key={stap} className="p-4 sm:p-6 space-y-4 sm:space-y-5 animate-unfold">
             
-            {/* Terug naar de vorige vraag (alleen in de wijzig-flow) */}
-            {returnToStap && vorigeStapVoor(stap) && (
+            {/* Terug naar de vorige vraag (bij iedere stap met een voorganger) */}
+            {vorigeStapVoor(stap) && (
               <div className="mb-1">
                 <button 
+                  type="button"
                   onClick={gaNaarVorigeVraag}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-[#0B7A7B]/20 bg-[#F6FBFB] px-2.5 py-1.5 text-[11px] font-bold text-[#0B7A7B] hover:bg-[#EEF9F9] hover:border-[#0B7A7B]/40 transition cursor-pointer min-h-9"
                 >
@@ -2547,7 +2559,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
 
                 <button
                   onClick={handleBevestigGezelschap} 
-                  className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer"
+                  className={bevestigKnopClass()}
                 >
                   Bevestig gezelschap &rarr;
                 </button>
@@ -2722,7 +2734,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                 <button 
                   onClick={handleBevestigDatums} 
                   disabled={Boolean(landenBlokkade) || (heeftWeinigNachten && !meerlandenAkkoord)}
-                  className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className={bevestigKnopClass()}
                 >
                   Bevestig reisperiode &rarr;
                 </button>
@@ -2774,7 +2786,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                 </div>
                 {!reisStijl && (
                   <p className="text-[10px] font-semibold text-amber-700">
-                    Verplicht: kies hoe jullie naar de bestemming reizen.
+                  
                   </p>
                 )}
               </div>
@@ -2912,7 +2924,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   )}
 
                   {/* Geselecteerde landen in routevolgorde */}
-                  {meerlandenLijst.length > 0 && (
+                  {meerlandenLijst.length > 1 && (
                     <div className="rounded-2xl border border-[#0B7A7B]/25 bg-[#F0F9F9] p-3.5 space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-[10px] font-black uppercase tracking-wider text-[#0B7A7B]">Gekozen landen · routevolgorde</p>
@@ -2940,13 +2952,6 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                         </p>
                       )}
                     </div>
-                  )}
-
-                  {gekozenReisgebied && landenCombinatie.compatibel && !autoDetectConflictMelding && (
-                    <p className="flex items-center gap-2 rounded-xl border border-[#0B7A7B]/20 bg-[#F0F9F9] px-3 py-2 text-[11px] font-bold text-[#0B4455]">
-                      <Globe className="h-3.5 w-3.5 shrink-0 text-[#0B7A7B]" />
-                      Reisgebied: {gekozenReisgebied.label}. Je kunt alleen landen binnen dit reisgebied toevoegen.
-                    </p>
                   )}
 
                   {/* Destination Cards */}
@@ -3073,7 +3078,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                 <button
                   onClick={handleBevestigBestemming}
                   disabled={!reisStijl || bestemmingBezig || Boolean(landenBlokkade)}
-                  className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className={bevestigKnopClass()}
                 >
                   {bestemmingBezig ? 'Bezig met zoeken…' : <>Bevestig bestemming &rarr;</>}
                 </button>
@@ -3081,7 +3086,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
             )}
 
             {/* 4. TEMPO & SFEER SELECTIE */}
-            {stap === 'tempo_budget' && (
+            {stap === 'tempo_budget' && !tempoWachtOpRex && (
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold text-base flex items-center gap-2 text-[#0B2735]">
@@ -3136,7 +3141,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                       label="Max rij-uren per dag eenmaal op bestemming"
                       value={Number(profiel.maxRijUrenOpBestemming) || 0}
                       min={1}
-                      max={5}
+                      max={8}
                       step={0.5}
                       suffix="uur/dag"
                       onChange={(next) => setProfiel((p: any) => ({ ...p, maxRijUrenOpBestemming: next }))}
@@ -3333,10 +3338,20 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                     profiel.campingOvernachtingen === undefined
                     || profiel.hotelOvernachtingen === undefined
                   }
-                  className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className={bevestigKnopClass()}
                 >
                   Bevestig tempo &amp; voorkeuren &rarr;
                 </button>
+              </div>
+            )}
+
+            {stap === 'tempo_budget' && tempoWachtOpRex && (
+              <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-[#0B7A7B]/15 bg-gradient-to-br from-white via-[#F7FCFB] to-[#FFF9EC] px-4 py-8 text-center">
+                <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#0B2735] text-[#E9C16F] shadow-[0_10px_24px_-12px_rgba(11,39,53,0.7)]">
+                  <Sparkles className="h-4 w-4" />
+                </span>
+                <p className="text-xs font-extrabold text-[#0B2735]">ReX verwerkt jullie voorkeuren…</p>
+                <p className="text-[10px] font-semibold text-gray-500">Even geduld, ReX bevestigt jullie keuzes in de chat.</p>
               </div>
             )}
 
@@ -3551,17 +3566,22 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                     {profiel.voertuigType === 'eigen_camper' && (
                       <div className="col-span-full animate-fade-in">
                         <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Camper type</label>
-                        <select
-                          value={camperType || ''}
-                          onChange={(e) => selectCamperType(e.target.value)}
-                          className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold text-[#0B2735] outline-none"
-                        >
-                          <option value="">Selecteer camper type</option>
-                          <option value="buscamper">buscamper</option>
-                          <option value="Alkoof">Alkoof</option>
-                          <option value="Half integraal">Half integraal</option>
-                          <option value="integraal">integraal</option>
-                        </select>
+                        <div className="relative">
+                          <select
+                            value={camperType || ''}
+                            onChange={(e) => selectCamperType(e.target.value)}
+                            className={PREMIUM_SELECT_CLASS}
+                          >
+                            <option value="">Selecteer camper type</option>
+                            <option value="buscamper">buscamper</option>
+                            <option value="Alkoof">Alkoof</option>
+                            <option value="Half integraal">Half integraal</option>
+                            <option value="integraal">integraal</option>
+                          </select>
+                          <span className="pointer-events-none absolute right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-lg bg-[#0B2735] text-[#E9C16F] shadow-sm" aria-hidden="true">
+                            <ChevronDown className="h-3.5 w-3.5" strokeWidth={2.5} />
+                          </span>
+                        </div>
                         {camperType && (
                           <p className="text-[10px] text-[#0B7A7B] font-bold mt-1">Gekozen: {camperType}</p>
                         )}
@@ -3570,16 +3590,21 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                     {profiel.voertuigType === 'eigen_caravan' && (
                       <div className="col-span-full animate-fade-in">
                         <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Caravan type</label>
-                        <select
-                          value={caravanType || ''}
-                          onChange={(e) => selectCaravanType(e.target.value)}
-                          className="w-full bg-[#F4F6F7] border border-gray-200 rounded-2xl px-4 py-2.5 text-xs font-bold text-[#0B2735] outline-none"
-                        >
-                          <option value="">Selecteer caravan type</option>
-                          <option value="Vouwwagen">Vouwwagen</option>
-                          <option value="Mini / Compact">Mini / Compact</option>
-                          <option value="Standaard">Standaard</option>
-                        </select>
+                        <div className="relative">
+                          <select
+                            value={caravanType || ''}
+                            onChange={(e) => selectCaravanType(e.target.value)}
+                            className={PREMIUM_SELECT_CLASS}
+                          >
+                            <option value="">Selecteer caravan type</option>
+                            <option value="Vouwwagen">Vouwwagen</option>
+                            <option value="Mini / Compact">Mini / Compact</option>
+                            <option value="Standaard">Standaard</option>
+                          </select>
+                          <span className="pointer-events-none absolute right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-lg bg-[#0B2735] text-[#E9C16F] shadow-sm" aria-hidden="true">
+                            <ChevronDown className="h-3.5 w-3.5" strokeWidth={2.5} />
+                          </span>
+                        </div>
                         {caravanType && (
                           <p className="text-[10px] text-[#0B7A7B] font-bold mt-1">Gekozen: {caravanType}</p>
                         )}
@@ -3590,7 +3615,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
 
                 <button 
                   onClick={handleBevestigVoertuigDetails} 
-                  className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer"
+                  className={bevestigKnopClass()}
                 >
                   Kies route-stijlen &rarr;
                 </button>
@@ -3618,7 +3643,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                     <div className="min-w-0">
                       <p className="text-[9px] font-black uppercase tracking-[0.16em] text-[#0B7A7B]">ReX · klaar voor vertrek</p>
                       <p className="mt-1 text-sm font-black leading-snug text-[#0B2735]">
-                        Ik zet jullie reisbrief om in één vloeiend reisplan.
+                        Ik zet jullie wensen om in één vloeiend reisplan.
                       </p>
                       <p className="mt-1 text-[11px] leading-relaxed text-gray-600">
                         Eerst de route en etappes, daarna de overnachtingen en highlights. Jullie kunnen alles achteraf nog aanpassen.
@@ -4145,7 +4170,7 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   </p>
                 )}
                 <p className="text-[10px] leading-relaxed text-teal-100/65">
-                  Dit is een indicatieve bandbreedte op basis van jullie invoer en de dagbudgetten uit de wizard (campings €20–75 / €75–150 per dag; hotels €45–75 / €90–150 / €180+ per dag). Geen AI-schatting en exclusief brandstof, tol, veerboten{profiel.reisStijl === 'fly_drive' || reisStijl === 'fly_drive' ? ', vluchten en huur van het voertuig' : ''}. De definitieve kostenraming volgt in het reisdashboard nadat de route gegenereerd is.
+                  Dit is een indicatieve bandbreedte op basis van jullie invoer en de dagbudgetten uit de wizard.Geen AI-schatting en exclusief brandstof, tol, veerboten{profiel.reisStijl === 'fly_drive' || reisStijl === 'fly_drive' ? ', vluchten en huur van het voertuig' : ''}. De definitieve kostenraming volgt in het reisdashboard nadat de route gegenereerd is.
                 </p>
               </div>
 
