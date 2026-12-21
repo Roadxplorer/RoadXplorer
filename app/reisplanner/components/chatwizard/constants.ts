@@ -1,0 +1,158 @@
+import { Tent, Sparkles, Repeat2, Home, Building2, BedDouble, TreePine, Waves, Zap, User, Users, Gift } from 'lucide-react';
+import type { AndereAccommodatieType, CampingStrategie } from './types';
+
+// Vercel env-parameter. Standaard zichtbaar; zet NEXT_PUBLIC_HUUR_OPTIES_ZICHTBAAR
+// op 'false' (of '0'/'nee'/'off') om ze te verbergen.
+const HUUR_OPTIES_ZICHTBAAR = !['false', '0', 'nee', 'off', 'hidden', 'uit'].includes(
+  String(process.env.NEXT_PUBLIC_HUUR_OPTIES_ZICHTBAAR ?? '').trim().toLowerCase()
+);
+
+const CAMPING_STRATEGIE_OPTIES: { id: CampingStrategie; titel: string; beschrijving: string; Icon: typeof Tent }[] = [
+  { id: 'alles', titel: 'Alle nachten op een camping', beschrijving: 'Elke overnachtingsdag (behalve de terugreis) een camping.', Icon: Tent },
+  { id: 'mix', titel: 'Evenwichtige mix van campings en andere accommodaties', beschrijving: 'ReX bepaalt de verdeling op basis van jullie route en sfeer.', Icon: Sparkles },
+  { id: 'afwisselend', titel: 'Afwisselen tussen camping en andere accommodaties', beschrijving: 'Kies zelf op welke dagen jullie op een camping willen.', Icon: Repeat2 },
+];
+
+const ANDERE_ACCOMMODATIE_OPTIES: { id: AndereAccommodatieType; label: string; Icon: typeof Home }[] = [
+  { id: 'hotel', label: 'Hotels', Icon: Building2 },
+  { id: 'bnb', label: 'B&B', Icon: BedDouble },
+  { id: 'vakantiehuis', label: 'Vakantiehuizen', Icon: Home },
+];
+
+const ANDERE_ACCOMMODATIE_LABELS: Record<AndereAccommodatieType, string> = {
+  hotel: 'hotels',
+  bnb: 'B&B',
+  vakantiehuis: 'vakantiehuizen',
+};
+
+export const WORLD_DESTINATIONS = [
+  // Europa — rijvakantie met eigen of gehuurde voertuig
+  { code: 'NO', naam: 'Noorwegen', regio: 'Europa', flyDrive: false },
+  { code: 'FR', naam: 'Frankrijk', regio: 'Europa', flyDrive: false },
+  { code: 'IT', naam: 'Italië', regio: 'Europa', flyDrive: false },
+  { code: 'ES', naam: 'Spanje', regio: 'Europa', flyDrive: false },
+  { code: 'AT', naam: 'Oostenrijk', regio: 'Europa', flyDrive: false },
+  { code: 'DE', naam: 'Duitsland', regio: 'Europa', flyDrive: false },
+  { code: 'CH', naam: 'Zwitserland', regio: 'Europa', flyDrive: false },
+  { code: 'HR', naam: 'Kroatië', regio: 'Europa', flyDrive: false },
+  { code: 'SE', naam: 'Zweden', regio: 'Europa', flyDrive: false },
+  { code: 'DK', naam: 'Denemarken', regio: 'Europa', flyDrive: false },
+  { code: 'PT', naam: 'Portugal', regio: 'Europa', flyDrive: false },
+  { code: 'BE', naam: 'België', regio: 'Europa', flyDrive: false },
+  { code: 'FI', naam: 'Finland', regio: 'Europa', flyDrive: false },
+  { code: 'IS', naam: 'IJsland', regio: 'Europa', flyDrive: true },
+  { code: 'IE', naam: 'Ierland', regio: 'Europa', flyDrive: true },
+  { code: 'PL', naam: 'Polen', regio: 'Europa', flyDrive: false },
+  { code: 'CZ', naam: 'Tsjechië', regio: 'Europa', flyDrive: false },
+  { code: 'HU', naam: 'Hongarije', regio: 'Europa', flyDrive: false },
+  { code: 'GR', naam: 'Griekenland', regio: 'Europa', flyDrive: false },
+  { code: 'TR', naam: 'Turkije', regio: 'Europa', flyDrive: false },
+
+  // Noord-Amerika — Fly & Drive: vlieg, huur voertuig ter plekke
+  { code: 'CA', naam: 'Canada', regio: 'Noord-Amerika', flyDrive: true },
+  { code: 'US', naam: 'Verenigde Staten', regio: 'Noord-Amerika', flyDrive: true },
+
+  // Zuid-Amerika — Fly & Drive
+  { code: 'BR', naam: 'Brazilië', regio: 'Zuid-Amerika', flyDrive: true },
+  { code: 'AR', naam: 'Argentinië', regio: 'Zuid-Amerika', flyDrive: true },
+  { code: 'CL', naam: 'Chili', regio: 'Zuid-Amerika', flyDrive: true },
+  { code: 'PE', naam: 'Peru', regio: 'Zuid-Amerika', flyDrive: true },
+  { code: 'CO', naam: 'Colombia', regio: 'Zuid-Amerika', flyDrive: true },
+  { code: 'EC', naam: 'Ecuador', regio: 'Zuid-Amerika', flyDrive: true },
+
+  // Oceanië — Fly & Drive
+  { code: 'AU', naam: 'Australië', regio: 'Oceanië', flyDrive: true },
+  { code: 'NZ', naam: 'Nieuw-Zeeland', regio: 'Oceanië', flyDrive: true },
+
+  // Afrika — Fly & Drive
+  { code: 'ZA', naam: 'Zuid-Afrika', regio: 'Afrika', flyDrive: true },
+  { code: 'NA', naam: 'Namibië', regio: 'Afrika', flyDrive: true },
+  { code: 'MA', naam: 'Marokko', regio: 'Afrika', flyDrive: true },
+  { code: 'EG', naam: 'Egypte', regio: 'Afrika', flyDrive: true },
+  { code: 'KE', naam: 'Kenia', regio: 'Afrika', flyDrive: true },
+  { code: 'TZ', naam: 'Tanzania', regio: 'Afrika', flyDrive: true },
+  { code: 'BW', naam: 'Botswana', regio: 'Afrika', flyDrive: true },
+  { code: 'MW', naam: 'Malawi', regio: 'Afrika', flyDrive: true },
+
+  // Azië — Fly & Drive
+  { code: 'TH', naam: 'Thailand', regio: 'Azië', flyDrive: true },
+  { code: 'JP', naam: 'Japan', regio: 'Azië', flyDrive: true },
+  { code: 'IN', naam: 'India', regio: 'Azië', flyDrive: true },
+  { code: 'VN', naam: 'Vietnam', regio: 'Azië', flyDrive: true },
+  { code: 'ID', naam: 'Indonesië', regio: 'Azië', flyDrive: true },
+  { code: 'MY', naam: 'Maleisië', regio: 'Azië', flyDrive: true },
+  { code: 'LK', naam: 'Sri Lanka', regio: 'Azië', flyDrive: true },
+  { code: 'NP', naam: 'Nepal', regio: 'Azië', flyDrive: true },
+];
+
+const REGIO_LABELS: Record<string, string> = {
+  Europa: 'Europa',
+  'Noord-Amerika': 'Noord-Amerika',
+  'Zuid-Amerika': 'Zuid-Amerika',
+  Oceanië: 'Oceanië',
+  Afrika: 'Afrika',
+  Azië: 'Azië',
+};
+
+const POPULAIRE_LANDEN = ['Noorwegen', 'Frankrijk', 'Italië', 'Spanje', 'Oostenrijk', 'Duitsland', 'Zwitserland', 'Kroatië', 'Zweden', 'Denemarken', 'Portugal', 'Canada', 'Verenigde Staten', 'Australië', 'Nieuw-Zeeland', 'Zuid-Afrika', 'Thailand', 'Japan', 'IJsland', 'Ierland'];
+
+
+const SFEER_OPTIES = [
+  { id: 'Natuur & Rust', label: 'Natuur & Rust', icoon: TreePine, desc: 'Bergen, bossen, meren en vrije natuur' },
+  { id: 'Steden & Cultuur', label: 'Steden & Cultuur', icoon: Building2, desc: 'Historische stadjes, pleinen en musea' },
+  { id: 'Kust & Stranden', label: 'Kust & Stranden', icoon: Waves, desc: 'Kustwegen, strandcampings en zonsondergangen' },
+  { id: 'Avontuur & Hikes', label: 'Avontuur & Hikes', icoon: Zap, desc: 'Bergpassen, uitdagende wandelingen en outdoor' },
+];
+
+const INTERESSE_OPTIES = [
+  'Watervallen', 'Uitzichtpunten', 'Meren & fjorden', 'Wandelen & trails',
+  'Historische steden', 'Musea & cultuur', 'Lokaal eten & drinken', 'Kindvriendelijke stops',
+  'Wildlife & natuur', 'Stranden', 'Rustdagen op camping', 'Fotogenieke plekken',
+];
+
+const HUUR_VOERTUIG_LUXE_OPTIES = [
+  { label: 'Zelfvoorzienend', beschrijving: 'Veel eigen voorzieningen aan boord' },
+  { label: 'Luxe', beschrijving: 'Extra comfort en hoogwaardige uitrusting' },
+  { label: 'Basic', beschrijving: 'Praktisch en eenvoudig ingericht' },
+  { label: 'Offgrid', beschrijving: 'Zo onafhankelijk mogelijk van aansluitingen' },
+];
+
+const GEZELSCHAP_OPTIES = [
+  { id: 'Solo', label: 'Solo', desc: 'Alleen op reis', icoon: User },
+  { id: 'Stel', label: 'Stel', desc: 'Twee samen', icoon: Users },
+  { id: 'Gezin', label: 'Gezin', desc: 'Met kinderen', icoon: Users },
+  { id: 'Persoonlijk', label: 'Cadeau-reis', desc: 'Voor iemand anders', icoon: Gift },
+];
+
+export {
+  HUUR_OPTIES_ZICHTBAAR,
+  CAMPING_STRATEGIE_OPTIES,
+  ANDERE_ACCOMMODATIE_OPTIES,
+  ANDERE_ACCOMMODATIE_LABELS,
+  REGIO_LABELS,
+  POPULAIRE_LANDEN,
+  SFEER_OPTIES,
+  INTERESSE_OPTIES,
+  HUUR_VOERTUIG_LUXE_OPTIES,
+  GEZELSCHAP_OPTIES,
+};
+
+export const STAPPEN_LIJST = [
+  { id: 'gezelschap', nr: 1, label: 'Gezelschap' },
+  { id: 'reisstijl', nr: 2, label: 'Reisstijl & bestemming' },
+  { id: 'datums', nr: 3, label: 'Datums' },
+  { id: 'voertuig_keuze', nr: 4, label: 'Voertuigkeuze' },
+  { id: 'voertuig_details', nr: 5, label: 'Voertuigdetails' },
+  { id: 'tempo_budget', nr: 6, label: 'Sfeer & tempo' },
+  { id: 'genereren_klaar', nr: 7, label: 'Klaar om te starten' },
+];
+
+export const STAP_CONTEXT: Record<string, { vraag: string }> = {
+  gezelschap: { vraag: 'Met wie ga je op avontuur?' },
+  datums: { vraag: 'Wanneer wil je vertrekken?' },
+  reisstijl: { vraag: 'Kies je reisstijl en bestemming' },
+  tempo_budget: { vraag: 'Kies jullie sfeer, reistempo & budget' },
+  voertuig_keuze: { vraag: 'Met welk voertuig gaan jullie?' },
+  voertuig_details: { vraag: 'Kies het meest passende voertuig' },
+  genereren_klaar: { vraag: 'Jullie wensen zijn compleet' },
+};

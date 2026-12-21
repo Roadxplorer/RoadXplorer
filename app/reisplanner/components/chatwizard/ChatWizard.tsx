@@ -1,0 +1,1823 @@
+'use client';
+
+import React, { useRef, useEffect, useState } from 'react';
+import { broadcastTypt } from '@/lib/realtime-reisplannen';
+import type { JourneyData, JourneyEditSection } from '../rex-live-journey';
+import { fetchDestinationImage } from '../destination-images';
+import {
+  meerlandenWaarschuwingen,
+  controleerLandenCombinatie,
+  kanLandToevoegen,
+  landReisgebied,
+  heeftEchtTeWeinigNachten,
+} from '@/lib/landgrenzen';
+import DeelcodePaneel from './DeelcodePaneel';
+import ChatVenster from './ChatVenster';
+import StapShell from './StapShell';
+import Toasts from './Toasts';
+import GezelschapStap from './steps/GezelschapStap';
+import DatumsStap from './steps/DatumsStap';
+import ReisstijlStap from './steps/ReisstijlStap';
+import BestemmingStap from './steps/BestemmingStap';
+import TempoBudgetStap from './steps/TempoBudgetStap';
+import VoertuigKeuzeStap from './steps/VoertuigKeuzeStap';
+import VoertuigDetailsStap from './steps/VoertuigDetailsStap';
+import GenereerStap from './steps/GenereerStap';
+import MatchDetailModal from './steps/MatchDetailModal';
+import MatchWarningModal from './steps/MatchWarningModal';
+import DossierKolom from './DossierKolom';
+import ReviewModal from './ReviewModal';
+import { buildJourneyPreview } from './journey-preview';
+import { buildReviewSummary } from './review';
+import { selectieKaartClass, PREMIUM_PANE_CLASS, PREMIUM_FIELD_CLASS, PREMIUM_LABEL_CLASS } from './style-utils';
+import {
+  ANDERE_ACCOMMODATIE_LABELS,
+  WORLD_DESTINATIONS,
+  POPULAIRE_LANDEN,
+  HUUR_VOERTUIG_LUXE_OPTIES,
+  STAPPEN_LIJST,
+} from './constants';
+import {
+  normaleerAndereAccommodaties,
+  normaleerCampingDagen,
+  geocodeLocatie,
+} from './helpers';
+import type { ChatWizardProps, CampingStrategie, AndereAccommodatieType } from './types';
+import { Sparkles, Check, AlertTriangle } from 'lucide-react';
+
+
+// Verberg de betaalde huuropties (camper/caravan via RoadXplorer) via een
+
+// Houdt per gedeelde reis/sessie bij of de ReX-intro al gestart/klaar is.
+// Zo kan een pen-overname (of remount) de intro nooit opnieuw afspelen, terwijl
+// React StrictMode in dev de animatie wel netjes opnieuw kan starten.
+const introGestartPerSessie = new globalThis.Map<string, 'bezig' | 'klaar'>();
+
+
+
+
+
+
+export default function ChatWizard({
+  berichten,
+  setBerichten,
+  rexTypt,
+  setRexTypt,
+  stap,
+  setStap,
+  returnToStap,
+  setReturnToStap,
+  profiel,
+  setProfiel,
+  voertuigenLaden,
+  intelligenteVoertuigen,
+  genereerVolledigeDagPlanning,
+  displayVertrek,
+  displayBestemming,
+  onDeelReis,
+  deelcodeWaarde,
+  onDeelcodeChange,
+  onDeelcodeOpen,
+  toonDeelcodeInvoer,
+  skipIntro,
+  onBevestigStap,
+  generationInfo,
+  generationError = null,
+  isSharedMode,
+  shareRole,
+  isPenHolder = true,
+  penHolderNaam,
+  penHolderTypt,
+  onNeemPen,
+  stapBevestigingen,
+  sharedToken,
+  broadcastKalenderMaand,
+  broadcastInteractie,
+  visibleMonth,
+  setVisibleMonth,
+  eigenNaam,
+  remoteTyptTekst,
+  rexTyptRemote,
+}: ChatWizardProps) {
+  const chatContainerRef = useRef<HTMLDivElement>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const [gebezigdeTekst, setGebezigdeTekst] = useState('');
+  const [isPlanningGenereren, setIsPlanningGenereren] = useState(false);
+  const [showReviewModal, setShowReviewModal] = useState(false);
+  const reviewHeropenenRef = useRef(false);
+  const directNaarReviewRef = useRef(false);
+  const tempoBevestigdRef = useRef(false);
+  const [tempoWachtOpRex, setTempoWachtOpRex] = useState(false);
+  useEffect(() => {
+    if (stap === 'tempo_budget') {
+      tempoBevestigdRef.current = false;
+      setTempoWachtOpRex(false);
+    }
+  }, [stap]);
+  const [meerlandenAkkoord, setMeerlandenAkkoord] = useState(false);
+  const landenSanitatieRef = useRef('');
+  const meerlandenAkkoordSleutel = `${(profiel.multiCountryLijst || []).join('|')}::${profiel.totaalNachten || 0}::${profiel.startDatum || ''}::${profiel.eindDatum || ''}::${profiel.datumsFlexibel ? 'f' : 'v'}`;
+  const meerlandenAkkoordSleutelRef = useRef(meerlandenAkkoordSleutel);
+  useEffect(() => {
+    if (meerlandenAkkoordSleutelRef.current !== meerlandenAkkoordSleutel) {
+      meerlandenAkkoordSleutelRef.current = meerlandenAkkoordSleutel;
+      setMeerlandenAkkoord(false);
+    }
+  }, [meerlandenAkkoordSleutel]);
+  // ----- State, refs en gedeelde sessie -----
+  const totaalReizigers = (Number(profiel.aantalPersonen) || 2) + (Number(profiel.aantalKinderen) || 0);
+
+  // Het fullscreen "live reisverslag" (ReXLiveJourney) verschijnt pas zodra
+  // iedereen heeft bevestigd en de generatie echt loopt (status 'generating').
+  const toonGeneratieScherm = Boolean(isPlanningGenereren || (isSharedMode && generationInfo?.status === 'generating') || generationError);
+  const eigenGeneratieNaam = (eigenNaam || '').trim();
+  const eigenGeneratieBevestigd = Boolean(
+    isSharedMode
+    && eigenGeneratieNaam
+    && Array.isArray(generationInfo?.confirmedBy)
+    && generationInfo.confirmedBy.includes(eigenGeneratieNaam)
+  );
+  const wachtOpGeneratieBevestiging = Boolean(
+    isSharedMode
+    && eigenGeneratieBevestigd
+    && !generationInfo?.quorumComplete
+    && generationInfo?.status !== 'generating'
+    && generationInfo?.status !== 'done'
+  );
+  const [bestemmingBezig, setBestemmingBezig] = useState(false);
+  const bestemmingBezigRef = useRef(false);
+  // Reisstijl is een gedeelde keuze (profielveld, zit in KEUZE_VELDEN): direct
+  // uit profiel afleiden en bij klikken meteen wegschrijven, zodat penhouder
+  // én viewer live dezelfde stand zien. Lokale state syncde nooit mee.
+  const reisStijl = (profiel as any).reisStijl as 'rijvakantie' | 'fly_drive' | undefined;
+  const setReisStijl = (stijl: 'rijvakantie' | 'fly_drive') => setProfiel((p: any) => ({ ...p, reisStijl: stijl }));
+  const campingStrategieRaw = (profiel as any).campingStrategie;
+  const campingStrategie: CampingStrategie | undefined = campingStrategieRaw === 'alles' || campingStrategieRaw === 'mix' || campingStrategieRaw === 'afwisselend'
+    ? campingStrategieRaw
+    : undefined;
+  const overnachtingsDagen = Math.max(1, (Number((profiel as any).totaalNachten) || 7) - 1);
+  const andereAccommodaties = normaleerAndereAccommodaties((profiel as any).andereAccommodaties);
+  const campingSpecifiekeDagen = normaleerCampingDagen((profiel as any).campingSpecifiekeDagen, overnachtingsDagen);
+
+  const kiesCampingStrategie = (strategie: CampingStrategie) => {
+    setProfiel((p: any) => ({
+      ...p,
+      campingStrategie: strategie,
+      campingOvernachtingen: true,
+      ...(strategie === 'alles'
+        ? {
+            campingSpecifiekeDagen: [],
+            andereAccommodaties: [],
+            hotelOvernachtingen: false,
+            hotelComfortNiveau: '',
+          }
+        : {
+            hotelOvernachtingen: normaleerAndereAccommodaties(p.andereAccommodaties).length > 0,
+            ...(strategie === 'mix' ? { campingSpecifiekeDagen: [] } : {}),
+          }),
+    }));
+  };
+
+  const toggleAndereAccommodatie = (type: AndereAccommodatieType) => {
+    setProfiel((p: any) => {
+      const huidig = normaleerAndereAccommodaties(p.andereAccommodaties);
+      const next = huidig.includes(type) ? huidig.filter((item) => item !== type) : [...huidig, type];
+      return {
+        ...p,
+        andereAccommodaties: next,
+        hotelOvernachtingen: next.length > 0,
+        ...(next.length === 0 ? { hotelComfortNiveau: '' } : {}),
+      };
+    });
+  };
+
+  const toggleCampingDag = (dag: number) => {
+    setProfiel((p: any) => {
+      const huidig = normaleerCampingDagen(p.campingSpecifiekeDagen, overnachtingsDagen);
+      const next = huidig.includes(dag) ? huidig.filter((item) => item !== dag) : [...huidig, dag].sort((a, b) => a - b);
+      return { ...p, campingSpecifiekeDagen: next };
+    });
+  };
+  const [showMatchWarning, setShowMatchWarning] = useState(false);
+  const [pendingVoertuig, setPendingVoertuig] = useState<any>(null);
+  const [matchDetailVoertuig, setMatchDetailVoertuig] = useState<any>(null);
+  const [voertuigPaginering, setVoertuigPaginering] = useState({ sleutel: '', limiet: 5 });
+  // Campertype is eveneens een gedeeld profielveld: direct uit profiel lezen
+  // (lokale spiegel liep bij medereizigers achter).
+  const camperType = ((profiel as any).camperType as string | null) || null;
+  const caravanType = ((profiel as any).caravanType as string | null) || null;
+  const selectCamperType = (t: string) => {
+    setProfiel((p: any) => ({ ...p, camperType: t }));
+  };
+  const selectCaravanType = (t: string) => {
+    setProfiel((p: any) => ({ ...p, caravanType: t }));
+  };
+  const [introVoltooid, setIntroVoltooid] = useState(!!skipIntro);
+  useEffect(() => { if (skipIntro) setIntroVoltooid(true); }, [skipIntro]);
+  const introGespeeldRef = useRef(false);
+  const introSessieSleutel = `${isSharedMode ? 'gedeeld' : 'solo'}:${sharedToken || 'default'}`;
+  const typingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const typeBerichtRef = useRef<{ tekst: string; isIntro?: boolean; volgendeStap?: string } | null>(null);
+  const stapOpenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (typingIntervalRef.current) {
+      clearInterval(typingIntervalRef.current);
+      typingIntervalRef.current = null;
+    }
+    if (stapOpenTimerRef.current) {
+      clearTimeout(stapOpenTimerRef.current);
+      stapOpenTimerRef.current = null;
+    }
+    typeBerichtRef.current = null;
+    // Bij een echte unmount of StrictMode-remount mag de intro opnieuw starten;
+    // anders blijft de intro-flag staan terwijl de type-interval is gestopt.
+    // Alleen een nog lopende ('bezig') intro vrijgeven; een afgeronde intro
+    // ('klaar') blijft gemarkeerd zodat pen-overname hem niet opnieuw afspeelt.
+    if (introGestartPerSessie.get(introSessieSleutel) === 'bezig') {
+      introGestartPerSessie.delete(introSessieSleutel);
+    }
+    introGespeeldRef.current = false;
+  }, []);
+  const [toasts, setToasts] = useState<Array<{id: number; message: string; type: 'error' | 'info' | 'success'}>>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeTab, setActiveTab] = useState('populair');
+  const [showAllCountries, setShowAllCountries] = useState(false);
+  // Populaire landen worden dynamisch bepaald door de meest opgeslagen
+  // bestemmingen (fallback: vaste selectie zolang er te weinig data is).
+  const [populaireLanden, setPopulaireLanden] = useState<string[]>(POPULAIRE_LANDEN);
+  const [countryImages, setCountryImages] = useState<Record<string, string>>({});
+  const [seizoenOpgehaald, setSeizoenOpgehaald] = useState<{ sleutel: string; landen: Array<{ landCode: string; landNaam: string; blokken: Array<{ label: string; waarschuwing: string; startMaand: number | null; eindMaand: number | null }> }> }>({ sleutel: '', landen: [] });
+
+  // Sleutel van de huidige combinatie land(en) + reisdata; de opgehaalde
+  // waarschuwingen horen alleen bij deze sleutel (anders niets tonen).
+  const seizoenLandNamen: string[] = Array.isArray(profiel.multiCountryLijst) && profiel.multiCountryLijst.length > 0
+    ? profiel.multiCountryLijst
+    : (profiel.bestemming ? String(profiel.bestemming).split(',').map((n: string) => n.trim()).filter(Boolean) : []);
+  const seizoenSleutel = `${[...new Set(seizoenLandNamen.map((naam: string) => WORLD_DESTINATIONS.find((d) => d.naam === naam)?.code).filter((c): c is string => Boolean(c)))].join(',')}|${profiel.startDatum || ''}|${profiel.eindDatum || ''}`;
+
+  // Seizoenswaarschuwingen uit de database ophalen zodra land én reisdata bekend zijn.
+  useEffect(() => {
+    if (profiel.datumsFlexibel || !profiel.startDatum || !profiel.eindDatum) return;
+    const [codesDeel, startDeel, eindDeel] = seizoenSleutel.split('|');
+    const codes = codesDeel.split(',').filter(Boolean);
+    if (codes.length === 0 || !startDeel || !eindDeel) return;
+    const sleutel = seizoenSleutel;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      fetch(`/api/seizoen?landen=${codes.join(',')}&start=${startDeel}&eind=${eindDeel}`, { signal: controller.signal })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          const alleLanden = Array.isArray(data?.landen) ? data.landen : [];
+          const landen = alleLanden.filter((l: { blokken?: unknown }) => Array.isArray(l.blokken) && l.blokken.length > 0);
+          setSeizoenOpgehaald({ sleutel, landen });
+        })
+        .catch(() => undefined);
+    }, 400);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [seizoenSleutel, profiel.datumsFlexibel, profiel.startDatum, profiel.eindDatum]);
+
+  const isHuurCamperOfCaravan = profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan';
+  const huurVoertuigVoorkeurVeld = isHuurCamperOfCaravan && reisStijl !== 'fly_drive' ? (
+    <div className={`space-y-3 p-4 ${PREMIUM_PANE_CLASS}`}>
+      <div>
+        <label className="block text-xs font-bold text-[#0B2735] mb-1">
+          Welk comfortniveau verwachten jullie van de {profiel.voertuigType === 'huur_caravan' ? 'caravan' : 'camper'}?
+        </label>
+        <p className="text-[10px] text-gray-500">ReX gebruikt dit om de voertuigmatches beter op jullie wensen af te stemmen.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        {HUUR_VOERTUIG_LUXE_OPTIES.map((optie) => {
+          const actief = profiel.verwachtLuxeNiveau === optie.label;
+          return (
+            <button
+              key={optie.label}
+              type="button"
+              aria-pressed={actief}
+              onClick={() => setProfiel((p: Record<string, unknown>) => ({ ...p, verwachtLuxeNiveau: optie.label }))}
+              className={`relative p-3.5 ${selectieKaartClass(actief)}`}
+            >
+              <span className="block text-xs font-extrabold">{optie.label}</span>
+              <span className={`block text-[10px] mt-1 ${actief ? 'text-white/60' : 'text-gray-500'}`}>{optie.beschrijving}</span>
+              {actief && <Check className="absolute right-2.5 top-2.5 h-3.5 w-3.5 text-[#F1C96B]" strokeWidth={3} />}
+            </button>
+          );
+        })}
+      </div>
+      <div>
+        <label htmlFor="voertuig-eigen-voorkeuren" className={PREMIUM_LABEL_CLASS}>
+          Eigen voorkeuren (optioneel)
+        </label>
+        <textarea
+          key={profiel.voertuigEigenVoorkeuren || ''}
+          id="voertuig-eigen-voorkeuren"
+          defaultValue={profiel.voertuigEigenVoorkeuren || ''}
+          onBlur={(e) => {
+            const voorkeuren = e.currentTarget.value.trim();
+            if (voorkeuren !== (profiel.voertuigEigenVoorkeuren || '')) {
+              setProfiel((p: Record<string, unknown>) => ({ ...p, voertuigEigenVoorkeuren: voorkeuren }));
+            }
+          }}
+          rows={2}
+          placeholder="Bijv. eigen douche, zonnepanelen of een ruime koelkast..."
+          className={`${PREMIUM_FIELD_CLASS} resize-y font-medium`}
+        />
+      </div>
+    </div>
+  ) : null;
+  const [geocodeBestemming, setGeocodeBestemming] = useState<{
+    query: string;
+    coords: [number, number];
+    countryCode?: string;
+  } | null>(null);
+  const [geocodeReisStart, setGeocodeReisStart] = useState<{
+    query: string;
+    coords: [number, number];
+  } | null>(null);
+  const bestemmingLabel = displayBestemming === 'Nog te kiezen' ? '' : displayBestemming;
+  // De vrije-tekst invoer is bedoeld voor een specifieke regio/stad. Landen die
+  // via de kaartkaarten zijn gekozen horen daar niet als "regio" te verschijnen.
+  const bestemmingVeldDelen = String(profiel.bestemming || '').split(',').map((n: string) => n.trim()).filter(Boolean);
+  const bestemmingVeldIsAlleenLanden = bestemmingVeldDelen.length > 0
+    && bestemmingVeldDelen.every((naam: string) => WORLD_DESTINATIONS.some((land) => land.naam === naam));
+  const specifiekeRegioWaarde = bestemmingVeldIsAlleenLanden ? '' : (profiel.bestemming || '');
+  function clearCountrySelection<T extends { bestemming?: string; multiCountryLijst?: string[] }>(profile: T) {
+    const countryNames = profile.bestemming
+      ? profile.bestemming.split(',').map((name) => name.trim()).filter(Boolean)
+      : [];
+    const bestemmingIsLanden = countryNames.length > 0
+      && countryNames.every((name) => WORLD_DESTINATIONS.some((country) => country.naam === name));
+    return {
+      ...profile,
+      bestemming: bestemmingIsLanden ? '' : profile.bestemming,
+      multiCountryLijst: [] as string[],
+    };
+  }
+  const eindpuntQuery = reisStijl === 'fly_drive'
+    ? (profiel.locatiesZelfde ? profiel.vertrekLocatie : profiel.aankomstLocatie).trim()
+    : '';
+  const bestemmingQuery = (reisStijl === 'fly_drive'
+    ? eindpuntQuery
+    : bestemmingLabel || profiel.bestemming
+  ).trim();
+  const bestemmingCoords = geocodeBestemming && geocodeBestemming.query === bestemmingQuery
+    ? geocodeBestemming.coords
+    : null;
+  const startpuntQuery = profiel.vertrekLocatie.trim();
+  const autoDetectedCountry = reisStijl === 'fly_drive'
+    && startpuntQuery
+    && eindpuntQuery
+    && geocodeBestemming
+    && geocodeBestemming.query === eindpuntQuery
+    && geocodeBestemming.countryCode
+    ? WORLD_DESTINATIONS.find((country) => country.code === geocodeBestemming.countryCode)
+    : undefined;
+  const reisStartCoords = geocodeReisStart && geocodeReisStart.query === startpuntQuery
+    ? geocodeReisStart.coords
+    : null;
+
+  const meerlandenLijst: string[] = React.useMemo(
+    () => (Array.isArray(profiel.multiCountryLijst) ? profiel.multiCountryLijst : []),
+    [profiel.multiCountryLijst],
+  );
+  const meerlandenWaarschuwingenLijst = meerlandenWaarschuwingen(meerlandenLijst, {
+    nachten: Number(profiel.totaalNachten) || null,
+    isFlyDrive: reisStijl === 'fly_drive',
+  });
+  const heeftWeinigNachten = meerlandenWaarschuwingenLijst.some((w) => w.id === 'weinig-nachten');
+  const landenCombinatie = controleerLandenCombinatie(meerlandenLijst);
+  const autoDetectGebied = autoDetectedCountry ? landReisgebied(autoDetectedCountry.naam) : null;
+  const autoDetectConflicten = autoDetectGebied
+    ? meerlandenLijst.filter((naam: string) => {
+        const gebied = landReisgebied(naam);
+        return gebied !== null && gebied.id !== autoDetectGebied.id;
+      })
+    : [];
+  const autoDetectConflictMelding = autoDetectedCountry && autoDetectConflicten.length > 0
+    ? `Je start- en eindpunt liggen in ${autoDetectedCountry.naam} (${autoDetectGebied?.label}). De gekozen landen ${autoDetectConflicten.join(', ')} vallen buiten dit reisgebied. Verwijder ${autoDetectConflicten.length === 1 ? 'dit land' : 'deze landen'} of pas je locaties aan.`
+    : null;
+  const landenBlokkade = !landenCombinatie.compatibel
+    ? landenCombinatie.melding
+    : autoDetectConflictMelding;
+
+  // Geocode bestemming voor de live journey-kaart
+  useEffect(() => {
+    let cancelled = false;
+    if (!bestemmingQuery) return;
+    const timer = setTimeout(() => {
+      geocodeLocatie(bestemmingQuery, true).then((place) => {
+        if (!cancelled && place) {
+          setGeocodeBestemming({
+            query: bestemmingQuery,
+            coords: [place.lng, place.lat],
+            countryCode: place.countryCode,
+          });
+        }
+      });
+    }, 800);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [bestemmingQuery, reisStijl]);
+
+  useEffect(() => {
+    if (!startpuntQuery) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      geocodeLocatie(startpuntQuery, reisStijl === 'fly_drive').then((coords) => {
+        if (!cancelled && coords) {
+          setGeocodeReisStart({
+            query: startpuntQuery,
+            coords: [coords.lng, coords.lat],
+          });
+        }
+      });
+    }, 800);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [startpuntQuery, reisStijl]);
+
+  useEffect(() => {
+    if (reisStijl !== 'fly_drive' || !startpuntQuery || !eindpuntQuery || !geocodeBestemming) return;
+    if (geocodeBestemming.query !== eindpuntQuery || !geocodeBestemming.countryCode) return;
+    const country = WORLD_DESTINATIONS.find((item) => item.code === geocodeBestemming.countryCode);
+    if (!country) return;
+
+    setProfiel((previous: { multiCountryLijst?: string[]; [key: string]: unknown }) => (
+      previous.multiCountryLijst && previous.multiCountryLijst.length > 0
+        ? previous
+        : { ...previous, multiCountryLijst: [country.naam] }
+    ));
+  }, [reisStijl, startpuntQuery, eindpuntQuery, geocodeBestemming, setProfiel]);
+
+  // Bouw de kaart uitsluitend uit locatiegegevens van de reiziger en de AI-planning.
+  const journeyData = React.useMemo<JourneyData>(() => buildJourneyPreview({
+    profiel,
+    bestemmingCoords,
+    reisStartCoords,
+    displayBestemming,
+    displayVertrek,
+    countryImages,
+    reisStijl,
+    bestemmingLabel,
+    eindpuntQuery,
+    startpuntQuery,
+    meerlandenLijst,
+  }), [profiel, bestemmingCoords, reisStartCoords, displayBestemming, displayVertrek, countryImages, reisStijl, bestemmingLabel, eindpuntQuery, startpuntQuery, meerlandenLijst]);
+
+  // Houd de kaartreferentie stabiel zolang de inhoud gelijk blijft: voorkomt
+  // flikker/herstart van route-, camper- en markeranimaties bij bevestigingen.
+  const journeyDataSleutel = React.useMemo(() => JSON.stringify(journeyData), [journeyData]);
+  const stabieleJourneyData = React.useMemo(() => journeyData, [journeyDataSleutel]);
+
+  const handleJourneyEdit = (section: JourneyEditSection) => {
+    if (toonGeneratieScherm) return;
+
+    const targetStep = {
+      destination: 'reisstijl',
+      dates: 'datums',
+      travelers: 'gezelschap',
+      pace: 'tempo_budget',
+      vehicle: reisStijl === 'fly_drive' ? 'genereren_klaar' : 'voertuig_details',
+      preferences: 'tempo_budget',
+      routeStyle: 'genereren_klaar',
+    }[section];
+    setReturnToStap('overzicht_afronding');
+    setStap(targetStep);
+    if (isPenHolder && sharedToken && broadcastInteractie) {
+      broadcastInteractie(sharedToken, 'stap_wijziging', { stap: targetStep, by: eigenNaam || penHolderNaam || null });
+    }
+  };
+
+  const filteredDestinations = React.useMemo(() => {
+    let lijst = WORLD_DESTINATIONS;
+    if (!showAllCountries) {
+      if (activeTab === 'populair') {
+        lijst = WORLD_DESTINATIONS.filter((d) => populaireLanden.includes(d.naam));
+      } else if (activeTab === 'europa') {
+        lijst = WORLD_DESTINATIONS.filter((d) => d.regio === 'Europa');
+      } else if (activeTab === 'noord_amerika') {
+        lijst = WORLD_DESTINATIONS.filter((d) => d.regio === 'Noord-Amerika');
+      } else if (activeTab === 'zuid_amerika') {
+        lijst = WORLD_DESTINATIONS.filter((d) => d.regio === 'Zuid-Amerika');
+      } else if (activeTab === 'oceanie') {
+        lijst = WORLD_DESTINATIONS.filter((d) => d.regio === 'Oceanië');
+      } else if (activeTab === 'afrika') {
+        lijst = WORLD_DESTINATIONS.filter((d) => d.regio === 'Afrika');
+      }
+    }
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      lijst = lijst.filter((d) => d.naam.toLowerCase().includes(q));
+    }
+    return lijst;
+  }, [activeTab, searchQuery, showAllCountries, autoDetectedCountry, populaireLanden]);
+
+  // Haal de meest gekozen landen op uit alle opgeslagen reizen en vul daarmee
+  // het "Populair"-tabblad. Bij te weinig data blijft de vaste selectie staan.
+  useEffect(() => {
+    let actief = true;
+    (async () => {
+      try {
+        const res = await fetch('/api/populaire-reizen?limit=12');
+        const data = await res.json();
+        if (!actief || !data?.success || !Array.isArray(data.reizen)) return;
+        const namen = WORLD_DESTINATIONS.map((d) => d.naam);
+        const gekozen = data.reizen
+          .map((r: any) => {
+            const land = String(r?.land || '').trim();
+            return namen.find((n) => n.toLowerCase() === land.toLowerCase());
+          })
+          .filter((n: string | undefined): n is string => Boolean(n));
+        if (gekozen.length >= 3) {
+          setPopulaireLanden(Array.from(new Set(gekozen)));
+        }
+      } catch {
+        // Stil falen: de vaste selectie blijft dan zichtbaar.
+      }
+    })();
+    return () => {
+      actief = false;
+    };
+  }, []);
+
+  // Landfoto's pas laden wanneer de bestemmingsstap echt open is, met een
+  // kleine concurrency: niet 40+ Wikipedia-verzoeken tegelijk bij het openen
+  // van de wizard (dat gaf rate-limits/404-flood en trage UI).
+  useEffect(() => {
+    if (stap !== 'reisstijl') return;
+    let cancelled = false;
+    const fetchAllImages = async () => {
+      const missing = WORLD_DESTINATIONS.filter((d) => !countryImages[d.code]);
+      if (missing.length === 0) return;
+      const wachtrij = [...missing];
+      const worker = async () => {
+        while (!cancelled && wachtrij.length > 0) {
+          const land = wachtrij.shift()!;
+          const src = await fetchDestinationImage(land.naam);
+          if (cancelled) return;
+          if (src) {
+            setCountryImages((prev) => (prev[land.code] ? prev : { ...prev, [land.code]: src }));
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(4, wachtrij.length) }, () => worker()));
+    };
+    void fetchAllImages();
+    return () => { cancelled = true; };
+  }, [stap]);
+
+  const showToast = (message: string, type: 'error' | 'info' | 'success' = 'error') => {
+    const id = Date.now();
+    setToasts(prev => [...prev, { id, message, type }]);
+    setTimeout(() => {
+      setToasts(prev => prev.filter(t => t.id !== id));
+    }, 4000);
+  };
+
+  // Vangnet: ook bij geladen, gedeelde of razendsnel gekozen profielen mag er
+  // nooit een onlogische landencombinatie in de state blijven staan.
+  useEffect(() => {
+    if (meerlandenLijst.length < 2 || landenCombinatie.compatibel) return;
+    const eersteGebied = landReisgebied(meerlandenLijst[0]);
+    if (!eersteGebied) return;
+    const behouden = meerlandenLijst.filter((naam, index) => index === 0 || landReisgebied(naam)?.id === eersteGebied.id);
+    const verwijderd = meerlandenLijst.filter((naam) => !behouden.includes(naam));
+    if (verwijderd.length === 0) return;
+    const sleutel = meerlandenLijst.join('|');
+    if (landenSanitatieRef.current === sleutel) return;
+    landenSanitatieRef.current = sleutel;
+    setProfiel((prev: any) => {
+      const vorigeLijst: string[] = Array.isArray(prev.multiCountryLijst) ? prev.multiCountryLijst : [];
+      const magBlijven = (naam: string) => behouden.includes(naam);
+      const nieuweLijst = vorigeLijst.filter(magBlijven);
+      const vorigeAlsTekst = vorigeLijst.join(', ');
+      return {
+        ...prev,
+        multiCountryLijst: nieuweLijst,
+        bestemming: String(prev.bestemming || '').trim() === vorigeAlsTekst ? nieuweLijst.join(', ') : prev.bestemming,
+      };
+    });
+    showToast(`${verwijderd.join(', ')} ${verwijderd.length === 1 ? 'valt' : 'vallen'} buiten het reisgebied van ${meerlandenLijst[0]} en ${verwijderd.length === 1 ? 'is' : 'zijn'} verwijderd.`, 'info');
+  }, [meerlandenLijst, landenCombinatie.compatibel]);
+
+  // Swipe gesture handler for step navigation
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (!touchStartRef.current) return;
+    const touchEnd = e.changedTouches[0];
+    const deltaX = touchEnd.clientX - touchStartRef.current.x;
+    const deltaY = touchEnd.clientY - touchStartRef.current.y;
+    
+    // Only trigger on horizontal swipe with sufficient distance
+    if (Math.abs(deltaX) > 50 && Math.abs(deltaX) > Math.abs(deltaY) * 2) {
+      const currentIndex = STAPPEN_LIJST.findIndex(s => s.id === stap);
+      if (currentIndex === -1) return;
+      
+      if (deltaX < 0 && currentIndex < STAPPEN_LIJST.length - 1) {
+        // Swipe left - next step
+        const nextStep = STAPPEN_LIJST[currentIndex + 1].id;
+        if (profiel.gekozenHuurVoertuig || nextStep !== 'voertuig_keuze') {
+          setStap(nextStep);
+          if (isPenHolder && sharedToken && broadcastInteractie) {
+            broadcastInteractie(sharedToken, 'stap_wijziging', { stap: nextStep });
+          }
+        }
+      } else if (deltaX > 0 && currentIndex > 0) {
+        // Swipe right - previous step
+        const prevStep = STAPPEN_LIJST[currentIndex - 1].id;
+        setStap(prevStep);
+        if (isPenHolder && sharedToken && broadcastInteractie) {
+          broadcastInteractie(sharedToken, 'stap_wijziging', { stap: prevStep });
+        }
+      }
+    }
+    touchStartRef.current = null;
+  };
+
+  const gebruikersNaam = eigenNaam && eigenNaam.trim() !== '' && eigenNaam !== 'Reiziger' ? eigenNaam : (profiel.username && profiel.username.trim() !== '' && profiel.username !== 'Reiziger' ? profiel.username : '');
+
+  // Single scroll effect: scroll the chat container directly (no page jump)
+  useEffect(() => {
+    const shouldScroll = berichten.length > 0 || gebezigdeTekst || rexTypt;
+    if (!shouldScroll) return;
+
+    const container = chatContainerRef.current;
+    if (!container) return;
+
+    const isTyping = rexTypt && gebezigdeTekst;
+    requestAnimationFrame(() => {
+      if (isTyping) {
+        // Instant incremental scroll during typing (smooth because updates are small)
+        container.scrollTop = container.scrollHeight;
+      } else {
+        // Smooth scroll to bottom for new messages
+        container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+      }
+    });
+  }, [berichten, gebezigdeTekst, rexTypt, stap]);
+
+  // Initial scroll to bottom on mount
+  useEffect(() => {
+    requestAnimationFrame(() => {
+      const container = chatContainerRef.current;
+      if (container) container.scrollTop = container.scrollHeight;
+    });
+  }, []);
+
+  // Broadcast stap-wijziging naar alle andere tabs, zodat iedereen dezelfde
+  // stap ziet (ook bij 'Bevestig' knoppen, niet alleen swipe en handleJourneyEdit).
+  // Alleen de penhouder zendt uit: viewers volgen de penhouder via de
+  // server-presence. Zo kan een (reloadende) viewer de penhouder nooit
+  // terugzetten naar een oude stap.
+  useEffect(() => {
+    if (!isSharedMode || !sharedToken || !broadcastInteractie || !isPenHolder) return;
+    broadcastInteractie(sharedToken, 'stap_wijziging', { stap, by: eigenNaam || penHolderNaam || null });
+  }, [stap, isSharedMode, sharedToken, broadcastInteractie, isPenHolder, eigenNaam, penHolderNaam]);
+
+  useEffect(() => {
+    if (skipIntro || stap !== 'gezelschap') return;
+    const introNaam = eigenNaam && eigenNaam.trim() !== '' && eigenNaam !== 'Reiziger'
+      ? eigenNaam
+      : (profiel.voorWie && profiel.voorWie.trim() !== '' ? profiel.voorWie : '');
+    const naam = introNaam ? `, ${introNaam}` : '';
+    // In gedeelde modus: altijd lokale eigenNaam gebruiken, introTekst negeren
+    const tekst = isSharedMode
+      ? `Hoi${naam}! 👋 Ik ben ReX, jullie persoonlijke reisassistent. Vertel me stap voor stap wat jullie willen — ik denk mee over de mooiste route, fijne campings en een planning die écht past. Jullie plannen samen, dus we beginnen met de groep: met wie gaan jullie op reis?`
+      : `Hoi${naam}! 👋 Ik ben ReX, jouw persoonlijke reisassistent. Vertel me stap voor stap wat je wilt — ik denk mee over de mooiste route, fijne campings en een planning die écht bij jou past. Laten we beginnen: met wie ga je op reis?`;
+    // Elke tab mag zijn eigen intro afspelen met zijn eigen eigenNaam, ook in
+    // gedeelde modus. introTekst (gedeelde introductie) wordt dan genegeerd
+    // zodat elke tab zijn eigen naam in de ReX-tekst ziet.
+    const introAanwezig = berichten.some((m: any) =>
+      m.afzender === 'rex' && m.tekst.startsWith('Hoi') && m.tekst.includes('Ik ben ReX')
+    );
+    if (introAanwezig) {
+      introGestartPerSessie.set(introSessieSleutel, 'klaar');
+      setIntroVoltooid(true);
+      return;
+    }
+    // Intro is in deze sessie al afgerond (bijv. pen-overname/remount):
+    // nooit opnieuw afspelen.
+    if (introGestartPerSessie.get(introSessieSleutel) === 'klaar' || introGespeeldRef.current) {
+      setIntroVoltooid(true);
+      return;
+    }
+    if (rexTypt) return;
+    introGespeeldRef.current = true;
+    introGestartPerSessie.set(introSessieSleutel, 'bezig');
+    setIntroVoltooid(false);
+    startTypeAnimatie(tekst, undefined, true);
+  }, [stap, isPenHolder, penHolderTypt, eigenNaam, berichten]);
+
+  const voegBerichtToe = (afzender: 'rex' | 'gebruiker', tekst: string) => {
+    setBerichten((prev) => {
+      // Voorkom dubbele identieke berichten (bijv. lokale afronding + server-sync).
+      const genormaliseerd = String(tekst || '').replace(/\s+/g, ' ').trim().toLowerCase();
+      if (prev.some((m: any) => m?.afzender === afzender && String(m?.tekst || '').replace(/\s+/g, ' ').trim().toLowerCase() === genormaliseerd)) {
+        return prev;
+      }
+      return [
+        ...prev,
+        { id: `${Date.now()}-${Math.random()}`, afzender, tekst, tijdstip: new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) },
+      ];
+    });
+  };
+
+  // De persoonlijke intro hoort altijd bovenaan de chat, ook als hij later
+  // klaar is dan een gesynchroniseerd bericht van een reisgenoot.
+  const voegIntroBerichtToe = (tekst: string) => {
+    setBerichten((prev) => {
+      const heeftIntro = prev.some((m: any) => m?.afzender === 'rex' && typeof m.tekst === 'string' && m.tekst.startsWith('Hoi') && m.tekst.includes('Ik ben ReX'));
+      if (heeftIntro) return prev;
+      return [
+        { id: `${Date.now()}-${Math.random()}`, afzender: 'rex', tekst, tijdstip: new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) },
+        ...prev,
+      ];
+    });
+  };
+
+  // Als een gebruiker al een keuze bevestigt terwijl ReX nog typt (bijv. de
+  // intro), de lopende tekst eerst als bericht afronden. Anders verdwijnt dat
+  // bericht stil doordat startTypeAnimatie de interval vervangt.
+  const finaliseerTypAnimatie = () => {
+    const pending = typeBerichtRef.current;
+    if (typingIntervalRef.current) {
+      clearInterval(typingIntervalRef.current);
+      typingIntervalRef.current = null;
+    }
+    if (pending?.volgendeStap && pending.volgendeStap !== 'genereren_klaar' && stapOpenTimerRef.current) {
+      clearTimeout(stapOpenTimerRef.current);
+      stapOpenTimerRef.current = null;
+      setStap(pending.volgendeStap);
+    }
+    if (!pending) return;
+    typeBerichtRef.current = null;
+    setRexTypt(false);
+    setGebezigdeTekst('');
+    if (pending.isIntro) {
+      voegIntroBerichtToe(pending.tekst);
+      introGestartPerSessie.set(introSessieSleutel, 'klaar');
+      setIntroVoltooid(true);
+    } else {
+      voegBerichtToe('rex', pending.tekst);
+    }
+    // De persoonlijke intro wordt niet als remote-typstatus gedeeld.
+    if (!pending.isIntro && isSharedMode && sharedToken) {
+      void broadcastTypt(sharedToken, false);
+    }
+  };
+
+  const startTypeAnimatie = (volledigeTekst: string, volgendeStap?: string, isIntro?: boolean) => {
+    // Tijd-gebaseerd typen: duur schaalt met de lengte maar blijft begrensd,
+    // zodat ReX rustig typt en de volgende vraag/popup pas daarna verschijnt.
+    // Een iets langzamer tarief (22ms/teken in plaats van 16) maakt het
+    // op beide schermen beter zichtbaar en werkt goed met interval-throttling.
+    if (typingIntervalRef.current || typeBerichtRef.current) finaliseerTypAnimatie();
+    typeBerichtRef.current = { tekst: volledigeTekst, isIntro, volgendeStap };
+    setRexTypt(true);
+    setGebezigdeTekst('');
+    // ReX begint eerst met typen; het formulier verschijnt na een korte beat
+    // (nooit pas na de volledige typemachine). De intro wacht wel volledig.
+    if (stapOpenTimerRef.current) {
+      clearTimeout(stapOpenTimerRef.current);
+      stapOpenTimerRef.current = null;
+    }
+    // De laatste generatiestap pas tonen als ReX volledig is uitgetypt;
+    // overige stappen verschijnen na de korte beat zodat de flow vlot blijft.
+    if (volgendeStap && volgendeStap !== 'genereren_klaar') {
+      const korteBeat = Math.min(900, Math.max(450, volledigeTekst.length * 3));
+      stapOpenTimerRef.current = setTimeout(() => {
+        stapOpenTimerRef.current = null;
+        setStap(volgendeStap);
+      }, korteBeat);
+    }
+    // Live typindicator naar alle gedeelde-reis tabs (penhouder stuurt,
+    // viewers ontvangen via typt_wijziging broadcast). Niet voor de intro:
+    // elke browser typt zijn eigen intro met zijn eigen naam.
+    const stuurTyptBroadcast = Boolean(isSharedMode && sharedToken && !isIntro);
+    const zendTypt = (typt: boolean, tekst?: string) => {
+      if (stuurTyptBroadcast && sharedToken) {
+        void broadcastTypt(sharedToken, typt, tekst);
+      }
+    };
+    zendTypt(true);
+    // Rustig type-tempo (±30ms per teken, begrensd) zodat ReX goed leesbaar
+    // typt. De intro mag iets vlotter zodat het wachten op het formulier kort blijft.
+    const duurMs = isIntro
+      ? Math.min(4200, Math.max(1400, volledigeTekst.length * 22))
+      : Math.min(1800, Math.max(700, volledigeTekst.length * 9));
+    const gestartOp = Date.now();
+    const interval = setInterval(() => {
+      const voortgang = Math.min(1, (Date.now() - gestartOp) / duurMs);
+      const nieuweTekst = volledigeTekst.slice(0, Math.floor(voortgang * volledigeTekst.length));
+      setGebezigdeTekst(nieuweTekst);
+      // Throttled broadcast van de incrementele typ-tekst zodat medereizigers
+      // dezelfde typ-animatie zien (niet pas de finale tekst).
+      // Geen incrementele tekst meer sturen: de viewer toont een nette
+      // generieke 'ReX typt…-indicator en krijgt de tekst als 1 bericht.
+      if (voortgang >= 1) {
+        clearInterval(interval);
+        if (typingIntervalRef.current === interval) typingIntervalRef.current = null;
+        typeBerichtRef.current = null;
+        setRexTypt(false);
+        setGebezigdeTekst('');
+        if (isIntro) {
+          voegIntroBerichtToe(volledigeTekst);
+          introGestartPerSessie.set(introSessieSleutel, 'klaar');
+          setIntroVoltooid(true);
+        } else {
+          voegBerichtToe('rex', volledigeTekst);
+        }
+        if (volgendeStap === 'genereren_klaar') {
+          setStap(volgendeStap);
+        }
+        // Typindicator uitzetten voor alle andere tabs (niet voor de intro).
+        zendTypt(false);
+      }
+    }, 50);
+    typingIntervalRef.current = interval;
+  };
+
+  // Bij het wijzigen vanuit de eindcontrole (review) keren we na bevestiging
+  // direct terug naar de eindcontrole in plaats van de hele wizard opnieuw
+  // door te lopen. Alleen de voertuigdetails-stap blijft verplicht.
+  const volgendeStapNaBevestiging = (standaard: string) =>
+    directNaarReviewRef.current && returnToStap === 'genereren_klaar' && standaard !== 'voertuig_details' ? 'genereren_klaar' : standaard;
+
+  const vorigeStapVoor = (huidige: string): string | null => {
+    if (huidige === 'reisstijl') return 'gezelschap';
+    if (huidige === 'datums') return 'reisstijl';
+    if (huidige === 'voertuig_keuze') return 'datums';
+    if (huidige === 'voertuig_details') return 'voertuig_keuze';
+    if (huidige === 'tempo_budget') {
+      const vt = profiel.voertuigType;
+      const heeftDetails = vt === 'eigen_camper' || vt === 'eigen_caravan'
+        || ((vt === 'huur_camper' || vt === 'huur_caravan') && reisStijl !== 'fly_drive');
+      return heeftDetails ? 'voertuig_details' : 'voertuig_keuze';
+    }
+    if (huidige === 'genereren_klaar') return 'tempo_budget';
+    return null;
+  };
+
+  const vraagTekstVoorStap = (doel: string): string => {
+    if (doel === 'gezelschap') {
+      return 'Laten we het gezelschap opnieuw bekijken: met wie gaan jullie op avontuur?';
+    }
+    if (doel === 'reisstijl') {
+      return `Jullie kozen eerder voor ${profiel.bestemming || displayBestemming || 'deze bestemming'}. Willen jullie de reisstijl of bestemming aanpassen?`;
+    }
+    if (doel === 'datums') {
+      const periode = profiel.datumsFlexibel
+        ? (Number(profiel.totaalNachten) > 0 ? `flexibel, circa ${profiel.totaalNachten} nachten` : 'nog flexibel')
+        : (profiel.startDatum && profiel.eindDatum ? `${profiel.startDatum} t/m ${profiel.eindDatum}` : 'nog niet gekozen');
+      return `Jullie reisperiode stond op ${periode}. Klopt dat nog, of passen we de datums aan?`;
+    }
+    if (doel === 'voertuig_keuze') {
+      return `Jullie voertuig stond eerder op ${profiel.voertuigType || 'nog geen keuze'}. Willen jullie een ander voertuig kiezen?`;
+    }
+    if (doel === 'voertuig_details') {
+      return 'Laten we de voertuigdetails opnieuw bekijken. Kies het type dat het beste bij jullie past.';
+    }
+    if (doel === 'tempo_budget') {
+      return 'Jullie sfeer, reistempo en budget zijn bijna rond. Willen jullie hier nog iets aan aanpassen?';
+    }
+    if (doel === 'genereren_klaar') {
+      return 'Jullie wensen zijn compleet. Kijk de laatste controle na of pas iets aan.';
+    }
+    return 'Laten we de vorige keuze nog eens bekijken.';
+  };
+
+  const gaNaarVorigeVraag = () => {
+    const vorige = vorigeStapVoor(stap);
+    if (!vorige) return;
+    if (typingIntervalRef.current || typeBerichtRef.current) finaliseerTypAnimatie();
+    directNaarReviewRef.current = false;
+    reviewHeropenenRef.current = false;
+    setStap(vorige);
+    startTypeAnimatie(vraagTekstVoorStap(vorige));
+    if (isPenHolder && sharedToken && broadcastInteractie) {
+      broadcastInteractie(sharedToken, 'stap_wijziging', { stap: vorige, by: eigenNaam || penHolderNaam || null });
+    }
+  };
+
+  // ----- Chat, typanimatie en stapovergangen -----
+  const reageerLokaal = (gebruikersTekst: string, rexAntwoord: string, volgendeStap?: string) => {
+    // Eerst een eventueel nog lopend ReX-bericht afronden, zodat de volgorde
+    // (ReX eerder, dan deze gebruikerskeuze, dan het nieuwe antwoord) klopt.
+    if (typingIntervalRef.current || typeBerichtRef.current) finaliseerTypAnimatie();
+    voegBerichtToe('gebruiker', gebruikersTekst);
+    startTypeAnimatie(rexAntwoord, volgendeStap);
+  };
+
+  // Stapbevestiging in gedeelde modus: eerst naar de server (penhouder),
+  // daarna altijd door naar de volgende stap. Het pen-model maakt een
+  // losse conflictmelding overbodig: wie de pen heeft, beslist.
+  const gaVerderNaBevestiging = (stapSleutel: string, profielVoorServer: any, gaVerder: () => void) => {
+    // Serverbevestiging op de achtergrond: de gebruiker ziet direct de volgende
+    // ReX-chat en de stapovergang, zonder te wachten op een netwerkroundtrip.
+    if (isSharedMode && shareRole !== 'view' && onBevestigStap) {
+      void onBevestigStap(stapSleutel, profielVoorServer).catch(() => null);
+    }
+    // Elke gebruiker die bevestigt, gaat lokaal door naar de volgende stap.
+    // De stap_wijziging-broadcast (via useEffect op stap) zorgt ervoor dat
+    // alle medereizigers dezelfde stap zien. Alleen de penhouder schrijft
+    // daadwerkelijk naar de server; viewers zenden hun stap-wijziging uit
+    // als UI-sync, maar de server-keuze van de penhouder blijft leidend.
+    gaVerder();
+  };
+
+  // ----- Stapbevestigingen en validatie -----
+  const handleBevestigGezelschap = () => {
+    if (!profiel.gezelschap) {
+      showToast('Kies eerst met wie je op avontuur gaat.');
+      return;
+    }
+    if ((profiel.gezelschap !== 'Solo' && profiel.gezelschap !== 'Stel') && (!profiel.aantalPersonen || profiel.aantalPersonen < 1)) {
+      showToast('Voer het aantal volwassenen in.');
+      return;
+    }
+    const totaalPers = (profiel.aantalPersonen || 2) + (profiel.aantalKinderen || 0);
+    const gezelschap = profiel.gezelschap || 'Stel';
+    
+    // Contextual ReX response based on group type
+    let rexReactie = '';
+    if (gezelschap === 'Gezin' && profiel.aantalKinderen > 0) {
+      rexReactie = `Perfect! Een gezin met ${profiel.aantalKinderen} kind${profiel.aantalKinderen > 1 ? 'eren' : ''} ik focus op fijne, korte etappes en kind vriendelijke stops en verblijven.`;
+    } else if (gezelschap === 'Solo') {
+      rexReactie = `Lekker! Solo op pad — dan heb je alle vrijheid. Ik zoek de meest avontuurlijke routes en solo-vriendelijke campings voor je uit.`;
+    } else if (gezelschap === 'Persoonlijk' && profiel.voorWie) {
+      rexReactie = `Wat een mooi gebaar een roadtrip voor ${profiel.voorWie}! Daar maken we samen een onvergetelijke reis van.`;
+    } else {
+      rexReactie = `Mooi! ${totaalPers} personen aan boord${profiel.huisdierenMee ? ' — inclusief huisdier(en) 🐾, ik zoek alleen huisdiervriendelijke overnachtingslocaties en activiteiten' : ''}.`;
+    }
+    
+    void gaVerderNaBevestiging('gezelschap', profiel, () => reageerLokaal(
+      `${gezelschap}: ${profiel.aantalPersonen || 2} volwassenen${profiel.aantalKinderen ? `, ${profiel.aantalKinderen} kinderen` : ''}${profiel.huisdierenMee ? ' 🐾' : ''}`,
+      rexReactie,
+      volgendeStapNaBevestiging('reisstijl')
+    ));
+  };
+
+  const handleBevestigDatums = () => {
+    if (landenBlokkade) {
+      showToast(landenBlokkade);
+      return;
+    }
+    if (profiel.datumsFlexibel) {
+      const nachten = Number(profiel.totaalNachten) || 0;
+      if (nachten < 1) {
+        showToast('Vul een geschatte reisduur van minimaal 1 nacht in.');
+        return;
+      }
+      if ((profiel.multiCountryLijst?.length || 0) >= 2 && heeftEchtTeWeinigNachten(profiel.multiCountryLijst || [], nachten) && !meerlandenAkkoord) {
+        showToast('Bevestig eerst dat je begrijpt dat er weinig nachten per land zijn.');
+        return;
+      }
+      void gaVerderNaBevestiging('datums', profiel, () => reageerLokaal(
+        `Flexibele data (circa ${nachten} nachten)`,
+        `Geen probleem, de exacte data kunnen later. Ik houd voorlopig rekening met ongeveer ${nachten} nachten en plan daarop de route.`,
+        volgendeStapNaBevestiging('voertuig_keuze')
+      ));
+      return;
+    }
+    if (!profiel.startDatum || !profiel.eindDatum) {
+      showToast('Selecteer eerst een begin- en einddatum voor je reis.');
+      return;
+    }
+    if (profiel.eindDatum < profiel.startDatum) {
+      showToast('Einddatum moet na begindatum liggen.');
+      return;
+    }
+    if ((profiel.totaalNachten || 0) === 0) {
+      showToast('Kies een reisperiode van minimaal 1 nacht.');
+      return;
+    }
+    const nachten = profiel.totaalNachten || 0;
+    if ((profiel.multiCountryLijst?.length || 0) >= 2 && heeftEchtTeWeinigNachten(profiel.multiCountryLijst || [], nachten) && !meerlandenAkkoord) {
+      showToast('Bevestig eerst dat je begrijpt dat er weinig nachten per land zijn.');
+      return;
+    }
+    let rexReactie = '';
+    if (nachten >= 21) {
+      rexReactie = `${nachten} nachten — dat is genoeg voor een lange reis.`;
+    } else if (nachten >= 14) {
+      rexReactie = `${nachten} nachten — de perfecte lengte voor een diepgaande reis. Jullie kunnen comfortabel 2-3 regio's ontdekken.`;
+    } else if (nachten >= 7) {
+      rexReactie = `${nachten} nachten — compact maar volwaardig. Ik plan een focusroute met de beste highlights in één regio.`;
+    } else {
+      rexReactie = `${nachten} nachten — een heerlijk kort uitje! Ik houd de etappes kort en de highlights dichtbij.`;
+    }
+    void gaVerderNaBevestiging('datums', profiel, () => reageerLokaal(
+`Van ${profiel.startDatum} t/m ${profiel.eindDatum} (${nachten} nachten)`,
+      rexReactie,
+      volgendeStapNaBevestiging('voertuig_keuze')
+    ));
+  };
+
+  const toggleLand = (landNaam: string) => {
+    const huidigeLijst: string[] = Array.isArray(profiel.multiCountryLijst) ? profiel.multiCountryLijst : [];
+    if (!huidigeLijst.includes(landNaam)) {
+      const check = kanLandToevoegen(huidigeLijst, landNaam);
+      if (!check.toegestaan) {
+        showToast(check.melding || 'Dit land valt buiten het gekozen reisgebied.');
+        return;
+      }
+    }
+    setProfiel((prev: any) => {
+      const lijst: string[] = Array.isArray(prev.multiCountryLijst) ? [...prev.multiCountryLijst] : [];
+      if (!lijst.includes(landNaam)) {
+        const check = kanLandToevoegen(lijst, landNaam);
+        if (!check.toegestaan) return prev;
+      }
+      const nieuweLijst = lijst.includes(landNaam)
+        ? lijst.filter((l) => l !== landNaam)
+        : [...lijst, landNaam];
+      return {
+        ...prev,
+        multiCountryLijst: nieuweLijst,
+        // bestemming niet overschrijven: de vrije tekst invoer en handleBevestigBestemming bepalen dat
+      };
+    });
+  };
+
+  const toggleSfeer = (sfeerId: string) => {
+    setProfiel((prev: any) => {
+      const huidigeSfeer: string[] = Array.isArray(prev.sfeer) ? [...prev.sfeer] : [];
+      let nieuweSfeer: string[];
+      if (huidigeSfeer.includes(sfeerId)) {
+        nieuweSfeer = huidigeSfeer.filter((s) => s !== sfeerId);
+      } else {
+        nieuweSfeer = [...huidigeSfeer, sfeerId];
+      }
+      return { ...prev, sfeer: nieuweSfeer };
+    });
+  };
+
+  const verplaatsMeerland = (index: number, richting: -1 | 1) => {
+    setProfiel((prev: any) => {
+      const lijst: string[] = Array.isArray(prev.multiCountryLijst) ? [...prev.multiCountryLijst] : [];
+      const doel = index + richting;
+      if (doel < 0 || doel >= lijst.length) return prev;
+      [lijst[index], lijst[doel]] = [lijst[doel], lijst[index]];
+      return { ...prev, multiCountryLijst: lijst };
+    });
+  };
+  const verwijderMeerland = (landNaam: string) => {
+    setProfiel((prev: any) => ({
+      ...prev,
+      multiCountryLijst: (Array.isArray(prev.multiCountryLijst) ? prev.multiCountryLijst : []).filter((l: string) => l !== landNaam),
+    }));
+  };
+
+  const toggleInteresse = (item: string) => {
+    setProfiel((prev: any) => {
+      const huidig: string[] = Array.isArray(prev.specifiekeInteresses) ? [...prev.specifiekeInteresses] : [];
+      const nieuw = huidig.includes(item) ? huidig.filter((i: string) => i !== item) : [...huidig, item];
+      return { ...prev, specifiekeInteresses: nieuw };
+    });
+  };
+
+  const handleBevestigBestemming = async () => {
+    if (!reisStijl) {
+      showToast('Kies eerst je reisstijl: zelf rijden of vliegen & rijden ter plaatse.');
+      return;
+    }
+    if (landenBlokkade) {
+      showToast(landenBlokkade);
+      return;
+    }
+    if (reisStijl === 'fly_drive') {
+      if (!profiel.vertrekLocatie || profiel.vertrekLocatie.trim().length === 0) {
+        showToast('Vul eerst je vertreklocatie in.');
+        return;
+      }
+      if (!profiel.locatiesZelfde && (!profiel.aankomstLocatie || profiel.aankomstLocatie.trim().length === 0)) {
+        return;
+      }
+    } else {
+      if (!profiel.vertrekLocatie || profiel.vertrekLocatie.trim().length === 0) {
+        showToast('Vul eerst je vertreklocatie in.');
+        return;
+      }
+    }
+
+    const heeftLandKaart = Array.isArray(profiel.multiCountryLijst) && profiel.multiCountryLijst.length > 0;
+    const heeftVrijeBestemming = typeof profiel.bestemming === 'string' && profiel.bestemming.trim().length > 0;
+    if (!heeftLandKaart && !heeftVrijeBestemming && !autoDetectedCountry) {
+      showToast('Kies een land of vul je bestemming in.');
+      return;
+    }
+    // Dubbelklik-guard: de geocode-awaits hieronder kunnen seconden duren;
+    // zonder guard zou elke extra klik de handler opnieuw draaien en het
+    // gesprek met dubbele berichten vullen.
+    if (bestemmingBezigRef.current) return;
+    bestemmingBezigRef.current = true;
+    setBestemmingBezig(true);
+    try {
+    // Geocode vertrekLocatie naar lat/lng voor afstand filtering
+    const vertrekCoords = await geocodeLocatie(profiel.vertrekLocatie)
+      || await geocodeLocatie(profiel.vertrekLocatie, true);
+    if (vertrekCoords) {
+      setProfiel((prev: any) => ({ ...prev, vertrekLat: vertrekCoords.lat, vertrekLng: vertrekCoords.lng }));
+    }
+    const isFlyDrive = reisStijl === 'fly_drive';
+    const routeStart = isFlyDrive
+      ? await geocodeLocatie(startpuntQuery, true)
+      : vertrekCoords;
+    if (routeStart) {
+      setGeocodeReisStart({
+        query: startpuntQuery,
+        coords: [routeStart.lng, routeStart.lat],
+      });
+    }
+    const routeEnd = isFlyDrive && eindpuntQuery
+      ? await geocodeLocatie(eindpuntQuery, true)
+      : null;
+    if (routeEnd) {
+      setGeocodeBestemming({
+        query: eindpuntQuery,
+        coords: [routeEnd.lng, routeEnd.lat],
+        countryCode: routeEnd.countryCode,
+      });
+    }
+    
+    const landVanEindpunt = routeEnd?.countryCode
+      ? WORLD_DESTINATIONS.find((land) => land.code === routeEnd.countryCode)?.naam
+      : undefined;
+    if (landVanEindpunt && !(profiel.multiCountryLijst && profiel.multiCountryLijst.length > 0)) {
+      setProfiel((prev: { multiCountryLijst?: string[]; [key: string]: unknown }) => ({
+        ...prev,
+        multiCountryLijst: [landVanEindpunt],
+      }));
+    }
+    const gekozenBestemming = profiel.multiCountryLijst?.length > 0
+      ? profiel.multiCountryLijst.join(', ')
+      : landVanEindpunt || profiel.bestemming || 'Noorwegen';
+    const isMulti = (profiel.multiCountryLijst?.length > 1) || gekozenBestemming.includes(',');
+
+    // Leg de gekozen bestemming vast in profiel.bestemming zodat dashboard, header,
+    // autosave en de API dezelfde bestemming zien (fixes "niet overgenomen"-regressie).
+    setProfiel((prev: any) => {
+      const gekozen = prev.multiCountryLijst?.length > 0 ? prev.multiCountryLijst.join(', ') : (prev.bestemming || 'Noorwegen');
+      const updates: any = {
+        ...prev,
+        bestemming: prev.bestemming && prev.bestemming.trim().length > 0 ? prev.bestemming : gekozen,
+        reisStijl,
+      };
+      return updates;
+    });
+
+    let rexTekst = '';
+    if (isMulti) {
+      rexTekst = `Wat een ambitieuze rondreis door ${gekozenBestemming}! Ik stippel een aaneengesloten corridor uit met logische grensovergangen en de mooiste doorgaande routes.`;
+    }
+
+    const vertrekLabel = reisStijl === 'fly_drive'
+      ? `${profiel.vertrekLocatie} → ${profiel.locatiesZelfde ? profiel.vertrekLocatie : profiel.aankomstLocatie}`
+      : profiel.vertrekLocatie || 'Nederland';
+
+    const gesprekstitel = reisStijl === 'fly_drive'
+      ? `Rondreis ${vertrekLabel} door ${gekozenBestemming}`
+      : `Naar ${gekozenBestemming} vanuit ${vertrekLabel}`;
+    const volgendProfiel = {
+      ...profiel,
+      bestemming: profiel.bestemming && profiel.bestemming.trim().length > 0 ? profiel.bestemming : (profiel.multiCountryLijst?.length > 0 ? profiel.multiCountryLijst.join(', ') : landVanEindpunt || 'Noorwegen'),
+      reisStijl,
+      multiCountryLijst: profiel.multiCountryLijst && profiel.multiCountryLijst.length > 0 ? profiel.multiCountryLijst : (landVanEindpunt ? [landVanEindpunt] : []),
+      ...(vertrekCoords ? { vertrekLat: vertrekCoords.lat, vertrekLng: vertrekCoords.lng } : {}),
+    };
+    await gaVerderNaBevestiging('bestemming_sfeer', volgendProfiel, () => reageerLokaal(
+      gesprekstitel,
+      rexTekst,
+      volgendeStapNaBevestiging('datums')
+    ));
+    } catch {
+      // Bevestiging mislukt (bijv. geocoding): gebruiker kan opnieuw bevestigen.
+    } finally {
+      bestemmingBezigRef.current = false;
+      setBestemmingBezig(false);
+    }
+  };
+
+  const handleBevestigTempoBudget = () => {
+    if (tempoBevestigdRef.current) return;
+    const sfeerArr = Array.isArray(profiel.sfeer) && profiel.sfeer.length ? profiel.sfeer : [];
+    if (sfeerArr.length === 0) {
+      showToast('Kies eerst de sfeer van jullie reis.');
+      return;
+    }
+    if (!profiel.reisritme) {
+      showToast('Kies het reistempo.');
+      return;
+    }
+    if (!campingStrategie) {
+      showToast('Kies hoe jullie willen overnachten: alle nachten op een camping, een mix of afwisselen.');
+      return;
+    }
+    if (!['Budget', 'Comfort'].includes(String(profiel.budgetNiveau || ''))) {
+      showToast('Kies het campingcomfort & dagbudget (Budget of Comfort).');
+      return;
+    }
+    if (campingStrategie !== 'alles' && andereAccommodaties.length === 0) {
+      showToast('Kies minimaal één andere accommodatie: Hotels, B&B of Vakantiehuizen.');
+      return;
+    }
+    if (campingStrategie !== 'alles' && !profiel.hotelComfortNiveau) {
+      showToast('Kies het comfort & dagbudget voor de andere accommodaties.');
+      return;
+    }
+    if (campingStrategie === 'afwisselend') {
+      if (campingSpecifiekeDagen.length === 0) {
+        showToast('Kies minimaal één dag waarop jullie op een camping overnachten.');
+        return;
+      }
+      if (campingSpecifiekeDagen.length >= overnachtingsDagen) {
+        showToast('Kies ook minimaal één dag voor een andere accommodatie, of kies "Alle nachten op een camping".');
+        return;
+      }
+    }
+    const isFlyDriveReis = reisStijl === 'fly_drive';
+    const rijHeenNummer = Number(profiel.maxRijUrenHeenreis);
+    const rijLokaalNummer = Number(profiel.maxRijUrenOpBestemming);
+    if (!isFlyDriveReis && (!(rijHeenNummer > 0) || !(rijLokaalNummer > 0))) {
+      showToast('Vul bij beide velden een maximaal aantal rij-uren groter dan 0 in.');
+      return;
+    }
+    const rijHeen = isFlyDriveReis ? 4 : rijHeenNummer;
+    const rijLokaal = isFlyDriveReis ? 2 : rijLokaalNummer;
+    const sfeer = sfeerArr;
+    const interesses = Array.isArray(profiel.specifiekeInteresses) && profiel.specifiekeInteresses.length ? profiel.specifiekeInteresses : [];
+    const strategie: CampingStrategie = campingStrategie;
+    const andereTypes = strategie === 'alles' ? [] : andereAccommodaties;
+    const campingDagen = strategie === 'afwisselend' ? campingSpecifiekeDagen : [];
+    const budget = profiel.budgetNiveau || 'Comfort';
+    const hotelBudget = strategie === 'alles' ? '' : (profiel.hotelComfortNiveau || 'Comfort');
+    const andereSamenvatting = andereTypes.map((type) => ANDERE_ACCOMMODATIE_LABELS[type]).join(' & ');
+    const overnachtingKort = strategie === 'alles'
+      ? `Campings: alle nachten (${budget})`
+      : strategie === 'mix'
+        ? `Mix: campings (${budget}) + ${andereSamenvatting} (${hotelBudget}), ReX bepaalt de verdeling`
+        : `Afwisselend: campings op dag ${campingDagen.join(', ')} + ${andereSamenvatting} (${hotelBudget})`;
+    const overnachtingRex = strategie === 'alles'
+      ? `alle nachten op campings (${budget}-budget)`
+      : strategie === 'mix'
+        ? `een evenwichtige mix van campings (${budget}-budget) en ${andereSamenvatting} (${hotelBudget}-budget), waarvan ik de verdeling afstem op jullie route`
+        : `afwisselend overnachten: campings op dag ${campingDagen.join(', ')} en ${andereSamenvatting} (${hotelBudget}-budget) op de overige nachten`;
+    
+    // Build a genuinely personalized summary
+    let sfeerSamenvatting = sfeer.length > 0 ? sfeer.join(' & ') : 'Avontuur';
+    let interesseSamenvatting = interesses.length > 0 ? interesses.slice(0, 3).join(', ') : '';
+    
+    let rexReactie = `Helder! Ik heb jullie profiel goed begrepen: ${sfeerSamenvatting}, ${overnachtingRex}, max ${rijLokaal}u rijden per dag op locatie`;
+    if (interesseSamenvatting) rexReactie += `, met nadruk op ${interesseSamenvatting}`;
+    if (profiel.specifiekeWensen?.trim()) rexReactie += `. En ik heb jullie must-sees genoteerd — die komen zeker terug in de planning`;
+    rexReactie += `. Jullie wensen zijn compleet — ik ben klaar om jullie route, etappes en overnachtingen uit te werken.`;
+    
+    const bevestigdProfiel = {
+      ...profiel,
+      campingStrategie: strategie,
+      campingOvernachtingen: true,
+      campingSpecifiekeDagen: campingDagen,
+      andereAccommodaties: andereTypes,
+      hotelOvernachtingen: strategie !== 'alles',
+      hotelComfortNiveau: strategie === 'alles' ? '' : (profiel.hotelComfortNiveau || ''),
+    };
+    tempoBevestigdRef.current = true;
+    setTempoWachtOpRex(true);
+    void gaVerderNaBevestiging('tempo_budget', bevestigdProfiel, () => reageerLokaal(
+      `Heenreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag | ${overnachtingKort}${sfeer.length ? ` | ${sfeerSamenvatting}` : ''}`,
+rexReactie,
+      volgendeStapNaBevestiging('genereren_klaar')
+    ));
+  };
+
+  const handleKiesVoertuig = (optie: string, label: string) => {
+    const isFlyDriveHuur = reisStijl === 'fly_drive' && (optie === 'huur_camper' || optie === 'huur_caravan' || optie === 'huur_auto');
+    const isHuurCamperOfCaravan = optie === 'huur_camper' || optie === 'huur_caravan';
+    setProfiel((p: any) => ({
+      ...p,
+      voertuigType: optie,
+      gekozenHuurVoertuig: undefined,
+      camperType: optie === 'eigen_camper' ? p.camperType : '',
+      caravanType: optie === 'eigen_caravan' ? p.caravanType : '',
+      verwachtLuxeNiveau: isHuurCamperOfCaravan ? p.verwachtLuxeNiveau : '',
+      voertuigEigenVoorkeuren: isHuurCamperOfCaravan ? p.voertuigEigenVoorkeuren : '',
+      huurVoertuigTerPlekke: isFlyDriveHuur ? label : p.huurVoertuigTerPlekke,
+    }));
+    let rexReactie = '';
+    const aantal = profiel.aantalPersonen + (profiel.aantalKinderen || 0);
+    const bestemming = profiel.bestemming || displayBestemming || 'de bestemming';
+
+    if (isFlyDriveHuur) {
+      if (optie === 'huur_camper') {
+        rexReactie = `Goed gekozen! Jullie huren een camper ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis.`;
+      } else if (optie === 'huur_caravan') {
+        rexReactie = `Goed gekozen! Jullie huren een caravan ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis.`;
+      } else if (optie === 'huur_auto') {
+        rexReactie = `Goed gekozen! Jullie huren een auto ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis.`;
+      } else {
+        rexReactie = `Goed gekozen! Jullie huren een voertuig ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis.`;
+      }
+    } else if (optie === 'huur_camper') {
+      rexReactie = `Goed gekozen! Ik koppel een huurcamper aan jullie profiel — volledig uitgerust en direct rijgereed. De AI-matchscore baseert zich op jullie reisinput: ${profiel.sfeer?.join(', ') || 'natuur & vrijheid'}, ${aantal} personen, route naar ${bestemming}. Ik bereken welk model optimaal past bij jullie reisdoel:`;
+    } else if (optie === 'huur_caravan') {
+      rexReactie = `Goed gekozen! Een huurcaravan geeft jullie de vrijheid om de auto los te laten op de camping. Ik zoek modellen die geschikt zijn voor jullie groep van ${aantal} personen:`;
+    } else if (optie === 'eigen_camper') {
+      rexReactie = `Jullie eigen camper — top! Kies hieronder het campertype (buscamper, alkoof, half integraal of integraal). Dan stem ik de route, hoogte- en lengtebeperkingen en campings daarop af:`;
+    } else if (optie === 'eigen_caravan') {
+      rexReactie = `Eigen caravan, dat geeft veel vrijheid! Dan kies ik zo meteen het reistempo en de sfeer die bij jullie caravanvakantie passen:`;
+    } else if (optie === 'huur_auto') {
+      rexReactie = `Auto huren ter plekke! Jullie vliegen naar ${bestemming} en huren daar een auto. Ik bereken de route op basis van een auto:`;
+    } else {
+      rexReactie = `Fly & Drive gekozen! Jullie vliegen naar ${bestemming} en huren daar een voertuig. Geen lange heenreis — de rondreis start op locatie. Kies nu jullie sfeer, reistempo en dagbudget:`;
+    }
+    
+    const isEigenVoertuig = optie === 'eigen_camper' || optie === 'eigen_caravan' || optie === 'eigen_auto';
+    const volgendProfiel = {
+      ...profiel,
+      voertuigType: optie,
+      gekozenHuurVoertuig: undefined,
+      verwachtLuxeNiveau: isHuurCamperOfCaravan ? profiel.verwachtLuxeNiveau : '',
+      voertuigEigenVoorkeuren: isHuurCamperOfCaravan ? profiel.voertuigEigenVoorkeuren : '',
+      huurVoertuigTerPlekke: isFlyDriveHuur ? label : profiel.huurVoertuigTerPlekke,
+    };
+    void gaVerderNaBevestiging('voertuig_keuze', volgendProfiel, () => {
+      if (isEigenVoertuig) {
+        // Eigen auto heeft geen voertuigdetails-popup of camperlijst nodig.
+        if (optie === 'eigen_auto') {
+          setStap(volgendeStapNaBevestiging('tempo_budget'));
+          return;
+        }
+        // Geen ReX-chat ertussen: direct vloeiend doorschuiven naar de
+        // voertuigtype-popup (campertype of caravantype).
+        setStap(volgendeStapNaBevestiging('voertuig_details'));
+        return;
+      }
+      reageerLokaal(label, rexReactie, volgendeStapNaBevestiging(isFlyDriveHuur ? 'tempo_budget' : 'voertuig_details'));
+    });
+  };
+
+  const handleBevestigVoertuigDetails = () => {
+    if (profiel.voertuigType === 'eigen_camper' && !profiel.camperType) {
+      showToast('Selecteer eerst je camper type (buscamper, Alkoof, Half integraal of integraal).');
+      return;
+    }
+    if (profiel.voertuigType === 'eigen_caravan' && !profiel.caravanType) {
+      showToast('Selecteer eerst je caravan type (Vouwwagen, Mini / Compact of Standaard).');
+      return;
+    }
+    const naam = gebruikersNaam ? ` ${gebruikersNaam}` : '';
+    const voertuig = profiel.gekozenHuurVoertuig;
+    const huurTerPlekke = profiel.huurVoertuigTerPlekke;
+    const bestemming = profiel.bestemming || displayBestemming || 'je bestemming';
+    
+    let rexReactie = '';
+    if (voertuig) {
+      rexReactie = `Uitstekende keuze${naam}! De ${voertuig.title} heeft een ${voertuig.matchPct}% match met jullie reisprofiel. Ik heb alle voertuiggegevens voor ${bestemming}. Kies nu jullie sfeer, reistempo en dagbudget:`;
+    } else if (huurTerPlekke) {
+      rexReactie = `Goed gekozen${naam}! Jullie huren een ${huurTerPlekke} ter plekke bij ${bestemming}. Ik heb deze informatie opgeslagen. Kies nu jullie sfeer, reistempo en dagbudget:`;
+    } else if (profiel.voertuigType === 'eigen_caravan') {
+      rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen en houd rekening met jullie caravantype${profiel.caravanType ? ` ${profiel.caravanType}` : ''} bij de route. Kies nu jullie sfeer, reistempo en dagbudget:`;
+    } else {
+      rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen en houd rekening met jullie campertype${profiel.camperType ? ` ${profiel.camperType}` : ''} bij de route. Kies nu jullie sfeer, reistempo en dagbudget:`;
+    }
+    
+    void gaVerderNaBevestiging('voertuig_details', profiel, () => reageerLokaal(
+      voertuig ? `${voertuig.title} geselecteerd (${voertuig.matchPct}% match)` : huurTerPlekke ? `Huurtherplekke: ${huurTerPlekke}` : 'Eigen voertuig ingesteld',
+      rexReactie,
+      volgendeStapNaBevestiging('tempo_budget')
+    ));
+  };
+
+  // ----- Review, wijzig-flow en generatie -----
+  const wijzigVanuitReview = async (target: string) => {
+    // Ook een viewer op telefoon/tablet mag vanuit de eindcontrole wijzigen:
+    // daarvoor wordt eerst netjes de pen overgenomen.
+    if (isSharedMode && isPenHolder === false && shareRole !== 'view') {
+      const gelukt = await onNeemPen?.();
+      if (gelukt === false) return;
+    }
+    setShowReviewModal(false);
+    reviewHeropenenRef.current = true;
+    directNaarReviewRef.current = true;
+    setReturnToStap('genereren_klaar');
+    setStap(target);
+    if (isPenHolder && sharedToken && broadcastInteractie) {
+      broadcastInteractie(sharedToken, 'stap_wijziging', { stap: target, by: eigenNaam || penHolderNaam || null });
+    }
+  };
+
+  const handleStartGeneratie = async () => {
+    if (isPlanningGenereren || wachtOpGeneratieBevestiging) return;
+    if (landenBlokkade) {
+      showToast(landenBlokkade);
+      return;
+    }
+    if (heeftEchtTeWeinigNachten(profiel.multiCountryLijst || [], profiel.totaalNachten) && !meerlandenAkkoord) {
+      showToast('Bevestig eerst dat je begrijpt dat er weinig nachten per land zijn.');
+      return;
+    }
+    // Bij opnieuw proberen vanuit de foutmelding direct het generatiescherm
+    // vasthouden (geen flits terug naar de chatwizard).
+    if (generationError) setIsPlanningGenereren(true);
+    try {
+      // onStart wordt pas aangeroepen als alle deelnemers bevestigd hebben en
+      // de AI-generatie echt start; daarvoor blijft de wizard gewoon zichtbaar.
+      await genereerVolledigeDagPlanning(() => setIsPlanningGenereren(true));
+    } finally {
+      setIsPlanningGenereren(false);
+    }
+  };
+
+  useEffect(() => {
+    if (stap === 'genereren_klaar' && reviewHeropenenRef.current) {
+      reviewHeropenenRef.current = false;
+      setShowReviewModal(true);
+    }
+  }, [stap]);
+
+  const {
+    reviewNachten,
+    reviewGezelschap,
+    reviewPeriode,
+    reviewVoertuig,
+    reviewTempoBudget,
+    reviewBudgetBand,
+    reviewBudgetIndicatie,
+    reviewBudgetKeuzes,
+    reviewVoertuigWaarschuwingen,
+    reviewOvernachtingKort,
+  } = buildReviewSummary({ profiel, campingStrategie, andereAccommodaties, campingSpecifiekeDagen, reisStijl });
+
+  const geschikteVoertuigen = intelligenteVoertuigen.filter((v) =>
+    Number(v.personen) >= totaalReizigers &&
+    Number(v.slaapplaatsen) >= totaalReizigers
+  );
+  const voertuigLijstSleutel = JSON.stringify([
+    profiel.voertuigType,
+    totaalReizigers,
+    profiel.sfeer,
+    profiel.budgetNiveau,
+    profiel.multiCountryLijst,
+    profiel.bestemming,
+    profiel.gekozenRouteOptie,
+    profiel.camperType,
+    profiel.maxAfstandVerhuurder,
+  ]);
+
+const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleutel
+    ? voertuigPaginering.limiet
+    : 5;
+
+  // Compleetheid van het reisprofiel (0-100%)
+  const compleetheid = (stap === 'genereren_klaar' || stap === 'overzicht_afronding' || (Array.isArray(profiel.dagPlanningsLijst) && profiel.dagPlanningsLijst.length > 0))
+    ? 100
+    : Math.round(
+      [
+        profiel.gezelschap ? 1 : 0,
+        (profiel.datumsFlexibel ? Number(profiel.totaalNachten) > 0 : Boolean(profiel.startDatum && profiel.eindDatum)) ? 1 : 0,
+        (profiel.multiCountryLijst?.length || 0) > 0 || profiel.bestemming ? 1 : 0,
+        profiel.voertuigType ? 1 : 0,
+        (reisStijl === 'fly_drive' || (Number(profiel.maxRijUrenHeenreis) > 0 && Number(profiel.maxRijUrenOpBestemming) > 0))
+          && Boolean(campingStrategie)
+          && ['Budget', 'Comfort'].includes(String(profiel.budgetNiveau || ''))
+          && (campingStrategie === 'alles' || (andereAccommodaties.length > 0 && Boolean(profiel.hotelComfortNiveau)))
+          && (campingStrategie !== 'afwisselend' || (campingSpecifiekeDagen.length > 0 && campingSpecifiekeDagen.length < overnachtingsDagen)) ? 1 : 0,
+        profiel.gekozenRouteOptie ? 1 : 0,
+        profiel.specifiekeWensen?.trim() ? 1 : 0,
+      ].reduce((a, b) => a + b, 0) / 6 * 100
+    );
+
+  // Stepper stappen indicator
+  // Werkelijke wizardvolgorde (7 stappen): gezelschap ? reisstijl/bestemming ?
+  // datums ? voertuigkeuze ? voertuigdetails ? sfeer/tempo ? genereren.
+
+
+
+  // Step-specific "what ReX is thinking" labels
+
+
+  const seizoenWaarschuwingen = seizoenOpgehaald.sleutel === seizoenSleutel ? seizoenOpgehaald.landen : [];
+
+  // Seizoenswaarschuwingen (tekst komt letterlijk uit de database, zie /api/seizoen)
+  const seizoenKaarten = seizoenWaarschuwingen.length === 0 ? null : (
+    <div className="space-y-3">
+      {seizoenWaarschuwingen.map((land) => (
+        <div key={land.landCode} className="bg-[#FFF8E6] border border-[#D6A23A]/50 rounded-2xl px-4 py-3">
+          <p className="flex items-center gap-2 text-xs font-extrabold text-[#0B2735]">
+            <AlertTriangle className="w-4 h-4 text-[#D6A23A] shrink-0" />
+            Seizoenswaarschuwing {land.landNaam}
+          </p>
+          <div className="space-y-2 mt-2">
+            {land.blokken.map((blok, i) => (
+              <p key={`${land.landCode}-${i}`} className="text-[11px] leading-relaxed text-gray-700">
+                <span className="font-extrabold text-[#0B2735]">{blok.label}:</span> {blok.waarschuwing}
+              </p>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+
+  // Pen-model (steal-on-click): wie niet stuurt, ziet de stapbediening in
+  // viewer-modus (inert). De generatiestap blijft vrij: bevestigen voor het
+  // generatie-quorum moet voor iedereen kunnen. De 'view'-rol krijgt van
+  // page.tsx isPenHolder=false en neemt via de handler hieronder nooit over.
+  const stapInert = isSharedMode === true && isPenHolder === false && stap !== 'genereren_klaar';
+  // Definitieve render-dedupe: identieke ReX/gebruikersteksten nooit dubbel tonen,
+  // ook niet als een server-sync en een lokale animatie even naast elkaar staan.
+  const zichtbareBerichten = (() => {
+    const gezien = new Set<string>();
+    const uniek: typeof berichten = [];
+    for (const m of berichten) {
+      const sleutel = `${m?.afzender || 'rex'}|${String(m?.tekst || '').replace(/\s+/g, ' ').trim().toLowerCase()}`;
+      if (gezien.has(sleutel)) continue;
+      gezien.add(sleutel);
+      uniek.push(m);
+    }
+    return uniek;
+  })();
+
+  // Klik/typ in de wizard neemt de pen over. Capture-fase op de root vangt
+  // ook kliks op inerte elementen (hit-testing slaat inert over; het doel
+  // valt dan op een voorouder — de capture loopt daar alsnog langs).
+  // Vrije zones (chatvenster, gemarkeerd met data-geen-pen) stelen nooit;
+  // de deelchat zelf staat buiten deze component en werkt altijd.
+  const handlePenSteal = (e: React.PointerEvent | React.FocusEvent) => {
+    if (!isSharedMode || shareRole === 'view' || isPenHolder !== false) return;
+    // De generatiestap is voor iedereen vrij (quorum-bevestiging): een klik
+    // op 'Genereer' mag de pen niet stiekem overnemen.
+    if (stap === 'genereren_klaar') return;
+    const doel = e.target as HTMLElement | null;
+    if (doel?.closest?.('[data-geen-pen]')) return;
+    onNeemPen?.();
+  };
+
+  // ----- Render: chat + wizard links, live dossier rechts -----
+  return (
+    <div 
+      className={`rex-wizard ${toonGeneratieScherm
+        ? 'fixed inset-0 z-[10000] grid h-dvh w-full grid-cols-1 gap-0 overflow-hidden bg-[#061923] p-2 sm:p-4'
+        : 'w-full grid grid-cols-1 lg:grid-cols-12 gap-7 items-start'}`}
+      onTouchStart={toonGeneratieScherm ? undefined : handleTouchStart}
+      onTouchEnd={toonGeneratieScherm ? undefined : handleTouchEnd}
+      onPointerDownCapture={handlePenSteal}
+      onFocusCapture={handlePenSteal}
+    >
+
+      {/* LINKER KOLOM: CHAT EN INTERACTIEVE WIZARD (6 COLS) */}
+      <div className={toonGeneratieScherm ? 'hidden' : 'w-full min-w-0 lg:col-span-5 flex flex-col space-y-3 sm:space-y-5 print:hidden min-h-0 h-auto pb-24 lg:pb-0'}>
+
+        <DeelcodePaneel
+          onDeelReis={onDeelReis}
+          deelcodeWaarde={deelcodeWaarde}
+          onDeelcodeChange={onDeelcodeChange}
+          onDeelcodeOpen={onDeelcodeOpen}
+          toonDeelcodeInvoer={toonDeelcodeInvoer}
+        />
+
+        <ChatVenster
+          chatContainerRef={chatContainerRef}
+          zichtbareBerichten={zichtbareBerichten}
+          gebruikersNaam={gebruikersNaam}
+          rexTypt={rexTypt}
+          gebezigdeTekst={gebezigdeTekst}
+          remoteTyptTekst={remoteTyptTekst}
+          isSharedMode={isSharedMode}
+          rexTyptRemote={rexTyptRemote}
+          penHolderTypt={penHolderTypt}
+        />
+
+        {/* INTERACTIEVE STAP FORMULIEREN — bij de intro pas tonen na ReX' welkom */}
+        {stap !== 'intro' && (stap !== 'gezelschap' || introVoltooid) && (
+          <StapShell
+            stap={stap}
+            vorigeStap={vorigeStapVoor(stap)}
+            onVorige={gaNaarVorigeVraag}
+            isSharedMode={isSharedMode}
+            stapBevestigingen={stapBevestigingen}
+            isPenHolder={isPenHolder}
+            shareRole={shareRole}
+            penHolderNaam={penHolderNaam}
+            stapInert={stapInert}
+          >
+
+            {/* 1. GEZELSCHAP */}
+            {stap === 'gezelschap' && (
+              <GezelschapStap profiel={profiel} setProfiel={setProfiel} handleBevestigGezelschap={handleBevestigGezelschap} />
+            )}
+
+{/* 2. DATUMS */}
+            {stap === 'datums' && (
+              <DatumsStap
+                profiel={profiel}
+                setProfiel={setProfiel}
+                visibleMonth={visibleMonth}
+                setVisibleMonth={setVisibleMonth}
+                isSharedMode={isSharedMode}
+                sharedToken={sharedToken}
+                broadcastKalenderMaand={broadcastKalenderMaand}
+                seizoenKaarten={seizoenKaarten}
+                landenBlokkade={landenBlokkade}
+                meerlandenLijst={meerlandenLijst}
+                meerlandenWaarschuwingenLijst={meerlandenWaarschuwingenLijst}
+                heeftWeinigNachten={heeftWeinigNachten}
+                meerlandenAkkoord={meerlandenAkkoord}
+                setMeerlandenAkkoord={setMeerlandenAkkoord}
+                handleBevestigDatums={handleBevestigDatums}
+              />
+            )}
+
+            {/* 3. REISSTIJL (Zelf rijden of vliegen) */}
+            {stap === 'reisstijl' && (
+              <ReisstijlStap reisStijl={reisStijl} setReisStijl={setReisStijl} setProfiel={setProfiel} />
+            )}
+
+            {/* 5. BESTEMMING & MEERDERE LANDEN (MULTI-COUNTRY) */}
+            {stap === 'reisstijl' && (
+              <BestemmingStap
+                reisStijl={reisStijl}
+                profiel={profiel}
+                setProfiel={setProfiel}
+                clearCountrySelection={clearCountrySelection}
+                autoDetectedCountry={autoDetectedCountry}
+                activeTab={activeTab}
+                setActiveTab={setActiveTab}
+                setShowAllCountries={setShowAllCountries}
+                searchQuery={searchQuery}
+                setSearchQuery={setSearchQuery}
+                meerlandenLijst={meerlandenLijst}
+                verplaatsMeerland={verplaatsMeerland}
+                verwijderMeerland={verwijderMeerland}
+                toggleLand={toggleLand}
+                filteredDestinations={filteredDestinations}
+                countryImages={countryImages}
+                specifiekeRegioWaarde={specifiekeRegioWaarde}
+                seizoenKaarten={seizoenKaarten}
+                landenBlokkade={landenBlokkade}
+                meerlandenWaarschuwingenLijst={meerlandenWaarschuwingenLijst}
+                handleBevestigBestemming={handleBevestigBestemming}
+                bestemmingBezig={bestemmingBezig}
+              />
+            )}
+
+            {/* 4. TEMPO & SFEER SELECTIE */}
+            {stap === 'tempo_budget' && !tempoWachtOpRex && (
+              <TempoBudgetStap
+                profiel={profiel}
+                setProfiel={setProfiel}
+                reisStijl={reisStijl}
+                campingStrategie={campingStrategie}
+                overnachtingsDagen={overnachtingsDagen}
+                campingSpecifiekeDagen={campingSpecifiekeDagen}
+                andereAccommodaties={andereAccommodaties}
+                toggleSfeer={toggleSfeer}
+                toggleInteresse={toggleInteresse}
+                kiesCampingStrategie={kiesCampingStrategie}
+                toggleCampingDag={toggleCampingDag}
+                toggleAndereAccommodatie={toggleAndereAccommodatie}
+                handleBevestigTempoBudget={handleBevestigTempoBudget}
+              />
+            )}
+
+            {stap === 'tempo_budget' && tempoWachtOpRex && (
+              <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-[#0B7A7B]/15 bg-gradient-to-br from-white via-[#F7FCFB] to-[#FFF9EC] px-4 py-8 text-center">
+                <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#0B2735] text-[#E9C16F] shadow-[0_10px_24px_-12px_rgba(11,39,53,0.7)]">
+                  <Sparkles className="h-4 w-4" />
+                </span>
+                <p className="text-xs font-extrabold text-[#0B2735]">ReX verwerkt jullie voorkeuren…</p>
+                <p className="text-[10px] font-semibold text-gray-500">Even geduld, ReX bevestigt jullie keuzes in de chat.</p>
+              </div>
+            )}
+
+            {/* 5. VERVOERMIDDEL KEUZE */}
+            {stap === 'voertuig_keuze' && (
+              <VoertuigKeuzeStap reisStijl={reisStijl} profiel={profiel} handleKiesVoertuig={handleKiesVoertuig} />
+            )}
+
+            {/* 6. INTELLIGENTE VOERTUIG MATCH LIJST */}
+            {stap === 'voertuig_details' && (
+              <VoertuigDetailsStap
+                profiel={profiel}
+                setProfiel={setProfiel}
+                huurVoertuigVoorkeurVeld={huurVoertuigVoorkeurVeld}
+                totaalReizigers={totaalReizigers}
+                voertuigenLaden={voertuigenLaden}
+                geschikteVoertuigen={geschikteVoertuigen}
+                aantalVoertuigenGetoond={aantalVoertuigenGetoond}
+                voertuigLijstSleutel={voertuigLijstSleutel}
+                setVoertuigPaginering={setVoertuigPaginering}
+                setMatchDetailVoertuig={setMatchDetailVoertuig}
+                setPendingVoertuig={setPendingVoertuig}
+                setShowMatchWarning={setShowMatchWarning}
+                camperType={camperType}
+                selectCamperType={selectCamperType}
+                caravanType={caravanType}
+                selectCaravanType={selectCaravanType}
+                handleBevestigVoertuigDetails={handleBevestigVoertuigDetails}
+              />
+            )}
+
+            {/* 7. KLAAR VOOR REALTIME GENERATIE */}
+            {stap === 'genereren_klaar' && !rexTypt && !gebezigdeTekst && (
+              <GenereerStap
+                landenBlokkade={landenBlokkade}
+                isSharedMode={isSharedMode}
+                shareRole={shareRole}
+                setShowReviewModal={setShowReviewModal}
+                isPlanningGenereren={isPlanningGenereren}
+                wachtOpGeneratieBevestiging={wachtOpGeneratieBevestiging}
+                generationInfo={generationInfo}
+              />
+            )}
+
+            <MatchDetailModal matchDetailVoertuig={matchDetailVoertuig} onClose={() => setMatchDetailVoertuig(null)} />
+            <MatchWarningModal
+              showMatchWarning={showMatchWarning}
+              pendingVoertuig={pendingVoertuig}
+              geschikteVoertuigen={geschikteVoertuigen}
+              onAnnuleren={() => { setShowMatchWarning(false); setPendingVoertuig(null); }}
+              onTochKiezen={() => {
+                setProfiel((p: any) => ({ ...p, gekozenHuurVoertuig: pendingVoertuig }));
+                setShowMatchWarning(false);
+                setPendingVoertuig(null);
+              }}
+            />
+
+          </StapShell>
+        )}
+
+      </div>
+
+      {/* RECHTER KOLOM: LIVE DOSSIER KAART (6 COLS) */}
+      <DossierKolom
+        toonGeneratieScherm={toonGeneratieScherm}
+        stabieleJourneyData={stabieleJourneyData}
+        handleJourneyEdit={handleJourneyEdit}
+        generationError={generationError}
+        handleStartGeneratie={handleStartGeneratie}
+        isPlanningGenereren={isPlanningGenereren}
+        profiel={profiel}
+        displayVertrek={displayVertrek}
+        displayBestemming={displayBestemming}
+        countryImages={countryImages}
+        compleetheid={compleetheid}
+        setReturnToStap={setReturnToStap}
+        setStap={setStap}
+        campingStrategie={campingStrategie}
+        andereAccommodaties={andereAccommodaties}
+        campingSpecifiekeDagen={campingSpecifiekeDagen}
+        reisStijl={reisStijl}
+        overnachtingKort={reviewOvernachtingKort}
+      />
+
+      {/* PREMIUM REVIEW-MODAL — controleer alles vóór de AI-reisplanning start */}
+      <ReviewModal
+        showReviewModal={showReviewModal}
+        isSharedMode={isSharedMode}
+        setShowReviewModal={setShowReviewModal}
+        reviewGezelschap={reviewGezelschap}
+        bestemmingLabel={bestemmingLabel}
+        reviewPeriode={reviewPeriode}
+        reviewVoertuig={reviewVoertuig}
+        reviewTempoBudget={reviewTempoBudget}
+        shareRole={shareRole}
+        wijzigVanuitReview={wijzigVanuitReview}
+        profiel={profiel}
+        reviewBudgetIndicatie={reviewBudgetIndicatie}
+        reviewNachten={reviewNachten}
+        reviewBudgetBand={reviewBudgetBand}
+        reviewBudgetKeuzes={reviewBudgetKeuzes}
+        reisStijl={reisStijl}
+        reviewVoertuigWaarschuwingen={reviewVoertuigWaarschuwingen}
+        generationInfo={generationInfo}
+        eigenNaam={eigenNaam}
+        landenBlokkade={landenBlokkade}
+        meerlandenLijst={meerlandenLijst}
+        meerlandenWaarschuwingenLijst={meerlandenWaarschuwingenLijst}
+        heeftWeinigNachten={heeftWeinigNachten}
+        meerlandenAkkoord={meerlandenAkkoord}
+        setMeerlandenAkkoord={setMeerlandenAkkoord}
+        isPlanningGenereren={isPlanningGenereren}
+        wachtOpGeneratieBevestiging={wachtOpGeneratieBevestiging}
+        handleStartGeneratie={handleStartGeneratie}
+      />
+
+
+
+      <Toasts toasts={toasts} onClose={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))} />
+
+    </div>
+  );
+}
+
+
