@@ -89,6 +89,22 @@ const HUUR_OPTIES_ZICHTBAAR = !['false', '0', 'nee', 'off', 'hidden', 'uit'].inc
 // React StrictMode in dev de animatie wel netjes opnieuw kan starten.
 const introGestartPerSessie = new globalThis.Map<string, 'bezig' | 'klaar'>();
 
+function selectieKaartClass(actief: boolean): string {
+  return `rounded-xl border text-left transition-all duration-200 cursor-pointer ${
+    actief
+      ? 'border-[#D6A637] bg-[#0B2735] text-white shadow-[0_10px_24px_-14px_rgba(11,39,53,0.7)]'
+      : 'border-gray-200 bg-white text-[#0B2735] hover:border-[#0B7A7B]/50 hover:bg-[#F8FAFB]'
+  }`;
+}
+
+function selectieIcoonClass(actief: boolean, extra: string): string {
+  return `flex shrink-0 items-center justify-center rounded-lg ring-1 transition ${extra} ${
+    actief
+      ? 'bg-gradient-to-br from-[#F1C96B] to-[#B8862B] text-[#0B2735] ring-white/20 shadow-[0_4px_12px_-4px_rgba(214,166,55,0.8)]'
+      : 'bg-gradient-to-br from-[#0B7A7B] to-[#0B4455] text-white ring-black/5 shadow-[0_4px_12px_-6px_rgba(11,122,123,0.7)]'
+  }`;
+}
+
 function AantalStapper({
   label,
   value,
@@ -130,9 +146,8 @@ function AantalStapper({
   const weergave = !Number.isFinite(ruwe)
     ? '0'
     : (Number.isInteger(basis) ? String(basis) : basis.toFixed(1).replace('.', ','));
-  const toonFout = verplichtPositief && !geldig;
   return (
-    <div className={`p-3 rounded-2xl border ${toonFout ? 'bg-rose-50 border-rose-300' : 'bg-[#F4F6F7] border-gray-200'}`}>
+    <div className="p-3 rounded-2xl border bg-[#F4F6F7] border-gray-200">
       <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">{label}</label>
       <div className="flex items-center gap-2">
         <button
@@ -145,7 +160,7 @@ function AantalStapper({
           <Minus className="w-3.5 h-3.5" />
         </button>
         <div className="flex-1 min-w-0 text-center">
-          <span className={`text-lg sm:text-xl font-black leading-none ${toonFout ? 'text-rose-600' : 'text-[#0B2735]'}`}>{weergave}</span>
+          <span className="text-lg sm:text-xl font-black leading-none text-[#0B2735]">{weergave}</span>
           {suffix && <span className="ml-1 text-[10px] font-bold text-gray-500">{suffix}</span>}
         </div>
         <button
@@ -161,8 +176,7 @@ function AantalStapper({
       <div className="mt-2.5 h-1.5 w-full rounded-full bg-gray-200 overflow-hidden">
         <div className="h-full rounded-full bg-gradient-to-r from-[#0B7A7B] to-[#D6A23A] transition-all duration-200" style={{ width: `${procent}%` }} />
       </div>
-      {toonFout && <p className="mt-1.5 text-[10px] font-bold text-rose-700">Verplicht veld: kies een waarde groter dan 0.</p>}
-      {!toonFout && beschrijving && <p className="mt-1.5 text-[10px] font-semibold text-[#0B7A7B]">{beschrijving}</p>}
+      {beschrijving && <p className="mt-1.5 text-[10px] font-semibold text-[#0B7A7B]">{beschrijving}</p>}
     </div>
   );
 }
@@ -2740,17 +2754,9 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                         role="radio"
                         aria-checked={actief}
                         onClick={() => { setReisStijl(id); setProfiel((p: any) => ({ ...p, voertuigType: '' })); }}
-                        className={`group flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-all duration-200 cursor-pointer ${
-                          actief
-                            ? 'border-[#D6A637] bg-[#0B2735] text-white shadow-[0_10px_24px_-14px_rgba(11,39,53,0.7)]'
-                            : 'border-gray-200 bg-white text-[#0B2735] hover:border-[#0B7A7B]/50 hover:bg-[#F8FAFB]'
-                        }`}
+                        className={`group flex items-center gap-3 px-3 py-2.5 ${selectieKaartClass(actief)}`}
                       >
-                        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 transition ${
-                          actief
-                            ? 'bg-gradient-to-br from-[#F1C96B] to-[#B8862B] text-[#0B2735] ring-white/20 shadow-[0_4px_12px_-4px_rgba(214,166,55,0.8)]'
-                            : 'bg-gradient-to-br from-[#0B7A7B] to-[#0B4455] text-white ring-black/5 shadow-[0_4px_12px_-6px_rgba(11,122,123,0.7)]'
-                        }`}>
+                        <span className={selectieIcoonClass(actief, 'h-8 w-8')}>
                           <Icon className="h-4 w-4" strokeWidth={2.2} />
                         </span>
                         <span className="min-w-0 flex-1">
@@ -2863,27 +2869,33 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                     </div>
                   ) : (
                     <div className="space-y-2">
-                      <div className="flex flex-wrap gap-1.5 w-full min-w-[0]">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 w-full min-w-[0]">
                         {[
-                          { id: 'populair', label: 'Populaire Keuzes' },
-                          { id: 'europa', label: 'Europa' },
-                          { id: 'noord_amerika', label: 'Noord-Amerika' },
-                          { id: 'zuid_amerika', label: 'Zuid-Amerika' },
-                          { id: 'oceanie', label: 'Oceanië' },
-                          { id: 'afrika', label: 'Afrika' },
-                        ].map((tab) => (
-                          <button
-                            key={tab.id}
-                            onClick={() => { setActiveTab(tab.id); setShowAllCountries(false); }}
-                            className={`flex-1 min-w-[80px] text-center px-2 py-1.5 rounded-lg text-xs font-bold transition ${
-                              activeTab === tab.id
-                                ? 'bg-[#0B7A7B] text-white'
-                                : 'bg-[#F4F6F7] text-[#0B2735] border border-gray-200 hover:border-[#0B7A7B]'
-                            }`}
-                          >
-                            {tab.label}
-                          </button>
-                        ))}
+                          { id: 'populair', label: 'Populaire Keuzes', Icon: Sparkles },
+                          { id: 'europa', label: 'Europa', Icon: Globe },
+                          { id: 'noord_amerika', label: 'Noord-Amerika', Icon: Map },
+                          { id: 'zuid_amerika', label: 'Zuid-Amerika', Icon: Map },
+                          { id: 'oceanie', label: 'Oceanië', Icon: Waves },
+                          { id: 'afrika', label: 'Afrika', Icon: Sun },
+                        ].map((tab) => {
+                          const actief = activeTab === tab.id;
+                          const Icon = tab.Icon;
+                          return (
+                            <button
+                              key={tab.id}
+                              type="button"
+                              onClick={() => { setActiveTab(tab.id); setShowAllCountries(false); }}
+                              aria-pressed={actief}
+                              className={`flex items-center gap-2 px-2.5 py-2 ${selectieKaartClass(actief)}`}
+                            >
+                              <span className={selectieIcoonClass(actief, 'h-7 w-7')}>
+                                <Icon className="h-3.5 w-3.5" strokeWidth={2.2} />
+                              </span>
+                              <span className="min-w-0 flex-1 text-[11px] font-extrabold leading-tight">{tab.label}</span>
+                              {actief && <Check className="h-3.5 w-3.5 shrink-0 text-[#F4D28A]" strokeWidth={3} />}
+                            </button>
+                          );
+                        })}
                       </div>
                       <div className="relative w-full">
                         <Search className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
@@ -3320,7 +3332,6 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                   disabled={
                     profiel.campingOvernachtingen === undefined
                     || profiel.hotelOvernachtingen === undefined
-                    || (reisStijl !== 'fly_drive' && (!(Number(profiel.maxRijUrenHeenreis) > 0) || !(Number(profiel.maxRijUrenOpBestemming) > 0)))
                   }
                   className="w-full bg-[#D6A23A] hover:bg-yellow-500 text-[#0B2735] font-extrabold py-3.5 rounded-2xl text-xs shadow-md transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
@@ -3370,11 +3381,11 @@ const aantalVoertuigenGetoond = voertuigPaginering.sleutel === voertuigLijstSleu
                         key={v.id} 
                         type="button" 
                         onClick={() => handleKiesVoertuig(v.id, titel)} 
-                        className={`p-4 rounded-2xl border text-left transition cursor-pointer ${isGekozen ? 'bg-[#0B2735] text-white border-[#0B7A7B] shadow-md' : 'bg-[#F4F6F7] text-[#0B2735] hover:border-[#0B7A7B]'}`}
+                        className={`flex flex-col ${sub ? 'gap-1 p-3.5' : 'gap-0.5 px-3 py-2.5'} ${selectieKaartClass(isGekozen)}`}
                       >
                         <span className={`text-[9px] font-extrabold uppercase tracking-wider ${isGekozen ? 'text-[#D6A23A]' : 'text-[#0B7A7B]'}`}>Selectie</span>
-                        <p className="font-extrabold text-sm mt-0.5">{titel}</p>
-                        <p className={`text-[11px] mt-1 ${isGekozen ? 'text-gray-300' : 'text-gray-500'}`}>{sub}</p>
+                        <p className={`font-extrabold ${sub ? 'text-sm' : 'text-[13px]'}`}>{titel}</p>
+                        {sub && <p className={`text-[11px] ${isGekozen ? 'text-gray-300' : 'text-gray-500'}`}>{sub}</p>}
                       </button>
                     );
                   })}

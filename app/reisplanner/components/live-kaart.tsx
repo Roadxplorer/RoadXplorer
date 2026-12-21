@@ -66,9 +66,11 @@ function FitRoute({ routeCoords, topPadding, bottomPadding }: { routeCoords: [nu
   const map = useMap();
   useEffect(() => {
     if (routeCoords.length > 1) {
+      const size = map.getSize();
+      const rightPadding = Math.min(170, Math.max(56, size.x * 0.36));
       map.fitBounds(routeCoords, {
         paddingTopLeft: [56, topPadding],
-        paddingBottomRight: [56, bottomPadding],
+        paddingBottomRight: [rightPadding, bottomPadding],
         maxZoom: 8,
       });
     } else if (routeCoords.length === 1) {
@@ -417,7 +419,7 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
             position={origin.coords}
             icon={cachedIcon(`origin-${origin.naam}`, () => premiumMarker('#0B2735', MAP_MARKER_SVG.home, 36))}
           >
-            <Tooltip permanent direction="top" offset={[0, -20]} className="rex-map-chip-root">
+            <Tooltip permanent direction="right" offset={[26, 0]} className="rex-map-chip-root">
               <div className="rex-map-chip">
                 <span className="rex-map-chip-title">{origin.naam} — Start</span>
                 <span className="rex-map-chip-sub">{routeStats?.distanceKm != null ? '0 km' : 'Startpunt'}</span>
@@ -437,7 +439,7 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
           >
             <Popup><span className="text-xs font-bold text-[#0B2735]">{s.naam}</span></Popup>
             {s.isDestination ? (
-              <Tooltip permanent direction="top" offset={[0, -20]} className="rex-map-chip-root">
+              <Tooltip permanent direction="right" offset={[27, 0]} className="rex-map-chip-root">
                 <div className="rex-map-chip">
                   <span className="rex-map-chip-title">{destinationLabel || s.naam} — Bestemming</span>
                   <span className="rex-map-chip-sub">
