@@ -36,6 +36,7 @@ const FOOTER_COLUMNS: { id: string; label: string; links: FooterLink[] }[] = [
     links: [
       { label: translations.footer.privacyverklaring, href: '/privacyverklaring' },
       { label: translations.footer.algemeneVoorwaarden, href: '/algemene-voorwaarden' },
+      { label: translations.footer.cookieverklaring, href: '/cookieverklaring' },
     ],
   },
 ];
