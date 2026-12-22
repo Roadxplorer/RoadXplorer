@@ -1,74 +1,88 @@
-# Chatwizard-selectie, kaartlabels en rij-uren
+# Verwijder NEXT_PUBLIC_HUUR_OPTIES_ZICHTBAAR + RoadXplorer-verhuurlisting
 
 ## Doel
 
-Vier UI-aanpassingen in de reisplanner:
+De ongebruikte env-toggle `NEXT_PUBLIC_HUUR_OPTIES_ZICHTBAAR` én de volledige RoadXplorer-verhuurlisting achter **"Camper huren via RoadXplorer"** en **"Caravan huren via RoadXplorer"** verwijderen.
 
-1. Regio-/populariteitsknoppen in de bestemmingsstap dezelfde premium selectie-uitstraling geven als de reisstijlknoppen.
-2. De glazige start-/bestemmingskaartjes in de live kaart rechts naast de marker plaatsen zodat ze de route niet visueel doorkruisen.
-3. De drie voertuigknoppen zonder ondertitel (Eigen camper, Eigen caravan, Eigen auto) compacter maken.
-4. De max rij-uren verplicht houden, maar zonder rode foutstijl; bij ontbreken een toast tonen via de bestaande validatie.
+Behouden en ongewijzigd laten:
+- Eigen camper / eigen caravan / eigen auto (inclusief camper- en caravantype-dropdowns en premium styling).
+- Fly & Drive: keuze tussen huurcamper (`huur_camper`), huurauto (`huur_auto`) en huurcaravan (`huur_caravan`) ter plekke, met dezelfde titels/subtitels, ReX-teksten en route naar `tempo_budget` (zonder listing).
+- Bestaande opgeslagen/gedeelde reizen met oude profielwaarden en labels (read-only fallbacks mogen blijven).
 
-## Bestanden
+## Wat er verwijderd wordt
 
-- `app/reisplanner/components/chatwizard.tsx`
-- `app/reisplanner/components/live-kaart.tsx`
+### 1. Env-toggle (`chatwizard/constants.ts`, `steps/VoertuigKeuzeStap.tsx`)
 
-Geen wijzigingen nodig aan API's, data of reisdashboard.
+- `chatwizard/constants.ts`: verwijder `HUUR_OPTIES_ZICHTBAAR` (commentaar + declaratie) en de export ervan.
+- `steps/VoertuigKeuzeStap.tsx`: verwijder de import en de `if (!HUUR_OPTIES_ZICHTBAAR ...)`-regel in de filter.
+- Filter daarna als volgt:
+  - `reisStijl === 'fly_drive'` → `huur_camper`, `huur_auto`, `huur_caravan` (ongewijzigd).
+  - anders → alleen `eigen_camper`, `eigen_caravan`, `eigen_auto` (de opties `huur_camper`, `huur_caravan` en `huur_auto` worden voor een gewone rijvakantie niet meer getoond).
+- De opties-array mag de huurtypes blijven bevatten voor de fly-drive-flow; de bestaande titel/subtitels voor fly-drive en alle `selectieKaartClass`-styling blijven exact gelijk.
 
-## Taken
+### 2. Verhuurlisting in `steps/VoertuigDetailsStap.tsx`
 
-### 1. Herbruikbare premium selectie-styling in `chatwizard.tsx`
+- Verwijder de volledige rental-branch:
+  - `huurVoertuigVoorkeurVeld`
+  - max-afstand-slider + `herlaadVoertuigen`-event
+  - "Beschikbare voertuigen & voertuig Match-Score van ReX"-header
+  - laadmelding, lege-state-melding, voertuigkaarten, match-detailknop, "Kies"-knop, "Laad meer voertuigen"
+- Behoud de `else`-branch met de eigen camper/caravan dropdowns, "Gekozen:"-chip en bevestigknop exact (zelfde premium klassen en teksten).
+- Verwijder de niet meer gebruikte props uit `VoertuigDetailsStapProps`: `huurVoertuigVoorkeurVeld`, `totaalReizigers`, `voertuigenLaden`, `geschikteVoertuigen`, `aantalVoertuigenGetoond`, `voertuigLijstSleutel`, `setVoertuigPaginering`, `setMatchDetailVoertuig`, `setPendingVoertuig`, `setShowMatchWarning`.
+- Verwijder ongebruikte imports (`Link`, `MapPin`, `Users`, `Info`, `PREMIUM_PANE_CLASS`, `selectieKaartClass`, `React`-type, `setProfiel`/`profiel` alleen als ze nergens meer nodig zijn; `profiel` blijft nodig voor `profiel.voertuigType`).
+- Legacy-fallback voor bestaande profielen met een niet-fly-drive `huur_camper`/`huur_caravan` die nog op `voertuig_details` staan:
+  - Toon een compacte premium melding (zelfde kaartstijl) dat de RoadXplorer-huurlisting niet meer beschikbaar is, met een knop "Terug naar voertuigkeuze" die naar `voertuig_keuze` gaat.
+  - Zo'n profiel moet niet in een lege stap belanden; bestaande `gekozenHuurVoertuig`-data in review/dashboard blijft read-only werken.
 
-- Voeg rond `AantalStapper` of net boven de component herbruikbare stijlhelpers toe voor de selectiekaarten, zodat reisstijl, regio's en voertuigkeuze dezelfde look delen:
-  - kaart actief: `border-[#D6A637] bg-[#0B2735] text-white shadow-[0_10px_24px_-14px_rgba(11,39,53,0.7)]`
-  - kaart inactief: `border-gray-200 bg-white text-[#0B2735] hover:border-[#0B7A7B]/50 hover:bg-[#F8FAFB]`
-  - icoonmedaillon actief: gouden gradient (`from-[#F1C96B] to-[#B8862B]`) met donkere icoonkleur; inactief: teal gradient (`from-[#0B7A7B] to-[#0B4455]`) met wit icoon.
-- Laat reisstijlknoppen (rond regel 2727-2777) deze helpers gebruiken zonder hun gedrag/teksten/verplichting te veranderen.
-- Houd de styling eventueel compact configureerbaar (`compact`-variant) voor regio- en voertuigknoppen.
+### 3. `ChatWizard.tsx` opschonen
 
-### 2. Regio-/bestemmingstabbladen in `chatwizard.tsx`
+- Verwijder imports en rendering van `MatchDetailModal` en `MatchWarningModal`; verwijder beide bestanden `steps/MatchDetailModal.tsx` en `steps/MatchWarningModal.tsx` (geen andere importeurs).
+- Verwijder props `voertuigenLaden` en `intelligenteVoertuigen` uit destructuring en uit `ChatWizardProps` (`types.ts`).
+- Verwijder rental-states: `showMatchWarning`, `pendingVoertuig`, `matchDetailVoertuig`, `voertuigPaginering`.
+- Verwijder `isHuurCamperOfCaravan` + `huurVoertuigVoorkeurVeld` (het hele "Welk comfortniveau..." + "Eigen voorkeuren"-blok) en de daarmee samenhangende `HUUR_VOERTUIG_LUXE_OPTIES`-import/constante/export.
+- Verwijder afgeleide listingvariabelen: `geschikteVoertuigen`, `voertuigLijstSleutel`, `aantalVoertuigenGetoond` en `totaalReizigers` als die na het verwijderen nergens anders meer in `ChatWizard.tsx` gebruikt worden (controleren met tsc noUnused).
+- `handleKiesVoertuig`:
+  - Behoud de fly-drive-tak (`isFlyDriveHuur`) met exact dezelfde ReX-teksten en overgang naar `tempo_budget`.
+  - Behoud de eigen camper/caravan/auto-tak exact (camper/caravan → `voertuig_details`, eigen auto → `tempo_budget`).
+  - Verwijder de niet-fly-drive huurbranches (`huur_camper`, `huur_caravan`, `huur_auto`-else-tak) die alleen de listing startten.
+- `handleBevestigVoertuigDetails`:
+  - Behoud de validatie en ReX-teksten voor `eigen_camper` en `eigen_caravan` exact.
+  - Verwijder de rental-variabelen/branches (`gekozenHuurVoertuig`, `huurVoertuigTerPlekke`, `bestemming`) en de bijbehorende berichtvarianten.
+- `vorigeStapVoor`: `voertuig_details` hoort alleen nog bij `eigen_camper` en `eigen_caravan`; haal de huurvoorwaarde uit `heeftDetails`.
+- Pas de `VoertuigDetailsStap`-props in de render aan op de nieuwe interface.
+- Verwijder de `MatchDetailModal`/`MatchWarningModal`-JSX onderaan de stapzone.
+- `huur_camper`, `huur_caravan`, `huur_auto`, `gekozenHuurVoertuig`, `huurVoertuigTerPlekke`, `verwachtLuxeNiveau`, `voertuigEigenVoorkeuren`, `maxAfstandVerhuurder` niet uit types/sanitizers/review/journey-preview halen: die blijven nodig voor fly-drive, oude opgeslagen reizen en de planning-API.
 
-- Verdeel de tabconfiguratie rond regel 2867-2886 uit met een Lucide-icoon per tab, bijvoorbeeld:
-  - Populaire Keuzes: `Sparkles` (of `Star`)
-  - Europa: `Globe`
-  - Noord-Amerika: `Map`
-  - Zuid-Amerika: `Map`
-  - Oceanië: `Waves`
-  - Afrika: `Sun`
-- Vervang de huidige pill-tabs door een compacte grid (`grid-cols-2 sm:grid-cols-3 gap-2`) van dezelfde premium selectiekaarten: linker icoonmedaillon (ca. `h-7 w-7 rounded-lg`), label ca. `text-[11px] font-extrabold leading-tight`, actieve kaart met gouden rand/donkere achtergrond en eventueel klein `Check`-icoon rechts.
-- Behoud exact de bestaande kliklogica: `setActiveTab(tab.id)` en `setShowAllCountries(false)`; actieve status blijft `activeTab === tab.id`.
-- Controleer dat de langere labels zoals "Populaire Keuzes" en "Noord-Amerika" netjes passen of mogen wrappen zonder de kaarthoogte te breken.
+### 4. `app/reisplanner/page.tsx` opschonen
 
-### 3. Kaartlabels rechts naast de markers in `live-kaart.tsx`
+- Verwijder de rental-matchscore-state en -effecten:
+  - `dbVoertuigen`/`setDbVoertuigen`, `voertuigenLaden`/`setVoertuigenLaden`, `voertuigReloadTrigger`/`setVoertuigReloadTrigger`
+  - `intelligenteVoertuigen`, `matchScoresLaden`, `matchScoreProfiel`
+  - de `useEffect` die `/api/rex` met `actie: 'bereken_matchscores'` aanroept
+  - de `herlaadVoertuigen`-eventlistener
+- In `initData`: verwijder alleen het `supabase.from('voertuigen')`-queryblok en de bijbehorende `setVoertuigenLaden`-aanroepen; auth-init, `setAuthLoading`, profielreset en shared/reiscode/prefill-logica blijven exact staan.
+- Verwijder `voertuigenLaden={matchScoresLaden}` en `intelligenteVoertuigen={intelligenteVoertuigen}` bij beide `<ChatWizard ... />`-instanties.
+- `ReisProfiel`-velden en `VoertuigKeuzeType` niet aanpassen (fly-drive en oude profielen).
 
-- Wijzig voor zowel vertrek-Tooltip (rond regel 420) als bestemmings-Tooltip (rond regel 440):
-  - `direction="top"` en `offset={[0, -20]}` vervangen door `direction="right"` met een horizontale offset ca. `[26, 0]` (markerstraal + kleine marge; bestemming ca. `[27, 0]`).
-  - Bestaande `className="rex-map-chip-root"` en `.rex-map-chip*`-styling behouden; de pijl is al verborgen via `::before`.
-- Zorg dat de kaart-fit ruimte rechts reserveert zodat de kaartjes niet buiten de kaart vallen: pas `FitRoute` aan met een grotere rechterpadding (bijv. begrensd/adaptief op basis van kaartbreedte, ca. 140-170px rechts; links blijft ca. 56px). Houd rekening met smalle mobiele kaarten.
-- Controleer dat de labels rechts van de marker staan en de route/het camper-spoor niet bedekken; puntmarkers voor tussenstops en highlights blijven ongewijzigd.
+### 5. API/constanten opruimen
 
-### 4. Compactere voertuigknoppen in `chatwizard.tsx`
-
-- In het voertuigkeuzeblok rond regel 3369-3378 heeft elk van de drie `eigen_*`-opties geen ondertitel, maar wordt nog steeds een lege `<p>` met marge gerenderd.
-- Render de ondertitel alleen als `sub` bestaat.
-- Maak opties zonder ondertitel compacter: bijv. `px-3 py-2.5` in plaats van `p-4`, titel `text-[13px]`, en eventueel het `Selectie`-label kleiner/strakker. Opties met ondertitel (huur/fly-drive) kunnen hun huidige maat houden of licht meeschalen.
-- Behoud `handleKiesVoertuig(v.id, titel)` en de geselecteerde styling.
-
-### 5. Rij-uren: verplicht zonder rode foutstijl, met toast
-
-- In `AantalStapper` (rond regel 114-165):
-  - Verwijder de rode foutstijl bij `verplichtPositief && !geldig`: buitenste kaart altijd neutraal (`bg-[#F4F6F7] border-gray-200`), getal altijd `text-[#0B2735]`, en verwijder de rode melding `"Verplicht veld: kies een waarde groter dan 0."`.
-  - Behoud de functionele validatie (`geldig`, `verplichtPositief`, stepgedrag en `dec`/`inc`) zodat 0 niet als geldige waarde wordt behandeld en de plus-knop netjes vanaf `min` start.
-- In de bevestigknop van tempo & voorkeuren (rond regel 3318-3325) de voorwaarde `reisStijl !== 'fly_drive' && (!(Number(profiel.maxRijUrenHeenreis) > 0) || !(Number(profiel.maxRijUrenOpBestemming) > 0))` uit `disabled` verwijderen, zodat de gebruiker kan klikken en de bestaande toast in `handleBevestigTempoBudget` (rond regel 1767-1771) wordt getoond.
-- De toasttekst laten zoals hij is of eventueel specifieker maken; de validatie blijft dus verplicht, maar zonder rode veldmarkering.
+- `app/reisplanner/components/chatwizard/constants.ts`: verwijder `HUUR_OPTIES_ZICHTBAAR` en `HUUR_VOERTUIG_LUXE_OPTIES` + exports; laat alle overige constanten staan.
+- `app/api/rex/route.ts`:
+  - Verwijder de `if (actie === 'bereken_matchscores') { ... }`-handler alleen als `rg "bereken_matchscores"` bevestigt dat er geen andere callers zijn (naast de verwijderde page-useEffect).
+  - Verwijder helpers die uitsluitend door die handler worden gebruikt (eerst met rg controleren).
+  - Laat de hoofdplanning-prompt en alle andere acties (plannen, chat, etc.) ongewijzigd.
+- De bestaande `/voertuigen`-pagina en `reisdashboard`-reserveringsweergave niet aanraken; die staan los van deze wizardlisting.
 
 ## Validatie
 
-- `npx tsc --noEmit`
+- `rg "HUUR_OPTIES_ZICHTBAAR|NEXT_PUBLIC_HUUR_OPTIES_ZICHTBAAR|intelligenteVoertuigen|matchScoresLaden|MatchDetailModal|MatchWarningModal|herlaadVoertuigen"` geeft in de wizard/page geen actieve code-referenties meer (alleen eventueel in oude plandocumentatie).
+- `npx tsc --noEmit` (incl. `--noUnusedLocals --noUnusedParameters` controleren op nieuwe ongebruikte imports/props).
 - `npm run build`
-- Handmatige/visuele controle in de chatwizard:
-  - Bestemmingsstap: regio-tabs hebben dezelfde premium kaartstijl en wisselen correct van tab.
-  - Live animatie: start- en bestemmingskaartjes staan rechts van de markers, niet boven de route en niet afgekapt aan de rand.
-  - Voertuigstap: Eigen camper, Eigen caravan en Eigen auto zijn duidelijk compacter; geselecteerde staat blijft werken.
-  - Tempo & voorkeuren: beide rij-uren op 0 tonen geen rood; klik op "Bevestig tempo & voorkeuren" geeft een toast en gaat niet verder.
+- Handmatige rooktest:
+  1. **Rijvakantie**: voertuigkeuze toont alleen Eigen camper, Eigen caravan, Eigen auto; geen "Camper huren via RoadXplorer"/"Caravan huren via RoadXplorer".
+  2. **Eigen camper/caravan**: `voertuig_details` toont de premium type-dropdown, "Gekozen:"-chip en bevestigknop; geen netwerkrequest naar matchscores/voertuigen; ReX-tekst en route naar tempo & budget ongewijzigd.
+  3. **Eigen auto**: gaat direct door naar tempo & budget.
+  4. **Fly & Drive**: toont Camper, Auto, Caravan met dezelfde titels/subtitels; keuze gaat direct naar tempo & budget; ReX-tekst en `huurVoertuigTerPlekke` ongewijzigd.
+  5. **Legacy profiel** met `voertuigType: 'huur_camper'` (niet-fly-drive) en stap `voertuig_details`: toont de nette melding met "Terug naar voertuigkeuze", geen lege kaart/crash.
+  6. **Samen plannen**: bestaande shared sessie laadt, pen/step-sync en bevestigingen werken; verwijderde props veroorzaken geen fout in beide ChatWizard-instanties.
+  7. Premium look van de overgebleven voertuigkaarten en dropdowns is identiek.
