@@ -114,6 +114,14 @@ export default function PrivacyPage() {
         <p>Wijzigingen worden hier gepubliceerd met datum. Bij wezenlijke wijzigingen informeren we actieve gebruikers per e-mail.</p>
       </section>
 
+      <section className="mb-8">
+        <h2 className="text-xl font-bold mb-2">Meer informatie</h2>
+        <ul className="list-disc pl-6 space-y-1 text-sm text-gray-700">
+          <li><a href="/cookieverklaring" className="underline hover:text-teal transition">Cookieverklaring</a></li>
+          <li><a href="/algemene-voorwaarden" className="underline hover:text-teal transition">Algemene voorwaarden</a></li>
+        </ul>
+      </section>
+
       <p className="text-sm text-muted-foreground">Vragen? Mail <a href="mailto:privacy@roadxplorer.com" className="underline">privacy@roadxplorer.com</a>.</p>
     </main>
   );
