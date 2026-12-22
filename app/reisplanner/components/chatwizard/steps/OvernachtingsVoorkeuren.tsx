@@ -83,7 +83,7 @@ export default function OvernachtingsVoorkeuren({
                       )}
                     </div>
     
-                    {campingStrategie && (
+                    {campingStrategie && campingStrategie !== 'geen' && (
                       <>
                         <div className="space-y-1.5">
                           <label className="text-xs font-bold text-[#0B2735] block">Welk campingcomfort en dagbudget past bij jullie?</label>
@@ -109,8 +109,7 @@ export default function OvernachtingsVoorkeuren({
                         <div>
                           <label className={PREMIUM_LABEL_CLASS}>Campingvoorkeur</label>
                           <div className="relative">
-                            <select value={profiel.campingVoorkeur || 'Kwaliteitscampings met goede faciliteiten'} onChange={(e) => setProfiel((p: any) => ({ ...p, campingVoorkeur: e.target.value }))} className={PREMIUM_SELECT_CLASS}>
-                              <option>Kwaliteitscampings met goede faciliteiten</option>
+                            <select value={profiel.campingVoorkeur === 'Kwaliteitscampings met goede faciliteiten' || !profiel.campingVoorkeur ? 'Kleine Natuurcampings' : profiel.campingVoorkeur} onChange={(e) => setProfiel((p: any) => ({ ...p, campingVoorkeur: e.target.value }))} className={PREMIUM_SELECT_CLASS}>
                               <option>Kleine Natuurcampings</option>
                               <option>Familiecampings</option>
                               <option>Luxe campings</option>
@@ -129,7 +128,11 @@ export default function OvernachtingsVoorkeuren({
                       <div className={`space-y-3 p-4 ${PREMIUM_PANE_CLASS}`}>
                         <div>
                           <label className="block text-xs font-extrabold text-[#0B2735]">Hotels, B&amp;B of vakantiehuizen?</label>
-                          <p className="mt-0.5 text-[10px] font-medium text-gray-500">Kies welke andere accommodaties ReX mag meenemen (meerdere mogelijk).</p>
+                          <p className="mt-0.5 text-[10px] font-medium text-gray-500">
+                            {campingStrategie === 'geen'
+                              ? 'Optioneel: kies andere accommodaties. Laat je dit leeg, dan plannen we geen overnachtingen.'
+                              : 'Kies welke andere accommodaties ReX mag meenemen (meerdere mogelijk).'}
+                          </p>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                           {ANDERE_ACCOMMODATIE_OPTIES.map(({ id, label, Icon }) => {

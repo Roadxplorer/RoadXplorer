@@ -4,7 +4,7 @@ export type ReisProfiel = { [key: string]: any };
 export type WizardStep = 'intro' | 'gezelschap' | 'reisstijl' | 'datums' | 'voertuig_keuze' | 'voertuig_details' | 'tempo_budget' | 'genereren_klaar' | 'overzicht_afronding';
 export type ToastType = 'error' | 'info' | 'success';
 export type ToastFn = (message: string, type?: ToastType) => void;
-export type CampingStrategie = 'alles' | 'mix' | 'afwisselend';
+export type CampingStrategie = 'alles' | 'mix' | 'afwisselend' | 'geen';
 export type AndereAccommodatieType = 'hotel' | 'bnb' | 'vakantiehuis';
 
 export interface ChatWizardProps {

@@ -74,16 +74,22 @@ export function buildReviewSummary({
         ? `Overnachtingen: mix campings (${profiel.budgetNiveau || 'Comfort'}) + ${reviewAndereAccommodaties || 'andere accommodaties'} (${profiel.hotelComfortNiveau || 'Comfort'}), ReX verdeelt`
         : campingStrategie === 'afwisselend'
           ? `Overnachtingen: campings op dag ${campingSpecifiekeDagen.length ? campingSpecifiekeDagen.join(', ') : '—'} + ${reviewAndereAccommodaties || 'andere accommodaties'} (${profiel.hotelComfortNiveau || 'Comfort'})`
-          : profiel.campingOvernachtingen === false
-            ? 'Geen campingovernachtingen'
-            : (profiel.budgetNiveau ? `Campingcomfort/budget: ${profiel.budgetNiveau}` : null);
+          : campingStrategie === 'geen'
+            ? (andereAccommodaties.length > 0
+              ? `Overnachtingen: geen campings, ${reviewAndereAccommodaties} (${profiel.hotelComfortNiveau || 'Comfort'})`
+              : 'Geen campings of andere overnachtingen')
+            : profiel.campingOvernachtingen === false
+              ? 'Geen campingovernachtingen'
+              : (profiel.budgetNiveau ? `Campingcomfort/budget: ${profiel.budgetNiveau}` : null);
     const reviewOvernachtingKort = campingStrategie === 'alles'
       ? `Alle nachten campings (${profiel.budgetNiveau || 'Comfort'})`
       : campingStrategie === 'mix'
         ? `Mix campings + ${reviewAndereAccommodaties || 'andere accommodaties'}`
         : campingStrategie === 'afwisselend'
           ? `Afwisselend: camping dag ${campingSpecifiekeDagen.length ? campingSpecifiekeDagen.join(', ') : '—'} + ${reviewAndereAccommodaties || 'andere accommodaties'}`
-          : (profiel.budgetNiveau || 'Geen camping');
+          : campingStrategie === 'geen'
+            ? (andereAccommodaties.length > 0 ? `Geen campings + ${reviewAndereAccommodaties}` : 'Geen overnachtingen')
+            : (profiel.budgetNiveau || 'Geen camping');
     const reviewTempoBudget = [
       profiel.reisritme ? `Tempo: ${profiel.reisritme}` : null,
       reviewOvernachting,
@@ -139,8 +145,9 @@ export function buildReviewSummary({
         reviewVoertuigWaarschuwingen.push('Auto: let in steden op milieuzones, parkeertarieven en tolwegen; snelheidsregels en alcoholgrenzen verschillen per land.');
         if (vt === 'huur_auto') reviewVoertuigWaarschuwingen.push('Huurauto: controleer verzekering, borg, brandstofregeling en of je het voertuig in een ander land mag gebruiken.');
       } else if (vt === 'eigen_camper' || vt === 'huur_camper') {
-        if (camperType.includes('bus')) {
-          reviewVoertuigWaarschuwingen.push('Buscamper: lekker wendbaar, maar let op parkeren in steden, smalle bergwegen en beperkte stahoogte/lengte.');
+        const isBusCamper = camperType.includes('bus');
+        if (isBusCamper) {
+          reviewVoertuigWaarschuwingen.push('Buscamper: lekker wendbaar en relatief smal, maar let op parkeren in steden en beperkte stahoogte.');
         } else if (camperType.includes('alkoof') || camperType.includes('half') || camperType.includes('integraal')) {
           reviewVoertuigWaarschuwingen.push('Camper: let op doorrijhoogte (tunnels, bruggen, campings), smalle bergwegen en manoeuvreren in oudere stadscentra.');
         } else {
@@ -161,11 +168,19 @@ export function buildReviewSummary({
       }
   
       if ((vt === 'eigen_camper' || vt === 'huur_camper' || vt === 'eigen_caravan' || vt === 'huur_caravan')) {
-        if (hoogte >= 3) {
+        const isCamperVoertuig = vt === 'eigen_camper' || vt === 'huur_camper';
+        const isBusCamper = isCamperVoertuig && camperType.includes('bus');
+        if (hoogte >= 3 && !isBusCamper) {
           reviewVoertuigWaarschuwingen.push(`Opgegeven hoogte ${hoogte} m: let op lage tunnels, bruggen en hoogteborden.`);
         }
-        if (lengte >= 6) {
-          reviewVoertuigWaarschuwingen.push(`smalle bergwegen en drukke centra vragen extra aandacht bij het manoeuvreren.`);
+        if (lengte >= 6 && !isBusCamper) {
+          if (isCamperVoertuig) {
+            reviewVoertuigWaarschuwingen.push(`Camperlengte ${lengte} m: kies campings en parkeerplaatsen met voldoende ruimte en check haarspeldbochten.`);
+          } else {
+            reviewVoertuigWaarschuwingen.push(`Caravanlengte ${lengte} m: check ruimte op campings, veerboten en bij het manoeuvreren.`);
+          }
+        } else if (isBusCamper && hoogte >= 3) {
+          reviewVoertuigWaarschuwingen.push(`Buscamperhoogte ${hoogte} m: check lage tunnels, bruggen en hoogteborden.`);
         }
       }
     }

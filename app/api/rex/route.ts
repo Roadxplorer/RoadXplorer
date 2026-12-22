@@ -656,7 +656,7 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
         reisritme: p.reisritme,
         campingVoorkeur: p.campingVoorkeur,
         campingOvernachtingen: p.campingOvernachtingen,
-        campingStrategie: ['alles', 'mix', 'afwisselend'].includes(String(p.campingStrategie)) ? p.campingStrategie : undefined,
+        campingStrategie: ['alles', 'mix', 'afwisselend', 'geen'].includes(String(p.campingStrategie)) ? p.campingStrategie : undefined,
         campingSpecifiekeDagen: (Array.isArray(p.campingSpecifiekeDagen)
           ? Array.from(new Set<number>(p.campingSpecifiekeDagen.map((d: any) => Number(d)).filter((d: number) => Number.isInteger(d) && d >= 1))).sort((a, b) => a - b)
           : []) as number[],
@@ -743,16 +743,18 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
 
       const camperErvaring = sanitizedProfiel?.camperErvaring || 'Ervaren';
       const reisritme = sanitizedProfiel?.reisritme || 'Evenwichtig tempo (afwisselend reizen en rustdagen)';
-      const campingStrategie = (['alles', 'mix', 'afwisselend'].includes(String(sanitizedProfiel?.campingStrategie))
+      const campingStrategie = (['alles', 'mix', 'afwisselend', 'geen'].includes(String(sanitizedProfiel?.campingStrategie))
         ? sanitizedProfiel.campingStrategie
-        : null) as 'alles' | 'mix' | 'afwisselend' | null;
+        : null) as 'alles' | 'mix' | 'afwisselend' | 'geen' | null;
       const andereTypes = (Array.isArray(sanitizedProfiel?.andereAccommodaties) ? sanitizedProfiel.andereAccommodaties : [])
         .filter((t: string) => t === 'hotel' || t === 'bnb' || t === 'vakantiehuis') as string[];
       const andereTypeLabels: Record<string, string> = { hotel: 'hotels', bnb: 'B&B', vakantiehuis: 'vakantiehuizen' };
       const andereTypeKenmerken: Record<string, string> = { hotel: 'Hotel', bnb: 'B&B', vakantiehuis: 'Vakantiehuis' };
       const andereTypeTekst = andereTypes.map((t) => andereTypeLabels[t]).join(' / ') || 'hotels';
-      const metCampings = campingStrategie ? true : sanitizedProfiel?.campingOvernachtingen !== false;
-      const metHotels = campingStrategie ? campingStrategie !== 'alles' : sanitizedProfiel?.hotelOvernachtingen === true;
+      const metCampings = campingStrategie ? campingStrategie !== 'geen' : sanitizedProfiel?.campingOvernachtingen !== false;
+      const metHotels = campingStrategie
+        ? (campingStrategie === 'mix' || campingStrategie === 'afwisselend' || (campingStrategie === 'geen' && andereTypes.length > 0))
+        : sanitizedProfiel?.hotelOvernachtingen === true;
       const hotelComfort = sanitizedProfiel?.hotelComfortNiveau || 'Comfort';
       const maxOvernachtingsDag = Math.max(1, aantalDagen - 1);
       const campingDagen = Array.isArray(sanitizedProfiel?.campingSpecifiekeDagen)
@@ -761,7 +763,9 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
       const overigeOvernachtingsDagen = Array.from({ length: maxOvernachtingsDag }, (_, index) => index + 1)
         .filter((dag) => !campingDagen.includes(dag));
       const campingVoorkeur = metCampings
-        ? (sanitizedProfiel?.campingVoorkeur || 'Kwaliteitscampings met goede faciliteiten')
+        ? (sanitizedProfiel?.campingVoorkeur && sanitizedProfiel.campingVoorkeur !== 'Kwaliteitscampings met goede faciliteiten'
+          ? sanitizedProfiel.campingVoorkeur
+          : 'Kleine Natuurcampings')
         : 'Geen campings meegenomen in de planning';
       const campingVoorzieningenInstructie = campingStrategie === 'mix'
         ? ', meerdere ECHTE campings per regio (vooral voor campingdagen) en MEERDERE (2-3) echte gratis/goedkope camperplaatsen/aires/Stellplätze per overnachting/regio'
@@ -776,7 +780,9 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
           ? `evenwichtige mix van campings en ${andereTypeTekst} (comfort & budget andere accommodaties: ${hotelComfort}); ReX bepaalt de verdeling`
           : campingStrategie === 'afwisselend'
             ? `afwisselend: campings op dag ${campingDagen.join(', ')} en ${andereTypeTekst} op de overige nachten (comfort & budget: ${hotelComfort})`
-            : metCampings && metHotels
+            : campingStrategie === 'geen'
+              ? `geen campings${andereTypes.length > 0 ? `; overnachten in ${andereTypeTekst} (comfort & budget: ${hotelComfort})` : ' en geen andere overnachtingen'}`
+              : metCampings && metHotels
               ? `zowel campings als hotels (hotelcomfort & budget: ${hotelComfort})`
               : metHotels
                 ? `hotels (hotelcomfort & budget: ${hotelComfort}); geen campings`
@@ -786,7 +792,11 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
       const andereKenmerkVoorbeeld = andereTypes.length > 0
         ? `${andereTypeKenmerken[andereTypes[0]]} • ${hotelComfort} • bestaande voorzieningen`
         : `Hotel • ${hotelComfort} • bestaande voorzieningen`;
-      const overnachtingEis = campingStrategie === 'mix'
+      const overnachtingEis = campingStrategie === 'geen'
+        ? (andereTypes.length > 0
+          ? `GEEN CAMPINGS: de reiziger wil niet op campings overnachten, wel in ${andereTypeTekst} (comfort & budget: ${hotelComfort}). Elke overnachtingsdag (behalve de laatste terugreisdag) krijgt een bestaande accommodatie uit de gekozen types in het "acsiCamping"-veld, met in "kenmerk" o.a. "${andereKenmerkVoorbeeld}". Geef altijd de ECHTE plaats/regio en ECHTE GPS-coördinaten (lat/lng). Verzin NOOIT een naam of coördinaat en noem nergens campings of camperplaatsen als overnachting.`
+          : `GEEN CAMPINGS OF HOTELS: de reiziger wil geen campings en geen andere accommodaties in de planning. Laat 'acsiCamping' en overnachting-velden weg (of null) en noem geen campings, hotels, B&B's of vakantiehuizen in 'reisvoorzieningen'. Elke dag moet wel concrete highlight(s)/activiteiten met coördinaten hebben, zodat de kaart zichtbare stops toont. Verzin niets.`)
+        : campingStrategie === 'mix'
         ? `MIX CAMPINGS & ANDERE ACCOMMODATIES: de reiziger wil een evenwichtige mix van campings en ${andereTypeTekst} (comfort & budget andere accommodaties: ${hotelComfort}). Kies per dag/etappe een passende overnachting: een camping bij natuur/rust, of een ${andereTypeTekst} bij steden/comfortdagen; streef naar een redelijke verdeling over de reis. Elke dag (behalve de laatste terugreisdag) krijgt één overnachting in "acsiCamping": bij een camping een bestaande campingnaam, bij een andere accommodatie een bestaande naam met in "kenmerk" o.a. "${andereKenmerkVoorbeeld}". Geef altijd de ECHTE plaats/regio en ECHTE GPS-coördinaten (lat/lng). Verzin NOOIT een naam of coördinaat.`
         : campingStrategie === 'afwisselend'
           ? `AFWISSELEN CAMPING & ANDERE ACCOMMODATIES: de reiziger wil op dag ${campingDagen.join(', ')} overnachten op een camping en op de overige overnachtingsdagen (dag ${overigeOvernachtingsDagen.join(', ')}) in ${andereTypeTekst} (comfort & budget: ${hotelComfort}). Volg deze dagverdeling strikt (de laatste dag is terugreis zonder overnachting). Zet elke overnachting in "acsiCamping": op campingdagen een bestaande campingnaam, op de andere dagen een bestaande ${andereTypeTekst}-naam met in "kenmerk" o.a. "${andereKenmerkVoorbeeld}". Geef altijd de ECHTE plaats/regio en ECHTE GPS-coördinaten (lat/lng). Verzin NOOIT een naam of coördinaat.`

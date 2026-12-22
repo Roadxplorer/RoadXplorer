@@ -89,7 +89,7 @@ interface ReisProfiel {
   reisritme?: string;
   campingVoorkeur?: string;
   campingOvernachtingen?: boolean;
-  campingStrategie?: 'alles' | 'mix' | 'afwisselend';
+  campingStrategie?: 'alles' | 'mix' | 'afwisselend' | 'geen';
   campingSpecifiekeDagen?: number[];
   andereAccommodaties?: Array<'hotel' | 'bnb' | 'vakantiehuis'>;
   hotelOvernachtingen?: boolean;
@@ -243,13 +243,14 @@ function eersteOnvolledigeStap(p: any): Stap {
   if (!p.datumsFlexibel && !(p.startDatum && p.eindDatum) && !(p.totaalNachten > 0)) return 'datums';
   if (!(typeof p.bestemming === 'string' && p.bestemming.trim()) && !(Array.isArray(p.multiCountryLijst) && p.multiCountryLijst.length > 0)) return 'reisstijl';
   const strategie = p.campingStrategie;
-  if (strategie !== 'alles' && strategie !== 'mix' && strategie !== 'afwisselend') return 'tempo_budget';
-  if (!['Budget', 'Comfort'].includes(String(p.budgetNiveau || ''))) return 'tempo_budget';
+  if (strategie !== 'alles' && strategie !== 'mix' && strategie !== 'afwisselend' && strategie !== 'geen') return 'tempo_budget';
+  if (strategie !== 'geen' && !['Budget', 'Comfort'].includes(String(p.budgetNiveau || ''))) return 'tempo_budget';
   const andere = Array.isArray(p.andereAccommodaties) ? p.andereAccommodaties.filter((t: any) => t === 'hotel' || t === 'bnb' || t === 'vakantiehuis') : [];
-  if (strategie !== 'alles') {
+  if (strategie === 'mix' || strategie === 'afwisselend') {
     if (andere.length === 0) return 'tempo_budget';
     if (!p.hotelComfortNiveau) return 'tempo_budget';
   }
+  if (strategie === 'geen' && andere.length > 0 && !p.hotelComfortNiveau) return 'tempo_budget';
   if (strategie === 'afwisselend') {
     const maxDagen = Math.max(1, (Number(p.totaalNachten) || 7) - 1);
     const dagen = Array.isArray(p.campingSpecifiekeDagen)

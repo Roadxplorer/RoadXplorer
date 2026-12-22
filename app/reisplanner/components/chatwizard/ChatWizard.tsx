@@ -27,6 +27,14 @@ import DossierKolom from './DossierKolom';
 import ReviewModal from './ReviewModal';
 import { buildJourneyPreview } from './journey-preview';
 import { buildReviewSummary } from './review';
+import { bevestigKnopClass } from './style-utils';
+
+const EUROPA_RIJ_LANDEN = new Set([
+  'NL', 'BE', 'DE', 'FR', 'AT', 'CH', 'IT', 'ES', 'PT', 'DK', 'NO', 'SE', 'FI',
+  'PL', 'CZ', 'HR', 'SI', 'SK', 'HU', 'RO', 'BG', 'GR', 'EE', 'LV', 'LT', 'IE',
+  'GB', 'IS', 'LU', 'MT', 'CY', 'LI', 'AD', 'MC', 'SM', 'VA', 'BA', 'RS', 'ME',
+  'MK', 'AL', 'XK', 'MD', 'UA', 'BY', 'TR', 'MA',
+]);
 import {
   ANDERE_ACCOMMODATIE_LABELS,
   WORLD_DESTINATIONS,
@@ -141,7 +149,7 @@ export default function ChatWizard({
   const reisStijl = (profiel as any).reisStijl as 'rijvakantie' | 'fly_drive' | undefined;
   const setReisStijl = (stijl: 'rijvakantie' | 'fly_drive') => setProfiel((p: any) => ({ ...p, reisStijl: stijl }));
   const campingStrategieRaw = (profiel as any).campingStrategie;
-  const campingStrategie: CampingStrategie | undefined = campingStrategieRaw === 'alles' || campingStrategieRaw === 'mix' || campingStrategieRaw === 'afwisselend'
+  const campingStrategie: CampingStrategie | undefined = campingStrategieRaw === 'alles' || campingStrategieRaw === 'mix' || campingStrategieRaw === 'afwisselend' || campingStrategieRaw === 'geen'
     ? campingStrategieRaw
     : undefined;
   const overnachtingsDagen = Math.max(1, (Number((profiel as any).totaalNachten) || 7) - 1);
@@ -152,7 +160,7 @@ export default function ChatWizard({
     setProfiel((p: any) => ({
       ...p,
       campingStrategie: strategie,
-      campingOvernachtingen: true,
+      campingOvernachtingen: strategie !== 'geen',
       ...(strategie === 'alles'
         ? {
             campingSpecifiekeDagen: [],
@@ -163,6 +171,7 @@ export default function ChatWizard({
         : {
             hotelOvernachtingen: normaleerAndereAccommodaties(p.andereAccommodaties).length > 0,
             ...(strategie === 'mix' ? { campingSpecifiekeDagen: [] } : {}),
+            ...(strategie === 'geen' ? { campingSpecifiekeDagen: [] } : {}),
           }),
     }));
   };
@@ -272,7 +281,9 @@ export default function ChatWizard({
   const [geocodeReisStart, setGeocodeReisStart] = useState<{
     query: string;
     coords: [number, number];
+    countryCode?: string;
   } | null>(null);
+  const [vertrekWaarschuwingGesloten, setVertrekWaarschuwingGesloten] = useState<string | null>(null);
   const bestemmingLabel = displayBestemming === 'Nog te kiezen' ? '' : displayBestemming;
   // De vrije-tekst invoer is bedoeld voor een specifieke regio/stad. Landen die
   // via de kaartkaarten zijn gekozen horen daar niet als "regio" te verschijnen.
@@ -314,6 +325,9 @@ export default function ChatWizard({
   const reisStartCoords = geocodeReisStart && geocodeReisStart.query === startpuntQuery
     ? geocodeReisStart.coords
     : null;
+  const vertrekLandCode = geocodeReisStart && geocodeReisStart.query === startpuntQuery
+    ? geocodeReisStart.countryCode
+    : undefined;
 
   const meerlandenLijst: string[] = React.useMemo(
     () => (Array.isArray(profiel.multiCountryLijst) ? profiel.multiCountryLijst : []),
@@ -338,6 +352,39 @@ export default function ChatWizard({
   const landenBlokkade = !landenCombinatie.compatibel
     ? landenCombinatie.melding
     : autoDetectConflictMelding;
+
+  const bestemmingBuitenRijgebied = React.useMemo(() => {
+    const namen = meerlandenLijst.length > 0 ? meerlandenLijst : (bestemmingLabel ? [bestemmingLabel] : []);
+    const viaNaam = namen.some((naam) => {
+      const land = WORLD_DESTINATIONS.find((item) => item.naam.toLowerCase() === naam.trim().toLowerCase());
+      if (land) return land.regio !== 'Europa';
+      const gebied = landReisgebied(naam);
+      if (gebied) return gebied.id !== 'europa';
+      return false;
+    });
+    if (viaNaam) return true;
+    const code = geocodeBestemming && geocodeBestemming.query === bestemmingQuery
+      ? geocodeBestemming.countryCode
+      : undefined;
+    return Boolean(code && !EUROPA_RIJ_LANDEN.has(code));
+  }, [meerlandenLijst, bestemmingLabel, geocodeBestemming, bestemmingQuery]);
+
+  const vertrekBuitenRijgebied = Boolean(vertrekLandCode && !EUROPA_RIJ_LANDEN.has(vertrekLandCode));
+  const bestemmingBekendVoorWaarschuwing = meerlandenLijst.length > 0
+    || Boolean(bestemmingLabel)
+    || Boolean(bestemmingCoords);
+  const vertrekWaarschuwingSleutel = `${startpuntQuery}|${meerlandenLijst.join(',') || bestemmingQuery}`;
+  const toonVertrekWaarschuwing = Boolean(
+    reisStijl !== 'fly_drive'
+    && vertrekLandCode
+    && bestemmingBekendVoorWaarschuwing
+    && (vertrekBuitenRijgebied || bestemmingBuitenRijgebied)
+    && vertrekWaarschuwingGesloten !== vertrekWaarschuwingSleutel
+  );
+  const vertrekWaarschuwingNaam = startpuntQuery || displayVertrek || 'jullie vertrekpunt';
+  const bestemmingWaarschuwingNaam = meerlandenLijst.length > 0
+    ? meerlandenLijst.join(', ')
+    : (bestemmingLabel || bestemmingQuery || displayBestemming || 'de bestemming');
 
   // Geocode bestemming voor de live journey-kaart
   useEffect(() => {
@@ -364,11 +411,13 @@ export default function ChatWizard({
     if (!startpuntQuery) return;
     let cancelled = false;
     const timer = setTimeout(() => {
-      geocodeLocatie(startpuntQuery, reisStijl === 'fly_drive').then((coords) => {
-        if (!cancelled && coords) {
+      geocodeLocatie(startpuntQuery, reisStijl === 'fly_drive').then(async (coords) => {
+        const gevonden = coords || await geocodeLocatie(startpuntQuery, true);
+        if (!cancelled && gevonden) {
           setGeocodeReisStart({
             query: startpuntQuery,
-            coords: [coords.lng, coords.lat],
+            coords: [gevonden.lng, gevonden.lat],
+            countryCode: gevonden.countryCode,
           });
         }
       });
@@ -749,8 +798,8 @@ export default function ChatWizard({
     // Rustig type-tempo (±30ms per teken, begrensd) zodat ReX goed leesbaar
     // typt. De intro mag iets vlotter zodat het wachten op het formulier kort blijft.
     const duurMs = isIntro
-      ? Math.min(4200, Math.max(1400, volledigeTekst.length * 22))
-      : Math.min(1800, Math.max(700, volledigeTekst.length * 9));
+      ? Math.min(6500, Math.max(2200, volledigeTekst.length * 40))
+      : Math.min(4200, Math.max(1100, volledigeTekst.length * 22));
     const gestartOp = Date.now();
     const interval = setInterval(() => {
       const voortgang = Math.min(1, (Date.now() - gestartOp) / duurMs);
@@ -880,8 +929,10 @@ export default function ChatWizard({
       showToast('Voer het aantal volwassenen in.');
       return;
     }
-    const totaalPers = (profiel.aantalPersonen || 2) + (profiel.aantalKinderen || 0);
     const gezelschap = profiel.gezelschap || 'Stel';
+    const aantalVolwassenen = gezelschap === 'Solo' ? 1 : (profiel.aantalPersonen || 2);
+    const aantalKinderen = gezelschap === 'Solo' ? 0 : (profiel.aantalKinderen || 0);
+    const totaalPers = aantalVolwassenen + aantalKinderen;
     
     // Contextual ReX response based on group type
     let rexReactie = '';
@@ -895,8 +946,15 @@ export default function ChatWizard({
       rexReactie = `Mooi! ${totaalPers} personen aan boord${profiel.huisdierenMee ? ' — inclusief huisdier(en) 🐾, ik zoek alleen huisdiervriendelijke overnachtingslocaties en activiteiten' : ''}.`;
     }
     
-    void gaVerderNaBevestiging('gezelschap', profiel, () => reageerLokaal(
-      `${gezelschap}: ${profiel.aantalPersonen || 2} volwassenen${profiel.aantalKinderen ? `, ${profiel.aantalKinderen} kinderen` : ''}${profiel.huisdierenMee ? ' 🐾' : ''}`,
+    const bevestigdGezelschap = {
+      ...profiel,
+      aantalPersonen: aantalVolwassenen,
+      aantalKinderen,
+    };
+    void gaVerderNaBevestiging('gezelschap', bevestigdGezelschap, () => reageerLokaal(
+      gezelschap === 'Solo'
+        ? `Solo${profiel.huisdierenMee ? ' 🐾' : ''}`
+        : `${gezelschap}: ${aantalVolwassenen} volwassenen${aantalKinderen ? `, ${aantalKinderen} kinderen` : ''}${profiel.huisdierenMee ? ' 🐾' : ''}`,
       rexReactie,
       volgendeStapNaBevestiging('reisstijl')
     ));
@@ -1072,6 +1130,7 @@ export default function ChatWizard({
       setGeocodeReisStart({
         query: startpuntQuery,
         coords: [routeStart.lng, routeStart.lat],
+        countryCode: routeStart.countryCode,
       });
     }
     const routeEnd = isFlyDrive && eindpuntQuery
@@ -1155,19 +1214,23 @@ export default function ChatWizard({
       return;
     }
     if (!campingStrategie) {
-      showToast('Kies hoe jullie willen overnachten: alle nachten op een camping, een mix of afwisselen.');
+      showToast('Kies hoe jullie willen overnachten: alle nachten op een camping, een mix, afwisselen of geen campings.');
       return;
     }
-    if (!['Budget', 'Comfort'].includes(String(profiel.budgetNiveau || ''))) {
+    if (campingStrategie !== 'geen' && !['Budget', 'Comfort'].includes(String(profiel.budgetNiveau || ''))) {
       showToast('Kies het campingcomfort & dagbudget (Budget of Comfort).');
       return;
     }
-    if (campingStrategie !== 'alles' && andereAccommodaties.length === 0) {
+    if ((campingStrategie === 'mix' || campingStrategie === 'afwisselend') && andereAccommodaties.length === 0) {
       showToast('Kies minimaal één andere accommodatie: Hotels, B&B of Vakantiehuizen.');
       return;
     }
-    if (campingStrategie !== 'alles' && !profiel.hotelComfortNiveau) {
+    if ((campingStrategie === 'mix' || campingStrategie === 'afwisselend') && !profiel.hotelComfortNiveau) {
       showToast('Kies het comfort & dagbudget voor de andere accommodaties.');
+      return;
+    }
+    if (campingStrategie === 'geen' && andereAccommodaties.length > 0 && !profiel.hotelComfortNiveau) {
+      showToast('Kies het comfort & dagbudget voor de gekozen andere accommodaties.');
       return;
     }
     if (campingStrategie === 'afwisselend') {
@@ -1192,21 +1255,30 @@ export default function ChatWizard({
     const sfeer = sfeerArr;
     const interesses = Array.isArray(profiel.specifiekeInteresses) && profiel.specifiekeInteresses.length ? profiel.specifiekeInteresses : [];
     const strategie: CampingStrategie = campingStrategie;
+    const heeftCampings = strategie !== 'geen';
     const andereTypes = strategie === 'alles' ? [] : andereAccommodaties;
     const campingDagen = strategie === 'afwisselend' ? campingSpecifiekeDagen : [];
-    const budget = profiel.budgetNiveau || 'Comfort';
-    const hotelBudget = strategie === 'alles' ? '' : (profiel.hotelComfortNiveau || 'Comfort');
+    const budget = heeftCampings ? (profiel.budgetNiveau || 'Comfort') : '';
+    const hotelBudget = andereTypes.length > 0 ? (profiel.hotelComfortNiveau || 'Comfort') : '';
     const andereSamenvatting = andereTypes.map((type) => ANDERE_ACCOMMODATIE_LABELS[type]).join(' & ');
     const overnachtingKort = strategie === 'alles'
       ? `Campings: alle nachten (${budget})`
       : strategie === 'mix'
         ? `Mix: campings (${budget}) + ${andereSamenvatting} (${hotelBudget}), ReX bepaalt de verdeling`
-        : `Afwisselend: campings op dag ${campingDagen.join(', ')} + ${andereSamenvatting} (${hotelBudget})`;
+        : strategie === 'afwisselend'
+          ? `Afwisselend: campings op dag ${campingDagen.join(', ')} + ${andereSamenvatting} (${hotelBudget})`
+          : andereTypes.length > 0
+            ? `Geen campings; ${andereSamenvatting} (${hotelBudget})`
+            : 'Geen campings of andere overnachtingen';
     const overnachtingRex = strategie === 'alles'
       ? `alle nachten op campings (${budget}-budget)`
       : strategie === 'mix'
         ? `een evenwichtige mix van campings (${budget}-budget) en ${andereSamenvatting} (${hotelBudget}-budget), waarvan ik de verdeling afstem op jullie route`
-        : `afwisselend overnachten: campings op dag ${campingDagen.join(', ')} en ${andereSamenvatting} (${hotelBudget}-budget) op de overige nachten`;
+        : strategie === 'afwisselend'
+          ? `afwisselend overnachten: campings op dag ${campingDagen.join(', ')} en ${andereSamenvatting} (${hotelBudget}-budget) op de overige nachten`
+          : andereTypes.length > 0
+            ? `geen campings, maar overnachten in ${andereSamenvatting} (${hotelBudget}-budget)`
+            : 'geen campings en geen andere overnachtingen';
     
     // Build a genuinely personalized summary
     let sfeerSamenvatting = sfeer.length > 0 ? sfeer.join(' & ') : 'Avontuur';
@@ -1220,11 +1292,11 @@ export default function ChatWizard({
     const bevestigdProfiel = {
       ...profiel,
       campingStrategie: strategie,
-      campingOvernachtingen: true,
+      campingOvernachtingen: heeftCampings,
       campingSpecifiekeDagen: campingDagen,
       andereAccommodaties: andereTypes,
-      hotelOvernachtingen: strategie !== 'alles',
-      hotelComfortNiveau: strategie === 'alles' ? '' : (profiel.hotelComfortNiveau || ''),
+      hotelOvernachtingen: andereTypes.length > 0,
+      hotelComfortNiveau: hotelBudget,
     };
     tempoBevestigdRef.current = true;
     setTempoWachtOpRex(true);
@@ -1390,8 +1462,11 @@ rexReactie,
         profiel.voertuigType ? 1 : 0,
         (reisStijl === 'fly_drive' || (Number(profiel.maxRijUrenHeenreis) > 0 && Number(profiel.maxRijUrenOpBestemming) > 0))
           && Boolean(campingStrategie)
-          && ['Budget', 'Comfort'].includes(String(profiel.budgetNiveau || ''))
-          && (campingStrategie === 'alles' || (andereAccommodaties.length > 0 && Boolean(profiel.hotelComfortNiveau)))
+          && (campingStrategie === 'geen' || ['Budget', 'Comfort'].includes(String(profiel.budgetNiveau || '')))
+          && (campingStrategie === 'alles'
+            || (campingStrategie === 'geen'
+              ? (andereAccommodaties.length === 0 || Boolean(profiel.hotelComfortNiveau))
+              : (andereAccommodaties.length > 0 && Boolean(profiel.hotelComfortNiveau))))
           && (campingStrategie !== 'afwisselend' || (campingSpecifiekeDagen.length > 0 && campingSpecifiekeDagen.length < overnachtingsDagen)) ? 1 : 0,
         profiel.gekozenRouteOptie ? 1 : 0,
         profiel.specifiekeWensen?.trim() ? 1 : 0,
@@ -1692,6 +1767,51 @@ rexReactie,
       />
 
 
+
+      {toonVertrekWaarschuwing && (
+        <div className="fixed inset-0 z-[95] flex items-center justify-center bg-[#04151E]/60 px-4 backdrop-blur-sm" role="presentation">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="vertrek-rijden-waarschuwing-titel"
+            className="w-full max-w-md rounded-3xl border border-[#D6A63A]/30 bg-gradient-to-br from-white via-white to-[#FFF8E6] p-5 shadow-[0_28px_70px_-24px_rgba(4,21,30,0.65)]"
+          >
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#0B2735] text-[#E9C16F] shadow-[0_10px_24px_-12px_rgba(11,39,53,0.7)]">
+                <AlertTriangle className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <h3 id="vertrek-rijden-waarschuwing-titel" className="text-sm font-extrabold text-[#0B2735]">
+                  Niet direct te rijden vanaf {vertrekWaarschuwingNaam}
+                </h3>
+                <p className="mt-1 text-[11px] font-medium leading-relaxed text-gray-600">
+                  Vanaf {vertrekWaarschuwingNaam} kun je niet direct met een auto, camper of caravan naar {bestemmingWaarschuwingNaam} rijden.
+                  {reisStijl !== 'fly_drive' && ' Willen jullie vliegen en ter plaatse een voertuig huren?'}
+                </p>
+              </div>
+            </div>
+            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setReisStijl('fly_drive');
+                  setVertrekWaarschuwingGesloten(vertrekWaarschuwingSleutel);
+                }}
+                className={bevestigKnopClass()}
+              >
+                Ja, vliegen &amp; rijden
+              </button>
+              <button
+                type="button"
+                onClick={() => setVertrekWaarschuwingGesloten(vertrekWaarschuwingSleutel)}
+                className="w-full rounded-2xl border border-[#0B2735]/15 bg-white px-4 py-3.5 text-xs font-extrabold text-[#0B2735] shadow-sm transition hover:border-[#0B7A7B]/40 hover:bg-[#F8FAFB] cursor-pointer"
+              >
+                Nee, zelf rijden
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <Toasts toasts={toasts} onClose={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))} />
 

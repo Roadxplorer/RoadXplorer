@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MessageCircle, X, Send, Phone, PhoneOff, Mic, MicOff } from 'lucide-react';
+import { MessageCircle, X, Send, Phone, PhoneOff, Mic, MicOff, Volume2 } from 'lucide-react';
 import { getClientId, type DeelChatBericht } from '@/lib/realtime-reisplannen';
 import { Room, RoomEvent, Track } from 'livekit-client';
 import type { RemoteParticipant, RemoteTrack, RemoteTrackPublication } from 'livekit-client';
@@ -52,6 +52,7 @@ export default function DeelChat({ berichten, eigenNaam, onVerstuur, relatieveTi
   const [belMelding, setBelMelding] = useState<string | null>(null);
   const [belDeelnemers, setBelDeelnemers] = useState<{ id: string; naam: string }[]>([]);
   const [geluidAan, setGeluidAan] = useState(true);
+  const [audioGeblokkeerd, setAudioGeblokkeerd] = useState(false);
   const [actieveSpreker, setActieveSpreker] = useState<string | null>(null);
   const belCallRef = useRef<any>(null);
   const belHeartbeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -176,10 +177,11 @@ const koppelRemoteAudio = (track: RemoteTrack | any, publication?: RemoteTrackPu
       element.autoplay = true;
       element.volume = 1;
       element.setAttribute('playsinline', '');
-      element.style.display = 'none';
       audioContainerRef.current?.appendChild(element);
       remoteAudioElsRef.current.set(sleutel, element);
-      void element.play().catch(() => { /* autoplay geblokkeerd; startAudio hieronder probeert het opnieuw */ });
+      void element.play()
+        .then(() => setAudioGeblokkeerd(false))
+        .catch(() => { setAudioGeblokkeerd(true); });
       console.log('[BEL] Remote audio attached', { sleutel, kind: track.kind });
     } catch (e: any) {
       console.warn('[BEL] Remote audio attach mislukt:', e?.message || e);
@@ -208,6 +210,31 @@ const koppelRemoteAudio = (track: RemoteTrack | any, publication?: RemoteTrackPu
     remoteAudioElsRef.current.clear();
   };
 
+  const activeerAudio = useCallback(async (roomArg?: Room | null) => {
+    const doel = roomArg || (belCallRef.current as Room | null);
+    if (!doel) return;
+    try {
+      await doel.startAudio();
+      const kanAfspelen = doel.canPlaybackAudio;
+      setAudioGeblokkeerd(!kanAfspelen);
+      if (kanAfspelen) {
+        remoteAudioElsRef.current.forEach((el) => {
+          void el.play().catch(() => { setAudioGeblokkeerd(true); });
+        });
+      }
+    } catch {
+      setAudioGeblokkeerd(true);
+    }
+  }, []);
+
+  // Probeer audio vrij te geven bij de eerstvolgende tik tijdens het gesprek.
+  useEffect(() => {
+    if (belStatus !== 'in-gesprek') return;
+    const ontgrendel = () => { void activeerAudio(); };
+    window.addEventListener('pointerdown', ontgrendel, { capture: true });
+    return () => window.removeEventListener('pointerdown', ontgrendel, { capture: true });
+  }, [belStatus, activeerAudio]);
+
 const stopBelRef = useRef<() => Promise<void>>(async () => {});
 
 const stopBel = useCallback(async () => {
@@ -235,6 +262,7 @@ const stopBel = useCallback(async () => {
     setBelDeelnemers([]);
     setActieveSpreker(null);
     setGeluidAan(true);
+    setAudioGeblokkeerd(false);
   }, [meldBelSignaal, onBelAfwijzen, belStatus]);
 
   // stopBel lezen via een ref: de unmount-cleanup mag NOOIT via de
@@ -255,6 +283,8 @@ const startBel = async () => {
     }
     setBelStatus('laden');
     setBelMelding(null);
+    setGeluidAan(true);
+    setAudioGeblokkeerd(false);
     // LiveKit URL vooraf valideren: als deze ontbreekt kan de verbinding
     // nooit tot stand komen en zou het gesprek direct eindigen zonder
     // dat de andere gebruiker een melding krijgt.
@@ -301,6 +331,10 @@ const startBel = async () => {
       room.on(RoomEvent.TrackSubscribed, (track: RemoteTrack, publication: RemoteTrackPublication) => {
         console.log('[BEL] TrackSubscribed', { kind: track.kind, sid: track.sid });
         koppelRemoteAudio(track, publication);
+        void activeerAudio(room);
+      });
+      room.on(RoomEvent.AudioPlaybackStatusChanged, () => {
+        try { setAudioGeblokkeerd(!room!.canPlaybackAudio); } catch { /* informatief */ }
       });
       room.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack, publication: RemoteTrackPublication) => {
         const sleutel = String(publication?.trackSid || track?.sid || '');
@@ -331,7 +365,7 @@ const startBel = async () => {
       // Microfoon via de officiële LocalParticipant API zodat mute dezelfde track schakelt.
       await room.localParticipant.setMicrophoneEnabled(true);
       console.log('[BEL] Microphone enabled');
-      try { await room.startAudio(); } catch { /* autoplay kan door gebruiker nog worden gestart */ }
+      await activeerAudio(room);
       koppelBestaandeRemoteAudio(room);
       setBelStatus('in-gesprek');
       vibrate([200, 100, 200]);
@@ -360,6 +394,7 @@ const startBel = async () => {
 const wisselGeluid = () => {
     const call = belCallRef.current as import('livekit-client').Room | null;
     if (!call) return;
+    void activeerAudio(call);
     call.localParticipant.setMicrophoneEnabled(!geluidAan).catch(() => {});
     setGeluidAan(!geluidAan);
   };
@@ -367,7 +402,11 @@ const wisselGeluid = () => {
   return (
     <>
       {/* Verborgen container voor remote audio-elementen (LiveKit bellen) */}
-      <div ref={audioContainerRef} className="hidden" aria-hidden="true" />
+      <div
+        ref={audioContainerRef}
+        aria-hidden="true"
+        style={{ position: 'fixed', width: 0, height: 0, overflow: 'hidden', pointerEvents: 'none' }}
+      />
       {/* Uitklapbaar chatpaneel */}
       {open && (
         <div className="fixed right-3 sm:right-4 bottom-20 sm:bottom-24 z-[70] w-[min(92vw,350px)] h-[min(65dvh,500px)] flex flex-col bg-white rounded-3xl shadow-2xl border border-[#0B7A7B]/25 overflow-hidden animate-in slide-in-from-bottom-2 fade-in duration-150" role="dialog" aria-label="Chat met reisgenoten">
@@ -440,6 +479,17 @@ const wisselGeluid = () => {
                       {geluidAan ? <Mic className="w-4 h-4" /> : <MicOff className="w-4 h-4" />}
                       {geluidAan ? 'Geluid aan' : 'Gedempt'}
                     </button>
+                    {audioGeblokkeerd && (
+                      <button
+                        type="button"
+                        onClick={() => { void activeerAudio(); }}
+                        aria-label="Geluid van de andere reiziger aanzetten"
+                        className="h-9 px-3 rounded-full bg-amber-400 hover:bg-amber-300 text-[#0B2735] flex items-center gap-1.5 text-[11px] font-extrabold transition cursor-pointer"
+                      >
+                        <Volume2 className="w-4 h-4" />
+                        Geluid aanzetten
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => { void stopBel(); }}

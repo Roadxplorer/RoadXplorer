@@ -1,10 +1,11 @@
-import { Tent, Sparkles, Repeat2, Home, Building2, BedDouble, TreePine, Waves, Zap, User, Users, Gift } from 'lucide-react';
+import { Tent, Sparkles, Repeat2, Home, Building2, BedDouble, TreePine, Waves, Zap, User, Users, Gift, Ban } from 'lucide-react';
 import type { AndereAccommodatieType, CampingStrategie } from './types';
 
 const CAMPING_STRATEGIE_OPTIES: { id: CampingStrategie; titel: string; beschrijving: string; Icon: typeof Tent }[] = [
   { id: 'alles', titel: 'Alle nachten op een camping', beschrijving: 'Elke overnachtingsdag (behalve de terugreis) een camping.', Icon: Tent },
   { id: 'mix', titel: 'Evenwichtige mix van campings en andere accommodaties', beschrijving: 'ReX bepaalt de verdeling op basis van jullie route en sfeer.', Icon: Sparkles },
   { id: 'afwisselend', titel: 'Afwisselen tussen camping en andere accommodaties', beschrijving: 'Kies zelf op welke dagen jullie op een camping willen.', Icon: Repeat2 },
+  { id: 'geen', titel: 'Geen campings', beschrijving: 'Geen campingovernachtingen; kies eventueel andere accommodaties.', Icon: Ban },
 ];
 
 const ANDERE_ACCOMMODATIE_OPTIES: { id: AndereAccommodatieType; label: string; Icon: typeof Home }[] = [

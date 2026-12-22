@@ -21,7 +21,13 @@ export default function GezelschapStap({ profiel, setProfiel, handleBevestigGeze
                           <button 
                             key={optie.id} 
                             type="button" 
-                            onClick={() => setProfiel((p: any) => ({ ...p, gezelschap: optie.id, aantalKinderen: optie.id === 'Stel' ? 0 : p.aantalKinderen }))} 
+                            onClick={() => setProfiel((p: any) => ({
+                              ...p,
+                              gezelschap: optie.id,
+                              ...(optie.id === 'Solo'
+                                ? { aantalPersonen: 1, aantalKinderen: 0 }
+                                : { aantalKinderen: optie.id === 'Stel' ? 0 : p.aantalKinderen }),
+                            }))} 
                             className={`relative p-3.5 text-xs font-bold cursor-pointer touch-action-manipulation ${selectieKaartClass(profiel.gezelschap === optie.id)}`}
                           >
                             <span className={selectieIcoonClass(profiel.gezelschap === optie.id, 'mx-auto mb-2 h-9 w-9')}>
@@ -51,8 +57,8 @@ export default function GezelschapStap({ profiel, setProfiel, handleBevestigGeze
                       </div>
                     )}
     
-                    {/* Aantal volwassenen en kinderen (kinderen niet vragen bij Stel) */}
-                    {profiel.gezelschap && (
+                    {/* Aantal volwassenen en kinderen (niet vragen bij Solo; kinderen niet bij Stel) */}
+                    {profiel.gezelschap && profiel.gezelschap !== 'Solo' && (
                       <div className={`grid grid-cols-1 ${profiel.gezelschap !== 'Stel' ? 'sm:grid-cols-2' : ''} gap-2 pt-1`}>
                         <AantalStapper
                           compact

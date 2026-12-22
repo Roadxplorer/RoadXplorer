@@ -76,6 +76,7 @@ import { ReserveringModal } from './voertuig-reservering';
 import { berekenBetalingSchema, type BetalingSchema } from '@/lib/betalingen';
 import { getCampingLinks } from '@/lib/campinglinks';
 import { getLandTips, type LandTipCategorie } from '@/lib/landtips';
+import { WORLD_DESTINATIONS } from './chatwizard/constants';
 import {
   berekenReisbudget,
   normaliseerReisbudget,
@@ -1949,6 +1950,45 @@ export default function ReisDashboard({
     [actieveTipLandNaam, reisMaanden]
   );
 
+  const seizoenLandCodes = useMemo(() => {
+    const raw: string[] = Array.isArray(profiel?.multiCountryLijst) && profiel.multiCountryLijst.length > 0
+      ? profiel.multiCountryLijst.map((l: any) => String(l || '').trim())
+      : String(bestemming || '').split(',').map((deel) => deel.trim());
+    const codes = raw.flatMap((naam) => {
+      const land = WORLD_DESTINATIONS.find((item) => item.naam.toLowerCase() === naam.toLowerCase());
+      return land ? [land.code] : [];
+    });
+    return Array.from(new Set(codes)).slice(0, 8);
+  }, [profiel?.multiCountryLijst, bestemming]);
+  const seizoenStartDatum = typeof profiel?.startDatum === 'string' ? profiel.startDatum.slice(0, 10) : '';
+  const seizoenEindDatum = typeof profiel?.eindDatum === 'string' ? profiel.eindDatum.slice(0, 10) : '';
+  const seizoenDatumGeldig = /^\d{4}-\d{2}-\d{2}$/.test(seizoenStartDatum)
+    && /^\d{4}-\d{2}-\d{2}$/.test(seizoenEindDatum)
+    && seizoenEindDatum >= seizoenStartDatum
+    && !profiel?.datumsFlexibel;
+  const [seizoenWaarschuwingen, setSeizoenWaarschuwingen] = useState<Array<{
+    landCode: string;
+    landNaam: string;
+    blokken: Array<{ label: string; waarschuwing: string }>;
+  }>>([]);
+
+  useEffect(() => {
+    if (!seizoenDatumGeldig || seizoenLandCodes.length === 0) {
+      setSeizoenWaarschuwingen([]);
+      return;
+    }
+    const controller = new AbortController();
+    fetch(`/api/seizoen?landen=${encodeURIComponent(seizoenLandCodes.join(','))}&start=${encodeURIComponent(seizoenStartDatum)}&eind=${encodeURIComponent(seizoenEindDatum)}`, { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        const landen = Array.isArray(data?.landen) ? data.landen : [];
+        setSeizoenWaarschuwingen(landen.filter((land: any) => Array.isArray(land?.blokken) && land.blokken.length > 0));
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [seizoenDatumGeldig, seizoenStartDatum, seizoenEindDatum, seizoenLandCodes.join(',')]);
+
   const genereerRouteVerhaal = async () => {
     if (routeVerhaalBezig) return;
     setRouteVerhaalBezig(true);
@@ -2950,6 +2990,33 @@ export default function ReisDashboard({
               </button>
             </div>
           </div>
+{/* SEIZOENSWAARSCHUWING BIJ GEKOZEN DATUMS */}
+          {seizoenWaarschuwingen.length > 0 && (
+            <div className={`overflow-hidden rounded-2xl border shadow-sm print:hidden ${donkereKaarten ? 'bg-[#092B38] border-[#D6A23A]/35 text-white' : 'bg-[#FFF9EC] border-[#D6A23A]/40'}`}>
+              <div className={`flex items-center gap-2.5 border-b px-3.5 py-3 ${donkereKaarten ? 'border-white/10' : 'border-[#D6A23A]/25'}`}>
+                <PremiumDashboardIcon icon={AlertCircle} tone="gold" size="sm" />
+                <div>
+                  <p className={`text-xs font-black ${donkereKaarten ? 'text-white' : 'text-[#0B2735]'}`}>Seizoenswaarschuwing</p>
+                  <p className={`text-[10px] font-semibold ${donkereKaarten ? 'text-white/55' : 'text-gray-500'}`}>Geldt voor jullie gekozen reisdata</p>
+                </div>
+              </div>
+              <div className="space-y-2 p-3.5">
+                {seizoenWaarschuwingen.map((land) => land.blokken.map((blok, index) => (
+                  <div
+                    key={`${land.landCode}-${index}`}
+                    className={`rounded-xl border px-3 py-2 ${donkereKaarten ? 'border-white/10 bg-white/[0.04]' : 'border-[#D6A23A]/25 bg-white/70'}`}
+                  >
+                    <p className={`text-[11px] font-extrabold ${donkereKaarten ? 'text-[#F6D58B]' : 'text-[#7A5514]'}`}>
+                      {land.landNaam}{blok.label ? ` · ${blok.label}` : ''}
+                    </p>
+                    <p className={`mt-0.5 text-[11px] leading-relaxed ${donkereKaarten ? 'text-white/75' : 'text-[#5E4A22]'}`}>
+                      {blok.waarschuwing}
+                    </p>
+                  </div>
+                )))}
+              </div>
+            </div>
+          )}
 {/* PRAKTISCHE TIPS PER GESELECTEERD LAND */}
           {tipLanden.length > 0 && actieveTipLandNaam && (
             <div className={`overflow-hidden rounded-2xl border shadow-sm print:hidden ${donkereKaarten ? 'bg-[#092B38] border-white/10 text-white' : 'bg-white border-[#0B7A7B]/15'}`}>

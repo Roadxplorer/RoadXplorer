@@ -202,54 +202,62 @@ const ROUTE_LEG_KLEUREN = ['#FFE7AC', '#F7DB92', '#FFF1CC', '#EAC97B', '#FBE3A4'
 const CAMPER_SVG = `
   <svg viewBox="0 0 72 44" fill="none" aria-hidden="true">
     <defs>
-      <linearGradient id="rexCamperBody" x1="12" y1="12" x2="58" y2="32" gradientUnits="userSpaceOnUse">
+      <linearGradient id="rexCamperBody" x1="9" y1="12" x2="61" y2="32" gradientUnits="userSpaceOnUse">
         <stop offset="0" stop-color="#FFFDF7"/>
         <stop offset="0.5" stop-color="#F4F7F6"/>
         <stop offset="1" stop-color="#CBDDE2"/>
       </linearGradient>
-      <linearGradient id="rexCamperGlass" x1="44" y1="15" x2="58" y2="28" gradientUnits="userSpaceOnUse">
-        <stop offset="0" stop-color="#B6F3F5"/>
+      <linearGradient id="rexCamperGlass" x1="50" y1="15" x2="60" y2="29" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#C8F6F7"/>
         <stop offset="0.55" stop-color="#55C6CF"/>
         <stop offset="1" stop-color="#1D6F7E"/>
       </linearGradient>
-      <linearGradient id="rexCamperRoof" x1="16" y1="17" x2="44" y2="27" gradientUnits="userSpaceOnUse">
+      <linearGradient id="rexCamperRoof" x1="16" y1="16" x2="48" y2="28" gradientUnits="userSpaceOnUse">
         <stop offset="0" stop-color="#163B4C"/>
         <stop offset="0.5" stop-color="#0B2735"/>
         <stop offset="1" stop-color="#081E29"/>
+      </linearGradient>
+      <linearGradient id="rexCamperSolar" x1="15" y1="16" x2="34" y2="28" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#123A4A"/>
+        <stop offset="1" stop-color="#061720"/>
       </linearGradient>
       <linearGradient id="rexCamperBeam" x1="60" y1="22" x2="72" y2="22" gradientUnits="userSpaceOnUse">
         <stop offset="0" stop-color="#FFF3C4" stop-opacity="0.7"/>
         <stop offset="1" stop-color="#FFF3C4" stop-opacity="0"/>
       </linearGradient>
-      <linearGradient id="rexCamperGold" x1="10" y1="15" x2="58" y2="29" gradientUnits="userSpaceOnUse">
+      <linearGradient id="rexCamperGold" x1="10" y1="14" x2="58" y2="30" gradientUnits="userSpaceOnUse">
         <stop offset="0" stop-color="#F5DC9C"/>
         <stop offset="0.5" stop-color="#D6A637"/>
         <stop offset="1" stop-color="#A97C1F"/>
       </linearGradient>
     </defs>
-    <ellipse cx="35" cy="33.4" rx="25" ry="5.2" fill="#04151E" opacity="0.42"/>
-    <path class="rex-camper-beam" d="M60 16.5 72 11v22L60 27.5Z" fill="url(#rexCamperBeam)"/>
-    <rect x="17" y="11.6" width="8.5" height="3.2" rx="1.6" fill="#061923"/>
-    <rect x="40" y="11.6" width="8.5" height="3.2" rx="1.6" fill="#061923"/>
-    <rect x="17" y="29.2" width="8.5" height="3.2" rx="1.6" fill="#061923"/>
-    <rect x="40" y="29.2" width="8.5" height="3.2" rx="1.6" fill="#061923"/>
-    <rect x="10" y="13.6" width="49" height="17.2" rx="5.6" fill="url(#rexCamperBody)" stroke="#0B2735" stroke-width="1.7"/>
-    <rect x="11.8" y="21.3" width="45.4" height="1.6" rx="0.8" fill="url(#rexCamperGold)"/>
-    <rect x="13.2" y="15" width="27.5" height="5" rx="1.5" fill="url(#rexCamperRoof)"/>
-    <path d="M15.6 16.4h22.7M15.6 18.6h22.7M21.6 15.4v4.2M30.6 15.4v4.2M36.7 15.4v4.2" stroke="#4FBBC4" stroke-opacity="0.45" stroke-width="0.7"/>
-    <rect x="19.8" y="23.9" width="12.8" height="5.6" rx="1.4" fill="url(#rexCamperRoof)"/>
-    <circle cx="26.2" cy="26.7" r="1.5" fill="#E9C16F" opacity="0.9"/>
-    <rect x="34.2" y="23.9" width="5.6" height="5.6" rx="1.2" fill="#BFEFF1" stroke="#0B2735" stroke-width="0.9"/>
-    <path d="M49.4 15.2 56.9 16.1c1 .1 1.8.9 2 1.9l.4 2.1H49.4Z" fill="url(#rexCamperGlass)" stroke="#0B2735" stroke-width="1"/>
-    <path d="M49.4 24.1h9.9l-.4 2.1c-.2 1-1 1.8-2 1.9l-7.5.9Z" fill="url(#rexCamperGlass)" stroke="#0B2735" stroke-width="1"/>
-    <path d="M42.8 15.6h4.2M42.8 28.9h4.2" stroke="#55D8CE" stroke-width="1.4" stroke-linecap="round"/>
-    <rect x="57.6" y="15.9" width="2.1" height="3.2" rx="1" fill="#FFF3C4"/>
-    <rect x="57.6" y="25.9" width="2.1" height="3.2" rx="1" fill="#FFF3C4"/>
-    <circle cx="59.1" cy="17.5" r="2.2" fill="#FFE7AC" opacity="0.35" class="rex-camper-headlight"/>
-    <circle cx="59.1" cy="27.5" r="2.2" fill="#FFE7AC" opacity="0.35" class="rex-camper-headlight"/>
-    <rect x="9.2" y="16.7" width="1.7" height="2.7" rx="0.8" fill="#E55B5B"/>
-    <rect x="9.2" y="25.6" width="1.7" height="2.7" rx="0.8" fill="#E55B5B"/>
-    <path d="M15.2 13.6h7.2" stroke="#E9C16F" stroke-width="1.1" stroke-linecap="round" opacity="0.85"/>
+    <ellipse cx="35" cy="33.4" rx="27" ry="5.4" fill="#04151E" opacity="0.42"/>
+    <path class="rex-camper-beam" d="M61 16.5 72 11v22L61 27.5Z" fill="url(#rexCamperBeam)"/>
+    <rect x="16" y="11.3" width="9" height="3.4" rx="1.6" fill="#061923"/>
+    <rect x="43" y="11.3" width="9" height="3.4" rx="1.6" fill="#061923"/>
+    <rect x="16" y="29.3" width="9" height="3.4" rx="1.6" fill="#061923"/>
+    <rect x="43" y="29.3" width="9" height="3.4" rx="1.6" fill="#061923"/>
+    <rect x="7.5" y="12.6" width="53" height="18.8" rx="7.2" fill="url(#rexCamperBody)" stroke="#0B2735" stroke-width="1.7"/>
+    <rect x="8.8" y="13.4" width="35" height="1.5" rx="0.75" fill="url(#rexCamperGold)" opacity="0.9"/>
+    <rect x="8.8" y="29.1" width="35" height="1.5" rx="0.75" fill="url(#rexCamperGold)" opacity="0.9"/>
+    <rect x="9.5" y="9.8" width="28" height="2.1" rx="1.05" fill="url(#rexCamperRoof)" opacity="0.9"/>
+    <path d="M11 10.9h25" stroke="#55D8CE" stroke-opacity="0.55" stroke-width="0.6"/>
+    <rect x="14.5" y="16.3" width="20" height="11.4" rx="2.2" fill="url(#rexCamperSolar)" stroke="#D6A637" stroke-width="0.65"/>
+    <path d="M19 16.8v10.4M24.7 16.8v10.4M30.4 16.8v10.4M15 20v4M14.7 24.5h19.4" stroke="#4FBBC4" stroke-opacity="0.5" stroke-width="0.65"/>
+    <rect x="37.4" y="17" width="7.4" height="9.8" rx="1.8" fill="url(#rexCamperGlass)" stroke="#0B2735" stroke-width="0.9"/>
+    <path d="M39.2 18.6h3.8" stroke="#E6FFFF" stroke-opacity="0.65" stroke-width="0.7" stroke-linecap="round"/>
+    <rect x="46.6" y="18.7" width="4.4" height="6.5" rx="1.3" fill="url(#rexCamperGlass)" stroke="#0B2735" stroke-width="0.8"/>
+    <path d="M50.8 15.2h4.2c1.5 0 2.7 0.9 3.2 2.2l0.8 2.1v4.2l-0.8 2.1c-0.5 1.3-1.7 2.2-3.2 2.2h-4.2Z" fill="url(#rexCamperGlass)" stroke="#0B2735" stroke-width="1.1"/>
+    <path d="M52.2 18.2h3.1" stroke="#E6FFFF" stroke-opacity="0.55" stroke-width="0.65" stroke-linecap="round"/>
+    <rect x="59.2" y="15.7" width="1.9" height="3.1" rx="0.9" fill="#FFF3C4"/>
+    <rect x="59.2" y="25.9" width="1.9" height="3.1" rx="0.9" fill="#FFF3C4"/>
+    <circle cx="60.3" cy="17.3" r="2.2" fill="#FFE7AC" opacity="0.35" class="rex-camper-headlight"/>
+    <circle cx="60.3" cy="27.5" r="2.2" fill="#FFE7AC" opacity="0.35" class="rex-camper-headlight"/>
+    <path d="M50.2 10.5 49 12.4M50.2 33.5 49 31.6" stroke="#0B2735" stroke-width="1.3" stroke-linecap="round"/>
+    <rect x="7.9" y="17" width="1.7" height="2.8" rx="0.8" fill="#E55B5B"/>
+    <rect x="7.9" y="24.4" width="1.7" height="2.8" rx="0.8" fill="#E55B5B"/>
+    <circle cx="24.7" cy="22" r="1.35" fill="#E9C16F" opacity="0.9"/>
+    <rect x="10.2" y="19.6" width="2.2" height="4.8" rx="1" fill="#163B4C" opacity="0.85"/>
   </svg>
 `;
 
@@ -530,6 +538,19 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
           font-weight: 700;
           color: rgba(255, 255, 255, 0.65);
           line-height: 1.2;
+        }
+        @media (min-width: 1280px) {
+          .rex-map-chip {
+            padding: 5px 9px;
+            border-radius: 10px;
+            gap: 1px;
+          }
+          .rex-map-chip-title {
+            font-size: 10px;
+          }
+          .rex-map-chip-sub {
+            font-size: 8.5px;
+          }
         }
 
         @keyframes loPinPulse {

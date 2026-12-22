@@ -540,10 +540,14 @@ export default function InteractieveKaart({
   }, [toast]);
 
   /* ---------- Route over de weg (OSRM), fallback = rechte lijn ---------- */
-  const routePoints: LatLng[] = useMemo(
-    () => stopsResolved.map((s) => s.pos).filter(Boolean) as LatLng[],
-    [stopsResolved]
-  );
+  const routePoints: LatLng[] = useMemo(() => {
+    const punten = stopsResolved.map((s) => s.pos).filter(Boolean) as LatLng[];
+    return punten.filter((punt, index) => {
+      if (index === 0) return true;
+      const vorige = punten[index - 1];
+      return Math.abs(vorige[0] - punt[0]) > 0.00005 || Math.abs(vorige[1] - punt[1]) > 0.00005;
+    });
+  }, [stopsResolved]);
   const routeKey = JSON.stringify(routePoints);
 
   useEffect(() => {
@@ -552,6 +556,9 @@ export default function InteractieveKaart({
       return;
     }
     const ctrl = new AbortController();
+    // Wis de oude routelijn direct: anders blijft een vorige (verouderde)
+    // OSRM-route zichtbaar als een lus zonder stops terwijl de nieuwe route laadt.
+    setRouteLine(null);
     const coordStr = routePoints.map((p) => `${p[1]},${p[0]}`).join(';');
     fetch(
       `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=simplified&geometries=geojson`,
@@ -559,10 +566,13 @@ export default function InteractieveKaart({
     )
       .then((r) => r.json())
       .then((d) => {
+        if (ctrl.signal.aborted) return;
         const g = d?.routes?.[0]?.geometry?.coordinates;
         setRouteLine(g ? g.map(([lng, lat]: number[]) => [lat, lng] as LatLng) : null);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!ctrl.signal.aborted) setRouteLine(null);
+      });
     return () => ctrl.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeKey]);

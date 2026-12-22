@@ -65,9 +65,6 @@ export default function VoertuigDetailsStap({
                 <ChevronDown className="h-3.5 w-3.5" strokeWidth={2.5} />
               </span>
             </div>
-            {camperType && (
-              <p className="mt-2 inline-flex items-center rounded-full border border-[#D6A637]/30 bg-[#0B2735] px-2.5 py-1 text-[10px] font-extrabold text-[#F1C96B]">Gekozen: {camperType}</p>
-            )}
           </div>
         )}
         {profiel.voertuigType === 'eigen_caravan' && (
@@ -88,9 +85,6 @@ export default function VoertuigDetailsStap({
                 <ChevronDown className="h-3.5 w-3.5" strokeWidth={2.5} />
               </span>
             </div>
-            {caravanType && (
-              <p className="mt-2 inline-flex items-center rounded-full border border-[#D6A637]/30 bg-[#0B2735] px-2.5 py-1 text-[10px] font-extrabold text-[#F1C96B]">Gekozen: {caravanType}</p>
-            )}
           </div>
         )}
       </div>
