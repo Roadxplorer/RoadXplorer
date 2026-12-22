@@ -30,7 +30,6 @@ function HeaderContent() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [plan, setPlan] = useState<UserPlan>('xplorer');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
 
   // Auth modal (inloggen + registreren)
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -262,28 +261,12 @@ function HeaderContent() {
           <div className="hidden xl:flex items-center gap-1.5 2xl:gap-2 text-sm whitespace-nowrap shrink-0">
             <div className="flex items-center gap-1.5 2xl:gap-2 text-white/85 text-base 2xl:pr-2 2xl:border-r 2xl:border-white/15">
               <button
-                onClick={handleHeaderSearch}
                 title="Zoeken"
+                onClick={handleHeaderSearch}
                 className="hover:text-gold transition touch-target p-1.5 tap-highlight-none cursor-pointer"
               >
                 <Search className="w-5 h-5" />
               </button>
-              <input
-                type="search"
-                placeholder="Zoek RoadXplorer..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    if (searchQuery.trim()) {
-                      window.location.href = `/voertuigen?zoek=${encodeURIComponent(searchQuery)}`;
-                    }
-                  }
-                }}
-                className="hidden sm:block w-64 sm:w-80 rounded-full bg-white px-4 py-2 text-sm outline-none text-[#0B2735] focus:outline-none focus:ring-2 focus:ring-[#0B7A7B] transition"
-                aria-label="Zoek RoadXplorer"
-              />
               <button
                 title="Favorieten"
                 onClick={() => alert('Je hebt nog geen favorieten opgeslagen.')}

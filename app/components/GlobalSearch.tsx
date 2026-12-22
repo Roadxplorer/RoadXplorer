@@ -137,7 +137,7 @@ export default function GlobalSearch() {
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Zoek over RoadXplorer…"
+            placeholder="Zoeken op RoadXplorer"
             className="flex-1 text-sm outline-none text-[#0B2735] placeholder-sand/60"
             aria-label="Zoekquery"
           />
