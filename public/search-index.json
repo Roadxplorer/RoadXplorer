@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-22T13:00:10.355Z",
+  "pages": [
+    {
+      "type": "page",
+      "id": "home",
+      "title": "Home",
+      "url": "/",
+      "content": "RoadXplorer camperplatform. Met ReX AI-reisplanner stel je een complete camperreis samen: route, etappes, highlights en overnachtingsplekken. Reisplanner, populaire routes, camper, caravan en auto, voertuigvriendelijke routes, premium campings, persoonlijke reisplanning."
+    },
+    {
+      "type": "page",
+      "id": "reisplanner",
+      "title": "Reisplanner (ReX)",
+      "url": "/reisplanner",
+      "content": "ReX AI-reisplanner voor camper, caravan en auto. Vul je voertuig en wensen in en ReX creëert binnen 2 minuten jouw ultieme roadtrip op maat met gecontroleerde routes, verborgen campings en unieke ontdekkingen."
+    },
+    {
+      "type": "page",
+      "id": "populaire-routes",
+      "title": "Populaire routes",
+      "url": "/voertuigen",
+      "content": "Populaire reizen en bestemmingen voor camper en caravan. Ontdek de populairste reisroutes in Nederland en daarbuiten met campings en bezienswaardigheden."
+    },
+    {
+      "type": "page",
+      "id": "faq",
+      "title": "Veelgestelde vragen",
+      "url": "/faq",
+      "content": "Alles over ReX, onze AI-reisplanner, reizen delen met medereizigers, betalingen en je account. Account nodig, apparaten, betaalmethoden, reiscode, data veiligheid, offline gebruik."
+    },
+    {
+      "type": "page",
+      "id": "over-ons",
+      "title": "Over ons",
+      "url": "/over-ons",
+      "content": "Over RoadXplorer, de AI-reisplanner voor camper, caravan en auto. Ons verhaal, missie, waarden en hoe ReX werkt. Voertuigvriendelijk, persoonlijk, ontdekken, eerlijk en transparant."
+    },
+    {
+      "type": "page",
+      "id": "contact",
+      "title": "Contact",
+      "url": "/contact",
+      "content": "Contact RoadXplorer, vragen, ideeën of samenwerking. Mail ons op info@roadxplorer.com, contactformulier, samenwerking en pers."
+    },
+    {
+      "type": "page",
+      "id": "privacyverklaring",
+      "title": "Privacyverklaring",
+      "url": "/privacyverklaring",
+      "content": "Privacyverklaring RoadXplorer. Je gegevens in de EU bij Supabase, beveiligd met Row Level Security, HTTPS, geen tracking- of advertentiecookies."
+    }
+  ],
+  "faq": [
+    {
+      "type": "faq",
+      "id": "wat-is-roadxplorer",
+      "title": "Wat is RoadXplorer?",
+      "snippet": "RoadXplorer is het platform voor camperreisplanning. Met ReX, onze AI-reisplanner, stel je in een paar minuten een complete camperreis samen: route, etappes, highlights en overnachtingsplekken. Je slaat je reis op, deelt hem met medereizigers en opent hem op elk apparaat met een reiscode.",
+      "url": "/faq#wat-is-roadxplorer",
+      "category": "algemeen"
+    },
+    {
+      "type": "faq",
+      "id": "wat-is-rex",
+      "title": "Wat kan de ReX AI-reisplanner?",
+      "snippet": "ReX genereert op basis van jouw wensen (bestemming, data, aantal reizigers, budget, interesses en ritme) een persoonlijke reisroute met dagplanning, bezienswaardigheden en overnachtingssuggesties. Je past alles aan tot de reis past bij jou.",
+      "url": "/faq#wat-is-rex",
+      "category": "algemeen"
+    },
+    {
+      "type": "faq",
+      "id": "account-nodig",
+      "title": "Heb ik een account nodig om RoadXplorer te gebruiken?",
+      "snippet": "Je kunt ReX gratis uitproberen zonder account. Om reizen op te slaan, te delen en op elk apparaat te openen, maak je een gratis account aan. Registreren duurt nog geen een minuut.",
+      "url": "/faq#account-nodig",
+      "category": "algemeen"
+    },
+    {
+      "type": "faq",
+      "id": "apparaten",
+      "title": "Op welke apparaten werkt RoadXplorer?",
+      "snippet": "RoadXplorer werkt in elke moderne browser op smartphone, tablet en desktop. Je hoeft niets te installeren en je reizen synchroniseren automatisch binnen je account.",
+      "url": "/faq#apparaten",
+      "category": "algemeen"
+    },
+    {
+      "type": "faq",
+      "id": "reis-wijzigen",
+      "title": "Kan ik mijn reis na het genereren nog aanpassen?",
+      "snippet": "Ja. Alles in je reisplan is aanpasbaar: volgorde van etappes, verblijfplaatsen, data en activiteiten. ReX stelt een voorstel samen, jij bepaalt de definitieve route.",
+      "url": "/faq#reis-wijzigen",
+      "category": "reservering"
+    },
+    {
+      "type": "faq",
+      "id": "reis-delen",
+      "title": "Hoe deel ik mijn reis met medereizigers?",
+      "snippet": "In de reisplanner genereer je een deelcode of deellink. Medereizigers openen de reis met die code en zien hetzelfde reisplan. Gedeelde reizen blijven 30 dagen beschikbaar.",
+      "url": "/faq#reis-delen",
+      "category": "reservering"
+    },
+    {
+      "type": "faq",
+      "id": "reiscode-kwijt",
+      "title": "Ik ben mijn reiscode kwijt. Wat nu?",
+      "snippet": "Via \"Heb je al een reiscode of deelcode?\" op de homepage of in de reisplanner kun je je reiscode(s) opnieuw naar je e-mailadres sturen. Ook in je account vind je al je reizen terug.",
+      "url": "/faq#reiscode-kwijt",
+      "category": "reservering"
+    },
+    {
+      "type": "faq",
+      "id": "betaalmethoden",
+      "title": "Welke betaalmethoden ondersteunt RoadXplorer?",
+      "snippet": "Betalingen verlopen veilig via Stripe, met onder andere iDEAL en creditcard. Je betaalgegevens worden nooit door RoadXplorer zelf opgeslagen.",
+      "url": "/faq#betaalmethoden",
+      "category": "betaling"
+    },
+    {
+      "type": "faq",
+      "id": "abonnementen",
+      "title": "Wat is het verschil tussen de abonnementen?",
+      "snippet": "Xplorer is gratis en ideaal om te starten. Xplorer Pro en Xplorer Journey geven meer opslagruimte, langere bewaartermijnen en extra functies voor frequente reizigers. Je ziet je huidige plan in Mijn account.",
+      "url": "/faq#abonnementen",
+      "category": "betaling"
+    },
+    {
+      "type": "faq",
+      "id": "gedeelde-reis-betalen",
+      "title": "Waarom zie ik een betaling voor een gedeelde reis?",
+      "snippet": "De reiseigenaar activeert een deellink via een eenmalige betaling (verwerkt via Stripe). De gedeelde reis is daarna 30 dagen geldig en intrekbaar.",
+      "url": "/faq#gedeelde-reis-betalen",
+      "category": "betaling"
+    },
+    {
+      "type": "faq",
+      "id": "data-veilig",
+      "title": "Is mijn data veilig bij RoadXplorer?",
+      "snippet": "Ja. Je gegevens staan in de EU (Supabase) en zijn beveiligd met Row Level Security: alleen jij ziet je eigen reizen. Verder: HTTPS overal en geen tracking- of advertentiecookies. Lees de privacyverklaring voor details.",
+      "url": "/faq#data-veilig",
+      "category": "techniek"
+    },
+    {
+      "type": "faq",
+      "id": "reiscode-werkt",
+      "title": "Hoe werkt een reiscode?",
+      "snippet": "Een reiscode is een 8-cijferige code waarmee jij (of medereizigers) je reis op elk apparaat kunt openen, zonder in te loggen. Voer hem in via \"Heb je al een reiscode of deelcode?\" op de homepage of in de reisplanner.",
+      "url": "/faq#reiscode-werkt",
+      "category": "techniek"
+    },
+    {
+      "type": "faq",
+      "id": "offline",
+      "title": "Kan ik mijn reis ook offline gebruiken?",
+      "snippet": "Je reisplan is te bekijken zolang de pagina geladen is. Voor offline gebruik kun je het overzicht printen of exporteren. Een volledige offline modus staat op de roadmap.",
+      "url": "/faq#offline",
+      "category": "techniek"
+    }
+  ],
+  "reizen": []
+}
