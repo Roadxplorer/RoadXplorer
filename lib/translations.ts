@@ -29,10 +29,15 @@ export const translations = {
   footer: {
     tagline: 'Travel smarter. Explore further.',
     home: 'Home',
+    product: 'Product',
+    bedrijf: 'Bedrijf',
+    juridisch: 'Juridisch',
+    reisplanner: 'Reisplanner (ReX)',
     populaireRoutes: 'Populaire routes',
-    faq: 'FAQ',
     overOns: 'Over ons',
+    faq: 'FAQ',
     contact: 'Contact',
+    privacyverklaring: 'Privacyverklaring',
     copyright: '© {year} RoadXplorer',
   },
 } as const;
