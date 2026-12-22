@@ -231,7 +231,7 @@ function HeaderContent() {
             />
             <div className="flex flex-col hidden sm:block">
               <span className="text-base sm:text-lg md:text-xl font-extrabold text-white tracking-tight leading-none">
-                Road<span className="text-[#0B2735]">X</span>plorer
+                Road<span className="text-[#0B7A7B]">X</span>plorer
               </span>
               <span className="text-[10px] md:text-[12px] text-white/60 font-medium tracking-wide mt-1 hidden sm:block">
                 Travel smarter. Explore further.
