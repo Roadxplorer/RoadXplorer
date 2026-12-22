@@ -80,15 +80,6 @@ function HeaderContent() {
   };
 
   const handleHeaderSearch = () => {
-    if (pathname === '/') {
-      const el = document.getElementById('reisplanner-search');
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        const input = el.querySelector('input');
-        window.setTimeout(() => (input as HTMLInputElement | null)?.focus(), 280);
-        return;
-      }
-    }
     window.dispatchEvent(new Event('open-command-palette'));
   };
 
