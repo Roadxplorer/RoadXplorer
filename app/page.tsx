@@ -447,6 +447,7 @@ export default function Home() {
               <Button
                 variant="secondary"
                 href="/reisplanner?start=1"
+                withArrow={false}
                 className="mt-5"
               >
                 {translations.cta.planWithRex}
