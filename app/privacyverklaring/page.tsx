@@ -119,6 +119,7 @@ export default function PrivacyPage() {
         <ul className="list-disc pl-6 space-y-1 text-sm text-gray-700">
           <li><a href="/cookieverklaring" className="underline hover:text-teal transition">Cookieverklaring</a></li>
           <li><a href="/algemene-voorwaarden" className="underline hover:text-teal transition">Algemene voorwaarden</a></li>
+          <li><a href="/contact" className="underline hover:text-teal transition">Contact</a></li>
         </ul>
       </section>
 
