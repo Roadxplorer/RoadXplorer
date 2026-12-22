@@ -187,13 +187,14 @@ export default function AlgemeneVoorwaardenPage() {
         </p>
       </section>
 
-      <div className="mt-12 p-6 rounded-xl border border-gray-200 bg-white shadow-sm text-sm">
-        <p className="text-navy/80 mb-2"><strong>Meer informatie</strong></p>
-        <p className="mb-1">Algemene voorwaarden: [link]</p>
-        <p className="mb-1">Privacyverklaring: [link]</p>
-        <p className="mb-0">Cookieverklaring: [link]</p>
-        <p className="mt-2 mb-0">Contact: [link]</p>
-      </div>
+      <section className="mb-8">
+        <h2 className="text-xl font-bold mb-2">Meer informatie</h2>
+        <ul className="list-disc pl-6 space-y-1 text-sm text-gray-700">
+          <li><a href="/privacyverklaring" className="underline hover:text-teal transition">Privacyverklaring</a></li>
+          <li><a href="/cookieverklaring" className="underline hover:text-teal transition">Cookieverklaring</a></li>
+          <li><a href="/contact" className="underline hover:text-teal transition">Contact</a></li>
+        </ul>
+      </section>
     </main>
   );
 }
