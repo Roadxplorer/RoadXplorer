@@ -80,15 +80,6 @@ function HeaderContent() {
   };
 
   const handleHeaderSearch = () => {
-    if (pathname === '/') {
-      const el = document.getElementById('reisplanner-search');
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        const input = el.querySelector('input');
-        window.setTimeout(() => (input as HTMLInputElement | null)?.focus(), 280);
-        return;
-      }
-    }
     window.dispatchEvent(new Event('open-command-palette'));
   };
 
@@ -262,7 +253,6 @@ function HeaderContent() {
               <span className="text-[10px] bg-[#D6A23A]/25 text-[#F4D28A] font-extrabold px-1.5 py-0.2 rounded-full">AI</span>
             </button>
             <Link href="/#inspiratie" className={navClass('/#inspiratie')} title="Populaire routes">Populaire routes</Link>
-            <Link href="/faq" className={navClass('/faq')} title="Veelgestelde vragen">FAQ</Link>
             <Link href="/over-ons" className={navClass('/over-ons')} title="Over ons">{translations.nav.overOns}</Link>
           </nav>
 
@@ -378,10 +368,6 @@ function HeaderContent() {
               </Button>
               <Link href="/#inspiratie" className="py-3 border-b border-white/10 flex items-center justify-between touch-target tap-highlight-none">
                 <span>Populaire routes</span>
-                <span>&rarr;</span>
-              </Link>
-              <Link href="/faq" className="py-3 border-b border-white/10 flex items-center justify-between touch-target tap-highlight-none">
-                <span>FAQ</span>
                 <span>&rarr;</span>
               </Link>
               <Link href="/over-ons" className="py-3 border-b border-white/10 flex items-center justify-between touch-target tap-highlight-none">
@@ -603,17 +589,30 @@ function HeaderContent() {
                 </div>
               </div>
 
-              <button
-                type="submit"
-                disabled={authLoading}
-                className="w-full bg-gold hover:bg-yellow-500 text-navy font-bold py-3.5 rounded-xl transition shadow text-xs mt-2 disabled:opacity-60 disabled:cursor-not-allowed touch-target tap-highlight-none"
-              >
-                {authLoading
-                  ? 'Bezig...'
-                  : authMode === 'signin'
-                  ? <>Inloggen &rarr;</>
-                  : <>Account aanmaken &rarr;</>}
-              </button>
+                <button
+                  type="submit"
+                  disabled={authLoading}
+                  className="w-full bg-gold hover:bg-yellow-500 text-navy font-bold py-3.5 rounded-xl transition shadow text-xs mt-2 disabled:opacity-60 disabled:cursor-not-allowed touch-target tap-highlight-none"
+                >
+                  {authLoading
+                    ? 'Bezig...'
+                    : authMode === 'signin'
+                    ? <>Inloggen &rarr;</>
+                    : <>Account aanmaken &rarr;</>}
+                </button>
+                <div className="flex items-start gap-2 mt-3">
+                  <input
+                    type="checkbox"
+                    id="agree-terms"
+                    required
+                    className="w-4 h-4 rounded border-gray-500 focus-visible:outline-2 focus-visible:outline-teal focus-visible:ring-2"
+                  />
+                  <label htmlFor="agree-terms" className="text-sm text-gray-700 flex items-center">
+                    <span className="font-medium">
+                      Ik ga akkoord met de <a href="/algemene-voorwaarden" className="text-teal underline">algemene voorwaarden</a>
+                    </span>
+                  </label>
+                </div>
             </form>
 
             <p className="text-center text-xs text-gray-500">

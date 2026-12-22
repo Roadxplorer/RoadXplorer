@@ -1,6 +1,9 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import { cacheLife } from 'next/cache';
 import { translations } from '@/lib/translations';
+
+type FooterLink = { label: string; href: string };
 
 async function getCopyrightYear() {
   'use cache';
@@ -8,12 +11,34 @@ async function getCopyrightYear() {
   return new Date().getFullYear();
 }
 
-const FOOTER_LINKS = [
-  { label: translations.footer.home, href: '/' },
-  { label: translations.footer.populaireRoutes, href: '/#inspiratie' },
-  { label: translations.footer.faq, href: '/faq' },
-  { label: translations.footer.overOns, href: '/over-ons' },
-  { label: translations.footer.contact, href: 'https://road-xplorer.vercel.app/contact' },
+const FOOTER_COLUMNS: { id: string; label: string; links: FooterLink[] }[] = [
+  {
+    id: 'product',
+    label: translations.footer.product,
+    links: [
+      { label: translations.footer.reisplanner, href: '/reisplanner' },
+      { label: translations.footer.populaireRoutes, href: '/#inspiratie' },
+      { label: translations.footer.prijzen, href: '/prijzen' },
+    ],
+  },
+  {
+    id: 'bedrijf',
+    label: translations.footer.bedrijf,
+    links: [
+      { label: translations.footer.overOns, href: '/over-ons' },
+      { label: translations.footer.faq, href: '/faq' },
+      { label: translations.footer.contact, href: '/contact' },
+    ],
+  },
+  {
+    id: 'juridisch',
+    label: translations.footer.juridisch,
+    links: [
+      { label: translations.footer.privacyverklaring, href: '/privacyverklaring' },
+      { label: translations.footer.algemeneVoorwaarden, href: '/algemene-voorwaarden' },
+      { label: translations.footer.cookieverklaring, href: '/cookieverklaring' },
+    ],
+  },
 ];
 
 export default async function Footer() {
@@ -21,38 +46,58 @@ export default async function Footer() {
   const copyright = translations.footer.copyright.replace('{year}', String(year));
 
   return (
-    <footer className="bg-white backdrop-blur-md border-t border-gray-100 shadow-sm">
-      <div className="max-w-[1680px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-8">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
+    <footer className="bg-navy text-sand/70">
+      <div className="max-w-[1680px] mx-auto px-4 py-6 pb-16 lg:pb-6">
+        <div className="grid gap-5 lg:grid-cols-[auto_1fr] lg:gap-10">
+          {/* Left: logo in light chip + tagline */}
           <div>
             <Link
               href="/"
-              className="inline-flex items-center touch-target tap-highlight-none"
+              className="inline-flex items-center justify-center bg-sand/10 rounded-lg p-2 touch-target tap-highlight-none"
             >
-              <img
-                src="/logo.png"
-                alt="RoadXplorer"
-                className="h-9 sm:h-10 md:h-12 xl:h-14 w-auto object-contain"
-              />
+                <Image
+                  src="/logo.png"
+                  alt="RoadXplorer"
+                  width={120}
+                  height={32}
+                  className="h-8 w-auto object-contain"
+                  priority
+                />
             </Link>
-            <p className="mt-1 text-xs text-gray-500 leading-relaxed">
+            <p className="mt-2 text-xs leading-snug">
               {translations.footer.tagline}
             </p>
           </div>
-          <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-6 sm:gap-x-8">
-            {FOOTER_LINKS.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={`text-xs 2xl:text-sm font-medium text-gray-600 hover:text-navy transition-colors touch-target tap-highlight-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold ${link.href === '/' ? 'text-navy font-bold border-b-2 border-gold pb-1' : ''}`}
-              >
-                {link.label}
-              </Link>
+
+          {/* Right: 3 link columns, each in its own nav */}
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
+            {FOOTER_COLUMNS.map((col) => (
+              <nav key={col.id} aria-label={col.label}>
+                <h3 className="text-xs font-extrabold tracking-wider text-gold uppercase mb-2">
+                  {col.label}
+                </h3>
+                <ul className="space-y-1" role="list">
+                  {col.links.map((link) => (
+                    <li key={link.href}>
+                      <Link
+                        href={link.href}
+                        className="text-xs font-medium hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold tap-highlight-none py-1 block"
+                      >
+                        {link.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
             ))}
-          </nav>
+          </div>
         </div>
 
-        <div className="mt-8 pt-6 border-t border-gray-100 text-xs text-gray-500 text-center">
+        {/* Divider */}
+        <hr className="my-5 border-t border-sand/10" aria-hidden="true" />
+
+        {/* Bottom bar */}
+        <div className="flex flex-col sm:flex-row justify-between items-center gap-2 text-xs">
           <p>{copyright}</p>
         </div>
       </div>

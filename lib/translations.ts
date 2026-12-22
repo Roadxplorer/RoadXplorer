@@ -29,11 +29,46 @@ export const translations = {
   footer: {
     tagline: 'Travel smarter. Explore further.',
     home: 'Home',
+    product: 'Product',
+    bedrijf: 'Bedrijf',
+    juridisch: 'Juridisch',
+    reisplanner: 'Reisplanner (ReX)',
     populaireRoutes: 'Populaire routes',
-    faq: 'FAQ',
+    prijzen: 'Prijzen',
     overOns: 'Over ons',
+    faq: 'FAQ',
     contact: 'Contact',
+    privacyverklaring: 'Privacyverklaring',
+    algemeneVoorwaarden: 'Algemene voorwaarden',
+    cookieverklaring: 'Cookieverklaring',
     copyright: '© {year} RoadXplorer',
+  },
+  prijzen: {
+    title: 'Wat kost RoadXplorer?',
+    intro: 'Duidelijk vooraf, zodat je weet waar je aan toe bent.',
+    gratis: {
+      name: 'Gratis',
+      price: '€ 0',
+      features: '[wat je gratis kunt]',
+      cta: 'Start gratis',
+    },
+    betaald: {
+      name: '[naam betaald pakket]',
+      price: '€ [prijs]',
+      period: 'per [reis/maand/jaar]',
+      vat: 'incl. btw',
+      features: '[wat je extra krijgt]',
+      cta: 'Plan met ReX',
+    },
+    faq: {
+      title: 'Veelgestelde vragen over prijzen',
+      items: [
+        { id: 'gratis-echt', question: 'Is het echt gratis?', answer: '[zelf invullen]' },
+        { id: 'abonnement', question: 'Zit ik vast aan een abonnement?', answer: '[zelf invullen]' },
+        { id: 'betalen', question: 'Hoe kan ik betalen?', answer: '[zelf invullen]' },
+        { id: 'opzeggen', question: 'Kan ik opzeggen?', answer: '[zelf invullen]' },
+      ],
+    },
   },
 } as const;
 

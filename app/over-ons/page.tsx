@@ -57,7 +57,7 @@ export default function OverOnsPage() {
   const showStats = cijfers.length > 0;
 
   return (
-    <main className="max-w-3xl mx-auto px-4 py-12">
+    <main className="max-w-4xl mx-auto px-4 py-12">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -90,13 +90,13 @@ export default function OverOnsPage() {
       </section>
 
       <section className="bg-sand py-16">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <h2 className="text-2xl font-bold text-navy mb-8 text-center">Missie</h2>
           <p className="text-gray-700 leading-relaxed text-center mb-12 max-w-xl mx-auto">
             {missie}
           </p>
           <h2 className="text-2xl font-bold text-navy mb-8 text-center">Waarden</h2>
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
             {waarden.map((w, i) => (
               <ValueCard
                 key={i}
@@ -122,7 +122,7 @@ export default function OverOnsPage() {
       {showStats && (
         <section className="my-16">
           <h2 className="text-2xl font-bold text-navy mb-8">Cijfers</h2>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {cijfers.map((stat, i) => (
               <StatBlock key={i} stat={stat} />
             ))}
@@ -132,7 +132,7 @@ export default function OverOnsPage() {
 
       <section className="my-16">
         <h2 className="text-2xl font-bold text-navy mb-8">Team</h2>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {team.map((member) => (
             <TeamMember key={member.id} member={member} />
           ))}
