@@ -42,7 +42,7 @@ const REIS_GRADIENTS = [
   'from-[#D6A23A] via-[#0B7A7B] to-[#0B2735]',
 ];
 
-const HOMEPAGE_BG = '/homepage%20background%20v2%20.jpeg';
+const HOMEPAGE_BG = '/Designer%20%286%29.png';
 
 const FEATURES = [
   { icon: Route, titel: 'Voertuigspecifieke routes', sub: 'Geen te smalle wegen' },
