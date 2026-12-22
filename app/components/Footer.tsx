@@ -1,10 +1,14 @@
-'use client';
-
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { cacheLife } from 'next/cache';
 import { translations } from '@/lib/translations';
 
 type FooterLink = { label: string; href: string };
+
+async function getCopyrightYear() {
+  'use cache';
+  cacheLife('days');
+  return new Date().getFullYear();
+}
 
 const FOOTER_COLUMNS: { id: string; label: string; links: FooterLink[] }[] = [
   {
@@ -33,8 +37,9 @@ const FOOTER_COLUMNS: { id: string; label: string; links: FooterLink[] }[] = [
   },
 ];
 
-export default function Footer() {
-  const pathname = usePathname();
+export default async function Footer() {
+  const year = await getCopyrightYear();
+  const copyright = translations.footer.copyright.replace('{year}', String(year));
 
   return (
     <footer className="bg-navy text-sand/70">
@@ -65,20 +70,16 @@ export default function Footer() {
                   {col.label}
                 </h3>
                 <ul className="space-y-2" role="list">
-                  {col.links.map((link) => {
-                    const isActive = pathname === link.href.replace('#', '');
-                    return (
-                      <li key={link.href}>
-                        <Link
-                          href={link.href}
-                          className={`text-xs font-medium hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold touch-target tap-highlight-none py-1 block ${isActive ? 'text-white font-bold' : ''}`}
-                          aria-current={isActive ? 'page' : undefined}
-                        >
-                          {link.label}
-                        </Link>
-                      </li>
-                    );
-                  })}
+                  {col.links.map((link) => (
+                    <li key={link.href}>
+                      <Link
+                        href={link.href}
+                        className="text-xs font-medium hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold touch-target tap-highlight-none py-1 block"
+                      >
+                        {link.label}
+                      </Link>
+                    </li>
+                  ))}
                 </ul>
               </nav>
             ))}
@@ -90,7 +91,7 @@ export default function Footer() {
 
         {/* Bottom bar */}
         <div className="flex flex-col sm:flex-row justify-between items-center gap-3 text-xs">
-          <p>{translations.footer.copyright.replace('{year}', new Date().getFullYear().toString())}</p>
+          <p>{copyright}</p>
         </div>
       </div>
     </footer>
