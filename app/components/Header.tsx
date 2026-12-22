@@ -236,13 +236,13 @@ function HeaderContent() {
             <img
               src="/logo.png"
               alt="RoadXplorer"
-              className="h-9 sm:h-10 md:h-12 xl:h-14 w-auto object-contain rounded-xl"
+              className="h-11 sm:h-12 md:h-14 xl:h-16 w-auto object-contain rounded-xl"
             />
             <div className="flex flex-col hidden sm:block">
               <span className="text-base sm:text-lg md:text-xl font-extrabold text-white tracking-tight leading-none">
-                Road<span className="text-[#5FD3CD]">X</span>plorer
+                Road<span className="text-[#0B2735]">X</span>plorer
               </span>
-              <span className="text-[9px] md:text-[10px] text-white/60 font-medium tracking-wide mt-1 hidden sm:block">
+              <span className="text-[10px] md:text-[12px] text-white/60 font-medium tracking-wide mt-1 hidden sm:block">
                 Travel smarter. Explore further.
               </span>
             </div>
