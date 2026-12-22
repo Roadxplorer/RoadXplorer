@@ -2,6 +2,7 @@ import dynamic from 'next/dynamic';
 import { AlertTriangle, Users, Home, PawPrint, Calendar, Globe, Van, Gauge, Route, Star } from 'lucide-react';
 import LiveReisOverzicht from '../live-reis-overzicht';
 import type { JourneyData } from '../rex-live-journey';
+import { maakRouteVoertuigContext } from '@/lib/route-voertuig';
 import { WORLD_DESTINATIONS } from './constants';
 import { PREMIUM_PANE_CLASS } from './style-utils';
 import type { AndereAccommodatieType, CampingStrategie, ReisProfiel } from './types';
@@ -59,6 +60,7 @@ export default function DossierKolom({
                 data={stabieleJourneyData}
                 onEdit={handleJourneyEdit}
                 isGenerating={toonGeneratieScherm}
+                voertuig={maakRouteVoertuigContext(profiel)}
               />
             </div>
             {generationError && (

@@ -77,6 +77,7 @@ import { berekenBetalingSchema, type BetalingSchema } from '@/lib/betalingen';
 import { getCampingLinks } from '@/lib/campinglinks';
 import { getLandTips, type LandTipCategorie } from '@/lib/landtips';
 import { WORLD_DESTINATIONS } from './chatwizard/constants';
+import { maakRouteVoertuigContext } from '@/lib/route-voertuig';
 import {
   berekenReisbudget,
   normaliseerReisbudget,
@@ -2953,6 +2954,7 @@ export default function ReisDashboard({
             onAddHighlight={addHighlightToDag}
             variant="dashboard"
             landen={profiel?.multiCountryLijst || []}
+            voertuig={maakRouteVoertuigContext(profiel || {})}
           />
 
           {/* ONDER DE KAART: SNELLE BALK VOOR BEZIENSWAARDIGHEDEN OP BESTEMMING */}

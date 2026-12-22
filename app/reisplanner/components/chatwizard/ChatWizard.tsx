@@ -1375,6 +1375,22 @@ rexReactie,
       showToast('Selecteer eerst je caravan type (Vouwwagen, Mini / Compact of Standaard).');
       return;
     }
+    const isCamperOfCaravan = profiel.voertuigType === 'eigen_camper' || profiel.voertuigType === 'eigen_caravan';
+    const isCaravan = profiel.voertuigType === 'eigen_caravan';
+    const genormaliseerdeMaten = {
+      lengteMeter: Number(profiel.lengteMeter) > 0 ? Number(profiel.lengteMeter) : (isCaravan ? 5.0 : 6.0),
+      hoogteMeter: Number(profiel.hoogteMeter) > 0 ? Number(profiel.hoogteMeter) : (isCaravan ? 2.6 : 2.8),
+      breedteMeter: Number(profiel.breedteMeter) > 0 ? Number(profiel.breedteMeter) : 2.3,
+      gewichtKg: Number(profiel.gewichtKg) > 0 ? Number(profiel.gewichtKg) : (isCaravan ? 3500 : 3100),
+    };
+    if (isCamperOfCaravan) {
+      const ruweMaten = [profiel.lengteMeter, profiel.hoogteMeter, profiel.breedteMeter, profiel.gewichtKg];
+      if (ruweMaten.some((waarde) => waarde !== undefined && waarde !== null && waarde !== '' && !(Number(waarde) > 0))) {
+        showToast('Vul de lengte, hoogte, breedte en het gewicht van jullie voertuig in.');
+        return;
+      }
+    }
+    const bevestigdProfiel = isCamperOfCaravan ? { ...profiel, ...genormaliseerdeMaten } : profiel;
     const naam = gebruikersNaam ? ` ${gebruikersNaam}` : '';
     
     let rexReactie = '';
@@ -1384,7 +1400,7 @@ rexReactie,
       rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen en houd rekening met jullie campertype${profiel.camperType ? ` ${profiel.camperType}` : ''} bij de route. Kies nu jullie sfeer, reistempo en dagbudget:`;
     }
     
-    void gaVerderNaBevestiging('voertuig_details', profiel, () => reageerLokaal(
+    void gaVerderNaBevestiging('voertuig_details', bevestigdProfiel, () => reageerLokaal(
       'Eigen voertuig ingesteld',
       rexReactie,
       volgendeStapNaBevestiging('tempo_budget')
@@ -1685,6 +1701,7 @@ rexReactie,
             {stap === 'voertuig_details' && (
               <VoertuigDetailsStap
                 profiel={profiel}
+                setProfiel={setProfiel}
                 camperType={camperType}
                 selectCamperType={selectCamperType}
                 caravanType={caravanType}

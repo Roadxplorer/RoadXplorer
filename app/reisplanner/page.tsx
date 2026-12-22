@@ -73,6 +73,7 @@ interface ReisProfiel {
   maxTrekgewichtKg: number;
   lengteMeter: number;
   hoogteMeter: number;
+  breedteMeter: number;
   gewichtKg: number;
   milieuklasse: string;
   dagPlanningsLijst: any[];
@@ -143,7 +144,7 @@ const KEUZE_VELDEN = [
   'hotelOvernachtingen', 'hotelComfortNiveau',
   'tolwegenVoorkeur', 'maxRijUrenHeenreis', 'maxRijUrenOpBestemming',
   'voertuigType', 'gekozenHuurVoertuig', 'gekozenRouteOptie', 'autoMerkModel',
-  'lengteMeter', 'hoogteMeter', 'gewichtKg', 'camperType', 'caravanType', 'maxAfstandVerhuurder', 'verwachtLuxeNiveau',
+  'lengteMeter', 'hoogteMeter', 'breedteMeter', 'gewichtKg', 'maxTrekgewichtKg', 'camperType', 'caravanType', 'maxAfstandVerhuurder', 'verwachtLuxeNiveau',
   'specifiekeWensen', 'voertuigEigenVoorkeuren', 'milieuklasse', 'camperErvaring',
 ] as const;
 
@@ -774,6 +775,7 @@ export default function ReisplannerPage() {
     maxTrekgewichtKg: 1500,
     lengteMeter: 6.0,
     hoogteMeter: 2.8,
+    breedteMeter: 2.3,
     gewichtKg: 3100,
     milieuklasse: 'Euro 6',
     dagPlanningsLijst: [],

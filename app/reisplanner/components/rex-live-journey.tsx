@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { ArrowRight, BedDouble, CalendarDays, Car, Edit3, Gauge, Loader2, MapPin, Moon, Route, Sparkles, Tent, Users, Wallet } from 'lucide-react';
 import { ReisbriefStatKaart, ReisbriefVoortgang } from './reisbrief-stat';
+import type { RouteVoertuigContext } from '@/lib/route-voertuig';
 
 const LiveKaart = dynamic(() => import('./live-kaart'), { ssr: false });
 
@@ -59,6 +60,7 @@ interface ReXLiveJourneyProps {
   data?: JourneyData | null;
   onEdit: (section: JourneyEditSection) => void;
   isGenerating?: boolean;
+  voertuig?: RouteVoertuigContext;
 }
 
 const DEFAULT_MAP_CENTER: [number, number] = [50.5, 6.5];
@@ -93,7 +95,7 @@ const formatTripDate = (date: string | null): string | null => {
   }).format(parsed);
 };
 
-export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: ReXLiveJourneyProps) {
+export default function ReXLiveJourney({ data, onEdit, isGenerating = false, voertuig }: ReXLiveJourneyProps) {
   const journey = data || null;
   const mapFrameRef = useRef<HTMLDivElement>(null);
   const headerContentRef = useRef<HTMLDivElement>(null);
@@ -215,6 +217,7 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
     ? routePoints.map(([lat, lng]) => `${lat.toFixed(4)},${lng.toFixed(4)}`).join('|')
     : '';
   const heeftVasteRouteStats = journey?.routeDistanceKm != null && journey?.routeDurationMin != null;
+  const voertuigSleutel = JSON.stringify(voertuig || {});
 
   useEffect(() => {
     if (heeftVasteRouteStats || !routeStatsKey) {
@@ -233,7 +236,7 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
     fetch('/api/route-stats', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ points: coords }),
+      body: JSON.stringify({ points: coords, voertuig: JSON.parse(voertuigSleutel) }),
       signal: controller.signal,
     })
       .then((response) => (response.ok ? response.json() : null))
@@ -248,7 +251,7 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false }: R
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [routeStatsKey, heeftVasteRouteStats]);
+  }, [routeStatsKey, heeftVasteRouteStats, voertuigSleutel]);
 
   const zichtbareRouteStats = heeftVasteRouteStats
     ? { distanceKm: journey?.routeDistanceKm ?? null, durationMin: journey?.routeDurationMin ?? null, estimated: false }

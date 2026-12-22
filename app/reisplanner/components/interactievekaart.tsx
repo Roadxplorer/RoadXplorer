@@ -25,6 +25,7 @@ import PremiumDashboardIcon from './premium-dashboard-icon';
 import { getCampingLinks } from '@/lib/campinglinks';
 import { fallbackImage } from './destination-images';
 import { parseReisvoorzieningen, type Reisvoorziening, type ReisvoorzieningType } from '../reisvoorzieningen';
+import type { RouteVoertuigContext } from '@/lib/route-voertuig';
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -50,6 +51,8 @@ interface InteractieveKaartProps {
   variant?: 'standalone' | 'dashboard';
   /** Geselecteerde landencodes uit de chatwizard (bijv. ['NO', 'SE']) om highlights te filteren */
   landen?: string[];
+  /** Voertuiggegevens voor de voertuiggeoptimaliseerde route (ORS/OSRM) */
+  voertuig?: RouteVoertuigContext;
 }
 
 type StopKind = 'start' | 'camping' | 'dag' | 'dest';
@@ -269,7 +272,9 @@ export default function InteractieveKaart({
   onAddHighlight,
   variant = 'standalone',
   landen = [],
+  voertuig,
 }: InteractieveKaartProps) {
+  const voertuigSleutel = JSON.stringify(voertuig || {});
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
   const tileLayerRef = useRef<any>(null);
@@ -557,25 +562,31 @@ export default function InteractieveKaart({
     }
     const ctrl = new AbortController();
     // Wis de oude routelijn direct: anders blijft een vorige (verouderde)
-    // OSRM-route zichtbaar als een lus zonder stops terwijl de nieuwe route laadt.
+    // route zichtbaar als een lus zonder stops terwijl de nieuwe route laadt.
     setRouteLine(null);
-    const coordStr = routePoints.map((p) => `${p[1]},${p[0]}`).join(';');
-    fetch(
-      `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=simplified&geometries=geojson`,
-      { signal: ctrl.signal }
-    )
-      .then((r) => r.json())
+    fetch('/api/route', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        points: routePoints.map(([lat, lng]) => ({ lat, lng })),
+        voertuig: JSON.parse(voertuigSleutel),
+      }),
+      signal: ctrl.signal,
+    })
+      .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (ctrl.signal.aborted) return;
-        const g = d?.routes?.[0]?.geometry?.coordinates;
-        setRouteLine(g ? g.map(([lng, lat]: number[]) => [lat, lng] as LatLng) : null);
+        if (ctrl.signal.aborted || !d) return;
+        const geometrie = Array.isArray(d.geometry) && d.geometry.length > 1
+          ? (d.geometry as [number, number][])
+          : null;
+        setRouteLine(d.source === 'estimate' ? null : geometrie);
       })
       .catch(() => {
         if (!ctrl.signal.aborted) setRouteLine(null);
       });
     return () => ctrl.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [routeKey]);
+  }, [routeKey, voertuigSleutel]);
 
   /* ---------- Kaart initialiseren ---------- */
   useEffect(() => {

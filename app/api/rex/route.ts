@@ -646,6 +646,7 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
         maxTrekgewichtKg: p.maxTrekgewichtKg,
         lengteMeter: p.lengteMeter,
         hoogteMeter: p.hoogteMeter,
+        breedteMeter: p.breedteMeter,
         gewichtKg: p.gewichtKg,
         milieuklasse: p.milieuklasse,
         aantalPersonen: p.aantalPersonen,
@@ -710,6 +711,8 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
       const huurTitel = sanitizedProfiel?.gekozenHuurVoertuig?.title || '';
       const voertuigLengte = sanitizedProfiel?.gekozenHuurVoertuig?.lengte || sanitizedProfiel?.lengteMeter || 6.0;
       const voertuigHoogte = sanitizedProfiel?.hoogteMeter || 2.8;
+      const voertuigBreedte = sanitizedProfiel?.breedteMeter || 2.3;
+      const breedteTekst = Number(sanitizedProfiel?.breedteMeter) > 0 ? `, breedte: ${voertuigBreedte}m` : '';
       const isCaravan = voertuigType.includes('caravan');
       const totaalReizigers = (Number(sanitizedProfiel?.aantalPersonen) || 2) + (Number(sanitizedProfiel?.aantalKinderen) || 0);
 
@@ -739,7 +742,7 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
       const huurKm = sanitizedProfiel?.gekozenHuurVoertuig?.type ? `, type: ${sanitizedProfiel.gekozenHuurVoertuig.type}` : '';
       const voertuigBeschrijving = huurTitel
         ? `${huurTitel}${huurKm} (Lengte ca. ${voertuigLengte}m, Hoogte ca. ${voertuigHoogte}m, geschikt voor ${totaalReizigers} personen)`
-        : `${voertuigTypeLabel}${camperTypeTekst}${caravanTypeTekst}${autoModelTekst} (Lengte: ${voertuigLengte}m, Hoogte: ${voertuigHoogte}m${gewichtTekst}${trekgewichtTekst}${milieuklasseTekst}, ${totaalReizigers} pers.)`;
+        : `${voertuigTypeLabel}${camperTypeTekst}${caravanTypeTekst}${autoModelTekst} (Lengte: ${voertuigLengte}m, Hoogte: ${voertuigHoogte}m${breedteTekst}${gewichtTekst}${trekgewichtTekst}${milieuklasseTekst}, ${totaalReizigers} pers.)`;
 
       const camperErvaring = sanitizedProfiel?.camperErvaring || 'Ervaren';
       const reisritme = sanitizedProfiel?.reisritme || 'Evenwichtig tempo (afwisselend reizen en rustdagen)';

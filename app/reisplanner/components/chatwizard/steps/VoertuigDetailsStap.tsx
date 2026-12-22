@@ -1,9 +1,11 @@
+import type React from 'react';
 import { ChevronDown, AlertTriangle } from 'lucide-react';
-import { PREMIUM_LABEL_CLASS, PREMIUM_PANE_CLASS, PREMIUM_SELECT_CLASS, bevestigKnopClass } from '../style-utils';
+import { PREMIUM_FIELD_CLASS, PREMIUM_LABEL_CLASS, PREMIUM_PANE_CLASS, PREMIUM_SELECT_CLASS, bevestigKnopClass } from '../style-utils';
 import type { ReisProfiel } from '../types';
 
 interface VoertuigDetailsStapProps {
   profiel: ReisProfiel;
+  setProfiel: React.Dispatch<React.SetStateAction<any>>;
   camperType?: string | null;
   selectCamperType: (value: string) => void;
   caravanType?: string | null;
@@ -12,8 +14,23 @@ interface VoertuigDetailsStapProps {
   onTerugNaarVoertuigKeuze: () => void;
 }
 
+const MAAT_FIELDS_CAMPER = [
+  { veld: 'lengteMeter', label: 'Lengte (m)', standaard: 6.0, stap: 0.1, min: 3, max: 15 },
+  { veld: 'hoogteMeter', label: 'Hoogte (m)', standaard: 2.8, stap: 0.05, min: 1.5, max: 4.5 },
+  { veld: 'breedteMeter', label: 'Breedte (m)', standaard: 2.3, stap: 0.05, min: 1.5, max: 3.2 },
+  { veld: 'gewichtKg', label: 'Gewicht (kg)', standaard: 3100, stap: 50, min: 500, max: 12000 },
+] as const;
+
+const MAAT_FIELDS_CARAVAN = [
+  { veld: 'lengteMeter', label: 'Lengte caravan (m)', standaard: 5.0, stap: 0.1, min: 2, max: 12 },
+  { veld: 'hoogteMeter', label: 'Hoogte (m)', standaard: 2.6, stap: 0.05, min: 1.5, max: 4 },
+  { veld: 'breedteMeter', label: 'Breedte (m)', standaard: 2.3, stap: 0.05, min: 1.5, max: 3 },
+  { veld: 'gewichtKg', label: 'Totaalgewicht (kg)', standaard: 3500, stap: 50, min: 500, max: 12000 },
+] as const;
+
 export default function VoertuigDetailsStap({
   profiel,
+  setProfiel,
   camperType,
   selectCamperType,
   caravanType,
@@ -24,6 +41,15 @@ export default function VoertuigDetailsStap({
   const isLegacyHuurVoertuig = profiel.voertuigType === 'huur_camper'
     || profiel.voertuigType === 'huur_caravan'
     || profiel.voertuigType === 'huur_auto';
+
+  const isCamperOfCaravan = profiel.voertuigType === 'eigen_camper' || profiel.voertuigType === 'eigen_caravan';
+  const maatVelden = profiel.voertuigType === 'eigen_caravan' ? MAAT_FIELDS_CARAVAN : MAAT_FIELDS_CAMPER;
+
+  const zetMaat = (veld: string, waarde: string) => {
+    const genormaliseerd = waarde.replace(',', '.');
+    const nummer = genormaliseerd === '' ? 0 : Number(genormaliseerd);
+    setProfiel((prev: any) => ({ ...prev, [veld]: Number.isFinite(nummer) ? nummer : 0 }));
+  };
 
   if (isLegacyHuurVoertuig) {
     return (
@@ -88,6 +114,38 @@ export default function VoertuigDetailsStap({
           </div>
         )}
       </div>
+
+      {isCamperOfCaravan && (
+        <div className={`space-y-3 p-4 ${PREMIUM_PANE_CLASS}`}>
+          <div>
+            <label className={PREMIUM_LABEL_CLASS}>Voertuigafmetingen</label>
+            <p className="text-[10px] leading-relaxed text-gray-500">
+              Deze maten gebruiken we om de route af te stemmen op jullie {profiel.voertuigType === 'eigen_caravan' ? 'caravan' : 'camper'} en om lage bruggen, smalle wegen en gewichtsbeperkingen te vermijden.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            {maatVelden.map(({ veld, label, standaard, stap, min, max }) => {
+              const huidig = Number((profiel as any)[veld]);
+              const waarde = Number.isFinite(huidig) && huidig > 0 ? huidig : standaard;
+              return (
+                <label key={veld} className="block">
+                  <span className={PREMIUM_LABEL_CLASS}>{label}</span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step={stap}
+                    min={min}
+                    max={max}
+                    value={waarde}
+                    onChange={(e) => zetMaat(veld, e.target.value)}
+                    className={`${PREMIUM_FIELD_CLASS} px-3 py-2 text-xs`}
+                  />
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <button
         type="button"
