@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import { cacheLife } from 'next/cache';
 import { translations } from '@/lib/translations';
 
@@ -51,11 +52,14 @@ export default async function Footer() {
               href="/"
               className="inline-flex items-center justify-center bg-sand/10 rounded-lg p-2 touch-target tap-highlight-none"
             >
-              <img
-                src="/logo.png"
-                alt="RoadXplorer"
-                className="h-8 w-auto object-contain"
-              />
+                <Image
+                  src="/logo.png"
+                  alt="RoadXplorer"
+                  width={120}
+                  height={32}
+                  className="h-8 w-auto object-contain"
+                  priority
+                />
             </Link>
             <p className="mt-2 text-xs leading-snug">
               {translations.footer.tagline}
