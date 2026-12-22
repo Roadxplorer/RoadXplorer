@@ -39,6 +39,7 @@ export const translations = {
     faq: 'FAQ',
     contact: 'Contact',
     privacyverklaring: 'Privacyverklaring',
+    algemeneVoorwaarden: 'Algemene voorwaarden',
     copyright: '© {year} RoadXplorer',
   },
   prijzen: {

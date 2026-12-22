@@ -589,17 +589,30 @@ function HeaderContent() {
                 </div>
               </div>
 
-              <button
-                type="submit"
-                disabled={authLoading}
-                className="w-full bg-gold hover:bg-yellow-500 text-navy font-bold py-3.5 rounded-xl transition shadow text-xs mt-2 disabled:opacity-60 disabled:cursor-not-allowed touch-target tap-highlight-none"
-              >
-                {authLoading
-                  ? 'Bezig...'
-                  : authMode === 'signin'
-                  ? <>Inloggen &rarr;</>
-                  : <>Account aanmaken &rarr;</>}
-              </button>
+                <button
+                  type="submit"
+                  disabled={authLoading}
+                  className="w-full bg-gold hover:bg-yellow-500 text-navy font-bold py-3.5 rounded-xl transition shadow text-xs mt-2 disabled:opacity-60 disabled:cursor-not-allowed touch-target tap-highlight-none"
+                >
+                  {authLoading
+                    ? 'Bezig...'
+                    : authMode === 'signin'
+                    ? <>Inloggen &rarr;</>
+                    : <>Account aanmaken &rarr;</>}
+                </button>
+                <div className="flex items-start gap-2 mt-3">
+                  <input
+                    type="checkbox"
+                    id="agree-terms"
+                    required
+                    className="w-4 h-4 rounded border-gray-500 focus-visible:outline-2 focus-visible:outline-teal focus-visible:ring-2"
+                  />
+                  <label htmlFor="agree-terms" className="text-sm text-gray-700 flex items-center">
+                    <span className="font-medium">
+                      Ik ga akkoord met de <a href="/algemene-voorwaarden" className="text-teal underline">algemene voorwaarden</a>
+                    </span>
+                  </label>
+                </div>
             </form>
 
             <p className="text-center text-xs text-gray-500">

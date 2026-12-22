@@ -35,6 +35,7 @@ const FOOTER_COLUMNS: { id: string; label: string; links: FooterLink[] }[] = [
     label: translations.footer.juridisch,
     links: [
       { label: translations.footer.privacyverklaring, href: '/privacyverklaring' },
+      { label: translations.footer.algemeneVoorwaarden, href: '/algemene-voorwaarden' },
     ],
   },
 ];
