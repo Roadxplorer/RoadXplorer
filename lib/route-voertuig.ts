@@ -40,7 +40,17 @@ export function bepaalOrsProfiel(voertuig?: RouteVoertuigContext | null): OrsPro
   const camperType = String(voertuig?.camperType || '').toLowerCase();
 
   if (type === 'eigen_camper' || type === 'huur_camper') {
-    if (camperType.includes('bus')) return 'driving-car';
+    if (camperType.includes('bus')) {
+      const hoogte = num(voertuig?.hoogteMeter);
+      const lengte = num(voertuig?.lengteMeter);
+      const gewicht = num(voertuig?.gewichtKg);
+      const bovenAutoDrempel = Boolean(
+        (hoogte && hoogte > 2.8)
+        || (lengte && lengte > 6.0)
+        || (gewicht && gewicht > 3500)
+      );
+      return bovenAutoDrempel ? 'driving-hgv' : 'driving-car';
+    }
     return 'driving-hgv';
   }
   if (type === 'eigen_caravan' || type === 'huur_caravan') {

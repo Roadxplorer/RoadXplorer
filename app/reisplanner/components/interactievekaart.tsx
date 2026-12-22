@@ -704,12 +704,14 @@ export default function InteractieveKaart({
 
     const startMarker = () => premiumMarker('#0B2735', markerIcons.home, 36, 'rgba(243,213,138,0.9)', 'rgba(2,15,22,0.5)', '#F3D58A', 'rgba(233,193,111,0.85)');
     const destMarker = () => premiumMarker('#0B2735', markerIcons.destination, 36, 'rgba(243,213,138,0.9)', 'rgba(2,15,22,0.5)', '#F3D58A', 'rgba(233,193,111,0.85)');
-    const campingMarker = () => premiumMarker('#0E7C66', markerIcons.tent, 34, 'rgba(255,255,255,0.92)', 'rgba(2,15,22,0.45)', '#FFF8E7', 'rgba(233,193,111,0.65)');
-    const dayMarker = (n: number) => premiumMarker('#0B6470', String(n), 32, 'rgba(243,213,138,0.88)', 'rgba(2,15,22,0.45)', '#FFF5DA', 'rgba(233,193,111,0.7)');
+    const dagBadge = (dag?: number) => dag !== undefined
+      ? `<span style="position:absolute;top:-7px;right:-7px;min-width:17px;height:17px;padding:0 4px;border-radius:9999px;background:#0B2735;color:#F3D58A;font-size:9px;font-weight:900;display:flex;align-items:center;justify-content:center;border:1.5px solid rgba(233,193,111,0.8);box-shadow:0 3px 6px rgba(0,0,0,0.35);">${dag}</span>`
+      : '';
+    const campingMarker = (dag?: number) => premiumMarker('#0E7C66', `${markerIcons.tent}${dagBadge(dag)}`, 34, 'rgba(255,255,255,0.92)', 'rgba(2,15,22,0.45)', '#FFF8E7', 'rgba(233,193,111,0.65)');
     const highlightPlannedMarker = (dag?: number) =>
       premiumMarker(
         '#D6A23A',
-        `${markerIcons.star}${dag !== undefined ? `<span style="position:absolute;top:-7px;right:-7px;min-width:17px;height:17px;padding:0 4px;border-radius:9999px;background:#0B2735;color:#F3D58A;font-size:9px;font-weight:900;display:flex;align-items:center;justify-content:center;border:1.5px solid rgba(233,193,111,0.8);box-shadow:0 3px 6px rgba(0,0,0,0.35);">${dag}</span>` : ''}`,
+        `${markerIcons.star}${dagBadge(dag)}`,
         30,
         'rgba(255,249,232,0.95)',
         'rgba(2,15,22,0.45)',
@@ -720,7 +722,7 @@ export default function InteractieveKaart({
     const tankstationMarker = () => premiumMarker('#B4533A', markerIcons.fuel, 27, 'rgba(255,255,255,0.82)', 'rgba(2,15,22,0.35)', '#FFF3E8', 'rgba(255,255,255,0.28)');
     const supermarktMarker = () => premiumMarker('#5B5470', markerIcons.grocery, 27, 'rgba(255,255,255,0.82)', 'rgba(2,15,22,0.35)', '#F5F0FF', 'rgba(255,255,255,0.25)');
     const ferryMarker = () => premiumMarker('#0E7490', markerIcons.ferry, 30, 'rgba(255,255,255,0.88)', 'rgba(2,15,22,0.4)', '#ECFEFF', 'rgba(233,193,111,0.45)');
-    const campingSuggestieMarker = () => premiumMarker('#0E7490', markerIcons.tent, 27, 'rgba(255,255,255,0.82)', 'rgba(2,15,22,0.35)', '#F0FDFA', 'rgba(255,255,255,0.25)');
+    const campingSuggestieMarker = (dag?: number) => premiumMarker('#0E7490', `${markerIcons.tent}${dagBadge(dag)}`, 27, 'rgba(255,255,255,0.82)', 'rgba(2,15,22,0.35)', '#F0FDFA', 'rgba(255,255,255,0.25)');
     const camperplaatsMarker = () => premiumMarker('#167A5B', markerIcons.moon, 27, 'rgba(255,255,255,0.82)', 'rgba(2,15,22,0.35)', '#F0FDF4', 'rgba(255,255,255,0.25)');
 
     // Helper: make color slightly darker for gradient
@@ -749,15 +751,15 @@ export default function InteractieveKaart({
     // Start / camping / dag-eindpunt / bestemming
     stopsResolved.forEach((s) => {
       if (!s.pos) return;
-      // Bestemming krijgt geen marker op de kaart (wel gebruikt voor de route).
-      if (s.kind === 'dest') return;
+      // Alleen start en campings tonen; dagstops en bestemming blijven wel in de route.
+      if (s.kind !== 'start' && s.kind !== 'camping') return;
       let icon;
       let popup = '';
       if (s.kind === 'start') {
         icon = startMarker();
         popup = `<div class="rex-popup-kicker">Startpunt</div><div class="rex-popup-title">${esc(s.label)}</div>`;
       } else if (s.kind === 'camping') {
-        icon = campingMarker();
+        icon = campingMarker((s.dayIdx ?? 0) + 1);
         const camping = (s.raw && typeof s.raw === 'object') ? s.raw : {};
         const dag = dagLijst[s.dayIdx ?? 0] || {};
         const campingNaam = s.label || camping.naam || 'Camping';
@@ -798,12 +800,6 @@ export default function InteractieveKaart({
               ${links.boekbaar ? 'Beschikbaarheid en prijzen bij de partner.' : 'Zoek de camping op ACSI/Eurocampings en boek bij de aanbieder.'}
             </div>
           </div>`;
-      } else {
-        const isLaatsteDag = (s.dayIdx ?? -1) === dagLijst.length - 1;
-        icon = isLaatsteDag
-          ? premiumMarker('#0B2735', markerIcons.home, 32, 'rgba(243,213,138,0.9)', 'rgba(2,15,22,0.5)', '#F3D58A', 'rgba(233,193,111,0.85)')
-          : dayMarker(s.dayIdx ?? 0);
-        popup = `<div class="rex-popup-kicker">${esc(dayLabels[s.dayIdx ?? 0])}</div><div class="rex-popup-title">${esc(s.label)}</div>`;
       }
       const m = L.marker(s.pos, { icon }).addTo(group).bindPopup(popup).bindTooltip(esc(s.label), { direction: 'top', offset: [0, -12] });
       markerRefs.current[s.key] = m;
@@ -885,7 +881,7 @@ export default function InteractieveKaart({
           : v.type === 'supermarkt'
           ? supermarktMarker()
           : v.type === 'camping'
-          ? campingSuggestieMarker()
+          ? campingSuggestieMarker(typeof v.aanbevolenDag === 'number' ? v.aanbevolenDag : undefined)
           : v.type === 'camperplaats'
           ? camperplaatsMarker()
           : ferryMarker();
@@ -1000,7 +996,6 @@ export default function InteractieveKaart({
   };
 
   const campingStops = stopsResolved.filter((s) => s.kind === 'camping');
-  const dagStops = stopsResolved.filter((s) => s.kind === 'dag');
   const onGeplandeCampings = voorzieningen.filter(
     (v) => v.type === 'camping' && !campingStops.some((c) => c.label.toLowerCase() === v.naam.toLowerCase())
   );
@@ -1052,9 +1047,6 @@ export default function InteractieveKaart({
                   <div className="grid grid-cols-2 gap-x-2 gap-y-1 px-1 py-1 text-[10px] font-semibold text-gray-600">
                     <span className="flex items-center gap-1.5">
                       <span className="flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-[#122F3C] to-[#0B2735] text-[#F3D58A] ring-1 ring-[#E9C16F]/70"><Flag className="w-2 h-2" /></span> Startpunt
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-[#0F5C68] to-[#0A3B46] text-[9px] font-black text-[#F7E7B8] ring-1 ring-[#E9C16F]/70">1</span> Dagstop
                     </span>
                     <span className="flex items-center gap-1.5">
                       <span className="flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-[#122F3C] to-[#0B2735] text-[#F3D58A] ring-1 ring-[#E9C16F]/70"><MapPin className="w-2 h-2" /></span> Bestemming
@@ -1156,7 +1148,9 @@ export default function InteractieveKaart({
                   </div>
                   <div className="max-h-[100px] sm:max-h-[220px] overflow-y-auto space-y-0.5 pr-0.5">
                     {campingStops.length === 0 && onGeplandeCampings.length === 0 && (
-                      <p className="text-[10px] text-gray-400 px-1">Geen campings gevonden.</p>
+                      <p className="text-[10px] text-gray-400 px-1">
+                        Geen campings in deze planning. Kies in de wizard een campingoptie of ververs de voorzieningen.
+                      </p>
                     )}
                     {campingStops.map((c) => (
                       <button
@@ -1394,19 +1388,6 @@ export default function InteractieveKaart({
                   </span>
                   {vertrek || 'Start'}
                 </li>
-                {dagStops.map((s) => (
-                  <li key={s.key}>
-                    <button
-                      onClick={() => focusMarker(s.key, s.pos)}
-                      className="w-full text-left flex items-center gap-2 hover:bg-white/10 rounded-lg px-2 py-1.5 transition cursor-pointer"
-                    >
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#0F5C68] to-[#0A3B46] text-[9px] font-black text-[#F7E7B8] ring-1 ring-[#E9C16F]/70 shadow-sm">
-                        {(s.dayIdx ?? 0) + 1}
-                      </span>
-                      <span className="truncate text-[10px]">{s.label}</span>
-                    </button>
-                  </li>
-                ))}
                 <li className="flex items-center gap-2 font-bold text-[11px]">
                   <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-br from-[#122F3C] to-[#0B2735] text-[#F3D58A] ring-2 ring-[#E9C16F]/70 shadow-sm">
                     <MapPin className="w-2.5 h-2.5" />
@@ -1420,7 +1401,7 @@ export default function InteractieveKaart({
               <p className="font-black text-[10px] text-[#E9C16F] uppercase tracking-[0.14em] mb-3 flex items-center gap-1.5">
                 <Tent className="w-3.5 h-3.5 text-[#55D8CE]" /> Geselecteerde campings ({campingStops.length})
               </p>
-              {campingStops.length === 0 && <p className="text-gray-400 text-[10px]">Nog geen campings geselecteerd.</p>}
+              {campingStops.length === 0 && <p className="text-gray-400 text-[10px]">Geen campings in deze planning.</p>}
               <ul className="space-y-1.5">
                 {campingStops.map((s) => (
                   <li key={s.key}>

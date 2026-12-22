@@ -108,7 +108,12 @@ export default function ReviewModal({
                       const Icon = item.icon;
                       const kanWijzigen = !isSharedMode || shareRole !== 'view';
                       return (
-                        <div key={item.label} className="rounded-2xl bg-white/[0.06] border border-white/10 px-3.5 py-3 flex items-start gap-3">
+                        <div
+                          key={item.label}
+                          className={`rounded-2xl bg-white/[0.06] border border-white/10 px-3.5 py-3 flex items-start gap-3 ${
+                            item.target === 'tempo_budget' ? 'sm:col-span-2' : ''
+                          }`}
+                        >
                           <div className="w-8 h-8 rounded-xl bg-[#0B7A7B]/25 border border-teal-300/20 flex items-center justify-center shrink-0">
                             <Icon className="w-4 h-4 text-[#7EE3DD]" />
                           </div>

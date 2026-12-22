@@ -121,6 +121,9 @@ export default function VoertuigDetailsStap({
             <label className={PREMIUM_LABEL_CLASS}>Voertuigafmetingen</label>
             <p className="text-[10px] leading-relaxed text-gray-500">
               Deze maten gebruiken we om de route af te stemmen op jullie {profiel.voertuigType === 'eigen_caravan' ? 'caravan' : 'camper'} en om lage bruggen, smalle wegen en gewichtsbeperkingen te vermijden.
+              {profiel.voertuigType === 'eigen_camper' && String(profiel.camperType || '').toLowerCase().includes('bus') && (
+                <> Een buscamper rijdt standaard met het auto-profiel; boven 2,8 m hoogte, 6,0 m lengte of 3.500 kg schakelen we automatisch over naar het HGV-profiel met hoogte- en gewichtsbeperkingen.</>
+              )}
             </p>
           </div>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
