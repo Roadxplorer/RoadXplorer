@@ -96,7 +96,7 @@ export default function OverOnsPage() {
             {missie}
           </p>
           <h2 className="text-2xl font-bold text-navy mb-8 text-center">Waarden</h2>
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
             {waarden.map((w, i) => (
               <ValueCard
                 key={i}
@@ -122,7 +122,7 @@ export default function OverOnsPage() {
       {showStats && (
         <section className="my-16">
           <h2 className="text-2xl font-bold text-navy mb-8">Cijfers</h2>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {cijfers.map((stat, i) => (
               <StatBlock key={i} stat={stat} />
             ))}
@@ -132,7 +132,7 @@ export default function OverOnsPage() {
 
       <section className="my-16">
         <h2 className="text-2xl font-bold text-navy mb-8">Team</h2>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {team.map((member) => (
             <TeamMember key={member.id} member={member} />
           ))}
