@@ -174,9 +174,9 @@ export default function CookieverklaringPage() {
       <section className="mb-8">
         <h2 className="text-xl font-bold mb-2">Gerelateerde documenten</h2>
         <ul className="list-disc pl-6 space-y-1 text-sm text-gray-700">
-          <li>Privacyverklaring: [link]</li>
-          <li>Algemene voorwaarden: [link]</li>
-          <li>Juridische informatie: [link]</li>
+          <li><a href="/privacyverklaring" className="underline hover:text-teal transition">Privacyverklaring</a></li>
+          <li><a href="/algemene-voorwaarden" className="underline hover:text-teal transition">Algemene voorwaarden</a></li>
+          <li><a href="/algemene-voorwaarden" className="underline hover:text-teal transition">Juridische informatie</a></li>
         </ul>
       </section>
     </main>
