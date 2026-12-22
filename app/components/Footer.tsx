@@ -18,6 +18,7 @@ const FOOTER_COLUMNS: { id: string; label: string; links: FooterLink[] }[] = [
     links: [
       { label: translations.footer.reisplanner, href: '/reisplanner' },
       { label: translations.footer.populaireRoutes, href: '/#inspiratie' },
+      { label: translations.footer.prijzen, href: '/prijzen' },
     ],
   },
   {
