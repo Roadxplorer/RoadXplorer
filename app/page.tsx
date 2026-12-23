@@ -364,7 +364,7 @@ export default function Home() {
               <h2 className="text-2xl sm:text-3xl font-bold text-navy">Populaire reizen</h2>
               <p className="text-gray-500 text-xs sm:text-sm mt-1">Live samengesteld uit de reizen die onze reizigers het vaakst opslaan.</p>
             </div>
-              <Link href="/reisplanner?start=1" className="inline-flex items-center gap-1 text-xs font-bold text-teal hover:underline whitespace-nowrap">
+              <Link href="/reisplanner?start=1" className="inline-flex items-center gap-1 text-[13px] font-bold text-teal hover:underline whitespace-nowrap">
                 Alle reizen bekijken
               </Link>
           </div>
