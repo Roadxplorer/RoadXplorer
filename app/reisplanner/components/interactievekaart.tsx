@@ -764,11 +764,11 @@ export default function InteractieveKaart({
         'rgba(255,255,255,0.55)'
       );
     const highlightAvailableMarker = () => premiumMarker('#0B2735', markerIcons.star, 30, 'rgba(233,193,111,0.85)', 'rgba(0,0,0,0.4)', '#E9C16F', 'rgba(233,193,111,0.5)');
-    const tankstationMarker = () => premiumMarker('#B4533A', markerIcons.fuel, 27, 'rgba(255,255,255,0.82)', 'rgba(2,15,22,0.35)', '#FFF3E8', 'rgba(255,255,255,0.28)');
-    const supermarktMarker = () => premiumMarker('#5B5470', markerIcons.grocery, 27, 'rgba(255,255,255,0.82)', 'rgba(2,15,22,0.35)', '#F5F0FF', 'rgba(255,255,255,0.25)');
-    const ferryMarker = () => premiumMarker('#0E7490', markerIcons.ferry, 30, 'rgba(255,255,255,0.88)', 'rgba(2,15,22,0.4)', '#ECFEFF', 'rgba(233,193,111,0.45)');
-    const campingSuggestieMarker = (dag?: number) => premiumMarker('#0E7490', `${markerIcons.tent}${dagBadge(dag)}`, 27, 'rgba(255,255,255,0.82)', 'rgba(2,15,22,0.35)', '#F0FDFA', 'rgba(255,255,255,0.25)');
-    const camperplaatsMarker = () => premiumMarker('#167A5B', markerIcons.moon, 27, 'rgba(255,255,255,0.82)', 'rgba(2,15,22,0.35)', '#F0FDF4', 'rgba(255,255,255,0.25)');
+    const tankstationMarker = () => premiumMarker('#B4533A', markerIcons.fuel, 24, 'rgba(255,255,255,0.82)', 'rgba(2,15,22,0.35)', '#FFF3E8', 'rgba(255,255,255,0.28)');
+    const supermarktMarker = () => premiumMarker('#5B5470', markerIcons.grocery, 24, 'rgba(255,255,255,0.82)', 'rgba(2,15,22,0.35)', '#F5F0FF', 'rgba(255,255,255,0.25)');
+    const ferryMarker = () => premiumMarker('#0E7490', markerIcons.ferry, 26, 'rgba(255,255,255,0.88)', 'rgba(2,15,22,0.4)', '#ECFEFF', 'rgba(233,193,111,0.45)');
+    const campingSuggestieMarker = (dag?: number) => premiumMarker('#0E7490', `${markerIcons.tent}${dagBadge(dag)}`, 24, 'rgba(255,255,255,0.82)', 'rgba(2,15,22,0.35)', '#F0FDFA', 'rgba(255,255,255,0.25)');
+    const camperplaatsMarker = () => premiumMarker('#167A5B', markerIcons.moon, 24, 'rgba(255,255,255,0.82)', 'rgba(2,15,22,0.35)', '#F0FDF4', 'rgba(255,255,255,0.25)');
 
     // Helper: make color slightly darker for gradient
     function adjustColor(hex: string, amount: number): string {
@@ -793,7 +793,7 @@ export default function InteractieveKaart({
       }).addTo(group);
     }
 
-    const markerInfoList: Array<{ marker: L.Marker; titel: string; sub: string; url?: string; categorie: string }> = [];
+    const markerObjects: L.Marker[] = [];
 
     // Start / camping / dag-eindpunt / bestemming
     stopsResolved.forEach((s) => {
@@ -860,25 +860,7 @@ export default function InteractieveKaart({
       }
       const m = L.marker(s.pos, { icon }).addTo(group).bindPopup(popup).bindTooltip(esc(s.label), { direction: 'top', offset: [0, -12] });
       markerRefs.current[s.key] = m;
-      const dagTekst = s.dayIdx !== undefined ? (dayLabels[s.dayIdx] || `Dag ${s.dayIdx + 1}`) : '';
-      const plek = String(s.raw?.plaats || s.raw?.regio || '').trim();
-      const stopType = s.kind === 'start'
-        ? 'Startpunt'
-        : s.kind === 'verblijf'
-          ? verblijfTypeLabel(s.verblijfType || 'hotel')
-          : 'Camping';
-      const stopLinks = s.kind === 'start'
-        ? null
-        : s.kind === 'verblijf'
-          ? getVerblijfLinks(s.label || 'Accommodatie', plek, s.verblijfType || 'hotel', s.raw?.affiliateUrl || s.raw?.website || s.raw?.boekingsUrl)
-          : getCampingLinks(s.label || 'Camping', plek, s.raw?.affiliateUrl);
-      markerInfoList.push({
-        marker: m,
-        titel: s.label || stopType,
-        sub: `${stopType}${dagTekst ? ` · ${dagTekst}` : ''}${plek ? ` · ${plek}` : ''}`,
-        url: stopLinks ? (stopLinks.directUrl || stopLinks.zoekUrl) : undefined,
-        categorie: s.kind,
-      });
+      markerObjects.push(m);
     });
 
     // Highlights (klikbaar + toevoegen aan dagplanning) - filter op AI POI types
@@ -947,13 +929,7 @@ export default function InteractieveKaart({
 
       const m = L.marker(h.pos, { icon }).addTo(group).bindPopup(el).bindTooltip(esc(h.naam), { direction: 'top', offset: [0, -12] });
       markerRefs.current[`hl-${h.key}`] = m;
-      markerInfoList.push({
-        marker: m,
-        titel: h.naam,
-        sub: `${h.raw?.categorie || 'Highlight'}${plannedDay !== undefined ? ` · ${dayLabels[plannedDay] || `Dag ${plannedDay + 1}`}` : ''}`,
-        url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${h.naam} ${bestemming}`)}`,
-        categorie: 'highlight',
-      });
+      markerObjects.push(m);
     });
 
     // AI routevoorzieningen: ferry / tankstation / supermarkt (per laag te verbergen)
@@ -1018,13 +994,7 @@ export default function InteractieveKaart({
         </div>`;
       const m = L.marker([v.lat, v.lng], { icon }).addTo(group).bindPopup(popup).bindTooltip(esc(v.naam), { direction: 'top', offset: [0, -12] });
       markerRefs.current[`rv-${v.id}`] = m;
-      markerInfoList.push({
-        marker: m,
-        titel: v.naam,
-        sub: `${label}${v.plaats ? ` · ${v.plaats}` : ''}`,
-        url: mapsUrl,
-        categorie: v.type,
-      });
+      markerObjects.push(m);
     });
 
     // Eenmalig inzoomen op de route zodra die verandert
@@ -1033,92 +1003,80 @@ export default function InteractieveKaart({
       map.fitBounds(L.latLngBounds(routePoints), { padding: [40, 40] });
     }
 
-    // Niet-transitieve, lokale clustering: elk lid ligt binnen de drempel van
-    // elk ander lid, zodat een cluster nooit over zee/naar een ver eiland kan
-    // uitwaaieren. Markers worden nooit verplaatst; een cluster opent een lijst.
-    const clusterLaag = (L as any).layerGroup().addTo(map);
-    const maakClusterIcoon = (aantal: number) => L.divIcon({
-      className: 'rex-cluster-icon',
-      html: `<div style="width:38px;height:38px;border-radius:9999px;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 32% 24%,#1B4B5C,#0B2735 60%,#071B25);color:#F3D58A;font:900 13px/1 Inter,system-ui,sans-serif;border:2px solid rgba(233,193,111,.92);box-shadow:0 8px 18px -6px rgba(0,0,0,.55),0 0 0 2px rgba(233,193,111,.35);"><span>${aantal}</span></div>`,
-      iconSize: [38, 38],
-      iconAnchor: [19, 19],
+    // Geen cluster/spiderfy: overlappende markers krijgen alleen een kleine
+    // lokale mini-spreiding (max. ~18 px) rond hun echte punt, met ankerstip
+    // en korte verbindingslijn. Niet-overlappende markers blijven exact staan.
+    const ankerLaag = (L as any).layerGroup().addTo(map);
+    const originelePosities = new Map<L.Marker, L.LatLng>();
+    markerObjects.forEach((marker) => {
+      originelePosities.set(marker, marker.getLatLng());
+      marker.on('mouseover', () => marker.setZIndexOffset(1200));
+      marker.on('mouseout', () => marker.setZIndexOffset(0));
     });
-    const maakClusterPopup = (
-      leden: Array<{ titel: string; sub: string; url?: string; categorie: string }>
-    ) => `<div style="font-family:inherit;font-size:12px;width:270px;max-width:100%;">
-      <div style="font-weight:900;color:#0B2735;margin-bottom:6px;">${leden.length} punten op deze plek</div>
-      <div style="display:flex;flex-direction:column;gap:5px;">
-        ${leden.map((lid) => `<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;border-top:1px solid #e5e7eb;padding-top:5px;">
-          <div style="min-width:0;">
-            <div style="font-weight:800;color:#0B2735;font-size:11px;line-height:1.25;">${esc(lid.titel)}</div>
-            <div style="color:#6b7280;font-size:10px;line-height:1.25;">${esc(lid.sub)}</div>
-          </div>
-          ${lid.url ? `<a href="${esc(lid.url)}" target="_blank" rel="noreferrer" style="flex-shrink:0;font-weight:900;color:#0B7A7B;font-size:10px;text-decoration:none;">Open ↗</a>` : ''}
-        </div>`).join('')}
-      </div>
-    </div>`;
-    const bouwClusters = () => {
-      clusterLaag.clearLayers();
-      markerInfoList.forEach(({ marker }) => {
-        const el = marker.getElement?.() as HTMLElement | null;
-        if (el) {
-          el.style.display = '';
-          el.style.opacity = '1';
-        }
+    const bouwLokaleFanout = () => {
+      ankerLaag.clearLayers();
+      markerObjects.forEach((marker) => {
+        const origineel = originelePosities.get(marker);
+        if (origineel) marker.setLatLng(origineel);
       });
-      if (markerInfoList.length < 2) return;
-      const drempel = 30;
-      const punten = markerInfoList.map((info, index) => ({
-        ...info,
+      if (markerObjects.length < 2) return;
+      const drempel = 14;
+      const punten = markerObjects.map((marker, index) => ({
+        marker,
         index,
-        punt: map.latLngToContainerPoint(info.marker.getLatLng()),
+        punt: map.latLngToContainerPoint(originelePosities.get(marker)!),
       }));
       const gebruikt = new Set<number>();
-      const clusters: Array<{ leden: typeof punten }> = [];
+      const groepen: typeof punten[] = [];
       for (const punt of punten) {
         if (gebruikt.has(punt.index)) continue;
-        const clusterLeden = [punt];
+        const groep = [punt];
         gebruikt.add(punt.index);
         for (const ander of punten) {
           if (gebruikt.has(ander.index)) continue;
-          // Alleen toevoegen als elk bestaand lid binnen de drempel van het
-          // nieuwe punt ligt: geen ketenvorming over grote afstanden.
-          if (clusterLeden.every((lid) => lid.punt.distanceTo(ander.punt) <= drempel)) {
-            clusterLeden.push(ander);
+          if (groep.every((lid) => lid.punt.distanceTo(ander.punt) <= drempel)) {
+            groep.push(ander);
             gebruikt.add(ander.index);
           }
         }
-        clusters.push({ leden: clusterLeden });
+        if (groep.length > 1) groepen.push(groep);
       }
-      for (const { leden } of clusters) {
-        if (leden.length < 2) continue;
-        const midden = leden
+      for (const groep of groepen) {
+        const midden = groep
           .reduce((som, item) => som.add(item.punt), L.point(0, 0))
-          .divideBy(leden.length);
+          .divideBy(groep.length);
+        const straal = Math.min(18, 9 + groep.length * 2);
         const centerLatLng = map.containerPointToLatLng(midden);
-        const clusterMarker = L.marker(centerLatLng, {
-          icon: maakClusterIcoon(leden.length),
-          zIndexOffset: 1500,
-        })
-          .addTo(clusterLaag)
-          .bindPopup(maakClusterPopup(leden), { maxWidth: 320, minWidth: 250, autoPan: true })
-          .bindTooltip(`${leden.length} punten — klik voor overzicht`, { direction: 'top', offset: [0, -14] });
-        clusterMarker.on('click', (ev: any) => {
-          if (ev?.originalEvent) L.DomEvent.stopPropagation(ev.originalEvent);
-        });
-        leden.forEach(({ marker }) => {
-          const el = marker.getElement?.() as HTMLElement | null;
-          if (el) el.style.display = 'none';
+        L.circleMarker(centerLatLng, {
+          radius: 2.2,
+          color: '#D6A23A',
+          weight: 1.2,
+          opacity: 0.95,
+          fillColor: '#0B2735',
+          fillOpacity: 1,
+          interactive: false,
+        }).addTo(ankerLaag);
+        groep.forEach((item, index) => {
+          const hoek = (-Math.PI / 2) + (2 * Math.PI * index) / groep.length;
+          const nieuwPunt = midden.add(L.point(Math.cos(hoek) * straal, Math.sin(hoek) * straal));
+          const nieuwLatLng = map.containerPointToLatLng(nieuwPunt);
+          item.marker.setLatLng(nieuwLatLng);
+          L.polyline([centerLatLng, nieuwLatLng], {
+            color: '#D6A23A',
+            weight: 1.2,
+            opacity: 0.75,
+            interactive: false,
+          }).addTo(ankerLaag);
         });
       }
     };
-    map.off('zoomend', bouwClusters);
-    map.on('zoomend', bouwClusters);
-    bouwClusters();
+    map.off('zoomend', bouwLokaleFanout);
+    map.on('zoomend', bouwLokaleFanout);
+    bouwLokaleFanout();
     return () => {
-      map.off('zoomend', bouwClusters);
-      clusterLaag.clearLayers();
-      clusterLaag.remove();
+      map.off('zoomend', bouwLokaleFanout);
+      ankerLaag.clearLayers();
+      ankerLaag.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapReady, routeLine, stopsResolved, highlightsResolved, planned, dayLabels, zichtbareVoorzieningen]);

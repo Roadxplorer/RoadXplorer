@@ -2668,7 +2668,7 @@ export default function ReisDashboard({
               title="Reis opslaan"
               className={"inline-flex h-8 items-center gap-1.5 rounded-xl border text-[10px] font-bold px-2.5 transition cursor-pointer disabled:opacity-50 " + (routeSaved ? "bg-emerald-500 border-emerald-400 text-white" : "bg-white/[0.07] border-white/15 text-white hover:bg-white/[0.14]")}
             >
-              {savingRoute ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Database className="h-3.5 w-3.5" />}
+              {savingRoute ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Database className="h-3.0 w-3.5" />}
               <span className="inline">{routeSaved ? 'Opgeslagen' : 'Opslaan'}</span>
             </button>
             <button
