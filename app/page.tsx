@@ -183,7 +183,7 @@ export default function Home() {
             {/* LEFT — tekst, voertuigtabs, ReX search, CTA's */}
             <div className="lg:col-span-7 xl:col-span-7 space-y-5 sm:space-y-6 max-w-[860px]">
               <div className="space-y-4">
-                <span className="inline-flex items-center rounded-full border border-white/20 bg-white/5 px-3.5 py-1.5 text-[9px] sm:text-[10px] font-black uppercase tracking-[0.16em] text-white/80 backdrop-blur-sm">
+                <span className="inline-flex items-center rounded-full border border-white/20 bg-white/5 px-4 py-2 text-xs sm:text-sm font-black uppercase tracking-[0.16em] text-white/90 backdrop-blur-sm">
                   De intelligente reisplanner voor camper, caravan &amp; auto
                 </span>
 
