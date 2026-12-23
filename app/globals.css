@@ -886,8 +886,15 @@ button, [role="button"] {
 
 /* Deelcode-invoer op de homepage: één premium focusrand, geen dubbele outline */
 .reis-code-input:focus-visible,
-.voertuig-naam-input:focus-visible {
+.voertuig-naam-input:focus-visible,
+.rex-dag-select:focus-visible {
   outline: none;
+}
+.rex-dag-select {
+  font-size: 10px !important;
+  font-family: inherit !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
 }
 
 

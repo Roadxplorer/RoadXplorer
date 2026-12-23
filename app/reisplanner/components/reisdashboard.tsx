@@ -2683,18 +2683,6 @@ export default function ReisDashboard({
               <span className="inline">PDF</span>
             </button>
           </div>
-          <div className="w-[250px] max-w-full">
-            <div className="flex items-center justify-between gap-2 text-[9px] font-bold">
-              <span className="uppercase tracking-[0.12em] text-[#E9C16F]">Reisvoortgang</span>
-              <span className="whitespace-nowrap text-white/70">{progressPercent}% van je reis compleet</span>
-            </div>
-            <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-[#55D8CE] to-[#D6A637] transition-all duration-500"
-                style={{ width: `${progressPercent}%` }}
-              />
-            </div>
-          </div>
           <div className="flex shrink-0 items-center justify-end gap-1">
             {onBackToDossier && (
               <button
