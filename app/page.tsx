@@ -42,7 +42,7 @@ const REIS_GRADIENTS = [
   'from-[#D6A23A] via-[#0B7A7B] to-[#0B2735]',
 ];
 
-const HOMEPAGE_BG = '/Firefly.jpg';
+const HOMEPAGE_BG = '/Home_Firefly4k.jpg';
 
 const FEATURES = [
   { icon: Route, titel: 'Voertuigspecifieke routes', sub: 'Geen te smalle wegen' },
@@ -234,27 +234,6 @@ export default function Home() {
 
             {/* RIGHT — routekaart met echte markers, foto-kaartjes en route-lijn */}
             <div className="hidden lg:block lg:col-span-5 relative h-[600px]" aria-hidden="true">
-
-              {/* Gestippelde route */}
-              <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 760 600" preserveAspectRatio="none" fill="none">
-                <path
-                  d="M95 430 C 190 390, 235 330, 345 315 S 520 245, 610 160"
-                  stroke="#E9C16F"
-                  strokeWidth="8"
-                  strokeLinecap="round"
-                  opacity="0.14"
-                />
-                <path
-                  d="M95 430 C 190 390, 235 330, 345 315 S 520 245, 610 160"
-                  stroke="#E9C16F"
-                  strokeWidth="2.2"
-                  strokeDasharray="7 10"
-                  strokeLinecap="round"
-                  opacity="0.82"
-                />
-                <circle cx="95" cy="430" r="6" fill="#E9C16F" />
-                <circle cx="610" cy="160" r="6" fill="#E9C16F" />
-              </svg>
 
               {/* Route status card */}
               <div className="absolute top-0 right-0 z-10 w-[270px] rounded-2xl border border-white/20 bg-[#071B25]/42 backdrop-blur-2xl shadow-2xl p-4">
