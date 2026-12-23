@@ -50,7 +50,6 @@ export default function OverOnsPage() {
     transparantie,
     cijfers,
     team,
-    contact,
     cta,
   } = OVER_ONS_CONTENT;
 
@@ -139,18 +138,14 @@ export default function OverOnsPage() {
         </div>
       </section>
 
-      <section className="my-16">
+       <section className="my-16">
         <h2 className="text-2xl font-bold text-navy mb-4">Contact en pers</h2>
         <p className="text-gray-700 leading-relaxed mb-2">
-          Vragen, samenwerking of persaanvragen? Mail ons op{' '}
-          <a href="mailto:info@roadxplorer.com" className="underline hover:text-teal transition">
-            info@roadxplorer.com
+          Vragen, samenwerking of persaanvragen? Op de pagina{' '}
+          <a href="/contact" className="underline hover:text-teal transition">
+            contact
           </a>{' '}
-          of gebruik het{' '}
-          <a href={contact.contactForm} className="underline hover:text-teal transition">
-            contactformulier
-          </a>
-          .
+          vind je alle contactopties.
         </p>
       </section>
 
