@@ -82,6 +82,23 @@ export function buildJourneyPreview({
   
       lijst.forEach((day, index) => {
         const highlight = highlightForDay(index + 1) || highlights[index];
+        const dagHighlights = highlights
+          .filter((item) => {
+            const recommendedDay = Number(String(item?.aanbevolenDag ?? '').match(/\d+/)?.[0]);
+            return recommendedDay === index + 1 && Boolean(readCoordinates(item));
+          })
+          .slice(0, 3);
+        dagHighlights.forEach((item, highlightIndex) => {
+          const hlCoords = readCoordinates(item);
+          if (!hlCoords) return;
+          stops.push({
+            id: `day-${index + 1}-highlight-${highlightIndex}`,
+            name: item.naam || `Highlight ${index + 1}.${highlightIndex + 1}`,
+            coordinates: hlCoords,
+            type: 'stop',
+            image: item.foto || destinationImage,
+          });
+        });
         const coordinates = readCoordinates(day) || readCoordinates(highlight);
         if (!coordinates) return;
         stops.push({

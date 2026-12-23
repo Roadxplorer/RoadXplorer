@@ -182,7 +182,7 @@ export default function RexChat({ profiel, onApply, variant = 'inline', open = t
               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#0B2735] to-[#0B4455] text-[#E9C16F] shadow-sm ring-1 ring-inset ring-white/10">
                 <Sparkles className="w-2.5 h-2.5" />
               </span>
-              <span className="whitespace-nowrap font-sans text-xxs font-extrabold leading-none text-[#0B2735]">
+              <span className="whitespace-nowrap font-sans text-sm font-extrabold leading-none text-[#0B2735]">
                 {isCamping ? 'Camping zoeken voor' : 'Rustiger maken:'}
               </span>
               <select
@@ -190,7 +190,8 @@ export default function RexChat({ profiel, onApply, variant = 'inline', open = t
                 onChange={(e) => setDagKeuzes((prev) => ({ ...prev, [s]: e.target.value }))}
                 disabled={bezig}
                 aria-label={isCamping ? 'Kies een dag om een camping te zoeken' : 'Kies een dag om rustiger te maken'}
-                className="rounded-full border border-[#D6A23A]/30 bg-white px-1.5 py-0.5 font-sans text-[10px] font-bold leading-none text-[#0B2735] outline-none transition focus:border-[#0B7A7B] focus:ring-2 focus:ring-[#0B7A7B]/25 cursor-pointer disabled:opacity-50"
+                className="rounded-full border border-[#D6A23A]/30 bg-white px-1.5 py-0.5 font-sans text-[9px] font-bold leading-none text-[#0B2735] outline-none transition focus:border-[#0B7A7B] focus:ring-2 focus:ring-[#0B7A7B]/25 cursor-pointer disabled:opacity-50"
+                style={{ fontSize: '9px', fontFamily: 'inherit' }}
               >
                 {dagen.map((dag: { label: string }) => (
                   <option key={dag.label} value={dag.label}>{dag.label}</option>

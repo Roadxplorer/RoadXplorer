@@ -403,13 +403,13 @@ GENEREER DEZE TYPES:
 - "tankstation": voor ELKE rijdag minimaal 4 en bij lange etappes (> 300 km) 5-6 BESTAANDE tankstations op of vlak bij de route. Gebruik herkenbare ketens (bijv. Shell, BP, TotalEnergies, Esso, AVIA, Q8, JET, Aral, Agip, Eni) met de echte plaatsnaam.
 - "supermarkt": voor ELKE overnachting/dag-eindpunt minimaal 2-3 BESTAANDE supermarkten, bereikbaar met de camper. Gebruik herkenbare ketens (bijv. Albert Heijn, Jumbo, Lidl, Aldi, PLUS, Spar, REWE, Edeka, Coop, Migros, Intermarché, Carrefour, Conad) met de echte plaatsnaam.
 - "camping": meerdere ECHTE campings per regio/etappe langs de route (méér dan alleen de geplande overnachting), zodat de reiziger kan kiezen. Gebruik de bestaande naam en plaats.
-- "camperplaats": MEERDERE (2-3) ECHTE gratis of goedkope camperplaatsen/aires/Stellplätze per overnachting/regio langs de route (bijv. gemeentelijke camperplaatsen, ACSI-aires, France Passion). Zet "gratis": true als overnachten gratis is.
+- "camperplaats": ALTIJD 1-3 BESTAANDE, LEGALE gratis camperplaatsen/aires/Stellplätze per land/regio wanneer gratis overnachten daar is toegestaan (bijv. gemeentelijke camperplaatsen, ACSI-aires, France Passion). Zet "gratis": true als overnachten gratis is en vermeld in "beschrijving" de geldende regels/maximale verblijfsduur. Is gratis overnachten op de bestemming niet toegestaan? Verzin dan GEEN illegale wildkampeerplekken; laat ze weg of geef alleen legale camperplaatsen.
 - "ferry": alleen ECHTE veerverbindingen die de route daadwerkelijk nodig heeft, met naam van de verbinding en vertrek-/aankomsthaven.
 
 STRIKTE REGELS (belangrijk):
 - Verzin NIETS. Gebruik uitsluitend bestaande, verifieerbare campings, camperplaatsen, bedrijven en plaatsen.
 - Geef bij elke voorziening een bestaande naam, de echte plaatsnaam, reële GPS-coördinaten (lat/lng), aanbevolenDag en een korte, feitelijke uitleg.
-- Weet je een locatie niet zeker? Laat die specifieke stop dan weg in plaats van te gokken — maar zorg wél voor ruime dekking: meerdere tankstations per rijdag, per overnachting minimaal 1 supermarkt, meerdere gratis/goedkope camperplaatsen en meerdere campings per regio.
+- Weet je een locatie niet zeker? Laat die specifieke stop dan weg in plaats van te gokken — maar zorg wél voor ruime dekking: meerdere tankstations per rijdag, per overnachting minimaal 2 supermarkten, meerdere campings per regio en ALTIJD 1-3 legale gratis camperplaatsen per land/regio wanneer de lokale wetgeving gratis overnachten toestaat. Geen illegale wildkampeerplekken; bij verbod alleen legale alternatieven of niets.
 - Streef naar 60-90 voorzieningen in totaal, verdeeld over de hele route. De route ligt in ${landen}.
 
 Antwoord uitsluitend als JSON:
@@ -773,13 +773,16 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
           ? sanitizedProfiel.campingVoorkeur
           : 'Kleine Natuurcampings')
         : 'Geen campings meegenomen in de planning';
+      const gratisOvernachtenDeel = (!metCampings && !metHotels)
+        ? ', GEEN campings of camperplaatsen (de reiziger wil geen overnachtingen)'
+        : ', en ALTIJD 1-3 BESTAANDE, LEGALE gratis camperplaatsen/aires/Stellplätze per land/regio wanneer gratis overnachten daar volgens de lokale regels is toegestaan (type "camperplaats", "gratis": true, met regels/maximale verblijfsduur in de beschrijving; bij een verbod GEEN illegale wildkampeerplekken verzinnen en alleen legale alternatieven of niets)';
       const campingVoorzieningenInstructie = campingStrategie === 'mix'
-        ? ', meerdere ECHTE campings per regio (vooral voor campingdagen) en MEERDERE (2-3) echte gratis/goedkope camperplaatsen/aires/Stellplätze per overnachting/regio'
+        ? `, meerdere ECHTE campings per regio (vooral voor campingdagen)${gratisOvernachtenDeel}`
         : campingStrategie === 'afwisselend'
-          ? `, meerdere ECHTE campings per regio voor de campingdagen (dag ${campingDagen.join(', ')}) en ECHTE gratis/goedkope camperplaatsen/aires/Stellplätze langs de route`
+          ? `, meerdere ECHTE campings per regio voor de campingdagen (dag ${campingDagen.join(', ')})${gratisOvernachtenDeel}`
           : metCampings
-            ? ', meerdere ECHTE campings per regio (méér dan alleen de geplande overnachting), MEERDERE (2-3) echte gratis/goedkope camperplaatsen/aires/Stellplätze per overnachting/regio'
-            : ', GEEN campings of camperplaatsen (de reiziger wil geen campingovernachtingen)';
+            ? `, meerdere ECHTE campings per regio (méér dan alleen de geplande overnachting)${gratisOvernachtenDeel}`
+            : gratisOvernachtenDeel;
       const overnachtingStatus = campingStrategie === 'alles'
         ? 'alle nachten op campings (behalve de terugreisdag)'
         : campingStrategie === 'mix'

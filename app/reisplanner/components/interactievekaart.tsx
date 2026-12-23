@@ -19,10 +19,13 @@ import {
   Ship,
   Route,
   Caravan,
+  BedDouble,
   Mouse
 } from 'lucide-react';
 import PremiumDashboardIcon from './premium-dashboard-icon';
 import { getCampingLinks } from '@/lib/campinglinks';
+import { bepaalVerblijfType, isHotelVerblijf, verblijfTypeLabel, type VerblijfType } from '@/lib/verblijf';
+import { getVerblijfLinks } from '@/lib/verblijflinks';
 import { fallbackImage } from './destination-images';
 import { parseReisvoorzieningen, type Reisvoorziening, type ReisvoorzieningType } from '../reisvoorzieningen';
 import type { RouteVoertuigContext } from '@/lib/route-voertuig';
@@ -55,7 +58,7 @@ interface InteractieveKaartProps {
   voertuig?: RouteVoertuigContext;
 }
 
-type StopKind = 'start' | 'camping' | 'dag' | 'dest';
+type StopKind = 'start' | 'camping' | 'verblijf' | 'dag' | 'dest';
 type Kaartlaag = 'route' | 'overnachting' | 'camping' | 'highlight' | ReisvoorzieningType;
 
 interface Stop {
@@ -66,6 +69,7 @@ interface Stop {
   query: string;
   coords: LatLng | null;
   raw?: any;
+  verblijfType?: VerblijfType;
 }
 
 interface HighlightItem {
@@ -288,6 +292,7 @@ export default function InteractieveKaart({
   const [mapReady, setMapReady] = useState(false);
   const [coordsMap, setCoordsMap] = useState<Record<string, LatLng | null>>({});
   const [routeLine, setRouteLine] = useState<LatLng[] | null>(null);
+  const [routeSource, setRouteSource] = useState<'ors' | 'osrm' | 'estimate' | null>(null);
   const [added, setAdded] = useState<Record<string, number>>({});
   const [toast, setToast] = useState<string | null>(null);
   const [geoBusy, setGeoBusy] = useState(false);
@@ -407,14 +412,18 @@ export default function InteractieveKaart({
 
       if (campingNaam) {
         const campingPlaats = camping && typeof camping === 'object' ? camping.plaats || camping.regio : '';
+        const verblijfType: VerblijfType = camping && typeof camping === 'object'
+          ? bepaalVerblijfType(camping)
+          : 'camping';
         list.push({
           key: `camping-${idx}`,
-          kind: 'camping',
+          kind: isHotelVerblijf(verblijfType) ? 'verblijf' : 'camping',
           dayIdx: idx,
           label: campingNaam,
           query: `${campingNaam} ${campingPlaats || bestemming}`,
           coords: pickCoords(camping) || pickCoords(dag),
           raw: camping,
+          verblijfType,
         });
       } else {
         const q = dagEindpuntQuery(dag);
@@ -546,24 +555,54 @@ export default function InteractieveKaart({
 
   /* ---------- Route over de weg (OSRM), fallback = rechte lijn ---------- */
   const routePoints: LatLng[] = useMemo(() => {
-    const punten = stopsResolved.map((s) => s.pos).filter(Boolean) as LatLng[];
-    return punten.filter((punt, index) => {
-      if (index === 0) return true;
-      const vorige = punten[index - 1];
-      return Math.abs(vorige[0] - punt[0]) > 0.00005 || Math.abs(vorige[1] - punt[1]) > 0.00005;
+    const punten: LatLng[] = [];
+    const voegToe = (punt: LatLng | null | undefined) => {
+      if (!punt) return;
+      const vorige = punten[punten.length - 1];
+      if (vorige && Math.abs(vorige[0] - punt[0]) <= 0.00005 && Math.abs(vorige[1] - punt[1]) <= 0.00005) return;
+      punten.push(punt);
+    };
+
+    // Geplande highlights per dag als waypoints vóór de overnachting/dagstop.
+    const highlightsPerDag = new Map<number, LatLng[]>();
+    highlightsResolved.forEach((h) => {
+      const dagIdx = planned[h.key];
+      if (dagIdx === undefined || !h.pos) return;
+      const lijst = highlightsPerDag.get(dagIdx) || [];
+      if (lijst.length < 3) lijst.push(h.pos);
+      highlightsPerDag.set(dagIdx, lijst);
     });
-  }, [stopsResolved]);
+
+    stopsResolved.forEach((stop) => {
+      if (stop.kind === 'start') {
+        voegToe(stop.pos);
+        return;
+      }
+      if (stop.kind === 'dest') {
+        voegToe(stop.pos);
+        return;
+      }
+      if (stop.dayIdx !== undefined) {
+        (highlightsPerDag.get(stop.dayIdx) || []).forEach(voegToe);
+      }
+      voegToe(stop.pos);
+    });
+
+    return punten;
+  }, [stopsResolved, highlightsResolved, planned]);
   const routeKey = JSON.stringify(routePoints);
 
   useEffect(() => {
     if (routePoints.length < 2) {
       setRouteLine(null);
+      setRouteSource(null);
       return;
     }
     const ctrl = new AbortController();
     // Wis de oude routelijn direct: anders blijft een vorige (verouderde)
     // route zichtbaar als een lus zonder stops terwijl de nieuwe route laadt.
     setRouteLine(null);
+    setRouteSource(null);
     fetch('/api/route', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -579,10 +618,14 @@ export default function InteractieveKaart({
         const geometrie = Array.isArray(d.geometry) && d.geometry.length > 1
           ? (d.geometry as [number, number][])
           : null;
+        setRouteSource(d.source === 'ors' || d.source === 'osrm' || d.source === 'estimate' ? d.source : null);
         setRouteLine(d.source === 'estimate' ? null : geometrie);
       })
       .catch(() => {
-        if (!ctrl.signal.aborted) setRouteLine(null);
+        if (!ctrl.signal.aborted) {
+          setRouteLine(null);
+          setRouteSource(null);
+        }
       });
     return () => ctrl.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -673,6 +716,7 @@ export default function InteractieveKaart({
       grocery: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h2.2l2.2 12.2a2 2 0 0 0 2 1.6h8.4a2 2 0 0 0 2-1.6L21 7H5"/></svg>',
       ferry: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18c1.5 1.2 3 1.2 4.5 0s3-1.2 4.5 0 3 1.2 4.5 0 3-1.2 4.5 0"/><path d="M6 14 4 18V9a2 2 0 0 1 2-2h9"/><path d="M15 6v8H4"/><path d="M15 9h3l2 3"/></svg>',
       moon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>',
+      bed: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8"/><path d="M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4"/><path d="M2 18h20"/><path d="M8 10h8"/></svg>',
     };
 
     /* Premium map-pin: gelaagde glasbol met gouden ring, zachte glans en schaduw */
@@ -708,6 +752,7 @@ export default function InteractieveKaart({
       ? `<span style="position:absolute;top:-7px;right:-7px;min-width:17px;height:17px;padding:0 4px;border-radius:9999px;background:#0B2735;color:#F3D58A;font-size:9px;font-weight:900;display:flex;align-items:center;justify-content:center;border:1.5px solid rgba(233,193,111,0.8);box-shadow:0 3px 6px rgba(0,0,0,0.35);">${dag}</span>`
       : '';
     const campingMarker = (dag?: number) => premiumMarker('#0E7C66', `${markerIcons.tent}${dagBadge(dag)}`, 34, 'rgba(255,255,255,0.92)', 'rgba(2,15,22,0.45)', '#FFF8E7', 'rgba(233,193,111,0.65)');
+    const verblijfMarker = (dag?: number) => premiumMarker('#6D4C2E', `${markerIcons.bed}${dagBadge(dag)}`, 34, 'rgba(255,248,232,0.95)', 'rgba(2,15,22,0.45)', '#FFF8E7', 'rgba(233,193,111,0.8)');
     const highlightPlannedMarker = (dag?: number) =>
       premiumMarker(
         '#D6A23A',
@@ -748,25 +793,32 @@ export default function InteractieveKaart({
       }).addTo(group);
     }
 
+    const markerInfoList: Array<{ marker: L.Marker; titel: string; sub: string; url?: string; categorie: string }> = [];
+
     // Start / camping / dag-eindpunt / bestemming
     stopsResolved.forEach((s) => {
       if (!s.pos) return;
-      // Alleen start en campings tonen; dagstops en bestemming blijven wel in de route.
-      if (s.kind !== 'start' && s.kind !== 'camping') return;
+      // Alleen start, campings en hotels/accommodaties tonen; dagstops en bestemming blijven in de route.
+      if (s.kind !== 'start' && s.kind !== 'camping' && s.kind !== 'verblijf') return;
       let icon;
       let popup = '';
       if (s.kind === 'start') {
         icon = startMarker();
         popup = `<div class="rex-popup-kicker">Startpunt</div><div class="rex-popup-title">${esc(s.label)}</div>`;
-      } else if (s.kind === 'camping') {
-        icon = campingMarker((s.dayIdx ?? 0) + 1);
+      } else if (s.kind === 'camping' || s.kind === 'verblijf') {
+        const isHotel = s.kind === 'verblijf';
+        icon = isHotel ? verblijfMarker((s.dayIdx ?? 0) + 1) : campingMarker((s.dayIdx ?? 0) + 1);
         const camping = (s.raw && typeof s.raw === 'object') ? s.raw : {};
         const dag = dagLijst[s.dayIdx ?? 0] || {};
-        const campingNaam = s.label || camping.naam || 'Camping';
+        const campingNaam = s.label || camping.naam || (isHotel ? 'Accommodatie' : 'Camping');
         const campingPlaats = camping.plaats || camping.regio || dag.eindpunt || '';
         const kenmerk = String(camping.kenmerk || '').trim();
         const nachten = dag.aantalNachten;
-        const campingFoto = camping.foto || 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=800&q=85';
+        const verblijfType = s.verblijfType || (isHotel ? bepaalVerblijfType(camping) : 'camping');
+        const typeLabel = verblijfTypeLabel(verblijfType);
+        const campingFoto = camping.foto || (isHotel
+          ? 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=85'
+          : 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=800&q=85');
         const kenmerkChips = kenmerk
           ? kenmerk
               .split(/•|\||,/)
@@ -776,17 +828,22 @@ export default function InteractieveKaart({
               .map((t: string) => `<span class="rex-popup-chip">${esc(t)}</span>`)
               .join('')
           : '';
-        const links = getCampingLinks(campingNaam, campingPlaats, camping.affiliateUrl);
+        const links = isHotel
+          ? getVerblijfLinks(campingNaam, campingPlaats, verblijfType, camping.affiliateUrl || camping.website || camping.boekingsUrl || camping.url)
+          : getCampingLinks(campingNaam, campingPlaats, camping.affiliateUrl);
+        const boekLabel = isHotel
+          ? `Bekijk &amp; boek ${typeLabel.toLowerCase()} ↗`
+          : 'Zoek &amp; boek camping ↗';
         const boekLink = links.directUrl
-          ? `<a class="rex-popup-btn rex-popup-btn--gold" href="${esc(links.directUrl)}" target="_blank" rel="noreferrer">Boek camping ↗</a>`
-          : `<a class="rex-popup-btn rex-popup-btn--gold" href="${esc(links.zoekUrl)}" target="_blank" rel="noreferrer">Zoek &amp; boek camping ↗</a>`;
-        const extraZoek = links.directUrl
+          ? `<a class="rex-popup-btn rex-popup-btn--gold" href="${esc(links.directUrl)}" target="_blank" rel="noreferrer">${isHotel ? `Bekijk ${typeLabel.toLowerCase()} ↗` : 'Boek camping ↗'}</a>`
+          : `<a class="rex-popup-btn rex-popup-btn--gold" href="${esc(links.zoekUrl)}" target="_blank" rel="noreferrer">${boekLabel}</a>`;
+        const extraZoek = links.directUrl && !isHotel
           ? `<a class="rex-popup-btn" href="${esc(links.zoekUrl)}" target="_blank" rel="noreferrer">ACSI zoeken ↗</a>`
           : '';
         popup = `<div style="font-family:inherit;font-size:12px;width:268px;max-width:100%;">
-            <img class="rex-popup-photo" src="${esc(campingFoto)}" alt="${esc(campingNaam)}" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=800&q=85'" />
+            <img class="rex-popup-photo" src="${esc(campingFoto)}" alt="${esc(campingNaam)}" onerror="this.onerror=null;this.src='${isHotel ? 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=85' : 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=800&q=85'}'" />
             <div class="rex-popup-kicker">
-              ${esc(dayLabels[s.dayIdx ?? 0] || 'Overnachting')}${typeof nachten === 'number' ? ` · ${nachten} ${nachten === 1 ? 'nacht' : 'nachten'}` : ''}
+              ${esc(typeLabel)}${s.dayIdx !== undefined ? ` · ${esc(dayLabels[s.dayIdx] || 'Overnachting')}` : ''}${typeof nachten === 'number' && !isHotel ? ` · ${nachten} ${nachten === 1 ? 'nacht' : 'nachten'}` : ''}
             </div>
             <div class="rex-popup-title">${esc(campingNaam)}</div>
             ${campingPlaats ? `<div class="rex-popup-sub">📍 ${esc(campingPlaats)}</div>` : ''}
@@ -797,12 +854,31 @@ export default function InteractieveKaart({
               <a class="rex-popup-btn" href="${esc(links.mapsUrl)}" target="_blank" rel="noreferrer">Navigeer ↗</a>
             </div>
             <div class="rex-popup-sub" style="margin-top:7px;font-weight:600;">
-              ${links.boekbaar ? 'Beschikbaarheid en prijzen bij de partner.' : 'Zoek de camping op ACSI/Eurocampings en boek bij de aanbieder.'}
+              ${links.boekbaar ? 'Beschikbaarheid en prijzen bij de partner.' : isHotel ? 'Zoek en boek via Booking.com of de accommodatie.' : 'Zoek de camping op ACSI/Eurocampings en boek bij de aanbieder.'}
             </div>
           </div>`;
       }
       const m = L.marker(s.pos, { icon }).addTo(group).bindPopup(popup).bindTooltip(esc(s.label), { direction: 'top', offset: [0, -12] });
       markerRefs.current[s.key] = m;
+      const dagTekst = s.dayIdx !== undefined ? (dayLabels[s.dayIdx] || `Dag ${s.dayIdx + 1}`) : '';
+      const plek = String(s.raw?.plaats || s.raw?.regio || '').trim();
+      const stopType = s.kind === 'start'
+        ? 'Startpunt'
+        : s.kind === 'verblijf'
+          ? verblijfTypeLabel(s.verblijfType || 'hotel')
+          : 'Camping';
+      const stopLinks = s.kind === 'start'
+        ? null
+        : s.kind === 'verblijf'
+          ? getVerblijfLinks(s.label || 'Accommodatie', plek, s.verblijfType || 'hotel', s.raw?.affiliateUrl || s.raw?.website || s.raw?.boekingsUrl)
+          : getCampingLinks(s.label || 'Camping', plek, s.raw?.affiliateUrl);
+      markerInfoList.push({
+        marker: m,
+        titel: s.label || stopType,
+        sub: `${stopType}${dagTekst ? ` · ${dagTekst}` : ''}${plek ? ` · ${plek}` : ''}`,
+        url: stopLinks ? (stopLinks.directUrl || stopLinks.zoekUrl) : undefined,
+        categorie: s.kind,
+      });
     });
 
     // Highlights (klikbaar + toevoegen aan dagplanning) - filter op AI POI types
@@ -871,6 +947,13 @@ export default function InteractieveKaart({
 
       const m = L.marker(h.pos, { icon }).addTo(group).bindPopup(el).bindTooltip(esc(h.naam), { direction: 'top', offset: [0, -12] });
       markerRefs.current[`hl-${h.key}`] = m;
+      markerInfoList.push({
+        marker: m,
+        titel: h.naam,
+        sub: `${h.raw?.categorie || 'Highlight'}${plannedDay !== undefined ? ` · ${dayLabels[plannedDay] || `Dag ${plannedDay + 1}`}` : ''}`,
+        url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${h.naam} ${bestemming}`)}`,
+        categorie: 'highlight',
+      });
     });
 
     // AI routevoorzieningen: ferry / tankstation / supermarkt (per laag te verbergen)
@@ -935,6 +1018,13 @@ export default function InteractieveKaart({
         </div>`;
       const m = L.marker([v.lat, v.lng], { icon }).addTo(group).bindPopup(popup).bindTooltip(esc(v.naam), { direction: 'top', offset: [0, -12] });
       markerRefs.current[`rv-${v.id}`] = m;
+      markerInfoList.push({
+        marker: m,
+        titel: v.naam,
+        sub: `${label}${v.plaats ? ` · ${v.plaats}` : ''}`,
+        url: mapsUrl,
+        categorie: v.type,
+      });
     });
 
     // Eenmalig inzoomen op de route zodra die verandert
@@ -943,59 +1033,92 @@ export default function InteractieveKaart({
       map.fitBounds(L.latLngBounds(routePoints), { padding: [40, 40] });
     }
 
-    // Markers die (bijna) op dezelfde plek liggen tijdelijk in een kleine cirkel
-    // rond hun echte locatie spreiden. Bij inzoomen verdwijnt de spreiding
-    // vanzelf weer; geen enkel punt wordt verwijderd.
-    const origineleMarkers: Array<{ marker: L.Marker; origineel: L.LatLng }> = [];
-    group.eachLayer((layer: any) => {
-      if (layer instanceof L.Marker) {
-        origineleMarkers.push({ marker: layer, origineel: layer.getLatLng() });
-      }
+    // Niet-transitieve, lokale clustering: elk lid ligt binnen de drempel van
+    // elk ander lid, zodat een cluster nooit over zee/naar een ver eiland kan
+    // uitwaaieren. Markers worden nooit verplaatst; een cluster opent een lijst.
+    const clusterLaag = (L as any).layerGroup().addTo(map);
+    const maakClusterIcoon = (aantal: number) => L.divIcon({
+      className: 'rex-cluster-icon',
+      html: `<div style="width:38px;height:38px;border-radius:9999px;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 32% 24%,#1B4B5C,#0B2735 60%,#071B25);color:#F3D58A;font:900 13px/1 Inter,system-ui,sans-serif;border:2px solid rgba(233,193,111,.92);box-shadow:0 8px 18px -6px rgba(0,0,0,.55),0 0 0 2px rgba(233,193,111,.35);"><span>${aantal}</span></div>`,
+      iconSize: [38, 38],
+      iconAnchor: [19, 19],
     });
-    const spreidMarkers = () => {
-      if (origineleMarkers.length < 2) return;
+    const maakClusterPopup = (
+      leden: Array<{ titel: string; sub: string; url?: string; categorie: string }>
+    ) => `<div style="font-family:inherit;font-size:12px;width:270px;max-width:100%;">
+      <div style="font-weight:900;color:#0B2735;margin-bottom:6px;">${leden.length} punten op deze plek</div>
+      <div style="display:flex;flex-direction:column;gap:5px;">
+        ${leden.map((lid) => `<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;border-top:1px solid #e5e7eb;padding-top:5px;">
+          <div style="min-width:0;">
+            <div style="font-weight:800;color:#0B2735;font-size:11px;line-height:1.25;">${esc(lid.titel)}</div>
+            <div style="color:#6b7280;font-size:10px;line-height:1.25;">${esc(lid.sub)}</div>
+          </div>
+          ${lid.url ? `<a href="${esc(lid.url)}" target="_blank" rel="noreferrer" style="flex-shrink:0;font-weight:900;color:#0B7A7B;font-size:10px;text-decoration:none;">Open ↗</a>` : ''}
+        </div>`).join('')}
+      </div>
+    </div>`;
+    const bouwClusters = () => {
+      clusterLaag.clearLayers();
+      markerInfoList.forEach(({ marker }) => {
+        const el = marker.getElement?.() as HTMLElement | null;
+        if (el) {
+          el.style.display = '';
+          el.style.opacity = '1';
+        }
+      });
+      if (markerInfoList.length < 2) return;
       const drempel = 30;
-      const punten = origineleMarkers.map((item, index) => ({
-        ...item,
+      const punten = markerInfoList.map((info, index) => ({
+        ...info,
         index,
-        punt: map.latLngToContainerPoint(item.origineel),
+        punt: map.latLngToContainerPoint(info.marker.getLatLng()),
       }));
       const gebruikt = new Set<number>();
-      const clusters: typeof punten[] = [];
+      const clusters: Array<{ leden: typeof punten }> = [];
       for (const punt of punten) {
         if (gebruikt.has(punt.index)) continue;
-        const cluster = [punt];
+        const clusterLeden = [punt];
         gebruikt.add(punt.index);
         for (const ander of punten) {
           if (gebruikt.has(ander.index)) continue;
-          if (cluster.some((bestand) => bestand.punt.distanceTo(ander.punt) <= drempel)) {
-            cluster.push(ander);
+          // Alleen toevoegen als elk bestaand lid binnen de drempel van het
+          // nieuwe punt ligt: geen ketenvorming over grote afstanden.
+          if (clusterLeden.every((lid) => lid.punt.distanceTo(ander.punt) <= drempel)) {
+            clusterLeden.push(ander);
             gebruikt.add(ander.index);
           }
         }
-        clusters.push(cluster);
+        clusters.push({ leden: clusterLeden });
       }
-      for (const cluster of clusters) {
-        if (cluster.length === 1) {
-          cluster[0].marker.setLatLng(cluster[0].origineel);
-          continue;
-        }
-        const midden = cluster
+      for (const { leden } of clusters) {
+        if (leden.length < 2) continue;
+        const midden = leden
           .reduce((som, item) => som.add(item.punt), L.point(0, 0))
-          .divideBy(cluster.length);
-        const straal = Math.min(50, 14 + cluster.length * 4.5);
-        cluster.forEach((item, index) => {
-          const hoek = (-Math.PI / 2) + (2 * Math.PI * index) / cluster.length;
-          const nieuwPunt = midden.add(L.point(Math.cos(hoek) * straal, Math.sin(hoek) * straal));
-          item.marker.setLatLng(map.containerPointToLatLng(nieuwPunt));
+          .divideBy(leden.length);
+        const centerLatLng = map.containerPointToLatLng(midden);
+        const clusterMarker = L.marker(centerLatLng, {
+          icon: maakClusterIcoon(leden.length),
+          zIndexOffset: 1500,
+        })
+          .addTo(clusterLaag)
+          .bindPopup(maakClusterPopup(leden), { maxWidth: 320, minWidth: 250, autoPan: true })
+          .bindTooltip(`${leden.length} punten — klik voor overzicht`, { direction: 'top', offset: [0, -14] });
+        clusterMarker.on('click', (ev: any) => {
+          if (ev?.originalEvent) L.DomEvent.stopPropagation(ev.originalEvent);
+        });
+        leden.forEach(({ marker }) => {
+          const el = marker.getElement?.() as HTMLElement | null;
+          if (el) el.style.display = 'none';
         });
       }
     };
-    map.off('zoomend', spreidMarkers);
-    map.on('zoomend', spreidMarkers);
-    spreidMarkers();
+    map.off('zoomend', bouwClusters);
+    map.on('zoomend', bouwClusters);
+    bouwClusters();
     return () => {
-      map.off('zoomend', spreidMarkers);
+      map.off('zoomend', bouwClusters);
+      clusterLaag.clearLayers();
+      clusterLaag.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapReady, routeLine, stopsResolved, highlightsResolved, planned, dayLabels, zichtbareVoorzieningen]);
@@ -1043,6 +1166,10 @@ export default function InteractieveKaart({
       .map((s) => (s.pos ? `${s.pos[0]},${s.pos[1]}` : s.label))
       .slice(0, 9)
       .join('|');
+    if (/camper|caravan/i.test(String(voertuig?.voertuigType || ''))) {
+      const doorgaan = window.confirm('Let op: Google Maps houdt geen rekening met camper- of caravanafmetingen (hoogte, breedte, lengte en gewicht). Wil je toch in Google Maps openen? Gebruik anders de GPX-export voor een voertuiggeoptimaliseerde route.');
+      if (!doorgaan) return;
+    }
     const url =
       `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(vertrek)}` +
       `&destination=${encodeURIComponent(bestemming)}&travelmode=driving` +
@@ -1051,6 +1178,7 @@ export default function InteractieveKaart({
   };
 
   const campingStops = stopsResolved.filter((s) => s.kind === 'camping');
+  const verblijfStops = stopsResolved.filter((s) => s.kind === 'verblijf');
   const onGeplandeCampings = voorzieningen.filter(
     (v) => v.type === 'camping' && !campingStops.some((c) => c.label.toLowerCase() === v.naam.toLowerCase())
   );
@@ -1060,6 +1188,19 @@ export default function InteractieveKaart({
     return (
       <div className="relative isolate w-full h-[420px] sm:h-[540px] lg:h-[82vh] lg:min-h-[700px] lg:max-h-[1050px] rounded-xl overflow-hidden border border-white/20 shadow-xl bg-[#E5E9EC]">
         <div ref={mapRef} className="w-full h-full z-0" />
+        {routeSource && (
+          <div className={`pointer-events-none absolute top-2.5 right-2.5 z-[400] max-w-[190px] rounded-xl border px-2.5 py-1.5 text-[9px] font-extrabold leading-tight backdrop-blur-md ${
+            routeSource === 'ors'
+              ? 'border-[#55D8CE]/30 bg-[#0B2735]/75 text-[#BFEFEA]'
+              : 'border-[#D6A63A]/40 bg-[#FFF8E6]/90 text-[#7A5514]'
+          }`}>
+            {routeSource === 'ors'
+              ? 'Route via ORS met voertuigprofiel'
+              : routeSource === 'osrm'
+                ? 'Autoroute-fallback — voertuigbeperkingen niet toegepast'
+                : 'Indicatieve route — geen routering'}
+          </div>
+        )}
 
         {/* Top Left: gecombineerde balk (kaartstijl + legenda) */}
         <div className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 z-[400] w-[210px] sm:w-[248px] max-w-[62vw] sm:max-w-[70vw] pointer-events-auto">
@@ -1117,6 +1258,9 @@ export default function InteractieveKaart({
                     </span>
                     <span className="flex items-center gap-1.5">
                       <span className="flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-[#1790AC] to-[#0B6177] text-[#ECFEFF] ring-1 ring-white/25"><Tent className="w-2.5 h-2.5" /></span> Campingsuggestie
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-[#6D4C2E] to-[#3E2A19] text-[#FFF8E7] ring-1 ring-[#E9C16F]/70"><BedDouble className="w-2.5 h-2.5" /></span> Hotel / B&amp;B
                     </span>
                     <span className="flex items-center gap-1.5">
                       <span className="flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-[#122F3C] to-[#0B2735] text-[#E9C16F] ring-1 ring-[#E9C16F]/60"><Caravan className="w-2.5 h-2.5" /></span> Gratis camperplaats
@@ -1258,6 +1402,52 @@ export default function InteractieveKaart({
                     })}
                   </div>
                 </div>
+
+                {/* Hotels, B&B en vakantiehuizen uit de dagplanning */}
+                {verblijfStops.length > 0 && (
+                  <div className="border-t border-gray-100 mt-1.5 pt-1.5">
+                    <div className="flex items-center justify-between px-1 pb-1">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-[#0B2735]">Hotels &amp; accommodaties</span>
+                      <span className="text-[10px] text-gray-400 font-bold">{verblijfStops.length}</span>
+                    </div>
+                    <div className="max-h-[100px] sm:max-h-[160px] overflow-y-auto space-y-0.5 pr-0.5">
+                      {verblijfStops.map((h) => {
+                        const verblijfType = h.verblijfType || 'hotel';
+                        const plaats = String(h.raw?.plaats || h.raw?.regio || '').trim();
+                        const links = getVerblijfLinks(h.label, plaats, verblijfType, h.raw?.affiliateUrl || h.raw?.website);
+                        return (
+                          <div key={h.key} className="flex items-center gap-1 rounded-md px-1 py-1 hover:bg-gray-50">
+                            <button
+                              type="button"
+                              onClick={() => focusStop(h.key, h.pos, h.query)}
+                              className="flex min-w-0 flex-1 items-center gap-2 text-left cursor-pointer"
+                              title="Klik om te tonen"
+                            >
+                              <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#6D4C2E] to-[#3E2A19] text-[#FFF8E7] ring-1 ring-[#E9C16F]/70 shadow-sm">
+                                <BedDouble className="w-2.5 h-2.5" />
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate text-[10px] font-bold text-[#0B2735]">{h.label}</span>
+                                <span className="block text-[9px] font-bold text-[#8A602F]">
+                                  {verblijfTypeLabel(verblijfType)}{h.dayIdx !== undefined ? ` · ${dayLabels[h.dayIdx] || `Dag ${h.dayIdx + 1}`}` : ''}
+                                </span>
+                              </span>
+                            </button>
+                            <a
+                              href={links.directUrl || links.zoekUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="shrink-0 rounded-md border border-[#D6A63A]/40 bg-[#FFF8E6] px-1.5 py-0.5 text-[9px] font-black text-[#7A5514] hover:bg-[#FFF1CC]"
+                              title={`Bekijk & boek ${verblijfTypeLabel(verblijfType).toLowerCase()}`}
+                            >
+                              Boek ↗
+                            </a>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {/* Highlights: gepland vs. niet gepland */}
                 <div className="border-t border-gray-100 mt-1.5 pt-1.5">
@@ -1476,6 +1666,48 @@ export default function InteractieveKaart({
                 ))}
               </ul>
             </section>
+
+            {verblijfStops.length > 0 && (
+              <section className="p-3 rounded-xl bg-white/[0.045] border border-white/10">
+                <p className="font-black text-[10px] text-[#E9C16F] uppercase tracking-[0.14em] mb-3 flex items-center gap-1.5">
+                  <BedDouble className="w-3.5 h-3.5 text-[#E9C16F]" /> Hotels &amp; accommodaties ({verblijfStops.length})
+                </p>
+                <ul className="space-y-1.5">
+                  {verblijfStops.map((s) => {
+                    const verblijfType = s.verblijfType || 'hotel';
+                    const plaats = String(s.raw?.plaats || s.raw?.regio || '').trim();
+                    const links = getVerblijfLinks(s.label, plaats, verblijfType, s.raw?.affiliateUrl || s.raw?.website);
+                    return (
+                      <li key={s.key} className="flex items-start gap-2 hover:bg-white/10 rounded-lg px-2 py-1.5">
+                        <button
+                          type="button"
+                          onClick={() => focusStop(s.key, s.pos, s.query)}
+                          className="flex min-w-0 flex-1 items-start gap-2 text-left cursor-pointer"
+                        >
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#6D4C2E] to-[#3E2A19] text-[#FFF8E7] ring-1 ring-[#E9C16F]/70 shadow-sm">
+                            <BedDouble className="w-3 h-3" />
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block font-bold truncate text-[10px]">{s.label}</span>
+                            <span className="block text-[9px] text-gray-400">
+                              {verblijfTypeLabel(verblijfType)}{s.dayIdx !== undefined ? ` · ${dayLabels[s.dayIdx]}` : ''}
+                            </span>
+                          </span>
+                        </button>
+                        <a
+                          href={links.directUrl || links.zoekUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="shrink-0 rounded-md border border-[#D6A63A]/40 bg-[#D6A23A]/15 px-2 py-1 text-[9px] font-black text-[#F4D28A] hover:bg-[#D6A23A]/25"
+                        >
+                          Boek ↗
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
 
             <section className="p-3 rounded-xl bg-white/[0.045] border border-white/10">
               <p className="font-black text-[10px] text-[#E9C16F] uppercase tracking-[0.14em] mb-3 flex items-center gap-1.5">

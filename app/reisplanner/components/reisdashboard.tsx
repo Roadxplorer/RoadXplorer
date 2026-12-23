@@ -9,6 +9,7 @@ import {
   MapPin,
   Car,
   Tent,
+  BedDouble,
   Compass,
   Check,
   Clock,
@@ -75,6 +76,8 @@ import { parseReisvoorzieningen, type Reisvoorziening } from '../reisvoorziening
 import { ReserveringModal } from './voertuig-reservering';
 import { berekenBetalingSchema, type BetalingSchema } from '@/lib/betalingen';
 import { getCampingLinks } from '@/lib/campinglinks';
+import { bepaalVerblijfType, isHotelVerblijf, verblijfTypeLabel } from '@/lib/verblijf';
+import { getVerblijfLinks } from '@/lib/verblijflinks';
 import { getLandTips, type LandTipCategorie } from '@/lib/landtips';
 import { WORLD_DESTINATIONS } from './chatwizard/constants';
 import { maakRouteVoertuigContext } from '@/lib/route-voertuig';
@@ -1058,8 +1061,49 @@ export default function ReisDashboard({
     [dagLijst]
   );
 
-  const campingsCount = useMemo(() => {
-    return dagLijst.filter((d, i) => i < dagLijst.length - 1 && (d.acsiCamping || d.camping || d.overnachting)).length || 8;
+  const verblijfUitsplitsing = useMemo(() => {
+    let campings = 0;
+    let hotels = 0;
+    dagLijst.forEach((d, i) => {
+      if (i >= dagLijst.length - 1) return;
+      const c = d?.acsiCamping || d?.camping || d?.overnachting;
+      if (!c) return;
+      const naam = typeof c === 'string' ? c : (c.naam || c.name || '');
+      if (!naam) return;
+      const type = typeof c === 'string' ? 'camping' : bepaalVerblijfType(c);
+      if (isHotelVerblijf(type)) hotels += 1;
+      else campings += 1;
+    });
+    return { campings, hotels };
+  }, [dagLijst]);
+  const campingsCount = verblijfUitsplitsing.campings || (dagLijst.length ? 0 : 8);
+  const hotelsCount = verblijfUitsplitsing.hotels;
+
+  const hotelAccommodaties = useMemo(() => {
+    const out: Array<{ key: string; naam: string; plaats: string; type: ReturnType<typeof bepaalVerblijfType>; dayNr: string; zoekUrl: string; directUrl: string | null; mapsUrl: string; dagIdx: number }> = [];
+    dagLijst.forEach((dag, idx) => {
+      if (idx >= dagLijst.length - 1) return;
+      const c = dag?.acsiCamping || dag?.camping || dag?.overnachting;
+      if (!c) return;
+      const type = typeof c === 'string' ? 'camping' : bepaalVerblijfType(c);
+      if (!isHotelVerblijf(type)) return;
+      const naam = typeof c === 'string' ? c : String(c.naam || c.name || '').trim();
+      if (!naam) return;
+      const plaats = typeof c === 'string' ? '' : String(c.plaats || c.regio || dag.eindpunt || '').trim();
+      const links = getVerblijfLinks(naam, plaats, type, typeof c === 'object' ? (c.affiliateUrl || c.website || c.boekingsUrl || c.url) : null);
+      out.push({
+        key: `${idx}-${naam}`,
+        naam,
+        plaats,
+        type,
+        dayNr: String(dag.dagNr || `Dag ${idx + 1}`),
+        zoekUrl: links.zoekUrl,
+        directUrl: links.directUrl,
+        mapsUrl: links.mapsUrl,
+        dagIdx: idx,
+      });
+    });
+    return out;
   }, [dagLijst]);
 
   // Campings & camperplaatsen die ReX langs de route voorstelt (uit reisvoorzieningen).
@@ -1760,7 +1804,7 @@ export default function ReisDashboard({
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const htmlEscape = xmlEscape;
 
-  const handleExportGpx = () => {
+  const handleExportGpx = async () => {
     const wpt: string[] = [];
     const trackPunten: { lat: number; lng: number; naam: string }[] = [];
     dagLijst.forEach((dag: any, idx: number) => {
@@ -1785,12 +1829,28 @@ export default function ReisDashboard({
       setToast('Geen coördinaten beschikbaar voor GPX-export');
       return;
     }
-    const trk = trackPunten.length > 1
-      ? `  <trk><name>${xmlEscape(`Roadtrip ${bestemming}`)}</name><trkseg>${trackPunten.map((c) => `<trkpt lat="${c.lat}" lon="${c.lng}"><name>${xmlEscape(c.naam)}</name></trkpt>`).join('')}</trkseg></trk>`
+    // Haal de exacte ORS-route (met voertuigprofiel/afmetingen) op voor de GPX-track.
+    let routeTrack: Array<{ lat: number; lng: number; naam?: string }> = trackPunten;
+    const routePunten = trackPunten.map(({ lat, lng }) => ({ lat, lng }));
+    if (routePunten.length >= 2) {
+      try {
+        const response = await fetch('/api/route', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ points: routePunten, voertuig: maakRouteVoertuigContext(profiel || {}) }),
+        });
+        const data = response.ok ? await response.json() : null;
+        if (Array.isArray(data?.geometry) && data.geometry.length > 1 && data.source !== 'estimate') {
+          routeTrack = data.geometry.map(([lat, lng]: [number, number]) => ({ lat, lng }));
+        }
+      } catch { /* fallback: gebruik de waypoints als track */ }
+    }
+    const trk = routeTrack.length > 1
+      ? `  <trk><name>${xmlEscape(`Roadtrip ${bestemming}`)}</name><trkseg>${routeTrack.map((c) => `<trkpt lat="${c.lat}" lon="${c.lng}"></trkpt>`).join('')}</trkseg></trk>`
       : '';
-    const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="RoadXplorer" xmlns="http://www.topografix.com/GPX/1/1">\n  <metadata><name>${xmlEscape(`Reis naar ${bestemming}`)}</name></metadata>\n${wpt.join('\n')}\n${trk}\n</gpx>\n`;
+    const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="RoadXplorer" xmlns="http://www.topografix.com/GPX/1/1">\n  <metadata><name>${xmlEscape(`Reis naar ${bestemming}`)}</name><desc>${xmlEscape('Indicatieve route berekend met het gekozen voertuigprofiel. Controleer altijd borden, hoogte- en gewichtsbeperkingen ter plaatse; bij herberekenen in een externe app kunnen voertuigbeperkingen verloren gaan.')}</desc></metadata>\n${wpt.join('\n')}\n${trk}\n</gpx>\n`;
     downloadBlob(`Roadtrip-${bestemming.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'reis'}.gpx`, gpx, 'application/gpx+xml');
-    setToast('GPX-route gedownload');
+    setToast('GPX-route gedownload — open in je navigatie-app');
   };
 
   const handleDownloadOfflineBundel = () => {
@@ -2386,19 +2446,20 @@ export default function ReisDashboard({
 
       {/* Reisbrief — 5 kaarten + reiscode in één premium container */}
       <div className="relative z-10 bg-gradient-to-br from-[#092B38] via-[#0B3345] to-[#092B38] rounded-none border-x-0 border-t-0 border-b border-white/10 shadow-sm p-1 text-white">
-        <div className="flex gap-2 overflow-x-auto snap-x snap-mandatory pb-1 sm:grid sm:grid-cols-2 md:grid-cols-4 sm:overflow-visible [&>*]:min-w-[250px] [&>*]:snap-start sm:[&>*]:min-w-0 sm:max-w-[1120px]">
+        <div className="flex flex-col gap-2 md:flex-row md:items-center">
+        <div className="flex gap-2 overflow-x-auto snap-x snap-mandatory pb-1 sm:grid sm:grid-cols-2 md:grid-cols-4 sm:overflow-visible [&>*]:min-w-[250px] [&>*]:snap-start sm:[&>*]:min-w-0 sm:max-w-[1120px] sm:flex-1">
         <button
           type="button"
           onClick={openTripEditModal}
           aria-label="Reisperiode aanpassen"
           title="Reisperiode aanpassen"
-          className="group flex items-center min-w-0 rounded-xl border border-white/10 bg-white/[0.06] text-left transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12] min-h-[42px] cursor-pointer"
+          className="group flex items-center min-w-0 rounded-xl border border-white/10 bg-white/[0.06] text-left transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12] min-h-[38px] cursor-pointer"
         >
           <img
             key={heroFotoSrc}
             src={heroFotoSrc}
             alt=""
-            className="h-12 w-12 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-1.5 sm:ml-2"
+            className="h-10 w-10 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-1.5 sm:ml-2"
             onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
           />
           <div className="min-w-0 flex-1 px-2 py-1.5">
@@ -2420,12 +2481,12 @@ export default function ReisDashboard({
           onClick={openVoertuigNaamModal}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openVoertuigNaamModal(); } }}
           title="Voertuig een naam geven"
-          className="group flex items-center min-w-0 rounded-xl border border-white/10 bg-white/[0.06] text-white min-h-[42px] cursor-pointer transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12]"
+          className="group flex items-center min-w-0 rounded-xl border border-white/10 bg-white/[0.06] text-white min-h-[38px] cursor-pointer transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12]"
         >
           <img
             src={voertuigFoto}
             alt=""
-            className="h-12 w-12 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-1.5 sm:ml-2"
+            className="h-10 w-10 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-1.5 sm:ml-2"
               onError={(e) => { (e.currentTarget as HTMLImageElement).src = VOERTUIG_FOTO_FALLBACK; }}
           />
           <div className="min-w-0 flex-1 px-2 py-1.5">
@@ -2491,12 +2552,12 @@ export default function ReisDashboard({
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openVoertuigNaamModal(); } }}
             aria-label="Voertuig een naam geven"
             title="Voertuig een naam geven"
-            className="group flex items-center min-w-0 rounded-xl border border-white/10 bg-white/[0.06] text-white min-h-[42px] cursor-pointer transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12]"
+            className="group flex items-center min-w-0 rounded-xl border border-white/10 bg-white/[0.06] text-white min-h-[38px] cursor-pointer transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12]"
           >
             <img
               src={voertuigFoto}
               alt=""
-              className="h-12 w-12 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-1.5 sm:ml-2"
+              className="h-10 w-10 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-1.5 sm:ml-2"
             onError={(e) => { (e.currentTarget as HTMLImageElement).src = VOERTUIG_FOTO_FALLBACK; }}
             />
             <div className="min-w-0 flex-1 px-2.5 py-2">
@@ -2531,20 +2592,22 @@ export default function ReisDashboard({
           onClick={() => setShowCampingsModal(true)}
           aria-label="Campings bekijken"
           title="Campings bekijken"
-          className="group flex items-center min-w-0 rounded-xl border border-white/10 bg-white/[0.06] text-left text-white min-h-[42px] cursor-pointer transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12]"
+          className="group flex items-center min-w-0 rounded-xl border border-white/10 bg-white/[0.06] text-left text-white min-h-[38px] cursor-pointer transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12]"
         >
           <img
             src="https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=200&q=80"
             alt=""
-            className="h-12 w-12 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-1.5 sm:ml-2"
+            className="h-10 w-10 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-1.5 sm:ml-2"
             onError={(e) => { (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=200&q=80'; }}
           />
           <div className="min-w-0 flex-1 px-2.5 py-2">
             <div className="flex items-center gap-1.5 text-white/70">
               <Tent className="h-4 w-4 shrink-0 text-[#0B7A7B]" />
-              <span className="truncate text-[10px] font-extrabold uppercase tracking-[0.08em] sm:text-[11px]">Campings</span>
+              <span className="truncate text-[10px] font-extrabold uppercase tracking-[0.08em] sm:text-[11px]">Campings &amp; accommodaties</span>
             </div>
-            <span className="mt-1 block truncate text-sm font-black leading-tight sm:text-base">{campingsCount} campings</span>
+            <span className="mt-0.5 block truncate text-xs font-black leading-tight sm:text-sm">
+              {campingsCount} campings{hotelsCount > 0 ? ` · ${hotelsCount} hotels` : ''}
+            </span>
             <p className="mt-0.5 truncate text-[10px] font-semibold text-white/55">Geselecteerd</p>
           </div>
         </button>
@@ -2554,7 +2617,7 @@ export default function ReisDashboard({
           onClick={() => setShowChecklistModal(true)}
           aria-label="Checklist bekijken"
           title="Checklist bekijken"
-          className="group min-w-0 rounded-xl border border-white/10 bg-white/[0.06] text-left text-white min-h-[42px] px-2.5 py-1.5 cursor-pointer transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12]"
+          className="group min-w-0 rounded-xl border border-white/10 bg-white/[0.06] text-left text-white min-h-[38px] px-2.5 py-1.5 cursor-pointer transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12]"
         >
           <div className="flex items-center gap-1.5 text-white/70">
             <Check className="h-4 w-4 shrink-0 text-[#0B7A7B]" />
@@ -2575,42 +2638,106 @@ export default function ReisDashboard({
             </li>
           </ul>
         </button>
+
         </div>
-        <div className="mt-1.5 flex flex-col gap-2 px-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+
+        {/* Reisacties + voortgang naast de kaart Reis gereed, rechts uitgelijnd */}
+        <div className="reis-acties flex flex-col items-end justify-center gap-1.5 self-center shrink-0 md:ml-auto" style={{ minWidth: 0 }}>
           {dagenTotVertrek !== null && dagenTotVertrek >= 0 && (
-            <span className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full bg-gradient-to-r from-[#E9C16F] to-[#D6A637] px-2.5 py-0.5 text-[10px] font-black text-[#0B2735] shadow-sm sm:self-auto">
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-r from-[#E9C16F] to-[#D6A637] px-2.5 py-0.5 text-[10px] font-black text-[#0B2735] shadow-sm">
               <Clock className="h-3 w-3" />
               {dagenTotVertrek === 0 ? 'Vertrek vandaag!' : `Nog ${dagenTotVertrek} ${dagenTotVertrek === 1 ? 'dag' : 'dagen'} tot vertrek`}
             </span>
           )}
-          <div className="ml-auto flex w-full min-w-0 shrink-0 items-center gap-2.5 sm:w-[320px]">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between gap-2 text-[10px] font-bold">
-                <span className="uppercase tracking-[0.12em] text-[#E9C16F]">Reisvoortgang</span>
-                <span className="whitespace-nowrap text-white/70">{progressPercent}% van je reis compleet</span>
-              </div>
-              <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#55D8CE] to-[#D6A637] transition-all duration-500"
-                  style={{ width: `${progressPercent}%` }}
-                />
-              </div>
-            </div>
+          <div className="flex items-center justify-end gap-1.5">
             <button
               type="button"
-              onClick={openTripEditModal}
-              className="shrink-0 rounded-full px-2.5 py-1.5 text-[10px] font-bold text-white/75 hover:bg-white/10 hover:text-white transition cursor-pointer"
+              onClick={handleShare}
+              aria-label="Reis delen"
+              title="Reis delen"
+              className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.07] hover:bg-white/[0.14] text-white font-bold text-[10px] px-2.5 transition cursor-pointer"
             >
-              Bewerken
+              <Share2 className="h-3.5 w-3.5" />
+              <span className="inline">Delen</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveRoute}
+              disabled={savingRoute}
+              aria-label="Reis opslaan"
+              title="Reis opslaan"
+              className={"inline-flex h-8 items-center gap-1.5 rounded-xl border text-[10px] font-bold px-2.5 transition cursor-pointer disabled:opacity-50 " + (routeSaved ? "bg-emerald-500 border-emerald-400 text-white" : "bg-white/[0.07] border-white/15 text-white hover:bg-white/[0.14]")}
+            >
+              {savingRoute ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Database className="h-3.5 w-3.5" />}
+              <span className="inline">{routeSaved ? 'Opgeslagen' : 'Opslaan'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleExportPdf}
+              disabled={exportingPdf}
+              aria-label="Exporteer PDF"
+              title="Exporteer PDF"
+              className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-[#D6A23A] hover:bg-[#e0ad45] text-[#0B2735] font-black text-[10px] px-2.5 shadow-sm transition cursor-pointer disabled:opacity-50"
+            >
+              {exportingPdf ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <DownloadIcon className="h-3.5 w-3.5" />}
+              <span className="inline">PDF</span>
             </button>
           </div>
+          <div className="w-[250px] max-w-full">
+            <div className="flex items-center justify-between gap-2 text-[9px] font-bold">
+              <span className="uppercase tracking-[0.12em] text-[#E9C16F]">Reisvoortgang</span>
+              <span className="whitespace-nowrap text-white/70">{progressPercent}% van je reis compleet</span>
+            </div>
+            <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#55D8CE] to-[#D6A637] transition-all duration-500"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center justify-end gap-1">
+            {onBackToDossier && (
+              <button
+                type="button"
+                onClick={onBackToDossier}
+                aria-label="Terug naar Mijn reis"
+                title="Terug naar Mijn reis"
+                className="flex h-6 w-6 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/85 hover:bg-white/20 transition cursor-pointer"
+              >
+                <span aria-hidden="true" className="text-[10px]">←</span>
+              </button>
+            )}
+            {geschiedenis.length > 0 && (
+              <button
+                type="button"
+                onClick={ongedaanMaken}
+                aria-label="Laatste ReX-wijziging ongedaan maken"
+                title={"Ongedaan maken — laatste: " + (geschiedenis[geschiedenis.length - 1]?.label || "")}
+                className="flex h-6 w-6 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/85 hover:bg-white/20 transition cursor-pointer"
+              >
+                <RotateCcw className="w-2.5 h-2.5" />
+              </button>
+            )}
+            {onDeleteTrip && (
+              <button
+                type="button"
+                onClick={onDeleteTrip}
+                aria-label="Reis verwijderen"
+                title="Deze reis verwijderen"
+                className="flex h-6 w-6 items-center justify-center rounded-full border border-rose-300/20 bg-white/[0.05] text-rose-200 hover:bg-rose-500/15 transition cursor-pointer"
+              >
+                <Trash2 className="w-2.5 h-2.5" />
+              </button>
+            )}
+          </div>
+        </div>
         </div>
 
         {/* Jullie reiscode — geïntegreerd in dezelfde container als de 5 kaarten */}
         {reisCode && (
-          <div className="mt-1.5 flex flex-col gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2 md:flex-row md:items-center md:justify-between print:hidden">
+          <div className="mt-0.5 flex flex-col gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-3 py-1.5 md:flex-row md:items-center md:justify-between print:hidden">
             <div className="flex min-w-0 items-start gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#D6A23A]/15 border border-[#D6A23A]/35 text-[#E9C16F]">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#D6A23A]/15 border border-[#D6A23A]/35 text-[#E9C16F]">
                 <KeyRound className="h-4 w-4" />
               </span>
               <div className="min-w-0">
@@ -2641,76 +2768,6 @@ export default function ReisDashboard({
           </div>
         )}
 
-        {/* Acties & navigatie — onderdeel van dezelfde blauwe container, direct onder Uitrusting en Reis gereed */}
-        <div className="mt-1.5 flex flex-col gap-2 border-t border-white/10 px-1 pt-2 md:flex-row md:items-center md:justify-between print:hidden" data-html2canvas-ignore="true">
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            {onBackToDossier && (
-              <button
-                type="button"
-                onClick={onBackToDossier}
-                className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/[0.07] px-2.5 py-2 text-[11px] font-extrabold text-white/90 hover:bg-white/[0.14] transition cursor-pointer"
-              >
-                <span aria-hidden="true">←</span> Mijn reis
-              </button>
-            )}
-            {geschiedenis.length > 0 && (
-              <button
-                type="button"
-                onClick={ongedaanMaken}
-                aria-label="Laatste ReX-wijziging ongedaan maken"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.07] px-2.5 py-2 text-[11px] font-bold text-white/90 hover:bg-white/[0.14] transition cursor-pointer"
-                title={"Ongedaan maken — laatste: " + (geschiedenis[geschiedenis.length - 1]?.label || "")}
-              >
-                <RotateCcw className="w-3.5 h-3.5" /> Ongedaan maken
-              </button>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-            <button
-              type="button"
-              onClick={handleShare}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.07] hover:bg-white/[0.14] text-white font-bold text-[11px] px-3 py-2 transition cursor-pointer min-h-9"
-            >
-              <PremiumDashboardIcon icon={Share2} tone="glass" size="xs" />
-              <span>Reis delen</span>
-              <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-white/10 text-white/85">
-                <ArrowRight className="w-3.5 h-3.5" />
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={handleSaveRoute}
-              disabled={savingRoute}
-              className={"inline-flex items-center gap-1.5 rounded-xl border text-[11px] font-bold px-3 py-2 transition cursor-pointer disabled:opacity-50 min-h-9 " + (routeSaved ? "bg-emerald-500 border-emerald-400 text-white" : "bg-white/[0.07] border-white/15 text-white hover:bg-white/[0.14]")}
-              title="Opslaan in Supabase"
-            >
-              <PremiumDashboardIcon icon={Database} tone="glass" size="xs" />
-              <span>{savingRoute ? "Opslaan..." : routeSaved ? "Opgeslagen" : "Opslaan"}</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleExportPdf}
-              disabled={exportingPdf}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#D6A23A] hover:bg-[#e0ad45] text-[#0B2735] font-black text-[11px] px-3 py-2 shadow-sm transition cursor-pointer disabled:opacity-50 min-h-9"
-              title="Exporteer als PDF"
-            >
-              <PremiumDashboardIcon icon={DownloadIcon} tone="ink" size="xs" />
-              <span>{exportingPdf ? "..." : "PDF"}</span>
-            </button>
-            {onDeleteTrip && (
-              <button
-                type="button"
-                onClick={onDeleteTrip}
-                aria-label="Reis verwijderen"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-rose-300/20 bg-white/[0.05] text-rose-200 hover:bg-rose-500/15 transition cursor-pointer"
-                title="Deze reis verwijderen"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-        </div>
         </div>
 
       {/* Slimme aandachtspunten */}
@@ -4493,7 +4550,7 @@ export default function ReisDashboard({
             <div className="p-5 bg-[#0E2931] text-white flex items-center justify-between">
               <div>
                 <p className="text-[10px] uppercase font-extrabold tracking-wider text-[#D6A23A]">ACSI & Partner campings</p>
-                <h3 className="text-lg font-black">Campings op je route ({campingsCount})</h3>
+                <h3 className="text-lg font-black">Campings &amp; accommodaties ({campingsCount + hotelsCount})</h3>
               </div>
               <button
                 type="button"
@@ -4524,6 +4581,32 @@ export default function ReisDashboard({
                   ))}
                 </select>
               </div>
+
+              {hotelAccommodaties.length > 0 && (
+                <div className="border border-[#D6A63A]/30 bg-[#FFF9EC] rounded-2xl p-3 space-y-2">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-[#7A5514] flex items-center gap-1.5">
+                    <BedDouble className="w-3.5 h-3.5" /> Hotels, B&amp;B &amp; vakantiehuizen ({hotelAccommodaties.length})
+                  </p>
+                  <div className="space-y-1.5">
+                    {hotelAccommodaties.map((h) => (
+                      <div key={h.key} className="flex items-center justify-between gap-2 rounded-xl border border-[#D6A63A]/25 bg-white/80 px-2.5 py-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-[11px] font-extrabold text-[#0B2735]">{h.naam}</p>
+                          <p className="text-[9px] font-bold text-[#8A602F]">{verblijfTypeLabel(h.type)} · {h.dayNr}{h.plaats ? ` · ${h.plaats}` : ''}</p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <a href={h.directUrl || h.zoekUrl} target="_blank" rel="noreferrer" className="rounded-lg bg-[#D6A23A] hover:bg-[#c2902e] px-2 py-1 text-[10px] font-black text-[#0B2735]">
+                            Boek ↗
+                          </a>
+                          <a href={h.mapsUrl} target="_blank" rel="noreferrer" className="rounded-lg border border-gray-200 bg-white px-2 py-1 text-[10px] font-bold text-[#0B2735] hover:bg-gray-50">
+                            Maps ↗
+                          </a>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Huidig gekozen camping voor de geselecteerde dag */}
               {dagLijst[activeDayIdx]?.acsiCamping?.naam && (
