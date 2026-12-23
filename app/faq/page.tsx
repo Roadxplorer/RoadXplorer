@@ -50,7 +50,7 @@ export default function FaqPage() {
       <FaqAccordion />
 
       <p className="text-center text-sm text-gray-500 mt-10">
-        Staat je vraag er niet tussen? Mail naar <a href="mailto:contact@roadxplorer.com" className="underline">contact@roadxplorer.com</a> — we reageren meestal binnen een dag.
+        Staat je vraag er niet tussen? Op de pagina <a href="/contact" className="underline">contact</a> vind je alle contactopties.
       </p>
     </main>
   );
