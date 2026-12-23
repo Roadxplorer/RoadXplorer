@@ -218,7 +218,7 @@ export default function Home() {
                 </Button>
               </div>
 
-              <ul className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] font-semibold text-white/80">
+              <ul className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] font-semibold text-white/80">
                 {['Voertuigvriendelijke routes', 'Premium campings', '100% Gepersonaliseerd'].map((tekst) => (
                   <li key={tekst} className="inline-flex items-center gap-1.5">
                     <Check className="w-3.5 h-3.5 text-[#E9C16F]" />
