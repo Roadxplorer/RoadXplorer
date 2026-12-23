@@ -82,7 +82,7 @@ export default function OverOnsPage() {
               alt="Afbeelding bij ons verhaal"
               width={245}
               height={437}
-              className="rounded-2xl border border-gray-200 bg-sand object-cover w-full h-auto"
+              className="rounded-2xl border border-gray-200 bg-sand object-cover mx-auto max-w-[245px] h-auto w-full"
             />
           </div>
         </div>
