@@ -123,7 +123,6 @@ export default function PrivacyPage() {
         </ul>
       </section>
 
-      <p className="text-sm text-muted-foreground">Vragen? Mail <a href="mailto:privacy@roadxplorer.com" className="underline">privacy@roadxplorer.com</a>.</p>
     </main>
   );
 }
