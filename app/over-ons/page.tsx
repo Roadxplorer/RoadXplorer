@@ -78,11 +78,11 @@ export default function OverOnsPage() {
           </div>
           <div>
             <Image
-              src="/globe.svg"
-              alt="Placeholder afbeelding voor ons verhaal"
-              width={400}
-              height={300}
-              className="rounded-2xl border border-gray-200 bg-sand object-cover"
+              src="/Afbeelding1.png"
+              alt="Afbeelding bij ons verhaal"
+              width={245}
+              height={437}
+              className="rounded-2xl border border-gray-200 bg-sand object-cover w-full h-auto"
             />
           </div>
         </div>
