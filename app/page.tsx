@@ -340,8 +340,8 @@ export default function Home() {
                     <Icon className="w-4 h-4" />
                   </span>
                   <div className="min-w-0">
-                    <p className="text-[11px] font-black text-white leading-tight">{titel}</p>
-                    <p className="text-[10px] font-medium text-white/60 leading-tight mt-0.5">{sub}</p>
+                    <p className="text-[12px] font-black text-white leading-tight">{titel}</p>
+                    <p className="text-[12px] font-medium text-white/60 leading-tight mt-0.5">{sub}</p>
                   </div>
                 </div>
               ))}

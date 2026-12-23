@@ -262,7 +262,7 @@ export default function RexHeroSearch() {
         </div>
       </form>
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] text-white/55">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[12px] text-white/55">
         <span>ReX vult je wensen in en stelt de route stap voor stap samen.</span>
       </div>
 
