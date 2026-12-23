@@ -360,7 +360,7 @@ export default function Home() {
         <div className="w-full max-w-[1680px] mx-auto space-y-7">
           <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-4">
             <div>
-              <span className="inline-block text-[10px] font-black uppercase tracking-widest text-gold bg-gold/10 px-3 py-1 rounded-full mb-3">Meest opgeslagen</span>
+              <span className="inline-block text-[13px] font-black uppercase tracking-widest text-gold bg-gold/10 px-3 py-1 rounded-full mb-3">Meest opgeslagen</span>
               <h2 className="text-2xl sm:text-3xl font-bold text-navy">Populaire reizen</h2>
               <p className="text-gray-500 text-xs sm:text-sm mt-1">Live samengesteld uit de reizen die onze reizigers het vaakst opslaan.</p>
             </div>
