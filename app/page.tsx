@@ -189,7 +189,6 @@ export default function Home() {
 
                 <h1
                   className="text-[clamp(2.25rem,3.6vw,3.9rem)] font-bold leading-[1.05] tracking-tight text-white drop-shadow-lg"
-                  style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
                 >
                   Droom. Plan. Ga.
                   <br />
