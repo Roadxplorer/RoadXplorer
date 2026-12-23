@@ -495,6 +495,9 @@ Antwoord in het Nederlands, warm en concreet. Je mag de planning aanpassen. Gebr
 - 'dagAanpassingen': een lijst met per dag alléén de gewijzigde velden, met het juiste 'dagNr'. Geldige dagvelden: titel, startpunt, eindpunt, beschrijving, ochtendActiviteit, middagActiviteit, rijAfstandKm, rijUren, aantalNachten, acsiCamping{naam,kenmerk}, extraHighlights.
 - 'dagVolgorde': een volledige, nieuwe volgorde van alle dagNrs (bijv. ["Dag 1","Dag 3","Dag 2","Dag 4"]) wanneer de reiziger vraagt om dagen om te draaien, te verplaatsen of in een andere volgorde te zetten.
 
+Specifieke opdrachten:
+- "Maak Dag X rustiger": pas ALLEEN die dag aan. Verlaag waar nodig 'rijAfstandKm' en 'rijUren', maak de etappe korter/rustiger en pas 'beschrijving'/'ochtendActiviteit'/'middagActiviteit' aan met een ontspannen programma. Behoud de bestemming en de gekozen camping van die dag.
+- "Zoek een camping voor Dag X": zoek voor ALLEEN die dag een passende BESTAANDE camping (of camperplaats) in de buurt van het dag-eindpunt en zet die in 'dagAanpassingen' onder velden.acsiCamping met naam en kenmerk.
 Verzin geen onrealistische zaken en wijzig alleen wat nodig is.
 
 Antwoord uitsluitend als JSON:

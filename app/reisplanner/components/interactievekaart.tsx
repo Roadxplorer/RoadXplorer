@@ -942,6 +942,61 @@ export default function InteractieveKaart({
       lastFitKeyRef.current = routeKey;
       map.fitBounds(L.latLngBounds(routePoints), { padding: [40, 40] });
     }
+
+    // Markers die (bijna) op dezelfde plek liggen tijdelijk in een kleine cirkel
+    // rond hun echte locatie spreiden. Bij inzoomen verdwijnt de spreiding
+    // vanzelf weer; geen enkel punt wordt verwijderd.
+    const origineleMarkers: Array<{ marker: L.Marker; origineel: L.LatLng }> = [];
+    group.eachLayer((layer: any) => {
+      if (layer instanceof L.Marker) {
+        origineleMarkers.push({ marker: layer, origineel: layer.getLatLng() });
+      }
+    });
+    const spreidMarkers = () => {
+      if (origineleMarkers.length < 2) return;
+      const drempel = 30;
+      const punten = origineleMarkers.map((item, index) => ({
+        ...item,
+        index,
+        punt: map.latLngToContainerPoint(item.origineel),
+      }));
+      const gebruikt = new Set<number>();
+      const clusters: typeof punten[] = [];
+      for (const punt of punten) {
+        if (gebruikt.has(punt.index)) continue;
+        const cluster = [punt];
+        gebruikt.add(punt.index);
+        for (const ander of punten) {
+          if (gebruikt.has(ander.index)) continue;
+          if (cluster.some((bestand) => bestand.punt.distanceTo(ander.punt) <= drempel)) {
+            cluster.push(ander);
+            gebruikt.add(ander.index);
+          }
+        }
+        clusters.push(cluster);
+      }
+      for (const cluster of clusters) {
+        if (cluster.length === 1) {
+          cluster[0].marker.setLatLng(cluster[0].origineel);
+          continue;
+        }
+        const midden = cluster
+          .reduce((som, item) => som.add(item.punt), L.point(0, 0))
+          .divideBy(cluster.length);
+        const straal = Math.min(50, 14 + cluster.length * 4.5);
+        cluster.forEach((item, index) => {
+          const hoek = (-Math.PI / 2) + (2 * Math.PI * index) / cluster.length;
+          const nieuwPunt = midden.add(L.point(Math.cos(hoek) * straal, Math.sin(hoek) * straal));
+          item.marker.setLatLng(map.containerPointToLatLng(nieuwPunt));
+        });
+      }
+    };
+    map.off('zoomend', spreidMarkers);
+    map.on('zoomend', spreidMarkers);
+    spreidMarkers();
+    return () => {
+      map.off('zoomend', spreidMarkers);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapReady, routeLine, stopsResolved, highlightsResolved, planned, dayLabels, zichtbareVoorzieningen]);
 

@@ -429,30 +429,11 @@ export default function MijnReisPage() {
             <h1 className="text-3xl font-extrabold text-[#0B2735] mb-2 tracking-tight">Kies een reis</h1>
             <p className="text-[#0B2735]/60 text-lg font-bold">Selecteer een opgeslagen reis om verder te plannen</p>
           </div>
-          {trips.length >= 3 ? (
-              <div className="bg-gradient-to-br from-[#10B981]/10 to-[#0B7A7B]/10 border border-[#D6A23A]/30 rounded-xl p-3 shadow-sm max-w-sm mx-auto text-center">
-              <div className="text-[#D6A23A] font-black text-xs mb-1">⭐ Xplorer pro vereist</div>
-              <p className="text-[#0B2735]/80 text-xs mb-2 font-bold leading-tight">
-                Maximaal 3 reizen bereikt. Upgrade naar Xplorer pro voor onbeperkt opslaan.
-              </p>
-              {isPremium ? (
-                <p className="text-[#0B2735]/80 text-xs mb-1 font-bold">Je account is Xplorer pro.</p>
-              ) : (
-                <button
-                  onClick={handleUpgradePremium}
-                  className="bg-[#0B2735] hover:bg-[#0B4455] text-white font-black py-1.5 px-4 rounded-xl shadow-sm shadow-[#0B2735]/30 transition-all hover:shadow-[#D6A23A]/40 inline-block text-xs"
-                >
-                  ⭐ Upgrade €10
-                </button>
-              )}
-            </div>
-          ) : (
-            <Link href="/reisplanner">
-              <button className="w-full bg-gradient-to-r from-[#D6A23A] to-[#0B7A7B] hover:from-[#c2902e] hover:to-[#054849] text-[#0B2735] font-black py-3 px-8 rounded-2xl shadow-lg shadow-[#D6A23A]/40 transition-all hover:shadow-[#D6A23A]/60 font-bold flex items-center justify-center gap-3">
-                <Plus className="w-5 h-5" /> Nieuwe reis starten
-              </button>
-            </Link>
-          )}
+          <Link href="/reisplanner">
+            <button className="w-full bg-gradient-to-r from-[#D6A23A] to-[#0B7A7B] hover:from-[#c2902e] hover:to-[#054849] text-[#0B2735] font-black py-3 px-8 rounded-2xl shadow-lg shadow-[#D6A23A]/40 transition-all hover:shadow-[#D6A23A]/60 font-bold flex items-center justify-center gap-3">
+              <Plus className="w-5 h-5" /> Nieuwe reis starten
+            </button>
+          </Link>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">

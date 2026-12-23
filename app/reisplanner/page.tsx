@@ -282,7 +282,6 @@ export default function ReisplannerPage() {
   const [rexTypt, setRexTypt] = useState(false);
 
   const [actieveDagDetail, setActieveDagDetail] = useState<any | null>(null);
-  const [premiumLimitReached, setPremiumLimitReached] = useState(false);
 
   // Gedeelde reis (zonder account, gratis). De URL-token wordt pas na hydratie
   // in een effect ingelezen, zodat server- en client-render identiek zijn en er
@@ -299,6 +298,9 @@ export default function ReisplannerPage() {
   const prefillUitUrlRef = useRef(false);
   const forceerIntroRef = useRef(false);
   const [reiscodeFout, setReiscodeFout] = useState<string | null>(null);
+  const [isVoorbeeldLaden, setIsVoorbeeldLaden] = useState(false);
+  const [voorbeeldFout, setVoorbeeldFout] = useState<string | null>(null);
+  const [isVoorbeeldReis, setIsVoorbeeldReis] = useState(false);
   const [showHerstel, setShowHerstel] = useState(false);
   const [herstelEmail, setHerstelEmail] = useState('');
   const [herstelBezig, setHerstelBezig] = useState(false);
@@ -310,6 +312,7 @@ export default function ReisplannerPage() {
     if (params.get('start') === '1') {
       prefillUitUrlRef.current = true;
       forceerIntroRef.current = true;
+      setIsVoorbeeldReis(false);
       sharedTokenFromUrlRef.current = '';
       reiscodeUitUrlRef.current = '';
       setAlleenPlannen(true);
@@ -331,6 +334,8 @@ export default function ReisplannerPage() {
       prefillUitUrlRef.current = true;
       setAlleenPlannen(true);
       setReiscodeFout(null);
+      setVoorbeeldFout(null);
+      setIsVoorbeeldLaden(true);
       void (async () => {
         try {
           const res = await fetch(`/api/populaire-reizen/voorbeeld?land=${encodeURIComponent(voorbeeldParam)}`);
@@ -339,11 +344,16 @@ export default function ReisplannerPage() {
             const pd = data.plan_data;
             setProfiel((prev: any) => ({ ...prev, ...pd, username: pd.username || 'Reiziger' }));
             setStap('overzicht_afronding');
+            setIsVoorbeeldReis(true);
             window.history.replaceState({}, document.title, window.location.pathname);
           } else {
-            setReiscodeFout(data?.fout || 'Geen voorbeeldreis gevonden voor deze bestemming.');
+            setVoorbeeldFout(data?.fout || 'Geen voorbeeldreis gevonden voor deze bestemming.');
           }
-        } catch {}
+        } catch {
+          setVoorbeeldFout('Kon de voorbeeldreis niet laden. Probeer het opnieuw.');
+        } finally {
+          setIsVoorbeeldLaden(false);
+        }
       })();
     }
     if (codeUitUrl && /^\d{8}$/.test(codeUitUrl)) {
@@ -514,9 +524,6 @@ export default function ReisplannerPage() {
   const deelTekst = sharedToken
     ? `Samen je reis plannen\nPlan live samen verder aan deze reis via RoadXplorer.\nDeelcode: ${deelcodeWeergave}\nOpen de link hieronder of vul de code in op de website.`
     : '';
-  const whatsappDeelTekst = deelTekst
-    .replace('Samen je reis plannen', '*Samen je reis plannen*')
-    .replace('Deelcode:', '*Deelcode:*');
   const kopieerDeel = async (soort: 'code' | 'link') => {
     const waarde = soort === 'code' ? sharedToken : deelLink;
     if (!waarde) return;
@@ -538,10 +545,6 @@ export default function ReisplannerPage() {
       window.setTimeout(() => setGekopieerd(null), 2000);
     } catch {}
   };
-  const openWhatsAppDeel = () => {
-    if (!sharedToken || typeof window === 'undefined') return;
-    window.open(`https://wa.me/?text=${encodeURIComponent(`${whatsappDeelTekst}\n${deelLink}`)}`, '_blank');
-  };
   const handleNativeDelen = async () => {
     if (!sharedToken || typeof window === 'undefined') return;
     if (navigator.share) {
@@ -552,7 +555,7 @@ export default function ReisplannerPage() {
         if (e instanceof DOMException && e.name === 'AbortError') return;
       }
     }
-    openWhatsAppDeel();
+    void kopieerDeel('link');
   };
   const [toonMailPaneel, setToonMailPaneel] = useState(false);
   const [mailInvoer, setMailInvoer] = useState<string[]>(Array(5).fill(''));
@@ -950,8 +953,8 @@ export default function ReisplannerPage() {
         }
         // Naamvraag voor een join-link is al direct in het URL-effect getoond.
         // Zojuist aangemaakt via "samen plannen": toon de deelcode-modal direct
-        // op de voorgrond, zodat de 8-cijferige token en de WhatsApp/e-mail-
-        // deelknoppen meteen zichtbaar zijn.
+        // op de voorgrond, zodat de 8-cijferige token en de deel/e-mail-knoppen
+        // meteen zichtbaar zijn.
         if (nieuwShareRef.current) {
           nieuwShareRef.current = false;
           try { window.sessionStorage.removeItem('roadxplorer_share_nieuw'); } catch {}
@@ -2031,10 +2034,6 @@ export default function ReisplannerPage() {
           bestemming: profiel.bestemming,
           isPremium: premium,
         });
-        if (result.blocked) {
-          setPremiumLimitReached(true);
-          return;
-        }
         if (result.error) {
           console.warn('Supabase autosave mislukt:', result.error);
         }
@@ -2909,6 +2908,13 @@ export default function ReisplannerPage() {
           </div>
         </div>
       )}
+      {voorbeeldFout && (
+        <div className="w-full px-3 sm:px-5 lg:px-8 mt-4">
+          <div className="rounded-2xl border border-[#D6A23A]/35 bg-[#FFF8E6] px-4 py-3 text-sm font-bold text-[#7A5514]">
+            {voorbeeldFout}
+          </div>
+        </div>
+      )}
       {isLoadingShared && (
         <div className="w-full px-3 sm:px-5 lg:px-8 mt-4">
           <div className="flex items-center gap-2 text-sm font-bold text-gray-500">
@@ -2919,12 +2925,19 @@ export default function ReisplannerPage() {
       )}
 
       {/* BODY CONTENT */}
-      {authLoading ? (
+      {authLoading || isVoorbeeldLaden ? (
         <div className="max-w-md mx-auto py-24 text-center space-y-3">
           <div className="w-12 h-12 border-4 border-[#0B7A7B] border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-xs font-bold text-gray-500">ReX AI Reisplanner initialiseren...</p>
+          <p className="text-xs font-bold text-gray-500">
+            {isVoorbeeldLaden ? 'Voorbeeldreis laden...' : 'ReX AI Reisplanner initialiseren...'}
+          </p>
         </div>
-) : isSharedMode ? (
+) : isSharedMode && (isLoadingShared || (!sharedPlanData && !shareError && !tokenFormatError)) ? (
+        <div className="max-w-md mx-auto py-24 text-center space-y-3">
+          <div className="w-12 h-12 border-4 border-[#0B7A7B] border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-xs font-bold text-gray-500">Gedeelde reis laden…</p>
+        </div>
+      ) : isSharedMode ? (
         /* GEGEDEELDE REIS (via ?t=<token>) — geen login vereist */
         <>
         {sharedBanner}
@@ -2971,29 +2984,7 @@ export default function ReisplannerPage() {
         </>
       ) : isDashboardView ? (
           <>
-            {premiumLimitReached && (
-              <div className="w-full px-3 sm:px-5 lg:px-8 mt-4 mb-6">
-                <div className="bg-[#FDF2E8] border border-[#D6A23A] rounded-3xl p-6 text-center">
-                  <div className="text-[#9C4A04] font-black text-lg mb-2">⭐ Premium-account vereist</div>
-                  <p className="text-[#0B2735] text-sm mb-4">
-                    Je hebt het maximum van 3 opgeslagen reizen bereikt. Upgrade naar Premium om onbeperkt reizen te bewaren.
-                  </p>
-                  <button
-                    onClick={handleUpgradePremium}
-                    className="bg-[#0B2735] hover:bg-[#0B4455] text-white font-bold py-2 px-6 rounded-xl text-sm transition mb-2 block mx-auto"
-                  >
-                    ⭐ Upgrade naar Premium – eenmalig €10,00
-                  </button>
-                  <button
-                    onClick={() => setPremiumLimitReached(false)}
-                    className="bg-[#0B2735] hover:bg-[#0B4455] text-white font-bold py-2 px-6 rounded-xl text-sm transition"
-                  >
-                    Sluit
-                  </button>
-                </div>
-              </div>
-            )}
-            <div className="w-full mt-4 pb-safe" inert={shareRole === 'view'}>
+            <div className="w-full mt-0 pb-safe" inert={shareRole === 'view'}>
               <ReisDashboard
                 profiel={profiel}
                 setProfiel={setProfiel}
@@ -3010,6 +3001,7 @@ export default function ReisplannerPage() {
                 isPremium={Boolean(ingelogdeUser && getUserPlan(ingelogdeUser) === 'xplorer-pro')}
                 onUpgrade={handleUpgradePremium}
                 autoGenereerPlanning={false}
+                rexUitgeschakeld={isVoorbeeldReis}
                 isSharedMode={isSharedMode}
                 shareRole={shareRole}
                 generationInfo={generationInfo}
@@ -3239,29 +3231,7 @@ export default function ReisplannerPage() {
       ) : isDashboardView ? (
         /* REISDASHBOARD WEERGAVE - Responsive: mobile stack, desktop sidebar */
         <>
-          {premiumLimitReached && (
-          <div className="w-full px-3 sm:px-5 lg:px-8 mt-4 mb-6">
-            <div className="bg-[#FDF2E8] border border-[#D6A23A] rounded-3xl p-6 text-center">
-              <div className="text-[#9C4A04] font-black text-lg mb-2">⭐ Premium-account vereist</div>
-              <p className="text-[#0B2735] text-sm mb-4">
-                Je hebt het maximum van 3 opgeslagen reizen bereikt. Upgrade naar Premium om onbeperkt reizen te bewaren.
-              </p>
-              <button
-                onClick={handleUpgradePremium}
-                className="bg-[#0B2735] hover:bg-[#0B4455] text-white font-bold py-2 px-6 rounded-xl text-sm transition mb-2 block mx-auto"
-              >
-                ⭐ Upgrade naar Premium – eenmalig €10,00
-              </button>
-              <button
-                onClick={() => setPremiumLimitReached(false)}
-                className="bg-[#0B2735] hover:bg-[#0B4455] text-white font-bold py-2 px-6 rounded-xl text-sm transition"
-              >
-                Sluit
-              </button>
-            </div>
-          </div>
-          )}
-          <div className="w-full mt-4 pb-safe">
+          <div className="w-full mt-0 pb-safe">
             <ReisDashboard
             profiel={profiel}
             setProfiel={setProfiel}
@@ -3277,6 +3247,7 @@ export default function ReisplannerPage() {
             onOpenAuth={() => setShowIntroPopup(true)}
             isPremium={Boolean(ingelogdeUser && getUserPlan(ingelogdeUser) === 'xplorer-pro')}
             onUpgrade={handleUpgradePremium}
+                rexUitgeschakeld={isVoorbeeldReis}
                 reisCode={isSharedMode ? sharedToken : eigenReiscode}
                 reisModus={isSharedMode ? 'shared' : 'personal'}
                 onSaveReiscode={!isSharedMode && eigenReiscode ? async (planData: any) => {
@@ -3376,7 +3347,7 @@ export default function ReisplannerPage() {
                   {deelcodeWeergave}
                 </span>
               </div>
-              <p className="text-[10px] text-gray-400 mt-2">Deel via WhatsApp of e-mail, of kopieer de code hierboven</p>
+              <p className="text-[10px] text-gray-400 mt-2">Deel via e-mail of kopieer de code of link hierboven</p>
               <div className="flex flex-wrap justify-center gap-2 mt-3">
                 <button
                   type="button"
@@ -3386,15 +3357,6 @@ export default function ReisplannerPage() {
                 >
                   {gekopieerd === 'link' ? <CheckCircle2 className="w-3.5 h-3.5 text-[#0B7A7B]" /> : <Link2 className="w-3.5 h-3.5 text-[#0B7A7B]" />}
                   {gekopieerd === 'link' ? 'Gekopieerd' : 'Kopieer link'}
-                </button>
-                <button
-                  type="button"
-                  disabled={!sharedToken}
-                  onClick={openWhatsAppDeel}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-gray-200 text-[11px] font-bold text-[#0B2735] hover:bg-gray-50 transition disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <Phone className="w-3.5 h-3.5 text-[#0B7A7B]" />
-                  WhatsApp
                 </button>
                 <button
                   type="button"

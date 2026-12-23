@@ -435,6 +435,19 @@ const PREMIUM_BEELDEN: Record<string, string[]> = {
     'https://images.unsplash.com/photo-1449824913935-59a10b8d2000?auto=format&fit=crop&w=1600&q=85',
     'https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?auto=format&fit=crop&w=1600&q=85',
     'https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=1600&q=85',
+    'https://images.unsplash.com/photo-1480714378408-67cf0d13bc1b?auto=format&fit=crop&w=1600&q=85',
+  ],
+  museum: [
+    'https://images.unsplash.com/photo-1554907984-15263bfd63bd?auto=format&fit=crop&w=1600&q=85',
+    'https://images.unsplash.com/photo-1561214115-f2f134cc4912?auto=format&fit=crop&w=1600&q=85',
+    'https://images.unsplash.com/photo-1518998053901-5348d3961a04?auto=format&fit=crop&w=1600&q=85',
+    'https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=1600&q=85',
+  ],
+  gebouw: [
+    'https://images.unsplash.com/photo-1518005020951-eccb494ad742?auto=format&fit=crop&w=1600&q=85',
+    'https://images.unsplash.com/photo-1487958449943-2429e8be8625?auto=format&fit=crop&w=1600&q=85',
+    'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=1600&q=85',
+    'https://images.unsplash.com/photo-1521401830884-6c03c1c87ba7?auto=format&fit=crop&w=1600&q=85',
   ],
   camping: [
     'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=1600&q=85',
@@ -454,12 +467,26 @@ function hashSeed(seed: string): number {
   return h;
 }
 
-// Leid een thema af uit de tekst van een dag: alleen 'natuur' of 'stad'.
+// Leid een thema af uit de tekst van een dag: natuur, stad, museum of gebouw.
 export function premiumThema(tekst: string): string {
   const t = (tekst || '').toLowerCase();
+  if (/museum|musea|galerie|tentoonstelling|kunst|art\b/.test(t)) return 'museum';
+  if (/kasteel|paleis|kathedraal|kerk|brug|gebouw|architectuur|toren|festung|slot|historisch|monument/.test(t)) return 'gebouw';
+  if (/stad|city|dorp|markt|centrum/.test(t)) return 'stad';
   if (/natuur|landschap|wandel|berg|pas|top|gletsjer|hoogte|alpen|bos|woud|natuurpark|vallei|meer|plas|rivier|waterval/.test(t)) return 'natuur';
-  if (/stad|city|dorp|markt|centrum|kerk|kasteel/.test(t)) return 'stad';
   return 'natuur';
+}
+
+/** Kiest een unieke premium foto uit de themapool zonder eerder gebruikte beelden. */
+export function kiesUniekePremiumFoto(seed: string, gebruikt: Set<string>): string {
+  const thema = premiumThema(seed);
+  const kandidaten = [
+    ...(PREMIUM_BEELDEN[thema] || []),
+    ...Object.values(PREMIUM_BEELDEN).flat(),
+  ];
+  const keuze = kandidaten.find((url) => !gebruikt.has(url)) || premiumBeeld(seed, thema);
+  gebruikt.add(keuze);
+  return keuze;
 }
 
 // Premium afbeelding op basis van tekst/thema (deterministisch, hoge resolutie).

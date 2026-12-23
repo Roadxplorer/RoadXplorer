@@ -80,6 +80,16 @@ export function bouwOrsRestricties(voertuig?: RouteVoertuigContext | null): Reco
   return Object.keys(restricties).length > 0 ? restricties : undefined;
 }
 
+export type AnimatieVoertuig = 'camper' | 'auto' | 'caravan';
+
+export function bepaalAnimatieVoertuig(voertuig?: RouteVoertuigContext | null): AnimatieVoertuig {
+  const type = String(voertuig?.voertuigType || '').toLowerCase();
+  if (type.includes('caravan')) return 'caravan';
+  if (type.includes('auto')) return 'auto';
+  if (type.includes('camper')) return 'camper';
+  return 'camper';
+}
+
 export function vermijdTolwegen(voertuig?: RouteVoertuigContext | null): boolean {
   const voorkeur = String(voertuig?.tolwegenVoorkeur || '').toLowerCase();
   return voorkeur.includes('vermijden') || voorkeur.includes('avoid');

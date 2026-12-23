@@ -236,7 +236,7 @@ export default function Home() {
             <div className="hidden lg:block lg:col-span-5 relative h-[600px]" aria-hidden="true">
 
               {/* Route status card */}
-              <div className="absolute top-0 right-0 z-10 w-[270px] rounded-2xl border border-white/20 bg-[#071B25]/42 backdrop-blur-2xl shadow-2xl p-4">
+              <div className="absolute -top-6 right-0 z-10 w-[270px] rounded-2xl border border-white/20 bg-[#071B25]/42 backdrop-blur-2xl shadow-2xl p-4">
                 <div className="flex items-center gap-2 text-[11px] font-bold text-white/85">
                   <span className="w-6 h-6 rounded-lg bg-white/15 flex items-center justify-center">
                     <Sparkles className="w-3.5 h-3.5 text-[#E9C16F]" />
@@ -281,7 +281,7 @@ export default function Home() {
               />
 
               {/* Dagkaart */}
-              <div className="absolute right-0 bottom-[92px] z-10 w-[255px] rounded-2xl border border-white/20 bg-[#071B25]/42 backdrop-blur-2xl shadow-2xl p-3.5">
+              <div className="absolute -right-40 bottom-[140px] z-10 w-[220px] rounded-2xl border border-white/20 bg-[#071B25]/42 backdrop-blur-2xl shadow-2xl p-3.5">
                 <p className="text-[11px] font-black text-white">Dag 4: Geiranger naar Trollstigen</p>
                 <p className="mt-1.5 text-[10px] font-medium text-white/80 flex items-center gap-1.5">
                   <Route className="w-3 h-3 text-[#8FE3DB]" /> 85 km · 1u 45m rijden
@@ -292,7 +292,7 @@ export default function Home() {
               </div>
 
               {/* Review-kaart met foto */}
-              <div className="absolute left-0 bottom-0 z-10 w-[270px] rounded-2xl border border-white/20 bg-[#071B25]/42 backdrop-blur-2xl shadow-2xl p-3 flex items-center gap-3">
+              <div className="absolute -left-10 bottom-0 z-10 w-[220px] rounded-2xl border border-white/20 bg-[#071B25]/42 backdrop-blur-2xl shadow-2xl p-3 flex items-center gap-3">
                 <span
                   className="w-14 h-14 rounded-xl border border-white/20 shrink-0 bg-cover shadow-inner"
                   style={{ backgroundImage: `url('${HOMEPAGE_BG}')`, backgroundPosition: '62% 42%' }}

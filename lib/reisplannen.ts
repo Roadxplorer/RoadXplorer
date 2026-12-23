@@ -106,11 +106,6 @@ async function doeSave({
     return { id: bestaand.id, reisId, created: false, blocked: false, error: error?.message ?? null };
   }
 
-  // Nieuwe reis: respecteer de limiet voor free-accounts.
-  if (!isPremium && rows.length >= limit) {
-    return { id: null, reisId, created: false, blocked: true, error: null };
-  }
-
   const { data: inserted, error } = await supabase
     .from('reisplannen')
     .insert({ user_id: userId, bestemming: titel, plan_data: plan, updated_at: now })

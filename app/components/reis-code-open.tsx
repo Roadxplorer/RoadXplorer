@@ -91,16 +91,21 @@ export default function ReisCodeOpen({ variant = 'dark', defaultOpen = false }: 
             <input
               type="text"
               inputMode="numeric"
-              maxLength={8}
               value={code}
-              onChange={(e) => { setCode(e.target.value.replace(/\D/g, '')); setFout(null); }}
+              onChange={(e) => { setCode(e.target.value.replace(/\D/g, '').slice(0, 8)); setFout(null); }}
+              onPaste={(e) => {
+                e.preventDefault();
+                const geplakt = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 8);
+                setCode(geplakt);
+                setFout(null);
+              }}
               onKeyDown={(e) => { if (e.key === 'Enter') void openReis(); }}
               placeholder="12345678"
               aria-label="Reiscode"
-              className={`flex-1 min-w-0 rounded-xl px-3 py-2.5 text-center font-mono text-sm font-bold tracking-[0.18em] outline-none ${
+              className={`reis-code-input flex-1 min-w-0 rounded-xl px-3 py-2.5 text-center font-mono text-sm font-bold tracking-[0.18em] outline-none transition ${
                 dark
-                  ? 'bg-white/5 border border-white/15 text-white placeholder:text-white/35 focus:border-[#D6A23A]'
-                  : 'bg-[#F4F6F7] border border-gray-200 text-[#0B2735] placeholder:text-gray-400 focus:border-[#0B7A7B]'
+                  ? 'bg-white/5 border border-white/15 text-white placeholder:text-white/35 focus:border-[#D6A23A] focus:ring-2 focus:ring-[#D6A23A]/25'
+                  : 'bg-[#F4F6F7] border border-gray-200 text-[#0B2735] placeholder:text-gray-400 focus:border-[#0B7A7B] focus:ring-2 focus:ring-[#0B7A7B]/20'
               }`}
             />
             <button

@@ -47,8 +47,8 @@ export default async function Footer() {
 
   return (
     <footer className="bg-navy text-sand/70">
-      <div className="max-w-[1680px] mx-auto px-4 py-6 pb-16 lg:pb-6">
-        <div className="grid gap-5 lg:grid-cols-[auto_1fr] lg:gap-10">
+      <div className="max-w-[1680px] mx-auto px-4 py-4 pb-14 lg:pb-3">
+        <div className="grid gap-3 lg:grid-cols-[auto_1fr] lg:gap-6">
           {/* Left: logo in light chip + tagline */}
           <div>
             <Link
@@ -60,28 +60,28 @@ export default async function Footer() {
                   alt="RoadXplorer"
                   width={120}
                   height={32}
-                  className="h-8 w-auto object-contain"
+                  className="h-9 w-auto object-contain"
                   priority
                 />
             </Link>
-            <p className="mt-2 text-xs leading-snug">
+            <p className="mt-1 text-[11px] leading-snug">
               {translations.footer.tagline}
             </p>
           </div>
 
           {/* Right: 3 link columns, each in its own nav */}
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
             {FOOTER_COLUMNS.map((col) => (
               <nav key={col.id} aria-label={col.label}>
-                <h3 className="text-xs font-extrabold tracking-wider text-gold uppercase mb-2">
+                <h3 className="text-[11px] font-extrabold tracking-wider text-gold uppercase mb-1">
                   {col.label}
                 </h3>
-                <ul className="space-y-1" role="list">
+                <ul className="space-y-0.5" role="list">
                   {col.links.map((link) => (
                     <li key={link.href}>
                       <Link
                         href={link.href}
-                        className="text-xs font-medium hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold tap-highlight-none py-1 block"
+                        className="text-[11px] font-medium hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold tap-highlight-none py-0.5 block"
                       >
                         {link.label}
                       </Link>
@@ -94,7 +94,7 @@ export default async function Footer() {
         </div>
 
         {/* Divider */}
-        <hr className="my-5 border-t border-sand/10" aria-hidden="true" />
+        <hr className="my-3 border-t border-sand/10" aria-hidden="true" />
 
         {/* Bottom bar */}
         <div className="flex flex-col sm:flex-row justify-between items-center gap-2 text-xs">

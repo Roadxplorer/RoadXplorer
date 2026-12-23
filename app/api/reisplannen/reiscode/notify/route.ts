@@ -132,7 +132,7 @@ export async function POST(request: NextRequest) {
     const emails = [...new Set(ruwe.map((e) => e.trim().toLowerCase()).filter(Boolean))];
     if (emails.length === 0 || emails.length > 5) return NextResponse.json({ success: false, fout: 'Vul 1 t/m 5 e-mailadressen in.' }, { status: 400 });
     if (emails.some((e) => e.length > 254 || !EMAIL_RE.test(e))) return NextResponse.json({ success: false, fout: 'Een of meer e-mailadressen zijn ongeldig.' }, { status: 400 });
-    if (!resend) return NextResponse.json({ success: false, fout: 'E-mail versturen is niet geconfigureerd. Deel de code of WhatsApp-link handmatig.' }, { status: 503 });
+    if (!resend) return NextResponse.json({ success: false, fout: 'E-mail versturen is niet geconfigureerd. Deel de code of link handmatig.' }, { status: 503 });
 
     const tokenHash = hashToken(token);
     let rij: any = null;

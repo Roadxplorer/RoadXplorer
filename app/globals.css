@@ -884,6 +884,12 @@ button, [role="button"] {
   box-shadow: 0 0 0 3px rgba(11, 122, 123, 0.14);
 }
 
+/* Deelcode-invoer op de homepage: één premium focusrand, geen dubbele outline */
+.reis-code-input:focus-visible,
+.voertuig-naam-input:focus-visible {
+  outline: none;
+}
+
 
 /* Zoekbalk homepage: geen standaard blauwe focus-ring/rand bij klikken */
 .rex-search,

@@ -21,6 +21,7 @@ interface LiveKaartProps {
   destinationLabel?: string;
   routeStats?: { distanceKm?: number | null; durationMin?: number | null; estimated?: boolean } | null;
   statsBottom?: number;
+  voertuigSoort?: 'camper' | 'auto' | 'caravan';
 }
 
 const MAP_MARKER_SVG = {
@@ -261,7 +262,89 @@ const CAMPER_SVG = `
   </svg>
 `;
 
-function MovingCamper({ routeCoords }: { routeCoords: [number, number][] }) {
+const AUTO_SVG = `
+  <svg viewBox="0 0 72 44" fill="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="rexAutoBody" x1="16" y1="12" x2="56" y2="32" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#FFFDF7"/>
+        <stop offset="0.55" stop-color="#F2F6F7"/>
+        <stop offset="1" stop-color="#C6DAE0"/>
+      </linearGradient>
+      <linearGradient id="rexAutoGlass" x1="38" y1="14" x2="54" y2="30" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#C8F6F7"/>
+        <stop offset="0.6" stop-color="#55C6CF"/>
+        <stop offset="1" stop-color="#1D6F7E"/>
+      </linearGradient>
+      <linearGradient id="rexAutoBeam" x1="56" y1="22" x2="72" y2="22" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#FFF3C4" stop-opacity="0.7"/>
+        <stop offset="1" stop-color="#FFF3C4" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <ellipse cx="36" cy="32.5" rx="23" ry="4.6" fill="#04151E" opacity="0.4"/>
+    <path class="rex-camper-beam" d="M57 17 72 12v20L57 27Z" fill="url(#rexAutoBeam)"/>
+    <rect x="18" y="12.3" width="8" height="3" rx="1.5" fill="#061923"/>
+    <rect x="39" y="12.3" width="8" height="3" rx="1.5" fill="#061923"/>
+    <rect x="18" y="28.7" width="8" height="3" rx="1.5" fill="#061923"/>
+    <rect x="39" y="28.7" width="8" height="3" rx="1.5" fill="#061923"/>
+    <path d="M16 14c1.4-1.2 3.4-1.8 6-1.8h24c4.2 0 7.8 1.7 10 4.7l2.5 3.6c.6.9.9 1.9.9 3v1c0 1.9-1.3 3.4-3.1 3.8l-3 .7H20.7L17.5 28c-2-.4-3.5-2.1-3.5-4.2v-6.2c0-1.4.7-2.6 2-3.6Z" fill="url(#rexAutoBody)" stroke="#0B2735" stroke-width="1.7"/>
+    <path d="M31 13.8h11.5c2.7 0 5.1 1 6.8 2.8l1.8 1.8H35.6l-2.2-3.1c-.7-.9-.2-1.5 -2.4-1.5Z" fill="url(#rexAutoGlass)" stroke="#0B2735" stroke-width="0.95"/>
+    <path d="M35.6 28.4h15.5l-1.8 1.8c-1.7 1.8-4.1 2.8-6.8 2.8H31c2.2 0 1.7-.6 2.4-1.5l2.2-3.1Z" fill="url(#rexAutoGlass)" stroke="#0B2735" stroke-width="0.95"/>
+    <rect x="29.2" y="18" width="6.4" height="8" rx="1.6" fill="#0B2735" opacity="0.9"/>
+    <path d="M27.4 21.2h9.8" stroke="#55D8CE" stroke-opacity="0.5" stroke-width="0.7"/>
+    <path d="M15.7 17.6H33M15.7 26.4H33" stroke="#D6A637" stroke-width="1.1" stroke-linecap="round" opacity="0.85"/>
+    <rect x="53.7" y="16" width="1.8" height="2.7" rx="0.9" fill="#FFF3C4"/>
+    <rect x="53.7" y="25.3" width="1.8" height="2.7" rx="0.9" fill="#FFF3C4"/>
+    <path d="M48 11.7 46.8 13.2M48 32.3 46.8 30.8" stroke="#0B2735" stroke-width="1.2" stroke-linecap="round"/>
+    <rect x="12.3" y="17.2" width="1.6" height="2.5" rx="0.8" fill="#E55B5B"/>
+    <rect x="12.3" y="24.3" width="1.6" height="2.5" rx="0.8" fill="#E55B5B"/>
+  </svg>
+`;
+
+const CARAVAN_SVG = `
+  <svg viewBox="0 0 72 44" fill="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="rexCarBody" x1="4" y1="13" x2="34" y2="31" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#FFFDF7"/>
+        <stop offset="0.55" stop-color="#F4F7F6"/>
+        <stop offset="1" stop-color="#C6DAE0"/>
+      </linearGradient>
+      <linearGradient id="rexCarGlass" x1="39" y1="14" x2="55" y2="30" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#C8F6F7"/>
+        <stop offset="0.6" stop-color="#55C6CF"/>
+        <stop offset="1" stop-color="#1D6F7E"/>
+      </linearGradient>
+      <linearGradient id="rexCarBeam" x1="58" y1="22" x2="72" y2="22" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#FFF3C4" stop-opacity="0.7"/>
+        <stop offset="1" stop-color="#FFF3C4" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <ellipse cx="36" cy="32.8" rx="30" ry="4.8" fill="#04151E" opacity="0.4"/>
+    <path class="rex-camper-beam" d="M58 17 72 12v20L58 27Z" fill="url(#rexCarBeam)"/>
+    <rect x="42" y="12.4" width="7.5" height="3" rx="1.5" fill="#061923"/>
+    <rect x="55" y="13" width="6.5" height="3" rx="1.5" fill="#061923"/>
+    <rect x="42" y="28.6" width="7.5" height="3" rx="1.5" fill="#061923"/>
+    <rect x="55" y="28" width="6.5" height="3" rx="1.5" fill="#061923"/>
+    <rect x="17" y="12.4" width="6.5" height="3" rx="1.5" fill="#061923"/>
+    <rect x="17" y="28.6" width="6.5" height="3" rx="1.5" fill="#061923"/>
+    <rect x="3.2" y="12.6" width="30.3" height="18.8" rx="5" fill="url(#rexCarBody)" stroke="#0B2735" stroke-width="1.7"/>
+    <rect x="5.2" y="21.3" width="26.3" height="1.5" rx="0.75" fill="#D6A637" opacity="0.9"/>
+    <rect x="8.4" y="16.2" width="10.4" height="6.2" rx="1.4" fill="url(#rexCarGlass)" stroke="#0B2735" stroke-width="0.9"/>
+    <rect x="21" y="16.8" width="5.3" height="7.4" rx="1.2" fill="url(#rexCarGlass)" stroke="#0B2735" stroke-width="0.85"/>
+    <rect x="6" y="25.7" width="16" height="3.3" rx="1.1" fill="#0B2735" opacity="0.85"/>
+    <path d="M8.5 13.1h16" stroke="#E9C16F" stroke-width="1.1" stroke-linecap="round"/>
+    <rect x="5.4" y="17.4" width="1.6" height="2.5" rx="0.8" fill="#E55B5B"/>
+    <rect x="5.4" y="24.1" width="1.6" height="2.5" rx="0.8" fill="#E55B5B"/>
+    <path d="M33.7 22h8.2" stroke="#0B2735" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M35.8 14.3c1.2-1 2.9-1.5 5-1.5h9.4c3.9 0 7.2 1.5 9.4 4.3l2.6 3.2c.8 1 1.2 2 1.2 3.1v.8c0 1.8-1.2 3.1-2.9 3.5l-2.8.6H40.1L36 26.5c-1.7-.4-3-1.9-3-3.8v-5.2c0-1.3.9-2.5 2.8-3.2Z" fill="url(#rexCarBody)" stroke="#0B2735" stroke-width="1.7"/>
+    <path d="M46.6 14h6.2c2.4 0 4.6.9 6.2 2.6l1.7 1.7H48.3l-1.7-2.8c-.6-.9-.2-1.5 0-1.5Z" fill="url(#rexCarGlass)" stroke="#0B2735" stroke-width="0.9"/>
+    <path d="M48.3 28h11.4l-1.7 1.7c-1.6 1.7-3.8 2.6-6.2 2.6h-6.2c.2 0 .6-.6 0-1.5l1.7-2.8Z" fill="url(#rexCarGlass)" stroke="#0B2735" stroke-width="0.9"/>
+    <rect x="54.3" y="16.2" width="1.7" height="2.6" rx="0.85" fill="#FFF3C4"/>
+    <rect x="54.3" y="25.2" width="1.7" height="2.6" rx="0.85" fill="#FFF3C4"/>
+    <path d="M49.2 11.8 48 13.4M49.2 32.2 48 30.6" stroke="#0B2735" stroke-width="1.2" stroke-linecap="round"/>
+  </svg>
+`;
+
+function MovingCamper({ routeCoords, voertuigSoort = 'camper' }: { routeCoords: [number, number][]; voertuigSoort?: 'camper' | 'auto' | 'caravan' }) {
   const map = useMap();
   const markerRef = useRef<L.Marker | null>(null);
   // Geometrie/voortgang in refs: de parent maakt bij elke journeyData-herberekening
@@ -277,11 +360,12 @@ function MovingCamper({ routeCoords }: { routeCoords: [number, number][] }) {
   useEffect(() => {
     const startPositie = geometrieRef.current[0];
     if (!startPositie) return;
+    const voertuigSvg = voertuigSoort === 'auto' ? AUTO_SVG : voertuigSoort === 'caravan' ? CARAVAN_SVG : CAMPER_SVG;
     const icon = L.divIcon({
       className: 'rex-camper-marker-icon',
       html: `<div class="rex-route-camper" style="width:64px;height:39px;position:relative;display:grid;place-items:center;transform-origin:center;transition:transform 90ms linear,opacity 200ms ease;opacity:1;">
         <span class="rex-route-camper-aura" aria-hidden="true"></span>
-        <span class="rex-route-camper-bob" aria-hidden="true">${CAMPER_SVG}</span>
+        <span class="rex-route-camper-bob" aria-hidden="true">${voertuigSvg}</span>
       </div>`,
       iconSize: [64, 39],
       iconAnchor: [32, 20],
@@ -380,11 +464,60 @@ function MovingCamper({ routeCoords }: { routeCoords: [number, number][] }) {
       markerRef.current = null;
       camperElRef.current = null;
     };
+  }, [map, voertuigSoort]);
+  return null;
+}
+
+/** Houdt de glazige kaartlabels uit elkaars buurt, ongeacht zoom of routevorm. */
+function KaartLabelCollisions() {
+  const map = useMap();
+  useEffect(() => {
+    let frame: number | null = null;
+    const losOp = () => {
+      if (frame !== null) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const container = map.getContainer();
+        const chips = Array.from(container.querySelectorAll<HTMLElement>('.rex-map-chip'));
+        if (chips.length < 2) return;
+        for (const chip of chips) {
+          chip.style.transform = '';
+          chip.style.transition = 'transform 180ms ease';
+        }
+        const items = chips.map((chip) => ({ chip, rect: chip.getBoundingClientRect() }))
+          .sort((a, b) => a.rect.top - b.rect.top || a.rect.left - b.rect.left);
+        const geplaatst: Array<{ left: number; right: number; top: number; bottom: number }> = [];
+        for (const item of items) {
+          const rect = item.rect;
+          let shift = 0;
+          for (let poging = 0; poging < 10; poging += 1) {
+            const kandidaat = { left: rect.left, right: rect.right, top: rect.top + shift, bottom: rect.bottom + shift };
+            const botsingen = geplaatst.filter((p) => !(kandidaat.right <= p.left || kandidaat.left >= p.right || kandidaat.bottom <= p.top || kandidaat.top >= p.bottom));
+            if (botsingen.length === 0) break;
+            const onderkant = Math.max(...botsingen.map((p) => p.bottom));
+            shift = (onderkant - rect.top) + 6;
+          }
+          if (shift !== 0) item.chip.style.transform = `translateY(${shift}px)`;
+          geplaatst.push({ left: rect.left, right: rect.right, top: rect.top + shift, bottom: rect.bottom + shift });
+        }
+      });
+    };
+    const timer = window.setTimeout(losOp, 120);
+    map.on('zoomend moveend resize', losOp);
+    const mutationObserver = typeof MutationObserver !== 'undefined'
+      ? new MutationObserver(losOp)
+      : null;
+    mutationObserver?.observe(map.getContainer(), { childList: true, subtree: true, characterData: true });
+    return () => {
+      if (frame !== null) cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+      map.off('zoomend moveend resize', losOp);
+      mutationObserver?.disconnect();
+    };
   }, [map]);
   return null;
 }
 
-export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7, highlights = [], dagen = 0, topPadding = 64, bottomPadding = 128, isRoundTripPreview = false, toonAlleLabels = false, destinationLabel, routeStats = null, statsBottom = 12 }: LiveKaartProps) {
+export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7, highlights = [], dagen = 0, topPadding = 64, bottomPadding = 128, isRoundTripPreview = false, toonAlleLabels = false, destinationLabel, routeStats = null, statsBottom = 12, voertuigSoort = 'camper' }: LiveKaartProps) {
   const routeLegs = useMemo(
     () => createRouteLegs(routeCoords, isRoundTripPreview, !toonAlleLabels),
     [routeCoords, isRoundTripPreview, toonAlleLabels]
@@ -471,7 +604,8 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
             <Popup><span className="text-xs font-bold text-[#0B2735]">★ {h.naam}</span></Popup>
           </Marker>
         ))}
-        {routeGeometry.length >= 2 && <MovingCamper routeCoords={routeGeometry} />}
+        {routeGeometry.length >= 2 && <MovingCamper routeCoords={routeGeometry} voertuigSoort={voertuigSoort} />}
+        <KaartLabelCollisions />
         <MapUI />
       </MapContainer>
 

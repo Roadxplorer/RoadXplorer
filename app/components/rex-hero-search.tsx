@@ -16,26 +16,6 @@ const VOERTUIG_TABS = [
   { id: 'auto', label: 'Auto', icon: Car },
 ] as const;
 
-const BESTEMMINGEN = [
-  'Noorwegen',
-  'Schotland',
-  'Alpen',
-  'Frankrijk',
-  'Italië',
-  'Spanje',
-  'Portugal',
-  'Kroatië',
-  'Oostenrijk',
-  'Zwitserland',
-  'Zweden',
-  'Ierland',
-  'Duitsland',
-  'Slovenië',
-  'Denemarken',
-  'Canada',
-  'Nieuw-Zeeland',
-];
-
 const KALENDER_CLASSNAMES = {
   root: 'rdp',
   month: 'space-y-2',
@@ -64,13 +44,11 @@ export default function RexHeroSearch() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<(typeof VOERTUIG_TABS)[number]['id']>('camper');
   const [destination, setDestination] = useState('');
-  const [showSuggestions, setShowSuggestions] = useState(false);
   const [dateRange, setDateRange] = useState<{ from?: Date; to?: Date }>({});
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [travelers, setTravelers] = useState(2);
   const [showTravelers, setShowTravelers] = useState(false);
   const [vandaag, setVandaag] = useState<Date | null>(null);
-  const blurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const travelersRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -81,12 +59,6 @@ export default function RexHeroSearch() {
     document.addEventListener('pointerdown', onPointerDown);
     return () => document.removeEventListener('pointerdown', onPointerDown);
   }, []);
-
-  const suggesties = useMemo(() => {
-    const q = destination.trim().toLowerCase();
-    if (!q) return BESTEMMINGEN.slice(0, 6);
-    return BESTEMMINGEN.filter((land) => land.toLowerCase().includes(q)).slice(0, 6);
-  }, [destination]);
 
   const datumLabel = useMemo(() => {
     const { from, to } = dateRange;
@@ -112,9 +84,9 @@ export default function RexHeroSearch() {
   };
 
   return (
-    <div id="reisplanner-search" className="rex-search w-full max-w-[820px]">
+      <div id="reisplanner-search" className="rex-search w-full max-w-[740px]">
       {/* Voertuigtabs */}
-      <div className="flex items-center gap-2 mb-3">
+      <div className="flex items-center gap-1.5 mb-2">
         {VOERTUIG_TABS.map((tab) => {
           const Icon = tab.icon;
           const actief = activeTab === tab.id;
@@ -124,7 +96,7 @@ export default function RexHeroSearch() {
               type="button"
               onClick={() => setActiveTab(tab.id)}
               aria-pressed={actief}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[11px] sm:text-xs font-bold backdrop-blur-md transition cursor-pointer ${
+              className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[10px] sm:text-[11px] font-bold backdrop-blur-md transition cursor-pointer ${
                 actief
                   ? 'border-[#D6A23A]/80 bg-[#D6A23A]/15 text-[#F3D28A]'
                   : 'border-white/20 bg-white/5 text-white/75 hover:bg-white/10 hover:text-white'
@@ -140,52 +112,31 @@ export default function RexHeroSearch() {
       {/* Zoekbalk */}
       <form
         onSubmit={handleSubmit}
-        className="rounded-2xl border border-white/15 bg-[#071B25]/60 p-2 backdrop-blur-xl shadow-[0_18px_50px_-18px_rgba(0,0,0,0.75)]"
+        className="rounded-2xl border border-white/15 bg-[#071B25]/60 p-1.5 backdrop-blur-xl shadow-[0_18px_50px_-18px_rgba(0,0,0,0.75)]"
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1.3fr)_minmax(0,0.85fr)_auto] gap-2 items-stretch">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1.3fr)_minmax(0,0.85fr)_auto] gap-1.5 items-stretch">
           {/* Bestemming */}
-          <div className="relative sm:col-span-2 lg:col-span-1 rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2">
-            <label htmlFor="hero-destination-input" className="block text-[9px] font-black uppercase tracking-[0.14em] text-white/50 mb-0.5">
+          <div className="relative sm:col-span-2 lg:col-span-1 rounded-xl bg-white/[0.04] border border-white/10 px-2.5 py-1.5">
+            <label htmlFor="hero-destination-input" className="block text-[8px] font-black uppercase tracking-[0.14em] text-white/50 mb-0.5">
               Bestemming
             </label>
-            <div className="flex items-center gap-2">
-              <MapPin className="w-4 h-4 text-[#E9C16F] shrink-0" />
+            <div className="flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-[#E9C16F] shrink-0" />
               <input
                 id="hero-destination-input"
                 type="text"
                 value={destination}
-                onChange={(e) => { setDestination(e.target.value); setShowSuggestions(true); }}
-                onFocus={() => setShowSuggestions(true)}
-                onBlur={() => { blurTimerRef.current = setTimeout(() => setShowSuggestions(false), 150); }}
+                onChange={(e) => setDestination(e.target.value)}
                 placeholder="Noorwegen, Schotland..."
                 autoComplete="off"
-                className="w-full min-w-0 bg-transparent text-xs font-semibold text-white placeholder:text-white/45 outline-none"
+                className="w-full min-w-0 bg-transparent text-[11px] font-semibold text-white placeholder:text-white/45 outline-none"
               />
             </div>
-            {showSuggestions && suggesties.length > 0 && (
-              <div className="absolute left-0 right-0 top-full mt-2 z-40 rounded-2xl border border-white/15 bg-[#0B2735]/95 backdrop-blur-xl shadow-2xl p-1.5">
-                {suggesties.map((land) => (
-                  <button
-                    key={land}
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => {
-                      if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
-                      setDestination(land);
-                      setShowSuggestions(false);
-                    }}
-                    className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-white/85 hover:bg-white/10 hover:text-white transition cursor-pointer"
-                  >
-                    {land}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
 
           {/* Wanneer — datumrange-picker zoals in de chatwizard */}
-          <div className="relative rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2">
-            <label className="block text-[9px] font-black uppercase tracking-[0.14em] text-white/50 mb-0.5">
+          <div className="relative rounded-xl bg-white/[0.04] border border-white/10 px-2.5 py-1.5">
+            <label className="block text-[8px] font-black uppercase tracking-[0.14em] text-white/50 mb-0.5">
               Wanneer
             </label>
             <button
@@ -193,19 +144,19 @@ export default function RexHeroSearch() {
               onClick={() => setShowDatePicker((v) => !v)}
               aria-haspopup="dialog"
               aria-expanded={showDatePicker}
-              className="flex w-full items-center gap-2 text-left cursor-pointer"
+              className="flex w-full items-center gap-1.5 text-left cursor-pointer"
             >
-              <CalendarDays className="w-4 h-4 text-[#E9C16F] shrink-0" />
-              <span className={`min-w-0 flex-1 truncate text-xs font-semibold ${dateRange.from ? 'text-white' : 'text-white/45'}`}>
+              <CalendarDays className="w-3.5 h-3.5 text-[#E9C16F] shrink-0" />
+              <span className={`min-w-0 flex-1 truncate text-[11px] font-semibold ${dateRange.from ? 'text-white' : 'text-white/45'}`}>
                 {datumLabel}
               </span>
-              <ChevronDown className={`w-3.5 h-3.5 text-white/40 shrink-0 transition-transform ${showDatePicker ? 'rotate-180' : ''}`} />
+              <ChevronDown className={`w-3 h-3 text-white/40 shrink-0 transition-transform ${showDatePicker ? 'rotate-180' : ''}`} />
             </button>
           </div>
 
-          {/* Reizigers � premium custom dropdown */}
-          <div ref={travelersRef} className="relative rounded-xl bg-white/[0.04] border border-white/10 px-2.5 py-2">
-            <span className="block text-[9px] font-black uppercase tracking-[0.14em] text-white/50 mb-0.5">
+          {/* Reizigers */}
+          <div ref={travelersRef} className="relative rounded-xl bg-white/[0.04] border border-white/10 px-2.5 py-1.5">
+            <span className="block text-[8px] font-black uppercase tracking-[0.14em] text-white/50 mb-0.5">
               Reizigers
             </span>
             <button
@@ -215,10 +166,10 @@ export default function RexHeroSearch() {
               aria-expanded={showTravelers}
               className="flex w-full min-w-0 items-center justify-between gap-1 text-left cursor-pointer touch-manipulation"
             >
-              <span className="truncate text-xs font-semibold text-white">
+              <span className="truncate text-[11px] font-semibold text-white">
                 {travelers} {travelers === 1 ? 'reiziger' : 'reizigers'}
               </span>
-              <ChevronDown className={`w-3.5 h-3.5 shrink-0 text-white/40 transition-transform ${showTravelers ? 'rotate-180' : ''}`} />
+              <ChevronDown className={`w-3 h-3 shrink-0 text-white/40 transition-transform ${showTravelers ? 'rotate-180' : ''}`} />
             </button>
             {showTravelers && (
               <div
@@ -248,13 +199,13 @@ export default function RexHeroSearch() {
           </div>
 
           {/* Submit */}
-          <div className="sm:col-span-2 lg:col-span-1 min-w-[150px]">
+          <div className="sm:col-span-2 lg:col-span-1 min-w-[130px]">
             <Button
               id="hero-rex-submit"
               type="submit"
               variant="primary"
-              size="lg"
-              className="w-full h-full min-h-[52px]"
+              size="md"
+              className="w-full h-full min-h-[44px] text-[11px]!"
             >
               {translations.cta.planWithRex}
             </Button>
@@ -262,7 +213,7 @@ export default function RexHeroSearch() {
         </div>
       </form>
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[12px] text-white/55">
+      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/55">
         <span>ReX vult je wensen in en stelt de route stap voor stap samen.</span>
       </div>
 

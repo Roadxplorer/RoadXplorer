@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { ArrowRight, BedDouble, CalendarDays, Car, Edit3, Gauge, Loader2, MapPin, Moon, Route, Sparkles, Tent, Users, Wallet } from 'lucide-react';
 import { ReisbriefStatKaart, ReisbriefVoortgang } from './reisbrief-stat';
-import type { RouteVoertuigContext } from '@/lib/route-voertuig';
+import { bepaalAnimatieVoertuig, type RouteVoertuigContext } from '@/lib/route-voertuig';
 
 const LiveKaart = dynamic(() => import('./live-kaart'), { ssr: false });
 
@@ -405,6 +405,7 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false, voe
           destinationLabel={journey?.multiCountryPreview ? undefined : journey?.trip.destination || undefined}
           routeStats={zichtbareRouteStats}
           statsBottom={Math.max(12, mapPadding.bottom - 4)}
+          voertuigSoort={bepaalAnimatieVoertuig(voertuig)}
         />
       </div>
 

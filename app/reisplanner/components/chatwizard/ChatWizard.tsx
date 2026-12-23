@@ -1000,8 +1000,10 @@ export default function ChatWizard({
       return;
     }
     let rexReactie = '';
-    if (nachten >= 21) {
-      rexReactie = `${nachten} nachten — dat is genoeg voor een lange reis.`;
+    if (nachten >= 45) {
+      rexReactie = `${nachten} nachten — een echte grand tour! Ik bouw een ontspannen route met ruime etappes, mooie campings en volop ruimte voor rustdagen en verborgen plekken.`;
+    } else if (nachten >= 21) {
+      rexReactie = `${nachten} nachten — heerlijk veel tijd om te reizen. Ik spreid de etappes comfortabel over jullie reis, met ruimte voor natuur, cultuur en genieten onderweg.`;
     } else if (nachten >= 14) {
       rexReactie = `${nachten} nachten — de perfecte lengte voor een diepgaande reis. Jullie kunnen comfortabel 2-3 regio's ontdekken.`;
     } else if (nachten >= 7) {

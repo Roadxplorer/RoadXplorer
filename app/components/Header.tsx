@@ -312,14 +312,6 @@ function HeaderContent() {
               </div>
             )}
 
-            <Button
-              variant="primary"
-              href="/reisplanner?start=1"
-            >
-              {translations.cta.planWithRex}
-              <ArrowRight className="w-4 h-4" />
-            </Button>
-
             <span className="hidden 2xl:flex text-xs font-bold bg-white/10 border border-white/10 px-2.5 py-1.5 rounded text-white/80 items-center">
               <span>NL</span>
             </span>
@@ -359,13 +351,6 @@ function HeaderContent() {
                   <span>&rarr;</span>
                 </Link>
               )}
-              <Button
-                variant="primary"
-                onClick={() => { handleOpenReisplanner(); setMobileMenuOpen(false); }}
-                className="w-full"
-              >
-                {translations.cta.planWithRex}
-              </Button>
               <Link href="/#inspiratie" className="py-3 border-b border-white/10 flex items-center justify-between touch-target tap-highlight-none">
                 <span>Populaire routes</span>
                 <span>&rarr;</span>
