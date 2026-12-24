@@ -601,7 +601,13 @@ function mergeWizardBerichten(oudPlan: any, nieuw: any): any[] {
     if (!m || typeof m.tekst !== 'string') return null;
     if (m.afzender === 'gebruiker') return `gebruiker|${m.tekst}`;
     if (m.tekst.startsWith('Hoi') && m.tekst.includes('Ik ben ReX')) return 'rex|__intro__';
-    return `rex|${m.tekst.replace(/,\s*[A-Z][\wÀ-ÿ' -]{0,24}!/g, '!')}`;
+    let genormaliseerd = m.tekst
+      .replace(/,\s*[A-Z][\p{L}'-]{1,30}[,.!]/gu, '!')
+      .replace(/\s[A-Z][\p{L}'-]{1,30}[,.!]/gu, '!')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+    return `rex|${genormaliseerd}`;
   };
   const gezien = new Set<string>();
   const uit: any[] = [];
@@ -645,11 +651,25 @@ function mergePresence(oudPlan: any, participantNaam: string | null, startReques
   participants = participants.filter((p: any) => p.name || p.startedAt || (p.lastSeenAt && new Date(p.lastSeenAt).getTime() > cutoff));
 
   if (participantNaam) {
-    const idx = participants.findIndex((p: any) => p.name === participantNaam);
+    const naamSleutel = participantNaam.trim().toLowerCase();
+    // Namen zijn mensenwerk: vergelijk trim- en hoofdletterongevoelig en
+    // verwijder eventuele dubbele varianten ("Roel", "roel ") voor dezelfde
+    // deelnemer.
+    let idx = participants.findIndex((p: any) => String(p?.name || '').trim().toLowerCase() === naamSleutel);
     // Draft-concept (live meekijken): alleen bijwerken als expliciet meegestuurd;
     // een lege gesanitizeerde draft wist een eerder concept.
     const schoonDraft = draft !== undefined ? sanitizeDraft(draft) : null;
     if (idx >= 0) {
+      const canoniekeNaam = String(participants[idx].name || participantNaam).trim() || participantNaam;
+      participants = participants.filter((p: any, i: number) =>
+        i === idx || String(p?.name || '').trim().toLowerCase() !== naamSleutel
+      );
+      idx = participants.findIndex((p: any) => String(p?.name || '').trim().toLowerCase() === naamSleutel);
+      if (idx < 0) {
+        participants.push({ name: canoniekeNaam, startedAt: null, lastSeenAt: now });
+        idx = participants.length - 1;
+      }
+      participants[idx].name = canoniekeNaam;
       participants[idx].lastSeenAt = now;
       if (stap) {
         // Client-tijdstempel per stapwissel: een trage/vertraagde presence-
@@ -907,12 +927,30 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           let opgeslagenGen: Record<string, any>;
           try {
             opgeslagenGen = await werkPlanBijMetVersieCheck(admin, bestaand.id, (huidigPlan) => {
-              genResultaat = verwerkGenerationActie(huidigPlan, generatieActie, participantNaam, veiligeGenerationId);
+              const genStap = typeof stap === 'string' && stap
+                ? stap
+                : (generatieActie === 'complete' ? 'overzicht_afronding' : 'genereren_klaar');
+              // Bij 'complete' in dezelfde atomaire update de gegenereerde
+              // planning opslaan, zodat de viewer direct de dagen ziet en niet
+              // op een verouderde planstand terugvalt. De generation-claim
+              // blijft tot verwerkGenerationActie hieronder behouden.
+              let basisPlan = huidigPlan;
+              if (generatieActie === 'complete' && plan_data && typeof plan_data === 'object') {
+                const gebouwd = bouwOpgeslagenPlan(huidigPlan, plan_data, participantNaam, {
+                  participant: participantNaam,
+                  stap: genStap,
+                });
+                basisPlan = {
+                  ...gebouwd,
+                  _generation: huidigPlan._generation,
+                };
+              }
+              genResultaat = verwerkGenerationActie(basisPlan, generatieActie, participantNaam, veiligeGenerationId);
               if (!genResultaat.ok) {
                 // Businessregel (wachten op quorum, al bezig, ...): niet retryen.
                 throw new Error('GENACTIE_NIET_OK');
               }
-              const presGen = mergePresence(genResultaat.plan, participantNaam, false, false, typeof stap === 'string' ? stap : 'genereren_klaar');
+              const presGen = mergePresence(genResultaat.plan, participantNaam, false, false, genStap);
               return {
                 ...genResultaat.plan,
                 _participants: presGen.participants,

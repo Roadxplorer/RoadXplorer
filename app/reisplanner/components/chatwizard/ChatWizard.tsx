@@ -629,7 +629,10 @@ export default function ChatWizard({
     touchStartRef.current = null;
   };
 
-  const gebruikersNaam = eigenNaam && eigenNaam.trim() !== '' && eigenNaam !== 'Reiziger' ? eigenNaam : (profiel.username && profiel.username.trim() !== '' && profiel.username !== 'Reiziger' ? profiel.username : '');
+  const gebruikersNaam = (eigenNaam && eigenNaam.trim() !== '' && eigenNaam !== 'Reiziger'
+    ? eigenNaam
+    : (profiel.username && profiel.username.trim() !== '' && profiel.username !== 'Reiziger' ? profiel.username : '')
+  ).trim();
 
   // Single scroll effect: scroll the chat container directly (no page jump)
   useEffect(() => {
@@ -703,11 +706,27 @@ export default function ChatWizard({
     startTypeAnimatie(tekst, undefined, true);
   }, [stap, isPenHolder, penHolderTypt, eigenNaam, berichten]);
 
+  const normaliseerBerichtVoorDedupe = (waarde: string) => {
+    let s = String(waarde || '');
+    // Namen in ReX-antwoorden (bijv. "Perfect Roel!") verschillen per client;
+    // voor dedupe moeten ze tot dezelfde sleutel herleiden.
+    s = s.replace(/,\s*[A-Z][\p{L}'-]{1,30}[,.!]/gu, '!');
+    s = s.replace(/\s[A-Z][\p{L}'-]{1,30}[,.!]/gu, '!');
+    return s.replace(/\s+/g, ' ').trim().toLowerCase();
+  };
+
   const voegBerichtToe = (afzender: 'rex' | 'gebruiker', tekst: string) => {
     setBerichten((prev) => {
       // Voorkom dubbele identieke berichten (bijv. lokale afronding + server-sync).
-      const genormaliseerd = String(tekst || '').replace(/\s+/g, ' ').trim().toLowerCase();
-      if (prev.some((m: any) => m?.afzender === afzender && String(m?.tekst || '').replace(/\s+/g, ' ').trim().toLowerCase() === genormaliseerd)) {
+      const genormaliseerd = normaliseerBerichtVoorDedupe(tekst);
+      if (prev.some((m: any) => {
+        if (m?.afzender !== afzender) return false;
+        const bestaand = String(m?.tekst || '');
+        if (afzender === 'gebruiker') {
+          return bestaand.replace(/\s+/g, ' ').trim().toLowerCase() === genormaliseerd;
+        }
+        return normaliseerBerichtVoorDedupe(bestaand) === genormaliseerd;
+      })) {
         return prev;
       }
       return [
@@ -1393,7 +1412,10 @@ rexReactie,
       }
     }
     const bevestigdProfiel = isCamperOfCaravan ? { ...profiel, ...genormaliseerdeMaten } : profiel;
-    const naam = gebruikersNaam ? ` ${gebruikersNaam}` : '';
+    // In gedeelde modus geen persoonsnaam in het gesynchroniseerde ReX-bericht:
+    // elke deelnemer genereert lokaal dezelfde stap en zou anders een eigen
+    // naamvariant (of dezelfde naam dubbel) in de gedeelde chat zetten.
+    const naam = !isSharedMode && gebruikersNaam ? ` ${gebruikersNaam}` : '';
     
     let rexReactie = '';
     if (profiel.voertuigType === 'eigen_caravan') {
@@ -1534,7 +1556,12 @@ rexReactie,
     const gezien = new Set<string>();
     const uniek: typeof berichten = [];
     for (const m of berichten) {
-      const sleutel = `${m?.afzender || 'rex'}|${String(m?.tekst || '').replace(/\s+/g, ' ').trim().toLowerCase()}`;
+      const afzender = m?.afzender || 'rex';
+      const ruweTekst = String(m?.tekst || '');
+      const tekstSleutel = afzender === 'gebruiker'
+        ? ruweTekst.replace(/\s+/g, ' ').trim().toLowerCase()
+        : normaliseerBerichtVoorDedupe(ruweTekst);
+      const sleutel = `${afzender}|${tekstSleutel}`;
       if (gezien.has(sleutel)) continue;
       gezien.add(sleutel);
       uniek.push(m);

@@ -168,11 +168,12 @@ function smeltDeelnemersSamen(oud: any, nieuw: any): any[] {
     if (!Array.isArray(bron)) return;
     for (const p of bron) {
       if (!p || typeof p.name !== 'string' || !p.name.trim()) continue;
-      const naam = p.name;
-      const bestaand = perNaam.get(naam);
+      const naam = p.name.trim();
+      const naamSleutel = naam.toLowerCase();
+      const bestaand = perNaam.get(naamSleutel);
       if (!bestaand) {
-        perNaam.set(naam, { ...p });
-        volgorde.push(naam);
+        perNaam.set(naamSleutel, { ...p, name: naam });
+        volgorde.push(naamSleutel);
         continue;
       }
       const nieuwer = (p.lastSeenAt || '') >= (bestaand.lastSeenAt || '');
@@ -182,9 +183,10 @@ function smeltDeelnemersSamen(oud: any, nieuw: any): any[] {
       const kiesOudsteStap = (bestaand.stapAt || '') > (p.stapAt || '');
       const stap = kiesNieuwsteStap ? p.stap : (kiesOudsteStap ? bestaand.stap : (p.stap || bestaand.stap));
       const stapAt = kiesNieuwsteStap ? p.stapAt : (kiesOudsteStap ? bestaand.stapAt : (p.stapAt || bestaand.stapAt));
-      perNaam.set(naam, {
+      perNaam.set(naamSleutel, {
         ...oudste,
         ...nieuwste,
+        name: nieuwste.name?.trim() || naam,
         startedAt: bestaand.startedAt || p.startedAt || nieuwste.startedAt || null,
         lastSeenAt: (p.lastSeenAt || '') > (bestaand.lastSeenAt || '') ? p.lastSeenAt : bestaand.lastSeenAt,
         ...(stap ? { stap } : {}),
@@ -195,7 +197,7 @@ function smeltDeelnemersSamen(oud: any, nieuw: any): any[] {
   };
   voegSamen(oud);
   voegSamen(nieuw);
-  return volgorde.map((naam) => perNaam.get(naam)).filter(Boolean);
+  return volgorde.map((sleutel) => perNaam.get(sleutel)).filter(Boolean);
 }
 
 // Weergavenaam per deelcode (sessionStorage, geen account nodig).
@@ -835,7 +837,7 @@ export default function ReisplannerPage() {
         // Lobby-state initialiseren uit het gedeelde plan. De wizard-stap
         // wordt pas gezet zodra de gate open is (zie gate-effect hieronder).
         setSharedGestart(Boolean(data.plan_data?._session?.startedAt));
-        setSharedParticipants(Array.isArray(data.plan_data?._participants) ? data.plan_data._participants : []);
+        setSharedParticipants(smeltDeelnemersSamen([], Array.isArray(data.plan_data?._participants) ? data.plan_data._participants : []));
         const eigenNaamInit = getShareNaam(sharedTokenFromUrl);
         if (eigenNaamInit) {
           const mij = (Array.isArray(data.plan_data?._participants) ? data.plan_data._participants : []).find((p: any) => p.name === eigenNaamInit);
@@ -2048,6 +2050,7 @@ export default function ReisplannerPage() {
   const genereerActie = useCallback(async (
     actie: string,
     generationId?: string | null,
+    extra?: { planData?: any; stap?: Stap },
   ): Promise<{ ok: boolean; status: number; data: any }> => {
     if (!sharedToken || !isSharedMode || shareRole === 'view') {
       return { ok: false, status: 0, data: null };
@@ -2063,6 +2066,8 @@ export default function ReisplannerPage() {
           participant: naam,
           editedBy: naam,
           clientId: getClientId(),
+          ...(extra?.planData ? { plan_data: extra.planData } : {}),
+          ...(extra?.stap ? { stap: extra.stap } : {}),
         }),
       });
       const data = await res.json().catch(() => null);
@@ -2396,7 +2401,20 @@ export default function ReisplannerPage() {
       }
 
       if (claimActief.gedeeld && claimActief.generationId) {
-        const comp = await genereerActie('complete', claimActief.generationId);
+        const finalSharedPlanData = {
+          ...profiel,
+          rexAdvies: eersteKern.rexAdvies,
+          routeKernzin: eersteKern.routeKernzin || profiel.routeKernzin || '',
+          routeRedenen: eersteKern.routeRedenen.length > 0 ? eersteKern.routeRedenen : profiel.routeRedenen || [],
+          dagPlanningsLijst: verzameldeDagen,
+          interessanteBezienswaardighedenKaart: verzameldeHighlights,
+          reisvoorzieningen: verzameldeVoorzieningen,
+          updated_at: new Date().toISOString(),
+        };
+        const comp = await genereerActie('complete', claimActief.generationId, {
+          planData: finalSharedPlanData,
+          stap: 'overzicht_afronding',
+        });
         if (comp.ok) {
           stopHartslag();
         }
@@ -2619,9 +2637,12 @@ export default function ReisplannerPage() {
   const bannerDeelnemers: any[] = Array.isArray((sharedPlanData as any)?._participants)
     ? (sharedPlanData as any)._participants
     : sharedParticipants;
-  const andereDeelnemers = bannerDeelnemers.filter(
-    (p: any) => p?.name && p.name !== eigenNaam,
-  );
+  const eigenNaamSleutel = String(eigenNaam || '').trim().toLowerCase();
+  const andereDeelnemers = bannerDeelnemers
+    .filter((p: any) => p?.name && String(p.name).trim().toLowerCase() !== eigenNaamSleutel)
+    .filter((p: any, index: number, lijst: any[]) =>
+      lijst.findIndex((q: any) => String(q?.name || '').trim().toLowerCase() === String(p.name).trim().toLowerCase()) === index
+    );
   const sharedBanner = isSharedMode ? (
     <div className="w-full px-3 sm:px-5 lg:px-8 mt-4">
       <div className="bg-white rounded-2xl border border-[#0B7A7B]/30 shadow-sm px-4 py-3">
