@@ -96,31 +96,55 @@ export async function POST(request: Request) {
         : Array.isArray(profiel?.multiCountryLijst) && profiel.multiCountryLijst.length > 0
           ? profiel.multiCountryLijst.join(', ')
           : bestemming;
+      const campingStrategie = ['alles', 'mix', 'afwisselend', 'geen'].includes(String(profiel?.campingStrategie))
+        ? String(profiel.campingStrategie)
+        : null;
+      const metCampings = campingStrategie ? campingStrategie !== 'geen' : profiel?.campingOvernachtingen !== false;
+      const alleenCampings = body.alleenCampings === true;
+      const focusDag = Number.isInteger(Number(body.focusDag)) ? Number(body.focusDag) : null;
+      const focusEindpunt = typeof body.focusEindpunt === 'string' ? body.focusEindpunt.trim().slice(0, 120) : '';
+      const focusLat = Number(body.focusLat);
+      const focusLng = Number(body.focusLng);
+      const focusCoords = Number.isFinite(focusLat) && Number.isFinite(focusLng)
+        ? ` (GPS ${focusLat.toFixed(5)}, ${focusLng.toFixed(5)})`
+        : '';
+      if (!metCampings && alleenCampings) {
+        return NextResponse.json({ success: true, reisvoorzieningen: [] });
+      }
       const routeJson = JSON.stringify({ vertrekLocatie, bestemming, dagPlanningsLijst });
-      const batches: Array<{ focus: string; types: string; aantal: number }> = [
+      const alleBatches: Array<{ focus: string; types: string; aantal: number; soort: 'overig' | 'camping' | 'camperplaats' }> = [
         {
           types: 'tankstation en ferry',
           aantal: 20,
+          soort: 'overig',
           focus: '- "tankstation": voor elke rijdag 1-2 BESTAANDE tankstations op of vlak bij de route (herkenbare ketens zoals Shell, BP, TotalEnergies, Esso, AVIA, Q8, JET, Aral, Agip, Eni) met echte plaatsnaam.\n- "ferry": alleen ECHTE veerverbindingen die de route daadwerkelijk nodig heeft, met naam en vertrek-/aankomsthaven.',
         },
         {
           types: 'supermarkt',
           aantal: 20,
+          soort: 'overig',
           focus: '- "supermarkt": voor elke overnachting/dag-eindpunt 1 BESTAANDE supermarkt, bereikbaar met de camper (herkenbare ketens zoals Albert Heijn, Jumbo, Lidl, Aldi, PLUS, Spar, REWE, Edeka, Coop, Migros, Intermarché, Carrefour, Conad) met echte plaatsnaam.',
         },
         {
           types: 'camping',
-          aantal: 20,
-          focus: '- "camping": 1 ECHTE camping per regio/etappe langs de route (méér dan alleen de geplande overnachting), met bestaande naam en plaats.',
+          aantal: focusDag && alleenCampings ? 14 : 20,
+          soort: 'camping',
+          focus: '- "camping": voor elke overnachting/etappe 1 ECHTE camping, steeds dicht bij het dag-eindpunt van die dag (bij voorkeur binnen 10 km / max 20 minuten rijden van het eindpunt). Zet "aanbevolenDag" op de bijbehorende dag en gebruik dezelfde plaats/regio als het dag-eindpunt. Niet bij het vertrekpunt, tenzij het dag-eindpunt daar ligt.',
         },
         {
           types: 'camperplaats',
-          aantal: 18,
-          focus: '- "camperplaats": 1 BESTAANDE, LEGALE gratis camperplaats/aire/Stellplatz per land/regio wanneer gratis overnachten daar is toegestaan (bijv. gemeentelijke camperplaatsen, ACSI-aires, France Passion); zet "gratis": true en vermeld regels/maximale verblijfsduur. Bij verbod GEEN illegale wildkampeerplekken.',
+          aantal: focusDag && alleenCampings ? 12 : 18,
+          soort: 'camperplaats',
+          focus: '- "camperplaats": 1 BESTAANDE, LEGALE gratis camperplaats/aire/Stellplatz per land/regio wanneer gratis overnachten daar is toegestaan (bijv. gemeentelijke camperplaatsen, ACSI-aires, France Passion); zet "gratis": true en vermeld regels/maximale verblijfsduur. Bij verbod GEEN illegale wildkampeerplekken. Kies ze waar mogelijk dicht bij het dag-eindpunt van de betreffende dag en zet "aanbevolenDag" op die dag.',
         },
       ];
+      const batches = alleBatches.filter((batch) => {
+        if (alleenCampings) return batch.soort !== 'overig';
+        if (!metCampings) return batch.soort === 'overig';
+        return true;
+      });
 
-      const maakBatchPrompt = (batch: { focus: string; types: string; aantal: number }) => `Je bent ReX, routeplanner voor camperreizen. Stel praktische, bestaande reisvoorzieningen voor bij deze route.
+      const maakBatchPrompt = (batch: { focus: string; types: string; aantal: number; soort: 'overig' | 'camping' | 'camperplaats' }) => `Je bent ReX, routeplanner voor camperreizen. Stel praktische, bestaande reisvoorzieningen voor bij deze route.
 
 ROUTE:
 ${routeJson}
@@ -128,6 +152,7 @@ ${routeJson}
 GENEREER IN DEZE OPDRACHT UITSLUITEND DEZE TYPES: ${batch.types}.
 ${batch.focus}
 - Geef in totaal ongeveer ${batch.aantal} voorzieningen voor deze types, verdeeld over de hele route${landen ? ` in ${landen}` : ''}.
+${alleenCampings && batch.soort !== 'overig' ? `\nFOCUSOPDRACHT: de reiziger vraagt om campings/camperplaatsen voor dag ${focusDag ?? ''}${focusEindpunt ? ` met dag-eindpunt ${focusEindpunt}` : ''}${focusCoords}. Geef uitsluitend locaties in de directe omgeving van dat dag-eindpunt (bij voorkeur binnen 10-15 km / max 20 minuten rijden), niet rond het vertrekpunt tenzij dat het dag-eindpunt is. Zet bij alle resultaten "aanbevolenDag": ${focusDag ?? 1}.` : ''}
 
 STRIKTE REGELS:
 - Verzin NIETS. Gebruik uitsluitend bestaande, verifieerbare namen, plaatsen en reële GPS-coördinaten (lat/lng).
@@ -177,6 +202,9 @@ Antwoord uitsluitend als JSON:
       );
 
       const alleVoorzieningen = batchUitkomsten.flat();
+      if (alleVoorzieningen.length === 0 && batches.length === 0) {
+        return NextResponse.json({ success: true, reisvoorzieningen: [] });
+      }
       if (alleVoorzieningen.length === 0) {
         throw new Error('Geen geldig JSON-formaat ontvangen voor reisvoorzieningen.');
       }
@@ -522,15 +550,15 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
           ? sanitizedProfiel.campingVoorkeur
           : 'Kleine Natuurcampings')
         : 'Geen campings meegenomen in de planning';
-      const gratisOvernachtenDeel = (!metCampings && !metHotels)
-        ? ', GEEN campings of camperplaatsen (de reiziger wil geen overnachtingen)'
+      const gratisOvernachtenDeel = !metCampings
+        ? ', GEEN campings of camperplaatsen meenemen (de reiziger wil geen campings)'
         : ', en ALTIJD 1-3 BESTAANDE, LEGALE gratis camperplaatsen/aires/Stellplätze per land/regio wanneer gratis overnachten daar volgens de lokale regels is toegestaan (type "camperplaats", "gratis": true, met regels/maximale verblijfsduur in de beschrijving; bij een verbod GEEN illegale wildkampeerplekken verzinnen en alleen legale alternatieven of niets)';
       const campingVoorzieningenInstructie = campingStrategie === 'mix'
-        ? `, meerdere ECHTE campings per regio (vooral voor campingdagen)${gratisOvernachtenDeel}`
+        ? `, meerdere ECHTE campings per regio/etappe (vooral voor campingdagen), steeds dicht bij het dag-eindpunt van de betreffende dag (bij voorkeur binnen 10 km) met "aanbevolenDag" van die dag${gratisOvernachtenDeel}`
         : campingStrategie === 'afwisselend'
-          ? `, meerdere ECHTE campings per regio voor de campingdagen (dag ${campingDagen.join(', ')})${gratisOvernachtenDeel}`
+          ? `, meerdere ECHTE campings per regio voor de campingdagen (dag ${campingDagen.join(', ')}), steeds dicht bij het dag-eindpunt van die dag (bij voorkeur binnen 10 km) met "aanbevolenDag"${gratisOvernachtenDeel}`
           : metCampings
-            ? `, meerdere ECHTE campings per regio (méér dan alleen de geplande overnachting)${gratisOvernachtenDeel}`
+            ? `, meerdere ECHTE campings per regio/etappe (méér dan alleen de geplande overnachting), steeds dicht bij het dag-eindpunt van de betreffende dag (bij voorkeur binnen 10 km) met "aanbevolenDag"${gratisOvernachtenDeel}`
             : gratisOvernachtenDeel;
       const overnachtingStatus = campingStrategie === 'alles'
         ? 'alle nachten op campings (behalve de terugreisdag)'
@@ -567,6 +595,9 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
                 : metCampings
                   ? `CAMPINGS & STOPPLAATSEN: elke bestemming/etappe-eindpunt moet een concrete camping/overnachting EN/OF concrete highlight(s) met coördinaten hebben, zodat er op de kaart altijd een zichtbare camping of bezienswaardigheid bij de stop hoort. Echte campings ${isFlyDrive ? 'en camperparken ter plekke' : '(liefst ACSI of bekende campings)'} met bestaande namen. ELKE dag krijgt een camping, BEHALVE de laatste dag (dan rijd je naar huis). Geef per camping de ECHTE plaats/regio en ECHTE GPS-coördinaten (lat/lng). Verzin NOOIT een campingnaam of coördinaat.`
                   : `GEEN CAMPINGS OF HOTELS: de reiziger wil geen campings en geen hotels in de planning. Laat 'acsiCamping' en overnachting-velden weg (of null) en noem geen campings of hotels in 'reisvoorzieningen'. Elke dag moet wel concrete highlight(s)/activiteiten met coördinaten hebben, zodat de kaart zichtbare stops toont. Verzin niets.`;
+      const overnachtingAfstandEis = metCampings
+        ? ' De gekozen camping voor elke overnachtingsdag moet dicht bij het dag-eindpunt van die dag liggen (bij voorkeur binnen 10 km / max 20 minuten rijden van het eindpunt) en niet dicht bij het vertrekpunt, tenzij het dag-eindpunt daar ligt of de reiziger expliciet om een korte eerste dag vraagt. Gebruik dezelfde plaats/regio als het dag-eindpunt en geef de juiste GPS-coördinaten van de camping.'
+        : '';
       const tolwegenVoorkeur = sanitizedProfiel?.tolwegenVoorkeur || 'Snelste en meest comfortabele route';
       const interesses = Array.isArray(sanitizedProfiel?.specifiekeInteresses) && sanitizedProfiel.specifiekeInteresses.length > 0
         ? sanitizedProfiel.specifiekeInteresses.join(', ')
@@ -623,7 +654,7 @@ ${!metCampings && !metHotels ? '- Campings en hotels: NIET meenemen in de planni
 STRIKTE EISEN VOOR RIJKE OUTPUT:
 1. Exact ${aantalDagen} opeenvolgende dagen in "dagPlanningsLijst". Dag 1 start in ${isFlyDrive ? aankomst : vertrek}. Eindpunt is ${isFlyDrive ? vertrek : landen}.
 2. Reële afstanden in kilometers en reële camper-reistijden in uren (campers rijden gemiddeld 75-90 km/u op hoofdwegen).
-3. ${overnachtingEis}
+3. ${overnachtingEis}${overnachtingAfstandEis}
 4. Echte, herkenbare wandelroutes met de officiële trailnaam, een concreet trailhead/startpunt (parkeerplaats of nabijgelegen dorp), reële afstand (km), wandeltijd en intensiteit. Gebruik geen generieke namen zoals "Natuurwandeling" of "Alternatieve wandeling" en verzin geen routes.
 5. PER DAG: voeg in "extraHighlights" minimaal 2 tot 4 concrete, ECHTE bezienswaardigheden/stops/viewpoints toe die bij die dag/etappe horen (naam + korte beschrijving + categorie). Voeg per highlight een realistische "bezoektijd" (bijv. "30 min", "1 uur", "1.5 uur") toe die aangeeft hoeveel tijd een camperreiziger daar realistisch spendeert.
 6. PER DAG: voeg 3 tot 4 "wandeling" objecten toe (dus meerdere opties per dag). Elke route heeft een bestaande, specifieke naam, startpunt, korte routeomschrijving, afstand in km, duur in uren/minuten, intensiteit en wandeltijd. Kies routes die daadwerkelijk bij de plaats/regio van die dag liggen. Als je geen concrete route kunt noemen, laat die wandeling weg in plaats van een naam of afstand te verzinnen. Varieer tussen eenvoudige en uitdagende routes. **BELANGRIJK: genereer over de HELE reis MINIMAAL 20 concrete wandelroutes in totaal (verdeel ze over de dagen; 3-4 per dag waar mogelijk). Het totale aantal wandelingen in de response mag nooit onder de 20 komen.**

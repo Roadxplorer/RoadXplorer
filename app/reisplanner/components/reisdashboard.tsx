@@ -997,16 +997,79 @@ export default function ReisDashboard({
     return out;
   }, [dagLijst]);
 
+  // Respecteer de keuze uit de wizard: bij 'geen campings' tonen we geen
+  // camping-/camperplaatssuggesties en vragen we er ook niet meer naar.
+  const magCampingsTonen = useMemo(() => {
+    const strategie = String((profiel as any)?.campingStrategie || '');
+    if (strategie) return strategie !== 'geen';
+    return profiel?.campingOvernachtingen !== false;
+  }, [profiel?.campingStrategie, profiel?.campingOvernachtingen]);
+
+  const haalDagAnkerCoordinaten = (dag: any): { lat: number; lng: number } | null => {
+    const kandidaten: Array<{ lat: unknown; lng: unknown }> = [];
+    if (dag?.acsiCamping && typeof dag.acsiCamping === 'object') kandidaten.push(dag.acsiCamping);
+    if (Array.isArray(dag?.extraHighlights)) {
+      for (const h of dag.extraHighlights) {
+        if (h && typeof h === 'object') kandidaten.push(h);
+      }
+    }
+    for (const k of kandidaten) {
+      const lat = Number(k?.lat);
+      const lng = Number(k?.lng);
+      if (Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0)) {
+        return { lat, lng };
+      }
+    }
+    return null;
+  };
+
   // Campings & camperplaatsen die ReX langs de route voorstelt (uit reisvoorzieningen).
-  const kampeerSuggesties = useMemo(
-    () =>
-      parseReisvoorzieningen(profiel?.reisvoorzieningen).filter(
-        (v) => v.type === 'camping' || v.type === 'camperplaats'
-      ),
-    [profiel?.reisvoorzieningen]
-  );
+  // Alleen suggesties die (volgens aanbevolenDag of GPS-afstand) bij de gekozen
+  // dag horen; dicht bij het dag-eindpunt eerst.
+  const kampeerSuggesties = useMemo(() => {
+    if (!magCampingsTonen) return [];
+    const alle = parseReisvoorzieningen(profiel?.reisvoorzieningen).filter(
+      (v) => v.type === 'camping' || v.type === 'camperplaats'
+    );
+    if (alle.length === 0) return [];
+    const dagNr = activeDayIdx + 1;
+    const anker = haalDagAnkerCoordinaten(dagLijst[activeDayIdx]);
+    const afstandKm = (lat1: number, lng1: number, lat2: number, lng2: number) => {
+      const rad = (graden: number) => (graden * Math.PI) / 180;
+      const dLat = rad(lat2 - lat1);
+      const dLng = rad(lng2 - lng1);
+      const a = Math.sin(dLat / 2) ** 2
+        + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLng / 2) ** 2;
+      return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    };
+    const verrijkt = alle.map((v) => ({
+      v,
+      dagMatch: v.aanbevolenDag === dagNr,
+      afstand: anker ? afstandKm(anker.lat, anker.lng, v.lat, v.lng) : Number.POSITIVE_INFINITY,
+    }));
+    let selectie = verrijkt.filter(
+      (x) => x.dagMatch || (Number.isFinite(x.afstand) && x.afstand <= 30)
+    );
+    if (selectie.length === 0) selectie = verrijkt;
+    selectie.sort((a, b) => {
+      if (Number.isFinite(a.afstand) && Number.isFinite(b.afstand)) {
+        if (Math.abs(a.afstand - b.afstand) > 0.5) return a.afstand - b.afstand;
+      } else if (Number.isFinite(a.afstand)) {
+        return -1;
+      } else if (Number.isFinite(b.afstand)) {
+        return 1;
+      }
+      if (a.dagMatch !== b.dagMatch) return a.dagMatch ? -1 : 1;
+      return a.v.naam.localeCompare(b.v.naam);
+    });
+    return selectie.map((x) => x.v);
+  }, [profiel?.reisvoorzieningen, magCampingsTonen, activeDayIdx, dagLijst]);
 
   const laadCamperSuggesties = async () => {
+    if (!magCampingsTonen) {
+      setToast('Je hebt geen campings gekozen in de wizard.');
+      return;
+    }
     if (rexUitgeschakeld) {
       openRexPopup('Campings en overnachtingen langs de route zoeken');
       return;
@@ -1014,15 +1077,24 @@ export default function ReisDashboard({
     if (ladenCampings) return;
     setLadenCampings(true);
     try {
+      const actieveDag = dagLijst[activeDayIdx];
+      const anker = haalDagAnkerCoordinaten(actieveDag);
+      const focusDag = activeDayIdx + 1;
+      const focusEindpunt = String(actieveDag?.eindpunt || '');
       const res = await fetch('/api/rex', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           actie: 'genereer_reisvoorzieningen',
+          profiel,
           dagPlanningsLijst: dagLijst,
           bestemming,
           vertrekLocatie: vertrek,
-          landen: [],
+          landen: Array.isArray((profiel as any)?.multiCountryLijst) ? (profiel as any).multiCountryLijst : [],
+          alleenCampings: true,
+          focusDag,
+          focusEindpunt,
+          ...(anker ? { focusLat: anker.lat, focusLng: anker.lng } : {}),
         }),
       });
       const data = await res.json();
@@ -1030,16 +1102,23 @@ export default function ReisDashboard({
         (v) => v.type === 'camping' || v.type === 'camperplaats'
       );
       if (nieuw.length === 0) {
-        setToast('ReX vond geen extra campings voor deze route');
+        setToast('ReX vond geen extra campings dicht bij dit dag-eindpunt');
         return;
       }
+      // Zorg dat nieuwe suggesties bij de actieve dag horen en dichtbij het
+      // dag-eindpunt liggen; de AI krijgt focusDag/focusEindpunt mee, hier
+      // vullen we ontbrekende aanbevolenDag vast in.
+      const nieuwMetDag = nieuw.map((v) => ({
+        ...v,
+        aanbevolenDag: typeof v.aanbevolenDag === 'number' ? v.aanbevolenDag : focusDag,
+      }));
       const bestaand = parseReisvoorzieningen(profiel?.reisvoorzieningen);
       const samen = [
         ...bestaand,
-        ...nieuw.filter((n) => !bestaand.some((b) => b.naam.toLowerCase() === n.naam.toLowerCase())),
+        ...nieuwMetDag.filter((n) => !bestaand.some((b) => b.naam.toLowerCase() === n.naam.toLowerCase())),
       ];
       if (onUpdateReisvoorzieningen) await onUpdateReisvoorzieningen(samen);
-      setToast(`${nieuw.length} campings/camperplaatsen toegevoegd`);
+      setToast(`${nieuwMetDag.length} campings/camperplaatsen dicht bij ${focusEindpunt || `dag ${focusDag}`} toegevoegd`);
     } catch {
       setToast('Kon geen campings ophalen');
     } finally {
@@ -4540,66 +4619,80 @@ export default function ReisDashboard({
                 </div>
               )}
 
-              {/* ReX campingsuggesties op de route */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-[10px] font-bold text-gray-500 uppercase">ReX campings op de route</p>
-                  <button
-                    type="button"
-                    onClick={laadCamperSuggesties}
-                    disabled={ladenCampings}
-                    className="text-[11px] font-bold text-[#0B7A7B] hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                  >
-                    {ladenCampings ? <Loader2 className="w-3 h-3 animate-spin" /> : <Bot className="w-3 h-3" />} Vraag ReX om meer info
-                  </button>
+              {/* ReX campingsuggesties dicht bij het dag-eindpunt */}
+              {!magCampingsTonen ? (
+                <div className="rounded-2xl border border-gray-200 bg-gray-50 p-3 text-xs text-gray-500 italic">
+                  Je hebt in de wizard gekozen voor geen campings. Campingsuggesties zijn daarom verborgen.
                 </div>
-                {kampeerSuggesties.length === 0 ? (
-                  <p className="text-xs text-gray-400 italic">
-                    Nog geen suggesties. Klik op "Vraag ReX om meer info" voor campings en gratis overnachtingsplekken langs je route.
-                  </p>
-                ) : (
-                  <div className="space-y-2 max-h-[300px] overflow-y-auto">
-                    {kampeerSuggesties.map((s) => (
-                      <div key={s.id} className="border border-gray-200 rounded-xl p-3 bg-white flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <p className="text-xs font-extrabold text-[#0B2735] truncate">{s.naam}</p>
-                            {s.type === 'camperplaats' && (
-                              <span className="text-[9px] font-extrabold bg-green-100 text-green-800 px-1.5 py-0.5 rounded-full">
-                                {s.gratis ? 'Gratis overnachten' : 'Camperplaats'}
-                              </span>
+              ) : (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[10px] font-bold text-gray-500 uppercase">
+                      ReX campings dicht bij {dagLijst[activeDayIdx]?.eindpunt || 'het dag-eindpunt'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={laadCamperSuggesties}
+                      disabled={ladenCampings}
+                      className="text-[11px] font-bold text-[#0B7A7B] hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                    >
+                      {ladenCampings ? <Loader2 className="w-3 h-3 animate-spin" /> : <Bot className="w-3 h-3" />} Vraag ReX om meer info
+                    </button>
+                  </div>
+                  {kampeerSuggesties.length === 0 ? (
+                    <p className="text-xs text-gray-400 italic">
+                      Nog geen suggesties dicht bij dit dag-eindpunt. Klik op "Vraag ReX om meer info".
+                    </p>
+                  ) : (
+                    <div className="space-y-2 max-h-[300px] overflow-y-auto">
+                      {kampeerSuggesties.map((s) => (
+                        <div key={s.id} className="border border-gray-200 rounded-xl p-3 bg-white flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <p className="text-xs font-extrabold text-[#0B2735] truncate">{s.naam}</p>
+                              {s.type === 'camperplaats' && (
+                                <span className="text-[9px] font-extrabold bg-green-100 text-green-800 px-1.5 py-0.5 rounded-full">
+                                  {s.gratis ? 'Gratis overnachten' : 'Camperplaats'}
+                                </span>
+                              )}
+                              {s.aanbevolenDag && (
+                                <span className="text-[9px] font-extrabold bg-[#0B7A7B]/10 text-[#0B7A7B] px-1.5 py-0.5 rounded-full">
+                                  Dag {s.aanbevolenDag}
+                                </span>
+                              )}
+                            </div>
+                            {s.plaats && (
+                              <p className="text-[10px] text-gray-400 flex items-center gap-1 mt-0.5">
+                                <MapPin className="w-3 h-3" /> {s.plaats}
+                              </p>
+                            )}
+                            {s.beschrijving && (
+                              <p className="text-[11px] text-gray-500 leading-snug mt-1">{s.beschrijving}</p>
                             )}
                           </div>
-                          {s.plaats && (
-                            <p className="text-[10px] text-gray-400 flex items-center gap-1 mt-0.5">
-                              <MapPin className="w-3 h-3" /> {s.plaats}
-                            </p>
-                          )}
-                          {s.beschrijving && (
-                            <p className="text-[11px] text-gray-500 leading-snug mt-1">{s.beschrijving}</p>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateDag(activeDayIdx, {
+                                acsiCamping: {
+                                  naam: s.naam,
+                                  kenmerk: s.type === 'camperplaats' ? 'Camperplaats / gratis overnachten' : 'Camping',
+                                  plaats: s.plaats || '',
+                                  ...(s.lat && s.lng ? { lat: s.lat, lng: s.lng } : {}),
+                                },
+                              });
+                              setToast(`"${s.naam}" gekoppeld aan ${dagLijst[activeDayIdx]?.dagNr || 'deze dag'}`);
+                            }}
+                            className="shrink-0 bg-[#0B7A7B] hover:bg-teal-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg cursor-pointer whitespace-nowrap"
+                          >
+                            Koppel aan {dagLijst[activeDayIdx]?.dagNr || 'dag'}
+                          </button>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            updateDag(activeDayIdx, {
-                              acsiCamping: {
-                                naam: s.naam,
-                                kenmerk: s.type === 'camperplaats' ? 'Camperplaats / gratis overnachten' : 'Camping',
-                                plaats: s.plaats || '',
-                              },
-                            });
-                            setToast(`"${s.naam}" gekoppeld aan ${dagLijst[activeDayIdx]?.dagNr || 'deze dag'}`);
-                          }}
-                          className="shrink-0 bg-[#0B7A7B] hover:bg-teal-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg cursor-pointer whitespace-nowrap"
-                        >
-                          Koppel aan {dagLijst[activeDayIdx]?.dagNr || 'dag'}
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Eigen camping toevoegen */}
               <div className="bg-[#F8FAFB] border border-gray-200 rounded-2xl p-3.5 space-y-2">
