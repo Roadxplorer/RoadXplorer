@@ -238,7 +238,10 @@ function relatieveTijd(iso?: string | null | undefined): string {
 function eersteOnvolledigeStap(p: any): Stap {
   // Bestaande (gegenereerde) planning → altijd direct het dashboard, ook voor
   // oudere opgeslagen reizen zonder nieuwere velden zoals campingOvernachtingen.
-  if (Array.isArray(p?.dagPlanningsLijst) && p.dagPlanningsLijst.length > 0) return 'overzicht_afronding';
+  if (
+    (Array.isArray(p?.dagPlanningsLijst) && p.dagPlanningsLijst.length > 0) ||
+    p?._generation?.status === 'done'
+  ) return 'overzicht_afronding';
   if (!p?.gezelschap) return 'gezelschap';
   if (!p.datumsFlexibel && !(p.startDatum && p.eindDatum) && !(p.totaalNachten > 0)) return 'datums';
   if (!(typeof p.bestemming === 'string' && p.bestemming.trim()) && !(Array.isArray(p.multiCountryLijst) && p.multiCountryLijst.length > 0)) return 'reisstijl';
@@ -819,11 +822,13 @@ export default function ReisplannerPage() {
         setIsSharedMode(true);
         setShareRole(data.share_role === 'view' ? 'view' : 'edit');
         setBellenAan(data.bellenAan ?? true);
-        // Bestaande gedeelde reis met een dagplanning openen direct in het
-        // reisdashboard (niet opnieuw in de chatwizard/lobby belanden).
+        // Bestaande gedeelde reis met een dagplanning of afgeronde generatie
+        // openen direct in het reisdashboard (niet opnieuw in de
+        // chatwizard/lobby belanden).
         if (
-          Array.isArray(data.plan_data?.dagPlanningsLijst) &&
-          data.plan_data.dagPlanningsLijst.length > 0
+          (Array.isArray(data.plan_data?.dagPlanningsLijst) &&
+            data.plan_data.dagPlanningsLijst.length > 0) ||
+          data.plan_data?._generation?.status === 'done'
         ) {
           setStap('overzicht_afronding');
         }
@@ -1206,13 +1211,14 @@ export default function ReisplannerPage() {
         setSharedGestart(sessionStarted);
         if (sessionStarted && gateOpenTokenRef.current !== sharedToken) {
           gateOpenTokenRef.current = sharedToken;
-          const heeftBestaandeDagen =
-            Array.isArray(data.plan_data?.dagPlanningsLijst) &&
-            data.plan_data.dagPlanningsLijst.length > 0;
-          // Bestaande reis met dagplanning: na het invullen van de naam direct
-          // in het dashboard blijven, niet terugvallen naar de eerste
-          // onvolledige wizardstap.
-          setStap(heeftBestaandeDagen ? 'overzicht_afronding' : eersteOnvolledigeStap(profiel));
+          const heeftBestaandePlanning =
+            (Array.isArray(data.plan_data?.dagPlanningsLijst) &&
+              data.plan_data.dagPlanningsLijst.length > 0) ||
+            data.plan_data?._generation?.status === 'done';
+          // Bestaande reis met dagplanning of afgeronde generatie: na het
+          // invullen van de naam direct in het dashboard blijven, niet
+          // terugvallen naar de eerste onvolledige wizardstap.
+          setStap(heeftBestaandePlanning ? 'overzicht_afronding' : eersteOnvolledigeStap(profiel));
         }
         if (naam) {
           const mij = (data.plan_data._participants || []).find((p: any) => p.name === naam);
@@ -1623,6 +1629,9 @@ export default function ReisplannerPage() {
           // Alleen de penhouder stuurt stapwijzigingen door; negeer een
           // eventuele oude tab die (als viewer) een andere stap meldt.
           if (waarde.by && penHolderNaamRef.current && waarde.by !== penHolderNaamRef.current) return;
+          // Een reiziger die al in het dashboard van een bestaande reis staat,
+          // mag door een verlate/oude stap-broadcast niet terug naar de wizard.
+          if (stapRef.current === 'overzicht_afronding' && waarde.stap !== 'overzicht_afronding') return;
           const geldigeStappen = ['gezelschap', 'reisstijl', 'datums', 'voertuig_keuze', 'voertuig_details', 'tempo_budget', 'genereren_klaar', 'overzicht_afronding'];
           if (geldigeStappen.includes(waarde.stap) && waarde.stap !== stapRef.current) {
             pendingBroadcastStapRef.current = { token: sharedToken, stap: waarde.stap, at: Date.now() };
