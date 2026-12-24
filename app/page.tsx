@@ -49,43 +49,6 @@ const FEATURES = [
   { icon: ShieldCheck, titel: 'Altijd actueel', sub: 'Live tolwegen, ferry & regels' },
 ];
 
-function RoutePin({
-  positionClass,
-  titel,
-  sub,
-  icon: Icon,
-  bgPos,
-}: {
-  positionClass: string;
-  titel: string;
-  sub: string;
-  icon: React.ComponentType<{ className?: string }>;
-  bgPos: string;
-}) {
-  return (
-    <div className={`absolute ${positionClass} z-20 flex flex-col items-center pointer-events-none`}>
-      <div className="relative flex flex-col items-center">
-        <span className="absolute -top-3 h-16 w-16 rounded-full bg-[#E9C16F]/35 blur-2xl" />
-        <span className="relative flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-[#04151E]/80 via-[#071B25]/60 to-[#04151E]/80 border border-[#E9C16F]/50 shadow-[0_0_20px_rgba(214,162,58,0.35)] ring-1 ring-[#E9C16F]/60">
-          <span className="absolute inset-1 rounded-full border border-[#E9C16F]/25" />
-          <Icon className="relative w-4 h-4 sm:w-5 sm:h-5 text-[#E9C16F] drop-shadow-[0_0_8px_rgba(214,162,58,0.5)]" />
-        </span>
-        <span className="w-2.5 h-2.5 rotate-45 bg-[#E9C16F]/60 border-r border-b border-[#E9C16F]/40 -mt-1.5 shadow-md" />
-      </div>
-      <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-white/20 bg-[#071B25]/42 backdrop-blur-2xl px-2 py-1.5 shadow-2xl">
-        <span
-          className="w-10 h-10 rounded-lg overflow-hidden border border-white/20 shrink-0 bg-cover"
-          style={{ backgroundImage: `url('${HOMEPAGE_BG}')`, backgroundPosition: bgPos }}
-        />
-        <div className="min-w-0 pr-1">
-          <p className="text-[10px] font-black text-white leading-tight whitespace-nowrap">{titel}</p>
-          <p className="text-[9px] font-medium text-white/65 leading-tight mt-0.5 whitespace-nowrap">{sub}</p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export default function Home() {
   const [populaireReizen, setPopulaireReizen] = useState<PopulaireReis[]>([]);
   const [populaireLaadt, setPopulaireLaadt] = useState(true);
@@ -231,15 +194,6 @@ export default function Home() {
 
             {/* RIGHT — routekaart met echte markers, foto-kaartjes en route-lijn */}
             <div className="hidden lg:block lg:col-span-5 relative h-[600px]" aria-hidden="true">
-
-              {/* Locatie-pins met foto-kaartjes */}
-              <RoutePin
-                positionClass="left-[2%] top-[58%]"
-                titel="Fjord Camping"
-                sub="Camping aan het water"
-                icon={Tent}
-                bgPos="35% 70%"
-              />
 
               {/* Dagkaart */}
               <div className="absolute -right-40 bottom-[140px] z-10 w-[220px] rounded-2xl border border-white/20 bg-[#071B25]/42 backdrop-blur-2xl shadow-2xl p-3.5">
