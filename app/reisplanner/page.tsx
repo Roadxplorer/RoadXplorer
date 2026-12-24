@@ -2644,7 +2644,7 @@ export default function ReisplannerPage() {
       lijst.findIndex((q: any) => String(q?.name || '').trim().toLowerCase() === String(p.name).trim().toLowerCase()) === index
     );
   const sharedBanner = isSharedMode ? (
-    <div className="w-full px-3 sm:px-5 lg:px-8 mt-4">
+    <div className="w-full">
       <div className="bg-white rounded-2xl border border-[#0B7A7B]/30 shadow-sm px-4 py-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <p className="text-xs font-bold text-[#0B2735] flex-1 min-w-0 sm:min-w-[220px]">
@@ -2795,7 +2795,7 @@ export default function ReisplannerPage() {
           </div>
 
           <div className="flex items-center flex-wrap gap-2">
-            {heeftBestaandPlan && (
+            {heeftBestaandPlan && !isDashboardView && (
               <div className="flex items-center bg-white/10 p-0.5 rounded-xl border border-white/15 backdrop-blur-xs">
                 <button
                   type="button"
@@ -2824,7 +2824,7 @@ export default function ReisplannerPage() {
               </div>
             )}
 
-            { (
+            {!isDashboardView && (
               <button
                 type="button"
                 onClick={() => {
@@ -2907,7 +2907,9 @@ export default function ReisplannerPage() {
       ) : isSharedMode ? (
         /* GEGEDEELDE REIS (via ?t=<token>) — geen login vereist */
         <>
-        {sharedBanner}
+        {!isDashboardView && sharedBanner && (
+          <div className="w-full px-3 sm:px-5 lg:px-8 mt-4 print:hidden">{sharedBanner}</div>
+        )}
         {sharedGestart && !isDashboardView ? (
           <>
             <div className="w-full px-2 sm:px-4 lg:px-6 mt-4 pb-safe">
@@ -2972,6 +2974,7 @@ export default function ReisplannerPage() {
                 reisCode={isSharedMode ? sharedToken : eigenReiscode}
                 reisModus={isSharedMode ? 'shared' : 'personal'}
                 onSaveReiscode={!isSharedMode ? slaOpReiscode : undefined}
+                samenBanner={isSharedMode ? sharedBanner : null}
               />
             </div>
           </>
@@ -3177,6 +3180,7 @@ export default function ReisplannerPage() {
                 reisCode={isSharedMode ? sharedToken : eigenReiscode}
                 reisModus={isSharedMode ? 'shared' : 'personal'}
                 onSaveReiscode={!isSharedMode ? slaOpReiscode : undefined}
+                samenBanner={isSharedMode ? sharedBanner : null}
           />
         </div>
         </>

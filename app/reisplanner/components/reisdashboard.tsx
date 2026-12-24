@@ -116,6 +116,8 @@ interface ReisDashboardProps {
   kaartTegenRanden?: boolean;
   /** Donker kaartenpalet (zoals het live reisdossier), alleen kleuren (Mijn reis). */
   donkereKaarten?: boolean;
+  /** Gedeelde-samenwerkingsbalk; wordt onder de reiscode getoond. */
+  samenBanner?: React.ReactNode;
   /** Reiscode voor opslaan/delen/bevestigen (solo of gedeeld). */
   reisCode?: string | null;
   reisModus?: 'shared' | 'personal';
@@ -156,6 +158,7 @@ export default function ReisDashboard({
   reisCode = null,
   reisModus = 'personal',
   onSaveReiscode,
+  samenBanner,
   rexUitgeschakeld = false,
 }: ReisDashboardProps) {
   const bestemming = displayBestemming || profiel?.bestemming || 'Nog te kiezen';
@@ -2772,6 +2775,10 @@ export default function ReisDashboard({
               </button>
             </div>
           </div>
+        )}
+
+        {samenBanner && (
+          <div className="mt-1.5 print:hidden">{samenBanner}</div>
         )}
 
         </div>
