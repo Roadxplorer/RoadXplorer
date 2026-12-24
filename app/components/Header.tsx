@@ -309,7 +309,7 @@ function HeaderContent() {
                 <Button variant="secondary" onClick={() => openAuthModal('signup')} className="border-white/70 text-white hover:bg-white/10">
                   {translations.cta.register}
                 </Button>
-                <Button variant="secondary" onClick={() => { window.location.href = '/reisplanner?start=1'; }} className="border-white/70 text-white hover:bg-white/10">
+                <Button variant="secondary" onClick={handleOpenReisplanner} className="border-gold/70 text-gold hover:bg-gold/10">
                   Plan met ReX
                 </Button>
               </div>
