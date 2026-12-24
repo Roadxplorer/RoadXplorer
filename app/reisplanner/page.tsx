@@ -1206,7 +1206,13 @@ export default function ReisplannerPage() {
         setSharedGestart(sessionStarted);
         if (sessionStarted && gateOpenTokenRef.current !== sharedToken) {
           gateOpenTokenRef.current = sharedToken;
-          setStap(eersteOnvolledigeStap(profiel));
+          const heeftBestaandeDagen =
+            Array.isArray(data.plan_data?.dagPlanningsLijst) &&
+            data.plan_data.dagPlanningsLijst.length > 0;
+          // Bestaande reis met dagplanning: na het invullen van de naam direct
+          // in het dashboard blijven, niet terugvallen naar de eerste
+          // onvolledige wizardstap.
+          setStap(heeftBestaandeDagen ? 'overzicht_afronding' : eersteOnvolledigeStap(profiel));
         }
         if (naam) {
           const mij = (data.plan_data._participants || []).find((p: any) => p.name === naam);
@@ -1442,6 +1448,12 @@ export default function ReisplannerPage() {
     }
     if (houderStapAt) {
       lastFollowedStepRef.current = { token: sharedToken, houder: penHolderNaamServer || '', stapAt: houderStapAt };
+    }
+    // De reiziger bevindt zich al in het reisdashboard van een bestaande reis;
+    // een verouderde penhouder-presence (bijv. 'genereren_klaar') mag hem daar
+    // niet meer uit trekken.
+    if (stapRef.current === 'overzicht_afronding' && houderStap !== 'overzicht_afronding') {
+      return;
     }
     setStap((prev) => (prev === houderStap ? prev : (houderStap as Stap)));
   }, [isSharedMode, sharedGestart, mijnGestart, isPenHolder, penHolderNaamServer, sharedPlanData, sharedToken]);
