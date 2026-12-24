@@ -16,7 +16,6 @@ import {
   Leaf,
   Users2,
   Mountain,
-  Sparkles,
   CalendarCheck,
   Heart,
   Clock,
@@ -233,28 +232,6 @@ export default function Home() {
 
             {/* RIGHT — routekaart met echte markers, foto-kaartjes en route-lijn */}
             <div className="hidden lg:block lg:col-span-5 relative h-[600px]" aria-hidden="true">
-
-              {/* Route status card */}
-              <div className="absolute -top-6 right-0 z-10 w-[270px] rounded-2xl border border-white/20 bg-[#071B25]/42 backdrop-blur-2xl shadow-2xl p-4">
-                <div className="flex items-center gap-2 text-[11px] font-bold text-white/85">
-                  <span className="w-6 h-6 rounded-lg bg-white/15 flex items-center justify-center">
-                    <Sparkles className="w-3.5 h-3.5 text-[#E9C16F]" />
-                  </span>
-                  RoadXplorer ReX — Jouw reisassistent
-                </div>
-                <p className="mt-3 text-lg font-black text-white flex items-center gap-2">
-                  Route gereed! <span className="text-base">🧭</span>
-                </p>
-                <p className="text-xs font-semibold text-white/75 mt-0.5">1.420 km · 14 dagen · 18 stops</p>
-                <ul className="mt-3 space-y-1.5 text-[11px] font-medium text-white/85">
-                  {['Route berekend voor Camper & Caravan', 'Geschikte campings geselecteerd', '12 verborgen parels toegevoegd'].map((t) => (
-                    <li key={t} className="flex items-center gap-2">
-                      <Check className="w-3 h-3 text-[#8FE3DB] shrink-0" />
-                      {t}
-                    </li>
-                  ))}
-                </ul>
-              </div>
 
               {/* Locatie-pins met foto-kaartjes */}
               <RoutePin
