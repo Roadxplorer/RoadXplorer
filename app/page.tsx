@@ -15,7 +15,6 @@ import {
   ShieldCheck,
   Leaf,
   Users2,
-  Star,
   Mountain,
   Sparkles,
   CalendarCheck,
@@ -289,21 +288,6 @@ export default function Home() {
                 <p className="text-[10px] font-medium text-white/80 flex items-center gap-1.5 mt-1">
                   <MapPin className="w-3 h-3 text-[#E9C16F]" /> Stop: Gudbrandsjuvet
                 </p>
-              </div>
-
-              {/* Review-kaart met foto */}
-              <div className="absolute -left-10 bottom-0 z-10 w-[220px] rounded-2xl border border-white/20 bg-[#071B25]/42 backdrop-blur-2xl shadow-2xl p-3 flex items-center gap-3">
-                <span
-                  className="w-14 h-14 rounded-xl border border-white/20 shrink-0 bg-cover shadow-inner"
-                  style={{ backgroundImage: `url('${HOMEPAGE_BG}')`, backgroundPosition: '62% 42%' }}
-                />
-                <div className="min-w-0">
-                  <p className="text-[11px] font-black text-white">Noorwegen Klassieker</p>
-                  <div className="flex items-center gap-0.5 mt-0.5 text-[#E9C16F]">
-                    {[0, 1, 2, 3, 4].map((i) => <Star key={i} className="w-2.5 h-2.5 fill-current" />)}
-                  </div>
-                  <p className="text-[9px] font-medium text-white/65 mt-0.5">4.9/5 · 1.2k reizen</p>
-                </div>
               </div>
             </div>
           </div>
