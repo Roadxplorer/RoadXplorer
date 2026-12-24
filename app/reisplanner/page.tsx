@@ -819,6 +819,14 @@ export default function ReisplannerPage() {
         setIsSharedMode(true);
         setShareRole(data.share_role === 'view' ? 'view' : 'edit');
         setBellenAan(data.bellenAan ?? true);
+        // Bestaande gedeelde reis met een dagplanning openen direct in het
+        // reisdashboard (niet opnieuw in de chatwizard/lobby belanden).
+        if (
+          Array.isArray(data.plan_data?.dagPlanningsLijst) &&
+          data.plan_data.dagPlanningsLijst.length > 0
+        ) {
+          setStap('overzicht_afronding');
+        }
         // Oude gedeelde plannen kunnen de placeholder 'Gedeelde reis' als
         // bestemming bevatten; normaliseer naar leeg zodat het veld echt
         // leeg is en de wizard naar een bestemming vraagt.
