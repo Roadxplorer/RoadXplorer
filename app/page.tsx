@@ -15,7 +15,6 @@ import {
   ShieldCheck,
   Leaf,
   Users2,
-  Mountain,
   CalendarCheck,
   Heart,
   Clock,
@@ -240,13 +239,6 @@ export default function Home() {
                 sub="Camping aan het water"
                 icon={Tent}
                 bgPos="35% 70%"
-              />
-              <RoutePin
-                positionClass="left-[34%] top-[44%]"
-                titel="Verborgen Meer"
-                sub="Verborgen parel"
-                icon={Mountain}
-                bgPos="55% 45%"
               />
 
               {/* Dagkaart */}
