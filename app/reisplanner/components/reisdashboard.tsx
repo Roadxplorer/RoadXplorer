@@ -1009,7 +1009,63 @@ export default function ReisDashboard({
     return profiel?.campingOvernachtingen !== false;
   }, [profiel?.campingStrategie, profiel?.campingOvernachtingen]);
 
-  const haalDagAnkerCoordinaten = (dag: any): { lat: number; lng: number } | null => {
+  const [eindpuntCoords, setEindpuntCoords] = useState<Record<number, { lat: number; lng: number }>>({});
+  const actieveDagEindpunt = String(dagLijst[activeDayIdx]?.eindpunt || '').trim();
+
+  useEffect(() => {
+    const dag = dagLijst[activeDayIdx];
+    if (!dag) return;
+    const directLat = Number(dag?.eindpuntLat ?? dag?.eindpuntCoords?.lat ?? dag?.eindpunt_coords?.lat);
+    const directLng = Number(dag?.eindpuntLng ?? dag?.eindpuntCoords?.lng ?? dag?.eindpunt_coords?.lng);
+    if (Number.isFinite(directLat) && Number.isFinite(directLng)) {
+      setEindpuntCoords((prev) => (
+        prev[activeDayIdx]?.lat === directLat && prev[activeDayIdx]?.lng === directLng
+          ? prev
+          : { ...prev, [activeDayIdx]: { lat: directLat, lng: directLng } }
+      ));
+      return;
+    }
+    if (!actieveDagEindpunt) return;
+    let cancelled = false;
+    const controller = new AbortController();
+    (async () => {
+      try {
+        const res = await fetch('/api/geo', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            items: [{ key: `dag-${activeDayIdx}`, query: actieveDagEindpunt }],
+          }),
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const c = data?.coordinaten?.[`dag-${activeDayIdx}`];
+        if (!cancelled && c && Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lng))) {
+          setEindpuntCoords((prev) => ({ ...prev, [activeDayIdx]: { lat: Number(c.lat), lng: Number(c.lng) } }));
+        }
+      } catch {
+        /* geen eindpuntcoördinaten beschikbaar */
+      }
+    })();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [activeDayIdx, actieveDagEindpunt, dagLijst]);
+
+  const haalDagAnkerCoordinaten = (dag: any, dagIdx?: number): { lat: number; lng: number } | null => {
+    const directLat = Number(dag?.eindpuntLat ?? dag?.eindpuntCoords?.lat ?? dag?.eindpunt_coords?.lat);
+    const directLng = Number(dag?.eindpuntLng ?? dag?.eindpuntCoords?.lng ?? dag?.eindpunt_coords?.lng);
+    if (Number.isFinite(directLat) && Number.isFinite(directLng) && !(directLat === 0 && directLng === 0)) {
+      return { lat: directLat, lng: directLng };
+    }
+    if (dagIdx !== undefined && eindpuntCoords[dagIdx]) {
+      return eindpuntCoords[dagIdx];
+    }
+    // Zolang het dag-eindpunt nog niet gegeocodeerd is, val NIET terug op de
+    // (mogelijk bij het vertrekpunt gekozen) camping/highlight-coördinaten.
+    if (String(dag?.eindpunt || '').trim()) return null;
     const kandidaten: Array<{ lat: unknown; lng: unknown }> = [];
     if (dag?.acsiCamping && typeof dag.acsiCamping === 'object') kandidaten.push(dag.acsiCamping);
     if (Array.isArray(dag?.extraHighlights)) {
@@ -1037,7 +1093,7 @@ export default function ReisDashboard({
     );
     if (alle.length === 0) return [];
     const dagNr = activeDayIdx + 1;
-    const anker = haalDagAnkerCoordinaten(dagLijst[activeDayIdx]);
+    const anker = haalDagAnkerCoordinaten(dagLijst[activeDayIdx], activeDayIdx);
     const afstandKm = (lat1: number, lng1: number, lat2: number, lng2: number) => {
       const rad = (graden: number) => (graden * Math.PI) / 180;
       const dLat = rad(lat2 - lat1);
@@ -1067,7 +1123,7 @@ export default function ReisDashboard({
       return a.v.naam.localeCompare(b.v.naam);
     });
     return selectie.map((x) => x.v);
-  }, [profiel?.reisvoorzieningen, magCampingsTonen, activeDayIdx, dagLijst]);
+  }, [profiel?.reisvoorzieningen, magCampingsTonen, activeDayIdx, dagLijst, eindpuntCoords]);
 
   const laadCamperSuggesties = async () => {
     if (!magCampingsTonen) {
@@ -1082,7 +1138,7 @@ export default function ReisDashboard({
     setLadenCampings(true);
     try {
       const actieveDag = dagLijst[activeDayIdx];
-      const anker = haalDagAnkerCoordinaten(actieveDag);
+      const anker = haalDagAnkerCoordinaten(actieveDag, activeDayIdx);
       const focusDag = activeDayIdx + 1;
       const focusEindpunt = String(actieveDag?.eindpunt || '');
       const res = await fetch('/api/rex', {

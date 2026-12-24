@@ -2,6 +2,10 @@ export type VerblijfType = 'camping' | 'camperplaats' | 'hotel' | 'bnb' | 'vakan
 
 export function bepaalVerblijfType(accommodatie: any): VerblijfType {
   if (!accommodatie) return 'camping';
+  const expliciet = String(accommodatie?.verblijfType || accommodatie?.verblijftype || '').trim().toLowerCase();
+  if (expliciet === 'camping' || expliciet === 'camperplaats' || expliciet === 'hotel' || expliciet === 'bnb' || expliciet === 'vakantiehuis' || expliciet === 'overig') {
+    return expliciet;
+  }
   const tekst = `${accommodatie?.kenmerk || ''} ${accommodatie?.type || ''} ${accommodatie?.categorie || ''} ${accommodatie?.naam || ''} ${accommodatie?.beschrijving || ''}`.toLowerCase();
   if (/bed\s*&\s*breakfast|\bb\s*&\s*b\b|\bbnb\b|bed and breakfast/.test(tekst)) return 'bnb';
   if (/vakantiehuis|vakantiewoning|chalet|appartement|bungalow|villa|gîte|gite/.test(tekst)) return 'vakantiehuis';

@@ -20,7 +20,10 @@ import {
   Route,
   Caravan,
   BedDouble,
-  Mouse
+  Mouse,
+  Eye,
+  EyeOff,
+  ChevronDown
 } from 'lucide-react';
 import PremiumDashboardIcon from './premium-dashboard-icon';
 import { getCampingLinks } from '@/lib/campinglinks';
@@ -80,7 +83,14 @@ interface HighlightItem {
   coords: LatLng | null;
   pos?: LatLng | null;
   raw: any;
+  dagIdx?: number;
+  source?: 'algemeen' | 'dag';
+  island?: boolean;
+  ferryNodig?: boolean;
+  ferryInfo?: string;
 }
+
+type MapLaagKey = 'geplandeHighlights' | 'nietGeplandeHighlights' | 'campings' | 'accommodaties';
 
 /* ------------------------------------------------------------------ */
 /*  Helpers (pas deze aan als jullie dag-datastructuur andere velden   */
@@ -310,6 +320,76 @@ export default function InteractieveKaart({
   const [voorzieningenBusy, setVoorzieningenBusy] = useState(false);
   const [scrollZoom, setScrollZoom] = useState(false);
 
+  // Kaartlagen, individueel verborgen markers en dagfilter. Alleen markers en
+  // legenda worden gefilterd; de routelijn blijft altijd de volledige reis.
+  const [laagZichtbaar, setLaagZichtbaar] = useState<Record<MapLaagKey, boolean>>({
+    geplandeHighlights: true,
+    nietGeplandeHighlights: true,
+    campings: true,
+    accommodaties: true,
+  });
+  const [verborgenMarkers, setVerborgenMarkers] = useState<Record<string, boolean>>({});
+  const [kaartDag, setKaartDag] = useState<'alle' | number>('alle');
+  const [filtersHersteld, setFiltersHersteld] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem('rx_kaart_filters');
+      if (raw) {
+        const opgeslagen = JSON.parse(raw);
+        if (opgeslagen?.laagZichtbaar) {
+          setLaagZichtbaar({
+            geplandeHighlights: opgeslagen.laagZichtbaar.geplandeHighlights !== false,
+            nietGeplandeHighlights: opgeslagen.laagZichtbaar.nietGeplandeHighlights !== false,
+            campings: opgeslagen.laagZichtbaar.campings !== false,
+            accommodaties: opgeslagen.laagZichtbaar.accommodaties !== false,
+          });
+        }
+        if (opgeslagen?.verborgenMarkers && typeof opgeslagen.verborgenMarkers === 'object') {
+          setVerborgenMarkers(opgeslagen.verborgenMarkers);
+        }
+      }
+    } catch {
+      /* localStorage niet beschikbaar */
+    } finally {
+      setFiltersHersteld(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!filtersHersteld) return;
+    try {
+      window.localStorage.setItem('rx_kaart_filters', JSON.stringify({ laagZichtbaar, verborgenMarkers }));
+    } catch {
+      /* localStorage niet beschikbaar */
+    }
+  }, [laagZichtbaar, verborgenMarkers, filtersHersteld]);
+
+  const toggleMarkerVerborgen = (key: string) => {
+    setVerborgenMarkers((prev) => {
+      const next = { ...prev };
+      if (next[key]) delete next[key];
+      else next[key] = true;
+      return next;
+    });
+  };
+  const toonAllesOpKaart = () => {
+    setLaagZichtbaar({ geplandeHighlights: true, nietGeplandeHighlights: true, campings: true, accommodaties: true });
+    setVerborgenMarkers({});
+    setShowFerry(true);
+    setShowTankstation(true);
+    setShowSupermarkt(true);
+    setShowCamperplaats(true);
+    setKaartDag('alle');
+  };
+  const verbergAllesOpKaart = () => {
+    setLaagZichtbaar({ geplandeHighlights: false, nietGeplandeHighlights: false, campings: false, accommodaties: false });
+    setShowFerry(false);
+    setShowTankstation(false);
+    setShowSupermarkt(false);
+    setShowCamperplaats(false);
+  };
+
   const voorzieningen = useMemo<Reisvoorziening[]>(
     () => parseReisvoorzieningen(reisvoorzieningen),
     [reisvoorzieningen]
@@ -347,20 +427,19 @@ export default function InteractieveKaart({
 
   const zichtbareVoorzieningen = useMemo(
     () =>
-      voorzieningen.filter((v) =>
-        v.type === 'ferry'
-          ? showFerry
-          : v.type === 'tankstation'
-          ? showTankstation
-          : v.type === 'supermarkt'
-          ? showSupermarkt
-          : v.type === 'camping'
-          ? true
-          : v.type === 'camperplaats'
-          ? showCamperplaats
-          : true
-      ),
-    [voorzieningen, showFerry, showTankstation, showSupermarkt, showCamperplaats]
+      voorzieningen.filter((v) => {
+        if (v.type === 'ferry' && !showFerry) return false;
+        if (v.type === 'tankstation' && !showTankstation) return false;
+        if (v.type === 'supermarkt' && !showSupermarkt) return false;
+        if ((v.type === 'camping' || v.type === 'camperplaats') && !laagZichtbaar.campings) return false;
+        if (v.type === 'camperplaats' && !showCamperplaats) return false;
+        if (verborgenMarkers[`rv-${v.id}`]) return false;
+        if (kaartDag !== 'alle') {
+          if (typeof v.aanbevolenDag !== 'number' || v.aanbevolenDag !== kaartDag + 1) return false;
+        }
+        return true;
+      }),
+    [voorzieningen, showFerry, showTankstation, showSupermarkt, showCamperplaats, laagZichtbaar.campings, verborgenMarkers, kaartDag]
   );
 
   const destFallback: LatLng = bestemming.toLowerCase().includes('noorwegen')
@@ -415,13 +494,18 @@ export default function InteractieveKaart({
         const verblijfType: VerblijfType = camping && typeof camping === 'object'
           ? bepaalVerblijfType(camping)
           : 'camping';
+        const eindpuntCoord: LatLng | null = (() => {
+          const lat = num(dag?.eindpuntLat ?? dag?.eindpuntCoords?.lat ?? dag?.eindpunt_coords?.lat);
+          const lng = num(dag?.eindpuntLng ?? dag?.eindpuntCoords?.lng ?? dag?.eindpunt_coords?.lng);
+          return lat !== null && lng !== null ? [lat, lng] : null;
+        })();
         list.push({
           key: `camping-${idx}`,
           kind: isHotelVerblijf(verblijfType) ? 'verblijf' : 'camping',
           dayIdx: idx,
           label: campingNaam,
           query: `${campingNaam} ${campingPlaats || bestemming}`,
-          coords: pickCoords(camping) || pickCoords(dag),
+          coords: pickCoords(camping) || eindpuntCoord || pickCoords(dag),
           raw: camping,
           verblijfType,
         });
@@ -445,28 +529,64 @@ export default function InteractieveKaart({
     return list;
   }, [dagLijst, vertrek, bestemming]);
 
-  const highlights: HighlightItem[] = useMemo(
-    () =>
-      (bezienswaardigheden || [])
-        .map((h: any) => {
-          const naam = h?.naam || h?.titel || h?.name;
-          if (!naam) return null;
-          return {
-            key: String(h.id ?? naam),
-            naam,
-            beschrijving: h.beschrijving || h.omschrijving || h.description,
-            query: `${naam} ${h.plaats || h.regio || bestemming}`,
-            coords: pickCoords(h),
-            raw: h,
-          } as HighlightItem;
-        })
-        .filter(Boolean) as HighlightItem[],
-    [bezienswaardigheden, bestemming]
-  );
+  const highlights: HighlightItem[] = useMemo(() => {
+    const perNaam = new Map<string, HighlightItem>();
+    const voegToe = (h: any, dagIdx?: number) => {
+      const naam = String(h?.naam || h?.titel || h?.name || '').trim();
+      if (!naam) return;
+      const norm = naam.toLowerCase();
+      const coords = pickCoords(h);
+      const island = h?.island === true || h?.isEiland === true || h?.ferryNodig === true;
+      const ferryInfo = [h?.ferryNaam, h?.ferryMaatschappij, h?.ferryVertrekhaven && h?.ferryAankomsthaven ? `${h.ferryVertrekhaven} → ${h.ferryAankomsthaven}` : null]
+        .filter(Boolean)
+        .join(' · ');
+      const bestaand = perNaam.get(norm);
+      if (bestaand) {
+        if (!bestaand.coords && coords) bestaand.coords = coords;
+        if (bestaand.dagIdx === undefined && dagIdx !== undefined) bestaand.dagIdx = dagIdx;
+        if (island) { bestaand.island = true; bestaand.ferryNodig = true; }
+        if (ferryInfo && !bestaand.ferryInfo) bestaand.ferryInfo = ferryInfo;
+        const bestaandRaw = bestaand.raw || {};
+        bestaand.raw = {
+          ...h,
+          ...bestaandRaw,
+          lat: bestaandRaw.lat ?? h?.lat,
+          lng: bestaandRaw.lng ?? h?.lng,
+          foto: bestaandRaw.foto || h?.foto,
+        };
+        return;
+      }
+      const key = String(h.id ?? (dagIdx !== undefined ? `dag-${dagIdx + 1}-${norm.replace(/[^a-z0-9]+/g, '-')}` : naam));
+      perNaam.set(norm, {
+        key,
+        naam,
+        beschrijving: h?.beschrijving || h?.omschrijving || h?.description,
+        query: `${naam} ${h?.plaats || h?.regio || bestemming}`,
+        coords,
+        raw: h,
+        dagIdx,
+        source: dagIdx !== undefined ? 'dag' : 'algemeen',
+        island,
+        ferryNodig: island,
+        ferryInfo: ferryInfo || undefined,
+      });
+    };
+    (bezienswaardigheden || []).forEach((h: any) => voegToe(h));
+    (dagLijst || []).forEach((dag: any, idx: number) => {
+      if (Array.isArray(dag?.extraHighlights)) dag.extraHighlights.forEach((h: any) => voegToe(h, idx));
+    });
+    return [...perNaam.values()];
+  }, [bezienswaardigheden, dagLijst, bestemming]);
 
-  /* Highlights filteren op geselecteerde landen */
+  /* Highlights filteren op geselecteerde landen; highlights uit de dagplanning
+     zijn leidend en blijven altijd zichtbaar. */
   const filteredHighlights = useMemo(
-    () => filterHighlightsByLanden(highlights, landen),
+    () => highlights.filter((h) => {
+      if (h.dagIdx !== undefined || h.source === 'dag') return true;
+      if (!h.coords) return true;
+      if (!landen || landen.length === 0) return true;
+      return landen.some((land) => inLand(h.coords![0], h.coords![1], land));
+    }),
     [highlights, landen]
   );
 
@@ -483,10 +603,43 @@ export default function InteractieveKaart({
     if (!queries.length) return;
     setGeoBusy(true);
     (async () => {
-      for (const q of queries) {
-        const c = await geocode(q);
-        if (cancelled) return;
-        setCoordsMap((prev) => ({ ...prev, [q]: c }));
+      // Batchgewijs via de D1-geocache; alleen bij falen terugvallen op de
+      // langzame Nominatim-fallback.
+      for (let i = 0; i < queries.length; i += 5) {
+        const chunk = queries.slice(i, i + 5);
+        let opgelost = false;
+        try {
+          const res = await fetch('/api/geo', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ items: chunk.map((q) => ({ key: q, query: q })) }),
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const resultaat = data?.coordinaten || {};
+            if (cancelled) return;
+            setCoordsMap((prev) => {
+              const next = { ...prev };
+              chunk.forEach((q) => {
+                const c = resultaat[q];
+                next[q] = c && Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lng))
+                  ? [Number(c.lat), Number(c.lng)]
+                  : null;
+              });
+              return next;
+            });
+            opgelost = true;
+          }
+        } catch {
+          opgelost = false;
+        }
+        if (!opgelost) {
+          for (const q of chunk) {
+            const c = await geocode(q);
+            if (cancelled) return;
+            setCoordsMap((prev) => ({ ...prev, [q]: c }));
+          }
+        }
       }
       if (!cancelled) setGeoBusy(false);
     })();
@@ -520,7 +673,7 @@ export default function InteractieveKaart({
   const planned: Record<string, number> = useMemo(() => {
     const result: Record<string, number> = {};
     filteredHighlights.forEach((h) => {
-      const idx = dagLijst.findIndex((d) => dagBevatHighlight(d, h.naam));
+      const idx = h.dagIdx !== undefined ? h.dagIdx : dagLijst.findIndex((d) => dagBevatHighlight(d, h.naam));
       if (idx >= 0) result[h.key] = idx;
     });
     return { ...result, ...added };
@@ -568,6 +721,8 @@ export default function InteractieveKaart({
     highlightsResolved.forEach((h) => {
       const dagIdx = planned[h.key];
       if (dagIdx === undefined || !h.pos) return;
+      // Eiland-/veerboot-highlights niet als rijdende waypoint meesturen.
+      if (h.island || h.ferryNodig) return;
       const lijst = highlightsPerDag.get(dagIdx) || [];
       if (lijst.length < 3) lijst.push(h.pos);
       highlightsPerDag.set(dagIdx, lijst);
@@ -800,6 +955,10 @@ export default function InteractieveKaart({
       if (!s.pos) return;
       // Alleen start, campings en hotels/accommodaties tonen; dagstops en bestemming blijven in de route.
       if (s.kind !== 'start' && s.kind !== 'camping' && s.kind !== 'verblijf') return;
+      if (s.kind === 'camping' && !laagZichtbaar.campings) return;
+      if (s.kind === 'verblijf' && !laagZichtbaar.accommodaties) return;
+      if (s.kind !== 'start' && verborgenMarkers[s.key]) return;
+      if (s.kind !== 'start' && s.dayIdx !== undefined && kaartDag !== 'alle' && s.dayIdx !== kaartDag) return;
       let icon;
       let popup = '';
       if (s.kind === 'start') {
@@ -877,7 +1036,14 @@ export default function InteractieveKaart({
       if (!h.pos) return;
       const plannedDay = planned[h.key];
       const isPlanned = plannedDay !== undefined;
+      if (isPlanned && !laagZichtbaar.geplandeHighlights) return;
+      if (!isPlanned && !laagZichtbaar.nietGeplandeHighlights) return;
+      if (kaartDag !== 'alle' && (!isPlanned || plannedDay !== kaartDag)) return;
+      if (verborgenMarkers[`hl-${h.key}`]) return;
       const icon = isPlanned ? highlightPlannedMarker(plannedDay !== undefined ? plannedDay + 1 : undefined) : highlightAvailableMarker();
+      const ferryWarning = (h.island || h.ferryNodig)
+        ? `<div style="margin-top:7px;padding:6px 8px;border-radius:8px;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.45);color:#FDE68A;font-size:10px;font-weight:800;">⚠ Eilandhighlight – veerboot nodig${h.ferryInfo ? ` · ${esc(h.ferryInfo)}` : ''}</div>`
+        : '';
 
       const el = document.createElement('div');
       el.style.minWidth = '260px';
@@ -905,6 +1071,7 @@ export default function InteractieveKaart({
             </div>
           </div>
           <div class="rex-popup-text">${esc(h.beschrijving || 'Mooie bezienswaardigheid op de bestemming.')}</div>
+          ${ferryWarning}
           <div style="display:flex; gap:6px; align-items:center; margin-top:9px;">
             <select class="rex-popup-select" data-role="day">${options}</select>
             <button class="rex-popup-btn rex-popup-btn--gold" data-role="add" style="white-space:nowrap;">
@@ -1079,7 +1246,7 @@ export default function InteractieveKaart({
       ankerLaag.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapReady, routeLine, stopsResolved, highlightsResolved, planned, dayLabels, zichtbareVoorzieningen]);
+  }, [mapReady, routeLine, stopsResolved, highlightsResolved, planned, dayLabels, zichtbareVoorzieningen, laagZichtbaar, verborgenMarkers, kaartDag]);
 
   /* ---------- Acties ---------- */
   const focusMarker = (markerKey: string, pos: LatLng | null) => {
@@ -1189,8 +1356,50 @@ export default function InteractieveKaart({
               </button>
             </div>
 
+            <div className="flex items-center gap-1.5 border-t border-gray-100 px-1.5 py-1.5">
+              <MapPin className="w-3.5 h-3.5 shrink-0 text-[#0B7A7B]" />
+              <select
+                value={kaartDag === 'alle' ? 'alle' : String(kaartDag)}
+                onChange={(e) => setKaartDag(e.target.value === 'alle' ? 'alle' : Number(e.target.value))}
+                className="min-w-0 flex-1 rounded-md border border-gray-200 bg-white/90 px-1.5 py-1 text-[10px] font-bold text-[#0B2735] outline-none focus:border-[#0B7A7B]"
+                aria-label="Filter kaart op dag"
+                title="Filter kaart op dag"
+              >
+                <option value="alle">Alle dagen</option>
+                {dayLabels.map((label, idx) => (
+                  <option key={idx} value={idx}>{label}</option>
+                ))}
+              </select>
+            </div>
+
             {showLegenda && (
               <div className="p-2.5 border-t border-gray-100 max-h-[34dvh] sm:max-h-[60vh] overflow-y-auto">
+                <div className="grid grid-cols-2 gap-1 pb-2 mb-2 border-b border-gray-100">
+                  {([
+                    ['geplandeHighlights', 'Geplande highlights'],
+                    ['nietGeplandeHighlights', 'Niet-gepland'],
+                    ['campings', 'Campings'],
+                    ['accommodaties', 'Accommodaties'],
+                  ] as Array<[MapLaagKey, string]>).map(([key, label]) => {
+                    const zichtbaar = laagZichtbaar[key];
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setLaagZichtbaar((prev) => ({ ...prev, [key]: !prev[key] }))}
+                        aria-pressed={zichtbaar}
+                        className={`flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[10px] font-bold transition cursor-pointer ${
+                          zichtbaar ? 'bg-[#EEF9F9] text-[#0B2735] border border-[#0B7A7B]/25' : 'bg-gray-100 text-gray-400 border border-transparent'
+                        }`}
+                      >
+                        {zichtbaar ? <Eye className="w-3 h-3 shrink-0 text-[#0B7A7B]" /> : <EyeOff className="w-3 h-3 shrink-0" />}
+                        <span className="truncate">{label}</span>
+                      </button>
+                    );
+                  })}
+                  <button type="button" onClick={toonAllesOpKaart} className="rounded-md border border-gray-200 px-1.5 py-1 text-[9px] font-extrabold text-[#0B2735] hover:bg-gray-50 col-span-1">Alles tonen</button>
+                  <button type="button" onClick={verbergAllesOpKaart} className="rounded-md border border-gray-200 px-1.5 py-1 text-[9px] font-extrabold text-gray-600 hover:bg-gray-50 col-span-1">Alles verbergen</button>
+                </div>
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2 px-1 py-1 font-bold text-[#0B2735]">
                     <span className="w-5 h-5 rounded-full bg-gradient-to-br from-[#122F3C] to-[#0B2735] text-[#F3D58A] ring-2 ring-[#E9C16F]/70 shadow-sm flex items-center justify-center">
@@ -1309,53 +1518,78 @@ export default function InteractieveKaart({
                         Geen campings in deze planning. Kies in de wizard een campingoptie of ververs de voorzieningen.
                       </p>
                     )}
-                    {campingStops.map((c) => (
-                      <button
-                        key={c.key}
-                        type="button"
-                        onClick={() => focusStop(c.key, c.pos, c.query)}
-                        className={`w-full flex items-center gap-2 px-1 py-1 rounded-md text-left transition cursor-pointer ${c.pos ? 'hover:bg-gray-50' : 'opacity-90'}`}
-                        title={c.pos ? 'Gepland — klik om te tonen' : 'Gepland — klik om de locatie te zoeken'}
-                      >
-                        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#14836B] to-[#0B5446] text-[#F7E7B8] ring-1 ring-[#E9C16F]/65 shadow-sm">
-                          <Tent className="w-2.5 h-2.5" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[10px] font-bold text-[#0B2735]">{c.label}</span>
-                          <span className="block text-[9px] font-bold text-[#0B7A7B]">
-                            {c.dayIdx !== undefined
-                              ? `Gepland · ${dayLabels[c.dayIdx] || `Dag ${c.dayIdx + 1}`}`
-                              : 'Gepland'}
-                          </span>
-                        </span>
-                      </button>
-                    ))}
+                    {campingStops.map((c) => {
+                      const verborgen = Boolean(verborgenMarkers[c.key]);
+                      return (
+                        <div key={c.key} className={`flex items-center gap-0.5 rounded-md hover:bg-gray-50 transition ${verborgen ? 'opacity-45' : ''}`}>
+                          <button
+                            type="button"
+                            onClick={() => focusStop(c.key, c.pos, c.query)}
+                            className={`min-w-0 flex-1 flex items-center gap-2 px-1 py-1 text-left transition cursor-pointer ${c.pos ? '' : 'opacity-90'}`}
+                            title={c.pos ? 'Gepland — klik om te tonen' : 'Gepland — klik om de locatie te zoeken'}
+                          >
+                            <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#14836B] to-[#0B5446] text-[#F7E7B8] ring-1 ring-[#E9C16F]/65 shadow-sm">
+                              <Tent className="w-2.5 h-2.5" />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[10px] font-bold text-[#0B2735]">{c.label}</span>
+                              <span className="block text-[9px] font-bold text-[#0B7A7B]">
+                                {c.dayIdx !== undefined
+                                  ? `Gepland · ${dayLabels[c.dayIdx] || `Dag ${c.dayIdx + 1}`}`
+                                  : 'Gepland'}
+                              </span>
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => toggleMarkerVerborgen(c.key)}
+                            className="shrink-0 p-1 rounded hover:bg-gray-200 text-gray-500 cursor-pointer"
+                            title={verborgen ? 'Camping op kaart tonen' : 'Camping op kaart verbergen'}
+                            aria-label={verborgen ? 'Camping op kaart tonen' : 'Camping op kaart verbergen'}
+                          >
+                            {verborgen ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                          </button>
+                        </div>
+                      );
+                    })}
                     {onGeplandeCampings.map((v) => {
                       const vPos: LatLng | null = typeof v.lat === 'number' && typeof v.lng === 'number' ? [v.lat, v.lng] : null;
                       const vQuery = `${v.naam} ${v.plaats || bestemming}`;
+                      const markerKey = `rv-${v.id}`;
+                      const verborgen = Boolean(verborgenMarkers[markerKey]);
                       return (
-                        <button
-                          key={v.id}
-                          type="button"
-                          onClick={() => focusStop(`rv-${v.id}`, vPos, vQuery)}
-                          className="w-full flex items-center gap-2 px-1 py-1 rounded-md text-left hover:bg-gray-50 transition cursor-pointer"
-                          title="Suggestie — klik om te tonen"
-                        >
-                          <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#1790AC] to-[#0B6177] text-[#ECFEFF] ring-1 ring-white/30 shadow-sm">
-                            <Tent className="w-2.5 h-2.5" />
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-[10px] font-bold text-[#0B2735]">{v.naam}</span>
-                            <span className="block text-[9px] font-bold text-[#0B6F89]">
-                              Suggestie
-                              {typeof v.aanbevolenDag === 'number' && dayLabels[v.aanbevolenDag - 1]
-                                ? ` · ${dayLabels[v.aanbevolenDag - 1]}`
-                                : v.plaats
-                                  ? ` · ${v.plaats}`
-                                  : ''}
+                        <div key={v.id} className={`flex items-center gap-0.5 rounded-md hover:bg-gray-50 transition ${verborgen ? 'opacity-45' : ''}`}>
+                          <button
+                            type="button"
+                            onClick={() => focusStop(markerKey, vPos, vQuery)}
+                            className="min-w-0 flex-1 flex items-center gap-2 px-1 py-1 text-left transition cursor-pointer"
+                            title="Suggestie — klik om te tonen"
+                          >
+                            <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#1790AC] to-[#0B6177] text-[#ECFEFF] ring-1 ring-white/30 shadow-sm">
+                              <Tent className="w-2.5 h-2.5" />
                             </span>
-                          </span>
-                        </button>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[10px] font-bold text-[#0B2735]">{v.naam}</span>
+                              <span className="block text-[9px] font-bold text-[#0B6F89]">
+                                Suggestie
+                                {typeof v.aanbevolenDag === 'number' && dayLabels[v.aanbevolenDag - 1]
+                                  ? ` · ${dayLabels[v.aanbevolenDag - 1]}`
+                                  : v.plaats
+                                    ? ` · ${v.plaats}`
+                                    : ''}
+                              </span>
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => toggleMarkerVerborgen(markerKey)}
+                            className="shrink-0 p-1 rounded hover:bg-gray-200 text-gray-500 cursor-pointer"
+                            title={verborgen ? 'Campingsuggestie op kaart tonen' : 'Campingsuggestie op kaart verbergen'}
+                            aria-label={verborgen ? 'Campingsuggestie op kaart tonen' : 'Campingsuggestie op kaart verbergen'}
+                          >
+                            {verborgen ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                          </button>
+                        </div>
                       );
                     })}
                   </div>
@@ -1373,8 +1607,9 @@ export default function InteractieveKaart({
                         const verblijfType = h.verblijfType || 'hotel';
                         const plaats = String(h.raw?.plaats || h.raw?.regio || '').trim();
                         const links = getVerblijfLinks(h.label, plaats, verblijfType, h.raw?.affiliateUrl || h.raw?.website);
+                        const verborgen = Boolean(verborgenMarkers[h.key]);
                         return (
-                          <div key={h.key} className="flex items-center gap-1 rounded-md px-1 py-1 hover:bg-gray-50">
+                          <div key={h.key} className={`flex items-center gap-1 rounded-md px-1 py-1 hover:bg-gray-50 ${verborgen ? 'opacity-45' : ''}`}>
                             <button
                               type="button"
                               onClick={() => focusStop(h.key, h.pos, h.query)}
@@ -1390,6 +1625,15 @@ export default function InteractieveKaart({
                                   {verblijfTypeLabel(verblijfType)}{h.dayIdx !== undefined ? ` · ${dayLabels[h.dayIdx] || `Dag ${h.dayIdx + 1}`}` : ''}
                                 </span>
                               </span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleMarkerVerborgen(h.key)}
+                              className="shrink-0 p-1 rounded hover:bg-gray-200 text-gray-500 cursor-pointer"
+                              title={verborgen ? 'Accommodatie op kaart tonen' : 'Accommodatie op kaart verbergen'}
+                              aria-label={verborgen ? 'Accommodatie op kaart tonen' : 'Accommodatie op kaart verbergen'}
+                            >
+                              {verborgen ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                             </button>
                             <a
                               href={links.directUrl || links.zoekUrl}
@@ -1420,24 +1664,39 @@ export default function InteractieveKaart({
                     {highlightsGesorteerd.map((h) => {
                       const dayIdx = planned[h.key];
                       const isPlanned = dayIdx !== undefined;
+                      const markerKey = `hl-${h.key}`;
+                      const verborgen = Boolean(verborgenMarkers[markerKey]);
                       return (
-                        <button
-                          key={h.key}
-                          type="button"
-                          disabled={!h.pos}
-                          onClick={() => focusMarker(`hl-${h.key}`, h.pos)}
-                          className="w-full flex items-center gap-2 px-1 py-1 rounded-md hover:bg-gray-50 text-left disabled:opacity-50 transition"
-                        >
-                          <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full shadow-sm ${isPlanned ? 'bg-gradient-to-br from-[#F1CE7E] to-[#D6A23A] text-[#0B2735] ring-1 ring-white/50' : 'bg-gradient-to-br from-[#122F3C] to-[#0B2735] text-[#E9C16F] ring-1 ring-[#E9C16F]/70'}`}>
-                            <Star className="w-2.5 h-2.5 fill-current" />
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-[10px] font-bold text-[#0B2735]">{h.naam}</span>
-                            <span className={`block text-[9px] font-bold ${isPlanned ? 'text-[#9A6B18]' : 'text-[#0B4455]'}`}>
-                              {isPlanned ? `Gepland in ${dayLabels[dayIdx] || `Dag ${dayIdx + 1}`}` : 'Nog niet gepland'}
+                        <div key={h.key} className={`flex items-center gap-0.5 rounded-md hover:bg-gray-50 transition ${verborgen ? 'opacity-45' : ''}`}>
+                          <button
+                            type="button"
+                            disabled={!h.pos}
+                            onClick={() => focusMarker(markerKey, h.pos)}
+                            className="min-w-0 flex-1 flex items-center gap-2 px-1 py-1 text-left disabled:opacity-50 cursor-pointer"
+                          >
+                            <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full shadow-sm ${isPlanned ? 'bg-gradient-to-br from-[#F1CE7E] to-[#D6A23A] text-[#0B2735] ring-1 ring-white/50' : 'bg-gradient-to-br from-[#122F3C] to-[#0B2735] text-[#E9C16F] ring-1 ring-[#E9C16F]/70'}`}>
+                              <Star className="w-2.5 h-2.5 fill-current" />
                             </span>
-                          </span>
-                        </button>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[10px] font-bold text-[#0B2735]">
+                                {h.naam}
+                                {(h.island || h.ferryNodig) && <span title="Eilandhighlight – veerboot nodig"> ⚠</span>}
+                              </span>
+                              <span className={`block text-[9px] font-bold ${isPlanned ? 'text-[#9A6B18]' : 'text-[#0B4455]'}`}>
+                                {isPlanned ? `Gepland in ${dayLabels[dayIdx] || `Dag ${dayIdx + 1}`}` : 'Nog niet gepland'}
+                              </span>
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => toggleMarkerVerborgen(markerKey)}
+                            className="shrink-0 p-1 rounded hover:bg-gray-200 text-gray-500 cursor-pointer"
+                            title={verborgen ? 'Highlight op kaart tonen' : 'Highlight op kaart verbergen'}
+                            aria-label={verborgen ? 'Highlight op kaart tonen' : 'Highlight op kaart verbergen'}
+                          >
+                            {verborgen ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                          </button>
+                        </div>
                       );
                     })}
                   </div>
@@ -1582,6 +1841,52 @@ export default function InteractieveKaart({
           </div>
 
           <div className="p-3 space-y-3">
+            <section className="p-3 rounded-xl bg-white/[0.045] border border-white/10 space-y-2">
+              <p className="font-black text-[10px] text-[#E9C16F] uppercase tracking-[0.14em]">Kaartfilters</p>
+              <div className="flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 shrink-0 text-[#D6A23A]" />
+                <select
+                  value={kaartDag === 'alle' ? 'alle' : String(kaartDag)}
+                  onChange={(e) => setKaartDag(e.target.value === 'alle' ? 'alle' : Number(e.target.value))}
+                  className="min-w-0 flex-1 rounded-md border border-white/20 bg-[#0B2735]/80 px-2 py-1 text-[10px] font-bold text-white outline-none"
+                  aria-label="Filter kaart op dag"
+                >
+                  <option value="alle">Alle dagen</option>
+                  {dayLabels.map((label, idx) => (
+                    <option key={idx} value={idx}>{label}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-1">
+                {([
+                  ['geplandeHighlights', 'Geplande highlights'],
+                  ['nietGeplandeHighlights', 'Niet-gepland'],
+                  ['campings', 'Campings'],
+                  ['accommodaties', 'Accommodaties'],
+                ] as Array<[MapLaagKey, string]>).map(([key, label]) => {
+                  const zichtbaar = laagZichtbaar[key];
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setLaagZichtbaar((prev) => ({ ...prev, [key]: !prev[key] }))}
+                      aria-pressed={zichtbaar}
+                      className={`flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[9px] font-bold transition cursor-pointer ${
+                        zichtbaar ? 'bg-white/10 text-white border border-white/15' : 'bg-white/5 text-gray-500 border border-transparent'
+                      }`}
+                    >
+                      {zichtbaar ? <Eye className="w-3 h-3 shrink-0 text-[#D6A23A]" /> : <EyeOff className="w-3 h-3 shrink-0" />}
+                      <span className="truncate">{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="flex gap-1">
+                <button type="button" onClick={toonAllesOpKaart} className="flex-1 rounded-md border border-white/15 bg-white/10 px-1.5 py-1 text-[9px] font-extrabold text-white hover:bg-white/20">Alles tonen</button>
+                <button type="button" onClick={verbergAllesOpKaart} className="flex-1 rounded-md border border-white/15 bg-white/5 px-1.5 py-1 text-[9px] font-extrabold text-gray-300 hover:bg-white/10">Alles verbergen</button>
+              </div>
+            </section>
+
             <section className="p-3 rounded-xl bg-white/[0.045] border border-white/10">
               <p className="font-black text-[10px] text-[#E9C16F] uppercase tracking-[0.14em] mb-3">Route</p>
               <ul className="space-y-2">
@@ -1676,12 +1981,14 @@ export default function InteractieveKaart({
                 {highlightsGesorteerd.map((h) => {
                   const dayIdx = planned[h.key];
                   const isPlanned = dayIdx !== undefined;
+                  const markerKey = `hl-${h.key}`;
+                  const verborgen = Boolean(verborgenMarkers[markerKey]);
                   return (
-                    <li key={h.key}>
+                    <li key={h.key} className={`flex items-start gap-0.5 rounded-lg hover:bg-white/10 ${verborgen ? 'opacity-45' : ''}`}>
                       <button
-                        onClick={() => focusMarker(`hl-${h.key}`, h.pos)}
+                        onClick={() => focusMarker(markerKey, h.pos)}
                         disabled={!h.pos}
-                        className="w-full text-left flex items-start gap-2 hover:bg-white/10 rounded-lg px-2 py-1.5 disabled:opacity-50"
+                        className="min-w-0 flex-1 text-left flex items-start gap-2 px-2 py-1.5 disabled:opacity-50 cursor-pointer"
                       >
                         <span
                           className={`mt-0.5 w-5 h-5 shrink-0 rounded-full flex items-center justify-center ring-1 shadow-sm ${
@@ -1693,7 +2000,10 @@ export default function InteractieveKaart({
                           <Star className="w-3 h-3 fill-current" />
                         </span>
                         <span className="min-w-0">
-                          <span className="block font-bold truncate text-[10px]">{h.naam}</span>
+                          <span className="block font-bold truncate text-[10px]">
+                            {h.naam}
+                            {(h.island || h.ferryNodig) && <span title="Eilandhighlight – veerboot nodig"> ⚠</span>}
+                          </span>
                           <span className="block text-[9px] text-gray-400">
                             {isPlanned
                               ? `In planning · ${dayLabels[dayIdx] ?? ''}`
@@ -1702,6 +2012,15 @@ export default function InteractieveKaart({
                               : 'Locatie wordt gezocht…'}
                           </span>
                         </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleMarkerVerborgen(markerKey)}
+                        className="shrink-0 p-1.5 rounded-lg text-gray-400 hover:bg-white/10 hover:text-white cursor-pointer"
+                        title={verborgen ? 'Highlight op kaart tonen' : 'Highlight op kaart verbergen'}
+                        aria-label={verborgen ? 'Highlight op kaart tonen' : 'Highlight op kaart verbergen'}
+                      >
+                        {verborgen ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                       </button>
                     </li>
                   );

@@ -36,6 +36,27 @@ async function vraagGeminiMetFallback(apiKey: string, payload: any, timeoutMs = 
   throw new Error(laatsteFout);
 }
 
+function normaliseerDagVerblijf(dag: any): any {
+  if (!dag || typeof dag !== 'object') return dag;
+  const c = dag.acsiCamping;
+  if (!c || typeof c !== 'object') return dag;
+  const expliciet = String(c.verblijfType || c.verblijftype || '').trim().toLowerCase();
+  let type = ['camping', 'camperplaats', 'hotel', 'bnb', 'vakantiehuis', 'overig'].includes(expliciet) ? expliciet : '';
+  if (!type) {
+    const tekst = `${c.kenmerk || ''} ${c.naam || ''} ${c.beschrijving || ''}`.toLowerCase();
+    type = /vakantiehuis|villa|chalet|vakantiewoning/.test(tekst)
+      ? 'vakantiehuis'
+      : /b\s*&\s*b|\bbnb\b|bed\s*&\s*breakfast/.test(tekst)
+        ? 'bnb'
+        : /hotel/.test(tekst)
+          ? 'hotel'
+          : /camperplaats|aire|stellplatz/.test(tekst)
+            ? 'camperplaats'
+            : 'camping';
+  }
+  return { ...dag, acsiCamping: { ...c, verblijfType: type } };
+}
+
 function parseJSONSafe(text: string) {
   const trimmed = String(text || '').trim();
   const zonderFence = trimmed.startsWith('```')
@@ -545,6 +566,44 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
         : [];
       const overigeOvernachtingsDagen = Array.from({ length: maxOvernachtingsDag }, (_, index) => index + 1)
         .filter((dag) => !campingDagen.includes(dag));
+
+      // Deterministische verdeling voor 'mix': ongeveer 50/50 campings en
+      // overige accommodaties, en elk gekozen overig type komt minimaal één
+      // keer voor zodra er genoeg overnachtingsdagen zijn.
+      const overnachtingsDagen = Array.from({ length: maxOvernachtingsDag }, (_, index) => index + 1);
+      const andereTypesKort = andereTypes.length > 0 ? andereTypes : ['hotel'];
+      const typeLabelsKort: Record<string, string> = { camping: 'camping', hotel: 'hotel', bnb: 'B&B', vakantiehuis: 'vakantiehuis' };
+      const overnachtingToewijzing: Record<number, string> = {};
+      if (campingStrategie === 'mix' && andereTypes.length > 0) {
+        const campingAantalMix = Math.min(
+          overnachtingsDagen.length,
+          Math.max(1, Math.round(overnachtingsDagen.length / 2))
+        );
+        const campingDagenMix = overnachtingsDagen
+          .filter((_, index) => index % 2 === 0)
+          .slice(0, campingAantalMix);
+        const overigeDagenMix = overnachtingsDagen.filter((dag) => !campingDagenMix.includes(dag));
+        campingDagenMix.forEach((dag) => { overnachtingToewijzing[dag] = 'camping'; });
+        overigeDagenMix.forEach((dag, index) => {
+          overnachtingToewijzing[dag] = andereTypesKort[index % andereTypesKort.length];
+        });
+      } else if (campingStrategie === 'afwisselend' && andereTypes.length > 0) {
+        campingDagen.forEach((dag) => { overnachtingToewijzing[dag] = 'camping'; });
+        overigeOvernachtingsDagen.forEach((dag, index) => {
+          overnachtingToewijzing[dag] = andereTypesKort[index % andereTypesKort.length];
+        });
+      } else if (campingStrategie === 'geen' && andereTypes.length > 0) {
+        overnachtingsDagen.forEach((dag, index) => {
+          overnachtingToewijzing[dag] = andereTypesKort[index % andereTypesKort.length];
+        });
+      }
+      const overnachtingVerdelingTekst = overnachtingsDagen
+        .filter((dag) => overnachtingToewijzing[dag])
+        .map((dag) => `dag ${dag}: ${typeLabelsKort[overnachtingToewijzing[dag]] || overnachtingToewijzing[dag]}`)
+        .join(', ');
+      const overnachtingVerdelingInstructie = overnachtingVerdelingTekst
+        ? `\n- VERPLICHTE OVERNACHTINGSVERDELING (volg exact): ${overnachtingVerdelingTekst}. Elk gekozen overig type (${andereTypes.join(', ')}) moet minimaal één keer voorkomen zodra er genoeg overnachtingsdagen zijn. Zet per dag het juiste type in "acsiCamping.verblijfType" en gebruik in "kenmerk" het werkelijke type (bijv. "Hotel • ...", "B&B • ...", "Vakantiehuis • ...").`
+        : '';
       const campingVoorkeur = metCampings
         ? (sanitizedProfiel?.campingVoorkeur && sanitizedProfiel.campingVoorkeur !== 'Kwaliteitscampings met goede faciliteiten'
           ? sanitizedProfiel.campingVoorkeur
@@ -576,16 +635,16 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
                   ? 'campings'
                   : 'geen campings en geen hotels';
       const andereKenmerkVoorbeeld = andereTypes.length > 0
-        ? `${andereTypeKenmerken[andereTypes[0]]} • ${hotelComfort} • bestaande voorzieningen`
+        ? `${andereTypes.map((t) => `${andereTypeKenmerken[t]} • ${hotelComfort}`).join(' / ')} • bestaande voorzieningen`
         : `Hotel • ${hotelComfort} • bestaande voorzieningen`;
       const overnachtingEis = campingStrategie === 'geen'
         ? (andereTypes.length > 0
-          ? `GEEN CAMPINGS: de reiziger wil niet op campings overnachten, wel in ${andereTypeTekst} (comfort & budget: ${hotelComfort}). Elke overnachtingsdag (behalve de laatste terugreisdag) krijgt een bestaande accommodatie uit de gekozen types in het "acsiCamping"-veld, met in "kenmerk" o.a. "${andereKenmerkVoorbeeld}". Geef altijd de ECHTE plaats/regio en ECHTE GPS-coördinaten (lat/lng). Verzin NOOIT een naam of coördinaat en noem nergens campings of camperplaatsen als overnachting.`
+          ? `GEEN CAMPINGS: de reiziger wil niet op campings overnachten, wel in ${andereTypeTekst} (comfort & budget: ${hotelComfort}). Volg de verplichte overnachtingsverdeling hierboven exact. Elke overnachtingsdag (behalve de laatste terugreisdag) krijgt een bestaande accommodatie uit de gekozen types in het "acsiCamping"-veld, met het juiste "verblijfType" en in "kenmerk" het werkelijke type (bijv. "${andereKenmerkVoorbeeld}"). Geef altijd de ECHTE plaats/regio en ECHTE GPS-coördinaten (lat/lng). Verzin NOOIT een naam of coördinaat en noem nergens campings of camperplaatsen als overnachting.`
           : `GEEN CAMPINGS OF HOTELS: de reiziger wil geen campings en geen andere accommodaties in de planning. Laat 'acsiCamping' en overnachting-velden weg (of null) en noem geen campings, hotels, B&B's of vakantiehuizen in 'reisvoorzieningen'. Elke dag moet wel concrete highlight(s)/activiteiten met coördinaten hebben, zodat de kaart zichtbare stops toont. Verzin niets.`)
         : campingStrategie === 'mix'
-        ? `MIX CAMPINGS & ANDERE ACCOMMODATIES: de reiziger wil een evenwichtige mix van campings en ${andereTypeTekst} (comfort & budget andere accommodaties: ${hotelComfort}). Kies per dag/etappe een passende overnachting: een camping bij natuur/rust, of een ${andereTypeTekst} bij steden/comfortdagen; streef naar een redelijke verdeling over de reis. Elke dag (behalve de laatste terugreisdag) krijgt één overnachting in "acsiCamping": bij een camping een bestaande campingnaam, bij een andere accommodatie een bestaande naam met in "kenmerk" o.a. "${andereKenmerkVoorbeeld}". Geef altijd de ECHTE plaats/regio en ECHTE GPS-coördinaten (lat/lng). Verzin NOOIT een naam of coördinaat.`
+        ? `MIX CAMPINGS & ANDERE ACCOMMODATIES: de reiziger wil een evenwichtige mix van campings en ${andereTypeTekst} (comfort & budget andere accommodaties: ${hotelComfort}). Volg de verplichte overnachtingsverdeling hierboven exact. Elke dag (behalve de laatste terugreisdag) krijgt één overnachting in "acsiCamping": zet in "verblijfType" exact "camping", "hotel", "bnb" of "vakantiehuis" en gebruik in "kenmerk" het werkelijke type met ${hotelComfort} (bijv. "${andereKenmerkVoorbeeld}"). Geef altijd de ECHTE plaats/regio en ECHTE GPS-coördinaten (lat/lng). Verzin NOOIT een naam of coördinaat.`
         : campingStrategie === 'afwisselend'
-          ? `AFWISSELEN CAMPING & ANDERE ACCOMMODATIES: de reiziger wil op dag ${campingDagen.join(', ')} overnachten op een camping en op de overige overnachtingsdagen (dag ${overigeOvernachtingsDagen.join(', ')}) in ${andereTypeTekst} (comfort & budget: ${hotelComfort}). Volg deze dagverdeling strikt (de laatste dag is terugreis zonder overnachting). Zet elke overnachting in "acsiCamping": op campingdagen een bestaande campingnaam, op de andere dagen een bestaande ${andereTypeTekst}-naam met in "kenmerk" o.a. "${andereKenmerkVoorbeeld}". Geef altijd de ECHTE plaats/regio en ECHTE GPS-coördinaten (lat/lng). Verzin NOOIT een naam of coördinaat.`
+          ? `AFWISSELEN CAMPING & ANDERE ACCOMMODATIES: de reiziger wil op dag ${campingDagen.join(', ')} overnachten op een camping en op de overige overnachtingsdagen (dag ${overigeOvernachtingsDagen.join(', ')}) in ${andereTypeTekst} (comfort & budget: ${hotelComfort}). Volg de verplichte overnachtingsverdeling hierboven exact (de laatste dag is terugreis zonder overnachting). Zet elke overnachting in "acsiCamping" met het juiste "verblijfType" en in "kenmerk" het werkelijke type (bijv. "${andereKenmerkVoorbeeld}"). Geef altijd de ECHTE plaats/regio en ECHTE GPS-coördinaten (lat/lng). Verzin NOOIT een naam of coördinaat.`
           : campingStrategie === 'alles'
             ? `CAMPINGS & STOPPLAATSEN: de reiziger wil alle nachten op een camping doorbrengen. Elke bestemming/etappe-eindpunt moet een concrete camping/overnachting EN/OF concrete highlight(s) met coördinaten hebben, zodat er op de kaart altijd een zichtbare camping of bezienswaardigheid bij de stop hoort. Echte campings ${isFlyDrive ? 'en camperparken ter plekke' : '(liefst ACSI of bekende campings)'} met bestaande namen. ELKE dag krijgt een camping, BEHALVE de laatste dag (dan rijd je naar huis). Geef per camping de ECHTE plaats/regio en ECHTE GPS-coördinaten (lat/lng). Verzin NOOIT een campingnaam of coördinaat. Noem geen hotels, B&B's of vakantiehuizen als overnachting.`
             : metCampings && metHotels
@@ -595,8 +654,8 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
                 : metCampings
                   ? `CAMPINGS & STOPPLAATSEN: elke bestemming/etappe-eindpunt moet een concrete camping/overnachting EN/OF concrete highlight(s) met coördinaten hebben, zodat er op de kaart altijd een zichtbare camping of bezienswaardigheid bij de stop hoort. Echte campings ${isFlyDrive ? 'en camperparken ter plekke' : '(liefst ACSI of bekende campings)'} met bestaande namen. ELKE dag krijgt een camping, BEHALVE de laatste dag (dan rijd je naar huis). Geef per camping de ECHTE plaats/regio en ECHTE GPS-coördinaten (lat/lng). Verzin NOOIT een campingnaam of coördinaat.`
                   : `GEEN CAMPINGS OF HOTELS: de reiziger wil geen campings en geen hotels in de planning. Laat 'acsiCamping' en overnachting-velden weg (of null) en noem geen campings of hotels in 'reisvoorzieningen'. Elke dag moet wel concrete highlight(s)/activiteiten met coördinaten hebben, zodat de kaart zichtbare stops toont. Verzin niets.`;
-      const overnachtingAfstandEis = metCampings
-        ? ' De gekozen camping voor elke overnachtingsdag moet dicht bij het dag-eindpunt van die dag liggen (bij voorkeur binnen 10 km / max 20 minuten rijden van het eindpunt) en niet dicht bij het vertrekpunt, tenzij het dag-eindpunt daar ligt of de reiziger expliciet om een korte eerste dag vraagt. Gebruik dezelfde plaats/regio als het dag-eindpunt en geef de juiste GPS-coördinaten van de camping.'
+      const overnachtingAfstandEis = (metCampings || metHotels)
+        ? ` De overnachting is de LAATSTE stop van de dag: plaats de camping/accommodatie na alle highlights en activiteiten in de dagplanning. De overnachting voor elke overnachtingsdag moet dicht bij het dag-eindpunt van die dag liggen (bij voorkeur binnen 10 km / max 20 minuten rijden van het eindpunt) en niet dicht bij het vertrekpunt, tenzij het dag-eindpunt daar ligt of de reiziger expliciet om een korte eerste dag vraagt. Gebruik dezelfde plaats/regio als het dag-eindpunt en geef de juiste GPS-coördinaten van de overnachting.${overnachtingVerdelingInstructie}`
         : '';
       const tolwegenVoorkeur = sanitizedProfiel?.tolwegenVoorkeur || 'Snelste en meest comfortabele route';
       const interesses = Array.isArray(sanitizedProfiel?.specifiekeInteresses) && sanitizedProfiel.specifiekeInteresses.length > 0
@@ -652,13 +711,13 @@ ${campingStrategie === 'afwisselend' ? `- Campingdagen: dag ${campingDagen.join(
 ${!metCampings && !metHotels ? '- Campings en hotels: NIET meenemen in de planning (geen acsiCamping/overnachtingen; alleen route, etappes en highlights).' : ''}
 
 STRIKTE EISEN VOOR RIJKE OUTPUT:
-1. Exact ${aantalDagen} opeenvolgende dagen in "dagPlanningsLijst". Dag 1 start in ${isFlyDrive ? aankomst : vertrek}. Eindpunt is ${isFlyDrive ? vertrek : landen}.
+1. Exact ${aantalDagen} opeenvolgende dagen in "dagPlanningsLijst". Dag 1 start in ${isFlyDrive ? aankomst : vertrek}. Eindpunt is ${isFlyDrive ? vertrek : landen}. Vul per dag ook "eindpuntLat" en "eindpuntLng" met de ECHTE GPS-coördinaten van het dag-eindpunt.
 2. Reële afstanden in kilometers en reële camper-reistijden in uren (campers rijden gemiddeld 75-90 km/u op hoofdwegen).
-3. ${overnachtingEis}${overnachtingAfstandEis}
+3. ${overnachtingEis}${overnachtingAfstandEis} De overnachting is altijd de allerlaatste stop van de dag (na ochtend, middag, highlights en wandelingen).
 4. Echte, herkenbare wandelroutes met de officiële trailnaam, een concreet trailhead/startpunt (parkeerplaats of nabijgelegen dorp), reële afstand (km), wandeltijd en intensiteit. Gebruik geen generieke namen zoals "Natuurwandeling" of "Alternatieve wandeling" en verzin geen routes.
-5. PER DAG: voeg in "extraHighlights" minimaal 2 tot 4 concrete, ECHTE bezienswaardigheden/stops/viewpoints toe die bij die dag/etappe horen (naam + korte beschrijving + categorie). Voeg per highlight een realistische "bezoektijd" (bijv. "30 min", "1 uur", "1.5 uur") toe die aangeeft hoeveel tijd een camperreiziger daar realistisch spendeert.
+5. PER DAG: voeg in "extraHighlights" minimaal 2 tot 4 concrete, ECHTE bezienswaardigheden/stops/viewpoints toe die bij die dag/etappe horen. Alleen hoogwaardige must-see highlights die een omweg écht waard zijn; geen zwakke opvulling, geen generieke dorpen/viewpoints, niets verzinnen — bij twijfel weglaten. Geef per highlight: naam, categorie, beschrijving, realistische "bezoektijd", ECHTE GPS-coördinaten "lat" en "lng", "plaats", en de eilandvelden "island", "ferryNodig", "ferryNaam", "ferryMaatschappij", "ferryVertrekhaven", "ferryAankomsthaven" (alleen invullen als het om een echte ferryverbinding gaat; anders false/leeg).
 6. PER DAG: voeg 3 tot 4 "wandeling" objecten toe (dus meerdere opties per dag). Elke route heeft een bestaande, specifieke naam, startpunt, korte routeomschrijving, afstand in km, duur in uren/minuten, intensiteit en wandeltijd. Kies routes die daadwerkelijk bij de plaats/regio van die dag liggen. Als je geen concrete route kunt noemen, laat die wandeling weg in plaats van een naam of afstand te verzinnen. Varieer tussen eenvoudige en uitdagende routes. **BELANGRIJK: genereer over de HELE reis MINIMAAL 20 concrete wandelroutes in totaal (verdeel ze over de dagen; 3-4 per dag waar mogelijk). Het totale aantal wandelingen in de response mag nooit onder de 20 komen.**
-7. In "interessanteBezienswaardighedenKaart": genereer minimaal 20 (liefst 20-30) ECHTE highlights/sights langs de hele route met ECHTE GPS lat en lng coördinaten, verspreid over alle dagen/regio's. Vul "aanbevolenDag" in (dagnummer). STRICT: alle highlights MOETEN liggen in het land(en) dat de reiziger heeft gekozen (${landen}). Geen enkele highlight buiten de gekozen bestemming/landen. Verifieer dat elke GPS-coördinaat binnen de grenzen van de gekozen land(en) valt.
+7. In "interessanteBezienswaardighedenKaart": genereer 20-30 ECHTE, uitzonderlijke highlights/sights langs de hele route met ECHTE GPS lat en lng coördinaten, verspreid over alle dagen/regio's. Alleen highlights die de moeite van een omweg waard zijn; geen opvulling of verzonnen plekken. Vul "aanbevolenDag" in (dagnummer) en dezelfde eiland-/ferryvelden ("island", "ferryNodig", "ferryNaam", "ferryMaatschappij", "ferryVertrekhaven", "ferryAankomsthaven") in. Eilandhighlights alleen opnemen als ze uitzonderlijk genoeg zijn voor een veerbootovertocht én de ferryverbinding echt bestaat; vermeld dan de echte ferrygegevens. Anders een sterk vasteland-alternatief kiezen. STRICT: alle highlights MOETEN liggen in het land(en) dat de reiziger heeft gekozen (${landen}). Geen enkele highlight buiten de gekozen bestemming/landen. Verifieer dat elke GPS-coördinaat binnen de grenzen van de gekozen land(en) valt.
 8. Maak beschrijvingen concreet en nuttig (waarom bijzonder, wat te doen/zien), niet vaag.
 9. Ochtendactiviteit en middagactiviteit moeten gebaseerd zijn op WAARHEID en bestaande locaties/plaatsen. Verzin geen fictieve activiteiten, routes of bestemmingen. Elke activiteit moet een reële, bestaande locatie zijn die in het gekozen land/regio ligt.
 10. MATCH SCORE BEREKENING (per voertuig in "intelligenteVoertuigen"): Baseer de matchPct (0-100) op de reisinput:
@@ -686,11 +745,27 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       "titel": "Plaats A → Plaats B (Routeomschrijving)",
       "startpunt": "Plaats A",
       "eindpunt": "Plaats B",
+      "eindpuntLat": 60.1234,
+      "eindpuntLng": 6.5678,
       "beschrijving": "Rijke beschrijving van de etappe, landschappen en wat je onderweg tegenkomt.",
       "ochtendActiviteit": "Concreet ochtendprogramma: vertreklocatie, vertrektijd, route naar eerst bestemming, geplande stops onderweg met reden, geplande aankomsttijd op eerste locatie.",
       "middagActiviteit": "Concreet middagprogramma: activiteiten op de locatie, geplande tussenstops, geplande aankomsttijd op camping/bestemming, eventuele tussenstops onderweg terug.",
       "extraHighlights": [
-        { "naam": "Echte bezienswaardigheid/stop", "categorie": "Natuur|Uitzicht|Cultuur|Wandeling|Waterval|Dorp", "beschrijving": "Waarom deze stop de moeite waard is.", "bezoektijd": "1 uur" }
+        {
+          "naam": "Echte bezienswaardigheid/stop",
+          "categorie": "Natuur|Uitzicht|Cultuur|Wandeling|Waterval|Dorp",
+          "beschrijving": "Waarom deze stop de moeite waard is.",
+          "bezoektijd": "1 uur",
+          "lat": 60.1234,
+          "lng": 6.5678,
+          "plaats": "Plaats/regio",
+          "island": false,
+          "ferryNodig": false,
+          "ferryNaam": "",
+          "ferryMaatschappij": "",
+          "ferryVertrekhaven": "",
+          "ferryAankomsthaven": ""
+        }
       ],
       "wandeling": [
         {
@@ -719,6 +794,7 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
         "plaats": "Plaats/regio",
         "lat": 60.1234,
         "lng": 6.5678,
+        "verblijfType": "camping|hotel|bnb|vakantiehuis|camperplaats",
         "kenmerk": "${metHotels ? andereKenmerkVoorbeeld : `Geschikt voor ${isCaravan ? 'caravan' : 'camper'} • kernvoorzieningen`}",
         "affiliateUrl": ""
       }
@@ -734,7 +810,14 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       "beschrijving": "Beknopte, aantrekkelijke beschrijving van deze bezienswaardigheid.",
       "foto": "",
       "aanbevolenDag": 1,
-      "bezoektijd": "1 uur"
+      "bezoektijd": "1 uur",
+      "plaats": "Plaats/regio",
+      "island": false,
+      "ferryNodig": false,
+      "ferryNaam": "",
+      "ferryMaatschappij": "",
+      "ferryVertrekhaven": "",
+      "ferryAankomsthaven": ""
     }
   ],
   "reisvoorzieningen": [
@@ -842,7 +925,10 @@ Verzin niets; gebruik bestaande routes. Lever MINIMAAL ${Math.max(10 - telWandel
         }
       }
 
-      const { dagen, highlights } = pasFallbackFotosToe(dagenMetWandelingen, gefilterdeHighlights);
+      const { dagen, highlights } = pasFallbackFotosToe(
+        (dagenMetWandelingen as any[]).map(normaliseerDagVerblijf),
+        gefilterdeHighlights
+      );
 
       const routeKernzin = typeof parsed.routeKernzin === 'string' ? parsed.routeKernzin.trim() : '';
       const routeRedenen = Array.isArray(parsed.routeRedenen)
@@ -887,10 +973,12 @@ Verzin niets; gebruik bestaande routes. Lever MINIMAAL ${Math.max(10 - telWandel
       ];
 
       const maakHighlightPrompt = (batch: { aantal: number; focus: string }) => `Je bent ReX, de exclusieve AI-roadtrip-expert en gecertificeerd route-architect van RoadXplorer.
-Genereer ${batch.aantal} ECHTE, bekende én verborgen bezienswaardigheden, stops en natuurwonderen in ${landen}, met focus op: ${batch.focus}.
+Genereer ${batch.aantal} uitzonderlijke, ECHTE must-see bezienswaardigheden, stops en natuurwonderen in ${landen}, met focus op: ${batch.focus}.
+Alleen highlights die een omweg écht waard zijn; geen zwakke opvulling, geen generieke plekken. Bij twijfel weglaten in plaats van gokken.
 
 STRICT: Alle bezienswaardigheden MOETEN liggen in ${landen}. Geen enkele locatie buiten deze land(en).
 BELANGRIJK: NIETS VERZINNEN. Alle locaties moeten echt bestaan met nauwkeurige GPS lat en lng coördinaten.
+Eilandhighlights alleen opnemen als ze uitzonderlijk genoeg zijn voor een veerbootovertocht én de ferryverbinding echt bestaat; vermeld dan de echte ferrygegevens. Anders een sterk vasteland-alternatief kiezen.
 Geef per bezienswaardigheid een concrete beschrijving van 1-2 zinnen over waarom een camperreiziger hier moet stoppen.
 
 Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
@@ -906,8 +994,15 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       "beschrijving": "Beknopte, aantrekkelijke beschrijving van deze bezienswaardigheid.",
       "foto": "",
       "regio": "Naam van regio of vallei",
+      "plaats": "Plaats/regio",
       "geschatteTijdUur": 1.5,
-      "kindvriendelijk": true
+      "kindvriendelijk": true,
+      "island": false,
+      "ferryNodig": false,
+      "ferryNaam": "",
+      "ferryMaatschappij": "",
+      "ferryVertrekhaven": "",
+      "ferryAankomsthaven": ""
     }
   ]
 }`;
@@ -991,8 +1086,8 @@ Herbereken en herstructureer de dagplanning van exact ${aantalDagen} dagen zodan
 2. De route blijft een vloeiend aaneengesloten geheel (startpunt van dag N+1 sluit aan op eindpunt van dag N).
 3. De afstanden (rijAfstandKm) en reistijden (rijUren) worden realistisch geactualiseerd voor campers.
 4. Ochtendactiviteit en middagactiviteit worden bijgewerkt zodat de nieuwe bezienswaardigheden er natuurlijk en ontspannen in verwerkt zijn.
-5. In "extraHighlights" per dag staan de concrete bezienswaardigheden die op die dag worden bezocht.
-6. Geschikte ACSI of campercampings worden behouden of passend geselecteerd nabij het eindpunt van de dag.
+5. In "extraHighlights" per dag staan alleen hoogwaardige, bestaande must-see bezienswaardigheden die op die dag worden bezocht, met ECHTE GPS-coördinaten (lat/lng), plaats en eiland-/ferryvelden (island, ferryNodig, ferryNaam, ferryMaatschappij, ferryVertrekhaven, ferryAankomsthaven). Geen zwakke opvulling of verzonnen plekken; bij twijfel weglaten. Eilandhighlights alleen met echte ferryverbinding en alleen als ze de overtocht waard zijn.
+6. Geschikte campings/overige accommodaties (met "verblijfType" en juiste "kenmerk") worden behouden of passend geselecteerd nabij het eindpunt van de dag; de overnachting is de laatste stop van de dag, niet bij het vertrekpunt. Respecteer de gekozen mix van campings en andere accommodatietypes.
 7. Behoud per dag de concrete, benoemde wandelroutes als de daglocatie ongewijzigd blijft; streef naar 3-4 wandelroutes per dag. Als de route van een dag verandert, kies dan passende bestaande trails bij de nieuwe locatie en vermeld trailnaam en startpunt. Gebruik geen generieke namen of verzonnen routes.
 
 Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
@@ -1005,6 +1100,8 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       "titel": "Startpunt → Eindpunt (Etappeomschrijving)",
       "startpunt": "Startpunt",
       "eindpunt": "Eindpunt",
+      "eindpuntLat": 60.1234,
+      "eindpuntLng": 6.5678,
       "beschrijving": "Rijke beschrijving van deze etappe.",
       "ochtendActiviteit": "Ochtendplanning inclusief tussenstop.",
       "middagActiviteit": "Middagplanning inclusief bezichtiging.",
@@ -1016,13 +1113,23 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
         "plaats": "Plaats/regio",
         "lat": 60.1234,
         "lng": 6.5678,
+        "verblijfType": "camping|hotel|bnb|vakantiehuis|camperplaats",
         "kenmerk": "ACSI Geverifieerd • kenmerken"
       },
       "extraHighlights": [
         {
           "naam": "Naam bezienswaardigheid",
           "categorie": "Natuur|Waterval|Uitzichtpunt|Wandeling|Cultuur & Historie",
-          "beschrijving": "Korte toelichting"
+          "beschrijving": "Korte toelichting",
+          "lat": 60.1234,
+          "lng": 6.5678,
+          "plaats": "Plaats/regio",
+          "island": false,
+          "ferryNodig": false,
+          "ferryNaam": "",
+          "ferryMaatschappij": "",
+          "ferryVertrekhaven": "",
+          "ferryAankomsthaven": ""
         }
       ],
       "wandeling": [
@@ -1096,7 +1203,7 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       return NextResponse.json({
         success: true,
         routeToelichting: parsed.routeToelichting || 'Route succesvol geoptimaliseerd met nieuwe bezienswaardigheden door ReX.',
-        dagPlanningsLijst: pasFallbackFotosToe(dagenMetWandelingen, []).dagen,
+        dagPlanningsLijst: pasFallbackFotosToe((dagenMetWandelingen as any[]).map(normaliseerDagVerblijf), []).dagen,
       });
     }
 

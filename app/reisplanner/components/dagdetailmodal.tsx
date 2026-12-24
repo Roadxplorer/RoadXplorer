@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { getConcreteWandelingen } from '../wandelingen';
 import { fetchPlaceImage, fallbackImage } from './destination-images';
+import { bepaalVerblijfType, isHotelVerblijf } from '@/lib/verblijf';
 import { 
   X, 
   Footprints, 
@@ -109,6 +110,10 @@ export default function DagDetailModal({
   };
 
   const extraHighlights: any[] = Array.isArray(huidigeDag.extraHighlights) ? huidigeDag.extraHighlights : [];
+  const verblijfType = huidigeDag?.acsiCamping
+    ? (typeof huidigeDag.acsiCamping === 'string' ? 'camping' : bepaalVerblijfType(huidigeDag.acsiCamping))
+    : 'camping';
+  const isHotelVerblijfType = isHotelVerblijf(verblijfType);
   const dagTitel = huidigeDag.titel || `Etappe ${huidigeDag.dagNr || '1'}`;
   const dagNummer = huidigeDag.dagNr || 'DAG 1';
   const dagFoto = heroFoto || huidigeDag.foto || huidigeDag.afbeelding || fallbackImage(dagTitel, 1200, 600);
@@ -446,7 +451,114 @@ export default function DagDetailModal({
             </p>
           )}
 
-          {/* AANBEVOLEN ACSI CAMPING & VERBLIJFSDUUR SELECTIE */}
+          {/* TOEGEVOEGDE HIGHLIGHTS MET VERWIJDEROPTIE */}
+          <div className="bg-amber-50/70 border border-amber-200 p-4 rounded-2xl space-y-2.5">
+            <div className="flex items-center justify-between">
+                <span className="text-[10px] font-extrabold text-amber-900 uppercase tracking-wider flex items-center gap-1.5">
+                  <Star className="w-3.5 h-3.5 text-amber-600 fill-amber-400" /> Hoogtepunten op deze dag ({extraHighlights.length})
+                </span>
+              
+              <button
+                type="button"
+                onClick={() => setShowHighlightPicker((v) => !v)}
+                aria-expanded={showHighlightPicker}
+                className="text-[11px] font-bold text-[#0B7A7B] hover:underline flex items-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3 h-3" /> Highlight toevoegen
+              </button>
+            </div>
+
+            {showHighlightPicker && (
+              <div className="bg-white border border-amber-200 rounded-xl p-2.5 space-y-2">
+                <input
+                  value={hlQuery}
+                  onChange={(e) => setHlQuery(e.target.value)}
+                  placeholder="Zoek een bezienswaardigheid…"
+                  className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5 text-[11px] outline-none focus:border-[#0B7A7B]"
+                />
+                <div className="max-h-44 overflow-y-auto space-y-1">
+                  {beschikbareHighlights
+                    .filter((h: any) => {
+                      const n = (h?.naam || h?.titel || '').toLowerCase();
+                      if (hlQuery && !n.includes(hlQuery.toLowerCase())) return false;
+                      return !extraHighlights.some((x: any) => (x?.naam || x?.titel) === (h?.naam || h?.titel));
+                    })
+                    .slice(0, 40)
+                    .map((h: any, i: number) => {
+                      const naam = h?.naam || h?.titel || 'Highlight';
+                      return (
+                        <button
+                          key={`${naam}-${i}`}
+                          type="button"
+                          onClick={() => voegHighlightToe(h)}
+                          className="w-full text-left flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg hover:bg-amber-50 transition"
+                        >
+                          <span className="min-w-0">
+                            <span className="block text-[11px] font-bold text-[#0B2735] truncate">{naam}</span>
+                            {h?.categorie && <span className="block text-[10px] text-gray-400 truncate">{h.categorie}</span>}
+                          </span>
+                          <Plus className="w-3.5 h-3.5 text-[#0B7A7B] shrink-0" />
+                        </button>
+                      );
+                    })}
+                  {beschikbareHighlights.length === 0 && (
+                    <p className="text-[11px] text-gray-400 px-2 py-1">Geen bezienswaardigheden beschikbaar.</p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {extraHighlights.length === 0 ? (
+              <p className="text-xs text-gray-500 italic">Nog geen specifieke highlights toegevoegd aan deze etappe.</p>
+            ) : (
+              <div className="space-y-2">
+                {extraHighlights.map((h, i) => {
+                  const naam = h?.naam || h?.titel || h?.name || String(h);
+                  const desc = h?.beschrijving || h?.omschrijving || '';
+                  return (
+                    <div key={`${naam}-${i}`} className="bg-white p-3 rounded-xl border border-amber-200/80 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <p className="text-xs font-extrabold text-[#0B2735] truncate">{naam}</p>
+                          {(h?.island === true || h?.isEiland === true || h?.ferryNodig === true) && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-900 px-1.5 py-0.5 text-[9px] font-extrabold">
+                              Eilandhighlight · veerboot nodig
+                            </span>
+                          )}
+                        </div>
+                        {h?.ferryNaam && (
+                          <p className="text-[10px] font-semibold text-orange-800 mt-0.5">
+                            Ferry: {h.ferryNaam}{h.ferryVertrekhaven || h.ferryAankomsthaven ? ` (${[h.ferryVertrekhaven, h.ferryAankomsthaven].filter(Boolean).join(' → ')})` : ''}
+                          </p>
+                        )}
+                        {desc && <p className="text-[11px] text-gray-500 truncate">{desc}</p>}
+                      </div>
+                      
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => startNavigatie(naam)}
+                          className="text-[11px] font-bold text-[#0B7A7B] hover:underline flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-teal-50 cursor-pointer"
+                        >
+                          <Navigation className="w-3 h-3" /> Route
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => verwijderHighlight(i)}
+                          className="p-1 rounded-lg text-gray-400 hover:text-rose-600 transition cursor-pointer"
+                          title="Highlight verwijderen van deze dag"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+{/* AANBEVOLEN ACSI CAMPING & VERBLIJFSDUUR SELECTIE */}
           {huidigeDag.acsiCamping && (
             <div className="bg-[#F0F7F7] border border-[#0B7A7B]/30 p-4 sm:p-5 rounded-2xl space-y-4">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -455,7 +567,9 @@ export default function DagDetailModal({
                     <Tent className="w-6 h-6" />
                   </div>
                   <div className="min-w-0">
-                    <span className="text-[10px] font-black text-[#0B7A7B] uppercase tracking-wider block">Aanbevolen Verblijf</span>
+                    <span className="text-[10px] font-black text-[#0B7A7B] uppercase tracking-wider block">
+                      {isHotelVerblijfType ? 'Aanbevolen accommodatie (einde van de dag)' : 'Aanbevolen verblijf (einde van de dag)'}
+                    </span>
                     <h4 className="font-extrabold text-sm sm:text-base text-[#0B2735] truncate">{huidigeDag.acsiCamping.naam}</h4>
                     <p className="text-[11px] text-emerald-700 font-bold flex items-center gap-1 mt-0.5">
                       <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
@@ -471,7 +585,7 @@ export default function DagDetailModal({
                     onClick={() => setShowCampingPicker(!showCampingPicker)}
                     className="px-3.5 py-2 rounded-xl bg-white border border-gray-200 hover:bg-gray-100 text-[#0B2735] text-xs font-bold transition flex items-center gap-1.5 shadow-2xs cursor-pointer"
                   >
-                    <span>Andere camping</span>
+                    <span>{isHotelVerblijfType ? 'Ander verblijf' : 'Andere camping'}</span>
                   </button>
                   <button
                     type="button"
@@ -543,102 +657,7 @@ export default function DagDetailModal({
             </div>
           )}
 
-          {/* TOEGEVOEGDE HIGHLIGHTS MET VERWIJDEROPTIE */}
-          <div className="bg-amber-50/70 border border-amber-200 p-4 rounded-2xl space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-extrabold text-amber-900 uppercase tracking-wider flex items-center gap-1.5">
-                <Star className="w-3.5 h-3.5 text-amber-600 fill-amber-400" /> Bezienswaardigheden op deze dag ({extraHighlights.length})
-              </span>
-              
-              <button
-                type="button"
-                onClick={() => setShowHighlightPicker((v) => !v)}
-                aria-expanded={showHighlightPicker}
-                className="text-[11px] font-bold text-[#0B7A7B] hover:underline flex items-center gap-1 cursor-pointer"
-              >
-                <Plus className="w-3 h-3" /> Highlight toevoegen
-              </button>
-            </div>
-
-            {showHighlightPicker && (
-              <div className="bg-white border border-amber-200 rounded-xl p-2.5 space-y-2">
-                <input
-                  value={hlQuery}
-                  onChange={(e) => setHlQuery(e.target.value)}
-                  placeholder="Zoek een bezienswaardigheid…"
-                  className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5 text-[11px] outline-none focus:border-[#0B7A7B]"
-                />
-                <div className="max-h-44 overflow-y-auto space-y-1">
-                  {beschikbareHighlights
-                    .filter((h: any) => {
-                      const n = (h?.naam || h?.titel || '').toLowerCase();
-                      if (hlQuery && !n.includes(hlQuery.toLowerCase())) return false;
-                      return !extraHighlights.some((x: any) => (x?.naam || x?.titel) === (h?.naam || h?.titel));
-                    })
-                    .slice(0, 40)
-                    .map((h: any, i: number) => {
-                      const naam = h?.naam || h?.titel || 'Highlight';
-                      return (
-                        <button
-                          key={`${naam}-${i}`}
-                          type="button"
-                          onClick={() => voegHighlightToe(h)}
-                          className="w-full text-left flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg hover:bg-amber-50 transition"
-                        >
-                          <span className="min-w-0">
-                            <span className="block text-[11px] font-bold text-[#0B2735] truncate">{naam}</span>
-                            {h?.categorie && <span className="block text-[10px] text-gray-400 truncate">{h.categorie}</span>}
-                          </span>
-                          <Plus className="w-3.5 h-3.5 text-[#0B7A7B] shrink-0" />
-                        </button>
-                      );
-                    })}
-                  {beschikbareHighlights.length === 0 && (
-                    <p className="text-[11px] text-gray-400 px-2 py-1">Geen bezienswaardigheden beschikbaar.</p>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {extraHighlights.length === 0 ? (
-              <p className="text-xs text-gray-500 italic">Nog geen specifieke highlights toegevoegd aan deze etappe.</p>
-            ) : (
-              <div className="space-y-2">
-                {extraHighlights.map((h, i) => {
-                  const naam = h?.naam || h?.titel || h?.name || String(h);
-                  const desc = h?.beschrijving || h?.omschrijving || '';
-                  return (
-                    <div key={`${naam}-${i}`} className="bg-white p-3 rounded-xl border border-amber-200/80 flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-xs font-extrabold text-[#0B2735] truncate">{naam}</p>
-                        {desc && <p className="text-[11px] text-gray-500 truncate">{desc}</p>}
-                      </div>
-                      
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => startNavigatie(naam)}
-                          className="text-[11px] font-bold text-[#0B7A7B] hover:underline flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-teal-50 cursor-pointer"
-                        >
-                          <Navigation className="w-3 h-3" /> Route
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => verwijderHighlight(i)}
-                          className="p-1 rounded-lg text-gray-400 hover:text-rose-600 transition cursor-pointer"
-                          title="Highlight verwijderen van deze dag"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-        </div>
+                  </div>
 
         {/* HIGH END FOOTER MET DIRECTE GOOGLE MAPS ROUTE KNOP */}
         <div className="p-4 sm:px-7 sm:py-4 bg-gray-50 border-t border-gray-150 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">

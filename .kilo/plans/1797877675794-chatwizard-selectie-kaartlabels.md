@@ -1,239 +1,137 @@
-# Migratie naar Cloudflare Free + D1 (token-first, performance-optimaal)
+# Plan: reisdashboard-kwaliteit (campings, highlights, mix, eilanden, kaartfilters)
 
-## Besluiten en scope
+## Doel
 
-- **Hosting:** Cloudflare Workers via `@opennextjs/cloudflare`; geen Vercel-runtime meer.
-- **Data:** D1 als bron van waarheid.
-- **Extra Cloudflare-free diensten:** Durable Objects (SQLite) voor realtime en rate limiting; R2 voor OpenNext-cache en grote cache-objecten.
-- **Accounts:** niet bouwen en niet migreren. Login/signup, `/mijn-account`, premium/Stripe en accountgebonden reizen zijn tijdelijk buiten scope. Alle reisfunctionaliteit wordt gratis via reiscodes aangeboden.
-- **Bestaande data:** schoon beginnen. Geen Supabase-gebruikers of -reizen migreren. Statische referentiedata (`landen`, `seizoenswaarschuwingen`) en voorbeeldreizen worden wel geseed in D1.
-- **Tokenmodel:** elke reis heeft één 8-cijferige reiscode. Persoonlijke modus (`?c=`) is bewerkbaar; gedeelde modus (`?t=`) behoudt de bestaande `edit`/`view`-rol. Geen lokale reizenlijst: gebruikers voeren codes handmatig in; e-mailherstel blijft bestaan.
-- **ReX:** hoofdgeneratie geeft direct een bruikbaar plan terug met fallbackfoto's; Wikipedia-foto's en ontbrekende coördinaten worden daarna progressief in kleine batches geladen en lokaal/onder de reiscode bijgewerkt.
-- **Behouden functionaliteit:** homepage (incl. voorbeeldreis/populaire routes), ReX-planner, chat, highlights, route herberekenen, wandelroutes, reisvoorzieningen, dashboard, kaart/GPX/PDF/print/delen, token opslaan, gedeeld samen plannen, presence, penhouder, chat, typ-/scroll-/kalender-/interactiesignalen, LiveKit-bellen, bevestigings- en herstelmail via Resend, seizoenswaarschuwingen, zoeken en openbare pagina's.
-- **Accounts/premium expliciet uitgesteld:** login/signup, accountportaal, premium-upgrade, `mijn-reis`-accountlijst en Stripe-routes verwijderen of redirecten; geen dode Supabase/Stripe-code in de Cloudflare-build.
+Vijf punten in het reisdashboard oplossen zonder bestaande weergaven te breken:
 
-## Doelarchitectuur
+1. Campings/overige overnachtingen horen **aan het einde van de dagplanning** en dicht bij het dag-eindpunt, niet bij het vertrekpunt.
+2. Alle highlights uit de dagplanning moeten op de kaart zichtbaar zijn.
+3. Bij `mix` van campings + hotels/B&B/vakantiehuizen: evenwichtige verdeling en elk gekozen ander type minimaal één keer.
+4. Highlights op eilanden mogen alleen met duidelijke veerbootwaarschuwing en alleen als ze écht de moeite waard zijn; alle highlights moeten bestaand en kwalitatief sterk zijn, niets verzinnen.
+5. Kaartlagen individueel en per categorie kunnen verbergen, en per dag filteren via een dropdown; alleen markers/legenda filteren, routelijn blijft volledig.
 
-```text
-Browser
-  └─ Cloudflare Worker (Next.js/OpenNext)
-       ├─ D1: trips, trip_owner_emails, trip_chat, caches, landen, seizoen, voorbeelden/stats
-       ├─ Durable Object ReisKamer (per token-hash): WebSockets, presence, pen, ephemeral events
-       ├─ Durable Object RateLimiter: ReX-, token- en mailrate-limits
-       ├─ R2: OpenNext incremental cache (en optioneel grote cachebestanden)
-       └─ externe API's: Gemini, ORS/OSRM, Resend, LiveKit, Wikipedia, Nominatim
-```
+## Besluiten
 
-## 1. D1-schema en migraties
+- **Mix (3):** overnachtingsdagen ongeveer 50/50 campings vs. andere accommodaties; gekozen andere types (hotel/B&B/vakantiehuis) evenwichtig verdelen en elk gekozen type minimaal 1× laten voorkomen zodra er genoeg overnachtingsdagen zijn. Eén gekozen overnachting per dag.
+- **Eilanden (4):** eilandhighlight is toegestaan, maar krijgt een duidelijke waarschuwing “Eilandhighlight – veerboot nodig” en mag alleen als het echt hoogwaardig is en er een echte ferryverbinding bestaat; anders vervangen door een sterk vasteland-highlight. Ferry niet verzinnen.
+- **Kaartfilters (5):** filters beïnvloeden uitsluitend markers en legenda; de routelijn blijft altijd de volledige reis tonen. Keuzes per browser bewaren in `localStorage`.
 
-Maak D1-migraties onder `migrations/` (Wrangler D1) met:
+## 1. Overnachtingen aan het einde van de dag en bij het dag-eindpunt
 
-```sql
-CREATE TABLE trips (
-  id TEXT PRIMARY KEY,
-  token_hash TEXT NOT NULL UNIQUE,
-  token_enc TEXT NOT NULL,
-  mode TEXT NOT NULL CHECK (mode IN ('personal','shared')),
-  share_role TEXT NOT NULL DEFAULT 'edit' CHECK (share_role IN ('edit','view')),
-  bestemming TEXT NOT NULL DEFAULT '',
-  plan_data TEXT NOT NULL DEFAULT '{}',
-  version INTEGER NOT NULL DEFAULT 1,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  expires_at TEXT
-);
+### UI-volgorde
+- `app/reisplanner/components/dagdetailmodal.tsx`: verplaats het `acsiCamping`/verblijf-blok (nu regels ~449-544) naar het **einde** van de dagdetail: na ochtend/middag, wandelroutes en de highlights van die dag. Label het blok als laatste dagstop/overnachting.
+- Controleer de “Volledige dagplanning”-modal en overige dagweergaven in `reisdashboard.tsx`: overnachting altijd als laatste onderdeel per dag tonen.
+- In `interactievekaart.tsx` blijft de routevolgorde per dag: highlights eerst, dan de overnachting als laatste waypoint vóór de volgende dag. Alleen verbergen op de kaart verandert hier niets aan (zie punt 5).
 
-CREATE TABLE trip_owner_emails (
-  email TEXT NOT NULL,
-  trip_id TEXT NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
-  created_at TEXT NOT NULL,
-  PRIMARY KEY (email, trip_id)
-);
-CREATE INDEX idx_owner_trip ON trip_owner_emails(trip_id);
+### Prompt en validatie
+- `app/api/rex/route.ts`:
+  - Voeg aan de dagschema’s `eindpuntLat` en `eindpuntLng` toe en vraag expliciet om de coördinaten van het dag-eindpunt.
+  - `acsiCamping`/verblijf moet de **laatste stop van de dag** zijn, in dezelfde plaats/regio als het dag-eindpunt (bij voorkeur binnen 10 km / max 20 min rijden), nooit bij het vertrekpunt tenzij het dag-eindpunt daar ligt.
+  - Verbied dat de eerste dag standaard op een camping bij de vertrekplaats eindigt; respecteer `maxRijUrenHeenreis` en de gekozen reisstijl.
+  - Zelfde eis voor de aparte `reisvoorzieningen`-campingbatches: `aanbevolenDag` koppelen aan de dag waarvan het eindpunt in de buurt ligt; geen campings rond de vertrekplaats als die dag verder reist.
+- In de verrijkingsstap (`lib/rex-media.ts` / clientqueue in `reisdashboard.tsx`):
+  - Bepaal dag-eindpuntcoördinaten uit `eindpuntLat/Lng` of via `/api/geo` (D1-cache).
+  - Dashboard-suggesties (`kampeerSuggesties`) gebruiken voortaan de dag-eindpuntcoördinaten als anker (niet `acsiCamping` of highlight-coördinaten), filteren op dag + afstand (bijv. ≤ 30 km) en sorteren dichtstbijzijnde eerst. Fallback naar alle suggesties alleen als er niets binnen de straal is.
+  - Optioneel/aanbevolen: als een gekozen overnachting > 35-40 km van het dag-eindpunt ligt, één gerichte herstelactie voor die dag uitvoeren (bestaande “Zoek camping voor dag X”-flow) en anders een waarschuwing tonen.
 
-CREATE TABLE trip_chat (
-  id TEXT PRIMARY KEY,
-  trip_id TEXT NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
-  bericht_id TEXT NOT NULL,
-  by_name TEXT NOT NULL,
-  tekst TEXT NOT NULL,
-  at TEXT NOT NULL
-);
-CREATE INDEX idx_chat_trip_at ON trip_chat(trip_id, at);
+## 2. Alle highlights uit de dagplanning op de kaart
 
-CREATE TABLE media_cache (
-  cache_key TEXT PRIMARY KEY,
-  payload TEXT NOT NULL,
-  expires_at TEXT NOT NULL
-);
-CREATE TABLE geo_cache (
-  query_key TEXT PRIMARY KEY,
-  lat REAL NOT NULL,
-  lng REAL NOT NULL,
-  expires_at TEXT NOT NULL
-);
-CREATE TABLE landen (
-  code TEXT PRIMARY KEY, naam TEXT NOT NULL, vlag TEXT, regio TEXT, actief INTEGER NOT NULL DEFAULT 1
-);
-CREATE TABLE seizoenswaarschuwingen (
-  id TEXT PRIMARY KEY, land_code TEXT NOT NULL REFERENCES landen(code) ON DELETE CASCADE,
-  label TEXT NOT NULL, start_maand INTEGER, eind_maand INTEGER, waarschuwing TEXT NOT NULL,
-  sortering INTEGER NOT NULL, bron TEXT NOT NULL DEFAULT 'handmatig_aangeleverd', bijgewerkt_at TEXT NOT NULL,
-  UNIQUE (land_code, sortering)
-);
-CREATE TABLE voorbeeldreizen (
-  land TEXT PRIMARY KEY, plan_data TEXT NOT NULL, updated_at TEXT NOT NULL
-);
-CREATE TABLE destination_stats (
-  land TEXT PRIMARY KEY, aantal INTEGER NOT NULL DEFAULT 0, dagen_totaal INTEGER NOT NULL DEFAULT 0,
-  stops_totaal INTEGER NOT NULL DEFAULT 0, tags_json TEXT NOT NULL DEFAULT '[]', updated_at TEXT NOT NULL
-);
-```
+### Oorzaak
+- `interactievekaart.tsx` bouwt `highlights` alleen uit `bezienswaardigheden` (`interessanteBezienswaardighedenKaart`). `extraHighlights` in `dagLijst` worden niet meegenomen en de prompt vraagt daar geen `lat`/`lng` voor.
+- Daardoor ontbreken dag-highlights op de kaart en in de legenda, en de landfilter kan ze wegfilteren.
 
-- Zet indexen op `trips(expires_at)`, `trip_owner_emails(email)`, `trip_chat(trip_id, at)`.
-- Seed `landen`, `seizoenswaarschuwingen`, `voorbeeldreizen` en `destination_stats` uit bestaande statische data/migraties, zodat homepage, seizoenen en voorbeeldreis vanaf dag 1 werken.
-- `plan_data` blijft een JSON-string met dezelfde vorm richting clients. Serverkeys (`shareToken`, `_participants`, `_session`, `_chat`, `_generation`, `_activity`, `_stepConfirmations`, `_fieldConfirmations`, `sharePaid` enz.) worden nooit blind uit clientinput overgenomen.
-- Chat NIET meer in `plan_data` opslaan: schrijf naar `trip_chat` en voeg `_chat` server-side weer samen in GET/POST-responses. Dit voorkomt dat elke chatbericht de volledige reis-JSON herschrijft.
-- Bewaar `token_enc` versleuteld (AES-GCM via WebCrypto, sleutel in `TOKEN_ENC_KEY`) voor e-mailherstel; lookup gebeurt altijd via `token_hash` (SHA-256). Ruwe codes niet in `plan_data` opslaan.
-- Geen RLS: alle toegang via server-side repository met token-hash/rolcontrole. `view` mag niet muteren; `edit` mag reisinhoud en chat muteren.
-- Voeg rate limiting toe via Durable Objects (niet in-memory `Map`): token-lookups (10/min/IP+code), ReX (30/min/IP), herstelmail (60s/e-mail), bevestigingsmail (30s/token).
+### Aanpak
+- `app/api/rex/route.ts`: voeg aan elk `extraHighlights`-item verplicht `lat`, `lng`, `plaats`/`regio` toe (en kwaliteit-/eilandvelden, zie punt 4). Zelfde voor `haal_bezienswaardigheden` en handmatig toegevoegde highlights waar mogelijk.
+- `interactievekaart.tsx`:
+  - Voeg een gezamenlijke `mapHighlights`-lijst samen uit:
+    1. `bezienswaardigheden` (globale highlights);
+    2. alle `dagLijst[].extraHighlights`, met `dagIdx` en `aanbevolenDag = dagIdx + 1`.
+  - Dedupe op genormaliseerde naam; bestaande highlight krijgt ontbrekende coördinaten/dag aangevuld; onbekende dag-highlight wordt als gepland item toegevoegd.
+  - Geplande highlights uit de dagplanning altijd door de landfilter laten gaan (niet wegfilteren op bounding box als ze in de dagplanning staan).
+  - Ontbrekende coördinaten batchen via `/api/geo` (bestaande D1 `geo_cache`) in plaats van alleen sequentiële Nominatim-calls; prioriteit voor geplande dag-highlights.
+  - `planned`-mapping uitbreiden zodat dag-highlights correct aan hun dag worden gekoppeld; legenda toont alle highlights met juiste gepland/ongekoppeld-status.
+  - Popup van dag-highlights toont dag, beschrijving, coördinaten en eventuele eilandwaarschuwing.
+- `app/reisplanner/components/dagdetailmodal.tsx` / `reisdashboard.tsx`: bij toevoegen/verwijderen van highlights via de kaart of dagmodal dezelfde stabiele keys gebruiken als de kaart, zodat de marker direct verschijnt/verdwijnt.
 
-## 2. Token-first API's en serverlogica
+## 3. Evenwichtige mix campings + hotel/B&B/vakantiehuis
 
-Behoud bestaande URL-contracten zoveel mogelijk voor de frontend en vervang de implementaties:
+### Oorzaak
+- De prompt vraagt om “een `${andereTypeTekst}`” maar dwingt geen verdeling over de gekozen types af. `andereKenmerkVoorbeeld` gebruikt alleen het eerste type, waardoor andere types kunnen wegvallen of verkeerd geclassificeerd worden.
 
-- `lib/db/trips.ts` (nieuw): repository met `maakToken`, `hashToken`, `encryptToken`, `decryptToken`, `zoekOpCode`, `maakPersoonlijkeReis`, `maakGedeeldeReis`, `werkReisBij`, `haalChat`, `voegChatToe`, `verwijderReis`, `haalVoorbeeldReis`, `werkStatsBij`.
-- `app/api/reisplannen/reiscode/route.ts`:
-  - POST maakt/update persoonlijke of gedeelde reis.
-  - Gebruik cryptografisch veilige 8-cijferige generatie (`crypto.getRandomValues` met uniforme verdeling), uniqueness via `UNIQUE(token_hash)` + retry.
-  - Bewaar `trip_owner_emails` bij `ownerEmail`; `personal` = 365 dagen, `shared` = 30 dagen (bestaand gedrag).
-  - Update optimistic locking met `WHERE id=? AND version=?` + retry/jitter; geen volledige tabel-scan.
-- `app/api/reisplannen/reiscode/[code]/route.ts`: GET lookup op hash; 400/404/410/429 zoals nu; `mode`, `bestemming`, `plan_data`.
-- `app/api/reisplannen/share-pay/route.ts`: blijft endpointnaam, maar schrijft gedeelde reis in D1; ondersteunt `share_role` (`view`/`edit`), retourneert `{ success, token }`; verwijder alle `globalThis`/in-memory fallbacks.
-- `app/api/reisplannen/share/[token]/route.ts`: GET/POST gedeelde reis; behoud alle bestaande acties (presence, chat, step confirmations, generation claim/complete/release, wizardberichten, activity). Server-side chat naar `trip_chat`; presence/pen/generation naar Durable Object-state; `plan_data` naar D1; broadcast na save via DO-stub met `waitUntil` (fouten blokkeren save niet; polling-fallback blijft).
-- `app/api/reisplannen/share/[token]/bel/route.ts`: LiveKit-token en `bel_actief`-signaal blijven; broadcast via DO; `BELLEN_UIT` respecteren. Ongebruikte `bel_verbruik`-tabel niet porten tenzij de teller daadwerkelijk wordt gebruikt.
-- `app/api/reisplannen/reiscode/notify/route.ts`: bevestigingsmails + herstel op e-mail via `trip_owner_emails` (geen scan door 500 reizen); decrypt token alleen voor de mail; generieke respons bij herstel; Resend-calls behouden; rate limit via DO.
-- Voeg `DELETE /api/reisplannen/reiscode/[code]` toe voor verwijderen van een reis met edit-code (pariteit voor verdwenen account-delete).
-- `app/api/populaire-reizen/route.ts` en `voorbeeld/route.ts`: lees uit `destination_stats`/`voorbeeldreizen` (en eventueel publieke stats van echte reizen), niet elke keer alle trip-JSON parsen; bij save `destination_stats` atomisch bijwerken. Seed voorbeeldreizen zodat endpoints ook bij lege D1 werken.
-- `app/api/seizoen/route.ts`: lees `landen`/`seizoenswaarschuwingen` uit D1 met één batch-query; `Cache-Control` behouden.
-- `app/api/admin/cleanup-expired-trips/route.ts`: D1 delete van verlopen rijen in kleine batches (bijv. maximaal 100 per cron-run, `DELETE ... WHERE id IN (SELECT id ... WHERE expires_at < ? LIMIT 100)`), daarna ook verlopen `media_cache`/`geo_cache`; koppel aan Cloudflare Cron Trigger (nachtelijks). `CRON_SECRET`-route kan als handmatige trigger blijven bestaan.
+### Aanpak
+- `app/api/rex/route.ts`:
+  - Bereken vooraf de overnachtingsdagen (`aantalDagen - 1`).
+  - Bij `mix`: campingsTarget ≈ helft; andere accommodatiesTarget = rest. Verdeel de andere dagen deterministisch/roulerend over de geselecteerde `andereTypes` zodat elk gekozen type minimaal 1× voorkomt als er genoeg dagen zijn en de aantallen maximaal 1 verschillen.
+  - Zet in de prompt een expliciete dagverdeling: welke dagen camping, welke dag welk accommodatietype (`hotel`/`bnb`/`vakantiehuis`).
+  - Voeg in het `acsiCamping`-schema een expliciet veld `verblijfType` toe (`camping|camperplaats|hotel|bnb|vakantiehuis`) en laat `kenmerk` het echte type bevatten (niet altijd `andereTypes[0]`).
+  - Zelfde verdeling/Dag-verdeling toepassen bij `afwisselend`, `alles` en `geen`.
+- `lib/verblijf.ts`: `bepaalVerblijfType` laat eerst een expliciet `verblijfType`/`type`-veld gebruiken en valt pas daarna terug op tekstherkenning.
+- Na generatie controleren (client of server): tel per dag het werkelijke type; als een gekozen type ontbreekt of de verhouding te ver afwijkt, één gerichte herstelronde voor de afwijkende dag(en) uitvoeren. Geen stille terugval op één type.
+- Dashboard-modal “Hotels & accommodaties” toont de verdeling per type (hotel/B&B/vakantiehuis) en gebruikt dezelfde classificatie.
 
-Verwijder volledig uit runtime:
+## 4. Eiland-highlights en kwaliteitseisen voor highlights
 
-- `lib/supabase.ts`, `lib/reisplannen.ts` account-save, `lib/plan.ts` (premium), `app/api/stripe-checkout`, `app/api/stripe-webhook`, `app/api/mijn-account/verwijder-gegevens`, Supabase/Stripe-afhankelijke UI.
-- `scripts/generate-search-index.ts` hoeft geen Supabase meer te gebruiken.
+### Prompt/schema
+- `app/api/rex/route.ts` (zowel `genereer_plan`, `haal_bezienswaardigheden` als herberekeningen):
+  - Voeg aan highlight-objecten toe: `island: boolean`, `ferryNodig: boolean`, `ferryNaam`, `ferryMaatschappij`, `ferryVertrekhaven`, `ferryAankomsthaven` (alleen invullen als 100% bestaand en relevant).
+  - Strikte kwaliteitseis formuleren: alleen echte, verifieerbare, bijzondere highlights die een omweg waard zijn; geen generieke dorpen/viewpoints, geen dubbele of zwakke opvulling, niets verzinnen. Bij twijfel weglaten in plaats van gokken.
+  - Voor eilanden: alleen opnemen als het highlight uitzonderlijk genoeg is voor een veerbootovertocht; vermeld dan de echte ferryverbinding en de waarschuwing. Anders een sterk vasteland-alternatief kiezen.
+- Validatie:
+  - Coördinaten binnen gekozen landen controleren; highlight zonder geldige coördinaten krijgt geen plannerstatus/wordt niet als gepland getoond.
+  - Dubbele highlights op naam/coördinaten dedupliceren.
+  - Eilandhighlight zonder ferrygegevens krijgt de waarschuwing “veerboot nodig (niet gepland)” en wordt niet stil als normale autoreis-waypoint gebruikt.
 
-## 3. Realtime via Durable Object `ReisKamer`
+### Kaart/UI
+- `interactievekaart.tsx`:
+  - Toon bij `ferryNodig`/`island` een aparte badge/warning in marker, popup en legenda.
+  - Eiland-highlights niet als rijdende ORS/OSRM-waypoint meesturen (voorkomt onmogelijke route over water/verkeerde route). Toon ze als aparte marker met waarschuwing; als ferry-informatie aanwezig is, ferry als ferry-marker/voorziening tonen.
+- `dagdetailmodal.tsx`: waarschuwing bij eiland-highlight (“Eilandhighlight – veerboot nodig; controleer de ferryverbinding”).
+- Ferries die hieruit volgen toevoegen aan `reisvoorzieningen` (type `ferry`) met echte naam/havens, zonder verzinnen.
 
-- Definieer in `wrangler.jsonc` DO-binding `REIS_KAMER` met SQLite-migratie.
-- WebSocket-endpoint: `/api/reisplannen/share/[token]/ws` (nieuw). Worker valideert token-hash + expiry en stuurt upgrade door naar `REIS_KAMER.idFromName(tokenHash)`.
-- Gebruik **WebSocket Hibernation API**; sla alleen kleine/duurzame room-state op in DO SQLite (`_participants`, `_session`, penhouder, `_generation`, laatste activiteit); grote plannen blijven in D1.
-- Behoud exact de bestaande eventnamen en payloads: `plan_gewijzigd`, `chat_bericht`, `bel_actief`, `kalender_maand`, `typt_wijziging`, `scroll_waarde`, `interactie_waarde`.
-- `lib/realtime-reisplannen.ts`: behoud de bestaande exports/signaturen (`abonneerOpDeelUpdates`, `broadcastKalenderMaand`, `broadcastTypt`, `broadcastScroll`, `broadcastInteractie`) maar vervang Supabase-kanaal door WebSocket-client. Ephemeral events (typen, scroll, interactie, kalender, bel-signaal) gaan rechtstreeks over de WebSocket naar de DO; content/chat lopen via de bestaande POST-route → D1 → DO-broadcast.
-- Server-broadcasthelpers in share/bel-routes roepen de DO-stub aan; fallback bij DO-fout: client polling blijft werken.
-- `GET /api/reisplannen/share/[token]` merge't live DO-state (`_participants`, `_session`, `_generation`) met D1-`plan_data` en `trip_chat`, zodat herverbinden en polling dezelfde vorm zien.
-- Presence-heartbeats en pen-wisselingen veroorzaken geen D1-write per seconde; alleen echte plan-/chatwijzigingen schrijven naar D1.
+## 5. Kaartlagen verbergen en dagfilter
 
-## 4. ReX performance-optimalisatie
+### Uitbreiding `interactievekaart.tsx`
+- Voeg state toe:
+  - `laagZichtbaar`: `{ geplandeHighlights, nietGeplandeHighlights, campings, accommodaties }` (standaard alles aan);
+  - `verborgenMarkerKeys: Set<string>` voor individueel verbergen;
+  - `geselecteerdeKaartDag: number | 'alle'` (default `'alle'`).
+- Bewaar layer- en markerkeuzes in `localStorage` (per browser); dagkeuze mag ook bewaard worden of steeds op `alle` starten — kies `alle` bij laden en bewaar alleen toggles/verborgen markers.
+- Mastertoggles in de legenda (zowel overlay-legenda als zijlegenda):
+  - Geplande highlights
+  - Niet-geplande highlights
+  - Campings (geplande campings + campingsuggesties/camperplaatsen)
+  - Hotels/B&B/vakantiehuizen
+  - Knoppen “Alles tonen” en “Alles verbergen”.
+- Individueel verbergen:
+  - Oog-knop per item in de legenda-lijsten (highlights, campings, accommodaties) en eventueel in de marker-popup.
+  - Verborgen item wordt gedimd/getoond met doorgestreept oog; klikken op een verborgen item toont geen marker (of toont toast).
+  - Stabiele keys: `hl-${key}`, `stop-${key}`, `rv-${id}`.
+- Dag-dropdown:
+  - Plaats in de kaartbalk naast Kaart/Satelliet/Legenda én in de legenda-header: opties `Alle dagen`, `Dag 1` … `Dag N`.
+  - Bij een gekozen dag toont de kaart alleen markers van die dag: geplande highlights (`plannedDay === gekozen dag`), gekozen overnachting (`dayIdx === gekozen dag`) en campingsuggesties met `aanbevolenDag === gekozen dag + 1`. Niet-geplande highlights zonder dag verbergen; start/bestemming blijven zichtbaar. Master- en individuele toggles blijven daarnaast werken.
+  - Filters wijzigen **niet** de routelijn/routeberekening; alleen markers en legenda-weergave. (Conform gekozen antwoord.)
+- Rendering:
+  - Filter `stopsResolved`, `highlightsResolved`, `zichtbareVoorzieningen` vóór het tekenen van markers op basis van laagzichtbaarheid, verborgen keys en dagselectie.
+  - Zorg dat `markerRefs` alleen zichtbare markers bevat; `focusStop/focusMarker` handelt verborgen items netjes af.
+  - Hidden toggles mogen geen extra route-API-calls veroorzaken; dependencies van het marker-teken-effect uitbreiden met de filterstate.
 
-### Hoofdregel
+## Betrokken bestanden
 
-`/api/rex` doet alleen nog de AI-generatie en licht valideren/sanitizen. Geen Wikipedia-, Nominatim- of ORS-calls in de hoofdrequest.
+- `app/api/rex/route.ts` — prompt/schema: dag-eindpuntcoördinaten, overnachting als laatste stop, mix-verdeling, highlightkwaliteit, eiland/ferryvelden.
+- `lib/verblijf.ts` — expliciete `verblijfType`-classificatie.
+- `lib/rex-media.ts` — geocoding/verrijking indien nodig voor dag-eindpunten/highlights.
+- `app/reisplanner/components/dagdetailmodal.tsx` — overnachting naar einde, eilandwaarschuwing.
+- `app/reisplanner/components/interactievekaart.tsx` — dag-highlights samenvoegen, geocoding, eilandmarkers, laagfilters, verborgen markers, dagdropdown, localStorage.
+- `app/reisplanner/components/reisdashboard.tsx` — suggesties ankeren op dag-eindpunt, accommodatieverdeling tonen, eventuele herstelronde bij afwijkingen.
+- `app/reisplanner/components/chatwizard/journey-preview.ts` — controleren dat dag-highlights/overlanding in dezelfde volgorde blijven (geen regressie).
 
-### Permanente wijzigingen in `app/api/rex/route.ts`
+## Validatie
 
-- Verwijder Supabase-auth; rate limit op IP via Durable Object (`RexGuard`), behoud 429/Retry-After.
-- Verwijder inline `verrijkCampingCoordinaten`, `verrijkDagenMetFoto` en `verrijkHighlightsMetFoto` uit alle actiepaden.
-- Retourneer direct de kernplanning; laat foto’s leeg/fallback via bestaande destination-images-fallback. Voeg eventueel `verrijking`-metadata toe zonder bestaande responsevelden te breken.
-- Gebruik Gemini `responseMimeType: 'application/json'` + `responseSchema`; geen `/\{[\s\S]*\}/`-regex meer op de hoofdroute: `trim()` + eerste `{`/laatste `}` pakken, `JSON.parse`, fallback-parser alleen bij fout.
-- Sanitize in één lineaire pass met bekende velden en harde lengte-/aantallimieten; geen onnodige deep-clones of dubbele serialisatie.
-- Verlaag model-fallback naar maximaal 2 pogingen met korte time-outs; geen vier sequentiële model-calls.
-- Splits grote output waar nodig zonder functionaliteitsverlies:
-  - `genereer_plan`: bij lange reizen (bijv. > 10 dagen) dagplanning in brokken van 7–10 dagen genereren en server-side samenvoegen tot exact hetzelfde responsecontract; maximaal 2 gelijktijdige Gemini-calls.
-  - `reisvoorzieningen` en `haal_bezienswaardigheden`: behoud aantallen, maar verdeel over hooguit 2–3 kleinere calls als meting laat zien dat één response te groot/duur is.
-  - `herbereken_route`: stuur compacte huidige samenvatting/alleen geraakte dagen mee in plaats van volledige JSON als dat kan zonder veldverlies; response blijft volledige dagplanning.
-- Verplaats serverbenodigde constanten (`LANDMARK_BY_DESTINATION`, `isVlagOfKaartBeeld`) naar een lichte module (`lib/landmarks.ts`) zodat de API-route niet de complete client-`destination-images.ts` meebundelt.
-- Verwijder ongebruikte SDK-dependencies (`@google/*`, `openai`, `nodemailer`, `@daily-co/*`, `stripe`, supabase-packages) na controle; ReX gebruikt al directe `fetch` naar Gemini.
-- Geen `maxDuration`-exports meer; Workers HTTP kent geen harde wall-clocklimiet zolang de client verbonden is. CPU-budget blijft de meetlat.
-
-### Nieuwe verrijkings-API's
-
-- `app/api/media/verrijk/route.ts` (of `/api/rex/verrijk`):
-  - Input: maximaal 12 items `{ key, naam }` per request.
-  - Dedupe + normaliseer keys; één D1 batch-query op `media_cache`.
-  - Alleen cache-misses: **één** MediaWiki-batchrequest (`action=query&titles=...&prop=pageimages&piprop=thumbnail|original&pithumbsize=1600`) in plaats van per highlight 12 sequentiële calls.
-  - Maximaal één fallbackrequest; daarna null/fallback; resultaat 30 dagen cachen in `media_cache`.
-- `app/api/geo/route.ts`:
-  - Input: maximaal 5 ontbrekende campingcoördinaten `{ key, query }`.
-  - Batch-query `geo_cache`; alleen misses via Nominatim met 1 req/s en korte timeout; resultaat 90 dagen cachen.
-  - Gebruik AI-coördinaten als ze numeriek geldig zijn; geocode alleen ontbrekende/ongeldige coördinaten.
-- Client:
-  - Na ontvangst van AI-plan direct dashboard tonen met fallbackfoto’s.
-  - Achtergrondqueue start kleine batches voor zichtbare highlights/dagen/ontbrekende campings; patch state en sla gewijzigd plan gedebounced onder de reiscode op.
-  - Bij falen/time-out: bestaande fallback blijft staan; geen blokkerende foutmelding.
-  - Houd concurrency laag (max 2 batches tegelijk) en stop bij unmount.
-
-### Caching en budgetten
-
-- D1-caches: `media_cache`, `geo_cache`; altijd batch-read per request.
-- R2: OpenNext incremental cache; eventueel ORS-routecache (`route-service.ts`) en grote statische JSON; cache-key op genormaliseerde waypoints + voertuigprofiel.
-- `lib/route-service.ts`: `'use cache'` behouden als OpenNext/R2 dit ondersteunt; anders expliciete cache-wrapper rond ORS-resultaat zonder gedrag te wijzigen.
-- Harde budgetten: hoofd-ReX max ~2–4 externe subrequests; verrijkingsbatch max ~10–15; geen request boven 50 subrequests; p95 CPU onder Workers-Free-limiet (meet in Cloudflare logs; doel geen `exceededCpu` bij 7- en 30-daagse reizen).
-- Houd `prompt`- en responsegroottes klein (realistische `maxOutputTokens`, geen 65536 als lager volstaat) en log per fase `performance.now()` + subrequesttelling.
-
-## 5. Frontend en token-only flow
-
-- `app/reisplanner/page.tsx`:
-  - Verwijder alle Supabase-authstate, `onAuthStateChange`, `handleAuth` en auth-popup; bestaande code-invoer + herstelmail blijven.
-  - Verwijder account-autosave (`saveReisplan`); solo-reizen worden na generatie en bij wijzigingen onder eigen reiscode opgeslagen/bijgewerkt via `/api/reisplannen/reiscode`.
-  - Houd `?c=` persoonlijke en `?t=` gedeelde modus exact werkend; bij openen via code dezelfde state/URL-cleanup als nu.
-  - Intro/startflow mag niet meer om login vragen; “Plan voor jezelf”/ReX werkt direct anoniem.
-- `app/reisplanner/components/reisdashboard.tsx`:
-  - Verwijder `saveReisplan`, `getUserPlan`, `onOpenAuth`, `isPremium`, `onUpgrade`-paden en premium-gates; opslaan gaat altijd via token-API.
-  - Reiscode-modal (kopiëren, link, e-mail naar reizigers, eigenaar-email voor herstel) blijft; toon code duidelijk na eerste save.
-  - Voeg eventueel “Reis verwijderen” toe via token-DELETE (alleen edit-code).
-- `app/components/Header.tsx`:
-  - Verwijder Supabase-authstate en login/signup-modal/buttons; vervang door code-open-actie (bestaande code-invoer/`reis-code-open` hergebruiken) en behoud zoeken/delen.
-  - Verwijder accountlink uit mobiel menu/bottomnav waar die naar `/mijn-account` leidt.
-- `/login` en `/mijn-account/**`:
-  - Verwijder accountportaalpagina's en sidebar; voeg tijdelijke redirects toe (`/login` → `/`, `/mijn-account*` → `/reisplanner`), zodat bestaande links niet 404'en.
-  - Verwijder `mijn-reis`-accountlijst, `mijn-reisverhaal`-premiumpagina en plaatserverwijzingen; behoud `favorieten/mijn-campings/mijn-uitrusting` alleen als losse publieke pagina's als ze zonder account nuttig blijven, anders verwijderen (geen dode links).
-- `app/reisplanner/layout.tsx`: verwijder hardcoded Vercel-URL; gebruik nieuw domein/env.
-- `app/reisplanner/components/deelchat.tsx`: LiveKit-client blijft; alleen realtime-broadcast via nieuwe client/DO.
-- `/api/reisplannen/reiscode/notify`-UI en homepage `reis-code-open`: behouden, inclusief generieke herstelrespons.
-
-## 6. Cloudflare/OpenNext-inrichting
-
-- Installeer `@opennextjs/cloudflare` en `wrangler` (dev); voeg scripts toe: `preview`, `deploy`, `upload`, `cf-typegen`.
-- `wrangler.jsonc`: Worker met static assets `.open-next/assets`, `nodejs_compat`, `global_fetch_strictly_public`, D1-binding `DB`, R2-binding `NEXT_INC_CACHE_R2_BUCKET` (en optioneel `RX_CACHE`), DO-binding `REIS_KAMER` + SQLite-migratie, Images-binding als `next/image`-optimalisatie nodig is, Cron Trigger voor cleanup.
-- `open-next.config.ts`: R2 incremental cache; compatibiliteit voor `cacheComponents`/`partialPrefetching` testen; `experimental.agentFeedback` verwijderen. Als `cacheComponents` niet werkt: uitzetten en `'use cache'` vervangen door expliciete R2/D1-cache.
-- `next.config.ts`: `initOpenNextCloudflareForDev()` toevoegen; `.open-next` in `.gitignore`; `public/_headers` voor `/_next/static/*` immutable caching.
-- `next/image`: testen met Images-binding; als gratis transformatie niet beschikbaar/ongeschikt is, custom loader of directe remote URLs gebruiken zonder gebroken beelden.
-- Vercel-specifieke zaken verwijderen: `maxDuration`-exports, Vercel-fallback-URL's, Vercel-cronverwachtingen.
-- Secrets/omgevingsvariabelen: `GEMINI_API_KEY`, `ORS_API_KEY`, `OSRM_BASE_URL`, `RESEND_API_KEY`, `RESEND_FROM`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `NEXT_PUBLIC_LIVEKIT_URL`, `NEXT_PUBLIC_SITE_URL`, `BELLEN_UIT`, `TOKEN_ENC_KEY`; verwijder Supabase/Stripe-variabelen; `.env.example` bijwerken. `NEXT_PUBLIC_*` op buildtijd instellen; secrets via `wrangler secret put`.
-- Package-opruiming: verwijder ongebruikte runtime-dependencies en Supabase/Stripe-imports; controleer Worker-bundelgrootte/startup.
-
-## 7. Implementatievolgorde
-
-1. **Branch + Cloudflare-fundament:** OpenNext/Wrangler-config, D1-bindings, migraties, seed statische data/voorbeeldreizen; `next build` + `opennextjs-cloudflare preview` werkend krijgen.
-2. **D1-repository + token-API's:** `reiscode`, `reiscode/[code]`, `share-pay`, `share/[token]`, `notify`, cleanup, seizoen, populaire reizen; dev-fallbacks en Supabase verwijderen; unit/API-tests voor tokenhash, expiry, rollen, rate limits.
-3. **Realtime DO:** `ReisKamer` + WebSocket-endpoint + client-rewrite; serverbroadcasts; presence/chat/pen/generation; polling-fallback; testen met twee browsers.
-4. **ReX splitsing:** hoofdroute zonder verrijking, Gemini-schema/chunking, verrijkings- en geo-endpoints, D1/R2-caching; clientqueue en progressief patchen/opslaan.
-5. **Token-only frontend:** auth-UI/accountpagina's verwijderen/redirecten, reisplanner/dashboard opslaan via code, Header/code-invoer, LiveKit behouden, premium/Stripe paden verwijderen.
-6. **Cloudflare-productie:** cron, headers, images/cache, secrets, domein/redirects, package-opruiming; `opennextjs-cloudflare build` + preview.
-7. **Validatie en cutover:** volledige regressietest en performance-meting; daarna Workers deploy en DNS omzetten. Vercel/Supabase blijft als read-only rollback beschikbaar; geen data-sync nodig (schone start).
-
-## 8. Validatie en acceptatie
-
-- `npx tsc --noEmit`; `npm run build`; `opennextjs-cloudflare build` en `preview` zonder Supabase/Stripe-referenties (`grep` controle).
-- D1 lokaal: migraties toepassen, seed data controleren; tokenhash-lookup, expiry 410, ongeldige code 400/404, edit vs view, cleanup-batch, owner-email herstel.
-- Functionele E2E (Playwright, bestaande dependency):
-  - Homepage → ReX genereren → plan verschijnt direct → fallbackfoto’s → verrijking vult echte foto’s/coördinaten → opslaan onder code → herladen met `?c=` → wijzigen en opnieuw opslaan.
-  - Delen → `?t=` in tweede browser/context → live planwijzigingen, presence, penhouder, chat, typ-/scroll-/kalender-/interactiesignalen → polling-fallback bij weggevallen WebSocket.
-  - Bellen met LiveKit (of `BELLEN_UIT=1` nette weigering), bevestigingsmail en herstelmail (Resend gemockt), verlopen code, rate-limit 429, verwijderen via edit-code.
-  - Seizoens-API, populaire reizen en voorbeeldreis werken vanaf schone D1 met seeddata.
-  - `/login` en `/mijn-account*` redirecten netjes; geen loginverplichting in de reisplanner; alle niet-account reisfuncties (GPX/PDF/print/WhatsApp/kaart/lokale opslag) werken.
-- Performance-acceptatie:
-  - Geen `exceededCpu` in Cloudflare logs voor ReX-generatie (7 en 30 dagen), verrijkingsbatches, share GET/POST en token-lookup.
-  - ReX-hoofdrequest doet alleen Gemini (+ eventueel D1) en blijft onder het subrequestbudget; verrijkingsrequests blijven onder ~15 subrequests.
-  - Meet D1 rows read/written, DO requests/GB-s en Worker requests; documenteer resterende risico's. Bij structurele CPU-overschrijding niet stil naar betaald schakelen, maar rapporten met meetcijfers.
+- `npx tsc --noEmit`, `npm run build`, `npx opennextjs-cloudflare build`, daarna `npm run cf:deploy`.
+- Functioneel:
+  1. Dag 1 en meerdaagse route: overnachting staat onderaan de dagdetail; camping dicht bij dag-eindpunt, niet bij vertrekpunt; campingsuggesties alleen rond actief dag-eindpunt.
+  2. Alle highlights uit `dagPlanning.extraHighlights` verschijnen als marker (ook als ze niet in `interessanteBezienswaardighedenKaart` staan); ontbrekende coördinaten worden gegeocoded.
+  3. Mix met hotels + B&B + vakantiehuizen: gekozen types komen evenwichtig voor en elk gekozen type minimaal 1× (bij voldoende dagen).
+  4. Eilandhighlight toont waarschuwing/ferry-informatie, wordt niet als autoreis-waypoint gebruikt en alleen hoogwaardige, bestaande highlights worden getoond.
+  5. Kaart: individueel verbergen, categorie-mastertoggles, “Alles verbergen/tonen” en dag-dropdown werken; route blijft volledig; toggles overleven reload; legenda en popups blijven consistent.
+- Playwright/regressie: bestaande reizen zonder nieuwe velden blijven werken (fallback classificatie/geocoding); desktop en mobiel testen.
