@@ -522,6 +522,7 @@ export default function ReisDashboard({
   };
   const [actieveTipLand, setActieveTipLand] = useState('');
   const [toonAlleTips, setToonAlleTips] = useState(false);
+  const [actieveTipsTab, setActieveTipsTab] = useState<'praktisch' | 'huisdieren'>('praktisch');
 
   // Als een latere dag actief wordt (bijv. via de kaart of swipe), klap de
   // dagplanning automatisch open zodat de actieve dag altijd zichtbaar is.
@@ -1949,6 +1950,23 @@ export default function ReisDashboard({
     () => getLandTips(actieveTipLandNaam, { maanden: reisMaanden }),
     [actieveTipLandNaam, reisMaanden]
   );
+  const heeftPraktischeTips = tipLanden.length > 0 && Boolean(actieveTipLandNaam);
+  const heeftHuisdierenTips = Boolean(profiel?.huisdierenMee);
+  const actieveTipsWeergave: 'praktisch' | 'huisdieren' =
+    actieveTipsTab === 'huisdieren' && heeftHuisdierenTips
+      ? 'huisdieren'
+      : heeftPraktischeTips
+        ? 'praktisch'
+        : heeftHuisdierenTips
+          ? 'huisdieren'
+          : 'praktisch';
+  useEffect(() => {
+    if (actieveTipsTab === 'huisdieren' && !heeftHuisdierenTips && heeftPraktischeTips) {
+      setActieveTipsTab('praktisch');
+    } else if (actieveTipsTab === 'praktisch' && !heeftPraktischeTips && heeftHuisdierenTips) {
+      setActieveTipsTab('huisdieren');
+    }
+  }, [actieveTipsTab, heeftHuisdierenTips, heeftPraktischeTips]);
 
   const seizoenLandCodes = useMemo(() => {
     const raw: string[] = Array.isArray(profiel?.multiCountryLijst) && profiel.multiCountryLijst.length > 0
@@ -3048,119 +3066,155 @@ export default function ReisDashboard({
             </div>
           )}
 {/* PRAKTISCHE TIPS PER GESELECTEERD LAND */}
-          {tipLanden.length > 0 && actieveTipLandNaam && (
+          {(heeftPraktischeTips || heeftHuisdierenTips) && (
             <div className={`overflow-hidden rounded-2xl border shadow-sm print:hidden ${donkereKaarten ? 'bg-[#092B38] border-white/10 text-white' : 'bg-white border-[#0B7A7B]/15'}`}>
-              <div className={`flex flex-wrap items-center justify-between gap-2 border-b px-3.5 py-3 ${donkereKaarten ? 'border-white/10' : 'border-gray-100'}`}>
-                <div className="flex items-center gap-2.5">
-                  <PremiumDashboardIcon icon={Info} tone="gold" size="sm" />
-                  <div>
-                    <p className={`text-xs font-black ${donkereKaarten ? 'text-white' : 'text-[#0B2735]'}`}>Praktische tips</p>
-                    <p className={`text-[10px] font-semibold ${donkereKaarten ? 'text-white/55' : 'text-gray-500'}`}>Per geselecteerd land · concrete reisinformatie</p>
+              <div className={`border-b px-3.5 py-3 ${donkereKaarten ? 'border-white/10' : 'border-gray-100'}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <PremiumDashboardIcon icon={actieveTipsWeergave === 'huisdieren' ? PawPrint : Info} tone="gold" size="sm" />
+                    <div>
+                      <p className={`text-xs font-black ${donkereKaarten ? 'text-white' : 'text-[#0B2735]'}`}>
+                        {actieveTipsWeergave === 'huisdieren' ? 'Huisdieren op reis' : 'Praktische tips'}
+                      </p>
+                      <p className={`text-[10px] font-semibold ${donkereKaarten ? 'text-white/55' : 'text-gray-500'}`}>
+                        {actieveTipsWeergave === 'huisdieren'
+                          ? 'Inentingen, paspoort en regels voor jullie huisdier(en)'
+                          : 'Per geselecteerd land · concrete reisinformatie'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {heeftPraktischeTips && heeftHuisdierenTips && (
+                      <div className={`inline-flex rounded-full border p-0.5 ${donkereKaarten ? 'border-white/15 bg-white/[0.06]' : 'border-gray-200 bg-[#F4F6F7]'}`}>
+                        <button
+                          type="button"
+                          onClick={() => setActieveTipsTab('praktisch')}
+                          className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold transition cursor-pointer ${
+                            actieveTipsWeergave === 'praktisch'
+                              ? 'bg-gradient-to-r from-[#E9C16F] to-[#D6A23A] text-[#0B2735] shadow-sm'
+                              : donkereKaarten
+                                ? 'text-white/70 hover:text-white'
+                                : 'text-gray-500 hover:text-[#0B2735]'
+                          }`}
+                        >
+                          Praktische tips
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActieveTipsTab('huisdieren')}
+                          className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold transition cursor-pointer ${
+                            actieveTipsWeergave === 'huisdieren'
+                              ? 'bg-gradient-to-r from-[#E9C16F] to-[#D6A23A] text-[#0B2735] shadow-sm'
+                              : donkereKaarten
+                                ? 'text-white/70 hover:text-white'
+                                : 'text-gray-500 hover:text-[#0B2735]'
+                          }`}
+                        >
+                          Huisdieren op reis
+                        </button>
+                      </div>
+                    )}
+                    {actieveTipsWeergave === 'praktisch' && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {tipLanden.map((land) => {
+                          const actief = land === actieveTipLandNaam;
+                          return (
+                            <button
+                              key={land}
+                              type="button"
+                              onClick={() => { setActieveTipLand(land); setToonAlleTips(false); }}
+                              className={`rounded-full border px-2.5 py-1 text-[10px] font-extrabold transition cursor-pointer ${
+                                actief
+                                  ? 'border-transparent bg-gradient-to-r from-[#E9C16F] to-[#D6A23A] text-[#0B2735] shadow-sm'
+                                  : donkereKaarten
+                                    ? 'border-white/15 bg-white/[0.06] text-white/75 hover:bg-white/[0.12]'
+                                    : 'border-gray-200 bg-white text-gray-600 hover:border-[#0B7A7B] hover:text-[#0B2735]'
+                              }`}
+                            >
+                              {land}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {tipLanden.map((land) => {
-                    const actief = land === actieveTipLandNaam;
-                    return (
-                      <button
-                        key={land}
-                        type="button"
-                        onClick={() => { setActieveTipLand(land); setToonAlleTips(false); }}
-                        className={`rounded-full border px-2.5 py-1 text-[10px] font-extrabold transition cursor-pointer ${
-                          actief
-                            ? 'border-transparent bg-gradient-to-r from-[#E9C16F] to-[#D6A23A] text-[#0B2735] shadow-sm'
-                            : donkereKaarten
-                              ? 'border-white/15 bg-white/[0.06] text-white/75 hover:bg-white/[0.12]'
-                              : 'border-gray-200 bg-white text-gray-600 hover:border-[#0B7A7B] hover:text-[#0B2735]'
-                        }`}
-                      >
-                        {land}
-                      </button>
-                    );
-                  })}
-                </div>
               </div>
-              <div className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2">
-                {actieveLandTips.tips.slice(0, toonAlleTips ? 99 : 4).map((tip) => {
-                  const Icoon = tip.categorie === 'tol' ? Route
-                    : tip.categorie === 'milieu' ? Shield
-                      : tip.categorie === 'overnachten' ? Tent
-                        : tip.categorie === 'brandstof' ? Fuel
-                          : tip.categorie === 'seizoen' ? CalendarDays
-                            : tip.categorie === 'huisdier' ? Heart
-                              : tip.categorie === 'uitrusting' ? Car
-                                : tip.categorie === 'winteruitrusting' ? Snowflake
-                                  : tip.categorie === 'rijbewijs' ? Car
-                                    : tip.categorie === 'geld' ? CreditCard
-                                      : tip.categorie === 'verkeersregels' ? Shield
-                                        : tip.categorie === 'documenten' ? FileText
-                                          : tip.categorie === 'gezondheid' ? Heart
-                                            : tip.categorie === 'stroom' ? Plug
-                                              : tip.categorie === 'internet' ? Smartphone
-                                                : tip.categorie === 'taal' ? Languages
-                                                  : AlertCircle;
-                  return (
+              {actieveTipsWeergave === 'huisdieren' ? (
+                <div className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2">
+                  {[
+                    { titel: 'EU-dierenpaspoort & chip', tekst: 'Neem voor honden, katten en fretten een geldig EU-dierenpaspoort mee; het dier moet gechipt zijn.' },
+                    { titel: 'Hondsdolheid (rabiës)', tekst: 'Laat de rabiësvaccinatie minimaal 21 dagen voor vertrek zetten en geldig blijven gedurende de hele reis.' },
+                    { titel: 'Ontworming per land', tekst: 'Sommige landen (o.a. Finland, Ierland, Malta, Noorwegen en Zwitserland) vragen een ontwormingsbehandeling; controleer de actuele eisen voor jullie route.' },
+                    { titel: 'Campings, ferry\'s & vervoer', tekst: 'Check vooraf of huisdieren welkom zijn, welke tarieven gelden en of een muilkorf of reismand verplicht is.' },
+                  ].map((tip) => (
                     <div
                       key={tip.titel}
                       className={`flex items-start gap-2.5 rounded-xl border p-2.5 ${donkereKaarten ? 'bg-white/[0.05] border-white/10' : 'bg-[#F8FAFB] border-gray-200/70'}`}
                     >
                       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#0B2735] to-[#0B4455] text-[#E9C16F] ring-1 ring-white/10 shadow-sm">
-                        <Icoon className="h-3.5 w-3.5" />
+                        <PawPrint className="h-3.5 w-3.5" />
                       </span>
                       <div className="min-w-0">
                         <p className={`text-[11px] font-extrabold ${donkereKaarten ? 'text-white' : 'text-[#0B2735]'}`}>{tip.titel}</p>
                         <p className={`mt-0.5 text-[10px] leading-relaxed ${donkereKaarten ? 'text-white/65' : 'text-gray-600'}`}>{tip.tekst}</p>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-              {actieveLandTips.tips.length > 4 && (
-                <div className="px-3 pb-2 print:hidden">
-                  <button
-                    type="button"
-                    onClick={() => setToonAlleTips((v) => !v)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[10px] font-extrabold transition cursor-pointer ${donkereKaarten ? 'border-white/15 bg-white/[0.06] text-white/80 hover:bg-white/[0.12]' : 'border-[#0B7A7B]/20 bg-white text-[#0B4455] hover:bg-[#EEF9F9]'}`}
-                  >
-                    {toonAlleTips ? 'Minder tips tonen' : `Toon alle tips (${actieveLandTips.tips.length})`}
-                  </button>
+                  ))}
                 </div>
-              )}
-              <div className={`px-3.5 pb-2.5 text-[9px] font-semibold ${donkereKaarten ? 'text-white/40' : 'text-gray-400'}`}>
-                Bijgewerkt: {actieveLandTips.bijgewerkt} · Bronnen: Rijksoverheid, ANWB, GGD-reisadvies en lokale overheden
-              </div>
-            </div>
-          )}
-          {profiel?.huisdierenMee && (
-            <div className={`overflow-hidden rounded-2xl border shadow-sm print:hidden ${donkereKaarten ? 'bg-[#092B38] border-white/10 text-white' : 'bg-white border-[#0B7A7B]/15'}`}>
-              <div className={`flex items-center gap-2.5 border-b px-3.5 py-3 ${donkereKaarten ? 'border-white/10' : 'border-gray-100'}`}>
-                <PremiumDashboardIcon icon={PawPrint} tone="gold" size="sm" />
-                <div>
-                  <p className={`text-xs font-black ${donkereKaarten ? 'text-white' : 'text-[#0B2735]'}`}>Huisdieren op reis</p>
-                  <p className={`text-[10px] font-semibold ${donkereKaarten ? 'text-white/55' : 'text-gray-500'}`}>Inentingen, paspoort en regels voor jullie huisdier(en)</p>
-                </div>
-              </div>
-              <div className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2">
-                {[
-                  { titel: 'EU-dierenpaspoort & chip', tekst: 'Neem voor honden, katten en fretten een geldig EU-dierenpaspoort mee; het dier moet gechipt zijn.' },
-                  { titel: 'Hondsdolheid (rabiës)', tekst: 'Laat de rabiësvaccinatie minimaal 21 dagen voor vertrek zetten en geldig blijven gedurende de hele reis.' },
-                  { titel: 'Ontworming per land', tekst: 'Sommige landen (o.a. Finland, Ierland, Malta, Noorwegen en Zwitserland) vragen een ontwormingsbehandeling; controleer de actuele eisen voor jullie route.' },
-                  { titel: 'Campings, ferry\'s & vervoer', tekst: 'Check vooraf of huisdieren welkom zijn, welke tarieven gelden en of een muilkorf of reismand verplicht is.' },
-                ].map((tip) => (
-                  <div
-                    key={tip.titel}
-                    className={`flex items-start gap-2.5 rounded-xl border p-2.5 ${donkereKaarten ? 'bg-white/[0.05] border-white/10' : 'bg-[#F8FAFB] border-gray-200/70'}`}
-                  >
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#0B2735] to-[#0B4455] text-[#E9C16F] ring-1 ring-white/10 shadow-sm">
-                      <PawPrint className="h-3.5 w-3.5" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className={`text-[11px] font-extrabold ${donkereKaarten ? 'text-white' : 'text-[#0B2735]'}`}>{tip.titel}</p>
-                      <p className={`mt-0.5 text-[10px] leading-relaxed ${donkereKaarten ? 'text-white/65' : 'text-gray-600'}`}>{tip.tekst}</p>
-                    </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2">
+                    {actieveLandTips.tips.slice(0, toonAlleTips ? 99 : 4).map((tip) => {
+                      const Icoon = tip.categorie === 'tol' ? Route
+                        : tip.categorie === 'milieu' ? Shield
+                          : tip.categorie === 'overnachten' ? Tent
+                            : tip.categorie === 'brandstof' ? Fuel
+                              : tip.categorie === 'seizoen' ? CalendarDays
+                                : tip.categorie === 'huisdier' ? Heart
+                                  : tip.categorie === 'uitrusting' ? Car
+                                    : tip.categorie === 'winteruitrusting' ? Snowflake
+                                      : tip.categorie === 'rijbewijs' ? Car
+                                        : tip.categorie === 'geld' ? CreditCard
+                                          : tip.categorie === 'verkeersregels' ? Shield
+                                            : tip.categorie === 'documenten' ? FileText
+                                              : tip.categorie === 'gezondheid' ? Heart
+                                                : tip.categorie === 'stroom' ? Plug
+                                                  : tip.categorie === 'internet' ? Smartphone
+                                                    : tip.categorie === 'taal' ? Languages
+                                                      : AlertCircle;
+                      return (
+                        <div
+                          key={tip.titel}
+                          className={`flex items-start gap-2.5 rounded-xl border p-2.5 ${donkereKaarten ? 'bg-white/[0.05] border-white/10' : 'bg-[#F8FAFB] border-gray-200/70'}`}
+                        >
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#0B2735] to-[#0B4455] text-[#E9C16F] ring-1 ring-white/10 shadow-sm">
+                            <Icoon className="h-3.5 w-3.5" />
+                          </span>
+                          <div className="min-w-0">
+                            <p className={`text-[11px] font-extrabold ${donkereKaarten ? 'text-white' : 'text-[#0B2735]'}`}>{tip.titel}</p>
+                            <p className={`mt-0.5 text-[10px] leading-relaxed ${donkereKaarten ? 'text-white/65' : 'text-gray-600'}`}>{tip.tekst}</p>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-                ))}
-              </div>
+                  {actieveLandTips.tips.length > 4 && (
+                    <div className="px-3 pb-2 print:hidden">
+                      <button
+                        type="button"
+                        onClick={() => setToonAlleTips((v) => !v)}
+                        className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[10px] font-extrabold transition cursor-pointer ${donkereKaarten ? 'border-white/15 bg-white/[0.06] text-white/80 hover:bg-white/[0.12]' : 'border-[#0B7A7B]/20 bg-white text-[#0B4455] hover:bg-[#EEF9F9]'}`}
+                      >
+                        {toonAlleTips ? 'Minder tips tonen' : `Toon alle tips (${actieveLandTips.tips.length})`}
+                      </button>
+                    </div>
+                  )}
+                  <div className={`px-3.5 pb-2.5 text-[9px] font-semibold ${donkereKaarten ? 'text-white/40' : 'text-gray-400'}`}>
+                    Bijgewerkt: {actieveLandTips.bijgewerkt} · Bronnen: Rijksoverheid, ANWB, GGD-reisadvies en lokale overheden
+                  </div>
+                </>
+              )}
             </div>
           )}
 
