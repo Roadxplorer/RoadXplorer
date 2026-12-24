@@ -3,20 +3,10 @@
 import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { supabase } from '@/lib/supabase';
-import { getUserPlan, PLAN_INFO, type UserPlan } from '@/lib/plan';
-import { Search, Heart, User, X, Lock, Mail, LogOut, Menu, MapPin, MessageSquare, Settings, Home, Crown, Ticket, ArrowRight } from 'lucide-react';
+import { Search, Heart, X, Menu, MapPin, Home, Ticket, ArrowRight } from 'lucide-react';
 import Button from './Button';
 import { translations } from '@/lib/translations';
 
-type AuthMode = 'signin' | 'signup';
-
-/**
- * Open de ReX-reisplanner vanaf ELKE pagina (bijv. een knop in de hero):
- *
- *   import { openRex } from '@/components/Header';
- *   <button onClick={openRex}>Plan met ReX</button>
- */
 export const openRex = () => {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event('open-rex'));
@@ -26,52 +16,13 @@ export const openRex = () => {
 function HeaderContent() {
   const pathname = usePathname();
   const router = useRouter();
-
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [plan, setPlan] = useState<UserPlan>('xplorer');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Auth modal (inloggen + registreren)
-  const [showAuthModal, setShowAuthModal] = useState(false);
-  const [authMode, setAuthMode] = useState<AuthMode>('signin');
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [authLoading, setAuthLoading] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
-  const [authSuccess, setAuthSuccess] = useState<string | null>(null);
-
-  // Auth status bijhouden
-  useEffect(() => {
-    async function checkUser() {
-      const { data: { session } } = await supabase.auth.getSession();
-      setIsLoggedIn(!!session);
-      if (session) {
-        // Versste metadata ophalen (bv. net door de Stripe-webhook gezet).
-        const { data: { user } } = await supabase.auth.getUser();
-        setPlan(getUserPlan(user ?? session.user));
-      } else {
-        setPlan('xplorer');
-      }
-    }
-    checkUser();
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setIsLoggedIn(!!session);
-      setPlan(getUserPlan(session?.user ?? null));
-    });
-
-    return () => subscription.unsubscribe();
-  }, []);
-
-  // Sluit menu bij route wijziging
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [pathname]);
 
   const handleOpenReisplanner = () => {
-    // Altijd een schone ReX-chatwizard starten, ook als je al in een bestaande
-    // reis of voorbeeld-dashboard zit.
     if (typeof window !== 'undefined') {
       window.location.href = '/reisplanner?start=1';
     } else {
@@ -83,130 +34,26 @@ function HeaderContent() {
     window.dispatchEvent(new Event('open-command-palette'));
   };
 
-  // Luisteren naar "open-rex" van andere componenten/pagina's
   useEffect(() => {
     const handler = () => handleOpenReisplanner();
     window.addEventListener('open-rex', handler);
     return () => window.removeEventListener('open-rex', handler);
-  }, [isLoggedIn]);
+  }, []);
 
-  // Escape sluit modals
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setShowAuthModal(false);
-        setMobileMenuOpen(false);
-      }
+      if (e.key === 'Escape') setMobileMenuOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const openAuthModal = (mode: AuthMode) => {
-    setAuthMode(mode);
-    setAuthError(null);
-    setAuthSuccess(null);
-    setShowAuthModal(true);
-    setMobileMenuOpen(false);
-  };
-
-  const closeAuthModal = () => {
-    setShowAuthModal(false);
-    setAuthError(null);
-    setAuthSuccess(null);
-    setPassword('');
-  };
-
-  const switchAuthMode = (mode: AuthMode) => {
-    setAuthMode(mode);
-    setAuthError(null);
-    setAuthSuccess(null);
-  };
-
-  const handleAuthSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthError(null);
-    setAuthSuccess(null);
-
-    if (authMode === 'signup' && password.length < 6) {
-      setAuthError('Je wachtwoord moet minimaal 6 tekens bevatten.');
-      return;
-    }
-
-    setAuthLoading(true);
-
-    if (authMode === 'signup') {
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          data: { full_name: name, stripe_onboarded: false },
-        },
-      });
-
-      setAuthLoading(false);
-
-      if (error) {
-        setAuthError('Registreren mislukt: ' + error.message);
-        return;
-      }
-
-      if (data.session) {
-        setIsLoggedIn(true);
-        setPlan(getUserPlan(data.session.user));
-        closeAuthModal();
-        router.push('/reisplanner?start=1');
-      } else {
-        setAuthSuccess('✨ Account aangemaakt! Check je e-mail en bevestig je adres om in te loggen.');
-      }
-    } else {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
-
-      setAuthLoading(false);
-
-      if (error) {
-        setAuthError('Inloggen mislukt: ' + error.message);
-        return;
-      }
-
-      if (data.session) {
-        setIsLoggedIn(true);
-        setPlan(getUserPlan(data.session.user));
-        closeAuthModal();
-        router.push('/reisplanner?start=1');
-      }
-    }
-  };
-
-  const handleLogout = async () => {
-    await supabase.auth.signOut();
-    setIsLoggedIn(false);
-    setPlan('xplorer');
-  };
-
-  // Stijl voor menu-links (actief = vet + gouden streep)
   const navClass = (href: string) =>
     pathname === href
       ? 'text-white font-bold border-b-2 border-gold pb-1'
       : 'text-white/70 hover:text-white transition pb-1';
 
-  // Tier-pill in de Mijn-accountknop (alleen zichtbaar als ingelogd)
-  const planPill = (
-    <span
-      title={PLAN_INFO[plan].tooltip}
-      className={`inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-full ${PLAN_INFO[plan].pillClass}`}
-    >
-      {plan === 'xplorer-pro' && <Crown className="w-3 h-3" aria-hidden />}
-      {plan === 'xplorer-journey' && <Ticket className="w-3 h-3" aria-hidden />}
-      {PLAN_INFO[plan].label}
-    </span>
-  );
-
   const isReisplanner = pathname === '/reisplanner';
-  const isAccount = pathname === '/mijn-account' || pathname.startsWith('/mijn-account/');
 
   return (
     <>
@@ -217,7 +64,6 @@ function HeaderContent() {
         </div>
         <div className="relative w-full max-w-[1680px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-3 flex items-center justify-between gap-2 lg:gap-4">
 
-          {/* Logo & Titel */}
           <Link href="/" className="flex items-center space-x-2 xl:space-x-3 shrink-0 touch-target tap-highlight-none">
             <img
               src="/logo.png"
@@ -234,7 +80,6 @@ function HeaderContent() {
             </div>
           </Link>
 
-          {/* Desktop Navigatiemenu (Alleen zichtbaar op PC / grote schermen >= 1280px) */}
           <nav className="hidden xl:flex items-center justify-center flex-1 min-w-0 gap-4 2xl:gap-6 text-xs 2xl:text-sm font-medium whitespace-nowrap">
             <Link href="/" className={navClass('/')} title="Home">Home</Link>
             <button
@@ -250,7 +95,6 @@ function HeaderContent() {
             <Link href="/over-ons" className={navClass('/over-ons')} title="Over ons">{translations.nav.overOns}</Link>
           </nav>
 
-          {/* Actieknoppen rechts (Alleen zichtbaar op PC >= 1280px) */}
           <div className="hidden xl:flex items-center gap-1.5 2xl:gap-2 text-sm whitespace-nowrap shrink-0">
             <div className="flex items-center gap-1.5 2xl:gap-2 text-white/85 text-base 2xl:pr-2 2xl:border-r 2xl:border-white/15">
               <button
@@ -269,52 +113,24 @@ function HeaderContent() {
               </button>
             </div>
 
-            {isLoggedIn ? (
-              <div className="flex items-center space-x-2">
-                <Link
-                  href="/mijn-account"
-                  aria-label={`Mijn account (${PLAN_INFO[plan].label})`}
-                  className="flex items-center space-x-1 px-4 py-2.5 rounded-full border border-white/20 text-white text-xs font-semibold hover:border-white/50 hover:bg-white/15 transition bg-white/10 shadow-sm touch-target tap-highlight-none"
-                >
-                  <User className="w-4 h-4" />
-                  <span className="hidden sm:inline">Mijn account</span>
-                  {planPill}
-                </Link>
-                <button
-                  onClick={handleLogout}
-                  className="flex items-center space-x-1 px-3.5 py-2.5 rounded-full border border-white/15 text-white/70 hover:text-red-200 hover:border-red-300/40 hover:bg-red-500/15 text-xs font-medium transition touch-target tap-highlight-none"
-                  title="Uitloggen"
-                >
-                  <LogOut className="w-4 h-4" />
-                  <span className="hidden sm:inline">Uitloggen</span>
-                </button>
-              </div>
-            ) : (
-              <div className="flex items-center space-x-2">
-                <Button
-                  variant="tertiary"
-                  onClick={() => openAuthModal('signin')}
-                  withArrow={false}
-                  className="text-white hover:text-gold"
-                >
-                  <User className="w-4 h-4 shrink-0" />
-                  <span className="hidden sm:inline">{translations.cta.login}</span>
-                </Button>
-                <Button variant="secondary" onClick={() => openAuthModal('signup')} className="border-white/70 text-white hover:bg-white/10">
-                  {translations.cta.register}
-                </Button>
-                <Button variant="primary" onClick={handleOpenReisplanner}>
-                  Plan met ReX
-                </Button>
-              </div>
-            )}
+            <div className="flex items-center space-x-2">
+              <Link
+                href="/#reis-openen"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full border border-white/20 text-white text-xs font-semibold hover:border-white/50 hover:bg-white/15 transition bg-white/10 shadow-sm touch-target tap-highlight-none"
+              >
+                <Ticket className="w-4 h-4" />
+                <span>Reis openen</span>
+              </Link>
+              <Button variant="primary" onClick={handleOpenReisplanner}>
+                Plan met ReX
+              </Button>
+            </div>
 
             <span className="hidden 2xl:flex text-xs font-bold bg-white/10 border border-white/10 px-2.5 py-1.5 rounded text-white/80 items-center">
               <span>NL</span>
             </span>
           </div>
 
-          {/* Hamburger knop voor Mobiel & Tablet (Zichtbaar op schermen kleiner dan 1280px) */}
           <div className="flex items-center space-x-2 xl:hidden">
             <button
               type="button"
@@ -334,7 +150,6 @@ function HeaderContent() {
 
         </div>
 
-        {/* Mobiel & Tablet Uitschuifmenu */}
         {mobileMenuOpen && (
           <div className="relative xl:hidden bg-[#04151E]/95 backdrop-blur-2xl border-t border-white/10 px-6 py-6 space-y-5 shadow-2xl animate-in slide-in-from-top duration-200">
             <nav className="flex flex-col space-y-3 font-semibold text-sm text-white">
@@ -353,52 +168,30 @@ function HeaderContent() {
             </nav>
 
             <div className="pt-2 flex flex-col space-y-3">
-              {isLoggedIn ? (
-                <>
-                  <Link
-                    href="/mijn-account"
-                    aria-label={`Mijn account (${PLAN_INFO[plan].label})`}
-                    className="flex items-center justify-center space-x-2 py-3.5 rounded-xl border border-white/20 text-white text-xs font-bold bg-white/10 shadow-sm touch-target tap-highlight-none"
-                  >
-                    <User className="w-4 h-4" />
-                    <span>Mijn account</span>
-                    {planPill}
-                  </Link>
-                  <button
-                    onClick={() => { handleLogout(); setMobileMenuOpen(false); }}
-                    className="flex items-center justify-center space-x-2 py-3.5 rounded-xl border border-red-300/30 text-red-200 bg-red-500/15 text-xs font-bold transition touch-target tap-highlight-none"
-                  >
-                    <LogOut className="w-4 h-4" />
-                    <span>Uitloggen</span>
-                  </button>
-                </>
-              ) : (
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    onClick={() => openAuthModal('signin')}
-                    className="flex items-center justify-center space-x-1 py-3.5 rounded-xl border border-white/20 text-white text-xs font-bold bg-white/10 shadow-sm touch-target tap-highlight-none"
-                  >
-                    <User className="w-4 h-4" />
-                    <span>Inloggen</span>
-                  </button>
-                  <button
-                    onClick={() => openAuthModal('signup')}
-                    className="flex items-center justify-center space-x-1 py-3.5 rounded-xl bg-white text-navy text-xs font-bold shadow-sm touch-target tap-highlight-none"
-                  >
-                    <span>Registreren</span>
-                  </button>
-                </div>
-              )}
+              <Link
+                href="/#reis-openen"
+                className="flex items-center justify-center space-x-2 py-3.5 rounded-xl border border-white/20 text-white text-xs font-bold bg-white/10 shadow-sm touch-target tap-highlight-none"
+              >
+                <Ticket className="w-4 h-4" />
+                <span>Reis openen met code</span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => { setMobileMenuOpen(false); handleOpenReisplanner(); }}
+                className="flex items-center justify-center space-x-2 py-3.5 rounded-xl bg-white text-navy text-xs font-bold shadow-sm touch-target tap-highlight-none"
+              >
+                <span>Plan met ReX</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
             </div>
           </div>
         )}
       </header>
 
-      {/* Bottom Navigation Bar - Mobile App Style */}
       <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-gray-100 safe-area-inset pb-safe shadow-xl">
         <div className="grid grid-cols-3 gap-0">
-          <Link 
-            href="/" 
+          <Link
+            href="/"
             className={`flex flex-col items-center justify-center py-2.5 px-2 touch-target tap-highlight-none transition-colors ${
               pathname === '/' ? 'text-gold' : 'text-gray-400'
             }`}
@@ -407,8 +200,8 @@ function HeaderContent() {
             <Home className={`w-5 h-5 ${pathname === '/' ? 'fill-current' : ''}`} />
             <span className="text-[10px] font-semibold mt-0.5">Home</span>
           </Link>
-          
-          <button 
+
+          <button
             onClick={handleOpenReisplanner}
             className={`flex flex-col items-center justify-center py-2.5 px-2 touch-target tap-highlight-none transition-colors ${
               isReisplanner ? 'text-gold' : 'text-gray-400'
@@ -419,185 +212,17 @@ function HeaderContent() {
             <span className="text-[10px] font-semibold mt-0.5">Reisplanner</span>
             <span className="text-[8px] bg-gold/20 text-navy font-extrabold px-1 py-0.2 rounded-full -mt-1">AI</span>
           </button>
-          
-          {isLoggedIn ? (
-            <Link 
-              href="/mijn-account" 
-              className={`relative flex flex-col items-center justify-center py-2.5 px-2 touch-target tap-highlight-none transition-colors ${
-                isAccount ? 'text-gold' : 'text-gray-400'
-              }`}
-              aria-label={`Account (${PLAN_INFO[plan].label})`}
-            >
-              {PLAN_INFO[plan].dotClass && (
-                <span
-                  aria-hidden
-                  title={PLAN_INFO[plan].tooltip}
-                  className={`absolute top-1.5 right-3 w-2 h-2 rounded-full ring-2 ring-white ${PLAN_INFO[plan].dotClass}`}
-                />
-              )}
-              <User className={`w-5 h-5 ${isAccount ? 'fill-current' : ''}`} />
-              <span className="text-[10px] font-semibold mt-0.5">Account</span>
-            </Link>
-          ) : (
-            <button 
-              onClick={() => openAuthModal('signin')}
-              className="flex flex-col items-center justify-center py-2.5 px-2 touch-target tap-highlight-none transition-colors text-gray-400"
-              aria-label="Inloggen"
-            >
-              <User className="w-5 h-5" />
-              <span className="text-[10px] font-semibold mt-0.5">Inloggen</span>
-            </button>
-          )}
+
+          <Link
+            href="/#reis-openen"
+            className="flex flex-col items-center justify-center py-2.5 px-2 touch-target tap-highlight-none transition-colors text-gray-400"
+            aria-label="Reis openen"
+          >
+            <Ticket className="w-5 h-5" />
+            <span className="text-[10px] font-semibold mt-0.5">Reis openen</span>
+          </Link>
         </div>
       </nav>
-
-      {/* AUTH MODAL: INLOGGEN + REGISTREREN */}
-      {showAuthModal && (
-        <div
-          className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 safe-area-inset"
-          onClick={closeAuthModal}
-        >
-          <div
-            className="bg-white rounded-3xl p-8 max-w-md w-full shadow-2xl relative space-y-5 text-navy animate-in fade-in zoom-in duration-200"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button onClick={closeAuthModal} className="absolute top-5 right-5 text-gray-400 hover:text-navy touch-target p-1 tap-highlight-none">
-              <X className="w-5 h-5" />
-            </button>
-
-            <div className="text-center space-y-2">
-              <h3 className="text-2xl font-extrabold">
-                {authMode === 'signin' ? 'Inloggen bij RoadXplorer' : 'Account aanmaken'}
-              </h3>
-              <p className="text-xs text-gray-500">
-                {authMode === 'signin'
-                  ? 'Voer je inloggegevens in om direct naar je account te gaan'
-                  : 'Maak een gratis account aan om te starten'}
-              </p>
-            </div>
-
-            <div className="flex bg-gray-100 p-1 rounded-2xl text-xs font-bold">
-              <button
-                type="button"
-                onClick={() => switchAuthMode('signin')}
-                className={`flex-1 py-3 rounded-xl transition touch-target tap-highlight-none ${authMode === 'signin' ? 'bg-white text-navy shadow-sm' : 'text-gray-500 hover:text-navy'}`}
-              >
-                Inloggen
-              </button>
-              <button
-                type="button"
-                onClick={() => switchAuthMode('signup')}
-                className={`flex-1 py-3 rounded-xl transition touch-target tap-highlight-none ${authMode === 'signup' ? 'bg-white text-navy shadow-sm' : 'text-gray-500 hover:text-navy'}`}
-              >
-                Registreren
-              </button>
-            </div>
-
-            {authError && (
-              <div className="bg-red-50 border border-red-100 text-red-700 text-xs font-medium rounded-xl p-3">
-                {authError}
-              </div>
-            )}
-            {authSuccess && (
-              <div className="bg-green-50 border border-green-100 text-green-700 text-xs font-medium rounded-xl p-3">
-                {authSuccess}
-              </div>
-            )}
-
-            <form onSubmit={handleAuthSubmit} className="space-y-4 text-left">
-              {authMode === 'signup' && (
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Volledige naam</label>
-                  <div className="flex items-center space-x-2 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2.5">
-                    <User className="w-4 h-4 text-gray-400" />
-                    <input
-                      type="text"
-                      required
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="Bijv. Jan de Vries"
-                      className="bg-transparent text-xs w-full outline-none text-navy"
-                    />
-                  </div>
-                </div>
-              )}
-
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">E-mailadres</label>
-                <div className="flex items-center space-x-2 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2.5">
-                  <Mail className="w-4 h-4 text-gray-400" />
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="jouw@email.nl"
-                    className="bg-transparent text-xs w-full outline-none text-navy"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Wachtwoord</label>
-                <div className="flex items-center space-x-2 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2.5">
-                  <Lock className="w-4 h-4 text-gray-400" />
-                  <input
-                    type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="bg-transparent text-xs w-full outline-none text-navy"
-                  />
-                </div>
-              </div>
-
-                <button
-                  type="submit"
-                  disabled={authLoading}
-                  className="w-full bg-gold hover:bg-yellow-500 text-navy font-bold py-3.5 rounded-xl transition shadow text-xs mt-2 disabled:opacity-60 disabled:cursor-not-allowed touch-target tap-highlight-none"
-                >
-                  {authLoading
-                    ? 'Bezig...'
-                    : authMode === 'signin'
-                    ? <>Inloggen &rarr;</>
-                    : <>Account aanmaken &rarr;</>}
-                </button>
-                <div className="flex items-start gap-2 mt-3">
-                  <input
-                    type="checkbox"
-                    id="agree-terms"
-                    required
-                    className="w-4 h-4 rounded border-gray-500 focus-visible:outline-2 focus-visible:outline-teal focus-visible:ring-2"
-                  />
-                  <label htmlFor="agree-terms" className="text-sm text-gray-700 flex items-center">
-                    <span className="font-medium">
-                      Ik ga akkoord met de <a href="/algemene-voorwaarden" className="text-teal underline">algemene voorwaarden</a>
-                    </span>
-                  </label>
-                </div>
-            </form>
-
-            <p className="text-center text-xs text-gray-500">
-              {authMode === 'signin' ? (
-                <>
-                  Nog geen account?{' '}
-                  <button type="button" onClick={() => switchAuthMode('signup')} className="font-bold text-navy hover:underline">
-                    Registreer hier
-                  </button>
-                </>
-              ) : (
-                <>
-                  Heb je al een account?{' '}
-                  <button type="button" onClick={() => switchAuthMode('signin')} className="font-bold text-navy hover:underline">
-                    Log hier in
-                  </button>
-                </>
-              )}
-            </p>
-          </div>
-        </div>
-      )}
     </>
   );
 }

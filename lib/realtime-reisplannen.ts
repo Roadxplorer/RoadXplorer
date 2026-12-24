@@ -1,29 +1,17 @@
-import { supabase } from '@/lib/supabase';
-
-// Live-updates voor gedeelde reizen via Supabase Realtime Broadcast.
-// De API-route (/api/reisplannen/share/[token]) verstuurt na elke save een
-// 'plan_gewijzigd'-bericht op kanaal `reisplan:<token>`; alle openstaande
-// tabs van reisgenoten ontvangen dit direct en vernieuwen hun weergave.
-// Chatberichten van reisgenoten lopen via hetzelfde kanaal (event
-// 'chat_bericht') met alleen het bericht zelf — bewust lichtgewicht.
+// Live-updates voor gedeelde reizen via Cloudflare Durable Object WebSockets.
+// De API-route (/api/reisplannen/share/[token]) publiceert events via de DO
+// `ReisKamer`; alle open tabbladen ontvangen ze direct. Bij geen verbinding
+// valt de bestaande polling-fallback in de UI terug.
 
 export type DeelWaarschuwing = {
-  // Wie de wijziging maakte (weergavenaam, of 'Reisgenoot')
   by: string;
-  // ISO-tijdstip van de wijziging
   at: string;
-  // Leesbare labels van gewijzigde velden, bijv. ['Bestemming', 'Dagplanning aangepast']
   changes: string[];
-  // Alleen aanwezigheid/step bijgewerkt (geen planinhoud)
   presenceOnly: boolean;
-  // Tab-id van de afzender; eigen berichten worden genegeerd
   bronId: string | null;
-  // Volledige (kleine) planstand als de server die heeft meegestuurd:
-  // direct lokaal mergen, zonder extra GET nodig. null = zelf ophalen.
   plan_data: Record<string, unknown> | null;
 };
 
-// Eén chatbericht van een reisgenoot (server-side opgeslagen in plan_data._chat).
 export type DeelChatBericht = {
   id: string;
   by: string;
@@ -31,68 +19,55 @@ export type DeelChatBericht = {
   at: string;
 };
 
-// Live chatbericht van een andere tab/gebruiker, met afzender-tab-id erbij.
 export type DeelChatWaarschuwing = DeelChatBericht & {
-  // Tab-id van de afzender; eigen berichten worden genegeerd
   bronId: string | null;
 };
 
-// Signaal dat een reisgenoot een belgesprek in de gedeelde reis start/stopt
-// (event 'bel_actief' via de bel-endpoint). Alleen een indicatie om mee te
-// doen; het gesprek zelf loopt via Daily.
 export type DeelBelSignalering = {
-  // Wie belt (weergavenaam, of 'Reisgenoot')
   naam: string;
-  // true = gesprek gestart/actief (heartbeat), false = gesprek gestopt
   aan: boolean;
-  // Tab-id van de afzender; eigen signalen worden genegeerd
   bronId: string | null;
 };
 
-// Signaal dat een reisgenoot door de kalendermaanden bladert.
 export type DeelKalenderMaand = {
-  // Zichtbare maand (eerste dag van de maand, als ISO-string)
   maand: string;
-  // Tab-id van de afzender; eigen signalen worden genegeerd
   bronId: string | null;
 };
 
-// Signaal dat ReX bij een deelnemer typt (live typindicator voor medereizigers).
 export type DeelTyptSignalering = {
-  // true = ReX is aan het typen, false = klaar
   typt: boolean;
-  // Huidige getypte tekst (alleen bij typt === true, incrementeel)
   tekst?: string;
-  // Tab-id van de afzender; eigen signalen worden genegeerd
   bronId: string | null;
 };
 
-// Signaal dat de penhouder scrolt (viewers volgen de scroll-positie).
 export type DeelScrollSignalering = {
-  // Nieuwe scrollTop van de container (px)
   scrollTop: number;
-  // Maximale scroll (scrollHeight - clientHeight), voor clamping
   maxScroll: number;
-  // Tab-id van de afzender; eigen signalen worden genegeerd
   bronId: string | null;
 };
 
-// Signaal van een interactie (klik, bestemming-selectie, panel openen/close).
 export type DeelInteractieWaarde = {
-  // Naam van de interactie (uniek per type, bv. 'stap_wijziging', 'panelde_openen', 'bestemming_selectie')
   interactieNaam: string;
-  // Waarde van de interactie (afhankelijk van het type; bv. { stap: 'datums' } of { geopend: true })
   waarde: any;
-  // Tab-id van de afzender; eigen signalen worden genegeerd
   bronId: string | null;
 };
+
+type HandlerMap = {
+  plan: (payload: any) => void;
+  chat?: (payload: any) => void;
+  bel?: (payload: any) => void;
+  kalender?: (payload: any) => void;
+  typt?: (payload: any) => void;
+  scroll?: (payload: any) => void;
+  interactie?: (payload: any) => void;
+};
+
+const actieveVerbindingen = new Map<string, { socket: WebSocket | null; handlers: HandlerMap; clientId: string }>();
 
 export function deelkanaalNaam(token: string): string {
   return `reisplan:${token}`;
 }
 
-// Stabiele id per tab (sessionStorage is per tab), zodat een tab zijn eigen
-// broadcasts kan herkennen en negeren.
 export function getClientId(): string {
   if (typeof window === 'undefined') return 'server';
   try {
@@ -108,12 +83,78 @@ export function getClientId(): string {
   }
 }
 
-/**
- * Abonneer op live-updates van een gedeelde reis.
- * Roept `onUpdate` aan bij elke broadcast van een andere tab/gebruiker en
- * geeft een unsubscribe-functie terug. `onStatus` meldt de verbindingsstatus
- * ('SUBSCRIBED' = live verbonden).
- */
+function wsUrl(token: string, clientId: string): string {
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const params = new URLSearchParams({ clientId });
+  return `${protocol}//${window.location.host}/api/reisplannen/share/${encodeURIComponent(token)}/ws?${params.toString()}`;
+}
+
+function dispatch(token: string, message: string, clientId: string) {
+  let parsed: { event?: string; payload?: any };
+  try {
+    parsed = JSON.parse(message);
+  } catch {
+    return;
+  }
+  const event = parsed?.event;
+  const payload = parsed?.payload;
+  if (!event || !payload || payload.bronId === clientId) return;
+  const handlers = actieveVerbindingen.get(token)?.handlers;
+  if (!handlers) return;
+
+  if (event === 'plan_gewijzigd') {
+    handlers.plan({
+      by: typeof payload.by === 'string' ? payload.by : 'Reisgenoot',
+      at: typeof payload.at === 'string' ? payload.at : new Date().toISOString(),
+      changes: Array.isArray(payload.changes) ? payload.changes.filter((c: unknown) => typeof c === 'string') : [],
+      presenceOnly: payload.presenceOnly === true,
+      bronId: typeof payload.bronId === 'string' ? payload.bronId : null,
+      plan_data: payload.plan_data && typeof payload.plan_data === 'object' && !Array.isArray(payload.plan_data)
+        ? (payload.plan_data as Record<string, unknown>)
+        : null,
+    });
+  } else if (event === 'chat_bericht' && handlers.chat) {
+    const bericht = payload.bericht;
+    if (!bericht || typeof bericht !== 'object' || typeof bericht.id !== 'string' || typeof bericht.tekst !== 'string') return;
+    handlers.chat({
+      id: bericht.id,
+      by: typeof bericht.by === 'string' ? bericht.by : 'Reisgenoot',
+      tekst: bericht.tekst,
+      at: typeof bericht.at === 'string' ? bericht.at : new Date().toISOString(),
+      bronId: typeof payload.bronId === 'string' ? payload.bronId : null,
+    });
+  } else if (event === 'bel_actief' && handlers.bel) {
+    handlers.bel({
+      naam: typeof payload.naam === 'string' ? payload.naam.slice(0, 40) : 'Reisgenoot',
+      aan: payload.aan === true,
+      bronId: typeof payload.bronId === 'string' ? payload.bronId : null,
+    });
+  } else if (event === 'kalender_maand' && handlers.kalender) {
+    handlers.kalender({
+      maand: typeof payload.maand === 'string' ? payload.maand : new Date().toISOString(),
+      bronId: typeof payload.bronId === 'string' ? payload.bronId : null,
+    });
+  } else if (event === 'typt_wijziging' && handlers.typt) {
+    handlers.typt({
+      typt: payload.typt === true,
+      tekst: typeof payload.tekst === 'string' ? payload.tekst : undefined,
+      bronId: typeof payload.bronId === 'string' ? payload.bronId : null,
+    });
+  } else if (event === 'scroll_waarde' && handlers.scroll) {
+    handlers.scroll({
+      scrollTop: typeof payload.scrollTop === 'number' ? payload.scrollTop : 0,
+      maxScroll: typeof payload.maxScroll === 'number' ? payload.maxScroll : 0,
+      bronId: typeof payload.bronId === 'string' ? payload.bronId : null,
+    });
+  } else if (event === 'interactie_waarde' && handlers.interactie) {
+    handlers.interactie({
+      interactieNaam: typeof payload.interactieNaam === 'string' ? payload.interactieNaam : '',
+      waarde: payload.waarde && typeof payload.waarde === 'object' ? payload.waarde : {},
+      bronId: typeof payload.bronId === 'string' ? payload.bronId : null,
+    });
+  }
+}
+
 export function abonneerOpDeelUpdates(
   token: string,
   onUpdate: (waarschuwing: DeelWaarschuwing) => void,
@@ -125,77 +166,72 @@ export function abonneerOpDeelUpdates(
   onScrollWijziging?: (signalering: DeelScrollSignalering) => void,
   onInteractieWaarde?: (signalering: DeelInteractieWaarde) => void
 ): () => void {
+  if (typeof window === 'undefined' || !token) return () => {};
   const clientId = getClientId();
-  const channel = supabase
-    .channel(deelkanaalNaam(token))
-    .on('broadcast', { event: 'plan_gewijzigd' }, ({ payload }) => {
-      if (!payload || payload.bronId === clientId) return;
-      onUpdate({
-        by: typeof payload.by === 'string' ? payload.by : 'Reisgenoot',
-        at: typeof payload.at === 'string' ? payload.at : new Date().toISOString(),
-        changes: Array.isArray(payload.changes) ? payload.changes.filter((c: unknown) => typeof c === 'string') : [],
-        presenceOnly: payload.presenceOnly === true,
-        bronId: typeof payload.bronId === 'string' ? payload.bronId : null,
-        plan_data: payload.plan_data && typeof payload.plan_data === 'object' && !Array.isArray(payload.plan_data)
-          ? (payload.plan_data as Record<string, unknown>)
-          : null,
-      });
-    })
-    .on('broadcast', { event: 'chat_bericht' }, ({ payload }) => {
-      if (!payload || payload.bronId === clientId || !onChatBerichten) return;
-      const bericht = payload.bericht;
-      if (!bericht || typeof bericht !== 'object' || typeof bericht.id !== 'string' || typeof bericht.tekst !== 'string') return;
-      onChatBerichten({
-        id: bericht.id,
-        by: typeof bericht.by === 'string' ? bericht.by : 'Reisgenoot',
-        tekst: bericht.tekst,
-        at: typeof bericht.at === 'string' ? bericht.at : new Date().toISOString(),
-        bronId: typeof payload.bronId === 'string' ? payload.bronId : null,
-      });
-    })
-    .on('broadcast', { event: 'bel_actief' }, ({ payload }) => {
-      if (!payload || payload.bronId === clientId || !onBelSignalering) return;
-      onBelSignalering({
-        naam: typeof payload.naam === 'string' ? payload.naam.slice(0, 40) : 'Reisgenoot',
-        aan: payload.aan === true,
-        bronId: typeof payload.bronId === 'string' ? payload.bronId : null,
-      });
-    })
-    .on('broadcast', { event: 'kalender_maand' }, ({ payload }) => {
-      if (!payload || payload.bronId === clientId || !onKalenderMaand) return;
-      onKalenderMaand({
-        maand: typeof payload.maand === 'string' ? payload.maand : new Date().toISOString(),
-        bronId: typeof payload.bronId === 'string' ? payload.bronId : null,
-      });
-    })
-    .on('broadcast', { event: 'typt_wijziging' }, ({ payload }) => {
-      if (!payload || payload.bronId === clientId || !onTyptWijziging) return;
-      onTyptWijziging({
-        typt: payload.typt === true,
-        tekst: typeof payload.tekst === 'string' ? payload.tekst : undefined,
-        bronId: typeof payload.bronId === 'string' ? payload.bronId : null,
-      });
-    })
-    .on('broadcast', { event: 'scroll_waarde' }, ({ payload }) => {
-      if (!payload || payload.bronId === clientId || !onScrollWijziging) return;
-      onScrollWijziging({
-        scrollTop: typeof payload.scrollTop === 'number' ? payload.scrollTop : 0,
-        maxScroll: typeof payload.maxScroll === 'number' ? payload.maxScroll : 0,
-        bronId: typeof payload.bronId === 'string' ? payload.bronId : null,
-      });
-    })
-    .on('broadcast', { event: 'interactie_waarde' }, ({ payload }) => {
-      if (!payload || payload.bronId === clientId || !onInteractieWaarde) return;
-      onInteractieWaarde({
-        interactieNaam: typeof payload.interactieNaam === 'string' ? payload.interactieNaam : '',
-        waarde: payload.waarde && typeof payload.waarde === 'object' ? payload.waarde : {},
-        bronId: typeof payload.bronId === 'string' ? payload.bronId : null,
-      });
-    })
-    .subscribe((status) => onStatus?.(status));
+  const handlers: HandlerMap = {
+    plan: onUpdate,
+    chat: onChatBerichten,
+    bel: onBelSignalering,
+    kalender: onKalenderMaand,
+    typt: onTyptWijziging,
+    scroll: onScrollWijziging,
+    interactie: onInteractieWaarde,
+  };
+
+  let gesloten = false;
+  let socket: WebSocket | null = null;
+  let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  let poging = 0;
+
+  const verbind = () => {
+    if (gesloten) return;
+    try {
+      socket = new WebSocket(wsUrl(token, clientId));
+    } catch {
+      onStatus?.('CHANNEL_ERROR');
+      planReconnect();
+      return;
+    }
+    const entry = { socket, handlers, clientId };
+    actieveVerbindingen.set(token, entry);
+
+    socket.onopen = () => {
+      poging = 0;
+      onStatus?.('SUBSCRIBED');
+    };
+    socket.onmessage = (event) => {
+      if (typeof event.data === 'string') dispatch(token, event.data, clientId);
+    };
+    socket.onerror = () => {
+      onStatus?.('CHANNEL_ERROR');
+    };
+    socket.onclose = () => {
+      if (actieveVerbindingen.get(token)?.socket === socket) actieveVerbindingen.delete(token);
+      onStatus?.('CLOSED');
+      planReconnect();
+    };
+  };
+
+  const planReconnect = () => {
+    if (gesloten) return;
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    poging += 1;
+    const delay = Math.min(30_000, 800 * 2 ** Math.min(poging, 5));
+    reconnectTimer = setTimeout(verbind, delay);
+  };
+
+  verbind();
 
   return () => {
-    void supabase.removeChannel(channel);
+    gesloten = true;
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    const entry = actieveVerbindingen.get(token);
+    if (entry && entry.socket === socket) actieveVerbindingen.delete(token);
+    try {
+      socket?.close(1000, 'unsubscribe');
+    } catch {
+      /* ignore */
+    }
   };
 }
 
@@ -204,30 +240,29 @@ async function broadcastRealtimeEvent(
   event: string,
   payload: Record<string, any>,
 ): Promise<void> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anonKey || !token) return;
+  if (!token) return;
+  const clientId = getClientId();
+  const data = { event, payload: { ...payload, bronId: payload.bronId ?? clientId } };
+  const actieve = actieveVerbindingen.get(token)?.socket;
+  if (actieve && actieve.readyState === WebSocket.OPEN) {
+    try {
+      actieve.send(JSON.stringify(data));
+      return;
+    } catch {
+      /* val terug op HTTP-signaalroute */
+    }
+  }
   try {
-    await fetch(`${url}/realtime/v1/api/broadcast`, {
+    await fetch(`/api/reisplannen/share/${encodeURIComponent(token)}/signaal`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: anonKey,
-        Authorization: `Bearer ${anonKey}`,
-      },
-      body: JSON.stringify({
-        messages: [{ topic: `reisplan:${token}`, event, payload }],
-      }),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
     });
   } catch {
-    // Stil falen: polling/realtime-fallback vangt gemiste events op zonder unhandled rejection.
+    // Stil falen: polling-fallback vangt gemiste events op.
   }
 }
 
-/**
- * Stuurt een kalendermaand-wijziging naar alle andere tabs van deze gedeelde
- * reis, zodat de kalender bij medereizigers meeverschuift.
- */
 export async function broadcastKalenderMaand(token: string, maand: Date): Promise<void> {
   await broadcastRealtimeEvent(token, 'kalender_maand', {
     maand: maand.toISOString(),
@@ -235,10 +270,6 @@ export async function broadcastKalenderMaand(token: string, maand: Date): Promis
   });
 }
 
-/**
- * Stuurt een typt-wijziging (ReX typindicator) naar alle andere tabs van deze
- * gedeelde reis, zodat medereizigers live zien dat ReX bezig is.
- */
 export async function broadcastTypt(token: string, typt: boolean, tekst?: string): Promise<void> {
   await broadcastRealtimeEvent(token, 'typt_wijziging', {
     typt,
@@ -247,10 +278,6 @@ export async function broadcastTypt(token: string, typt: boolean, tekst?: string
   });
 }
 
-/**
- * Stuurt een scroll-wijziging (penhouder-scrolpositie) naar alle andere tabs
- * van deze gedeelde reis, zodat kijkers hun container meeverschuift.
- */
 export async function broadcastScroll(token: string, scrollTop: number, maxScroll: number): Promise<void> {
   await broadcastRealtimeEvent(token, 'scroll_waarde', {
     scrollTop,
@@ -259,8 +286,6 @@ export async function broadcastScroll(token: string, scrollTop: number, maxScrol
   });
 }
 
-// Broadcast een interactie (klik, bestemming-selectie, panel openen/close, etc.)
-// met de interactie-naam en waarde. Alleen de penhouder stuurt deze (isPenHolder).
 export async function broadcastInteractie(token: string, interactieNaam: string, waarde: any): Promise<void> {
   await broadcastRealtimeEvent(token, 'interactie_waarde', {
     interactieNaam,

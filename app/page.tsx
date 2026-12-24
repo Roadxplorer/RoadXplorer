@@ -187,7 +187,7 @@ export default function Home() {
                 ))}
               </ul>
 
-              <div className="pt-1">
+              <div id="reis-openen" className="pt-1 scroll-mt-28">
                 <ReisCodeOpen variant="dark" />
               </div>
             </div>

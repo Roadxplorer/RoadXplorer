@@ -1,112 +1,50 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { getD1 } from '@/lib/cloudflare';
 import { getDestinationImage, fallbackImage } from '@/app/reisplanner/components/destination-images';
-
-type Groep = {
-  land: string;
-  aantal: number;
-  dagen: number[];
-  stops: number[];
-  tags: Map<string, number>;
-};
 
 const gemiddelde = (waarden: number[]) =>
   waarden.length ? Math.round(waarden.reduce((a, b) => a + b, 0) / waarden.length) : 0;
 
-// GET /api/populaire-reizen?limit=3
-// Aggregeert alle opgeslagen reizen (tabel: reisplannen) en geeft de bestemmingen
-// (landen) terug die het vaakst zijn opgeslagen (standaard top 3).
 export async function GET(request: Request) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-  const limiet = Math.min(
-    50,
-    Math.max(1, Number(new URL(request.url).searchParams.get('limit')) || 3)
-  );
-
-  if (!url || !serviceKey) {
-    return NextResponse.json({ success: false, reizen: [] });
-  }
-
+  const limiet = Math.min(50, Math.max(1, Number(new URL(request.url).searchParams.get('limit')) || 3));
   try {
-    const admin = createClient(url, serviceKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
+    const db = getD1();
+    const res = await db
+      .prepare(
+        `SELECT land, aantal, dagen_totaal, stops_totaal, tags_json
+         FROM destination_stats
+         WHERE aantal > 0
+         ORDER BY aantal DESC, updated_at DESC
+         LIMIT ?`
+      )
+      .bind(limiet)
+      .all<any>();
+
+    const reizen = (res.results || []).map((groep: any) => {
+      const basisFoto = getDestinationImage(groep.land) || fallbackImage(groep.land);
+      const foto = basisFoto.replace(/w=600/g, 'w=1200');
+      let tags: string[] = [];
+      try {
+        tags = JSON.parse(groep.tags_json || '[]');
+      } catch {
+        tags = [];
+      }
+      return {
+        land: groep.land,
+        aantal: groep.aantal,
+        dagen: groep.aantal ? Math.round(groep.dagen_totaal / groep.aantal) : 0,
+        stops: groep.aantal ? Math.round(groep.stops_totaal / groep.aantal) : 0,
+        foto,
+        tags: Array.isArray(tags) ? tags.slice(0, 3) : [],
+      };
     });
 
-    const { data, error } = await admin
-      .from('reisplannen')
-      .select('bestemming, plan_data');
-
-    if (error) {
-      const missingTable =
-        (error.message || '').includes('Could not find the table') ||
-        error.code === '42P01';
-      if (!missingTable) {
-        console.warn('Populaire reizen ophalen mislukt:', error.message);
-      }
-      return NextResponse.json({ success: false, reizen: [] });
-    }
-
-    const groepen = new Map<string, Groep>();
-
-    for (const rij of data || []) {
-      const plan = (rij.plan_data || {}) as Record<string, unknown>;
-      const land = String(plan.bestemming || rij.bestemming || '').trim();
-      if (!land) continue;
-      // Sla generieke/lege werkgegevens over (drafts zonder gekozen bestemming).
-      const landLower = land.toLowerCase();
-      if (['gedeelde reis', 'reis', 'onbekend', 'mijn reis', 'draft', 'test'].includes(landLower)) continue;
-      const heeftPlanning = Array.isArray(plan.dagPlanningsLijst) && plan.dagPlanningsLijst.length > 0;
-      if (!heeftPlanning) continue;
-
-      const sleutel = land.toLowerCase();
-      if (!groepen.has(sleutel)) {
-        groepen.set(sleutel, { land, aantal: 0, dagen: [], stops: [], tags: new Map() });
-      }
-      const groep = groepen.get(sleutel)!;
-      groep.aantal += 1;
-
-      const dagLijst = Array.isArray(plan.dagPlanningsLijst) ? plan.dagPlanningsLijst : [];
-      const dagen = dagLijst.length || Number(plan.totaalNachten) || 0;
-      if (dagen > 0) groep.dagen.push(dagen);
-
-      const highlights = Array.isArray(plan.interessanteBezienswaardighedenKaart)
-        ? plan.interessanteBezienswaardighedenKaart
-        : [];
-      if (highlights.length > 0) groep.stops.push(highlights.length);
-
-      const interesses = Array.isArray(plan.specifiekeInteresses) ? plan.specifiekeInteresses : [];
-      for (const interesse of interesses) {
-        if (typeof interesse === 'string' && interesse.trim()) {
-          const tag = interesse.trim();
-          groep.tags.set(tag, (groep.tags.get(tag) || 0) + 1);
-        }
-      }
-    }
-
-    const reizen = Array.from(groepen.values())
-      .sort((a, b) => b.aantal - a.aantal)
-      .slice(0, limiet)
-      .map((groep) => {
-        const basisFoto = getDestinationImage(groep.land) || fallbackImage(groep.land);
-        const foto = basisFoto.replace(/w=600/g, 'w=1200');
-        return {
-          land: groep.land,
-          aantal: groep.aantal,
-          dagen: gemiddelde(groep.dagen),
-          stops: gemiddelde(groep.stops),
-          foto,
-          tags: Array.from(groep.tags.entries())
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, 3)
-            .map(([tag]) => tag),
-        };
-      });
-
-    return NextResponse.json({ success: true, reizen });
+    return NextResponse.json(
+      { success: true, reizen },
+      { headers: { 'Cache-Control': 'public, max-age=300' } }
+    );
   } catch (e) {
-    console.warn('Onverwachte fout bij populaire reizen:', e);
+    console.warn('Populaire reizen ophalen mislukt:', e);
     return NextResponse.json({ success: false, reizen: [] });
   }
 }

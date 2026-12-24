@@ -1,8 +1,7 @@
 import { NextResponse, NextRequest } from 'next/server';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { createHash } from 'crypto';
-
-export const maxDuration = 60;
+import { createD1CompatClient } from '@/lib/d1-client';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -26,13 +25,10 @@ async function sendMail(cfg: { apiKey: string; from: string }, naar: string, ond
     throw new Error(d?.message || res.statusText || 'mail_fout');
   }
 }
-async function adminClient(): Promise<SupabaseClient | null> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) return null;
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+function adminClient(): any {
+  return createD1CompatClient();
 }
-async function zoekOpHash(admin: SupabaseClient, tokenHash: string): Promise<any | null> {
+async function zoekOpHash(admin: any, tokenHash: string): Promise<any | null> {
   const a = await admin.from('reisplannen').select('id, bestemming, plan_data, share_token_hash, share_expires_at').eq('share_token_hash', tokenHash).maybeSingle();
   if (!a.error && a.data) return a.data;
   const b = await admin.from('reisplannen').select('id, bestemming, plan_data, share_token, share_expires_at').eq('share_token', tokenHash).maybeSingle();
@@ -86,10 +82,8 @@ export async function POST(request: NextRequest) {
     if (typeof body.herstelEmail === 'string' && body.herstelEmail.trim()) {
       const email = body.herstelEmail.trim().toLowerCase();
       if (!EMAIL_RE.test(email)) return NextResponse.json({ success: false, fout: 'Vul een geldig e-mailadres in.' }, { status: 400 });
-      const rlKey = `herstel:${email}`;
-      const nu = Date.now();
-      if (nu - (lastSend.get(rlKey) || 0) < 60_000) return NextResponse.json({ success: true, verzonden: 0, melding: 'Er is zojuist al een e-mail verstuurd. Even geduld.' });
-      lastSend.set(rlKey, nu);
+      const herstelRate = await checkRateLimit('herstel', email, 1, 60_000);
+      if (!herstelRate.allowed) return NextResponse.json({ success: true, verzonden: 0, melding: 'Er is zojuist al een e-mail verstuurd. Even geduld.' });
       const treffers: { code: string; mode: 'personal' | 'shared'; bestemming: string }[] = [];
       if (admin) {
         const { data } = await admin.from('reisplannen').select('plan_data, bestemming').not('share_token_hash', 'is', null).limit(500);
@@ -149,11 +143,13 @@ export async function POST(request: NextRequest) {
     const bestemming = String(rij.bestemming || plan.bestemming || '').trim();
     const link = `${origin}/reisplanner?${mode === 'shared' ? 't' : 'c'}=${token}`;
 
-    const nu = Date.now();
-    if (nu - (lastSend.get(tokenHash) || 0) < 30_000) {
-      return NextResponse.json({ success: false, fout: 'Even geduld — er is zojuist al een bevestiging verstuurd.' }, { status: 429 });
+    const notifyRate = await checkRateLimit('notify', tokenHash, 1, 30_000);
+    if (!notifyRate.allowed) {
+      return NextResponse.json(
+        { success: false, fout: 'Even geduld — er is zojuist al een bevestiging verstuurd.' },
+        { status: 429, headers: { 'Retry-After': String(Math.max(1, Math.ceil((notifyRate.resetAt - Date.now()) / 1000))) } }
+      );
     }
-    lastSend.set(tokenHash, nu);
 
     // Optioneel eigenaar-email opslaan voor herstel
     const ownerEmail = typeof body.ownerEmail === 'string' && EMAIL_RE.test(body.ownerEmail.trim().toLowerCase()) ? body.ownerEmail.trim().toLowerCase() : null;

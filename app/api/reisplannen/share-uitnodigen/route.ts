@@ -1,11 +1,11 @@
 import { NextResponse, NextRequest } from 'next/server';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { createHash } from 'crypto';
+import { createD1CompatClient } from '@/lib/d1-client';
+import { envValue } from '@/lib/cloudflare';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 // POST /api/reisplannen/share-uitnodigen — verstuur deelcode-uitnodiging per e-mail (server-side via Resend-API).
 // E-mailadressen worden niet opgeslagen of gelogd; alleen aantallen/status worden bijgehouden.
-
-export const maxDuration = 60;
 
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -35,7 +35,7 @@ function isVerlopen(rij: ReisRij | null | undefined): boolean {
   return !!exp && new Date(exp) < new Date();
 }
 
-async function zoekRij(admin: SupabaseClient, tokenHash: string, kolommen: string): Promise<ReisRij | null> {
+async function zoekRij(admin: any, tokenHash: string, kolommen: string): Promise<ReisRij | null> {
   const secure = (await admin
     .from('reisplannen')
     .select(`${kolommen},share_expires_at`)
@@ -69,9 +69,9 @@ const RATE_LIMIT_MS = 60_000;
 // RESEND_API_KEY (verplicht), RESEND_FROM (optioneel; standaard afzender op
 // het geverifieerde subdomein send.roadxplorer.com).
 function resendConfig() {
-  const apiKey = (process.env.RESEND_API_KEY || '').trim();
+  const apiKey = (envValue('RESEND_API_KEY') || '').trim();
   if (!apiKey) return null;
-  const fromEnv = (process.env.RESEND_FROM || '').trim();
+  const fromEnv = (envValue('RESEND_FROM') || '').trim();
   const from = fromEnv || 'RoadXplorer <noreply@send.roadxplorer.com>';
   return { apiKey, from };
 }
@@ -130,23 +130,19 @@ export async function POST(request: NextRequest) {
   let expiresRaw: string | null = null;
   let gevonden = false;
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (url && serviceKey) {
-    try {
-      const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-      const data = await zoekRij(admin, tokenHash, 'id,bestemming,plan_data');
-      if (data) {
-        if (isVerlopen(data)) {
-          return NextResponse.json({ success: false, fout: 'Deel-link verlopen.' }, { status: 410 });
-        }
-        gevonden = true;
-        bestemming = String(data.bestemming || data.plan_data?.bestemming || '').slice(0, 80);
-        expiresRaw = data.share_expires_at || data.plan_data?._shareExpiresAt || null;
+  try {
+    const admin = createD1CompatClient();
+    const data = await zoekRij(admin, tokenHash, 'id,bestemming,plan_data');
+    if (data) {
+      if (isVerlopen(data)) {
+        return NextResponse.json({ success: false, fout: 'Deel-link verlopen.' }, { status: 410 });
       }
-    } catch (e) {
-      console.error('Share-uitnodigen Supabase error:', e);
+      gevonden = true;
+      bestemming = String(data.bestemming || data.plan_data?.bestemming || '').slice(0, 80);
+      expiresRaw = data.share_expires_at || data.plan_data?._shareExpiresAt || null;
     }
+  } catch (e) {
+    console.error('Share-uitnodigen database error:', e);
   }
 
   if (!gevonden) {
@@ -173,15 +169,13 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const nu = Date.now();
-  const laatste = lastSendStore.get(tokenHash) || 0;
-  if (nu - laatste < RATE_LIMIT_MS) {
+  const rate = await checkRateLimit('share-invite', tokenHash, 1, RATE_LIMIT_MS);
+  if (!rate.allowed) {
     return NextResponse.json(
       { success: false, fout: 'Even geduld — er is zojuist al een uitnodiging verstuurd.' },
-      { status: 429 }
+      { status: 429, headers: { 'Retry-After': String(Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000))) } }
     );
   }
-  lastSendStore.set(tokenHash, nu);
 
   const origin = new URL(request.url).origin;
   const link = `${origin}/reisplanner?t=${token}`;

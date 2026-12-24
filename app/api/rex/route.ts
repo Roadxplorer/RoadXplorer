@@ -3,371 +3,72 @@ import { getConcreteWandelingen } from '../../reisplanner/wandelingen';
 import { parseReisvoorzieningen } from '../../reisplanner/reisvoorzieningen';
 import { isVlagOfKaartBeeld, LANDMARK_BY_DESTINATION } from '../../reisplanner/components/destination-images';
 import { controleerLandenCombinatie } from '@/lib/landgrenzen';
-import { createClient } from '@supabase/supabase-js';
-
-export const maxDuration = 300;
-
-// Rate limiting: in-memory store (voor productie: Redis/Upstash)
-const RATE_LIMIT_WINDOW = 60 * 1000; // 1 minuut
-const RATE_LIMIT_MAX = 30; // max 30 requests per minuut per gebruiker
-const rateLimitStore = new Map<string, { count: number; windowStart: number }>();
-
-function checkRateLimit(userId: string): { allowed: boolean; remaining: number; resetAt: number } {
-  const now = Date.now();
-  const record = rateLimitStore.get(userId);
-  if (!record || now - record.windowStart > RATE_LIMIT_WINDOW) {
-    rateLimitStore.set(userId, { count: 1, windowStart: now });
-    return { allowed: true, remaining: RATE_LIMIT_MAX - 1, resetAt: now + RATE_LIMIT_WINDOW };
-  }
-  if (record.count >= RATE_LIMIT_MAX) {
-    return { allowed: false, remaining: 0, resetAt: record.windowStart + RATE_LIMIT_WINDOW };
-  }
-  record.count++;
-  return { allowed: true, remaining: RATE_LIMIT_MAX - record.count, resetAt: record.windowStart + RATE_LIMIT_WINDOW };
-}
-
-function createSupabaseServer() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-  return createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
-}
-
-async function getUserFromRequest(request: Request): Promise<{ userId: string | null }> {
-  const supabase = createSupabaseServer();
-  const authHeader = request.headers.get('authorization');
-  if (!authHeader?.startsWith('Bearer ')) {
-    return { userId: null };
-  }
-  const token = authHeader.slice(7);
-  const { data: { user }, error } = await supabase.auth.getUser(token);
-  if (error || !user) return { userId: null };
-  return { userId: user.id };
-}
+import { envValue } from '@/lib/cloudflare';
+import { checkRateLimit as checkDORateLimit, getClientIp } from '@/lib/rate-limit';
+import { pasFallbackFotosToe } from '@/lib/rex-media';
 
 async function vraagGeminiMetFallback(apiKey: string, payload: any) {
-  // Meest actuele en betrouwbare Gemini modellen met automatische fallback
-  const modellen = [
-    'gemini-2.5-flash',
-    'gemini-1.5-flash',
-    'gemini-2.0-flash',
-    'gemini-3.5-flash-lite',
-  ];
-
+  const modellen = ['gemini-2.5-flash', 'gemini-2.0-flash'];
   let laatsteFout = 'Onbekende fout bij Gemini API';
 
   for (const model of modellen) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 90_000);
     try {
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
+        signal: controller.signal,
       });
-
+      clearTimeout(timer);
       const data = await res.json();
-
-      if (res.ok) {
-        return data;
-      }
-
+      if (res.ok) return data;
       laatsteFout = data.error?.message || `HTTP ${res.status}`;
-      console.warn(`Model ${model} niet beschikbaar (${res.status}), probeer volgend model...`);
+      if (res.status === 400 || res.status === 401 || res.status === 403) break;
     } catch (err: any) {
-      laatsteFout = err.message;
+      clearTimeout(timer);
+      laatsteFout = err?.name === 'AbortError' ? 'Gemini-aanvraag duurde te lang.' : err.message;
     }
   }
-
   throw new Error(laatsteFout);
 }
 
 function parseJSONSafe(text: string) {
+  const trimmed = String(text || '').trim();
+  const zonderFence = trimmed.startsWith('```')
+    ? trimmed.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim()
+    : trimmed;
+  const start = zonderFence.indexOf('{');
+  const eind = zonderFence.lastIndexOf('}');
+  const kandidaat = start >= 0 && eind > start ? zonderFence.slice(start, eind + 1) : zonderFence;
   try {
-    return JSON.parse(text);
+    return JSON.parse(kandidaat);
   } catch (err1) {
     try {
-      const cleaned = text
+      const cleaned = kandidaat
         .replace(/,\s*([}\]])/g, '$1')
         .replace(/[\u0000-\u001F]+/g, ' ');
       return JSON.parse(cleaned);
-    } catch (err2) {
+    } catch {
       throw new Error(`Kon JSON niet parsen: ${err1 instanceof Error ? err1.message : 'Onbekende fout'}`);
     }
   }
 }
 
-// Prefer authentic Wikipedia images and retain the AI-provided image as fallback.
-// Results are cached by name and fetched with limited concurrency.
-
-const FOTO_CACHE = new Map<string, string | null>();
-
-interface WikipediaSummary {
-  type?: string;
-  originalimage?: { source?: string };
-  thumbnail?: { source?: string };
-}
-
-interface WikipediaSearchResponse {
-  query?: {
-    pages?: Record<string, { original?: { source?: string }; thumbnail?: { source?: string } }>;
-  };
-}
-
-function optimaliseerUnsplashFoto(foto: unknown): string | undefined {
-  if (typeof foto !== 'string' || !foto.trim()) return undefined;
-  if (/picsum\.photos|photo-1506744038136-46273834b3fb/i.test(foto)) return undefined;
-  const vraagteken = foto.indexOf('?');
-  const basis = vraagteken < 0 ? foto : foto.slice(0, vraagteken);
-  if (!/^https:\/\/images\.unsplash\.com\//i.test(basis)) return foto;
-
-  const parameters = new URLSearchParams(vraagteken < 0 ? '' : foto.slice(vraagteken + 1));
-  parameters.set('auto', 'format');
-  parameters.set('fit', 'crop');
-  parameters.set('w', '1600');
-  parameters.set('q', '85');
-  return `${basis}?${parameters.toString()}`;
-}
-
-const WIKI_HEADERS = {
-  // Wikimedia vereist een beschrijvende User-Agent.
-  'User-Agent': 'RoadXplorer/1.0 (https://roadxplorer.com; contact@roadxplorer.com)',
-  Accept: 'application/json',
-};
-
-// Vraag een grotere, scherpe versie op van een Wikimedia-thumbnail.
-function vergrootWikiThumb(url: string, breedte = 1600): string {
-  if (!/\/thumb\//.test(url)) return url;
-  return url.replace(/\/(\d{2,4})px-/, `/${breedte}px-`);
-}
-
-async function wikiFetch(url: string): Promise<unknown | null> {
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 2500);
-    const res = await fetch(url, { signal: controller.signal, headers: WIKI_HEADERS });
-    clearTimeout(timer);
-    if (!res.ok) return null;
-    return await res.json();
-  } catch {
-    return null;
-  }
-}
-
-// Zoekt een echte, scherpe foto: eerst via de Wikipedia-samenvatting (nl/en),
-// daarna via de Wikipedia-zoek-API voor minder bekende plekken/highlights.
-async function wikipediaFoto(naam: string): Promise<string | null> {
-  const key = (naam || '').trim().toLowerCase();
-  if (!key) return null;
-  if (FOTO_CACHE.has(key)) return FOTO_CACHE.get(key)!;
-
-  const cleaned = key.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
-  // Eerst de exacte plek zelf, daarna (bij een landnaam) een landmark in dat
-  // land — zelfde volgorde en vlagfilter als in destination-images.ts.
-  const landmark = Object.entries(LANDMARK_BY_DESTINATION).find(([land]) => land.toLowerCase() === key)?.[1];
-  const candidates = Array.from(new Set([cleaned, key, landmark].filter((v): v is string => Boolean(v && v.length > 1))));
-
-  let gevonden: string | null = null;
-
-  for (const kandidaat of candidates) {
-    for (const wiki of ['nl', 'en']) {
-      const data = (await wikiFetch(
-        `https://${wiki}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(kandidaat)}`
-      )) as WikipediaSummary | null;
-      if (!data || data.type === 'disambiguation') continue;
-      const thumb = data.thumbnail?.source;
-      const original = data.originalimage?.source;
-      const src = thumb && !isVlagOfKaartBeeld(thumb) ? vergrootWikiThumb(thumb) : (original && !isVlagOfKaartBeeld(original) ? original : null);
-      if (src) { gevonden = src; break; }
-    }
-    if (gevonden) break;
-  }
-
-  if (!gevonden) {
-    for (const kandidaat of candidates) {
-      for (const wiki of ['nl', 'en']) {
-        const params = new URLSearchParams({
-          action: 'query',
-          format: 'json',
-          origin: '*',
-          generator: 'search',
-          gsrsearch: kandidaat,
-          gsrlimit: '1',
-          gsrnamespace: '0',
-          prop: 'pageimages',
-          piprop: 'original|thumbnail',
-          pithumbsize: '1600',
-        });
-        const data = (await wikiFetch(
-          `https://${wiki}.wikipedia.org/w/api.php?${params.toString()}`
-        )) as WikipediaSearchResponse | null;
-        const pages = data?.query?.pages;
-        if (!pages) continue;
-        const eerste = Object.values(pages)[0];
-        const thumb = eerste?.thumbnail?.source;
-        const original = eerste?.original?.source;
-        const src = thumb && !isVlagOfKaartBeeld(thumb) ? vergrootWikiThumb(thumb) : (original && !isVlagOfKaartBeeld(original) ? original : null);
-        if (src) { gevonden = src; break; }
-      }
-      if (gevonden) break;
-    }
-  }
-
-  FOTO_CACHE.set(key, gevonden);
-  return gevonden;
-}
-
-// Beperkte-concurrency map ( voorkomt rate-limits bij vele Wikipedia-calls ).
-async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const results: R[] = new Array(items.length);
-  let cursor = 0;
-  const workerCount = Math.max(1, Math.min(limit, items.length));
-  const workers = Array.from({ length: workerCount }).map(async () => {
-    while (cursor < items.length) {
-      const current = cursor++;
-      results[current] = await fn(items[current]);
-    }
-  });
-  await Promise.all(workers);
-  return results;
-}
-
-// Server-side geocoding van campings via OpenStreetMap (Nominatim), max ~1/sec.
-const GEO_CACHE = new Map<string, { lat: number; lng: number } | null>();
-let laatsteGeoTs = 0;
-
-async function geocodeServer(query: string): Promise<{ lat: number; lng: number } | null> {
-  const q = (query || '').trim();
-  if (q.length < 3) return null;
-  const key = q.toLowerCase();
-  if (GEO_CACHE.has(key)) return GEO_CACHE.get(key)!;
-
-  const wait = Math.max(0, 1100 - (Date.now() - laatsteGeoTs));
-  if (wait) await new Promise((r) => setTimeout(r, wait));
-  laatsteGeoTs = Date.now();
-
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4000);
-    const res = await fetch(
-      `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`,
-      {
-        signal: controller.signal,
-        headers: {
-          'User-Agent': 'RoadXplorer/1.0 (https://roadxplorer.com; contact@roadxplorer.com)',
-          Accept: 'application/json',
-        },
-      }
-    );
-    clearTimeout(timer);
-    if (!res.ok) { GEO_CACHE.set(key, null); return null; }
-    const data = await res.json();
-    const hit = Array.isArray(data) ? data[0] : null;
-    const lat = hit ? Number(hit.lat) : NaN;
-    const lng = hit ? Number(hit.lon) : NaN;
-    const out = Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
-    GEO_CACHE.set(key, out);
-    return out;
-  } catch {
-    GEO_CACHE.set(key, null);
-    return null;
-  }
-}
-
-// Zorg dat elke geplande camping ECHTE coördinaten heeft: gebruik de AI-coördinaten
-// als die er zijn, anders zoeken we de locatie op via OpenStreetMap (verifieerbaar).
-async function verrijkCampingCoordinaten(dagLijst: any[]): Promise<any[]> {
-  if (!Array.isArray(dagLijst)) return dagLijst;
-  return mapLimit(dagLijst, 1, async (dag) => {
-    const camping = dag?.acsiCamping || dag?.camping;
-    if (!camping || typeof camping !== 'object') return dag;
-    const lat = Number(camping.lat);
-    const lng = Number(camping.lng);
-    if (Number.isFinite(lat) && Number.isFinite(lng)) return dag;
-    const naam = camping.naam || camping.name;
-    if (typeof naam !== 'string' || naam.trim().length < 3) return dag;
-    const query = [naam, camping.plaats, dag?.eindpunt]
-      .filter((x) => typeof x === 'string' && x.trim())
-      .join(', ');
-    const coords = await geocodeServer(query);
-    if (!coords) return dag;
-    return { ...dag, acsiCamping: { ...camping, lat: coords.lat, lng: coords.lng } };
-  });
-}
-
-// Enrich highlights with real photos without introducing random placeholders.
-async function verrijkHighlightsMetFoto(highlights: any[]): Promise<any[]> {
-  if (!Array.isArray(highlights)) return highlights;
-  return mapLimit(highlights, 10, async (h) => {
-    const naam = h?.naam || h?.titel || '';
-    const wiki = await wikipediaFoto(naam);
-    return { ...h, foto: wiki || optimaliseerUnsplashFoto(h?.foto) };
-  });
-}
-
-// Enrich daily stops with real photos that match the day's location and highlights.
-async function verrijkDagenMetFoto(dagLijst: any[]): Promise<any[]> {
-  if (!Array.isArray(dagLijst)) return dagLijst;
-
-  return mapLimit(dagLijst, 8, async (dag) => {
-    const extra = Array.isArray(dag?.extraHighlights) ? dag.extraHighlights : [];
-
-    // Geef elke highlight een echte, bijbehorende foto (Wikipedia, anders AI-foto).
-    const verrijkteExtra = await mapLimit(extra, 6, async (eh: any) => {
-      const naam = eh?.naam || eh?.titel || eh?.title || '';
-      const wiki = naam ? await wikipediaFoto(naam) : null;
-      return { ...eh, foto: wiki || optimaliseerUnsplashFoto(eh?.foto) };
-    });
-
-    // Kies een foto die de dag representeert: eerst een highlight die op deze
-    // dag gepland staat, daarna pas de etappe-locaties.
-    const highlightFoto = verrijkteExtra.find(
-      (e: any) => typeof e?.foto === 'string' && /^https?:/.test(e.foto) && !/picsum|1506744038136/i.test(e.foto)
-    )?.foto as string | undefined;
-
-    let dagFoto: string | null = highlightFoto || null;
-
-    if (!dagFoto) {
-      const kandidaten = [dag?.eindpunt, dag?.startpunt]
-        .filter((n) => typeof n === 'string' && n.trim().length > 1)
-        .map((n: string) => n.split(/[(,/·–-]|→/)[0].trim())
-        .filter((n: string) => n.length > 1);
-      for (const naam of kandidaten) {
-        dagFoto = await wikipediaFoto(naam);
-        if (dagFoto) break;
-      }
-    }
-
-    if (!dagFoto) {
-      dagFoto = optimaliseerUnsplashFoto(dag?.foto) || null;
-    }
-
-    return {
-      ...dag,
-      foto: dagFoto || dag?.foto,
-      extraHighlights: verrijkteExtra,
-    };
-  });
-}
-
 export async function POST(request: Request) {
-  // Rate limiting (authenticatie optioneel; anonieme gebruikers krijgen aparte buckets
-  // op basis van hun IP-adres in plaats van gedeelde 'anon' bucket).
-  const authResult = await getUserFromRequest(request);
-  const clientIp =
-    request.headers.get('x-forwarded-for')?.split(',')[0].trim() ||
-    request.headers.get('x-real-ip') ||
-    '';
-  const rateLimitKey = authResult.userId ?? clientIp ?? 'anon';
-  const rateLimit = checkRateLimit(rateLimitKey);
+  const clientIp = getClientIp(request);
+  const rateLimit = await checkDORateLimit('rex', clientIp || 'anon', 30, 60_000);
   if (!rateLimit.allowed) {
     return NextResponse.json(
       { success: false, fout: 'Te veel verzoeken. Probeer later opnieuw.' },
-      { status: 429, headers: { 'Retry-After': String(Math.ceil((rateLimit.resetAt - Date.now()) / 1000)) } }
+      { status: 429, headers: { 'Retry-After': String(Math.max(1, Math.ceil((rateLimit.resetAt - Date.now()) / 1000))) } }
     );
   }
 
   try {
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = envValue('GEMINI_API_KEY');
     if (!apiKey) {
       return NextResponse.json(
         { success: false, fout: 'GEMINI_API_KEY ontbreekt in Environment Variables.' },
@@ -1043,11 +744,7 @@ Verzin niets; gebruik bestaande routes. Lever MINIMAAL ${Math.max(10 - telWandel
         }
       }
 
-      const dagenMetCoordinaten = await verrijkCampingCoordinaten(dagenMetWandelingen);
-      const [dagen, highlights] = await Promise.all([
-        verrijkDagenMetFoto(dagenMetCoordinaten),
-        verrijkHighlightsMetFoto(gefilterdeHighlights),
-      ]);
+      const { dagen, highlights } = pasFallbackFotosToe(dagenMetWandelingen, gefilterdeHighlights);
 
       const routeKernzin = typeof parsed.routeKernzin === 'string' ? parsed.routeKernzin.trim() : '';
       const routeRedenen = Array.isArray(parsed.routeRedenen)
@@ -1135,7 +832,7 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       return NextResponse.json({
         success: true,
         bestemming: parsed.bestemming || bestemming,
-        highlights: await verrijkHighlightsMetFoto(gefilterdeHighlightsHb),
+        highlights: pasFallbackFotosToe([], gefilterdeHighlightsHb).highlights,
       });
     }
 
@@ -1263,7 +960,7 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       return NextResponse.json({
         success: true,
         routeToelichting: parsed.routeToelichting || 'Route succesvol geoptimaliseerd met nieuwe bezienswaardigheden door ReX.',
-        dagPlanningsLijst: await verrijkDagenMetFoto(await verrijkCampingCoordinaten(dagenMetWandelingen)),
+        dagPlanningsLijst: pasFallbackFotosToe(dagenMetWandelingen, []).dagen,
       });
     }
 

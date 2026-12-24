@@ -3,13 +3,10 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef, Suspense } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { supabase } from '@/lib/supabase';
-import { saveReisplan, generateReisId } from '@/lib/reisplannen';
+import { generateReisId } from '@/lib/reisplannen';
 import { abonneerOpDeelUpdates, getClientId, broadcastKalenderMaand, broadcastTypt, broadcastScroll, broadcastInteractie, type DeelWaarschuwing, type DeelChatBericht, type DeelChatWaarschuwing, type DeelBelSignalering, type DeelKalenderMaand, type DeelTyptSignalering, type DeelScrollSignalering, type DeelInteractieWaarde } from '@/lib/realtime-reisplannen';
-import { getUserPlan } from '@/lib/plan';
 import { Sparkles, Lock, MessageSquare, Map, Plus, ArrowRight, CheckCircle2, Loader2, User, Copy, Phone, CreditCard, RefreshCw, Share2, Mail, Link2 } from 'lucide-react';
 
-import AuthModal from './components/authmodal';
 import DagDetailModal from './components/dagdetailmodal';
 import ChatWizard, { WORLD_DESTINATIONS } from './components/chatwizard';
 import ReisDashboard from './components/reisdashboard';
@@ -265,16 +262,7 @@ function eersteOnvolledigeStap(p: any): Stap {
 }
 
 export default function ReisplannerPage() {
-  const [ingelogdeUser, setIngelogdeUser] = useState<any>(null);
   const [authLoading, setAuthLoading] = useState(true);
-  const [authModus, setAuthModus] = useState<'login' | 'register'>('login');
-  const [email, setEmail] = useState('');
-  const [wachtwoord, setWachtwoord] = useState('');
-  const [voornaam, setVoornaam] = useState('');
-  const [authFout, setAuthFout] = useState('');
-  const [authBezig, setAuthBezig] = useState(false);
-
-  const [showIntroPopup, setShowIntroPopup] = useState(false);
   const [privacyPopupShown, setPrivacyPopupShown] = useState(false);
   const [stap, setStap] = useState<Stap>('intro');
   const [returnToStap, setReturnToStap] = useState<Stap | ''>('');
@@ -704,10 +692,7 @@ export default function ReisplannerPage() {
   // zijn viewer tot ze klikken/typen in de wizard. Zonder penhouder (nog
   // niemand actief geweest) mag iedereen schrijven — de eerste schrijver
   // claimt de pen server-side. De view-rol stuurt nooit.
-  const eigenNaam = ingelogdeUser?.user_metadata?.full_name
-    || ingelogdeUser?.email?.split('@')[0]
-    || getShareNaam(sharedToken)
-    || '';
+  const eigenNaam = getShareNaam(sharedToken) || '';
   const penHolderNaamServer: string | null = typeof (sharedPlanData as any)?._session?.penHolder === 'string' && (sharedPlanData as any)._session.penHolder
     ? (sharedPlanData as any)._session.penHolder
     : null;
@@ -724,23 +709,6 @@ export default function ReisplannerPage() {
   // presence-flag die afhankelijk is van plan_data in de broadcast.
   // Ref: plan_data uit claim-response (als de claim slaagde, voor AI-input).
   const claimPlanRef = useRef<any>(null);
-
-  const handleUpgradePremium = async () => {
-    try {
-      const res = await fetch('/api/stripe-checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-      });
-      const data = await res.json();
-      if (data.url) {
-        window.location.href = data.url;
-      } else {
-        alert(data.fout || 'Kon Premium-checkout niet starten.');
-      }
-    } catch (e: any) {
-      alert('Fout bij starten Premium-betaling: ' + e.message);
-    }
-  };
 
   const DEFAULT_PROFIEL: ReisProfiel = {
     username: 'Reiziger',
@@ -802,54 +770,10 @@ export default function ReisplannerPage() {
   const [profiel, setProfiel] = useState<ReisProfiel>(DEFAULT_PROFIEL);
 
   useEffect(() => {
-    async function initData() {
-      setAuthLoading(true);
-      try {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
-          setIngelogdeUser(user);
-          let naam = user.user_metadata?.full_name || user.email?.split('@')[0] || 'Reiziger';
-          if (naam.toLowerCase() === 'rx') naam = 'Reiziger';
-
-          if (sharedTokenFromUrlRef.current || reiscodeUitUrlRef.current || prefillUitUrlRef.current) {
-            // Gedeelde reis via ?t= of opgeslagen reis via ?c= wordt door de loader geladen — niet resetten
-            setProfiel((prev) => ({ ...prev, username: naam }));
-          } else {
-            // /reisplanner is ALTIJD een verse start van de ReX-chatwizard.
-            // Het eerder opgeslagen reisplan (reisdashboard) wordt NIET hier geladen,
-            // maar uitsluitend getoond via Mijn Account -> Reiziger -> Mijn Reis.
-            setProfiel({ ...DEFAULT_PROFIEL, username: naam, reisId: generateReisId() });
-            setAlleenPlannen(true);
-            setStap('gezelschap');
-            localStorage.removeItem('roadxplorer_rex_reisplan');
-          }
-        } else {
-          setIngelogdeUser(null);
-          if (!sharedTokenFromUrlRef.current && !reiscodeUitUrlRef.current && !prefillUitUrlRef.current) setStap('intro');
-        }
-
-      } catch (err) {
-        console.error('Init error:', err);
-      } finally {
-        setAuthLoading(false);
-      }
+    setAuthLoading(false);
+    if (!sharedTokenFromUrlRef.current && !reiscodeUitUrlRef.current && !prefillUitUrlRef.current) {
+      setStap('intro');
     }
-    initData();
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      if (session?.user) {
-        setIngelogdeUser(session.user);
-        let naam = session.user.user_metadata?.full_name || session.user.email?.split('@')[0] || 'Reiziger';
-        if (naam.toLowerCase() === 'rx') naam = 'Reiziger';
-        setProfiel((prev) => ({ ...prev, username: naam }));
-        setStap((prev) => (!forceerIntroRef.current && prev === 'intro' ? 'gezelschap' : prev));
-      } else {
-        setIngelogdeUser(null);
-        if (!sharedTokenFromUrlRef.current && !reiscodeUitUrlRef.current && !prefillUitUrlRef.current) setStap('intro');
-      }
-    });
-
-    return () => subscription.unsubscribe();
   }, []);
 
   // Laad een gedeelde reis via ?t=<token> (geen login vereist).
@@ -2017,49 +1941,7 @@ export default function ReisplannerPage() {
       };
     }
 
-    if (!profiel.bestemming || !Array.isArray(profiel.dagPlanningsLijst) || profiel.dagPlanningsLijst.length === 0) return;
-    if (!ingelogdeUser?.id) return;
-
-    let timeoutId: ReturnType<typeof setTimeout>;
-    let saveInProgress = false;
-
-    const slaOp = async () => {
-      if (saveInProgress) return;
-      saveInProgress = true;
-      try {
-        const premium = getUserPlan(ingelogdeUser ?? null) === 'xplorer-pro';
-        const result = await saveReisplan({
-          userId: ingelogdeUser.id,
-          planData: profiel,
-          bestemming: profiel.bestemming,
-          isPremium: premium,
-        });
-        if (result.error) {
-          console.warn('Supabase autosave mislukt:', result.error);
-        }
-        if (result.reisId && profiel.reisId !== result.reisId) {
-          setProfiel((prev) => ({ ...prev, reisId: result.reisId }));
-        }
-      } catch (e) {
-        console.warn('Autosave mislukt:', e);
-      } finally {
-        saveInProgress = false;
-      }
-    };
-
-    const scheduleSave = () => {
-      if (timeoutId) clearTimeout(timeoutId);
-      timeoutId = setTimeout(() => {
-        slaOp();
-      }, 2000); // 2 seconden debounce
-    };
-
-    scheduleSave();
-
-    return () => {
-      if (timeoutId) clearTimeout(timeoutId);
-    };
-  }, [profiel, ingelogdeUser, isSharedMode, sharedToken, shareRole, stap, sharedGestart, mijnGestart, postSharedContent, isPenHolder]);
+  }, [profiel, isSharedMode, sharedToken, shareRole, stap, sharedGestart, mijnGestart, postSharedContent, isPenHolder]);
 
   useEffect(() => {
     if (!profiel.datumsFlexibel && profiel.startDatum && profiel.eindDatum) {
@@ -2074,50 +1956,32 @@ export default function ReisplannerPage() {
     }
   }, [profiel.startDatum, profiel.eindDatum, profiel.datumsFlexibel]);
 
-  const handleAuth = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthFout('');
-    setAuthBezig(true);
+  const slaOpReiscode = async (planData: any) => {
     try {
-      if (authModus === 'register') {
-        const { data, error } = await supabase.auth.signUp({
-          email,
-          password: wachtwoord,
-          options: { data: { full_name: voornaam || email.split('@')[0] } },
-        });
-        if (error) throw error;
-        if (data.user) {
-          setIngelogdeUser(data.user);
-          let n = voornaam || email.split('@')[0];
-          if (n.toLowerCase() === 'rx') n = 'Reiziger';
-          setProfiel((prev) => ({ ...prev, username: n }));
-          setShowIntroPopup(false);
-          setAlleenPlannen(true);
-          setStap('gezelschap');
-        }
-      } else {
-        const { data, error } = await supabase.auth.signInWithPassword({ email, password: wachtwoord });
-        if (error) throw error;
-        if (data.user) {
-          setIngelogdeUser(data.user);
-          let naam = data.user.user_metadata?.full_name || data.user.email?.split('@')[0] || 'Reiziger';
-          if (naam.toLowerCase() === 'rx') naam = 'Reiziger';
-          setProfiel((prev) => ({ ...prev, username: naam }));
-          setShowIntroPopup(false);
-          setAlleenPlannen(true);
-          setStap('gezelschap');
-        }
+      const res = await fetch('/api/reisplannen/reiscode', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token: eigenReiscode || undefined,
+          plan_data: planData,
+          bestemming: planData?.bestemming || '',
+          mode: 'personal',
+        }),
+      });
+      const d = await res.json().catch(() => null);
+      if (res.ok && d?.success && typeof d.token === 'string') {
+        setEigenReiscode(d.token);
+        try { localStorage.setItem('roadxplorer_reiscode', d.token); } catch {}
+        return { ok: true, token: d.token };
       }
-    } catch (err: any) {
-      setAuthFout(err.message || 'Inloggen mislukt.');
-    } finally {
-      setAuthBezig(false);
+      return { ok: false, error: d?.fout || 'Opslaan mislukt' };
+    } catch {
+      return { ok: false, error: 'Opslaan mislukt' };
     }
   };
 
   const startGesprek = () => {
     setAlleenPlannen(true);
-    setShowIntroPopup(false);
     if (!hasAIConsent()) {
       setPrivacyPopupShown(true);
       return;
@@ -2787,24 +2651,6 @@ export default function ReisplannerPage() {
         onUpdateDag={handleUpdateDag}
       />
 
-      <AuthModal
-        showIntroPopup={showIntroPopup}
-        ingelogdeUser={ingelogdeUser}
-        authModus={authModus}
-        setAuthModus={setAuthModus}
-        email={email}
-        setEmail={setEmail}
-        wachtwoord={wachtwoord}
-        setWachtwoord={setWachtwoord}
-        voornaam={voornaam}
-        setVoornaam={setVoornaam}
-        authFout={authFout}
-        authBezig={authBezig}
-        handleAuth={handleAuth}
-        profiel={profiel}
-        startGesprek={startGesprek}
-      />
-
       {/* TOPNAV HEADER BANNER - Desktop only, mobile uses bottom nav */}
       <div className="hidden lg:block bg-[#0B2735] text-white py-2 sm:py-2.5 px-4 sm:px-8 shadow-md sticky top-0 z-40">
         <div className="w-full flex flex-col md:flex-row md:items-center justify-between gap-2">
@@ -2828,7 +2674,7 @@ export default function ReisplannerPage() {
           </div>
 
           <div className="flex items-center flex-wrap gap-2">
-            {ingelogdeUser && heeftBestaandPlan && (
+            {heeftBestaandPlan && (
               <div className="flex items-center bg-white/10 p-0.5 rounded-xl border border-white/15 backdrop-blur-xs">
                 <button
                   type="button"
@@ -2857,7 +2703,7 @@ export default function ReisplannerPage() {
               </div>
             )}
 
-            {ingelogdeUser && (
+            { (
               <button
                 type="button"
                 onClick={() => {
@@ -2878,7 +2724,7 @@ export default function ReisplannerPage() {
               </button>
             )}
 
-            {ingelogdeUser && heeftBestaandPlan && !isSharedMode && (
+            {heeftBestaandPlan && !isSharedMode && (
               <button
                 type="button"
                 onClick={() => { initieerShareBetaling(); setSharePayError(null); }}
@@ -2997,9 +2843,6 @@ export default function ReisplannerPage() {
                 setActieveDagDetail={setActieveDagDetail}
                 genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
                 onUpdateDag={handleUpdateDag}
-                onOpenAuth={() => setShowIntroPopup(true)}
-                isPremium={Boolean(ingelogdeUser && getUserPlan(ingelogdeUser) === 'xplorer-pro')}
-                onUpgrade={handleUpgradePremium}
                 autoGenereerPlanning={false}
                 rexUitgeschakeld={isVoorbeeldReis}
                 isSharedMode={isSharedMode}
@@ -3007,19 +2850,7 @@ export default function ReisplannerPage() {
                 generationInfo={generationInfo}
                 reisCode={isSharedMode ? sharedToken : eigenReiscode}
                 reisModus={isSharedMode ? 'shared' : 'personal'}
-                onSaveReiscode={!isSharedMode && eigenReiscode ? async (planData: any) => {
-                  try {
-                    const res = await fetch('/api/reisplannen/reiscode', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ token: eigenReiscode, plan_data: planData, bestemming: planData.bestemming || '', mode: 'personal' }),
-                    });
-                    const d = await res.json().catch(() => null);
-                    return res.ok && d?.success ? { ok: true, token: eigenReiscode } : { ok: false, error: d?.fout || 'Opslaan mislukt' };
-                  } catch {
-                    return { ok: false, error: 'Opslaan mislukt' };
-                  }
-                } : undefined}
+                onSaveReiscode={!isSharedMode ? slaOpReiscode : undefined}
               />
             </div>
           </>
@@ -3100,7 +2931,7 @@ export default function ReisplannerPage() {
           <div className="w-12 h-12 border-4 border-[#0B7A7B] border-t-transparent rounded-full animate-spin mx-auto" />
           <p className="text-xs font-bold text-gray-500">Gedeelde reis laden…</p>
         </div>
-      ) : !ingelogdeUser && stap === 'intro' ? (
+      ) : stap === 'intro' ? (
         /* ENTREE-SCHERM: geen account — kies persoonlijk (gratis) of gedeeld (gratis) */
         <div className="max-w-xl mx-auto px-4 py-10 sm:py-16 animate-in fade-in zoom-in-95 duration-200">
           <div className="bg-white rounded-3xl p-6 sm:p-10 shadow-xl border border-gray-100 text-center space-y-6">
@@ -3198,32 +3029,9 @@ export default function ReisplannerPage() {
                 )}
               </div>
 
-              <div className="pt-3 border-t border-gray-100 flex items-center justify-center gap-4 text-[11px] text-gray-500 font-medium">
-                <span className="flex items-center gap-1">
-                  <Lock className="w-3.5 h-3.5 text-gray-400" />
-                  <span>Of log in voor extra opties</span>
-                </span>
-              </div>
-
-              <div className="flex bg-[#F4F6F7] p-1.5 rounded-2xl text-xs font-bold mt-2">
-                <button
-                  type="button"
-                  onClick={() => { setAuthModus('login'); setAuthFout(''); }}
-                  className={`flex-1 py-2.5 rounded-xl transition cursor-pointer ${
-                    authModus === 'login' ? 'bg-white text-[#0B2735] shadow-sm' : 'text-gray-500 hover:text-gray-800'
-                  }`}
-                >
-                  Inloggen
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setAuthModus('register'); setAuthFout(''); }}
-                  className={`flex-1 py-2.5 rounded-xl transition cursor-pointer ${
-                    authModus === 'register' ? 'bg-white text-[#0B2735] shadow-sm' : 'text-gray-500 hover:text-gray-800'
-                  }`}
-                >
-                  Account aanmaken
-                </button>
+              <div className="pt-3 border-t border-gray-100 flex items-center justify-center gap-2 text-[11px] text-gray-500 font-medium">
+                <Lock className="w-3.5 h-3.5 text-gray-400" />
+                <span>Geen account nodig — je reis wordt bewaard onder een 8-cijferige reiscode.</span>
               </div>
             </div>
           </div>
@@ -3244,25 +3052,10 @@ export default function ReisplannerPage() {
             setActieveDagDetail={setActieveDagDetail}
             genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
             onUpdateDag={handleUpdateDag}
-            onOpenAuth={() => setShowIntroPopup(true)}
-            isPremium={Boolean(ingelogdeUser && getUserPlan(ingelogdeUser) === 'xplorer-pro')}
-            onUpgrade={handleUpgradePremium}
                 rexUitgeschakeld={isVoorbeeldReis}
                 reisCode={isSharedMode ? sharedToken : eigenReiscode}
                 reisModus={isSharedMode ? 'shared' : 'personal'}
-                onSaveReiscode={!isSharedMode && eigenReiscode ? async (planData: any) => {
-                  try {
-                    const res = await fetch('/api/reisplannen/reiscode', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ token: eigenReiscode, plan_data: planData, bestemming: planData.bestemming || '', mode: 'personal' }),
-                    });
-                    const d = await res.json().catch(() => null);
-                    return res.ok && d?.success ? { ok: true, token: eigenReiscode } : { ok: false, error: d?.fout || 'Opslaan mislukt' };
-                  } catch {
-                    return { ok: false, error: 'Opslaan mislukt' };
-                  }
-                } : undefined}
+                onSaveReiscode={!isSharedMode ? slaOpReiscode : undefined}
           />
         </div>
         </>

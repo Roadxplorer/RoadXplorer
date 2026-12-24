@@ -1,8 +1,6 @@
 import { NextResponse, NextRequest } from 'next/server';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { createHash, randomInt } from 'crypto';
-
-export const maxDuration = 30;
+import { createD1CompatClient } from '@/lib/d1-client';
 
 type DevEntry = { plan_data: any; bestemming: string; expiresAt: string };
 type Globals = { __devReiscodeStore?: Map<string, DevEntry> };
@@ -23,14 +21,11 @@ function isVerlopen(plan: any, expiresAt?: string | null): boolean {
   return !!exp && new Date(exp) < new Date();
 }
 
-async function adminClient(): Promise<SupabaseClient | null> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) return null;
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+function adminClient(): any {
+  return createD1CompatClient();
 }
 
-async function zoekOpHash(admin: SupabaseClient, tokenHash: string): Promise<any | null> {
+async function zoekOpHash(admin: any, tokenHash: string): Promise<any | null> {
   const a = await admin.from('reisplannen').select('id, bestemming, plan_data, share_token_hash, share_expires_at').eq('share_token_hash', tokenHash).maybeSingle();
   if (!a.error && a.data) return a.data;
   const b = await admin.from('reisplannen').select('id, bestemming, plan_data, share_token, share_expires_at').eq('share_token', tokenHash).maybeSingle();

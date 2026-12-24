@@ -1,9 +1,6 @@
 'use client';
 
 import React, { useEffect, useMemo, useState, useRef } from 'react';
-import { supabase } from '@/lib/supabase';
-import { saveReisplan } from '@/lib/reisplannen';
-import { getUserPlan } from '@/lib/plan';
 import {
   MapPin,
   Car,
@@ -1464,25 +1461,23 @@ export default function ReisDashboard({
     // reiziger zelf doen via de knop "Opnieuw genereren".
   };
 
-  // Opslaan in Supabase & LocalStorage
+  // Opslaan onder de 8-cijferige reiscode (geen account nodig) & LocalStorage
   const handleSaveRoute = async () => {
     setSavingRoute(true);
     setRouteSaved(false);
+    const planData = {
+      ...profiel,
+      bestemming,
+      vertrekLocatie: vertrek,
+      dagPlanningsLijst: dagLijst,
+      interessanteBezienswaardighedenKaart: highlightsLijst,
+      checklist,
+      notities: notitiesTekst,
+      updated_at: new Date().toISOString(),
+    };
     try {
-      const planData = {
-        ...profiel,
-        bestemming,
-        vertrekLocatie: vertrek,
-        dagPlanningsLijst: dagLijst,
-        interessanteBezienswaardighedenKaart: highlightsLijst,
-        checklist,
-        notities: notitiesTekst,
-        updated_at: new Date().toISOString(),
-      };
-
-      // Opgeslagen reis met reiscode: bijwerken op de server (ook zonder login).
+      try { localStorage.setItem('roadxplorer_rex_reisplan', JSON.stringify(planData)); } catch {}
       if (onSaveReiscode) {
-        try { localStorage.setItem('roadxplorer_rex_reisplan', JSON.stringify(planData)); } catch {}
         const res = await onSaveReiscode(planData);
         if (res?.ok) {
           setRouteSaved(true);
@@ -1492,42 +1487,24 @@ export default function ReisDashboard({
         }
         return;
       }
-
-      const { data: { user } } = await supabase.auth.getUser();
-
-      if (!user) {
-        if (onOpenAuth) onOpenAuth();
-        try { localStorage.setItem('roadxplorer_rex_reisplan', JSON.stringify(planData)); } catch {}
-        setToast('Route lokaal bewaard. Log in voor cloud-opslag.');
-        return;
-      }
-
-      const isPremium = getUserPlan(user) === 'xplorer-pro';
-
-      // Sla de reis op onder een stabiele reisId: dezelfde reis wordt
-      // bijgewerkt i.p.v. telkens een nieuw duplicaat toe te voegen.
-      const result = await saveReisplan({
-        userId: user.id,
-        planData,
-        bestemming: bestemming || 'Mijn reis',
-        isPremium,
+      const res = await fetch('/api/reisplannen/reiscode', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token: reisCode || undefined,
+          plan_data: planData,
+          bestemming: bestemming || 'Mijn reis',
+          mode: reisModus === 'shared' ? 'shared' : 'personal',
+        }),
       });
-
-      if (result.blocked) {
-        setToast('Maximum van 3 reizen bereikt. Upgrade naar Xplorer pro om meer reizen te bewaren.');
-        setSavingRoute(false);
-        return;
-      }
-
-      if (result.error) {
-        try { localStorage.setItem('roadxplorer_rex_reisplan', JSON.stringify(planData)); } catch {}
-        setToast('Route lokaal opgeslagen (Supabase melding)');
-      } else {
-        try { localStorage.setItem('roadxplorer_rex_reisplan', JSON.stringify(planData)); } catch {}
+      const d = await res.json().catch(() => null);
+      if (res.ok && d?.success) {
         setRouteSaved(true);
-        setToast(result.created ? 'Route opgeslagen in Supabase ✓' : 'Route bijgewerkt in Supabase ✓');
+        setToast(`Reis opgeslagen onder reiscode ${d.token || reisCode || ''} ✓`);
+      } else {
+        setToast(d?.fout || 'Opslaan onder reiscode mislukt');
       }
-    } catch (e: any) {
+    } catch {
       setToast('Route lokaal bewaard');
     } finally {
       setSavingRoute(false);
@@ -2063,6 +2040,132 @@ export default function ReisDashboard({
   const kTitel = donkereKaarten ? 'text-white' : 'text-[#0B2735]';
   const kSub = donkereKaarten ? 'text-white/80' : 'text-gray-500';
   const kSub2 = donkereKaarten ? 'text-white/85' : 'text-gray-400';
+
+  // Progressieve verrijking: plan staat direct klaar met fallbackfoto's; echte
+  // Wikipedia-foto's en ontbrekende campingcoördinaten worden daarna in kleine
+  // batches geladen en onder de reiscode bijgewerkt.
+  const verrijktRef = useRef<Set<string>>(new Set());
+  const saveReiscodeRef = useRef(onSaveReiscode);
+  saveReiscodeRef.current = onSaveReiscode;
+
+  useEffect(() => {
+    if (isSharedMode || rexUitgeschakeld || !setProfiel) return;
+    const norm = (v: unknown) => String(v || '').trim().toLowerCase();
+    const fotoItems = new Map<string, string>();
+    const geoItems = new Map<string, string>();
+    const dagen: any[] = Array.isArray(profiel?.dagPlanningsLijst) ? profiel.dagPlanningsLijst : [];
+    const highlights: any[] = Array.isArray(profiel?.interesseBezienswaardighedenKaart)
+      ? profiel.interesseBezienswaardighedenKaart
+      : [];
+    const heeftEchteFoto = (foto: unknown) => typeof foto === 'string' && /^https?:\/\//i.test(foto);
+
+    for (const h of highlights) {
+      const naam = h?.naam || h?.titel;
+      if (!naam || heeftEchteFoto(h?.foto)) continue;
+      const key = `hl:${norm(naam)}`;
+      if (!verrijktRef.current.has(key)) fotoItems.set(key, String(naam));
+    }
+    dagen.forEach((dag: any, i: number) => {
+      if (Array.isArray(dag?.extraHighlights)) {
+        for (const eh of dag.extraHighlights) {
+          const naam = eh?.naam || eh?.titel;
+          if (!naam || heeftEchteFoto(eh?.foto)) continue;
+          const key = `hl:${norm(naam)}`;
+          if (!verrijktRef.current.has(key)) fotoItems.set(key, String(naam));
+        }
+      }
+      if (dag?.eindpunt && !heeftEchteFoto(dag?.foto)) {
+        const key = `dag:${i}:${norm(dag.eindpunt)}`;
+        if (!verrijktRef.current.has(key)) fotoItems.set(key, String(dag.eindpunt));
+      }
+      const camping = dag?.acsiCamping;
+      if (camping && typeof camping === 'object') {
+        const lat = Number(camping.lat);
+        const lng = Number(camping.lng);
+        const naam = camping.naam || camping.name;
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+          if (typeof naam === 'string' && naam.trim().length >= 3) {
+            const query = [naam, camping.plaats, dag?.eindpunt].filter(Boolean).join(', ');
+            const key = `geo:${i}:${norm(naam)}|${norm(camping.plaats)}|${norm(dag?.eindpunt)}`;
+            if (!verrijktRef.current.has(key)) geoItems.set(key, query);
+          }
+        }
+      }
+    });
+
+    const fotoBatch = [...fotoItems.entries()].slice(0, 12).map(([key, naam]) => ({ key, naam }));
+    const geoBatch = [...geoItems.entries()].slice(0, 5).map(([key, query]) => ({ key, query }));
+    if (fotoBatch.length === 0 && geoBatch.length === 0) return;
+    for (const i of fotoBatch) verrijktRef.current.add(i.key);
+    for (const i of geoBatch) verrijktRef.current.add(i.key);
+
+    void (async () => {
+      try {
+        const [fotoRes, geoRes] = await Promise.all([
+          fotoBatch.length > 0
+            ? fetch('/api/media/verrijk', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ items: fotoBatch }),
+              }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+            : Promise.resolve(null),
+          geoBatch.length > 0
+            ? fetch('/api/geo', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ items: geoBatch }),
+              }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+            : Promise.resolve(null),
+        ]);
+        const fotos: Record<string, string | null> = fotoRes?.fotos || {};
+        const coordinaten: Record<string, { lat: number; lng: number } | null> = geoRes?.coordinaten || {};
+        let changed = false;
+        const next: any = { ...profiel };
+        next.dagPlanningsLijst = dagen.map((dag: any, i: number) => {
+          const nd: any = { ...dag };
+          const dagKey = `dag:${i}:${norm(dag?.eindpunt)}`;
+          if (typeof fotos[dagKey] === 'string' && fotos[dagKey] && fotos[dagKey] !== dag?.foto) {
+            nd.foto = fotos[dagKey];
+            changed = true;
+          }
+          if (Array.isArray(dag?.extraHighlights)) {
+            nd.extraHighlights = dag.extraHighlights.map((eh: any) => {
+              const k = `hl:${norm(eh?.naam || eh?.titel)}`;
+              const f = fotos[k];
+              if (typeof f === 'string' && f && f !== eh?.foto) {
+                changed = true;
+                return { ...eh, foto: f };
+              }
+              return eh;
+            });
+          }
+          if (dag?.acsiCamping && typeof dag.acsiCamping === 'object') {
+            const geoKey = `geo:${i}:${norm(dag.acsiCamping.naam)}|${norm(dag.acsiCamping.plaats)}|${norm(dag?.eindpunt)}`;
+            const coords = coordinaten[geoKey];
+            if (coords) {
+              nd.acsiCamping = { ...dag.acsiCamping, lat: coords.lat, lng: coords.lng };
+              changed = true;
+            }
+          }
+          return nd;
+        });
+        next.interesseBezienswaardighedenKaart = highlights.map((h: any) => {
+          const k = `hl:${norm(h?.naam || h?.titel)}`;
+          const f = fotos[k];
+          if (typeof f === 'string' && f && f !== h?.foto) {
+            changed = true;
+            return { ...h, foto: f };
+          }
+          return h;
+        });
+        if (!changed) return;
+        setProfiel(() => next);
+        void saveReiscodeRef.current?.(next)?.catch(() => {});
+      } catch {
+        /* fallbackfoto's blijven staan */
+      }
+    })();
+  }, [profiel, isSharedMode, rexUitgeschakeld, setProfiel]);
 
   // Geen echte AI-planning (nog) beschikbaar → laadscherm. We tonen nooit vaste
   // voorbeelddata; ReX blijft op de achtergrond genereren tot er echte output is.

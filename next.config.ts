@@ -1,12 +1,18 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  experimental: {
-    agentFeedback: true,
-  },
   cacheComponents: true,
   partialPrefetching: true,
+  images: {
+    unoptimized: true,
+  },
+  async redirects() {
+    return [
+      { source: '/login', destination: '/#reis-openen', permanent: false },
+      { source: '/mijn-account', destination: '/reisplanner?start=1', permanent: false },
+      { source: '/mijn-account/:path*', destination: '/reisplanner?start=1', permanent: false },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {
@@ -18,3 +24,6 @@ const nextConfig: NextConfig = {
 };
 
 export default nextConfig;
+
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
+initOpenNextCloudflareForDev();

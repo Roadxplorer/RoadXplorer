@@ -1,6 +1,7 @@
 import { NextResponse, NextRequest, after } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
 import { createHash, randomUUID } from 'crypto';
+import { createD1CompatClient } from '@/lib/d1-client';
+import { publishRealtimeEvent } from '@/lib/realtime-server';
 import { AccessToken } from 'livekit-server-sdk';
 import type { VideoGrant } from 'livekit-server-sdk';
 
@@ -77,21 +78,8 @@ async function zoekRij(admin: any, tokenHash: string, kolommen: string) {
 // zonder persistente socket). Mislukken mag de save nooit laten falen:
 // clients vallen terug op polling.
 async function broadcastSharedUpdate(token: string, payload: Record<string, any>, event = 'plan_gewijzigd'): Promise<void> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !serviceKey) return;
   try {
-    await fetch(`${url}/realtime/v1/api/broadcast`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
-      },
-      body: JSON.stringify({
-        messages: [{ topic: `reisplan:${token}`, event, payload }],
-      }),
-    });
+    await publishRealtimeEvent(hashToken(token), event, payload);
   } catch {
     // Stil falen — de polling-fallback op de client vangt dit op.
   }
@@ -725,8 +713,6 @@ function penWeigering(oudPlan: any, participantNaam: string | null, penTakeover:
 // POST /api/reisplannen/share/[token] — werk gedeeld reisplan bij (gratis, geen betalingscheck)
 export async function GET(request: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   // Valideer token formaat (8 cijfers)
   if (!/^\d{8}$/.test(token)) {
@@ -735,10 +721,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
 
   const tokenHash = hashToken(token);
 
-  // Probeer Supabase eerst
-  if (url && serviceKey) {
-    try {
-      const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  try {
+      const admin = createD1CompatClient();
 
       const data = await zoekRij(admin, tokenHash, 'id, bestemming, plan_data');
       if (data) {
@@ -768,10 +752,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
         });
       }
     } catch (e) {
-      console.error('Share GET Supabase error:', e);
-      // Fallback naar in-memory
+      console.error('Share GET database error:', e);
     }
-  }
 
   // Development fallback: in-memory store
   const devData = devShareStore.get(tokenHash);
@@ -796,8 +778,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!/^\d{8}$/.test(token)) {
     return NextResponse.json({ success: false, fout: 'Ongeldig token formaat.' }, { status: 400 });
@@ -805,10 +785,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const tokenHash = hashToken(token);
 
-  // Probeer Supabase eerst
-  if (url && serviceKey) {
-    try {
-      const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  try {
+      const admin = createD1CompatClient();
 
       const bestaand = await zoekRij(admin, tokenHash, 'id, plan_data, updated_at');
       if (bestaand) {
@@ -1089,10 +1067,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         return NextResponse.json({ success: true, plan_data: mergedPlan });
       }
     } catch (e) {
-      console.error('Share POST Supabase error:', e);
-      // Fallback naar in-memory
+      console.error('Share POST database error:', e);
     }
-  }
 
   // Development fallback: in-memory store
   const devData = devShareStore.get(tokenHash);

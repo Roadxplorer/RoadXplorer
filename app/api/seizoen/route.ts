@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { getD1 } from '@/lib/cloudflare';
 
 type Blok = {
   land_code: string;
@@ -12,7 +12,6 @@ type Blok = {
 
 const ISO_DATUM = /^\d{4}-\d{2}-\d{2}$/;
 
-// Maanden (1-12) die de reisperiode raakt, inclusief jaaroverschrijding (dec -> jan).
 function maandenInRange(start: string, eind: string): number[] {
   const maanden = new Set<number>();
   const cursor = new Date(`${start}T00:00:00Z`);
@@ -26,17 +25,12 @@ function maandenInRange(start: string, eind: string): number[] {
   return [...maanden];
 }
 
-// Blok geldt altijd (geen periode in de DB) of raakt een maand uit de reisperiode.
-// start_maand > eind_maand betekent een periode over de jaargrens heen (bijv. nov t/m mrt).
 function blokGeldt(blok: Blok, maanden: number[]): boolean {
   if (blok.start_maand == null || blok.eind_maand == null) return true;
   const { start_maand: van, eind_maand: tot } = blok;
   return maanden.some((m) => (van <= tot ? m >= van && m <= tot : m >= van || m <= tot));
 }
 
-// GET /api/seizoen?landen=NO,SE&start=2027-01-15&eind=2027-01-22
-// Leest de seizoenswaarschuwingen uit Supabase (tabel: seizoenswaarschuwingen)
-// en geeft per land de blokken die bij de gekozen reisdata horen.
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const landenParam = params.get('landen') || '';
@@ -50,45 +44,26 @@ export async function GET(request: Request) {
     return NextResponse.json({ success: true, landen: [] });
   }
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !serviceKey) {
-    return NextResponse.json({ success: true, landen: [] });
-  }
-
   try {
-    const admin = createClient(url, serviceKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-
-    const [landenRes, blokkenRes] = await Promise.all([
-      admin.from('landen').select('code, naam').in('code', codes),
-      admin
-        .from('seizoenswaarschuwingen')
-        .select('land_code, label, start_maand, eind_maand, waarschuwing, sortering')
-        .in('land_code', codes)
-        .order('land_code', { ascending: true })
-        .order('sortering', { ascending: true }),
+    const db = getD1();
+    const placeholders = codes.map(() => '?').join(', ');
+    const [landenRes, blokkenRes] = await db.batch<any>([
+      db.prepare(`SELECT code, naam FROM landen WHERE code IN (${placeholders})`).bind(...codes),
+      db.prepare(
+        `SELECT land_code, label, start_maand, eind_maand, waarschuwing, sortering
+         FROM seizoenswaarschuwingen
+         WHERE land_code IN (${placeholders})
+         ORDER BY land_code ASC, sortering ASC`
+      ).bind(...codes),
     ]);
 
-    const missingTable = (msg?: string, code?: string) =>
-      code === '42P01' || code === 'PGRST205' || (msg || '').includes('Could not find the table');
-
-    if (landenRes.error || blokkenRes.error) {
-      const fout = landenRes.error || blokkenRes.error!;
-      if (!missingTable(fout.message, fout.code)) {
-        console.warn('Seizoenswaarschuwingen ophalen mislukt:', fout.message);
-      }
-      return NextResponse.json({ success: true, landen: [] });
-    }
-
-    const namen = new Map((landenRes.data || []).map((l: { code: string; naam: string }) => [l.code, l.naam]));
+    const namen = new Map((landenRes.results || []).map((l: any) => [l.code, l.naam]));
     const maanden = maandenInRange(start, eind);
 
     const landen = codes.map((code) => ({
       landCode: code,
       landNaam: namen.get(code) || code,
-      blokken: (blokkenRes.data as Blok[] | null || [])
+      blokken: ((blokkenRes.results || []) as Blok[])
         .filter((blok) => blok.land_code === code && blokGeldt(blok, maanden))
         .map((blok) => ({
           label: blok.label,

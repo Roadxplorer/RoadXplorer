@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { createHash } from 'crypto';
-
-export const maxDuration = 20;
+import { createD1CompatClient } from '@/lib/d1-client';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -18,14 +17,11 @@ if (!g.__reiscodeLookup) g.__reiscodeLookup = new Map();
 const devStore = g.__devReiscodeStore;
 const lookupLimits = g.__reiscodeLookup;
 
-async function adminClient(): Promise<SupabaseClient | null> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) return null;
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+function adminClient(): any {
+  return createD1CompatClient();
 }
 
-async function zoekOpHash(admin: SupabaseClient, tokenHash: string): Promise<any | null> {
+async function zoekOpHash(admin: any, tokenHash: string): Promise<any | null> {
   const a = await admin.from('reisplannen').select('id, bestemming, plan_data, share_token_hash, share_expires_at').eq('share_token_hash', tokenHash).maybeSingle();
   if (!a.error && a.data) return a.data;
   const b = await admin.from('reisplannen').select('id, bestemming, plan_data, share_token, share_expires_at').eq('share_token', tokenHash).maybeSingle();
@@ -33,25 +29,19 @@ async function zoekOpHash(admin: SupabaseClient, tokenHash: string): Promise<any
   return null;
 }
 
-function magOpzoeken(ip: string, code: string): boolean {
-  const sleutel = `${ip}:${code}`;
-  const nu = Date.now();
-  const recent = (lookupLimits.get(sleutel) || []).filter((t) => nu - t < 60_000);
-  if (recent.length >= 10) return false;
-  recent.push(nu);
-  lookupLimits.set(sleutel, recent);
-  return true;
-}
-
 export async function GET(request: Request, { params }: { params: Promise<{ code: string }> }) {
   try {
     const { code } = await params;
     if (!/^\d{8}$/.test(code)) {
-      return NextResponse.json({ success: false, fout: 'Ongeldige reiscode (8 cijfers).' }, { status: 400 });
+      return NextResponse.json({ success: false, fout: 'Ongeldige code (8 cijfers).' }, { status: 400 });
     }
-    const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
-    if (!magOpzoeken(ip, code)) {
-      return NextResponse.json({ success: false, fout: 'Te veel pogingen. Probeer het later opnieuw.' }, { status: 429 });
+    const ip = getClientIp(request);
+    const rate = await checkRateLimit('token-lookup', `${ip}:${code}`, 10, 60_000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { success: false, fout: 'Te veel pogingen. Probeer het later opnieuw.' },
+        { status: 429, headers: { 'Retry-After': String(Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000))) } }
+      );
     }
     const tokenHash = hashToken(code);
     const admin = await adminClient();
