@@ -248,13 +248,6 @@ export default function Home() {
                 icon={Mountain}
                 bgPos="55% 45%"
               />
-              <RoutePin
-                positionClass="left-[60%] top-[33%]"
-                titel="Trollstigen Uitzicht"
-                sub="Uitzichtpunt · 85 km"
-                icon={MapPin}
-                bgPos="70% 25%"
-              />
 
               {/* Dagkaart */}
               <div className="absolute -right-40 bottom-[140px] z-10 w-[220px] rounded-2xl border border-white/20 bg-[#071B25]/42 backdrop-blur-2xl shadow-2xl p-3.5">
