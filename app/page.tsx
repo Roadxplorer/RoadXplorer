@@ -194,17 +194,6 @@ export default function Home() {
 
             {/* RIGHT — routekaart met echte markers, foto-kaartjes en route-lijn */}
             <div className="hidden lg:block lg:col-span-5 relative h-[600px]" aria-hidden="true">
-
-              {/* Dagkaart */}
-              <div className="absolute -right-40 bottom-[140px] z-10 w-[220px] rounded-2xl border border-white/20 bg-[#071B25]/42 backdrop-blur-2xl shadow-2xl p-3.5">
-                <p className="text-[11px] font-black text-white">Dag 4: Geiranger naar Trollstigen</p>
-                <p className="mt-1.5 text-[10px] font-medium text-white/80 flex items-center gap-1.5">
-                  <Route className="w-3 h-3 text-[#8FE3DB]" /> 85 km · 1u 45m rijden
-                </p>
-                <p className="text-[10px] font-medium text-white/80 flex items-center gap-1.5 mt-1">
-                  <MapPin className="w-3 h-3 text-[#E9C16F]" /> Stop: Gudbrandsjuvet
-                </p>
-              </div>
             </div>
           </div>
         </div>
