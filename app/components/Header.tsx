@@ -205,12 +205,7 @@ function HeaderContent() {
     </span>
   );
 
-  // Voertuigen- en Uitrusting-links in de header: alleen zichtbaar bij NEXT_PUBLIC_SHOW_VOERTUIGEN=true
-  // (dezelfde schakelaar voor beide links; lokaal in .env.local, op Vercel + redeploy). Standaard verborgen.
-  const SHOW_VOERTUIGEN_UITRUSTING = process.env.NEXT_PUBLIC_SHOW_VOERTUIGEN === 'true';
-
   const isReisplanner = pathname === '/reisplanner';
-  const isVoertuigen = pathname === '/voertuigen' || pathname.startsWith('/voertuigen/');
   const isAccount = pathname === '/mijn-account' || pathname.startsWith('/mijn-account/');
 
   return (
@@ -242,7 +237,6 @@ function HeaderContent() {
           {/* Desktop Navigatiemenu (Alleen zichtbaar op PC / grote schermen >= 1280px) */}
           <nav className="hidden xl:flex items-center justify-center flex-1 min-w-0 gap-4 2xl:gap-6 text-xs 2xl:text-sm font-medium whitespace-nowrap">
             <Link href="/" className={navClass('/')} title="Home">Home</Link>
-            {SHOW_VOERTUIGEN_UITRUSTING && <Link href="/voertuigen" className={navClass('/voertuigen')} title="Voertuigen">Voertuigen</Link>}
             <button
               type="button"
               onClick={handleOpenReisplanner}
@@ -348,12 +342,6 @@ function HeaderContent() {
                 <span>Home</span>
                 <span>&rarr;</span>
               </Link>
-              {SHOW_VOERTUIGEN_UITRUSTING && (
-                <Link href="/voertuigen" className="py-3 border-b border-white/10 flex items-center justify-between touch-target tap-highlight-none">
-                  <span>Voertuigen</span>
-                  <span>&rarr;</span>
-                </Link>
-              )}
               <Link href="/#inspiratie" className="py-3 border-b border-white/10 flex items-center justify-between touch-target tap-highlight-none">
                 <span>Populaire routes</span>
                 <span>&rarr;</span>
@@ -408,7 +396,7 @@ function HeaderContent() {
 
       {/* Bottom Navigation Bar - Mobile App Style */}
       <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-gray-100 safe-area-inset pb-safe shadow-xl">
-        <div className={`grid ${SHOW_VOERTUIGEN_UITRUSTING ? 'grid-cols-4' : 'grid-cols-3'} gap-0`}>
+        <div className="grid grid-cols-3 gap-0">
           <Link 
             href="/" 
             className={`flex flex-col items-center justify-center py-2.5 px-2 touch-target tap-highlight-none transition-colors ${
@@ -419,19 +407,6 @@ function HeaderContent() {
             <Home className={`w-5 h-5 ${pathname === '/' ? 'fill-current' : ''}`} />
             <span className="text-[10px] font-semibold mt-0.5">Home</span>
           </Link>
-          
-          {SHOW_VOERTUIGEN_UITRUSTING && (
-            <Link
-              href="/voertuigen"
-              className={`flex flex-col items-center justify-center py-2.5 px-2 touch-target tap-highlight-none transition-colors ${
-                isVoertuigen ? 'text-gold' : 'text-gray-400'
-              }`}
-              aria-label="Voertuigen"
-            >
-              <Search className="w-5 h-5" />
-              <span className="text-[10px] font-semibold mt-0.5">Voertuigen</span>
-            </Link>
-          )}
           
           <button 
             onClick={handleOpenReisplanner}

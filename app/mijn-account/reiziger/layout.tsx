@@ -12,7 +12,7 @@ export default function ReizigerLayout({ children }: { children: React.ReactNode
         body { font-family: 'Plus Jakarta Sans', sans-serif; }
       `}</style>
 
-      <AccountSidebar role="reiziger" />
+      <AccountSidebar />
 
       <div className="flex-1 flex flex-col min-w-0">
         <main className="overflow-y-auto flex-1 w-full">

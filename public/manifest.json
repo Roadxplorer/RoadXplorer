@@ -1,7 +1,7 @@
 {
   "name": "RoadXplorer - Camperplatform",
   "short_name": "RoadXplorer",
-  "description": "Huur een camper bij verhuurders in Nederland. AI-gestuurde reisplanner.",
+  "description": "AI-gestuurde reisplanner voor camper, caravan en auto.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#F4F6F7",

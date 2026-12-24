@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-23T21:47:45.052Z",
+  "generatedAt": "2026-12-24T15:34:49.833Z",
   "pages": [
     {
       "type": "page",
@@ -15,13 +15,6 @@
       "title": "Reisplanner (ReX)",
       "url": "/reisplanner",
       "content": "ReX AI-reisplanner voor camper, caravan en auto. Vul je voertuig en wensen in en ReX creëert binnen 2 minuten jouw ultieme roadtrip op maat met gecontroleerde routes, verborgen campings en unieke ontdekkingen."
-    },
-    {
-      "type": "page",
-      "id": "populaire-routes",
-      "title": "Populaire routes",
-      "url": "/voertuigen",
-      "content": "Populaire reizen en bestemmingen voor camper en caravan. Ontdek de populairste reisroutes in Nederland en daarbuiten met campings en bezienswaardigheden."
     },
     {
       "type": "page",

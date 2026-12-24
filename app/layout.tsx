@@ -26,7 +26,7 @@ const caveat = Caveat({
 
 export const metadata: Metadata = {
   title: "RoadXplorer - Camperplatform",
-  description: "Huur een camper bij verhuurders in Nederland.",
+  description: "AI-reisplanner voor camper, caravan en auto.",
   themeColor: "#0B2735",
   viewport: {
     width: "device-width",

@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useMemo, useState, useRef } from 'react';
-import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { saveReisplan } from '@/lib/reisplannen';
 import { getUserPlan } from '@/lib/plan';
@@ -45,7 +44,6 @@ import {
   Route,
   Shuffle,
   Lightbulb,
-  CalendarRange,
   Shield,
   Minus,
   Fuel,
@@ -73,8 +71,6 @@ import { fetchDestinationImage, fetchPlaceImage, fetchHeroImage, fallbackImage, 
 import PremiumDashboardIcon from './premium-dashboard-icon';
 import { getConcreteWandelingen } from '../wandelingen';
 import { parseReisvoorzieningen, type Reisvoorziening } from '../reisvoorzieningen';
-import { ReserveringModal } from './voertuig-reservering';
-import { berekenBetalingSchema, type BetalingSchema } from '@/lib/betalingen';
 import { getCampingLinks } from '@/lib/campinglinks';
 import { bepaalVerblijfType, isHotelVerblijf, verblijfTypeLabel } from '@/lib/verblijf';
 import { getVerblijfLinks } from '@/lib/verblijflinks';
@@ -89,7 +85,6 @@ import {
   REISBUDGET_CATEGORIEEN,
   type ReisbudgetCategorie,
 } from '@/lib/reisbudget';
-import { haalReserveringenVoorReiziger, type Reservering } from '@/lib/reserveringen';
 
 interface ReisDashboardProps {
   profiel?: any;
@@ -166,8 +161,6 @@ export default function ReisDashboard({
   onSaveReiscode,
   rexUitgeschakeld = false,
 }: ReisDashboardProps) {
-  const router = useRouter();
-
   const bestemming = displayBestemming || profiel?.bestemming || 'Nog te kiezen';
   const vertrek = displayVertrek || profiel?.vertrekLocatie || 'Nog te kiezen';
   const destinationImageQuery =
@@ -599,11 +592,6 @@ export default function ReisDashboard({
   const [highlightEditIndex, setHighlightEditIndex] = useState<number | null>(null);
   const [highlightEditForm, setHighlightEditForm] = useState({ naam: '', categorie: '', beschrijving: '', regio: '' });
 
-  // Reservering van het gekozen voertuig (reiziger ↔ verhuurder)
-  const [showReserveringModal, setShowReserveringModal] = useState(false);
-  const [reizigerReserveringen, setReizigerReserveringen] = useState<Reservering[]>([]);
-  const [huidigeUserId, setHuidigeUserId] = useState<string | null>(null);
-
   useEffect(() => {
     try {
       const b = localStorage.getItem(`roadxplorer_boekingen_${reisSleutel}`);
@@ -624,101 +612,8 @@ export default function ReisDashboard({
     try { localStorage.setItem(`roadxplorer_dagboek_${reisSleutel}`, JSON.stringify(dagboek)); } catch {}
   }, [dagboek, reisSleutel, lokaleDashboardDataGeladen]);
 
-  const verversReserveringen = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    const uid = session?.user?.id ?? null;
-    setHuidigeUserId(uid);
-    if (uid) setReizigerReserveringen(await haalReserveringenVoorReiziger(uid));
-  };
-
-  useEffect(() => {
-    let actief = true;
-    (async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      const uid = session?.user?.id ?? null;
-      if (!actief) return;
-      setHuidigeUserId(uid);
-      if (uid) {
-        const lijst = await haalReserveringenVoorReiziger(uid);
-        if (actief) setReizigerReserveringen(lijst);
-      }
-    })();
-    return () => { actief = false; };
-  }, []);
-
-  const voertuigId = Number(profiel?.gekozenHuurVoertuig?.id) || null;
-  const huidigeReservering = useMemo(() => {
-    const reisId = profiel?.reisId;
-    return (
-      reizigerReserveringen.find((r) => {
-        const reisMatch = reisId ? r.reis_id === reisId : true;
-        if (!reisMatch) return false;
-        // Match op voertuig zodat na het kiezen van een ander voertuig de
-        // knoppen weer op "Reserveren" staan (oude reservering hoort bij dat voertuig).
-        if (voertuigId) return r.voertuig_id === voertuigId || r.voertuig_id == null;
-        return true;
-      }) ?? null
-    );
-  }, [reizigerReserveringen, profiel?.reisId, voertuigId]);
-  const reisDagenReservering = Math.max(1, totaalDagen || dagLijst.length || 1);
-  const prijsPerDagReservering = useMemo(() => {
-    const raw = profiel?.gekozenHuurVoertuig?.pricePerDay ?? profiel?.gekozenHuurVoertuig?.prijs ?? 120;
-    const m = String(raw).match(/\d+/);
-    return m ? Number(m[0]) : 120;
-  }, [profiel?.gekozenHuurVoertuig]);
-  const huursomReservering = prijsPerDagReservering * reisDagenReservering;
-  const borgReservering = 0;
-  const boekingskostenReservering = 45;
-
-  const routeStops = useMemo(() => {
-    const stops: string[] = [];
-    const duw = (x?: string) => {
-      const s = String(x || '').trim();
-      if (s && s.toLowerCase() !== 'nog te kiezen' && stops[stops.length - 1] !== s) stops.push(s);
-    };
-    duw(profiel?.vertrekLocatie || vertrek);
-    dagLijst.forEach((d: any) => duw(d?.eindpunt || d?.startpunt));
-    duw(profiel?.bestemming || bestemming);
-    return stops;
-  }, [dagLijst, profiel?.vertrekLocatie, profiel?.bestemming, vertrek, bestemming]);
-  const betalingSchemaReservering = useMemo<BetalingSchema>(
-    () =>
-      huidigeReservering?.betaling_schema && Array.isArray((huidigeReservering.betaling_schema as BetalingSchema).regels)
-        ? (huidigeReservering.betaling_schema as BetalingSchema)
-        : berekenBetalingSchema({
-            vertrekDatum: profiel?.startDatum || new Date(),
-            huursom: huursomReservering,
-            borg: borgReservering,
-            boekingskosten: boekingskostenReservering,
-          }),
-    [huidigeReservering?.betaling_schema, profiel?.startDatum, huursomReservering]
-  );
-
-  const reserveringStatus = huidigeReservering?.status ?? null;
-  const reserveringKnopLabel =
-    reserveringStatus === 'geboekt' ? 'Geboekt'
-    : reserveringStatus === 'geaccepteerd' ? 'Boeken'
-    : reserveringStatus === 'aanvraag' ? 'In afwachting'
-    : reserveringStatus === 'afgewezen' ? 'Afgewezen'
-    : 'Reserveren';
-
-  const verhuurderNaamReservering = profiel?.gekozenHuurVoertuig?.verhuurder_naam || profiel?.gekozenHuurVoertuig?.owner?.name || null;
-  const standaardReserveringsBericht = useMemo(() => {
-    const reizigers = (Number(profiel?.aantalPersonen) || 0) + (Number(profiel?.aantalKinderen) || 0);
-    return [
-      `Hallo${verhuurderNaamReservering ? ` ${verhuurderNaamReservering.split(' ')[0]}` : ''}, ik wil graag de ${voertuigNaam} reserveren voor onze reis naar ${bestemming}${reizigers ? ` met ${reizigers} reiziger${reizigers === 1 ? '' : 's'}` : ''}.`,
-      'De route en periode staan hierboven. Kunnen jullie deze aanvraag bevestigen?',
-    ].join('\n');
-  }, [profiel?.aantalPersonen, profiel?.aantalKinderen, verhuurderNaamReservering, voertuigNaam, bestemming]);
-
-  const heeftListingVoertuig = Boolean(profiel?.gekozenHuurVoertuig?.id);
-  const naarAnderVoertuig = () => {
-    setShowVoertuigModal(false);
-    const terug = typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/mijn-account/reiziger/mijn-reis';
-    const q = new URLSearchParams({ vanuit: 'reis', terug });
-    if (profiel?.reisId) q.set('reis', String(profiel.reisId));
-    router.push(`/voertuigen?${q.toString()}`);
-  };  const verwijderVoertuigUitReis = () => {
+  const heeftOudHuurVoertuig = Boolean(profiel?.gekozenHuurVoertuig);
+  const verwijderVoertuigUitReis = () => {
     setProfiel?.((prev: any) => {
       const next = { ...prev };
       delete next.gekozenHuurVoertuig;
@@ -728,7 +623,6 @@ export default function ReisDashboard({
     setShowVoertuigModal(false);
     setToast('Voertuig uit de reis gehaald');
   };
-  const openReservering = () => { setShowVoertuigModal(false); setShowReserveringModal(true); };
 
   const openVoertuigNaamModal = () => {
     const huidigeNaam = profiel?.voertuigLabelOverride
@@ -1163,13 +1057,7 @@ export default function ReisDashboard({
   }, [checklist, checklistCompleted]);
 
   // "Reis gereed"-checks — uitsluitend op basis van echte data.
-  const voertuigGeregeldCheck =
-    heeftListingVoertuig || Boolean(voertuigNaam && voertuigNaam !== 'Nog te kiezen');
-  const voertuigBoekStatus = reserveringStatus
-    ? reserveringKnopLabel
-    : heeftListingVoertuig
-    ? 'Niet geboekt'
-    : '';
+  const voertuigGeregeldCheck = Boolean(voertuigNaam && voertuigNaam !== 'Nog te kiezen');
   const routeGeplandCheck = dagLijst.length > 0;
   const campingsGeselecteerdCheck =
     kampeerSuggesties.length > 0 ||
@@ -2474,12 +2362,12 @@ export default function ReisDashboard({
           </div>
         </button>
 
-        {heeftListingVoertuig ? (
         <div
           role="button"
           tabIndex={0}
           onClick={openVoertuigNaamModal}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openVoertuigNaamModal(); } }}
+          aria-label="Voertuig een naam geven"
           title="Voertuig een naam geven"
           className="group flex items-center min-w-0 rounded-xl border border-white/10 bg-white/[0.06] text-white min-h-[38px] cursor-pointer transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12]"
         >
@@ -2487,105 +2375,35 @@ export default function ReisDashboard({
             src={voertuigFoto}
             alt=""
             className="h-10 w-10 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-1.5 sm:ml-2"
-              onError={(e) => { (e.currentTarget as HTMLImageElement).src = VOERTUIG_FOTO_FALLBACK; }}
+            onError={(e) => { (e.currentTarget as HTMLImageElement).src = VOERTUIG_FOTO_FALLBACK; }}
           />
-          <div className="min-w-0 flex-1 px-2 py-1.5">
+          <div className="min-w-0 flex-1 px-2.5 py-2">
             <div className="flex items-center gap-1.5 text-white/70">
-              <Car className="h-3.5 w-3.5 shrink-0 text-[#0B7A7B]" />
+              <Car className="h-4 w-4 shrink-0 text-[#0B7A7B]" />
               <span className="truncate text-[10px] font-extrabold uppercase tracking-[0.08em] sm:text-[11px]">Voertuig</span>
             </div>
-            <span className="mt-0.5 block truncate text-xs font-black leading-tight sm:text-sm">{voertuigNaam}</span>
-            <p className="mt-0.5 truncate text-[10px] font-semibold text-white/55">
-              {reserveringStatus ? `Status: ${reserveringStatus}` : `Van ${startDatum}`}
-            </p>
+            <span className="mt-1 block truncate text-sm font-black leading-tight sm:text-base">{voertuigNaam}</span>
+            <p className="mt-0.5 truncate text-[10px] font-semibold text-white/55">Van {startDatum}</p>
           </div>
-          <div className="flex flex-col items-center gap-1 py-2 pr-2">
-            <div className="relative group/btn">
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); naarAnderVoertuig(); }}
-                title="Ander voertuig kiezen"
-                aria-label="Ander voertuig kiezen"
-                className="h-7 w-7 shrink-0 rounded-lg bg-gradient-to-br from-[#0B2735] to-[#0B4455] hover:from-[#123f4f] hover:to-[#0B5566] text-[#E9C16F] border border-white/10 shadow-md shadow-[#0B2735]/25 flex items-center justify-center transition cursor-pointer"
-              >
-                <Search className="w-4 h-4" />
-              </button>
-              <span className="pointer-events-none absolute right-full top-1/2 z-20 mr-2 -translate-y-1/2 whitespace-nowrap rounded-md bg-[#0B2735] px-2 py-1 text-[10px] font-bold text-white opacity-0 shadow-lg transition group-hover/btn:opacity-100">
-                Ander voertuig kiezen
-              </span>
-            </div>
-            <div className="relative group/btn">
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); openReservering(); }}
-                title="Voertuig reserveren of status bekijken"
-                aria-label="Voertuig reserveren of status bekijken"
-                className="h-7 w-7 shrink-0 rounded-lg bg-gradient-to-br from-[#0B2735] to-[#0B4455] hover:from-[#123f4f] hover:to-[#0B5566] text-[#E9C16F] border border-white/10 shadow-md shadow-[#0B2735]/25 flex items-center justify-center transition cursor-pointer"
-              >
-                <CalendarRange className="w-4 h-4 shrink-0" />
-              </button>
-              <span className="pointer-events-none absolute right-full top-1/2 z-20 mr-2 -translate-y-1/2 whitespace-nowrap rounded-md bg-[#0B2735] px-2 py-1 text-[10px] font-bold text-white opacity-0 shadow-lg transition group-hover/btn:opacity-100">
-                {reserveringKnopLabel}
-              </span>
-            </div>
-            <div className="relative group/btn">
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); verwijderVoertuigUitReis(); }}
-                title="Voertuig uit de reis halen"
-                aria-label="Voertuig uit de reis halen"
-                className="h-7 w-7 shrink-0 rounded-lg bg-gradient-to-br from-[#0B2735] to-[#0B4455] hover:from-[#123f4f] hover:to-[#0B5566] text-[#E9C16F] border border-white/10 shadow-md shadow-[#0B2735]/25 flex items-center justify-center transition cursor-pointer"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-              <span className="pointer-events-none absolute right-full top-1/2 z-20 mr-2 -translate-y-1/2 whitespace-nowrap rounded-md bg-[#0B2735] px-2 py-1 text-[10px] font-bold text-white opacity-0 shadow-lg transition group-hover/btn:opacity-100">
-                Voertuig uit de reis halen
-              </span>
-            </div>
-          </div>
-        </div>
-        ) : (
-          <div
-            role="button"
-            tabIndex={0}
-            onClick={openVoertuigNaamModal}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openVoertuigNaamModal(); } }}
-            aria-label="Voertuig een naam geven"
-            title="Voertuig een naam geven"
-            className="group flex items-center min-w-0 rounded-xl border border-white/10 bg-white/[0.06] text-white min-h-[38px] cursor-pointer transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12]"
-          >
-            <img
-              src={voertuigFoto}
-              alt=""
-              className="h-10 w-10 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-1.5 sm:ml-2"
-            onError={(e) => { (e.currentTarget as HTMLImageElement).src = VOERTUIG_FOTO_FALLBACK; }}
-            />
-            <div className="min-w-0 flex-1 px-2.5 py-2">
-              <div className="flex items-center gap-1.5 text-white/70">
-                <Car className="h-4 w-4 shrink-0 text-[#0B7A7B]" />
-                <span className="truncate text-[10px] font-extrabold uppercase tracking-[0.08em] sm:text-[11px]">Voertuig</span>
-              </div>
-              <span className="mt-1 block truncate text-sm font-black leading-tight sm:text-base">{voertuigNaam}</span>
-              <p className="mt-0.5 truncate text-[10px] font-semibold text-white/55">Van {startDatum}</p>
-            </div>
+          {heeftOudHuurVoertuig && (
             <div className="flex flex-col items-center gap-1 py-2 pr-2">
               <div className="relative group/btn">
                 <button
                   type="button"
-                  onClick={(e) => { e.stopPropagation(); naarAnderVoertuig(); }}
-                  title="Ander voertuig kiezen"
-                  aria-label="Ander voertuig kiezen"
+                  onClick={(e) => { e.stopPropagation(); verwijderVoertuigUitReis(); }}
+                  title="Voertuig uit de reis halen"
+                  aria-label="Voertuig uit de reis halen"
                   className="h-7 w-7 shrink-0 rounded-lg bg-gradient-to-br from-[#0B2735] to-[#0B4455] hover:from-[#123f4f] hover:to-[#0B5566] text-[#E9C16F] border border-white/10 shadow-md shadow-[#0B2735]/25 flex items-center justify-center transition cursor-pointer"
                 >
-                  <Search className="w-4 h-4" />
+                  <Trash2 className="w-4 h-4" />
                 </button>
                 <span className="pointer-events-none absolute right-full top-1/2 z-20 mr-2 -translate-y-1/2 whitespace-nowrap rounded-md bg-[#0B2735] px-2 py-1 text-[10px] font-bold text-white opacity-0 shadow-lg transition group-hover/btn:opacity-100">
-                  Ander voertuig kiezen
+                  Voertuig uit de reis halen
                 </span>
               </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
 
         <button
           type="button"
@@ -2626,7 +2444,7 @@ export default function ReisDashboard({
           <ul className="mt-1 space-y-0.5 text-[10px] font-semibold leading-tight">
             <li className="flex items-center gap-1 min-w-0">
               {voertuigGeregeldCheck ? <Check className="h-3 w-3 shrink-0 text-emerald-600" /> : <X className="h-3 w-3 shrink-0 text-gray-300" />}
-              <span className="truncate">Voertuig geregeld{voertuigBoekStatus ? ` · ${voertuigBoekStatus}` : ''}</span>
+              <span className="truncate">Voertuig geregeld</span>
             </li>
             <li className="flex items-center gap-1 min-w-0">
               {routeGeplandCheck ? <Check className="h-3 w-3 shrink-0 text-emerald-600" /> : <X className="h-3 w-3 shrink-0 text-gray-300" />}
@@ -5021,30 +4839,6 @@ export default function ReisDashboard({
         </div>
       )}
 
-      <ReserveringModal
-        open={showReserveringModal}
-        onClose={() => setShowReserveringModal(false)}
-        reizigerId={huidigeUserId || ''}
-        voertuigTitel={voertuigNaam}
-        voertuigId={voertuigId}
-        reisId={profiel?.reisId}
-        verhuurderNaam={verhuurderNaamReservering}
-        bestemming={bestemming}
-        vertrekLocatie={vertrek}
-        ophaalDatum={profiel?.startDatum || ''}
-        retourDatum={profiel?.eindDatum || ''}
-        reisDagen={reisDagenReservering}
-        huursom={huursomReservering}
-        borg={borgReservering}
-        boekingskosten={boekingskostenReservering}
-        betalingSchema={betalingSchemaReservering}
-        bestaande={huidigeReservering}
-        standaardBericht={standaardReserveringsBericht}
-        huisdieren={Boolean(profiel?.huisdieren)}
-        routeStops={routeStops}
-        onCreated={verversReserveringen}
-      />
-
       {/* ============================================================== */}
       {/* MODAL: BOEKINGEN OVERZICHT - PREMIUM                         */}
       {/* ============================================================== */}
@@ -5125,17 +4919,6 @@ export default function ReisDashboard({
                       </div>
                     );
                   })
-                )}
-                {Boolean(profiel?.gekozenHuurVoertuig || profiel?.voertuigType === 'huur_camper' || profiel?.voertuigType === 'huur_caravan') && (
-                  <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-3.5 flex items-center justify-between gap-3">
-                    <div>
-                      <p className="font-black text-xs text-[#0B2735]">Huurvoertuig: {voertuigNaam}</p>
-                      <p className="text-[10px] text-amber-800/80">Reservering en betaling via RoadXplorer.</p>
-                    </div>
-                    <button type="button" onClick={() => { setShowBoekingenModal(false); openReservering(); }} className="shrink-0 text-[11px] font-black bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] px-3 py-2 rounded-xl cursor-pointer">
-                      Open reservering
-                    </button>
-                  </div>
                 )}
               </div>
               <div className="px-5 py-3 bg-gray-50 border-t border-gray-200 text-[10px] text-gray-500">

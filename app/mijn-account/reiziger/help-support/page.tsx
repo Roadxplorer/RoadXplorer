@@ -25,7 +25,7 @@ export default function HelpSupportPage() {
         <div className="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm space-y-3">
           <MessageSquare className="w-8 h-8 text-teal" />
           <h3 className="font-extrabold text-navy text-base">Contact met Support</h3>
-          <p className="text-xs text-gray-500">Start direct een chat met onze klantenservice of de verhuurder.</p>
+          <p className="text-xs text-gray-500">Start direct een chat met onze klantenservice.</p>
         </div>
       </div>
     </div>

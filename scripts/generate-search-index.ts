@@ -1,5 +1,4 @@
 import { writeFileSync } from 'fs';
-import { createClient } from '@supabase/supabase-js';
 import { FAQ_ITEMS } from '../app/faq/faq-data.ts';
 
 type SearchIndexFaq = {
@@ -68,16 +67,6 @@ const PAGES: SearchIndexPage[] = [
   },
   {
     type: 'page',
-    id: 'populaire-routes',
-    title: 'Populaire routes',
-    url: '/voertuigen',
-    content: stripHtml(`
-      Populaire reizen en bestemmingen voor camper en caravan. Ontdek de populairste
-      reisroutes in Nederland en daarbuiten met campings en bezienswaardigheden.
-    `),
-  },
-  {
-    type: 'page',
     id: 'faq',
     title: 'Veelgestelde vragen',
     url: '/faq',
@@ -129,100 +118,17 @@ function buildFaqResults(faqItems: typeof FAQ_ITEMS): SearchIndexFaq[] {
   }));
 }
 
-async function buildReizenResults(): Promise<SearchIndexReizen[]> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-  if (!url || !serviceKey) {
-    console.warn('⚠️  Supabase env vars missing — search index will not include reizen');
-    return [];
-  }
-
-  try {
-    const admin = createClient(url, serviceKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-
-    const { data, error } = await admin.from('reisplannen').select('bestemming, plan_data');
-
-    if (error || !data) {
-      console.warn('⚠️  Could not fetch popular reizen for search index:', error?.message);
-      return [];
-    }
-
-    const seen = new Map<string, { land: string; count: number; tags: Map<string, number> }>();
-
-    for (const rij of data) {
-      const plan = (rij.plan_data || {}) as Record<string, unknown>;
-      const land = String(plan.bestemming || rij.bestemming || '').trim();
-      if (!land) continue;
-      const landLower = land.toLowerCase();
-      if (
-        ['gedeelde reis', 'reis', 'onbekend', 'mijn reis', 'draft', 'test'].includes(
-          landLower
-        )
-      )
-        continue;
-      const planData = plan as Record<string, unknown>;
-      const heeftPlanning =
-        Array.isArray(planData.dagPlanningsLijst) && planData.dagPlanningsLijst.length > 0;
-      if (!heeftPlanning) continue;
-
-      if (!seen.has(landLower)) {
-        seen.set(landLower, { land, count: 0, tags: new Map() });
-      }
-      const groep = seen.get(landLower)!;
-      groep.count += 1;
-
-      const interesses = Array.isArray(planData.specifiekeInteresses)
-        ? planData.specifiekeInteresses
-        : [];
-      for (const interesse of interesses) {
-        if (typeof interesse === 'string' && interesse.trim()) {
-          const tag = interesse.trim();
-          groep.tags.set(tag, (groep.tags.get(tag) || 0) + 1);
-        }
-      }
-    }
-
-    return Array.from(seen.values())
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 50)
-      .map((g) => ({
-        type: 'reizen' as const,
-        id: g.land.toLowerCase().replace(/\s+/g, '-'),
-        title: g.land,
-        snippet: `${g.count} opgeslagen reizen · tags: ${Array.from(g.tags.entries())
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, 4)
-          .map(([tag]) => tag)
-          .join(', ')}`,
-        url: '/voertuigen',
-        land: g.land,
-        aantal: g.count,
-        tags: Array.from(g.tags.entries())
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, 6)
-          .map(([tag]) => tag),
-      }));
-  } catch (e) {
-    console.warn('⚠️  Error building reizen index:', e);
-    return [];
-  }
-}
-
 async function main() {
   console.log('🔍 Generating search index...');
 
   const faq = buildFaqResults(FAQ_ITEMS);
-  const reizen = await buildReizenResults();
 
   const index: SearchIndex = {
     version: 1,
     generatedAt: new Date().toISOString(),
     pages: PAGES,
     faq,
-    reizen,
+    reizen: [],
   };
 
   const outputPath = './public/search-index.json';

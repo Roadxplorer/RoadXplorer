@@ -5,26 +5,18 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { 
   Compass, 
-  Map, 
   Tent, 
   Backpack, 
   Camera, 
-  Calendar, 
-  BarChart3, 
-  Star, 
-  LayoutDashboard, 
   X,
   Van,
   HelpCircle,
-  Building2,
-  Users2,
   ArrowLeft
 } from 'lucide-react';
 
 export default function LoginPage() {
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [authView, setAuthView] = useState<'login' | 'forgot' | 'update'>('login');
-  const [role, setRole] = useState<'reiziger' | 'verhuurder' | 'beide'>('reiziger');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -48,8 +40,7 @@ export default function LoginPage() {
     };
   }, []);
 
-  const openModal = (selectedRole: 'reiziger' | 'verhuurder' | 'beide') => {
-    setRole(selectedRole);
+  const openModal = () => {
     setErrorMessage('');
     setSuccessMessage('');
     setAuthView('login');
@@ -73,13 +64,7 @@ export default function LoginPage() {
       setErrorMessage('Inloggen mislukt: ' + error.message);
     } else {
       setShowLoginModal(false);
-      if (role === 'verhuurder') {
-        window.location.href = '/verhuurder-dashboard';
-      } else if (role === 'beide') {
-        window.location.href = '/mijn-account?mode=gecombineerd';
-      } else {
-        window.location.href = '/';
-      }
+      window.location.href = '/';
     }
   };
 
@@ -119,12 +104,6 @@ export default function LoginPage() {
         window.location.href = '/';
       }, 2000);
     }
-  };
-
-  const getRoleTitle = () => {
-    if (role === 'verhuurder') return 'Verhuurder';
-    if (role === 'beide') return 'Verhuurder / Reiziger';
-    return 'Reiziger';
   };
 
   return (
@@ -205,9 +184,9 @@ export default function LoginPage() {
           <p className="text-gray-300 text-sm font-medium">Hoe wil je verder?</p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-6xl mx-auto">
+        <div className="max-w-md mx-auto">
           
-          {/* 1. REIZIGER KAART */}
+          {/* REIZIGER KAART */}
           <div className="bg-slate-900/85 backdrop-blur-md rounded-3xl p-6 border border-white/10 flex flex-col justify-between space-y-6 shadow-2xl hover:border-gold/50 transition">
             <div className="space-y-5">
               <div className="flex flex-col items-center text-center space-y-3">
@@ -228,67 +207,11 @@ export default function LoginPage() {
             </div>
 
             <button 
-              onClick={() => openModal('reiziger')}
+              onClick={openModal}
               className="w-full bg-gold hover:bg-yellow-500 text-slate-900 font-bold py-3 rounded-2xl transition shadow-lg text-xs flex items-center justify-center gap-2"
             >
               <span>Inloggen als Reiziger</span>
               <span>→</span>
-            </button>
-          </div>
-
-          {/* 2. VERHUURDER KAART */}
-          <div className="bg-slate-900/85 backdrop-blur-md rounded-3xl p-6 border border-white/10 flex flex-col justify-between space-y-6 shadow-2xl hover:border-gold/50 transition">
-            <div className="space-y-5">
-              <div className="flex flex-col items-center text-center space-y-3">
-                <div className="w-14 h-14 rounded-full border-2 border-gold flex items-center justify-center text-gold bg-slate-900/90 shadow-lg">
-                  <Building2 className="w-7 h-7" />
-                </div>
-                <h2 className="text-xl font-bold text-white">Verhuurder</h2>
-                <p className="text-xs text-gray-300">Verhuur, beheer en groei met RoadXplorer.</p>
-              </div>
-
-              <ul className="space-y-2.5 text-xs text-gray-200 pt-2 border-t border-white/10">
-                <li className="flex items-center gap-2.5"><Calendar className="w-4 h-4 text-gold" /> <span>Boekingen</span></li>
-                <li className="flex items-center gap-2.5"><Calendar className="w-4 h-4 text-gold" /> <span>Kalender</span></li>
-                <li className="flex items-center gap-2.5"><BarChart3 className="w-4 h-4 text-gold" /> <span>Omzet</span></li>
-                <li className="flex items-center gap-2.5"><Star className="w-4 h-4 text-gold" /> <span>Reviews</span></li>
-                <li className="flex items-center gap-2.5"><LayoutDashboard className="w-4 h-4 text-gold" /> <span>Verhuurder Dashboard</span></li>
-              </ul>
-            </div>
-
-            <button 
-              onClick={() => openModal('verhuurder')}
-              className="w-full bg-gold hover:bg-yellow-500 text-slate-900 font-bold py-3 rounded-2xl transition shadow-lg text-xs flex items-center justify-center gap-2"
-            >
-              <span>Inloggen als Verhuurder</span>
-              <span>→</span>
-            </button>
-          </div>
-
-          {/* 3. VERHUURDER / REIZIGER GECOMBINEERDE KAART */}
-          <div className="bg-slate-900/85 backdrop-blur-md rounded-3xl p-6 border border-white/10 flex flex-col justify-between space-y-6 shadow-2xl hover:border-gold transition relative overflow-hidden">
-            <div className="space-y-5">
-              <div className="flex flex-col items-center text-center space-y-3">
-                <div className="w-14 h-14 rounded-full border-2 border-gold flex items-center justify-center text-gold bg-slate-900/90 shadow-lg">
-                  <Users2 className="w-7 h-7" />
-                </div>
-                <h2 className="text-xl font-bold text-white">Verhuurder / Reiziger</h2>
-                <p className="text-xs text-gray-300">Beheer al je verhuur en plan je eigen reizen.</p>
-              </div>
-
-              <ul className="space-y-2 text-xs text-gray-200 pt-2 border-t border-white/10">
-                <li className="flex items-center gap-2"><Compass className="w-3.5 h-3.5 text-gold" /> <span>ReX Reisplanner & Mijn Reis</span></li>
-                <li className="flex items-center gap-2"><Calendar className="w-3.5 h-3.5 text-gold" /> <span>Boekingen & Kalender Beheer</span></li>
-                <li className="flex items-center gap-2"><BarChart3 className="w-3.5 h-3.5 text-gold" /> <span>Omzet & Reviews</span></li>
-                <li className="flex items-center gap-2"><LayoutDashboard className="w-3.5 h-3.5 text-gold" /> <span>Gecombineerd Dashboard</span></li>
-              </ul>
-            </div>
-
-            <button 
-              onClick={() => openModal('beide')}
-              className="w-full bg-gold hover:bg-yellow-500 text-slate-900 font-bold py-3 rounded-2xl transition shadow-lg text-xs flex items-center justify-center gap-2"
-            >
-              <span>Inloggen als Verhuurder / Reiziger</span>
             </button>
           </div>
 
@@ -297,14 +220,10 @@ export default function LoginPage() {
         {/* Onderste balk */}
         <div className="mt-10 bg-slate-900/90 backdrop-blur-md rounded-2xl p-5 border border-white/10 text-center max-w-5xl mx-auto space-y-3">
           <p className="text-xs font-bold uppercase tracking-wider text-gray-300">Nog geen account?</p>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-left">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
             <div className="bg-white/5 p-3 rounded-xl border border-white/10 text-xs">
               <span className="font-bold block text-white">Reiziger worden</span>
               <span className="text-[10px] text-gray-400">Start jouw reisavontuur →</span>
-            </div>
-            <div className="bg-white/5 p-3 rounded-xl border border-white/10 text-xs">
-              <span className="font-bold block text-white">Verhuurder worden</span>
-              <span className="text-[10px] text-gray-400">Verhuur jouw voertuig →</span>
             </div>
             <div className="bg-white/5 p-3 rounded-xl border border-white/10 text-xs">
               <span className="font-bold block text-white">Uitrusting aanbieden</span>
@@ -345,7 +264,7 @@ export default function LoginPage() {
                   ? 'Nieuw wachtwoord instellen' 
                   : authView === 'forgot' 
                   ? 'Wachtwoord vergeten' 
-                  : `Inloggen als ${getRoleTitle()}`}
+                  : 'Inloggen'}
               </h3>
               <p className="text-xs text-gray-500">
                 {authView === 'update'

@@ -1,88 +1,103 @@
-# Verwijder NEXT_PUBLIC_HUUR_OPTIES_ZICHTBAAR + RoadXplorer-verhuurlisting
+# Verhuurdeel en ongebruikte code volledig opschonen
 
-## Doel
+## Besluit
 
-De ongebruikte env-toggle `NEXT_PUBLIC_HUUR_OPTIES_ZICHTBAAR` én de volledige RoadXplorer-verhuurlisting achter **"Camper huren via RoadXplorer"** en **"Caravan huren via RoadXplorer"** verwijderen.
+Het complete voertuigverhuur-/verhuurdersdeel van RoadXplorer wordt verwijderd, inclusief de bijbehorende reserveringen, boekingen, berichten, publieke voertuigenpagina's en verhuurderportaal. Databasegegevens in Supabase blijven bestaan (geen SQL-migraties of dataverwijdering).
 
-Behouden en ongewijzigd laten:
-- Eigen camper / eigen caravan / eigen auto (inclusief camper- en caravantype-dropdowns en premium styling).
-- Fly & Drive: keuze tussen huurcamper (`huur_camper`), huurauto (`huur_auto`) en huurcaravan (`huur_caravan`) ter plekke, met dezelfde titels/subtitels, ReX-teksten en route naar `tempo_budget` (zonder listing).
-- Bestaande opgeslagen/gedeelde reizen met oude profielwaarden en labels (read-only fallbacks mogen blijven).
+Daarnaast worden aantoonbaar ongebruikte bestanden verwijderd.
 
-## Wat er verwijderd wordt
+## 1. Publieke voertuigenpagina's en bijbehorende code verwijderen
 
-### 1. Env-toggle (`chatwizard/constants.ts`, `steps/VoertuigKeuzeStap.tsx`)
+Verwijder volledige mappen/bestanden:
 
-- `chatwizard/constants.ts`: verwijder `HUUR_OPTIES_ZICHTBAAR` (commentaar + declaratie) en de export ervan.
-- `steps/VoertuigKeuzeStap.tsx`: verwijder de import en de `if (!HUUR_OPTIES_ZICHTBAAR ...)`-regel in de filter.
-- Filter daarna als volgt:
-  - `reisStijl === 'fly_drive'` → `huur_camper`, `huur_auto`, `huur_caravan` (ongewijzigd).
-  - anders → alleen `eigen_camper`, `eigen_caravan`, `eigen_auto` (de opties `huur_camper`, `huur_caravan` en `huur_auto` worden voor een gewone rijvakantie niet meer getoond).
-- De opties-array mag de huurtypes blijven bevatten voor de fly-drive-flow; de bestaande titel/subtitels voor fly-drive en alle `selectieKaartClass`-styling blijven exact gelijk.
+- `app/voertuigen/page.tsx`
+- `app/voertuigen/[id]/page.tsx`
+- `app/voertuigen/[id]/components/` (o.a. `bookingwidget.tsx`, `vehiclespecs.tsx`, `popularroutes.tsx`, `similarvehicles.tsx`, `kaartveilig.tsx`, `navbar.tsx`)
+- `app/voertuigen/components/voertuigfilters.tsx`
+- `app/components/home-search.tsx` (nergens geïmporteerd; linkte alleen naar `/voertuigen`)
+- `app/reisplanner/components/reisgenerator.tsx` (nergens geïmporteerd)
+- `app/reisplanner/components/_image_map_block.txt` (los codefragment)
+- `app/voertuigen/[id]/components/navbar.tsx` (ongebruikte aparte navbar)
 
-### 2. Verhuurlisting in `steps/VoertuigDetailsStap.tsx`
+Behoud `app/mijn-account/InteractiveMap.tsx`: deze wordt nog gebruikt door `app/mijn-account/reiziger/mijn-route/page.tsx`.
 
-- Verwijder de volledige rental-branch:
-  - `huurVoertuigVoorkeurVeld`
-  - max-afstand-slider + `herlaadVoertuigen`-event
-  - "Beschikbare voertuigen & voertuig Match-Score van ReX"-header
-  - laadmelding, lege-state-melding, voertuigkaarten, match-detailknop, "Kies"-knop, "Laad meer voertuigen"
-- Behoud de `else`-branch met de eigen camper/caravan dropdowns, "Gekozen:"-chip en bevestigknop exact (zelfde premium klassen en teksten).
-- Verwijder de niet meer gebruikte props uit `VoertuigDetailsStapProps`: `huurVoertuigVoorkeurVeld`, `totaalReizigers`, `voertuigenLaden`, `geschikteVoertuigen`, `aantalVoertuigenGetoond`, `voertuigLijstSleutel`, `setVoertuigPaginering`, `setMatchDetailVoertuig`, `setPendingVoertuig`, `setShowMatchWarning`.
-- Verwijder ongebruikte imports (`Link`, `MapPin`, `Users`, `Info`, `PREMIUM_PANE_CLASS`, `selectieKaartClass`, `React`-type, `setProfiel`/`profiel` alleen als ze nergens meer nodig zijn; `profiel` blijft nodig voor `profiel.voertuigType`).
-- Legacy-fallback voor bestaande profielen met een niet-fly-drive `huur_camper`/`huur_caravan` die nog op `voertuig_details` staan:
-  - Toon een compacte premium melding (zelfde kaartstijl) dat de RoadXplorer-huurlisting niet meer beschikbaar is, met een knop "Terug naar voertuigkeuze" die naar `voertuig_keuze` gaat.
-  - Zo'n profiel moet niet in een lege stap belanden; bestaande `gekozenHuurVoertuig`-data in review/dashboard blijft read-only werken.
+## 2. Verhuurderportaal verwijderen
 
-### 3. `ChatWizard.tsx` opschonen
+Verwijder de volledige map:
 
-- Verwijder imports en rendering van `MatchDetailModal` en `MatchWarningModal`; verwijder beide bestanden `steps/MatchDetailModal.tsx` en `steps/MatchWarningModal.tsx` (geen andere importeurs).
-- Verwijder props `voertuigenLaden` en `intelligenteVoertuigen` uit destructuring en uit `ChatWizardProps` (`types.ts`).
-- Verwijder rental-states: `showMatchWarning`, `pendingVoertuig`, `matchDetailVoertuig`, `voertuigPaginering`.
-- Verwijder `isHuurCamperOfCaravan` + `huurVoertuigVoorkeurVeld` (het hele "Welk comfortniveau..." + "Eigen voorkeuren"-blok) en de daarmee samenhangende `HUUR_VOERTUIG_LUXE_OPTIES`-import/constante/export.
-- Verwijder afgeleide listingvariabelen: `geschikteVoertuigen`, `voertuigLijstSleutel`, `aantalVoertuigenGetoond` en `totaalReizigers` als die na het verwijderen nergens anders meer in `ChatWizard.tsx` gebruikt worden (controleren met tsc noUnused).
-- `handleKiesVoertuig`:
-  - Behoud de fly-drive-tak (`isFlyDriveHuur`) met exact dezelfde ReX-teksten en overgang naar `tempo_budget`.
-  - Behoud de eigen camper/caravan/auto-tak exact (camper/caravan → `voertuig_details`, eigen auto → `tempo_budget`).
-  - Verwijder de niet-fly-drive huurbranches (`huur_camper`, `huur_caravan`, `huur_auto`-else-tak) die alleen de listing startten.
-- `handleBevestigVoertuigDetails`:
-  - Behoud de validatie en ReX-teksten voor `eigen_camper` en `eigen_caravan` exact.
-  - Verwijder de rental-variabelen/branches (`gekozenHuurVoertuig`, `huurVoertuigTerPlekke`, `bestemming`) en de bijbehorende berichtvarianten.
-- `vorigeStapVoor`: `voertuig_details` hoort alleen nog bij `eigen_camper` en `eigen_caravan`; haal de huurvoorwaarde uit `heeftDetails`.
-- Pas de `VoertuigDetailsStap`-props in de render aan op de nieuwe interface.
-- Verwijder de `MatchDetailModal`/`MatchWarningModal`-JSX onderaan de stapzone.
-- `huur_camper`, `huur_caravan`, `huur_auto`, `gekozenHuurVoertuig`, `huurVoertuigTerPlekke`, `verwachtLuxeNiveau`, `voertuigEigenVoorkeuren`, `maxAfstandVerhuurder` niet uit types/sanitizers/review/journey-preview halen: die blijven nodig voor fly-drive, oude opgeslagen reizen en de planning-API.
+- `app/mijn-account/verhuurder/` (alle pagina's, layouts, modals en componenten: dashboard, mijn-voertuigen, beschikbaarheid, boekingen, mijn-verhuur, financien, reviews, statistieken, berichten, verhuurder-profiel, help-support en `componenten/`).
 
-### 4. `app/reisplanner/page.tsx` opschonen
+Verwijder verhuurder-specifieke libs:
 
-- Verwijder de rental-matchscore-state en -effecten:
-  - `dbVoertuigen`/`setDbVoertuigen`, `voertuigenLaden`/`setVoertuigenLaden`, `voertuigReloadTrigger`/`setVoertuigReloadTrigger`
-  - `intelligenteVoertuigen`, `matchScoresLaden`, `matchScoreProfiel`
-  - de `useEffect` die `/api/rex` met `actie: 'bereken_matchscores'` aanroept
-  - de `herlaadVoertuigen`-eventlistener
-- In `initData`: verwijder alleen het `supabase.from('voertuigen')`-queryblok en de bijbehorende `setVoertuigenLaden`-aanroepen; auth-init, `setAuthLoading`, profielreset en shared/reiscode/prefill-logica blijven exact staan.
-- Verwijder `voertuigenLaden={matchScoresLaden}` en `intelligenteVoertuigen={intelligenteVoertuigen}` bij beide `<ChatWizard ... />`-instanties.
-- `ReisProfiel`-velden en `VoertuigKeuzeType` niet aanpassen (fly-drive en oude profielen).
+- `lib/verhuurder.ts`
+- `lib/reserveringen.ts` (nadat alle resterende imports zijn verwijderd)
 
-### 5. API/constanten opruimen
+## 3. Reizigerskant van verhuur/reserveringen verwijderen
 
-- `app/reisplanner/components/chatwizard/constants.ts`: verwijder `HUUR_OPTIES_ZICHTBAAR` en `HUUR_VOERTUIG_LUXE_OPTIES` + exports; laat alle overige constanten staan.
-- `app/api/rex/route.ts`:
-  - Verwijder de `if (actie === 'bereken_matchscores') { ... }`-handler alleen als `rg "bereken_matchscores"` bevestigt dat er geen andere callers zijn (naast de verwijderde page-useEffect).
-  - Verwijder helpers die uitsluitend door die handler worden gebruikt (eerst met rg controleren).
-  - Laat de hoofdplanning-prompt en alle andere acties (plannen, chat, etc.) ongewijzigd.
-- De bestaande `/voertuigen`-pagina en `reisdashboard`-reserveringsweergave niet aanraken; die staan los van deze wizardlisting.
+Verwijder:
+
+- `app/mijn-account/reiziger/mijn-voertuig/` (gehuurd voertuig + reserveringsstatus)
+- `app/mijn-account/reiziger/mijn-boekingen/`
+- `app/mijn-account/reiziger/berichten/` (alleen `ReserveringBerichten role="reiziger"`)
+- `app/mijn-account/components/reservering-berichten.tsx`
+- `app/reisplanner/components/voertuig-reservering.tsx`
+
+Behoud de overige reizigerspagina's (`mijn-reis`, `mijn-route`, `mijn-campings`, `mijn-uitrusting`, `mijn-reisverhaal`, `favorieten`, `help-support`).
+
+## 4. `reisdashboard.tsx` ontkoppelen van reserveringen en `/voertuigen`
+
+In `app/reisplanner/components/reisdashboard.tsx`:
+
+- Verwijder imports van `VoertuigReservering`, `haalReserveringenVoorReiziger` en `type Reservering`.
+- Verwijder reserveringsstate en afgeleiden: `showReserveringModal`, `huidigeReservering`, `reserveringStatus`, `reserveringKnopLabel`, `verhuurderNaamReservering`, `standaardReserveringsBericht`, `heeftListingVoertuig`, `naarAnderVoertuig`, `openReservering`.
+- Verwijder de `<VoertuigReservering ... />`-modal.
+- Verwijder de voertuigkaart-acties “Ander voertuig kiezen” (navigeert naar `/voertuigen`) en “Reserveren”; de bestaande “voertuig een naam geven”-popup en eventuele “uit reis halen”-actie blijven werken.
+- Laat de weergave van oude opgeslagen reizen met `profiel.gekozenHuurVoertuig` niet crashen: de bestaande fallback voor voertuignaam/foto (`voertuigNaam`, `kiesVoertuigFoto`) blijft read-only werken, zonder boekingsknoppen.
+- Verwijder ongebruikte iconen/imports die alleen voor deze acties bestonden.
+
+## 5. Navigatie, redirects en accountmenu aanpassen
+
+- `app/components/Header.tsx`:
+  - verwijder `SHOW_VOERTUIGEN_UITRUSTING` en alle conditionele `/voertuigen`-links (desktop nav, mobiel menu, bottomnav);
+  - verwijder `isVoertuigen` als die nergens anders voor nodig is;
+  - zet de bottomnav terug op vaste `grid-cols-3`.
+- `app/mijn-account/components/account-sidebar.tsx`:
+  - maak het menu reiziger-only (geen `verhuurder`-rol, geen rolwissel-blok, geen verhuurder-navitems);
+  - verwijder links naar `mijn-voertuig`, `mijn-boekingen` en `berichten`;
+  - behoud `mijn-reis`, `ReX Wizard`, `mijn-route`, `mijn-campings`, `mijn-uitrusting`, `mijn-reisverhaal`, `favorieten`;
+  - verwijder ongebruikte iconen/imports.
+- `app/mijn-account/reiziger/layout.tsx`: roep `AccountSidebar` aan zonder verhuurder-rol (of prop optioneel maken).
+- `app/mijn-account/page.tsx`: redirect naar `/mijn-account/reiziger/mijn-reis` in plaats van verhuurder/mijn-voertuigen.
+- `app/login/page.tsx`:
+  - verwijder de verhuurder/“beide”-rolkeuzes en de redirect naar het niet-bestaande `/verhuurder-dashboard`;
+  - behoud de normale reiziger-login, wachtwoord vergeten en wachtwoord-update; login voor reiziger blijft naar `/`.
+- `app/reisplanner/page.tsx`: controleer/verwijder eventuele resterende verwijzingen naar `/voertuigen` of verhuurdersrollen (voor zover aanwezig).
+
+## 6. Search index en overige verwijzingen
+
+- `scripts/generate-search-index.ts`: verwijder de `/voertuigen`-items/entries.
+- `public/search-index.json`: verwijder de `/voertuigen`-vermeldingen (bij voorkeur script opnieuw genereren als dat lokaal kan).
+- Controleer met zoekacties dat `voertuigen`, `verhuurder`, `reservering-berichten`, `lib/reserveringen`, `lib/verhuurder` en `home-search` geen actieve code-referenties meer hebben (uitgezonderd historische data/commentaar en bestaande Supabase-velden).
+
+## 7. Bewust behouden
+
+- `app/api/stripe-checkout/route.ts` en `app/api/stripe-webhook/route.ts`: deze worden nog gebruikt door de reisplanner/reis-flow (o.a. delen/premium) en horen niet bij de voertuigverhuur.
+- `app/mijn-account/InteractiveMap.tsx` en `app/mijn-account/reiziger/mijn-route/page.tsx`.
+- Bestaande Supabase-tabellen en opgeslagen reserverings-/voertuigdata: niet verwijderen; alleen de UI-toegang verdwijnt.
+- Bestaande velden als `gekozenHuurVoertuig` in oude reisprofielen: read-only fallback behouden zodat oude reizen niet stukgaan.
+- `mijn-account/reiziger/mijn-uitrusting` en overige actieve reizigerspagina's.
 
 ## Validatie
 
-- `rg "HUUR_OPTIES_ZICHTBAAR|NEXT_PUBLIC_HUUR_OPTIES_ZICHTBAAR|intelligenteVoertuigen|matchScoresLaden|MatchDetailModal|MatchWarningModal|herlaadVoertuigen"` geeft in de wizard/page geen actieve code-referenties meer (alleen eventueel in oude plandocumentatie).
-- `npx tsc --noEmit` (incl. `--noUnusedLocals --noUnusedParameters` controleren op nieuwe ongebruikte imports/props).
+- `npx tsc --noEmit`
 - `npm run build`
-- Handmatige rooktest:
-  1. **Rijvakantie**: voertuigkeuze toont alleen Eigen camper, Eigen caravan, Eigen auto; geen "Camper huren via RoadXplorer"/"Caravan huren via RoadXplorer".
-  2. **Eigen camper/caravan**: `voertuig_details` toont de premium type-dropdown, "Gekozen:"-chip en bevestigknop; geen netwerkrequest naar matchscores/voertuigen; ReX-tekst en route naar tempo & budget ongewijzigd.
-  3. **Eigen auto**: gaat direct door naar tempo & budget.
-  4. **Fly & Drive**: toont Camper, Auto, Caravan met dezelfde titels/subtitels; keuze gaat direct naar tempo & budget; ReX-tekst en `huurVoertuigTerPlekke` ongewijzigd.
-  5. **Legacy profiel** met `voertuigType: 'huur_camper'` (niet-fly-drive) en stap `voertuig_details`: toont de nette melding met "Terug naar voertuigkeuze", geen lege kaart/crash.
-  6. **Samen plannen**: bestaande shared sessie laadt, pen/step-sync en bevestigingen werken; verwijderde props veroorzaken geen fout in beide ChatWizard-instanties.
-  7. Premium look van de overgebleven voertuigkaarten en dropdowns is identiek.
+- Handmatige controles:
+  - `/voertuigen` en `/voertuigen/<id>` geven 404 / bestaan niet meer;
+  - `/mijn-account/verhuurder/...` bestaat niet meer;
+  - `/mijn-account` komt uit op de reizigerspagina;
+  - `/login` werkt zonder verhuurder-rol en zonder redirect naar `/verhuurder-dashboard`;
+  - header en mobiel menu bevatten geen “Voertuigen”-links;
+  - reizigersmenu bevat alleen de overgebleven reizigersitems;
+  - `/reisplanner` en `/mijn-account/reiziger/mijn-reis` werken; bestaande reis met oud `gekozenHuurVoertuig` toont geen crash of dode boekingsknoppen;
+  - `/mijn-account/reiziger/mijn-route` en de kaart werken nog met `InteractiveMap`;
+  - `public/search-index.json` bevat geen `/voertuigen`-resultaat meer.

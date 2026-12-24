@@ -11,7 +11,7 @@ export default function FavorietenPage() {
         <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/70 to-transparent" />
         <div className="relative z-10 space-y-1">
           <h1 className="text-3xl font-black">Mijn Favorieten</h1>
-          <p className="text-xs text-gray-200">Al je bewaarde voertuigen en droomcampers op één plek.</p>
+          <p className="text-xs text-gray-200">Al je bewaarde campings en favoriete plekken op één plek.</p>
         </div>
       </div>
 
