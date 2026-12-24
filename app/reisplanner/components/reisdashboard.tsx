@@ -71,7 +71,7 @@ import { parseReisvoorzieningen, type Reisvoorziening } from '../reisvoorziening
 import { getCampingLinks } from '@/lib/campinglinks';
 import { bepaalVerblijfType, isHotelVerblijf, verblijfTypeLabel } from '@/lib/verblijf';
 import { getVerblijfLinks } from '@/lib/verblijflinks';
-import { getLandTips, type LandTipCategorie } from '@/lib/landtips';
+import { getLandTips, getHuisdierTips, type LandTipCategorie } from '@/lib/landtips';
 import { WORLD_DESTINATIONS } from './chatwizard/constants';
 import { maakRouteVoertuigContext } from '@/lib/route-voertuig';
 import { kiesVoertuigFoto, VOERTUIG_FOTO_FALLBACK } from '@/lib/voertuig-fotos';
@@ -1953,6 +1953,10 @@ export default function ReisDashboard({
     () => getLandTips(actieveTipLandNaam, { maanden: reisMaanden }),
     [actieveTipLandNaam, reisMaanden]
   );
+  const actieveHuisdierTips = useMemo(
+    () => getHuisdierTips(actieveTipLandNaam || bestemming, { maanden: reisMaanden }),
+    [actieveTipLandNaam, bestemming, reisMaanden]
+  );
   const heeftPraktischeTips = tipLanden.length > 0 && Boolean(actieveTipLandNaam);
   const heeftHuisdierenTips = Boolean(profiel?.huisdierenMee);
   const actieveTipsWeergave: 'praktisch' | 'huisdieren' =
@@ -3085,7 +3089,7 @@ export default function ReisDashboard({
                       </p>
                       <p className={`text-[10px] font-semibold ${donkereKaarten ? 'text-white/55' : 'text-gray-500'}`}>
                         {actieveTipsWeergave === 'huisdieren'
-                          ? 'Inentingen, paspoort en regels voor jullie huisdier(en)'
+                          ? `Inentingen, paspoort en regels voor jullie huisdier(en) in ${actieveTipLandNaam || bestemming || 'de bestemming'}`
                           : 'Per geselecteerd land · concrete reisinformatie'}
                       </p>
                     </div>
@@ -3121,7 +3125,7 @@ export default function ReisDashboard({
                         </button>
                       </div>
                     )}
-                    {actieveTipsWeergave === 'praktisch' && (
+                    {tipLanden.length > 0 && (
                       <div className="flex flex-wrap gap-1.5">
                         {tipLanden.map((land) => {
                           const actief = land === actieveTipLandNaam;
@@ -3148,27 +3152,27 @@ export default function ReisDashboard({
                 </div>
               </div>
               {actieveTipsWeergave === 'huisdieren' ? (
-                <div className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2">
-                  {[
-                    { titel: 'EU-dierenpaspoort & chip', tekst: 'Neem voor honden, katten en fretten een geldig EU-dierenpaspoort mee; het dier moet gechipt zijn.' },
-                    { titel: 'Hondsdolheid (rabiës)', tekst: 'Laat de rabiësvaccinatie minimaal 21 dagen voor vertrek zetten en geldig blijven gedurende de hele reis.' },
-                    { titel: 'Ontworming per land', tekst: 'Sommige landen (o.a. Finland, Ierland, Malta, Noorwegen en Zwitserland) vragen een ontwormingsbehandeling; controleer de actuele eisen voor jullie route.' },
-                    { titel: 'Campings, ferry\'s & vervoer', tekst: 'Check vooraf of huisdieren welkom zijn, welke tarieven gelden en of een muilkorf of reismand verplicht is.' },
-                  ].map((tip) => (
-                    <div
-                      key={tip.titel}
-                      className={`flex items-start gap-2.5 rounded-xl border p-2.5 ${donkereKaarten ? 'bg-white/[0.05] border-white/10' : 'bg-[#F8FAFB] border-gray-200/70'}`}
-                    >
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#0B2735] to-[#0B4455] text-[#E9C16F] ring-1 ring-white/10 shadow-sm">
-                        <PawPrint className="h-3.5 w-3.5" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className={`text-[11px] font-extrabold ${donkereKaarten ? 'text-white' : 'text-[#0B2735]'}`}>{tip.titel}</p>
-                        <p className={`mt-0.5 text-[10px] leading-relaxed ${donkereKaarten ? 'text-white/65' : 'text-gray-600'}`}>{tip.tekst}</p>
+                <>
+                  <div className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2">
+                    {actieveHuisdierTips.tips.map((tip) => (
+                      <div
+                        key={tip.titel}
+                        className={`flex items-start gap-2.5 rounded-xl border p-2.5 ${donkereKaarten ? 'bg-white/[0.05] border-white/10' : 'bg-[#F8FAFB] border-gray-200/70'}`}
+                      >
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#0B2735] to-[#0B4455] text-[#E9C16F] ring-1 ring-white/10 shadow-sm">
+                          <PawPrint className="h-3.5 w-3.5" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className={`text-[11px] font-extrabold ${donkereKaarten ? 'text-white' : 'text-[#0B2735]'}`}>{tip.titel}</p>
+                          <p className={`mt-0.5 text-[10px] leading-relaxed ${donkereKaarten ? 'text-white/65' : 'text-gray-600'}`}>{tip.tekst}</p>
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                  <div className={`px-3.5 pb-2.5 text-[9px] font-semibold ${donkereKaarten ? 'text-white/40' : 'text-gray-400'}`}>
+                    Bijgewerkt: {actieveHuisdierTips.bijgewerkt} · Controleer voor vertrek altijd de actuele eisen van je bestemming en vervoerder
+                  </div>
+                </>
               ) : (
                 <>
                   <div className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2">

@@ -564,3 +564,76 @@ export function getLandTips(naam: string, opties?: { maanden?: number[] | null }
 export function getBeschikbareLandTips(landen: string[]): LandTips[] {
   return (landen || []).map((land) => getLandTips(land));
 }
+
+const HUISDIER_LAND_TIPS: Record<string, string> = {
+  Frankrijk: 'Op stranden en in campings gelden lokale hondenregels; voor gevaarlijke hondenrassen kunnen aanlijn- en muilkorfplicht gelden. Houd rekening met teken en hitte.',
+  Zwitserland: 'In de Alpen zijn veel wandelpaden en natuurgebieden aanlijnplichtig. Voor sommige herkomstlanden kan een aanvullende ontwormingsbehandeling verplicht zijn; controleer de actuele invoereisen.',
+  Duitsland: 'In veel steden en openbare gebieden geldt aanlijnplicht; sommige deelstaten hebben extra regels en muilkorfplicht voor aangewezen hondenrassen. Campings vragen vaak een korte lijn.',
+  Oostenrijk: 'In de natuur, op bergpaden en rond campings geldt vaak aanlijnplicht. Bescherm je hond tegen teken en check lokale regels voor bergbanen en openbaar vervoer.',
+  Italië: 'Honden zijn niet overal welkom op stranden en in historische centra; check lokale borden. Bij warmte zijn vroege wandelingen en voldoende water belangrijk.',
+  Spanje: 'Veel stranden hebben seizoensgebonden hondenverboden; check lokale regels per gemeente. In de zomer is hittegevaar groot: wandel vroeg en vermijd heet asfalt.',
+  Portugal: 'Honden zijn lang niet overal op stranden welkom; check borden per strand en gemeente. Bescherm tegen teken, hitte en zeespieeling, en neem voldoende water mee.',
+  Noorwegen: 'In nationale parken en sommige natuurgebieden geldt een verbod of aanlijnplicht voor honden. Voor Noorwegen kan een ontwormingsbehandeling verplicht zijn; controleer de actuele eisen.',
+  Zweden: 'Tussen maart en augustus geldt in de natuur vaak aanlijnplicht; ook op veel strandjes zijn honden beperkt welkom. Check lokale regels per camping.',
+  Denemarken: 'Op veel stranden geldt tussen mei en september een hondenverbod; daarbuiten vaak aanlijnplicht. Houd rekening met de Deense regels voor honden in openbare ruimtes.',
+  Finland: 'In natuurgebieden geldt vaak aanlijnplicht en sommige stranden zijn hondvrij. Voor Finland kan een ontwormingsbehandeling verplicht zijn; controleer de actuele eisen.',
+  België: 'In veel kustgemeenten en openbare zones gelden aanlijn- en opruimplicht; op stranden zijn honden vaak beperkt of verboden. Check de regels van de specifieke kustgemeente.',
+  Kroatië: 'Honden zijn niet op alle stranden welkom; borden per baai of camping geven de lokale regels aan. Bescherm tegen teken en hitte langs de kust.',
+  Griekenland: 'Op stranden en in drukke dorpen gelden lokale hondenregels; neem een korte lijn mee. In de zomer is hittegevaar groot, zeker op hete stenen en asfalt.',
+  Turkije: 'Buiten de EU kunnen extra invoer- en gezondheidseisen gelden; controleer vooraf de actuele voorwaarden en rabiësvaccinatie-eisen. Houd rekening met hitte en lokale regels op stranden.',
+  Ierland: 'Op stranden en in natuurgebieden kunnen lokale hondenverboden of aanlijnplicht gelden. Voor Ierland kan een ontwormingsbehandeling verplicht zijn; controleer de actuele eisen.',
+  IJsland: 'IJsland heeft zeer strenge regels voor het binnenbrengen van huisdieren; controleer vooraf de actuele invoer- en quarantainevoorwaarden voordat je een hond meeneemt.',
+  Marokko: 'Buiten de EU gelden aparte invoer- en rabiëseisen; controleer vooraf de actuele voorwaarden. Houd rekening met hitte, zwerfhonden en lokale regels op campings.',
+  'Verenigde Staten': 'Voor de VS gelden aparte invoer- en gezondheidsregels (o.a. rabiës en soms aanvullende formulieren); controleer de actuele CDC-eisen ruim voor vertrek.',
+  Canada: 'Voor Canada gelden aparte invoer- en rabiësvoorwaarden; controleer de actuele eisen van de Canadese overheid ruim voor vertrek.',
+  'Zuid-Afrika': 'Voor Zuid-Afrika zijn invoerpermit en diergezondheidscertificaten nodig; start de aanvraag ruim voor vertrek en controleer de actuele eisen.',
+  Indonesië: 'Voor Indonesië gelden strenge invoer- en quarantainevoorwaarden; controleer vooraf of tijdelijke invoer mogelijk is en welke vaccinaties verplicht zijn.',
+  Nepal: 'Voor Nepal zijn invoer- en quarantaineregels van toepassing; controleer vooraf de actuele voorwaarden en benodigde vaccinaties.',
+  Japan: 'Japan heeft strenge rabiës- en invoerregels met mogelijk wachttijd; controleer de actuele voorwaarden ruim voor vertrek.',
+  Thailand: 'Voor Thailand gelden aparte invoer- en rabiësvoorwaarden; controleer de actuele eisen en mogelijke quarantaine voordat je een huisdier meeneemt.',
+  Australië: 'Australië heeft zeer strenge invoer- en quarantaineregels; controleer ruim vooruit of tijdelijke invoer mogelijk is.',
+  'Nieuw-Zeeland': 'Nieuw-Zeeland heeft strenge invoer- en quarantaineregels; controleer ruim vooruit of tijdelijke invoer mogelijk is.',
+};
+
+const EU_HUISDIER_LANDEN = new Set([
+  'Frankrijk', 'Duitsland', 'Italië', 'Spanje', 'Portugal', 'Oostenrijk', 'België', 'Kroatië', 'Griekenland',
+  'Zweden', 'Denemarken', 'Finland', 'Ierland', 'Malta', 'Luxemburg', 'Nederland', 'Polen', 'Tsjechië',
+  'Slowakije', 'Slovenië', 'Hongarije', 'Roemenië', 'Bulgarije', 'Estland', 'Letland', 'Litouwen', 'Cyprus',
+]);
+
+/** Bestemmingsgerichte tips voor reizen met huisdieren (honden/katten). */
+export function getHuisdierTips(naam: string, _opties?: { maanden?: number[] | null }): LandTips {
+  const key = String(naam || '').trim();
+  const directKey = Object.keys(HUISDIER_LAND_TIPS).find((land) => land.toLowerCase() === key.toLowerCase()) || key;
+  const landNaam = directKey || 'de bestemming';
+  const specifiek = HUISDIER_LAND_TIPS[directKey]
+    || (EU_HUISDIER_LANDEN.has(directKey)
+      ? `Binnen de EU gelden dezelfde basisregels voor paspoort, chip en rabiës. Check lokaal waar honden welkom zijn op stranden, campings en openbaar vervoer, en houd rekening met hitte en teken.`
+      : `Buiten de EU kunnen extra invoer-, gezondheids- en rabiëseisen gelden. Controleer vóór vertrek de actuele voorwaarden van ${landNaam}.`);
+  return {
+    land: landNaam,
+    bijgewerkt: '2026-12',
+    tips: [
+      {
+        categorie: 'documenten',
+        titel: 'EU-dierenpaspoort & chip',
+        tekst: 'Neem voor honden, katten en fretten een geldig EU-dierenpaspoort mee; het dier moet gechipt zijn.',
+      },
+      {
+        categorie: 'gezondheid',
+        titel: 'Hondsdolheid (rabiës)',
+        tekst: 'Laat de rabiësvaccinatie minimaal 21 dagen vóór vertrek zetten en geldig blijven gedurende de hele reis.',
+      },
+      {
+        categorie: 'huisdier',
+        titel: `Let op in ${landNaam}`,
+        tekst: specifiek,
+      },
+      {
+        categorie: 'overnachten',
+        titel: 'Campings, ferry\'s & vervoer',
+        tekst: 'Check vooraf of huisdieren welkom zijn, welke tarieven gelden en of een muilkorf of reismand verplicht is. Voor sommige landen (o.a. Finland, Ierland, Malta, Noorwegen en Zwitserland) kan een ontwormingsbehandeling verplicht zijn.',
+      },
+    ],
+  };
+}
