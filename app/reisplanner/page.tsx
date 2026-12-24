@@ -2190,118 +2190,218 @@ export default function ReisplannerPage() {
         }
       }
 
-      // Blijf plannen genereren tot er echte AI-output is. We vallen nooit terug op
-      // vaste voorbeelddata en stoppen niet bij een (tijdelijke) AI-fout: de wizard
-      // blijft laden en probeert opnieuw met een korte backoff tot de planning klaar is.
-      let poging = 0;
+      // Verdeel lange reizen in delen van maximaal 5 dagen. Elke AI-call blijft
+      // daardoor ruim binnen de Cloudflare-requestlimiet; de dagplanning,
+      // highlights en voorzieningen worden daarna samengevoegd.
+      const totaalDagen = Math.max(1, Number(aiProfiel?.totaalNachten) || 7);
+      const chunkGrootte = totaalDagen > 7 ? 5 : totaalDagen;
+      const MAX_POGINGEN_PER_DEEL = 4;
+      let deelStart = 1;
       let laatsteAiFout = '';
-      const MAX_AI_POGINGEN = 4;
-      for (;;) {
+      const verzameldeDagen: any[] = [];
+      const verzameldeHighlights: any[] = [];
+      const verzameldeVoorzieningen: any[] = [];
+      const highlightKeys = new Set<string>();
+      const voorzieningKeys = new Set<string>();
+      let eersteKern = { rexAdvies: '', routeKernzin: '', routeRedenen: [] as any[] };
+
+      while (deelStart <= totaalDagen) {
         if (claimActief.verloren) {
           setGenerationError('Een andere reisgenoot heeft de generatie overgenomen. Probeer het opnieuw als de andere tab niet doorgaat.');
           return;
         }
-        if (poging >= MAX_AI_POGINGEN) {
+        const deelEind = Math.min(totaalDagen, deelStart + chunkGrootte - 1);
+        const vorigeEindpunt = verzameldeDagen.length > 0
+          ? String((verzameldeDagen[verzameldeDagen.length - 1] as any)?.eindpunt || '')
+          : String(aiProfiel?.vertrekLocatie || '');
+        let deelGelukt = false;
+
+        for (let poging = 1; poging <= MAX_POGINGEN_PER_DEEL && !deelGelukt; poging += 1) {
+          if (claimActief.verloren) {
+            setGenerationError('Een andere reisgenoot heeft de generatie overgenomen. Probeer het opnieuw als de andere tab niet doorgaat.');
+            return;
+          }
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 75_000);
+          try {
+            const response = await fetch('/api/rex', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              signal: controller.signal,
+              body: JSON.stringify({
+                actie: 'genereer_plan',
+                profiel: aiProfiel,
+                deelStart,
+                deelEind,
+                totaalDagen,
+                vorigeEindpunt,
+              }),
+            });
+            clearTimeout(timeoutId);
+            if (!response.ok) {
+              const foutData = await response.json().catch(() => null);
+              throw new Error(foutData?.fout || foutData?.error || `Serverfout (${response.status})`);
+            }
+
+            const responseText = await response.text();
+            let data: any;
+            try {
+              data = JSON.parse(responseText);
+            } catch {
+              throw new Error(`Serverfout (geen geldige JSON): ${responseText.slice(0, 150)}`);
+            }
+
+            if (
+              data?.success &&
+              Array.isArray(data.dagPlanningsLijst) &&
+              data.dagPlanningsLijst.length > 0
+            ) {
+              if (deelStart === 1) {
+                eersteKern = {
+                  rexAdvies: data.persoonlijkeFeedback || '',
+                  routeKernzin: data.routeKernzin || '',
+                  routeRedenen: Array.isArray(data.routeRedenen) ? data.routeRedenen : [],
+                };
+              }
+              for (const dag of data.dagPlanningsLijst) verzameldeDagen.push(dag);
+              for (const h of Array.isArray(data.interessanteBezienswaardighedenKaart) ? data.interessanteBezienswaardighedenKaart : []) {
+                const key = String(h?.naam || h?.titel || '').trim().toLowerCase();
+                if (key && !highlightKeys.has(key)) {
+                  highlightKeys.add(key);
+                  verzameldeHighlights.push(h);
+                }
+              }
+              for (const v of Array.isArray(data.reisvoorzieningen) ? data.reisvoorzieningen : []) {
+                const key = `${v?.type || ''}|${v?.naam || ''}|${v?.plaats || ''}`.toLowerCase();
+                if (key && !voorzieningKeys.has(key)) {
+                  voorzieningKeys.add(key);
+                  verzameldeVoorzieningen.push(v);
+                }
+              }
+              deelGelukt = true;
+              break;
+            }
+            laatsteAiFout = data?.fout || 'ReX gaf geen geldige planning terug.';
+            console.warn(`ReX deel ${deelStart}-${deelEind} poging ${poging}: geen (geldige) planning ontvangen, opnieuw proberen...`);
+          } catch (e: any) {
+            clearTimeout(timeoutId);
+            laatsteAiFout = e?.name === 'AbortError'
+              ? 'De AI-aanvraag duurde te lang. ReX probeert het opnieuw.'
+              : (e?.message || 'Netwerkfout bij de AI-aanvraag.');
+            console.error(`AI fetch error (deel ${deelStart}-${deelEind}, poging ${poging}):`, laatsteAiFout);
+          }
+          if (!deelGelukt && poging < MAX_POGINGEN_PER_DEEL) {
+            await new Promise((resolve) => setTimeout(resolve, Math.min(1500 + poging * 1000, 5000)));
+          }
+        }
+
+        if (!deelGelukt) {
           setGenerationError(laatsteAiFout || 'ReX kon de planning niet afronden. Probeer het opnieuw.');
           return;
         }
-        poging += 1;
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 180000);
-        try {
-          const response = await fetch('/api/rex', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            signal: controller.signal,
-            body: JSON.stringify({
-              actie: 'genereer_plan',
-              profiel: aiProfiel,
-            }),
-          });
-          clearTimeout(timeoutId);
-          if (!response.ok) {
-            const foutData = await response.json().catch(() => null);
-            throw new Error(foutData?.fout || foutData?.error || `Serverfout (${response.status})`);
-          }
+        deelStart = deelEind + 1;
+      }
 
-          const responseText = await response.text();
-          let data: any;
+      // Bij opgesplitste lange reizen zijn highlights en voorzieningen apart
+      // opgehaald; zo blijft elke individuele AI-call kort en betrouwbaar.
+      if (totaalDagen > 7) {
+        const fetchExtra = async (payload: Record<string, unknown>) => {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 70_000);
           try {
-            data = JSON.parse(responseText);
+            const res = await fetch('/api/rex', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              signal: controller.signal,
+              body: JSON.stringify(payload),
+            });
+            clearTimeout(timeoutId);
+            const data = await res.json().catch(() => null);
+            return res.ok && data?.success ? data : null;
           } catch {
-            throw new Error(`Serverfout (geen geldige JSON): ${responseText.slice(0, 150)}`);
+            clearTimeout(timeoutId);
+            return null;
           }
-
-          if (
-            response.ok &&
-            data?.success &&
-            Array.isArray(data.dagPlanningsLijst) &&
-            data.dagPlanningsLijst.length > 0
-          ) {
-            setProfiel((prev) => ({
-              ...prev,
-              rexAdvies: data.persoonlijkeFeedback || '',
-              routeKernzin: data.routeKernzin || prev.routeKernzin || '',
-              routeRedenen: Array.isArray(data.routeRedenen) && data.routeRedenen.length > 0 ? data.routeRedenen : prev.routeRedenen || [],
-              dagPlanningsLijst: data.dagPlanningsLijst,
-              interessanteBezienswaardighedenKaart: data.interessanteBezienswaardighedenKaart || [],
-              reisvoorzieningen: data.reisvoorzieningen || [],
-            }));
-            setStap('overzicht_afronding');
-
-            // Solo: sla de gegenereerde reis direct op onder een reiscode.
-            if (!claimActief.gedeeld) {
-              const finalPlanData = {
-                ...profiel,
-                rexAdvies: data.persoonlijkeFeedback || '',
-                routeKernzin: data.routeKernzin || '',
-                routeRedenen: Array.isArray(data.routeRedenen) ? data.routeRedenen : [],
-                dagPlanningsLijst: data.dagPlanningsLijst,
-                interessanteBezienswaardighedenKaart: data.interesseBezienswaardighedenKaart || data.interessanteBezienswaardighedenKaart || [],
-                reisvoorzieningen: data.reisvoorzieningen || [],
-                updated_at: new Date().toISOString(),
-              };
-              void fetch('/api/reisplannen/reiscode', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  token: eigenReiscode || undefined,
-                  plan_data: finalPlanData,
-                  bestemming: profiel.bestemming || displayBestemming || '',
-                  mode: 'personal',
-                }),
-              }).then(async (res) => {
-                const d = await res.json().catch(() => null);
-                if (res.ok && d?.success && typeof d.token === 'string') {
-                  setEigenReiscode(d.token);
-                  try { localStorage.setItem('roadxplorer_reiscode', d.token); } catch {}
-                }
-              }).catch(() => null);
-            }
-
-            if (claimActief.gedeeld && claimActief.generationId) {
-              const comp = await genereerActie('complete', claimActief.generationId);
-              if (comp.ok) {
-                stopHartslag();
-              }
-            }
-            return;
+        };
+        const [highlightsData, voorzieningenData] = await Promise.all([
+          fetchExtra({
+            actie: 'haal_bezienswaardigheden',
+            profiel: aiProfiel,
+            bestemming: aiProfiel?.bestemming || displayBestemming || '',
+          }),
+          fetchExtra({
+            actie: 'genereer_reisvoorzieningen',
+            profiel: aiProfiel,
+            bestemming: aiProfiel?.bestemming || displayBestemming || '',
+            vertrekLocatie: aiProfiel?.vertrekLocatie || '',
+            landen: Array.isArray(aiProfiel?.multiCountryLijst) ? aiProfiel.multiCountryLijst : [],
+            dagPlanningsLijst: verzameldeDagen,
+          }),
+        ]);
+        for (const h of Array.isArray(highlightsData?.highlights) ? highlightsData.highlights : []) {
+          const key = String(h?.naam || h?.titel || '').trim().toLowerCase();
+          if (key && !highlightKeys.has(key)) {
+            highlightKeys.add(key);
+            verzameldeHighlights.push(h);
           }
-          laatsteAiFout = data?.fout || 'ReX gaf geen geldige planning terug.';
-          console.warn(`ReX planning poging ${poging}: geen (geldige) planning ontvangen, opnieuw proberen...`);
-        } catch (e: any) {
-          clearTimeout(timeoutId);
-          laatsteAiFout = e?.name === 'AbortError'
-            ? 'De AI-aanvraag duurde te lang.'
-            : (e?.message || 'Netwerkfout bij de AI-aanvraag.');
-          console.error(`AI fetch error (poging ${poging}):`, laatsteAiFout);
         }
-
-        // Korte backoff en automatisch opnieuw proberen; het generatiescherm blijft staan.
-        if (poging < MAX_AI_POGINGEN) {
-          await new Promise((resolve) => setTimeout(resolve, Math.min(2000 + poging * 1500, 8000)));
+        for (const v of Array.isArray(voorzieningenData?.reisvoorzieningen) ? voorzieningenData.reisvoorzieningen : []) {
+          const key = `${v?.type || ''}|${v?.naam || ''}|${v?.plaats || ''}`.toLowerCase();
+          if (key && !voorzieningKeys.has(key)) {
+            voorzieningKeys.add(key);
+            verzameldeVoorzieningen.push(v);
+          }
         }
       }
+
+      setProfiel((prev) => ({
+        ...prev,
+        rexAdvies: eersteKern.rexAdvies,
+        routeKernzin: eersteKern.routeKernzin || prev.routeKernzin || '',
+        routeRedenen: eersteKern.routeRedenen.length > 0 ? eersteKern.routeRedenen : prev.routeRedenen || [],
+        dagPlanningsLijst: verzameldeDagen,
+        interessanteBezienswaardighedenKaart: verzameldeHighlights,
+        reisvoorzieningen: verzameldeVoorzieningen,
+      }));
+      setStap('overzicht_afronding');
+
+      // Solo: sla de gegenereerde reis direct op onder een reiscode.
+      if (!claimActief.gedeeld) {
+        const finalPlanData = {
+          ...profiel,
+          rexAdvies: eersteKern.rexAdvies,
+          routeKernzin: eersteKern.routeKernzin,
+          routeRedenen: eersteKern.routeRedenen,
+          dagPlanningsLijst: verzameldeDagen,
+          interessanteBezienswaardighedenKaart: verzameldeHighlights,
+          reisvoorzieningen: verzameldeVoorzieningen,
+          updated_at: new Date().toISOString(),
+        };
+        void fetch('/api/reisplannen/reiscode', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            token: eigenReiscode || undefined,
+            plan_data: finalPlanData,
+            bestemming: profiel.bestemming || displayBestemming || '',
+            mode: 'personal',
+          }),
+        }).then(async (res) => {
+          const d = await res.json().catch(() => null);
+          if (res.ok && d?.success && typeof d.token === 'string') {
+            setEigenReiscode(d.token);
+            try { localStorage.setItem('roadxplorer_reiscode', d.token); } catch {}
+          }
+        }).catch(() => null);
+      }
+
+      if (claimActief.gedeeld && claimActief.generationId) {
+        const comp = await genereerActie('complete', claimActief.generationId);
+        if (comp.ok) {
+          stopHartslag();
+        }
+      }
+      return;
     } finally {
       stopHartslag();
       if (claimActief.gedeeld && claimActief.generationId) {

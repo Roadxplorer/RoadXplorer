@@ -7,7 +7,7 @@ import { envValue } from '@/lib/cloudflare';
 import { checkRateLimit as checkDORateLimit, getClientIp } from '@/lib/rate-limit';
 import { pasFallbackFotosToe } from '@/lib/rex-media';
 
-async function vraagGeminiMetFallback(apiKey: string, payload: any) {
+async function vraagGeminiMetFallback(apiKey: string, payload: any, timeoutMs = 90_000) {
   const primairModel = envValue('GEMINI_MODEL').trim() || 'gemini-3.5-flash-lite';
   const modellen = [...new Set([primairModel, 'gemini-3.5-flash-lite', 'gemini-3.8-flash'])];
   let laatsteFout = 'Onbekende fout bij Gemini API';
@@ -15,7 +15,7 @@ async function vraagGeminiMetFallback(apiKey: string, payload: any) {
   for (const model of modellen) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 90_000);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const res = await fetch(url, {
         method: 'POST',
@@ -96,23 +96,43 @@ export async function POST(request: Request) {
         : Array.isArray(profiel?.multiCountryLijst) && profiel.multiCountryLijst.length > 0
           ? profiel.multiCountryLijst.join(', ')
           : bestemming;
-      const prompt = `Je bent ReX, routeplanner voor camperreizen. Stel praktische, bestaande reisvoorzieningen voor bij deze route.
+      const routeJson = JSON.stringify({ vertrekLocatie, bestemming, dagPlanningsLijst });
+      const batches: Array<{ focus: string; types: string; aantal: number }> = [
+        {
+          types: 'tankstation en ferry',
+          aantal: 20,
+          focus: '- "tankstation": voor elke rijdag 1-2 BESTAANDE tankstations op of vlak bij de route (herkenbare ketens zoals Shell, BP, TotalEnergies, Esso, AVIA, Q8, JET, Aral, Agip, Eni) met echte plaatsnaam.\n- "ferry": alleen ECHTE veerverbindingen die de route daadwerkelijk nodig heeft, met naam en vertrek-/aankomsthaven.',
+        },
+        {
+          types: 'supermarkt',
+          aantal: 20,
+          focus: '- "supermarkt": voor elke overnachting/dag-eindpunt 1 BESTAANDE supermarkt, bereikbaar met de camper (herkenbare ketens zoals Albert Heijn, Jumbo, Lidl, Aldi, PLUS, Spar, REWE, Edeka, Coop, Migros, Intermarché, Carrefour, Conad) met echte plaatsnaam.',
+        },
+        {
+          types: 'camping',
+          aantal: 20,
+          focus: '- "camping": 1 ECHTE camping per regio/etappe langs de route (méér dan alleen de geplande overnachting), met bestaande naam en plaats.',
+        },
+        {
+          types: 'camperplaats',
+          aantal: 18,
+          focus: '- "camperplaats": 1 BESTAANDE, LEGALE gratis camperplaats/aire/Stellplatz per land/regio wanneer gratis overnachten daar is toegestaan (bijv. gemeentelijke camperplaatsen, ACSI-aires, France Passion); zet "gratis": true en vermeld regels/maximale verblijfsduur. Bij verbod GEEN illegale wildkampeerplekken.',
+        },
+      ];
+
+      const maakBatchPrompt = (batch: { focus: string; types: string; aantal: number }) => `Je bent ReX, routeplanner voor camperreizen. Stel praktische, bestaande reisvoorzieningen voor bij deze route.
 
 ROUTE:
-${JSON.stringify({ vertrekLocatie, bestemming, dagPlanningsLijst })}
+${routeJson}
 
-GENEREER DEZE TYPES:
-- "tankstation": voor ELKE rijdag minimaal 4 en bij lange etappes (> 300 km) 5-6 BESTAANDE tankstations op of vlak bij de route. Gebruik herkenbare ketens (bijv. Shell, BP, TotalEnergies, Esso, AVIA, Q8, JET, Aral, Agip, Eni) met de echte plaatsnaam.
-- "supermarkt": voor ELKE overnachting/dag-eindpunt minimaal 2-3 BESTAANDE supermarkten, bereikbaar met de camper. Gebruik herkenbare ketens (bijv. Albert Heijn, Jumbo, Lidl, Aldi, PLUS, Spar, REWE, Edeka, Coop, Migros, Intermarché, Carrefour, Conad) met de echte plaatsnaam.
-- "camping": meerdere ECHTE campings per regio/etappe langs de route (méér dan alleen de geplande overnachting), zodat de reiziger kan kiezen. Gebruik de bestaande naam en plaats.
-- "camperplaats": ALTIJD 1-3 BESTAANDE, LEGALE gratis camperplaatsen/aires/Stellplätze per land/regio wanneer gratis overnachten daar is toegestaan (bijv. gemeentelijke camperplaatsen, ACSI-aires, France Passion). Zet "gratis": true als overnachten gratis is en vermeld in "beschrijving" de geldende regels/maximale verblijfsduur. Is gratis overnachten op de bestemming niet toegestaan? Verzin dan GEEN illegale wildkampeerplekken; laat ze weg of geef alleen legale camperplaatsen.
-- "ferry": alleen ECHTE veerverbindingen die de route daadwerkelijk nodig heeft, met naam van de verbinding en vertrek-/aankomsthaven.
+GENEREER IN DEZE OPDRACHT UITSLUITEND DEZE TYPES: ${batch.types}.
+${batch.focus}
+- Geef in totaal ongeveer ${batch.aantal} voorzieningen voor deze types, verdeeld over de hele route${landen ? ` in ${landen}` : ''}.
 
-STRIKTE REGELS (belangrijk):
-- Verzin NIETS. Gebruik uitsluitend bestaande, verifieerbare campings, camperplaatsen, bedrijven en plaatsen.
-- Geef bij elke voorziening een bestaande naam, de echte plaatsnaam, reële GPS-coördinaten (lat/lng), aanbevolenDag en een korte, feitelijke uitleg.
-- Weet je een locatie niet zeker? Laat die specifieke stop dan weg in plaats van te gokken — maar zorg wél voor ruime dekking: meerdere tankstations per rijdag, per overnachting minimaal 2 supermarkten, meerdere campings per regio en ALTIJD 1-3 legale gratis camperplaatsen per land/regio wanneer de lokale wetgeving gratis overnachten toestaat. Geen illegale wildkampeerplekken; bij verbod alleen legale alternatieven of niets.
-- Streef naar 60-90 voorzieningen in totaal, verdeeld over de hele route. De route ligt in ${landen}.
+STRIKTE REGELS:
+- Verzin NIETS. Gebruik uitsluitend bestaande, verifieerbare namen, plaatsen en reële GPS-coördinaten (lat/lng).
+- Geef per voorziening een bestaande naam, echte plaatsnaam, reële GPS-coördinaten, aanbevolenDag en korte feitelijke uitleg.
+- Weet je een locatie niet zeker? Laat die stop dan weg in plaats van te gokken.
 
 Antwoord uitsluitend als JSON:
 {
@@ -130,25 +150,46 @@ Antwoord uitsluitend als JSON:
   ]
 }`;
 
-      const data = await vraagGeminiMetFallback(apiKey, {
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.2,
-          responseMimeType: 'application/json',
-          maxOutputTokens: 8192,
-        },
-      });
+      const batchUitkomsten = await Promise.all(
+        batches.map(async (batch) => {
+          try {
+            const data = await vraagGeminiMetFallback(
+              apiKey,
+              {
+                contents: [{ parts: [{ text: maakBatchPrompt(batch) }] }],
+                generationConfig: {
+                  temperature: 0.2,
+                  responseMimeType: 'application/json',
+                  maxOutputTokens: 3600,
+                },
+              },
+              35_000
+            );
+            const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+            const match = text.match(/\{[\s\S]*\}/);
+            if (!match) return [];
+            const parsedBatch = parseJSONSafe(match[0]);
+            return Array.isArray(parsedBatch.reisvoorzieningen) ? parsedBatch.reisvoorzieningen : [];
+          } catch {
+            return [];
+          }
+        })
+      );
 
-      const textResult = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-      const jsonMatch = textResult.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) {
+      const alleVoorzieningen = batchUitkomsten.flat();
+      if (alleVoorzieningen.length === 0) {
         throw new Error('Geen geldig JSON-formaat ontvangen voor reisvoorzieningen.');
       }
-
-      const parsed = parseJSONSafe(jsonMatch[0]);
+      const gezien = new Set<string>();
+      const uniekeVoorzieningen = alleVoorzieningen.filter((v: any) => {
+        const key = `${v?.type || ''}|${v?.naam || ''}|${v?.plaats || ''}`.toLowerCase();
+        if (!key || gezien.has(key)) return false;
+        gezien.add(key);
+        return true;
+      });
       return NextResponse.json({
         success: true,
-        reisvoorzieningen: parseReisvoorzieningen(parsed.reisvoorzieningen),
+        reisvoorzieningen: parseReisvoorzieningen(uniekeVoorzieningen),
       });
     }
 
@@ -382,7 +423,13 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
       // (type, campertype, merk/model, maten, gewicht, trekgewicht) gaan WEL mee zodat
       // ReX de route op het voertuig kan afstemmen.
 
-      const aantalDagen = Number(sanitizedProfiel?.totaalNachten) || 7;
+      const aantalDagen = Math.max(1, Number(sanitizedProfiel?.totaalNachten) || 7);
+      const totaalDagen = Math.max(1, Math.floor(Number(body.totaalDagen) || aantalDagen));
+      const deelStart = Math.max(1, Math.min(totaalDagen, Math.floor(Number(body.deelStart) || 1)));
+      const deelEind = Math.max(deelStart, Math.min(totaalDagen, Math.floor(Number(body.deelEind) || totaalDagen)));
+      const isDeel = deelStart > 1 || deelEind < totaalDagen;
+      const deelAantal = deelEind - deelStart + 1;
+      const vorigeEindpunt = typeof body.vorigeEindpunt === 'string' ? body.vorigeEindpunt.trim().slice(0, 120) : '';
       const routeStijl = sanitizedProfiel?.gekozenRouteOptie || 'De Natuur & Scenic Route';
       
       const vertrek = sanitizedProfiel?.vertrekLocatie || 'Nederland (Utrecht)';
@@ -526,8 +573,18 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
         : 'Panoramische natuur, lokale cultuur & ontspannen kamperen';
       // specifiekeWensen bewust NIET meegenomen - privacy
 
+      const deelInstructie = isDeel
+        ? `\n\nDEELOPDRACHT (belangrijk):
+- Genereer in deze stap uitsluitend de dagplanning voor dag ${deelStart} t/m dag ${deelEind} (${deelAantal} dagen) van de totale reis van ${totaalDagen} dagen.
+- Behoud dezelfde route, rijtijden en logica alsof je de hele reis in één keer plant.
+- ${vorigeEindpunt ? `De vorige dag eindigde in ${vorigeEindpunt}; laat dag ${deelStart} hier logisch op aansluiten.` : `Start de reis vanuit ${vertrek}.`}
+- Nummer de dagen exact als "Dag ${deelStart}" tot en met "Dag ${deelEind}".
+- Laat 'interessanteBezienswaardighedenKaart' en 'reisvoorzieningen' in deze deelstap leeg ([]); die worden apart opgehaald. Richt je volledig op de dagplanning.
+- Zorg voor minimaal 1 concrete wandelroute per dag in deze deelplanning.`
+        : '';
+
       const prompt = `Je bent ReX, de exclusieve AI-roadtrip-expert en gecertificeerd route-architect van RoadXplorer.
-Genereer een ultra-realistische, zeer gedetailleerde en complete dag-tot-dag camper reisplanning van exact ${aantalDagen} dagen ${introRegio} voor de reiziger.
+Genereer een ultra-realistische, zeer gedetailleerde en complete dag-tot-dag camper reisplanning van exact ${isDeel ? totaalDagen : aantalDagen} dagen ${introRegio} voor de reiziger.${deelInstructie}
 
 BELANGRIJK: NIETS VERZINNEN. ALLE PLAATSNAMEN, WEGEN, BEZIENSWAARDIGHEDEN, WANDELROUTES EN CAMPINGS MOETEN ECHT BESTAAN IN DE WERKELIJKHEID MET REËLE AFSTANDEN EN (ZO GOED MOGELIJK) REËLE COÖRDINATEN.
 
@@ -663,14 +720,18 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
   ]
 }`;
 
-      const data = await vraagGeminiMetFallback(apiKey, {
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.3,
-          responseMimeType: 'application/json',
-          maxOutputTokens: 65536,
+      const data = await vraagGeminiMetFallback(
+        apiKey,
+        {
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.3,
+            responseMimeType: 'application/json',
+            maxOutputTokens: isDeel ? 14000 : 65536,
+          },
         },
-      });
+        isDeel ? 40_000 : 90_000
+      );
 
       const textResult = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
       const jsonMatch = textResult.match(/\{[\s\S]*\}/);
@@ -679,6 +740,11 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       }
 
       const parsed = parseJSONSafe(jsonMatch[0]);
+      if (isDeel && Array.isArray(parsed.dagPlanningsLijst)) {
+        parsed.dagPlanningsLijst = parsed.dagPlanningsLijst
+          .slice(0, deelAantal)
+          .map((dag: any, i: number) => ({ ...dag, dagNr: `Dag ${deelStart + i}` }));
+      }
 
       // Valideer: alle highlights moeten in het gekozen land(en) liggen.
       const gekozenLanden = (landen || '').split(/[,&]\s*/).map((l: string) => l.trim()).filter(Boolean);
@@ -700,7 +766,7 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       // Garandeer minimaal 10 concrete wandelingen over de hele reis: zo niet, vraag aanvullende trails op.
       const telWandelingen = (dagen: any[]) =>
         dagen.reduce((n, d) => n + getConcreteWandelingen(d?.wandeling).length, 0);
-      if (telWandelingen(dagenMetWandelingen as any[]) < 10) {
+      if (!isDeel && telWandelingen(dagenMetWandelingen as any[]) < 10) {
         try {
           const dagNamen = (dagenMetWandelingen as any[])
             .map((d, i) => `${i + 1}. ${d?.titel || d?.eindpunt || `Dag ${i + 1}`}`)
@@ -764,8 +830,8 @@ Verzin niets; gebruik bestaande routes. Lever MINIMAAL ${Math.max(10 - telWandel
         routeKernzin,
         routeRedenen,
         dagPlanningsLijst: dagen,
-        interessanteBezienswaardighedenKaart: highlights,
-        reisvoorzieningen: parseReisvoorzieningen(parsed.reisvoorzieningen),
+        interessanteBezienswaardighedenKaart: isDeel ? [] : highlights,
+        reisvoorzieningen: isDeel ? [] : parseReisvoorzieningen(parsed.reisvoorzieningen),
       });
     }
 
@@ -774,19 +840,31 @@ Verzin niets; gebruik bestaande routes. Lever MINIMAAL ${Math.max(10 - telWandel
       const landen = Array.isArray(profiel?.multiCountryLijst) && profiel.multiCountryLijst.length > 0
         ? profiel.multiCountryLijst.join(', ')
         : bestemming;
-      const prompt = `Je bent ReX, de exclusieve AI-roadtrip-expert en gecertificeerd route-architect van RoadXplorer.
-Genereer een complete, gevarieerde en inspirerende lijst van 25 tot 35 ECHTE, bekende én verborgen bezienswaardigheden, stops en natuurwonderen in ${landen}.
-Denk aan: spectaculaire watervallen, bergpassen, panoramische uitzichtpunten, fjorden, nationale parken, gletsjers, wandelroutes, historische dorpen/steden en unieke camperstops.
+      const highlightBatches = [
+        {
+          aantal: 14,
+          focus: 'natuur, watervallen en panoramische uitzichtpunten',
+        },
+        {
+          aantal: 14,
+          focus: 'bergen, nationale parken, fjorden/meren en bergpassen',
+        },
+        {
+          aantal: 14,
+          focus: 'cultuur & historie, historische dorpen/steden, wandelroutes en unieke camperstops',
+        },
+      ];
+
+      const maakHighlightPrompt = (batch: { aantal: number; focus: string }) => `Je bent ReX, de exclusieve AI-roadtrip-expert en gecertificeerd route-architect van RoadXplorer.
+Genereer ${batch.aantal} ECHTE, bekende én verborgen bezienswaardigheden, stops en natuurwonderen in ${landen}, met focus op: ${batch.focus}.
 
 STRICT: Alle bezienswaardigheden MOETEN liggen in ${landen}. Geen enkele locatie buiten deze land(en).
-
 BELANGRIJK: NIETS VERZINNEN. Alle locaties moeten echt bestaan met nauwkeurige GPS lat en lng coördinaten.
 Geef per bezienswaardigheid een concrete beschrijving van 1-2 zinnen over waarom een camperreiziger hier moet stoppen.
 
 Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
 {
   "bestemming": "${bestemming}",
-  "totaalGevonden": 30,
   "highlights": [
     {
       "id": "hl-1",
@@ -803,22 +881,48 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
   ]
 }`;
 
-      const data = await vraagGeminiMetFallback(apiKey, {
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.2,
-          responseMimeType: 'application/json',
-          maxOutputTokens: 65536,
-        },
-      });
+      const highlightUitkomsten = await Promise.all(
+        highlightBatches.map(async (batch) => {
+          try {
+            const data = await vraagGeminiMetFallback(
+              apiKey,
+              {
+                contents: [{ parts: [{ text: maakHighlightPrompt(batch) }] }],
+                generationConfig: {
+                  temperature: 0.2,
+                  responseMimeType: 'application/json',
+                  maxOutputTokens: 4200,
+                },
+              },
+              35_000
+            );
+            const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+            const match = text.match(/\{[\s\S]*\}/);
+            if (!match) return { bestemming, highlights: [] as any[] };
+            const parsedBatch = parseJSONSafe(match[0]);
+            return {
+              bestemming: parsedBatch.bestemming || bestemming,
+              highlights: Array.isArray(parsedBatch.highlights) ? parsedBatch.highlights : [],
+            };
+          } catch {
+            return { bestemming, highlights: [] as any[] };
+          }
+        })
+      );
 
-      const textResult = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-      const jsonMatch = textResult.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) {
+      const gezienHighlightNamen = new Set<string>();
+      const parsed = {
+        bestemming: highlightUitkomsten.find((u) => u.bestemming)?.bestemming || bestemming,
+        highlights: highlightUitkomsten.flatMap((u) => u.highlights).filter((h: any) => {
+          const key = String(h?.naam || '').trim().toLowerCase();
+          if (!key || gezienHighlightNamen.has(key)) return false;
+          gezienHighlightNamen.add(key);
+          return true;
+        }),
+      };
+      if (parsed.highlights.length === 0) {
         throw new Error('Geen geldig JSON-formaat ontvangen van Gemini.');
       }
-
-      const parsed = parseJSONSafe(jsonMatch[0]);
 
       // Valideer: alle highlights moeten in het gekozen land(en) liggen.
       const gekozenLandenHb = (landen || '').split(/[,&]\s*/).map((l: string) => l.trim()).filter(Boolean);
