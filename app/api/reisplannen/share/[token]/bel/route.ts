@@ -1,4 +1,4 @@
-import { NextResponse, NextRequest, after } from 'next/server';
+import { NextResponse, NextRequest } from 'next/server';
 import { createHash } from 'crypto';
 import { AccessToken } from 'livekit-server-sdk';
 import type { VideoGrant } from 'livekit-server-sdk';
@@ -74,9 +74,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
 
     if (actie === 'signaal') {
-      after(async () => {
-        await broadcastBelSignalering(token, { naam, aan, bronId });
-      });
+      await broadcastBelSignalering(token, { naam, aan, bronId });
       return NextResponse.json({ success: true });
     }
 
@@ -90,9 +88,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     at.addGrant({ room: roomNaam, roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: false } as VideoGrant);
     const tokenStr = await at.toJwt();
 
-    after(async () => {
-      await broadcastBelSignalering(token, { naam, aan: true, bronId });
-    });
+    await broadcastBelSignalering(token, { naam, aan: true, bronId });
     return NextResponse.json({ success: true, roomName: roomNaam, token: tokenStr });
   } catch (fout: any) {
     console.error('Bel-endpoint fout:', fout?.message || fout);

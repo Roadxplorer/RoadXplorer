@@ -77,6 +77,21 @@ const GENERATIE_FASEN = [
   'Reisbrief en tips samenstellen…',
 ];
 
+const GENERATIE_FASEN_ZONDER_CAMPINGS = [
+  'Route en rijafstanden berekenen…',
+  'Overnachtingen selecteren…',
+  'Highlights en bezienswaardigheden inplannen…',
+  'Dagplanning en etappes opbouwen…',
+  'Reisbrief en tips samenstellen…',
+];
+
+const GENERATIE_FASEN_ZONDER_OVERNACHTINGEN = [
+  'Route en rijafstanden berekenen…',
+  'Highlights en bezienswaardigheden inplannen…',
+  'Dagplanning en etappes opbouwen…',
+  'Reisbrief en tips samenstellen…',
+];
+
 const heeftCoordinaten = (value: unknown): value is [number, number] =>
   Array.isArray(value) &&
   value.length === 2 &&
@@ -103,16 +118,22 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false, voe
   const [mapPadding, setMapPadding] = useState({ top: 180, bottom: 360 });
   const [generatieFase, setGeneratieFase] = useState(0);
 
+  const toontCampings = journey?.trip.campingIncluded !== false;
+  const toontAndereOvernachtingen = journey?.trip.campingIncluded === false && journey?.trip.hotelIncluded === true;
+  const generatieFasen = toontCampings
+    ? GENERATIE_FASEN
+    : toontAndereOvernachtingen
+      ? GENERATIE_FASEN_ZONDER_CAMPINGS
+      : GENERATIE_FASEN_ZONDER_OVERNACHTINGEN;
+
   useEffect(() => {
-    if (!isGenerating) {
-      setGeneratieFase(0);
-      return;
-    }
+    setGeneratieFase(0);
+    if (!isGenerating) return;
     const timer = setInterval(() => {
-      setGeneratieFase((fase) => (fase + 1) % GENERATIE_FASEN.length);
+      setGeneratieFase((fase) => (fase + 1) % generatieFasen.length);
     }, 1400);
     return () => clearInterval(timer);
-  }, [isGenerating]);
+  }, [isGenerating, generatieFasen.length]);
 
   useEffect(() => {
     const frame = mapFrameRef.current;
@@ -491,7 +512,7 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false, voe
                   </span>
                 </span>
                 <span key={generatieFase} className="rex-planning-fase mt-0.5 block text-xs font-bold leading-relaxed text-[#BFEFEA]">
-                  {GENERATIE_FASEN[generatieFase]}
+                  {generatieFasen[generatieFase % generatieFasen.length]}
                 </span>
                 <span className="rex-ai-progress-track" role="progressbar" aria-label="Reisplanning wordt opgebouwd">
                   <span className="rex-ai-progress-fill" />
@@ -499,8 +520,18 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false, voe
                 </span>
                 <span className="mt-1.5 hidden sm:flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.12em] text-white/55">
                   <span className="inline-flex items-center gap-1"><Route className="h-3 w-3 text-[#55D8CE]" /> route</span>
-                  <span className="h-1 w-1 rounded-full bg-white/25" />
-                  <span className="inline-flex items-center gap-1"><Tent className="h-3 w-3 text-[#E9C16F]" /> campings</span>
+                  {toontCampings && (
+                    <>
+                      <span className="h-1 w-1 rounded-full bg-white/25" />
+                      <span className="inline-flex items-center gap-1"><Tent className="h-3 w-3 text-[#E9C16F]" /> campings</span>
+                    </>
+                  )}
+                  {!toontCampings && toontAndereOvernachtingen && (
+                    <>
+                      <span className="h-1 w-1 rounded-full bg-white/25" />
+                      <span className="inline-flex items-center gap-1"><BedDouble className="h-3 w-3 text-[#E9C16F]" /> overnachtingen</span>
+                    </>
+                  )}
                   <span className="h-1 w-1 rounded-full bg-white/25" />
                   <span className="inline-flex items-center gap-1"><Sparkles className="h-3 w-3 text-[#8FE3DB]" /> highlights</span>
                 </span>

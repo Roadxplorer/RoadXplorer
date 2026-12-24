@@ -5,6 +5,7 @@ export interface CloudflareEnv {
   NEXT_INC_CACHE_R2_BUCKET?: import('@cloudflare/workers-types').R2Bucket;
   ASSETS?: { fetch: (request: Request) => Promise<Response> };
   GEMINI_API_KEY?: string;
+  GEMINI_MODEL?: string;
   ORS_API_KEY?: string;
   OSRM_BASE_URL?: string;
   RESEND_API_KEY?: string;

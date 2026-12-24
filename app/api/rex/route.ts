@@ -8,7 +8,8 @@ import { checkRateLimit as checkDORateLimit, getClientIp } from '@/lib/rate-limi
 import { pasFallbackFotosToe } from '@/lib/rex-media';
 
 async function vraagGeminiMetFallback(apiKey: string, payload: any) {
-  const modellen = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+  const primairModel = envValue('GEMINI_MODEL').trim() || 'gemini-3.8-flash';
+  const modellen = [...new Set([primairModel, 'gemini-2.5-flash'])];
   let laatsteFout = 'Onbekende fout bij Gemini API';
 
   for (const model of modellen) {

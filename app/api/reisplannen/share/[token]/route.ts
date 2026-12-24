@@ -1,4 +1,4 @@
-import { NextResponse, NextRequest, after } from 'next/server';
+import { NextResponse, NextRequest } from 'next/server';
 import { createHash, randomUUID } from 'crypto';
 import { createD1CompatClient } from '@/lib/d1-client';
 import { publishRealtimeEvent } from '@/lib/realtime-server';
@@ -848,9 +848,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           if (duplicaat) {
             return NextResponse.json({ success: true, chat: chatLijst, bericht: berichtRef, duplicate: true });
           }
-          after(async () => {
-            await broadcastSharedUpdate(token, { bericht: berichtRef, bronId }, 'chat_bericht');
-          });
+          await broadcastSharedUpdate(token, { bericht: berichtRef, bronId }, 'chat_bericht');
           return NextResponse.json({ success: true, chat: chatLijst, bericht: berichtRef });
         }
 
@@ -870,15 +868,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
               { status: wizardFout?.message === 'VERSIE_CONFLICT' ? 409 : 500 },
             );
           }
-          after(async () => {
-            await broadcastSharedUpdate(token, {
-              by: sanitizeEditedBy(editedBy),
-              at: new Date().toISOString(),
-              changes: [],
-              presenceOnly: false,
-              bronId,
-              plan_data: wizardPlan,
-            });
+          await broadcastSharedUpdate(token, {
+            by: sanitizeEditedBy(editedBy),
+            at: new Date().toISOString(),
+            changes: [],
+            presenceOnly: false,
+            bronId,
+            plan_data: wizardPlan,
           });
           return NextResponse.json({ success: true, plan_data: wizardPlan });
         }
@@ -967,16 +963,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
                   : 'Generatie actief';
           const genChanges = [`${genLabel} door ${participantNaam}`];
           const genPastInBroadcast = JSON.stringify(opgeslagenGen).length <= 180000;
-          after(async () => {
-            await broadcastSharedUpdate(token, {
-              by: participantNaam,
-              at: nuGen,
-              changes: genChanges,
-              presenceOnly: false,
-              bronId,
-              generationAction: generatieActie,
-              ...(genPastInBroadcast ? { plan_data: opgeslagenGen } : {}),
-            });
+          await broadcastSharedUpdate(token, {
+            by: participantNaam,
+            at: nuGen,
+            changes: genChanges,
+            presenceOnly: false,
+            bronId,
+            generationAction: generatieActie,
+            ...(genPastInBroadcast ? { plan_data: opgeslagenGen } : {}),
           });
           return NextResponse.json({
             success: true,
@@ -1052,16 +1046,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           ? (mergedPlan as any)._lastChange.changes
           : [];
         const planPastInBroadcast = JSON.stringify(mergedPlan).length <= 180000;
-        after(async () => {
-          await broadcastSharedUpdate(token, {
-            by: sanitizeEditedBy(editedBy),
-            at: now,
-            changes: wijzigingen,
-            presenceOnly: presenceOnly === true,
-            bronId,
-            stepConfirmation: veiligeStepConfirmation,
-            ...(planPastInBroadcast ? { plan_data: mergedPlan } : {}),
-          });
+        await broadcastSharedUpdate(token, {
+          by: sanitizeEditedBy(editedBy),
+          at: now,
+          changes: wijzigingen,
+          presenceOnly: presenceOnly === true,
+          bronId,
+          stepConfirmation: veiligeStepConfirmation,
+          ...(planPastInBroadcast ? { plan_data: mergedPlan } : {}),
         });
 
         return NextResponse.json({ success: true, plan_data: mergedPlan });
@@ -1111,9 +1103,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const nieuweChatDev = [...oudChatDev, berichtDev].slice(-50);
     const chatPlanDev = { ...(devData.plan_data || {}), _chat: nieuweChatDev };
     devShareStore.set(tokenHash, { ...devData, plan_data: chatPlanDev });
-    after(async () => {
-      await broadcastSharedUpdate(token, { bericht: berichtDev, bronId }, 'chat_bericht');
-    });
+    await broadcastSharedUpdate(token, { bericht: berichtDev, bronId }, 'chat_bericht');
     return NextResponse.json({ success: true, chat: nieuweChatDev, bericht: berichtDev });
   }
 
@@ -1121,15 +1111,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (Array.isArray(wizardBerichten)) {
     const wizardPlanDev = { ...(devData.plan_data || {}), _wizardChat: mergeWizardBerichten(devData.plan_data || {}, wizardBerichten) };
     devShareStore.set(tokenHash, { ...devData, plan_data: wizardPlanDev });
-    after(async () => {
-      await broadcastSharedUpdate(token, {
-        by: sanitizeEditedBy(editedBy),
-        at: new Date().toISOString(),
-        changes: [],
-        presenceOnly: false,
-        bronId,
-        plan_data: wizardPlanDev,
-      });
+    await broadcastSharedUpdate(token, {
+      by: sanitizeEditedBy(editedBy),
+      at: new Date().toISOString(),
+      changes: [],
+      presenceOnly: false,
+      bronId,
+      plan_data: wizardPlanDev,
     });
     return NextResponse.json({ success: true, plan_data: wizardPlanDev });
   }
@@ -1171,16 +1159,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           : generatieActie === 'release'
             ? 'Generatie vrijgegeven'
             : 'Generatie actief';
-    after(async () => {
-      await broadcastSharedUpdate(token, {
-        by: participantNaam,
-        at: new Date().toISOString(),
-        changes: [`${genLabelDev} door ${participantNaam}`],
-        presenceOnly: false,
-        bronId,
-        generationAction: generatieActie,
-        plan_data: genPlanDev,
-      });
+    await broadcastSharedUpdate(token, {
+      by: participantNaam,
+      at: new Date().toISOString(),
+      changes: [`${genLabelDev} door ${participantNaam}`],
+      presenceOnly: false,
+      bronId,
+      generationAction: generatieActie,
+      plan_data: genPlanDev,
     });
     return NextResponse.json({
       success: true,
@@ -1228,15 +1214,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     ? (opgeslagen as any)._lastChange.changes
     : [];
   const planPastInBroadcastDev = JSON.stringify(opgeslagen).length <= 180000;
-  after(async () => {
-    await broadcastSharedUpdate(token, {
-      by: sanitizeEditedBy(editedBy),
-      at: new Date().toISOString(),
-      changes: wijzigingenDev,
-      presenceOnly: presenceOnly === true,
-      bronId,
-      ...(planPastInBroadcastDev ? { plan_data: opgeslagen } : {}),
-    });
+  await broadcastSharedUpdate(token, {
+    by: sanitizeEditedBy(editedBy),
+    at: new Date().toISOString(),
+    changes: wijzigingenDev,
+    presenceOnly: presenceOnly === true,
+    bronId,
+    ...(planPastInBroadcastDev ? { plan_data: opgeslagen } : {}),
   });
 
   return NextResponse.json({ success: true, plan_data: opgeslagen });
