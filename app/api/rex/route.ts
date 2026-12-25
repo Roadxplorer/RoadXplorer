@@ -688,9 +688,9 @@ STRIKTE EISEN VOOR RIJKE OUTPUT:
       - Natuur & off-grid: voertuigen met zonnepaneel/offgrid krijgen hogere score bij natuur & avontuur sfeer.
       - Comfortniveau: premium voertuigen hoger bij comfortbudget, eenvoudigere bij laag budget.
       - Voertuig moet realistisch rijbaar zijn op de geplande route (bergpassen, smalle wegen, campings).
-11. Genereer in "reisvoorzieningen" ruim voldoende praktische, BESTAANDE stops: per rijdag 4-5 tankstations (bij lange etappes > 300 km 5-6), per overnachting 2-3 supermarkten${campingVoorzieningenInstructie} (zet "gratis": true als gratis) en ferryverbindingen alleen als de route écht een overtocht gebruikt. Streef naar 60-90 voorzieningen in totaal. Gebruik herkenbare namen en echte plaatsnamen met reële coördinaten, aanbevolenDag en korte, feitelijke uitleg. Verzin niets; laat onzekere stops weg.
-12. De LAATSTE dag van de reis is de TERUGREIS. Geef voor die laatste dag GEEN acsiCamping/overnachting en GEEN camping in "reisvoorzieningen" (wel tankstations/highlights indien van toepassing). De reis eindigt op de terugreis.
-13. Vul "affiliateUrl" alleen in als je 100% zeker weet dat dit een bestaande, specifieke camping- of boekingspagina-URL is. Gebruik nooit een generieke homepage (zoals https://www.acsi.eu) of verzonnen URL; laat het veld anders leeg — de app maakt dan zelf veilige zoek- en boeklinks.
+11. Laat "reisvoorzieningen" leeg ([]). De server vult echte tankstations, supermarkten, ferries, campings en accommodaties uit OpenStreetMap/D1.
+12. De LAATSTE dag van de reis is de terugreis; de server vult echte overnachtingen voor de overige dagen in.
+13. Laat "acsiCamping" en "affiliateUrl" weg; overnachtingen en boeklinks komen uitsluitend uit geverifieerde serverdata.
 14. Schrijf in "routeKernzin" één kernzin van maximaal 20 woorden die de rode draad van de hele reis samenvat. Zet in "routeRedenen" 3 tot 4 korte redenen waarom je voor dit HELE reisplan hebt gekozen, elk als object { "thema": "route|tempo|overnachting|beleving|praktisch", "titel": "2-4 woorden", "uitleg": "maximaal 15 woorden" }. Dek samen de route/volgorde, het tempo/afstanden, de overnachtingen, de highlights/sfeer en eventueel voertuig/praktisch. Gebruik alleen feiten uit deze planning; verzin geen nieuwe plaatsen of highlights.
 
 Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
@@ -751,15 +751,7 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       ],
       "rijUren": 3.5,
       "rijAfstandKm": 260,
-      "acsiCamping": {
-        "naam": "Bestaande campingnaam (of bestaande hotel-, B&B- of vakantiehuisnaam op een niet-campingdag)",
-        "plaats": "Plaats/regio",
-        "lat": 60.1234,
-        "lng": 6.5678,
-        "verblijfType": "camping|hotel|bnb|vakantiehuis|camperplaats",
-        "kenmerk": "${metHotels ? andereKenmerkVoorbeeld : `Geschikt voor ${isCaravan ? 'caravan' : 'camper'} • kernvoorzieningen`}",
-        "affiliateUrl": ""
-      }
+      "acsiCamping": null
     }
   ],
   "interessanteBezienswaardighedenKaart": [
@@ -782,18 +774,7 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       "ferryAankomsthaven": ""
     }
   ],
-  "reisvoorzieningen": [
-    {
-      "type": "ferry|tankstation|supermarkt|camping|camperplaats",
-      "naam": "",
-      "plaats": "",
-      "lat": null,
-      "lng": null,
-      "aanbevolenDag": 1,
-      "gratis": false,
-      "beschrijving": ""
-    }
-  ]
+  "reisvoorzieningen": []
 }`;
 
       const data = await vraagGeminiMetFallback(

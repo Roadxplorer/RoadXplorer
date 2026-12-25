@@ -43,12 +43,15 @@ export async function verrijkOvernachtingenMetEchteData<T extends Record<string,
     const { acsiCamping: _a, camping: _b, overnachting: _c, accommodatie: _d, overnachtingOpties: _e, ...rest } = dag;
     return rest;
   });
-  const batchGrootte = Math.max(1, Math.min(5, opties?.batchGrootte || 4));
+  const batchGrootte = Math.max(1, Math.min(8, opties?.batchGrootte || 5));
   const resultaat: Array<T & { acsiCamping?: any; overnachtingOpties?: LodgingCandidate[] }> = new Array(schoon.length);
-  let verwerkt = 0;
-
+  const batches: Array<{ start: number; eind: number }> = [];
   for (let start = 0; start < schoon.length; start += batchGrootte) {
-    const eind = Math.min(schoon.length, start + batchGrootte);
+    batches.push({ start, eind: Math.min(schoon.length, start + batchGrootte) });
+  }
+  let verwerkt = 0;
+  let volgendeBatch = 0;
+  const verwerkBatch = async ({ start, eind }: { start: number; eind: number }) => {
     const batch = schoon.slice(start, eind).map((dag, i) => ({
       ...dag,
       dagNr: (dag as any).dagNr || `Dag ${start + i + 1}`,
@@ -68,8 +71,17 @@ export async function verrijkOvernachtingenMetEchteData<T extends Record<string,
           : {}),
       };
     }
-    verwerkt = eind;
+    verwerkt += eind - start;
     opties?.onVoortgang?.(verwerkt, schoon.length);
-  }
+  };
+  const worker = async () => {
+    for (;;) {
+      const idx = volgendeBatch;
+      volgendeBatch += 1;
+      if (idx >= batches.length) return;
+      await verwerkBatch(batches[idx]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(2, batches.length) }, () => worker()));
   return resultaat;
 }
