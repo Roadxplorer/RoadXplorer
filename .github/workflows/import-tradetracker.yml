@@ -1,0 +1,36 @@
+name: TradeTracker campingfeeds importeren
+
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+    inputs:
+      feed:
+        description: 'Optionele feednaam (leeg = alle feeds)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Importeer feeds in D1
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: ${{ secrets.CLOUDFLARE_D1_DATABASE_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          TRADETRACKER_FEEDS_JSON: ${{ secrets.TRADETRACKER_FEEDS_JSON }}
+        run: |
+          if [ -n "${{ inputs.feed }}" ]; then
+            node scripts/import-tradetracker.mjs --feed="${{ inputs.feed }}"
+          else
+            node scripts/import-tradetracker.mjs
+          fi

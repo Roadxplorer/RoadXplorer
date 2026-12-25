@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef, Suspense } fr
 import Link from 'next/link';
 import Image from 'next/image';
 import { generateReisId } from '@/lib/reisplannen';
+import { verrijkOvernachtingenMetEchteData } from './lodging-client';
 import { abonneerOpDeelUpdates, getClientId, broadcastKalenderMaand, broadcastTypt, broadcastScroll, broadcastInteractie, type DeelWaarschuwing, type DeelChatBericht, type DeelChatWaarschuwing, type DeelBelSignalering, type DeelKalenderMaand, type DeelTyptSignalering, type DeelScrollSignalering, type DeelInteractieWaarde } from '@/lib/realtime-reisplannen';
 import { Sparkles, Lock, MessageSquare, Map, Plus, ArrowRight, CheckCircle2, Loader2, User, Copy, Phone, CreditCard, RefreshCw, Share2, Mail, Link2 } from 'lucide-react';
 
@@ -2388,12 +2389,42 @@ export default function ReisplannerPage() {
         }
       }
 
+      // Echte overnachtingen: D1/TradeTracker + OSM, daarna kiest Gemini uit
+      // alleen die kandidaten. Geen AI-verzonnen campings/hotels/coördinaten.
+      const verrijkteDagen = await verrijkOvernachtingenMetEchteData(profiel, verzameldeDagen);
+      if (verzameldeVoorzieningen.length === 0) {
+        try {
+          const vzRes = await fetch('/api/rex', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              actie: 'genereer_reisvoorzieningen',
+              profiel,
+              bestemming: aiProfiel?.bestemming || displayBestemming || '',
+              vertrekLocatie: aiProfiel?.vertrekLocatie || '',
+              landen: Array.isArray(aiProfiel?.multiCountryLijst) ? aiProfiel.multiCountryLijst : [],
+              dagPlanningsLijst: verrijkteDagen,
+            }),
+          });
+          const vzData = await vzRes.json().catch(() => null);
+          for (const v of Array.isArray(vzData?.reisvoorzieningen) ? vzData.reisvoorzieningen : []) {
+            const key = `${v?.type || ''}|${v?.naam || ''}|${v?.plaats || ''}`.toLowerCase();
+            if (key && !voorzieningKeys.has(key)) {
+              voorzieningKeys.add(key);
+              verzameldeVoorzieningen.push(v);
+            }
+          }
+        } catch {
+          /* geen extra voorzieningen; overnachtingen zijn al verrijkt */
+        }
+      }
+
       setProfiel((prev) => ({
         ...prev,
         rexAdvies: eersteKern.rexAdvies,
         routeKernzin: eersteKern.routeKernzin || prev.routeKernzin || '',
         routeRedenen: eersteKern.routeRedenen.length > 0 ? eersteKern.routeRedenen : prev.routeRedenen || [],
-        dagPlanningsLijst: verzameldeDagen,
+        dagPlanningsLijst: verrijkteDagen,
         interessanteBezienswaardighedenKaart: verzameldeHighlights,
         reisvoorzieningen: verzameldeVoorzieningen,
       }));
@@ -2406,7 +2437,7 @@ export default function ReisplannerPage() {
           rexAdvies: eersteKern.rexAdvies,
           routeKernzin: eersteKern.routeKernzin,
           routeRedenen: eersteKern.routeRedenen,
-          dagPlanningsLijst: verzameldeDagen,
+          dagPlanningsLijst: verrijkteDagen,
           interessanteBezienswaardighedenKaart: verzameldeHighlights,
           reisvoorzieningen: verzameldeVoorzieningen,
           updated_at: new Date().toISOString(),
@@ -2435,7 +2466,7 @@ export default function ReisplannerPage() {
           rexAdvies: eersteKern.rexAdvies,
           routeKernzin: eersteKern.routeKernzin || profiel.routeKernzin || '',
           routeRedenen: eersteKern.routeRedenen.length > 0 ? eersteKern.routeRedenen : profiel.routeRedenen || [],
-          dagPlanningsLijst: verzameldeDagen,
+          dagPlanningsLijst: verrijkteDagen,
           interessanteBezienswaardighedenKaart: verzameldeHighlights,
           reisvoorzieningen: verzameldeVoorzieningen,
           updated_at: new Date().toISOString(),

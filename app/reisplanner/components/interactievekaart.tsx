@@ -73,6 +73,7 @@ interface Stop {
   coords: LatLng | null;
   raw?: any;
   verblijfType?: VerblijfType;
+  alternatief?: boolean;
 }
 
 interface HighlightItem {
@@ -509,6 +510,32 @@ export default function InteractieveKaart({
           raw: camping,
           verblijfType,
         });
+        // Alternatieve geverifieerde overnachtingen (TradeTracker/OSM) als
+        // markers tonen, zonder ze als route-waypoints te gebruiken.
+        const opties = Array.isArray(dag?.overnachtingOpties) ? dag.overnachtingOpties : [];
+        for (const opt of opties) {
+          if (!opt?.naam || opt.naam === campingNaam) continue;
+          const optLat = Number(opt.lat);
+          const optLon = Number(opt.lon ?? opt.lng);
+          if (!Number.isFinite(optLat) || !Number.isFinite(optLon)) continue;
+          const optType = bepaalVerblijfType({ verblijfType: opt.type, type: opt.type, naam: opt.naam, kenmerk: opt.bron });
+          list.push({
+            key: `opt-${idx}-${opt.id || opt.naam}`,
+            kind: isHotelVerblijf(optType) ? 'verblijf' : 'camping',
+            dayIdx: idx,
+            label: opt.naam,
+            query: `${opt.naam} ${opt.plaats || bestemming}`,
+            coords: [optLat, optLon],
+            raw: {
+              ...opt,
+              verblijfType: opt.type,
+              affiliateUrl: opt.bron === 'tradetracker' ? (opt.directUrl || opt.offer?.affiliateUrl || null) : null,
+              website: opt.bron === 'osm' ? null : opt.website,
+            },
+            verblijfType: optType,
+            alternatief: true,
+          });
+        }
       } else {
         const q = dagEindpuntQuery(dag);
         const c = pickCoords(dag);
@@ -729,6 +756,7 @@ export default function InteractieveKaart({
     });
 
     stopsResolved.forEach((stop) => {
+      if (stop.alternatief) return;
       if (stop.kind === 'start') {
         voegToe(stop.pos);
         return;
@@ -794,7 +822,7 @@ export default function InteractieveKaart({
 
     const map = L.map(mapRef.current, {
       zoomControl: false,
-      attributionControl: false,
+      attributionControl: true,
       scrollWheelZoom: false,
       zoomAnimation: true,
       inertia: true,
@@ -834,10 +862,12 @@ export default function InteractieveKaart({
     if (tileLayerRef.current) map.removeLayer(tileLayerRef.current);
 
     let tileUrl = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+    let attribution = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors';
     if (kaartStijl === 'satellite') {
       tileUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+      attribution = `Tiles &copy; Esri &mdash; ${attribution}`;
     }
-    tileLayerRef.current = L.tileLayer(tileUrl, { maxZoom: 19 }).addTo(map);
+    tileLayerRef.current = L.tileLayer(tileUrl, { maxZoom: 19, attribution }).addTo(map);
     tileLayerRef.current.bringToBack();
   }, [mapReady, kaartStijl]);
 
@@ -1002,7 +1032,7 @@ export default function InteractieveKaart({
         popup = `<div style="font-family:inherit;font-size:12px;width:268px;max-width:100%;">
             <img class="rex-popup-photo" src="${esc(campingFoto)}" alt="${esc(campingNaam)}" onerror="this.onerror=null;this.src='${isHotel ? 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=85' : 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=800&q=85'}'" />
             <div class="rex-popup-kicker">
-              ${esc(typeLabel)}${s.dayIdx !== undefined ? ` · ${esc(dayLabels[s.dayIdx] || 'Overnachting')}` : ''}${typeof nachten === 'number' && !isHotel ? ` · ${nachten} ${nachten === 1 ? 'nacht' : 'nachten'}` : ''}
+              ${esc(typeLabel)}${s.alternatief ? ' · alternatief' : ''}${s.dayIdx !== undefined ? ` · ${esc(dayLabels[s.dayIdx] || 'Overnachting')}` : ''}${typeof nachten === 'number' && !isHotel ? ` · ${nachten} ${nachten === 1 ? 'nacht' : 'nachten'}` : ''}
             </div>
             <div class="rex-popup-title">${esc(campingNaam)}</div>
             ${campingPlaats ? `<div class="rex-popup-sub">📍 ${esc(campingPlaats)}</div>` : ''}

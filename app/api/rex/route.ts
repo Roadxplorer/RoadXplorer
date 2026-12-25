@@ -5,7 +5,9 @@ import { isVlagOfKaartBeeld, LANDMARK_BY_DESTINATION } from '../../reisplanner/c
 import { controleerLandenCombinatie } from '@/lib/landgrenzen';
 import { envValue } from '@/lib/cloudflare';
 import { checkRateLimit as checkDORateLimit, getClientIp } from '@/lib/rate-limit';
-import { pasFallbackFotosToe } from '@/lib/rex-media';
+import { pasFallbackFotosToe, verrijkCoordinaten } from '@/lib/rex-media';
+import { haalLodgingKandidaten } from '@/lib/lodging-candidates';
+import { haalOsmVoorzieningen } from '@/lib/osm-voorzieningen';
 
 async function vraagGeminiMetFallback(apiKey: string, payload: any, timeoutMs = 90_000) {
   const primairModel = envValue('GEMINI_MODEL').trim() || 'gemini-3.5-flash-lite';
@@ -109,136 +111,94 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
+      const profielObj = profiel && typeof profiel === 'object' ? profiel : {};
+      const land = Array.isArray(profielObj.multiCountryLijst) && profielObj.multiCountryLijst.length > 0
+        ? String(profielObj.multiCountryLijst[0])
+        : String(body.bestemming || profielObj.bestemming || '');
 
-      const bestemming = body.bestemming || profiel?.bestemming || 'de gekozen bestemming';
-      const vertrekLocatie = body.vertrekLocatie || profiel?.vertrekLocatie || '';
-      const landen = Array.isArray(body.landen) && body.landen.length > 0
-        ? body.landen.join(', ')
-        : Array.isArray(profiel?.multiCountryLijst) && profiel.multiCountryLijst.length > 0
-          ? profiel.multiCountryLijst.join(', ')
-          : bestemming;
-      const campingStrategie = ['alles', 'mix', 'afwisselend', 'geen'].includes(String(profiel?.campingStrategie))
-        ? String(profiel.campingStrategie)
+      // Alleen echte coördinaten: gebruik eindpuntcoördinaten of geocode ze via
+      // de bestaande D1/Nominatim-cache. AI mag geen coördinaten meer leveren.
+      const coordPerDag = new Map<number, { lat: number; lng: number }>();
+      const missend: Array<{ key: string; query: string; dagIdx: number }> = [];
+      dagPlanningsLijst.forEach((dag: any, idx: number) => {
+        const lat = Number(dag?.eindpuntLat ?? dag?.eindpuntCoords?.lat ?? dag?.eindpunt_coords?.lat);
+        const lng = Number(dag?.eindpuntLng ?? dag?.eindpuntCoords?.lng ?? dag?.eindpunt_coords?.lng);
+        if (Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+          coordPerDag.set(idx, { lat, lng });
+        } else if (dag?.eindpunt) {
+          missend.push({ key: `dag-${idx}`, query: [String(dag.eindpunt), land].filter(Boolean).join(', '), dagIdx: idx });
+        }
+      });
+      for (let i = 0; i < missend.length; i += 5) {
+        const chunk = missend.slice(i, i + 5);
+        const coords = await verrijkCoordinaten(chunk.map((m) => ({ key: m.key, query: m.query }))).catch(() => ({}));
+        for (const m of chunk) {
+          const c = (coords as any)[m.key];
+          if (c) coordPerDag.set(m.dagIdx, c);
+        }
+      }
+      const dagEindpunten = [...coordPerDag.values()];
+      const routePunten = dagEindpunten.length > 0
+        ? dagEindpunten
+        : Array.isArray(body.routePunten)
+          ? body.routePunten
+              .map((p: any) => ({ lat: Number(p?.lat), lng: Number(p?.lng ?? p?.lon) }))
+              .filter((p: any) => Number.isFinite(p.lat) && Number.isFinite(p.lng))
+          : [];
+      if (routePunten.length === 0) {
+        return NextResponse.json({ success: true, reisvoorzieningen: [] });
+      }
+
+      const campingStrategie = ['alles', 'mix', 'afwisselend', 'geen'].includes(String(profielObj.campingStrategie))
+        ? String(profielObj.campingStrategie)
         : null;
-      const metCampings = campingStrategie ? campingStrategie !== 'geen' : profiel?.campingOvernachtingen !== false;
+      const metCampings = campingStrategie ? campingStrategie !== 'geen' : profielObj.campingOvernachtingen !== false;
       const alleenCampings = body.alleenCampings === true;
       const focusDag = Number.isInteger(Number(body.focusDag)) ? Number(body.focusDag) : null;
-      const focusEindpunt = typeof body.focusEindpunt === 'string' ? body.focusEindpunt.trim().slice(0, 120) : '';
       const focusLat = Number(body.focusLat);
       const focusLng = Number(body.focusLng);
-      const focusCoords = Number.isFinite(focusLat) && Number.isFinite(focusLng)
-        ? ` (GPS ${focusLat.toFixed(5)}, ${focusLng.toFixed(5)})`
-        : '';
-      if (!metCampings && alleenCampings) {
-        return NextResponse.json({ success: true, reisvoorzieningen: [] });
-      }
-      const routeJson = JSON.stringify({ vertrekLocatie, bestemming, dagPlanningsLijst });
-      const alleBatches: Array<{ focus: string; types: string; aantal: number; soort: 'overig' | 'camping' | 'camperplaats' }> = [
-        {
-          types: 'tankstation en ferry',
-          aantal: 20,
-          soort: 'overig',
-          focus: '- "tankstation": voor elke rijdag 1-2 BESTAANDE tankstations op of vlak bij de route (herkenbare ketens zoals Shell, BP, TotalEnergies, Esso, AVIA, Q8, JET, Aral, Agip, Eni) met echte plaatsnaam.\n- "ferry": alleen ECHTE veerverbindingen die de route daadwerkelijk nodig heeft, met naam en vertrek-/aankomsthaven.',
-        },
-        {
-          types: 'supermarkt',
-          aantal: 20,
-          soort: 'overig',
-          focus: '- "supermarkt": voor elke overnachting/dag-eindpunt 1 BESTAANDE supermarkt, bereikbaar met de camper (herkenbare ketens zoals Albert Heijn, Jumbo, Lidl, Aldi, PLUS, Spar, REWE, Edeka, Coop, Migros, Intermarché, Carrefour, Conad) met echte plaatsnaam.',
-        },
-        {
-          types: 'camping',
-          aantal: focusDag && alleenCampings ? 14 : 20,
-          soort: 'camping',
-          focus: '- "camping": voor elke overnachting/etappe 1 ECHTE camping, steeds dicht bij het dag-eindpunt van die dag (bij voorkeur binnen 10 km / max 20 minuten rijden van het eindpunt). Zet "aanbevolenDag" op de bijbehorende dag en gebruik dezelfde plaats/regio als het dag-eindpunt. Niet bij het vertrekpunt, tenzij het dag-eindpunt daar ligt.',
-        },
-        {
-          types: 'camperplaats',
-          aantal: focusDag && alleenCampings ? 12 : 18,
-          soort: 'camperplaats',
-          focus: '- "camperplaats": 1 BESTAANDE, LEGALE gratis camperplaats/aire/Stellplatz per land/regio wanneer gratis overnachten daar is toegestaan (bijv. gemeentelijke camperplaatsen, ACSI-aires, France Passion); zet "gratis": true en vermeld regels/maximale verblijfsduur. Bij verbod GEEN illegale wildkampeerplekken. Kies ze waar mogelijk dicht bij het dag-eindpunt van de betreffende dag en zet "aanbevolenDag" op die dag.',
-        },
-      ];
-      const batches = alleBatches.filter((batch) => {
-        if (alleenCampings) return batch.soort !== 'overig';
-        if (!metCampings) return batch.soort === 'overig';
-        return true;
-      });
+      const focusPunt = Number.isFinite(focusLat) && Number.isFinite(focusLng)
+        ? { lat: focusLat, lng: focusLng }
+        : null;
+      const kandidatenTypes = alleenCampings
+        ? (['camping', 'camperplaats'] as Array<'camping' | 'camperplaats'>)
+        : metCampings
+          ? (['camping', 'camperplaats'] as Array<'camping' | 'camperplaats'>)
+          : [];
 
-      const maakBatchPrompt = (batch: { focus: string; types: string; aantal: number; soort: 'overig' | 'camping' | 'camperplaats' }) => `Je bent ReX, routeplanner voor camperreizen. Stel praktische, bestaande reisvoorzieningen voor bij deze route.
+      const [kandidaten, osmVoorzieningen] = await Promise.all([
+        kandidatenTypes.length > 0
+          ? haalLodgingKandidaten({
+              routePunten: body.routePunten && Array.isArray(body.routePunten) ? routePunten : dagEindpunten,
+              dagEindpunten: focusPunt ? [focusPunt] : dagEindpunten,
+              dagNr: focusDag || undefined,
+              types: kandidatenTypes,
+              maxAfstandDagKm: focusPunt ? 25 : 20,
+              maxAfstandRouteKm: 25,
+              maxKandidaten: 30,
+              minKandidaten: 8,
+            }).catch(() => [])
+          : Promise.resolve([]),
+        alleenCampings ? Promise.resolve([]) : haalOsmVoorzieningen(routePunten, 12).catch(() => []),
+      ]);
 
-ROUTE:
-${routeJson}
+      const lodgingVoorzieningen = (kandidaten || []).map((k) => ({
+        id: `lodging-${k.id}`,
+        type: k.type === 'camperplaats' ? 'camperplaats' as const : 'camping' as const,
+        naam: k.naam,
+        plaats: k.plaats || k.regio || '',
+        lat: k.lat,
+        lng: k.lon,
+        aanbevolenDag: focusDag || k.dagNr || undefined,
+        beschrijving: k.bron === 'tradetracker'
+          ? `TradeTracker${k.offer?.price != null ? ` • €${k.offer.price}` : ''}`
+          : 'OpenStreetMap-fallback • zoek & boek',
+        gratis: k.type === 'camperplaats',
+      }));
 
-GENEREER IN DEZE OPDRACHT UITSLUITEND DEZE TYPES: ${batch.types}.
-${batch.focus}
-- Geef in totaal ongeveer ${batch.aantal} voorzieningen voor deze types, verdeeld over de hele route${landen ? ` in ${landen}` : ''}.
-${alleenCampings && batch.soort !== 'overig' ? `\nFOCUSOPDRACHT: de reiziger vraagt om campings/camperplaatsen voor dag ${focusDag ?? ''}${focusEindpunt ? ` met dag-eindpunt ${focusEindpunt}` : ''}${focusCoords}. Geef uitsluitend locaties in de directe omgeving van dat dag-eindpunt (bij voorkeur binnen 10-15 km / max 20 minuten rijden), niet rond het vertrekpunt tenzij dat het dag-eindpunt is. Zet bij alle resultaten "aanbevolenDag": ${focusDag ?? 1}.` : ''}
-
-STRIKTE REGELS:
-- Verzin NIETS. Gebruik uitsluitend bestaande, verifieerbare namen, plaatsen en reële GPS-coördinaten (lat/lng).
-- Geef per voorziening een bestaande naam, echte plaatsnaam, reële GPS-coördinaten, aanbevolenDag en korte feitelijke uitleg.
-- Weet je een locatie niet zeker? Laat die stop dan weg in plaats van te gokken.
-
-Antwoord uitsluitend als JSON:
-{
-  "reisvoorzieningen": [
-    {
-      "type": "ferry|tankstation|supermarkt|camping|camperplaats",
-      "naam": "",
-      "plaats": "",
-      "lat": null,
-      "lng": null,
-      "aanbevolenDag": 1,
-      "gratis": false,
-      "beschrijving": ""
-    }
-  ]
-}`;
-
-      const batchUitkomsten = await Promise.all(
-        batches.map(async (batch) => {
-          try {
-            const data = await vraagGeminiMetFallback(
-              apiKey,
-              {
-                contents: [{ parts: [{ text: maakBatchPrompt(batch) }] }],
-                generationConfig: {
-                  temperature: 0.2,
-                  responseMimeType: 'application/json',
-                  maxOutputTokens: 3600,
-                },
-              },
-              35_000
-            );
-            const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-            const match = text.match(/\{[\s\S]*\}/);
-            if (!match) return [];
-            const parsedBatch = parseJSONSafe(match[0]);
-            return Array.isArray(parsedBatch.reisvoorzieningen) ? parsedBatch.reisvoorzieningen : [];
-          } catch {
-            return [];
-          }
-        })
-      );
-
-      const alleVoorzieningen = batchUitkomsten.flat();
-      if (alleVoorzieningen.length === 0 && batches.length === 0) {
-        return NextResponse.json({ success: true, reisvoorzieningen: [] });
-      }
-      if (alleVoorzieningen.length === 0) {
-        throw new Error('Geen geldig JSON-formaat ontvangen voor reisvoorzieningen.');
-      }
-      const gezien = new Set<string>();
-      const uniekeVoorzieningen = alleVoorzieningen.filter((v: any) => {
-        const key = `${v?.type || ''}|${v?.naam || ''}|${v?.plaats || ''}`.toLowerCase();
-        if (!key || gezien.has(key)) return false;
-        gezien.add(key);
-        return true;
-      });
       return NextResponse.json({
         success: true,
-        reisvoorzieningen: parseReisvoorzieningen(uniekeVoorzieningen),
+        reisvoorzieningen: [...lodgingVoorzieningen, ...osmVoorzieningen],
       });
     }
 
@@ -676,6 +636,8 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
       const prompt = `Je bent ReX, de exclusieve AI-roadtrip-expert en gecertificeerd route-architect van RoadXplorer.
 Genereer een ultra-realistische, zeer gedetailleerde en complete dag-tot-dag camper reisplanning van exact ${isDeel ? totaalDagen : aantalDagen} dagen ${introRegio} voor de reiziger.${deelInstructie}
 
+BELANGRIJK — OVERNACHTINGEN: Kies GEEN campings, camperplaatsen, hotels, B&B's of vakantiehuizen en verzin GEEN overnachtingscoördinaten. Laat "acsiCamping" in elke dag null/leeg (of weg) en laat "reisvoorzieningen" leeg. De server vult echte, geverifieerde overnachtingen en voorzieningen uit D1/TradeTracker en OpenStreetMap in.
+
 BELANGRIJK: NIETS VERZINNEN. ALLE PLAATSNAMEN, WEGEN, BEZIENSWAARDIGHEDEN, WANDELROUTES EN CAMPINGS MOETEN ECHT BESTAAN IN DE WERKELIJKHEID MET REËLE AFSTANDEN EN (ZO GOED MOGELIJK) REËLE COÖRDINATEN.
 
 ${isMultiCountry ? `MULTI-COUNTRY ROUTE INSTRUCTIE:
@@ -704,7 +666,7 @@ REISGEZELSCHAP & VOERTUIG:
 - VOERTUIGAFSTEMMING (verplicht): Stem de route, wegtipes en campings af op dit specifieke voertuig (${voertuigTypeLabel}${camperTypeTekst}${caravanTypeTekst}${autoModelTekst}).${isCaravan ? ' Houd rekening met de caravantrekker, trekgewicht en lengte van de combinatie bij de route en wegtipes (vermijd smalle steile straatjes in historische centra). Sluit campings niet standaard uit op grootte: de meeste campings zijn prima geschikt; noem alleen concreet als de laatste toegangsweg of inrit aandacht vraagt.' : ' Houd rekening met de lengte, hoogte en het gewicht van deze camper bij de route en wegtipes: vermijd lage tunnels/bruggen, smalle bergwegen en steile haarspeldbochten waar dat nodig is. Sluit campings niet standaard uit op grootte: de meeste campings zijn goed bereikbaar; noem alleen concreet als de laatste toegangsweg of inrit aandacht vraagt.'}
 - Max rij-uren per dag tijdens doorreis/heenreis: ${isFlyDrive ? 'Geen — vliegtuig & Drive, start direct op bestemming' : `maximaal ${maxRijHeen} uur`}.
 - Max rij-uren per dag op bestemming: maximaal ${maxRijLokaal} uur.
-- Overnachtingen: ${overnachtingStatus}
+- Overnachtingen: worden door de server gevuld met geverifieerde D1/TradeTracker/OpenStreetMap-data.
 ${metCampings ? `- Campingcomfort & budgetniveau: ${sanitizedProfiel?.budgetNiveau || 'Comfort'}` : ''}
 ${metHotels ? `- Comfort & dagbudget overige accommodaties (${andereTypeTekst}): ${hotelComfort}` : ''}
 ${campingStrategie === 'afwisselend' ? `- Campingdagen: dag ${campingDagen.join(', ')}; overige accommodatiedagen: dag ${overigeOvernachtingsDagen.join(', ')}` : ''}
@@ -713,7 +675,7 @@ ${!metCampings && !metHotels ? '- Campings en hotels: NIET meenemen in de planni
 STRIKTE EISEN VOOR RIJKE OUTPUT:
 1. Exact ${aantalDagen} opeenvolgende dagen in "dagPlanningsLijst". Dag 1 start in ${isFlyDrive ? aankomst : vertrek}. Eindpunt is ${isFlyDrive ? vertrek : landen}. Vul per dag ook "eindpuntLat" en "eindpuntLng" met de ECHTE GPS-coördinaten van het dag-eindpunt.
 2. Reële afstanden in kilometers en reële camper-reistijden in uren (campers rijden gemiddeld 75-90 km/u op hoofdwegen).
-3. ${overnachtingEis}${overnachtingAfstandEis} De overnachting is altijd de allerlaatste stop van de dag (na ochtend, middag, highlights en wandelingen).
+3. OVERNACHTINGEN: Kies GEEN campings, hotels, B&B's of vakantiehuizen en verzin GEEN overnachtingscoördinaten. Laat acsiCamping overal weg/null; de server vult echte overnachtingen uit D1/TradeTracker/OpenStreetMap in. De overnachting is altijd de allerlaatste stop van de dag (na ochtend, middag, highlights en wandelingen).
 4. Echte, herkenbare wandelroutes met de officiële trailnaam, een concreet trailhead/startpunt (parkeerplaats of nabijgelegen dorp), reële afstand (km), wandeltijd en intensiteit. Gebruik geen generieke namen zoals "Natuurwandeling" of "Alternatieve wandeling" en verzin geen routes.
 5. PER DAG: voeg in "extraHighlights" minimaal 2 tot 4 concrete, ECHTE bezienswaardigheden/stops/viewpoints toe die bij die dag/etappe horen. Alleen hoogwaardige must-see highlights die een omweg écht waard zijn; geen zwakke opvulling, geen generieke dorpen/viewpoints, niets verzinnen — bij twijfel weglaten. Geef per highlight: naam, categorie, beschrijving, realistische "bezoektijd", ECHTE GPS-coördinaten "lat" en "lng", "plaats", en de eilandvelden "island", "ferryNodig", "ferryNaam", "ferryMaatschappij", "ferryVertrekhaven", "ferryAankomsthaven" (alleen invullen als het om een echte ferryverbinding gaat; anders false/leeg).
 6. PER DAG: voeg 3 tot 4 "wandeling" objecten toe (dus meerdere opties per dag). Elke route heeft een bestaande, specifieke naam, startpunt, korte routeomschrijving, afstand in km, duur in uren/minuten, intensiteit en wandeltijd. Kies routes die daadwerkelijk bij de plaats/regio van die dag liggen. Als je geen concrete route kunt noemen, laat die wandeling weg in plaats van een naam of afstand te verzinnen. Varieer tussen eenvoudige en uitdagende routes. **BELANGRIJK: genereer over de HELE reis MINIMAAL 20 concrete wandelroutes in totaal (verdeel ze over de dagen; 3-4 per dag waar mogelijk). Het totale aantal wandelingen in de response mag nooit onder de 20 komen.**
@@ -941,14 +903,20 @@ Verzin niets; gebruik bestaande routes. Lever MINIMAAL ${Math.max(10 - telWandel
             .filter((r: any) => r.titel && r.uitleg)
             .slice(0, 4)
         : [];
+      // AI mag geen overnachtingen of overnachtingscoördinaten leveren; de
+      // server vult echte D1/TradeTracker + OSM-data via de lodging-pipeline.
+      const dagenZonderAiOvernachting = (dagen as any[]).map((dag) => {
+        const { acsiCamping: _aiCamping, camping: _aiCamping2, overnachting: _aiOvernachting, accommodatie: _aiAccommodatie, ...rest } = dag || {};
+        return rest;
+      });
       return NextResponse.json({
         success: true,
         persoonlijkeFeedback: parsed.persoonlijkeFeedback || '',
         routeKernzin,
         routeRedenen,
-        dagPlanningsLijst: dagen,
+        dagPlanningsLijst: dagenZonderAiOvernachting,
         interessanteBezienswaardighedenKaart: isDeel ? [] : highlights,
-        reisvoorzieningen: isDeel ? [] : parseReisvoorzieningen(parsed.reisvoorzieningen),
+        reisvoorzieningen: [],
       });
     }
 
@@ -1200,10 +1168,17 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
         };
       });
 
+      const herzieneDagenZonderAiOvernachting = pasFallbackFotosToe(
+        (dagenMetWandelingen as any[]).map(normaliseerDagVerblijf),
+        []
+      ).dagen.map((dag: any) => {
+        const { acsiCamping: _aiCamping, camping: _aiCamping2, overnachting: _aiOvernachting, accommodatie: _aiAccommodatie, ...rest } = dag || {};
+        return rest;
+      });
       return NextResponse.json({
         success: true,
         routeToelichting: parsed.routeToelichting || 'Route succesvol geoptimaliseerd met nieuwe bezienswaardigheden door ReX.',
-        dagPlanningsLijst: pasFallbackFotosToe((dagenMetWandelingen as any[]).map(normaliseerDagVerblijf), []).dagen,
+        dagPlanningsLijst: herzieneDagenZonderAiOvernachting,
       });
     }
 

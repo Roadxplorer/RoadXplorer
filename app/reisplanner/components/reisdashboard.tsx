@@ -72,6 +72,7 @@ import { getCampingLinks } from '@/lib/campinglinks';
 import { bepaalVerblijfType, isHotelVerblijf, verblijfTypeLabel } from '@/lib/verblijf';
 import { getVerblijfLinks } from '@/lib/verblijflinks';
 import { getLandTips, getHuisdierTips, type LandTipCategorie } from '@/lib/landtips';
+import { verrijkOvernachtingenMetEchteData } from '../lodging-client';
 import { WORLD_DESTINATIONS } from './chatwizard/constants';
 import { maakRouteVoertuigContext } from '@/lib/route-voertuig';
 import { kiesVoertuigFoto, VOERTUIG_FOTO_FALLBACK } from '@/lib/voertuig-fotos';
@@ -1348,7 +1349,8 @@ export default function ReisDashboard({
 
       const data = await res.json();
       if (data.success && Array.isArray(data.dagPlanningsLijst) && data.dagPlanningsLijst.length > 0) {
-        setDagLijst(data.dagPlanningsLijst);
+        const verrijkteDagen = await verrijkOvernachtingenMetEchteData(profiel, data.dagPlanningsLijst);
+        setDagLijst(verrijkteDagen);
         setRouteToelichting(data.routeToelichting || 'Route succesvol geoptimaliseerd met nieuwe bezienswaardigheden.');
         setRecenteToegevoegdeHighlights([]);
         setRouteSaved(false);
@@ -4737,6 +4739,92 @@ export default function ReisDashboard({
                   >
                     <Trash2 className="w-3.5 h-3.5" /> Verwijder
                   </button>
+                </div>
+              )}
+
+              {/* Geverifieerde overnachtingen voor de geselecteerde dag */}
+              {Array.isArray(dagLijst[activeDayIdx]?.overnachtingOpties) && dagLijst[activeDayIdx].overnachtingOpties.length > 0 && (
+                <div className="border border-[#0B7A7B]/30 bg-[#F3FBFA] rounded-2xl p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-[#0B4455]">
+                      Geverifieerde overnachtingen voor {dagLijst[activeDayIdx]?.dagNr || `dag ${activeDayIdx + 1}`}
+                    </p>
+                    <span className="text-[9px] font-bold text-gray-400">TradeTracker / OpenStreetMap</span>
+                  </div>
+                  <div className="space-y-1.5 max-h-[300px] overflow-y-auto">
+                    {dagLijst[activeDayIdx].overnachtingOpties.map((opt: any, idx: number) => {
+                      const primair = Boolean(opt.primair) || idx === 0;
+                      const isOsm = opt.bron === 'osm';
+                      return (
+                        <div key={`${opt.id}-${idx}`} className={`rounded-xl border p-2.5 bg-white ${primair ? 'border-emerald-300 ring-1 ring-emerald-200' : 'border-gray-200'}`}>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <p className="text-[11px] font-extrabold text-[#0B2735] truncate">{opt.naam}</p>
+                                <span className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-full ${opt.bron === 'tradetracker' ? 'bg-amber-100 text-amber-900' : 'bg-sky-100 text-sky-900'}`}>
+                                  {opt.bron === 'tradetracker' ? 'TradeTracker' : 'OSM-fallback'}
+                                </span>
+                                <span className="text-[9px] font-bold text-gray-500">{verblijfTypeLabel(opt.type)}</span>
+                                {primair && <span className="text-[9px] font-extrabold text-emerald-700">★ Gepland</span>}
+                              </div>
+                              <p className="text-[10px] text-gray-500 mt-0.5">
+                                {[opt.plaats, opt.regio].filter(Boolean).join(', ')}
+                                {typeof opt.afstandKm === 'number' ? ` · ${opt.afstandKm.toFixed(1)} km van dag-eindpunt` : ''}
+                                {opt.offer?.price != null ? ` · €${opt.offer.price}${opt.offer.currency ? ` ${opt.offer.currency}` : ''}` : ''}
+                              </p>
+                              {opt.reden && <p className="text-[10px] text-gray-600 mt-1">{opt.reden}</p>}
+                            </div>
+                            <div className="flex flex-col gap-1 shrink-0">
+                              {!primair && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    updateDag(activeDayIdx, {
+                                      acsiCamping: {
+                                        naam: opt.naam,
+                                        plaats: opt.plaats || opt.regio || '',
+                                        lat: opt.lat,
+                                        lng: opt.lon,
+                                        verblijfType: opt.type,
+                                        kenmerk: opt.bron === 'tradetracker'
+                                          ? `TradeTracker${opt.offer?.price != null ? ` • €${opt.offer.price}${opt.offer.currency ? ` ${opt.offer.currency}` : ''}` : ''}`
+                                          : 'OpenStreetMap-fallback • zoek & boek',
+                                        bron: opt.bron,
+                                        campsiteId: opt.id,
+                                        offerId: opt.offer?.id || null,
+                                        affiliateUrl: opt.bron === 'tradetracker' ? (opt.directUrl || opt.offer?.affiliateUrl || null) : null,
+                                        zoekUrl: opt.zoekUrl,
+                                        mapsUrl: opt.mapsUrl,
+                                        attribution: opt.attribution,
+                                        beschrijving: opt.reden || undefined,
+                                      },
+                                    });
+                                    setToast(`"${opt.naam}" gekozen als overnachting`);
+                                  }}
+                                  className="rounded-lg bg-[#0B7A7B] hover:bg-teal-700 px-2 py-1 text-[10px] font-black text-white cursor-pointer whitespace-nowrap"
+                                >
+                                  Kies deze
+                                </button>
+                              )}
+                              <a
+                                href={opt.bron === 'tradetracker' && (opt.directUrl || opt.offer?.affiliateUrl) ? (opt.directUrl || opt.offer?.affiliateUrl) : opt.zoekUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="rounded-lg bg-[#D6A23A] hover:bg-[#c2902e] px-2 py-1 text-[10px] font-black text-[#0B2735] text-center whitespace-nowrap"
+                              >
+                                {opt.bron === 'tradetracker' ? 'Boek ↗' : 'Zoek ↗'}
+                              </a>
+                            </div>
+                          </div>
+                          {isOsm && (
+                            <p className="mt-1.5 text-[9px] font-semibold text-gray-400">
+                              © OpenStreetMap contributors · geen directe boekingslink, veilige zoeklink gebruikt
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
 
