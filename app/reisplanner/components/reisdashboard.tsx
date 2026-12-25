@@ -125,6 +125,8 @@ interface ReisDashboardProps {
   onSaveReiscode?: (planData: any) => Promise<{ ok: boolean; token?: string; error?: string } | null>;
   /** ReX tonen maar niet interactief maken (bijv. bij een voorbeeldreis). */
   rexUitgeschakeld?: boolean;
+  /** Reis is geopend uit de database; geen extra API-calls voor verrijking/route/weer. */
+  isOpgeslagenReis?: boolean;
 }
 
 function clone<T>(v: T): T {
@@ -161,8 +163,10 @@ export default function ReisDashboard({
   onSaveReiscode,
   samenBanner,
   rexUitgeschakeld = false,
+  isOpgeslagenReis = false,
 }: ReisDashboardProps) {
   const bestemming = displayBestemming || profiel?.bestemming || 'Nog te kiezen';
+  const [kaartRoute, setKaartRoute] = useState<any>((profiel as any)?.kaartRoute || null);
   const vertrek = displayVertrek || profiel?.vertrekLocatie || 'Nog te kiezen';
   const destinationImageQuery =
     (Array.isArray(profiel?.multiCountryLijst) && profiel.multiCountryLijst[0]) ||
@@ -724,8 +728,9 @@ export default function ReisDashboard({
       interessanteBezienswaardighedenKaart: highlightsLijst,
       checklist,
       notities: notitiesTekst,
+      ...(kaartRoute ? { kaartRoute } : {}),
     }));
-  }, [dagLijst, highlightsLijst, checklist, notitiesTekst, setProfiel]);
+  }, [dagLijst, highlightsLijst, checklist, notitiesTekst, kaartRoute, setProfiel]);
 
   useEffect(() => {
     if (!toast) return;
@@ -810,6 +815,7 @@ export default function ReisDashboard({
 
   // Vult ontbrekende highlight-foto's aan met een passende locatiefoto (gecached).
   useEffect(() => {
+    if (isOpgeslagenReis) return;
     let actief = true;
     const isEchteFoto = (v: unknown) =>
       typeof v === 'string' && /^https?:\/\//.test(v) && !/1506744038136|picsum/i.test(v);
@@ -861,7 +867,7 @@ export default function ReisDashboard({
     return () => {
       actief = false;
     };
-  }, [highlightsLijst, dagLijst]);
+  }, [highlightsLijst, dagLijst, isOpgeslagenReis]);
 
   // Foto van een highlight die specifiek op deze dag staat (hoogste prioriteit).
   const dagHighlightFoto = (dag: any): string | null => {
@@ -920,6 +926,7 @@ export default function ReisDashboard({
 
   // Zoek per dag de foto van de belangrijkste highlight van die dag (stad of natuur).
   useEffect(() => {
+    if (isOpgeslagenReis) return;
     let actief = true;
     const dagen = Array.isArray(dagLijst) ? dagLijst : [];
     (async () => {
@@ -943,7 +950,7 @@ export default function ReisDashboard({
       }
     })();
     return () => { actief = false; };
-  }, [dagLijst, highlightFotoOverrides]);
+  }, [dagLijst, highlightFotoOverrides, isOpgeslagenReis]);
 
   // Unieke premium afbeelding per dag (alleen als laatste terugvaloptie).
   const dagPremiumReeks = useMemo(
@@ -1317,7 +1324,7 @@ export default function ReisDashboard({
   // Wacht tot de planning geladen is, zodat we niet dubbel genereren.
   const highlightsAutoFetchRef = React.useRef(false);
   useEffect(() => {
-    if (rexUitgeschakeld) return;
+    if (rexUitgeschakeld || isOpgeslagenReis) return;
     if (highlightsAutoFetchRef.current) return;
     if (dagLijst.length === 0) return; // planning nog niet geladen
     if (!bestemming || bestemming === 'Nog te kiezen') return;
@@ -1325,7 +1332,7 @@ export default function ReisDashboard({
     highlightsAutoFetchRef.current = true;
     fetchAIHighlights();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bestemming, dagLijst.length]);
+  }, [bestemming, dagLijst.length, isOpgeslagenReis]);
 
   // 2. AI: Route herberekenen en-optimaliseren na toevoegen van bezienswaardigheden
   const handleHerberekenRouteAI = async () => {
@@ -1613,9 +1620,10 @@ export default function ReisDashboard({
       dagPlanningsLijst: dagLijst,
       interessanteBezienswaardighedenKaart: highlightsLijst,
       checklist,
-      notities: notitiesTekst,
-      updated_at: new Date().toISOString(),
-    };
+        notities: notitiesTekst,
+        ...(kaartRoute ? { kaartRoute } : {}),
+        updated_at: new Date().toISOString(),
+      };
     try {
       try { localStorage.setItem('roadxplorer_rex_reisplan', JSON.stringify(planData)); } catch {}
       if (onSaveReiscode) {
@@ -2056,6 +2064,10 @@ export default function ReisDashboard({
   }>>([]);
 
   useEffect(() => {
+    if (isOpgeslagenReis) {
+      setSeizoenWaarschuwingen([]);
+      return;
+    }
     if (!seizoenDatumGeldig || seizoenLandCodes.length === 0) {
       setSeizoenWaarschuwingen([]);
       return;
@@ -2070,7 +2082,7 @@ export default function ReisDashboard({
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [seizoenDatumGeldig, seizoenStartDatum, seizoenEindDatum, seizoenLandCodes.join(',')]);
+  }, [isOpgeslagenReis, seizoenDatumGeldig, seizoenStartDatum, seizoenEindDatum, seizoenLandCodes.join(',')]);
 
   const genereerRouteVerhaal = async () => {
     if (rexUitgeschakeld) {
@@ -2136,6 +2148,7 @@ export default function ReisDashboard({
     let cancelled = false;
     setDestinationImage(null);
 
+    if (isOpgeslagenReis) return;
     if (!destinationImageQuery || destinationImageQuery === 'Nog te kiezen') return;
 
     const loadDestinationImage = async () => {
@@ -2147,12 +2160,16 @@ export default function ReisDashboard({
     return () => {
       cancelled = true;
     };
-  }, [destinationImageQuery]);
+  }, [destinationImageQuery, isOpgeslagenReis]);
   // Hero-waardige afbeelding: haal een relevante highlight-foto op hoge resolutie (1920px).
   const [heroHighResFoto, setHeroHighResFoto] = useState<string | null>(null);
   useEffect(() => {
     let actief = true;
     (async () => {
+      if (isOpgeslagenReis) {
+        if (actief) setHeroHighResFoto(null);
+        return;
+      }
       const landNaam = [bestemming, destinationImageQuery].find(
         (n: any) => typeof n === 'string' && n.trim().length > 2 && n !== 'Nog te kiezen'
       );
@@ -2172,7 +2189,7 @@ export default function ReisDashboard({
     return () => {
       actief = false;
     };
-  }, [highlightsLijst, bestemming, destinationImageQuery]);
+  }, [highlightsLijst, bestemming, destinationImageQuery, isOpgeslagenReis]);
   // Premium bestemmingsfoto: gebruik een echte highlight-foto (die de reis typeert)
   // i.p.v. een willekeurige Wikipedia-afbeelding van de bestemming.
   const bestemmingsHighlightFoto = useMemo(() => {
@@ -2211,7 +2228,7 @@ export default function ReisDashboard({
   saveReiscodeRef.current = onSaveReiscode;
 
   useEffect(() => {
-    if (isSharedMode || rexUitgeschakeld || !setProfiel) return;
+    if (isSharedMode || rexUitgeschakeld || isOpgeslagenReis || !setProfiel) return;
     const norm = (v: unknown) => String(v || '').trim().toLowerCase();
     const fotoItems = new Map<string, string>();
     const geoItems = new Map<string, string>();
@@ -2327,7 +2344,7 @@ export default function ReisDashboard({
         /* fallbackfoto's blijven staan */
       }
     })();
-  }, [profiel, isSharedMode, rexUitgeschakeld, setProfiel]);
+  }, [profiel, isSharedMode, rexUitgeschakeld, isOpgeslagenReis, setProfiel]);
 
   // Geen echte AI-planning (nog) beschikbaar → laadscherm. We tonen nooit vaste
   // voorbeelddata; ReX blijft op de achtergrond genereren tot er echte output is.
@@ -3070,6 +3087,12 @@ export default function ReisDashboard({
             variant="dashboard"
             landen={profiel?.multiCountryLijst || []}
             voertuig={maakRouteVoertuigContext(profiel || {})}
+            geenApiCalls={Boolean(isOpgeslagenReis)}
+            opgeslagenRoute={kaartRoute || (profiel as any)?.kaartRoute || null}
+            onRouteCalculated={(route) => {
+              setKaartRoute(route);
+              setProfiel?.((prev: any) => ({ ...prev, kaartRoute: route }));
+            }}
           />
 
           {/* ONDER DE KAART: SNELLE BALK VOOR BEZIENSWAARDIGHEDEN OP BESTEMMING */}
@@ -3424,6 +3447,7 @@ export default function ReisDashboard({
               date={activeForecastDate}
               label={activeDay?.dagNr || `Dag ${activeDayIndex + 1}`}
               donker={donkereKaarten}
+              uitgeschakeld={Boolean(isOpgeslagenReis)}
             />
             {(() => {
               const drukte = drukteVoorDatum(activeForecastDate);

@@ -66,7 +66,7 @@ export interface OvernachtingKeuze {
 }
 
 function fallbackKeuze(dag: OvernachtingSelectieDag): OvernachtingKeuze[] {
-  return dag.kandidaten.slice(0, 5).map((k, i) => ({
+  return dag.kandidaten.slice(0, 2).map((k, i) => ({
     kandidaat: k,
     reden: i === 0 ? 'Dichtstbijzijnde geverifieerde optie bij het dag-eindpunt.' : 'Goed alternatief in de buurt van het dag-eindpunt.',
     primair: i === 0,
@@ -100,12 +100,12 @@ export async function kiesOvernachtingenUitKandidaten(
     })),
   }));
 
-  const prompt = `Je bent ReX, routeplanner voor camperreizen. Kies per overnachtingsdag de beste 3 tot 5 overnachtingsopties UITSLUITEND uit de meegeleverde kandidatenlijst.
+  const prompt = `Je bent ReX, routeplanner voor camperreizen. Kies per overnachtingsdag de beste 2 overnachtingsopties UITSLUITEND uit de meegeleverde kandidatenlijst.
 
 STRIKTE REGELS:
 - Gebruik uitsluitend "kandidaatId"-waarden die in de lijst van de betreffende dag staan.
 - Verzin NOOIT namen, adressen, faciliteiten, prijzen of coördinaten.
-- Geef per dag 3 tot 5 unieke kandidaten, met de beste keuze eerst.
+- Geef per dag precies 2 unieke kandidaten: de beste keuze (primair) en 1 geverifieerd alternatief.
 - Kies bij voorkeur dicht bij het dag-eindpunt en passend bij het gekozen type/comfort.
 - Schrijf per keuze één korte, zakelijke reden (max 140 tekens) op basis van de aangeleverde feiten.
 
@@ -164,12 +164,12 @@ Antwoord UITSLUITEND als JSON:
         ? raw.reden.trim().slice(0, 180)
         : 'Geverifieerde optie dicht bij het dag-eindpunt.';
       keuzes.push({ kandidaat: { ...kandidaat }, reden, primair: keuzes.length === 0 });
-      if (keuzes.length >= 5) break;
+      if (keuzes.length >= 2) break;
     }
     if (keuzes.length === 0) return { dagNr: dag.dagNr, keuzes: fallbackKeuze(dag) };
-    // Vul aan tot minimaal 3 opties als er genoeg echte kandidaten zijn.
+    // Vul aan tot 1 primaire keuze + 1 alternatief als er genoeg echte kandidaten zijn.
     for (const k of dag.kandidaten) {
-      if (keuzes.length >= Math.min(3, dag.kandidaten.length)) break;
+      if (keuzes.length >= Math.min(2, dag.kandidaten.length)) break;
       if (gezien.has(k.id)) continue;
       gezien.add(k.id);
       keuzes.push({ kandidaat: { ...k }, reden: 'Geverifieerd alternatief dicht bij het dag-eindpunt.', primair: false });

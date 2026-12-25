@@ -59,6 +59,11 @@ interface InteractieveKaartProps {
   landen?: string[];
   /** Voertuiggegevens voor de voertuiggeoptimaliseerde route (ORS/OSRM) */
   voertuig?: RouteVoertuigContext;
+  /** Bij een geopende opgeslagen reis: geen route-/geocode-API-calls. */
+  geenApiCalls?: boolean;
+  /** Eerder opgeslagen routegeometrie uit de database. */
+  opgeslagenRoute?: { source?: string | null; geometry?: [number, number][] | null; routeKey?: string } | null;
+  onRouteCalculated?: (route: { source: string | null; geometry: [number, number][] | null; routeKey: string }) => void;
 }
 
 type StopKind = 'start' | 'camping' | 'verblijf' | 'dag' | 'dest';
@@ -288,6 +293,9 @@ export default function InteractieveKaart({
   variant = 'standalone',
   landen = [],
   voertuig,
+  geenApiCalls = false,
+  opgeslagenRoute = null,
+  onRouteCalculated,
 }: InteractieveKaartProps) {
   const voertuigSleutel = JSON.stringify(voertuig || {});
   const mapRef = useRef<HTMLDivElement>(null);
@@ -302,8 +310,18 @@ export default function InteractieveKaart({
   const [leafletLoaded, setLeafletLoaded] = useState(false);
   const [mapReady, setMapReady] = useState(false);
   const [coordsMap, setCoordsMap] = useState<Record<string, LatLng | null>>({});
-  const [routeLine, setRouteLine] = useState<LatLng[] | null>(null);
-  const [routeSource, setRouteSource] = useState<'ors' | 'osrm' | 'estimate' | null>(null);
+  const [routeLine, setRouteLine] = useState<LatLng[] | null>(() =>
+    Array.isArray(opgeslagenRoute?.geometry) && opgeslagenRoute!.geometry!.length > 1
+      ? (opgeslagenRoute!.geometry as LatLng[])
+      : null
+  );
+  const [routeSource, setRouteSource] = useState<'ors' | 'osrm' | 'estimate' | null>(() =>
+    opgeslagenRoute?.source === 'ors' || opgeslagenRoute?.source === 'osrm' || opgeslagenRoute?.source === 'estimate'
+      ? opgeslagenRoute.source
+      : null
+  );
+  const onRouteCalculatedRef = useRef(onRouteCalculated);
+  onRouteCalculatedRef.current = onRouteCalculated;
   const [added, setAdded] = useState<Record<string, number>>({});
   const [toast, setToast] = useState<string | null>(null);
   const [geoBusy, setGeoBusy] = useState(false);
@@ -619,6 +637,10 @@ export default function InteractieveKaart({
 
   /* ---------- Ontbrekende coördinaten ophalen ---------- */
   useEffect(() => {
+    if (geenApiCalls) {
+      setGeoBusy(false);
+      return;
+    }
     let cancelled = false;
     const queries = Array.from(
       new Set(
@@ -781,6 +803,27 @@ export default function InteractieveKaart({
       setRouteSource(null);
       return;
     }
+    const bewaarde = opgeslagenRoute
+      && Array.isArray(opgeslagenRoute.geometry)
+      && opgeslagenRoute.geometry.length > 1
+      ? opgeslagenRoute
+      : null;
+    if (bewaarde && (!bewaarde.routeKey || bewaarde.routeKey === routeKey)) {
+      setRouteLine(bewaarde.geometry as LatLng[]);
+      setRouteSource(
+        bewaarde.source === 'ors' || bewaarde.source === 'osrm' || bewaarde.source === 'estimate'
+          ? bewaarde.source
+          : null
+      );
+      return;
+    }
+    // Opgeslagen reis: nooit een route-API aanroepen; teken de opgeslagen
+    // punten als rechte lijn als er geen opgeslagen geometrie is.
+    if (geenApiCalls) {
+      setRouteLine(null);
+      setRouteSource(null);
+      return;
+    }
     const ctrl = new AbortController();
     // Wis de oude routelijn direct: anders blijft een vorige (verouderde)
     // route zichtbaar als een lus zonder stops terwijl de nieuwe route laadt.
@@ -801,8 +844,12 @@ export default function InteractieveKaart({
         const geometrie = Array.isArray(d.geometry) && d.geometry.length > 1
           ? (d.geometry as [number, number][])
           : null;
-        setRouteSource(d.source === 'ors' || d.source === 'osrm' || d.source === 'estimate' ? d.source : null);
+        const bron = d.source === 'ors' || d.source === 'osrm' || d.source === 'estimate' ? d.source : null;
+        setRouteSource(bron);
         setRouteLine(d.source === 'estimate' ? null : geometrie);
+        if (bron && bron !== 'estimate' && Array.isArray(geometrie) && geometrie.length > 1) {
+          onRouteCalculatedRef.current?.({ source: bron, geometry: geometrie, routeKey });
+        }
       })
       .catch(() => {
         if (!ctrl.signal.aborted) {
@@ -812,7 +859,7 @@ export default function InteractieveKaart({
       });
     return () => ctrl.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [routeKey, voertuigSleutel]);
+  }, [routeKey, voertuigSleutel, geenApiCalls, opgeslagenRoute]);
 
   /* ---------- Kaart initialiseren ---------- */
   useEffect(() => {

@@ -171,8 +171,8 @@ export async function POST(request: Request) {
           types: item.types,
           maxAfstandDagKm: 20,
           maxAfstandRouteKm: 25,
-          maxKandidaten: 16,
-          minKandidaten: 8,
+          maxKandidaten: 12,
+          minKandidaten: 5,
         }).catch(() => [] as LodgingCandidate[]);
         return { ...item, kandidaten };
       })
@@ -205,12 +205,12 @@ export async function POST(request: Request) {
     for (const item of kandidatenPerDag) {
       const keuzes = keuzePerDag.get(item.dagNr)?.length
         ? keuzePerDag.get(item.dagNr)!
-        : item.kandidaten.slice(0, 5).map((k, i) => ({
+        : item.kandidaten.slice(0, 2).map((k, i) => ({
             kandidaat: k,
             reden: i === 0 ? 'Dichtstbijzijnde geverifieerde optie bij het dag-eindpunt.' : 'Geverifieerd alternatief dicht bij het dag-eindpunt.',
             primair: i === 0,
           }));
-      const opties = keuzes.slice(0, 5).map((k, i) => maakOptie(k.kandidaat, k.reden, i === 0));
+      const opties = keuzes.slice(0, 2).map((k, i) => maakOptie(k.kandidaat, k.reden, i === 0));
       const primair = opties[0];
       resultaten.set(item.dagNr, {
         dagNr: item.dagNr,

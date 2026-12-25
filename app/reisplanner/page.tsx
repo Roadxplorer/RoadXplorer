@@ -295,6 +295,7 @@ export default function ReisplannerPage() {
   const [isVoorbeeldLaden, setIsVoorbeeldLaden] = useState(false);
   const [voorbeeldFout, setVoorbeeldFout] = useState<string | null>(null);
   const [isVoorbeeldReis, setIsVoorbeeldReis] = useState(false);
+  const [isOpgeslagenReis, setIsOpgeslagenReis] = useState(false);
   const [showHerstel, setShowHerstel] = useState(false);
   const [herstelEmail, setHerstelEmail] = useState('');
   const [herstelBezig, setHerstelBezig] = useState(false);
@@ -307,6 +308,7 @@ export default function ReisplannerPage() {
       prefillUitUrlRef.current = true;
       forceerIntroRef.current = true;
       setIsVoorbeeldReis(false);
+      setIsOpgeslagenReis(false);
       sharedTokenFromUrlRef.current = '';
       reiscodeUitUrlRef.current = '';
       setAlleenPlannen(true);
@@ -339,6 +341,7 @@ export default function ReisplannerPage() {
             setProfiel((prev: any) => ({ ...prev, ...pd, username: pd.username || 'Reiziger' }));
             setStap('overzicht_afronding');
             setIsVoorbeeldReis(true);
+            setIsOpgeslagenReis(true);
             window.history.replaceState({}, document.title, window.location.pathname);
           } else {
             setVoorbeeldFout(data?.fout || 'Geen voorbeeldreis gevonden voor deze bestemming.');
@@ -365,6 +368,7 @@ export default function ReisplannerPage() {
           }
           const pd = data.plan_data || {};
           setProfiel((prev: any) => ({ ...prev, ...pd, username: pd.username || prev.username || 'Reiziger' }));
+          setIsOpgeslagenReis(true);
           setStap('overzicht_afronding');
         } catch {
           setReiscodeFout('Kon de reis niet laden. Probeer het opnieuw.');
@@ -821,6 +825,7 @@ export default function ReisplannerPage() {
         setSharedPlanData(data.plan_data || {});
         setSharedToken(sharedTokenFromUrl);
         setIsSharedMode(true);
+        setIsOpgeslagenReis(true);
         setShareRole(data.share_role === 'view' ? 'view' : 'edit');
         setBellenAan(data.bellenAan ?? true);
         // Bestaande gedeelde reis met een dagplanning of afgeronde generatie
@@ -2987,6 +2992,7 @@ export default function ReisplannerPage() {
                 onUpdateDag={handleUpdateDag}
                 autoGenereerPlanning={false}
                 rexUitgeschakeld={isVoorbeeldReis}
+                isOpgeslagenReis={isOpgeslagenReis}
                 isSharedMode={isSharedMode}
                 shareRole={shareRole}
                 generationInfo={generationInfo}
@@ -3196,6 +3202,7 @@ export default function ReisplannerPage() {
             genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
             onUpdateDag={handleUpdateDag}
                 rexUitgeschakeld={isVoorbeeldReis}
+                isOpgeslagenReis={isOpgeslagenReis}
                 reisCode={isSharedMode ? sharedToken : eigenReiscode}
                 reisModus={isSharedMode ? 'shared' : 'personal'}
                 onSaveReiscode={!isSharedMode ? slaOpReiscode : undefined}

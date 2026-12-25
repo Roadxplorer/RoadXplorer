@@ -469,12 +469,21 @@ export function DailyWeatherForecastCard({
   date,
   label,
   donker = false,
+  uitgeschakeld = false,
 }: {
   location: string;
   date: string | null;
   label: string;
   donker?: boolean;
+  uitgeschakeld?: boolean;
 }) {
+  if (uitgeschakeld) {
+    return (
+      <div className={`rounded-xl border p-3 text-[10px] font-semibold ${donker ? 'bg-white/[0.05] border-white/10 text-white/60' : 'bg-white border-gray-200 text-gray-500'}`}>
+        {label}{location ? ` · ${location}` : ''} — weersverwachting niet live geladen voor een opgeslagen reis.
+      </div>
+    );
+  }
   return (
     <WeatherCard
       land={location}

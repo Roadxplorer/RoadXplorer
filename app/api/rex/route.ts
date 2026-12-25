@@ -6,7 +6,7 @@ import { controleerLandenCombinatie } from '@/lib/landgrenzen';
 import { envValue } from '@/lib/cloudflare';
 import { checkRateLimit as checkDORateLimit, getClientIp } from '@/lib/rate-limit';
 import { pasFallbackFotosToe, verrijkCoordinaten } from '@/lib/rex-media';
-import { haalLodgingKandidaten } from '@/lib/lodging-candidates';
+import { haalLodgingKandidaten, normaliseerLodgingNaam } from '@/lib/lodging-candidates';
 import { haalOsmVoorzieningen } from '@/lib/osm-voorzieningen';
 
 async function vraagGeminiMetFallback(apiKey: string, payload: any, timeoutMs = 90_000) {
@@ -175,8 +175,8 @@ export async function POST(request: Request) {
               types: kandidatenTypes,
               maxAfstandDagKm: focusPunt ? 25 : 20,
               maxAfstandRouteKm: 25,
-              maxKandidaten: 30,
-              minKandidaten: 8,
+              maxKandidaten: 12,
+              minKandidaten: 5,
             }).catch(() => [])
           : Promise.resolve([]),
         alleenCampings ? Promise.resolve([]) : haalOsmVoorzieningen(routePunten, 12).catch(() => []),
@@ -244,12 +244,12 @@ ${gesprek || '(nog geen eerdere berichten)'}
 BERICHT VAN DE REIZIGER: "${bericht}"
 
 Antwoord in het Nederlands, warm en concreet. Je mag de planning aanpassen. Gebruik daarvoor:
-- 'dagAanpassingen': een lijst met per dag alléén de gewijzigde velden, met het juiste 'dagNr'. Geldige dagvelden: titel, startpunt, eindpunt, beschrijving, ochtendActiviteit, middagActiviteit, rijAfstandKm, rijUren, aantalNachten, acsiCamping{naam,kenmerk}, extraHighlights.
+- 'dagAanpassingen': een lijst met per dag alléén de gewijzigde velden, met het juiste 'dagNr'. Geldige dagvelden: titel, startpunt, eindpunt, beschrijving, ochtendActiviteit, middagActiviteit, rijAfstandKm, rijUren, aantalNachten, extraHighlights. Wijzig NOOIT 'acsiCamping' of overnachtingscoördinaten; overnachtingen worden server-side uit geverifieerde D1/OSM-data gekozen.
 - 'dagVolgorde': een volledige, nieuwe volgorde van alle dagNrs (bijv. ["Dag 1","Dag 3","Dag 2","Dag 4"]) wanneer de reiziger vraagt om dagen om te draaien, te verplaatsen of in een andere volgorde te zetten.
 
 Specifieke opdrachten:
 - "Maak Dag X rustiger": pas ALLEEN die dag aan. Verlaag waar nodig 'rijAfstandKm' en 'rijUren', maak de etappe korter/rustiger en pas 'beschrijving'/'ochtendActiviteit'/'middagActiviteit' aan met een ontspannen programma. Behoud de bestemming en de gekozen camping van die dag.
-- "Zoek een camping voor Dag X": zoek voor ALLEEN die dag een passende BESTAANDE camping (of camperplaats) in de buurt van het dag-eindpunt en zet die in 'dagAanpassingen' onder velden.acsiCamping met naam en kenmerk.
+- "Zoek een camping voor Dag X": de server zoekt hiervoor automatisch een echt alternatief uit D1/OSM; jij hoeft dan alleen een korte bevestiging te geven en laat 'dagAanpassingen' leeg.
 Verzin geen onrealistische zaken en wijzig alleen wat nodig is.
 
 Antwoord uitsluitend als JSON:
@@ -275,12 +275,159 @@ Laat 'dagAanpassingen' leeg en 'dagVolgorde' leeg ([]) als er geen wijziging nod
       const jsonMatch = textResult.match(/\{[\s\S]*\}/);
       const parsed = jsonMatch ? parseJSONSafe(jsonMatch[0]) : { antwoord: textResult };
 
+      // AI mag nooit overnachtingen/coördinaten wijzigen; strip die velden.
+      const veiligeAanpassingen = (Array.isArray(parsed.dagAanpassingen) ? parsed.dagAanpassingen : [])
+        .map((a: any) => {
+          if (!a || typeof a !== 'object' || !a.velden || typeof a.velden !== 'object') return a;
+          const { acsiCamping: _a, camping: _b, overnachting: _c, overnachtingOpties: _d, accommodatie: _e, ...rest } = a.velden;
+          return { ...a, velden: rest };
+        })
+        .filter((a: any) => a?.velden && Object.keys(a.velden).length > 0);
+
+      // Echte alternatieve overnachting via D1/TradeTracker + OSM (geen AI-inventie).
+      let reeleAanpassing: any = null;
+      let reeelAntwoord: string | null = null;
+      const wilAnderVerblijf = /(zoek|alternatief|andere?|nieuw|vervang|kies|niet goed|niet bevallen|probeer)/i.test(bericht)
+        && /(camping|camperplaats|hotel|b&b|bnb|vakantiehuis|overnachting|accommodatie)/i.test(bericht);
+      if (wilAnderVerblijf) {
+        const dagMatch = bericht.match(/\bdag\s*(\d+)\b/i);
+        if (!dagMatch) {
+          reeelAntwoord = 'Geef even aan voor welke dag ik een alternatief moet zoeken (bijv. "Zoek een camping voor Dag 4").';
+        } else {
+          const nr = Number(dagMatch[1]);
+          const dag: any = dagPlanningsLijst.find((d: any, i: number) =>
+            String(d?.dagNr || '').match(/\d+/)?.[0] === String(nr) || i + 1 === nr
+          );
+          if (!dag) {
+            reeelAntwoord = `Ik kon dag ${nr} niet vinden in de planning.`;
+          } else {
+            let coord: { lat: number; lng: number } | null = null;
+            const directLat = Number(dag?.eindpuntLat ?? dag?.eindpuntCoords?.lat);
+            const directLng = Number(dag?.eindpuntLng ?? dag?.eindpuntCoords?.lng);
+            if (Number.isFinite(directLat) && Number.isFinite(directLng)) coord = { lat: directLat, lng: directLng };
+            else if (dag?.eindpunt) {
+              const land = Array.isArray(profiel?.multiCountryLijst) && profiel.multiCountryLijst.length > 0
+                ? String(profiel.multiCountryLijst[0])
+                : String(profiel?.bestemming || '');
+              const coords = await verrijkCoordinaten([{ key: `chat-dag-${nr}`, query: [String(dag.eindpunt), land].filter(Boolean).join(', ') }]).catch(() => ({}));
+              const c = (coords as any)[`chat-dag-${nr}`];
+              if (c) coord = c;
+            }
+            if (!coord) {
+              reeelAntwoord = `Ik kon het dag-eindpunt van dag ${nr} niet bepalen; er is geen verzonnen alternatief gebruikt.`;
+            } else {
+              const gevraagdeTypes: Array<'camping' | 'camperplaats' | 'hotel' | 'bnb' | 'vakantiehuis'> = [];
+              const msg = bericht.toLowerCase();
+              if (/camperplaats/.test(msg)) gevraagdeTypes.push('camperplaats');
+              if (/(camping|campings)/.test(msg)) gevraagdeTypes.push('camping');
+              if (/hotel/.test(msg)) gevraagdeTypes.push('hotel');
+              if (/(b&b|\bbnb\b|bed and breakfast)/.test(msg)) gevraagdeTypes.push('bnb');
+              if (/(vakantiehuis|chalet|villa|vakantiewoning)/.test(msg)) gevraagdeTypes.push('vakantiehuis');
+              const huidigType = String(dag?.acsiCamping?.verblijfType || '').toLowerCase();
+              if (gevraagdeTypes.length === 0 && ['camping', 'camperplaats', 'hotel', 'bnb', 'vakantiehuis'].includes(huidigType)) {
+                gevraagdeTypes.push(huidigType as any);
+              }
+              const types = (gevraagdeTypes.length > 0
+                ? gevraagdeTypes
+                : ['camping', 'camperplaats', 'hotel', 'bnb', 'vakantiehuis']) as Array<'camping' | 'camperplaats' | 'hotel' | 'bnb' | 'vakantiehuis'>;
+              const kandidaten = await haalLodgingKandidaten({
+                routePunten: [coord],
+                dagEindpunten: [coord],
+                dagNr: nr,
+                types,
+                maxAfstandDagKm: 25,
+                maxAfstandRouteKm: 25,
+                maxKandidaten: 12,
+                minKandidaten: 5,
+              }).catch(() => []);
+              const huidigeNaamNorm = normaliseerLodgingNaam(String(dag?.acsiCamping?.naam || ''));
+              const huidigeId = String(dag?.acsiCamping?.campsiteId || '');
+              const alternatief = kandidaten.find((k) =>
+                k.id !== huidigeId && normaliseerLodgingNaam(k.naam) !== huidigeNaamNorm
+              );
+              if (!alternatief) {
+                reeelAntwoord = `Ik vond geen ander geverifieerd verblijf voor ${dag.dagNr || `dag ${nr}`} in de buurt van ${dag.eindpunt || 'het dag-eindpunt'}.`;
+              } else {
+                const prijsTekst = alternatief.offer?.price != null ? ` • €${alternatief.offer.price}` : '';
+                const acsiCamping = {
+                  naam: alternatief.naam,
+                  plaats: alternatief.plaats || alternatief.regio || dag?.eindpunt || '',
+                  lat: alternatief.lat,
+                  lng: alternatief.lon,
+                  verblijfType: alternatief.type,
+                  kenmerk: alternatief.bron === 'tradetracker' ? `TradeTracker${prijsTekst}` : 'OpenStreetMap-fallback • zoek & boek',
+                  bron: alternatief.bron,
+                  campsiteId: alternatief.id,
+                  offerId: alternatief.offer?.id || null,
+                  affiliateUrl: alternatief.bron === 'tradetracker' ? (alternatief.directUrl || alternatief.offer?.affiliateUrl || null) : null,
+                  zoekUrl: alternatief.zoekUrl,
+                  mapsUrl: alternatief.mapsUrl,
+                  attribution: alternatief.attribution,
+                  beschrijving: `Alternatief gevonden op verzoek van de reiziger${typeof alternatief.afstandKm === 'number' ? ` (${alternatief.afstandKm.toFixed(1)} km van dag-eindpunt)` : ''}.`,
+                };
+                const nieuweOpties: any[] = [{
+                  ...alternatief,
+                  reden: `Op verzoek van de reiziger gekozen alternatief${typeof alternatief.afstandKm === 'number' ? ` op ${alternatief.afstandKm.toFixed(1)} km van het dag-eindpunt` : ''}.`,
+                  primair: true,
+                }];
+                if (dag?.acsiCamping?.naam) {
+                  const oud = Array.isArray(dag.overnachtingOpties)
+                    ? dag.overnachtingOpties.find((o: any) => o?.naam === dag.acsiCamping.naam)
+                    : null;
+                  nieuweOpties.push({
+                    ...(oud || {}),
+                    id: oud?.id || dag.acsiCamping.campsiteId || `oud-${nr}`,
+                    naam: dag.acsiCamping.naam,
+                    type: dag.acsiCamping.verblijfType || oud?.type || 'camping',
+                    lat: Number(dag.acsiCamping.lat) || Number(oud?.lat) || 0,
+                    lon: Number(dag.acsiCamping.lng) || Number(oud?.lon) || 0,
+                    plaats: dag.acsiCamping.plaats || oud?.plaats || '',
+                    bron: dag.acsiCamping.bron || oud?.bron || 'manual',
+                    directUrl: dag.acsiCamping.affiliateUrl || oud?.directUrl || null,
+                    zoekUrl: dag.acsiCamping.zoekUrl || oud?.zoekUrl || '',
+                    mapsUrl: dag.acsiCamping.mapsUrl || oud?.mapsUrl || '',
+                    boekbaar: Boolean(dag.acsiCamping.affiliateUrl || oud?.boekbaar),
+                    attribution: dag.acsiCamping.attribution || oud?.attribution || null,
+                    reden: 'Vorige keuze als alternatief.',
+                    primair: false,
+                  });
+                } else if (kandidaten.length > 1) {
+                  const tweede = kandidaten.find((k) => k.id !== alternatief.id);
+                  if (tweede) nieuweOpties.push({ ...tweede, reden: 'Geverifieerd alternatief dicht bij het dag-eindpunt.', primair: false });
+                }
+                reeleAanpassing = {
+                  dagNr: String(dag.dagNr || `Dag ${nr}`),
+                  velden: {
+                    acsiCamping,
+                    overnachtingOpties: nieuweOpties.slice(0, 2),
+                  },
+                };
+                const bronLabel = alternatief.bron === 'tradetracker' ? 'TradeTracker' : 'OpenStreetMap';
+                reeelAntwoord = `Ik heb voor ${dag.dagNr || `Dag ${nr}`} een ander geverifieerd verblijf gekozen: ${alternatief.naam} (${bronLabel}${typeof alternatief.afstandKm === 'number' ? `, ${alternatief.afstandKm.toFixed(1)} km van het dag-eindpunt` : ''}). De vorige keuze staat als alternatief klaar.`;
+              }
+            }
+          }
+        }
+      }
+
+      let eindAanpassingen = veiligeAanpassingen;
+      if (reeleAanpassing) {
+        const bestaandeIdx = eindAanpassingen.findIndex((a: any) => String(a?.dagNr || '').trim() === String(reeleAanpassing.dagNr).trim());
+        if (bestaandeIdx >= 0) {
+          eindAanpassingen = eindAanpassingen.map((a: any, i: number) =>
+            i === bestaandeIdx ? { ...a, velden: { ...(a.velden || {}), ...reeleAanpassing.velden } } : a
+          );
+        } else {
+          eindAanpassingen = [...eindAanpassingen, reeleAanpassing];
+        }
+      }
+
       return NextResponse.json({
         success: true,
-        antwoord: typeof parsed.antwoord === 'string' && parsed.antwoord.trim()
+        antwoord: reeelAntwoord || (typeof parsed.antwoord === 'string' && parsed.antwoord.trim()
           ? parsed.antwoord
-          : 'Ik heb je bericht ontvangen.',
-        dagAanpassingen: Array.isArray(parsed.dagAanpassingen) ? parsed.dagAanpassingen : [],
+          : 'Ik heb je bericht ontvangen.'),
+        dagAanpassingen: eindAanpassingen,
         dagVolgorde: Array.isArray(parsed.dagVolgorde) ? parsed.dagVolgorde.filter((d: unknown) => typeof d === 'string') : [],
       });
     }
@@ -677,7 +824,7 @@ STRIKTE EISEN VOOR RIJKE OUTPUT:
 2. Reële afstanden in kilometers en reële camper-reistijden in uren (campers rijden gemiddeld 75-90 km/u op hoofdwegen).
 3. OVERNACHTINGEN: Kies GEEN campings, hotels, B&B's of vakantiehuizen en verzin GEEN overnachtingscoördinaten. Laat acsiCamping overal weg/null; de server vult echte overnachtingen uit D1/TradeTracker/OpenStreetMap in. De overnachting is altijd de allerlaatste stop van de dag (na ochtend, middag, highlights en wandelingen).
 4. Echte, herkenbare wandelroutes met de officiële trailnaam, een concreet trailhead/startpunt (parkeerplaats of nabijgelegen dorp), reële afstand (km), wandeltijd en intensiteit. Gebruik geen generieke namen zoals "Natuurwandeling" of "Alternatieve wandeling" en verzin geen routes.
-5. PER DAG: voeg in "extraHighlights" minimaal 2 tot 4 concrete, ECHTE bezienswaardigheden/stops/viewpoints toe die bij die dag/etappe horen. Alleen hoogwaardige must-see highlights die een omweg écht waard zijn; geen zwakke opvulling, geen generieke dorpen/viewpoints, niets verzinnen — bij twijfel weglaten. Geef per highlight: naam, categorie, beschrijving, realistische "bezoektijd", ECHTE GPS-coördinaten "lat" en "lng", "plaats", en de eilandvelden "island", "ferryNodig", "ferryNaam", "ferryMaatschappij", "ferryVertrekhaven", "ferryAankomsthaven" (alleen invullen als het om een echte ferryverbinding gaat; anders false/leeg).
+5. PER DAG: voeg in "extraHighlights" minimaal 2 tot 4 concrete, ECHTE bezienswaardigheden/stops/viewpoints toe die bij die dag/etappe horen. Alleen hoogwaardige must-see highlights die een omweg écht waard zijn en aansluiten bij de opgegeven interesses, sfeer en reisstijl; geen zwakke opvulling, geen generieke dorpen/viewpoints, niets verzinnen — bij twijfel weglaten. Geef per highlight: naam, categorie, beschrijving, realistische "bezoektijd", ECHTE GPS-coördinaten "lat" en "lng", "plaats", en de eilandvelden "island", "ferryNodig", "ferryNaam", "ferryMaatschappij", "ferryVertrekhaven", "ferryAankomsthaven" (alleen invullen als het om een echte ferryverbinding gaat; anders false/leeg).
 6. PER DAG: voeg 3 tot 4 "wandeling" objecten toe (dus meerdere opties per dag). Elke route heeft een bestaande, specifieke naam, startpunt, korte routeomschrijving, afstand in km, duur in uren/minuten, intensiteit en wandeltijd. Kies routes die daadwerkelijk bij de plaats/regio van die dag liggen. Als je geen concrete route kunt noemen, laat die wandeling weg in plaats van een naam of afstand te verzinnen. Varieer tussen eenvoudige en uitdagende routes. **BELANGRIJK: genereer over de HELE reis MINIMAAL 20 concrete wandelroutes in totaal (verdeel ze over de dagen; 3-4 per dag waar mogelijk). Het totale aantal wandelingen in de response mag nooit onder de 20 komen.**
 7. In "interessanteBezienswaardighedenKaart": genereer 20-30 ECHTE, uitzonderlijke highlights/sights langs de hele route met ECHTE GPS lat en lng coördinaten, verspreid over alle dagen/regio's. Alleen highlights die de moeite van een omweg waard zijn; geen opvulling of verzonnen plekken. Vul "aanbevolenDag" in (dagnummer) en dezelfde eiland-/ferryvelden ("island", "ferryNodig", "ferryNaam", "ferryMaatschappij", "ferryVertrekhaven", "ferryAankomsthaven") in. Eilandhighlights alleen opnemen als ze uitzonderlijk genoeg zijn voor een veerbootovertocht én de ferryverbinding echt bestaat; vermeld dan de echte ferrygegevens. Anders een sterk vasteland-alternatief kiezen. STRICT: alle highlights MOETEN liggen in het land(en) dat de reiziger heeft gekozen (${landen}). Geen enkele highlight buiten de gekozen bestemming/landen. Verifieer dat elke GPS-coördinaat binnen de grenzen van de gekozen land(en) valt.
 8. Maak beschrijvingen concreet en nuttig (waarom bijzonder, wat te doen/zien), niet vaag.
@@ -906,24 +1053,30 @@ Verzin niets; gebruik bestaande routes. Lever MINIMAAL ${Math.max(10 - telWandel
       const landen = Array.isArray(profiel?.multiCountryLijst) && profiel.multiCountryLijst.length > 0
         ? profiel.multiCountryLijst.join(', ')
         : bestemming;
+      const wensenHighlight = [
+        Array.isArray(profiel?.specifiekeInteresses) ? profiel.specifiekeInteresses.join(', ') : '',
+        Array.isArray(profiel?.sfeer) ? profiel.sfeer.join(', ') : '',
+        profiel?.reisStijl ? `reisstijl: ${profiel.reisStijl}` : '',
+        profiel?.reisritme ? `tempo: ${profiel.reisritme}` : '',
+      ].filter(Boolean).join(' · ') || 'gevarieerde natuur, cultuur en uitzichtpunten';
       const highlightBatches = [
         {
-          aantal: 14,
+          aantal: 12,
           focus: 'natuur, watervallen en panoramische uitzichtpunten',
         },
         {
-          aantal: 14,
+          aantal: 12,
           focus: 'bergen, nationale parken, fjorden/meren en bergpassen',
         },
         {
-          aantal: 14,
+          aantal: 12,
           focus: 'cultuur & historie, historische dorpen/steden, wandelroutes en unieke camperstops',
         },
       ];
 
       const maakHighlightPrompt = (batch: { aantal: number; focus: string }) => `Je bent ReX, de exclusieve AI-roadtrip-expert en gecertificeerd route-architect van RoadXplorer.
 Genereer ${batch.aantal} uitzonderlijke, ECHTE must-see bezienswaardigheden, stops en natuurwonderen in ${landen}, met focus op: ${batch.focus}.
-Alleen highlights die een omweg écht waard zijn; geen zwakke opvulling, geen generieke plekken. Bij twijfel weglaten in plaats van gokken.
+Alleen highlights die een omweg écht waard zijn en passen bij de wensen van de reiziger (${wensenHighlight}); geen zwakke opvulling, geen generieke plekken. Bij twijfel weglaten in plaats van gokken.
 
 STRICT: Alle bezienswaardigheden MOETEN liggen in ${landen}. Geen enkele locatie buiten deze land(en).
 BELANGRIJK: NIETS VERZINNEN. Alle locaties moeten echt bestaan met nauwkeurige GPS lat en lng coördinaten.
