@@ -171,8 +171,8 @@ export async function POST(request: Request) {
           types: item.types,
           maxAfstandDagKm: 20,
           maxAfstandRouteKm: 25,
-          maxKandidaten: 12,
-          minKandidaten: 5,
+          maxKandidaten: 8,
+          minKandidaten: 2,
         }).catch(() => [] as LodgingCandidate[]);
         return { ...item, kandidaten };
       })

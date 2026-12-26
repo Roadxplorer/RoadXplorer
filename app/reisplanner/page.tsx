@@ -2379,70 +2379,117 @@ export default function ReisplannerPage() {
         }
       }
 
-      // Echte overnachtingen: D1/TradeTracker + OSM, daarna kiest Gemini uit
-      // alleen die kandidaten. Geen AI-verzonnen campings/hotels/coördinaten.
-      const verrijkteDagen = await verrijkOvernachtingenMetEchteData(profiel, verzameldeDagen);
+      // Toon het dashboard direct met de gegenereerde dagplanning. De echte
+      // overnachtingen (D1/TradeTracker + OSM + AI-keuze) worden daarna op de
+      // achtergrond opgehaald en geleidelijk in het dashboard/plan bijgewerkt.
+      const basisDagen = verzameldeDagen;
+      const maakPlanMetDagen = (dagen: any[], updatedAt = new Date().toISOString()) => ({
+        ...profiel,
+        rexAdvies: eersteKern.rexAdvies,
+        routeKernzin: eersteKern.routeKernzin || profiel.routeKernzin || '',
+        routeRedenen: eersteKern.routeRedenen.length > 0 ? eersteKern.routeRedenen : profiel.routeRedenen || [],
+        dagPlanningsLijst: dagen,
+        interessanteBezienswaardighedenKaart: verzameldeHighlights,
+        reisvoorzieningen: verzameldeVoorzieningen,
+        updated_at: updatedAt,
+      });
 
       setProfiel((prev) => ({
         ...prev,
         rexAdvies: eersteKern.rexAdvies,
         routeKernzin: eersteKern.routeKernzin || prev.routeKernzin || '',
         routeRedenen: eersteKern.routeRedenen.length > 0 ? eersteKern.routeRedenen : prev.routeRedenen || [],
-        dagPlanningsLijst: verrijkteDagen,
+        dagPlanningsLijst: basisDagen,
         interessanteBezienswaardighedenKaart: verzameldeHighlights,
         reisvoorzieningen: verzameldeVoorzieningen,
       }));
       setStap('overzicht_afronding');
 
-      // Solo: sla de gegenereerde reis direct op onder een reiscode.
+      let opgeslagenReiscode: string | null = eigenReiscode || null;
+
+      // Solo: sla de basisreis direct op onder een reiscode.
       if (!claimActief.gedeeld) {
-        const finalPlanData = {
-          ...profiel,
-          rexAdvies: eersteKern.rexAdvies,
-          routeKernzin: eersteKern.routeKernzin,
-          routeRedenen: eersteKern.routeRedenen,
-          dagPlanningsLijst: verrijkteDagen,
-          interessanteBezienswaardighedenKaart: verzameldeHighlights,
-          reisvoorzieningen: verzameldeVoorzieningen,
-          updated_at: new Date().toISOString(),
-        };
-        void fetch('/api/reisplannen/reiscode', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            token: eigenReiscode || undefined,
-            plan_data: finalPlanData,
-            bestemming: profiel.bestemming || displayBestemming || '',
-            mode: 'personal',
-          }),
-        }).then(async (res) => {
+        try {
+          const res = await fetch('/api/reisplannen/reiscode', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              token: opgeslagenReiscode || undefined,
+              plan_data: maakPlanMetDagen(basisDagen),
+              bestemming: profiel.bestemming || displayBestemming || '',
+              mode: 'personal',
+            }),
+          });
           const d = await res.json().catch(() => null);
           if (res.ok && d?.success && typeof d.token === 'string') {
+            opgeslagenReiscode = d.token;
             setEigenReiscode(d.token);
             try { localStorage.setItem('roadxplorer_reiscode', d.token); } catch {}
           }
-        }).catch(() => null);
+        } catch {
+          /* dashboard blijft werken; opslaan kan later opnieuw */
+        }
       }
 
       if (claimActief.gedeeld && claimActief.generationId) {
-        const finalSharedPlanData = {
-          ...profiel,
-          rexAdvies: eersteKern.rexAdvies,
-          routeKernzin: eersteKern.routeKernzin || profiel.routeKernzin || '',
-          routeRedenen: eersteKern.routeRedenen.length > 0 ? eersteKern.routeRedenen : profiel.routeRedenen || [],
-          dagPlanningsLijst: verrijkteDagen,
-          interessanteBezienswaardighedenKaart: verzameldeHighlights,
-          reisvoorzieningen: verzameldeVoorzieningen,
-          updated_at: new Date().toISOString(),
-        };
         const comp = await genereerActie('complete', claimActief.generationId, {
-          planData: finalSharedPlanData,
+          planData: maakPlanMetDagen(basisDagen),
           stap: 'overzicht_afronding',
         });
         if (comp.ok) {
           stopHartslag();
         }
       }
+
+      // Achtergrondverrijking: mag het dashboard nooit blokkeren.
+      void (async () => {
+        try {
+          const verrijkteDagen = await verrijkOvernachtingenMetEchteData(profiel, basisDagen, {
+            onUpdate: (tussen) => {
+              setProfiel((prev: any) => ({ ...prev, dagPlanningsLijst: tussen }));
+            },
+          });
+          const eindPlan = maakPlanMetDagen(verrijkteDagen);
+          setProfiel((prev: any) => ({
+            ...prev,
+            dagPlanningsLijst: verrijkteDagen,
+            updated_at: eindPlan.updated_at,
+          }));
+          if (!claimActief.gedeeld) {
+            const res = await fetch('/api/reisplannen/reiscode', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                token: opgeslagenReiscode || undefined,
+                plan_data: eindPlan,
+                bestemming: profiel.bestemming || displayBestemming || '',
+                mode: 'personal',
+              }),
+            });
+            const d = await res.json().catch(() => null);
+            if (res.ok && d?.success && typeof d.token === 'string') {
+              opgeslagenReiscode = d.token;
+              setEigenReiscode(d.token);
+              try { localStorage.setItem('roadxplorer_reiscode', d.token); } catch {}
+            }
+          } else if (claimActief.gedeeld && sharedToken && shareRole !== 'view') {
+            const naam = getShareNaam(sharedToken) || 'Reisgenoot';
+            await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                plan_data: eindPlan,
+                editedBy: naam,
+                participant: naam,
+                clientId: getClientId(),
+                stap: 'overzicht_afronding',
+              }),
+            });
+          }
+        } catch {
+          /* dashboard blijft bruikbaar zonder verrijkte overnachtingen */
+        }
+      })();
       return;
     } finally {
       stopHartslag();

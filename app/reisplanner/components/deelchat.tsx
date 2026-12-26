@@ -288,7 +288,20 @@ const startBel = async () => {
     // LiveKit URL vooraf valideren: als deze ontbreekt kan de verbinding
     // nooit tot stand komen en zou het gesprek direct eindigen zonder
     // dat de andere gebruiker een melding krijgt.
-    const liveKitUrl = process.env.NEXT_PUBLIC_LIVEKIT_URL;
+    let liveKitUrl = process.env.NEXT_PUBLIC_LIVEKIT_URL || '';
+    if (!liveKitUrl) {
+      // Fallback naar runtimeconfiguratie (LIVEKIT_URL) zodat een ontbrekende
+      // build-time NEXT_PUBLIC_LIVEKIT_URL niet direct bellen blokkeert.
+      try {
+        const configRes = await fetch('/api/livekit/config');
+        const configData = await configRes.json().catch(() => null);
+        if (configRes.ok && typeof configData?.url === 'string') {
+          liveKitUrl = configData.url;
+        }
+      } catch {
+        /* geen configuratie bereikbaar */
+      }
+    }
     if (!liveKitUrl) {
       setBelStatus('idle');
       setBelMelding('Bellen is niet ingesteld — de chat blijft gewoon werken.');

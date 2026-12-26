@@ -36,7 +36,11 @@ async function vraagVoorstellen(profiel: any, dagen: any[]): Promise<any[] | nul
 export async function verrijkOvernachtingenMetEchteData<T extends Record<string, any>>(
   profiel: any,
   dagen: T[],
-  opties?: { batchGrootte?: number; onVoortgang?: (verwerkt: number, totaal: number) => void }
+  opties?: {
+    batchGrootte?: number;
+    onVoortgang?: (verwerkt: number, totaal: number) => void;
+    onUpdate?: (dagen: Array<T & { acsiCamping?: any; overnachtingOpties?: LodgingCandidate[] }>) => void;
+  }
 ): Promise<Array<T & { acsiCamping?: any; overnachtingOpties?: LodgingCandidate[] }>> {
   if (!Array.isArray(dagen) || dagen.length === 0) return [];
   const schoon = dagen.map((dag) => {
@@ -73,6 +77,9 @@ export async function verrijkOvernachtingenMetEchteData<T extends Record<string,
     }
     verwerkt += eind - start;
     opties?.onVoortgang?.(verwerkt, schoon.length);
+    // Geef een tussentijdse snapshot door zodat het dashboard alvast bijwerkt.
+    const snapshot = schoon.map((orig, idx) => resultaat[idx] || (orig as any));
+    opties?.onUpdate?.(snapshot);
   };
   const worker = async () => {
     for (;;) {
