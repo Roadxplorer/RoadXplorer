@@ -214,6 +214,9 @@ export function buildJourneyPreview({
           campingIncluded: typeof profiel.campingOvernachtingen === 'boolean' ? profiel.campingOvernachtingen : null,
           hotelIncluded: typeof profiel.hotelOvernachtingen === 'boolean' ? profiel.hotelOvernachtingen : null,
           hotelComfortLevel: profiel.hotelComfortNiveau || null,
+          andereAccommodaties: Array.isArray(profiel.andereAccommodaties)
+            ? profiel.andereAccommodaties.filter((t: any) => t === 'hotel' || t === 'bnb' || t === 'vakantiehuis')
+            : [],
           mustHaves: Array.isArray(profiel.specifiekeInteresses) ? profiel.specifiekeInteresses : [],
           specificWishes: profiel.specifiekeWensen?.trim() || null,
           routeStyle: profiel.gekozenRouteOptie || null,

@@ -28,6 +28,8 @@ interface DossierKolomProps {
   campingSpecifiekeDagen: number[];
   reisStijl: 'rijvakantie' | 'fly_drive' | undefined;
   overnachtingKort: string;
+  /** Laatste controle (stap genereren_klaar): grotere kaart voor overzicht. */
+  laatsteControle?: boolean;
 }
 
 export default function DossierKolom({
@@ -49,12 +51,19 @@ export default function DossierKolom({
   campingSpecifiekeDagen,
   reisStijl,
   overnachtingKort,
+  laatsteControle = false,
 }: DossierKolomProps) {
   return (
           <div className={toonGeneratieScherm ? 'relative col-span-full h-full min-h-0 w-full' : 'hidden lg:block lg:col-span-7 space-y-4 lg:sticky lg:top-20'}>
             
             {/* ReX Live Journey - cinematic 3D roadtrip visualisatie */}
-            <div className={toonGeneratieScherm ? 'h-full min-h-0' : 'h-[800px] sm:h-[840px] lg:h-[800px]'}>
+            <div className={
+              toonGeneratieScherm
+                ? 'h-full min-h-0'
+                : laatsteControle
+                  ? 'h-[860px] sm:h-[920px] lg:h-[920px]'
+                  : 'h-[800px] sm:h-[840px] lg:h-[800px]'
+            }>
               <ReXLiveJourney
                 key={toonGeneratieScherm ? 'generating' : 'preview'}
                 data={stabieleJourneyData}

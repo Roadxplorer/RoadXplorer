@@ -35,6 +35,7 @@ export interface JourneyData {
     campingIncluded: boolean | null;
     hotelIncluded?: boolean | null;
     hotelComfortLevel?: string | null;
+    andereAccommodaties?: string[];
     mustHaves: string[];
     specificWishes: string | null;
     routeStyle: string | null;
@@ -119,7 +120,15 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false, voe
   const [generatieFase, setGeneratieFase] = useState(0);
 
   const toontCampings = journey?.trip.campingIncluded !== false;
-  const toontAndereOvernachtingen = journey?.trip.campingIncluded === false && journey?.trip.hotelIncluded === true;
+  const gekozenAndereTypes = Array.from(new Set(
+    (Array.isArray(journey?.trip.andereAccommodaties) ? journey!.trip.andereAccommodaties! : [])
+      .filter((t) => t === 'hotel' || t === 'bnb' || t === 'vakantiehuis')
+  ));
+  const andereTypeLabels: Record<string, string> = { hotel: 'hotels', bnb: 'B&B', vakantiehuis: 'vakantiehuizen' };
+  const andereBadgeLabel = gekozenAndereTypes.length > 0
+    ? gekozenAndereTypes.map((t) => andereTypeLabels[t] || t).join(' · ')
+    : (journey?.trip.hotelIncluded === true ? 'hotels' : '');
+  const toontAndereOvernachtingen = Boolean(andereBadgeLabel);
   const generatieFasen = toontCampings
     ? GENERATIE_FASEN
     : toontAndereOvernachtingen
@@ -526,10 +535,10 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false, voe
                       <span className="inline-flex items-center gap-1"><Tent className="h-3 w-3 text-[#E9C16F]" /> campings</span>
                     </>
                   )}
-                  {!toontCampings && toontAndereOvernachtingen && (
+                  {toontAndereOvernachtingen && (
                     <>
                       <span className="h-1 w-1 rounded-full bg-white/25" />
-                      <span className="inline-flex items-center gap-1"><BedDouble className="h-3 w-3 text-[#E9C16F]" /> overnachtingen</span>
+                      <span className="inline-flex items-center gap-1"><BedDouble className="h-3 w-3 text-[#E9C16F]" /> {andereBadgeLabel}</span>
                     </>
                   )}
                   <span className="h-1 w-1 rounded-full bg-white/25" />

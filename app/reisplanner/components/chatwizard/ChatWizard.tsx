@@ -1778,6 +1778,7 @@ rexReactie,
         campingSpecifiekeDagen={campingSpecifiekeDagen}
         reisStijl={reisStijl}
         overnachtingKort={reviewOvernachtingKort}
+        laatsteControle={stap === 'genereren_klaar'}
       />
 
       {/* PREMIUM REVIEW-MODAL — controleer alles vóór de AI-reisplanning start */}
