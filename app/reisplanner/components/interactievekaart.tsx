@@ -1069,6 +1069,8 @@ export default function InteractieveKaart({
     const supermarktMarker = () => premiumMarker('#5B5470', markerIcons.grocery, 24, 'rgba(255,255,255,0.82)', 'rgba(2,15,22,0.35)', '#F5F0FF', 'rgba(255,255,255,0.25)');
     const ferryMarker = () => premiumMarker('#0E7490', markerIcons.ferry, 26, 'rgba(255,255,255,0.88)', 'rgba(2,15,22,0.4)', '#ECFEFF', 'rgba(233,193,111,0.45)');
     const campingSuggestieMarker = (dag?: number) => premiumMarker('#0E7490', `${markerIcons.tent}${dagBadge(dag)}`, 24, 'rgba(255,255,255,0.82)', 'rgba(2,15,22,0.35)', '#F0FDFA', 'rgba(255,255,255,0.25)');
+    const alternatiefCampingMarker = () => premiumMarker('#0E7490', markerIcons.tent, 26, 'rgba(255,255,255,0.82)', 'rgba(2,15,22,0.35)', '#F0FDFA', 'rgba(255,255,255,0.28)');
+    const alternatiefVerblijfMarker = () => premiumMarker('#6B5B4B', markerIcons.bed, 26, 'rgba(255,255,255,0.82)', 'rgba(2,15,22,0.35)', '#FFF8E7', 'rgba(255,255,255,0.28)');
     const camperplaatsMarker = () => premiumMarker('#167A5B', markerIcons.moon, 24, 'rgba(255,255,255,0.82)', 'rgba(2,15,22,0.35)', '#F0FDF4', 'rgba(255,255,255,0.25)');
 
     // Helper: make color slightly darker for gradient
@@ -1103,6 +1105,7 @@ export default function InteractieveKaart({
       if (s.kind !== 'start' && s.kind !== 'dest' && s.kind !== 'camping' && s.kind !== 'verblijf') return;
       if (s.kind === 'camping' && !laagZichtbaar.campings) return;
       if (s.kind === 'verblijf' && !laagZichtbaar.accommodaties) return;
+      if (s.alternatief && !laagZichtbaar.nietGeplandeHighlights) return;
       if (s.kind !== 'start' && s.kind !== 'dest' && verborgenMarkers[s.key]) return;
       if (s.kind !== 'start' && s.kind !== 'dest' && s.dayIdx !== undefined && kaartDag !== 'alle' && s.dayIdx !== kaartDag) return;
       let icon;
@@ -1115,7 +1118,9 @@ export default function InteractieveKaart({
         popup = `<div class="rex-popup-kicker">Bestemming</div><div class="rex-popup-title">${esc(s.label)}</div>`;
       } else if (s.kind === 'camping' || s.kind === 'verblijf') {
         const isHotel = s.kind === 'verblijf';
-        icon = isHotel ? verblijfMarker((s.dayIdx ?? 0) + 1) : campingMarker((s.dayIdx ?? 0) + 1);
+        icon = s.alternatief
+          ? (isHotel ? alternatiefVerblijfMarker() : alternatiefCampingMarker())
+          : (isHotel ? verblijfMarker((s.dayIdx ?? 0) + 1) : campingMarker((s.dayIdx ?? 0) + 1));
         const camping = (s.raw && typeof s.raw === 'object') ? s.raw : {};
         const dag = dagLijst[s.dayIdx ?? 0] || {};
         const campingNaam = s.label || camping.naam || (isHotel ? 'Accommodatie' : 'Camping');
@@ -1151,7 +1156,7 @@ export default function InteractieveKaart({
         popup = `<div style="font-family:inherit;font-size:12px;width:268px;max-width:100%;">
             <img class="rex-popup-photo" src="${esc(campingFoto)}" alt="${esc(campingNaam)}" onerror="this.onerror=null;this.src='${isHotel ? 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=85' : 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=800&q=85'}'" />
             <div class="rex-popup-kicker">
-              ${esc(typeLabel)}${s.alternatief ? ' · alternatief' : ''}${s.dayIdx !== undefined ? ` · ${esc(dayLabels[s.dayIdx] || 'Overnachting')}` : ''}${typeof nachten === 'number' && !isHotel ? ` · ${nachten} ${nachten === 1 ? 'nacht' : 'nachten'}` : ''}
+              ${s.alternatief ? `Niet gepland · alternatief ${esc(typeLabel.toLowerCase())}` : esc(typeLabel)}${s.dayIdx !== undefined ? ` · ${esc(dayLabels[s.dayIdx] || 'Overnachting')}` : ''}${typeof nachten === 'number' && !isHotel ? ` · ${nachten} ${nachten === 1 ? 'nacht' : 'nachten'}` : ''}
             </div>
             <div class="rex-popup-title">${esc(campingNaam)}</div>
             ${campingPlaats ? `<div class="rex-popup-sub">📍 ${esc(campingPlaats)}</div>` : ''}
@@ -1461,10 +1466,16 @@ export default function InteractieveKaart({
     openGoogleMapsUrl();
   };
 
-  const campingStops = stopsResolved.filter((s) => s.kind === 'camping');
-  const verblijfStops = stopsResolved.filter((s) => s.kind === 'verblijf');
+  const campingStops = stopsResolved.filter((s) => s.kind === 'camping' && !s.alternatief);
+  const verblijfStops = stopsResolved.filter((s) => s.kind === 'verblijf' && !s.alternatief);
+  const alternatieveStops = stopsResolved.filter((s) => Boolean(s.alternatief));
+  const alleLodgingNamen = new Set(
+    stopsResolved
+      .filter((s) => s.kind === 'camping' || s.kind === 'verblijf')
+      .map((s) => s.label.toLowerCase())
+  );
   const onGeplandeCampings = voorzieningen.filter(
-    (v) => v.type === 'camping' && !campingStops.some((c) => c.label.toLowerCase() === v.naam.toLowerCase())
+    (v) => v.type === 'camping' && !alleLodgingNamen.has(v.naam.toLowerCase())
   );
 
   /* ---------- Render ---------- */
@@ -1803,6 +1814,65 @@ export default function InteractieveKaart({
                               title={`Bekijk & boek ${verblijfTypeLabel(verblijfType).toLowerCase()}`}
                             >
                               Boek ↗
+                            </a>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Alternatieve accommodaties: niet gepland, individueel te verbergen */}
+                {alternatieveStops.length > 0 && (
+                  <div className="border-t border-gray-100 mt-1.5 pt-1.5">
+                    <div className="flex items-center justify-between px-1 pb-1">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-[#0B2735]">Nog niet gepland · accommodaties</span>
+                      <span className="text-[10px] text-gray-400 font-bold">{alternatieveStops.length}</span>
+                    </div>
+                    <div className="max-h-[110px] overflow-y-auto space-y-0.5 pr-0.5">
+                      {alternatieveStops.map((s) => {
+                        const isHotel = s.kind === 'verblijf';
+                        const verblijfType = s.verblijfType || (isHotel ? 'hotel' : 'camping');
+                        const plaats = String(s.raw?.plaats || s.raw?.regio || '').trim();
+                        const links = isHotel
+                          ? getVerblijfLinks(s.label, plaats, verblijfType, s.raw?.affiliateUrl || s.raw?.website)
+                          : getCampingLinks(s.label, plaats, s.raw?.affiliateUrl || null);
+                        const verborgen = Boolean(verborgenMarkers[s.key]);
+                        return (
+                          <div key={s.key} className={`flex items-center gap-0.5 rounded-md px-1 py-1 hover:bg-gray-50 transition ${verborgen ? 'opacity-45' : ''}`}>
+                            <button
+                              type="button"
+                              onClick={() => focusStop(s.key, s.pos, s.query)}
+                              className="flex min-w-0 flex-1 items-center gap-2 text-left cursor-pointer"
+                              title="Niet gepland — klik om te tonen"
+                            >
+                              <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full shadow-sm ${isHotel ? 'bg-gradient-to-br from-[#6B5B4B] to-[#3E2A19] text-[#FFF8E7]' : 'bg-gradient-to-br from-[#1790AC] to-[#0B6177] text-[#ECFEFF]'} ring-1 ring-white/30`}>
+                                {isHotel ? <BedDouble className="w-2.5 h-2.5" /> : <Tent className="w-2.5 h-2.5" />}
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate text-[10px] font-bold text-[#0B2735]">{s.label}</span>
+                                <span className="block text-[9px] font-bold text-[#0B6F89]">
+                                  Niet gepland{s.dayIdx !== undefined ? ` · ${dayLabels[s.dayIdx] || `Dag ${s.dayIdx + 1}`}` : ''} · {verblijfTypeLabel(verblijfType)}
+                                </span>
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleMarkerVerborgen(s.key)}
+                              className="shrink-0 p-1 rounded hover:bg-gray-200 text-gray-500 cursor-pointer"
+                              title={verborgen ? 'Alternatief op kaart tonen' : 'Alternatief op kaart verbergen'}
+                              aria-label={verborgen ? 'Alternatief op kaart tonen' : 'Alternatief op kaart verbergen'}
+                            >
+                              {verborgen ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                            </button>
+                            <a
+                              href={links.directUrl || links.zoekUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="shrink-0 rounded-md border border-[#D6A63A]/40 bg-[#FFF8E6] px-1.5 py-0.5 text-[9px] font-black text-[#7A5514] hover:bg-[#FFF1CC]"
+                              title={isHotel ? `Bekijk & boek ${verblijfTypeLabel(verblijfType).toLowerCase()}` : 'Zoek & boek camping'}
+                            >
+                              {links.directUrl ? 'Boek ↗' : 'Zoek ↗'}
                             </a>
                           </div>
                         );
