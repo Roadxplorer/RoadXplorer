@@ -3087,7 +3087,11 @@ export default function ReisDashboard({
             variant="dashboard"
             landen={profiel?.multiCountryLijst || []}
             voertuig={maakRouteVoertuigContext(profiel || {})}
-            geenApiCalls={Boolean(isOpgeslagenReis)}
+            geenApiCalls={Boolean(
+              isOpgeslagenReis
+              && Array.isArray((kaartRoute || (profiel as any)?.kaartRoute)?.geometry)
+              && ((kaartRoute || (profiel as any)?.kaartRoute)?.geometry as any[]).length > 1
+            )}
             opgeslagenRoute={kaartRoute || (profiel as any)?.kaartRoute || null}
             onRouteCalculated={(route) => {
               setKaartRoute(route);
