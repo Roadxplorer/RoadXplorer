@@ -148,14 +148,20 @@ export async function POST(request: Request) {
           if (c) coordPerDag.set(m.dagIdx, c);
         }
       }
+      const leesRoutePunten = (lijst: unknown): Array<{ lat: number; lng: number }> =>
+        (Array.isArray(lijst) ? lijst : [])
+          .map((p: any) =>
+            Array.isArray(p)
+              ? { lat: Number(p[0]), lng: Number(p[1]) }
+              : { lat: Number(p?.lat), lng: Number(p?.lng ?? p?.lon) }
+          )
+          .filter((p: { lat: number; lng: number }) =>
+            Number.isFinite(p.lat) && Number.isFinite(p.lng) && p.lat >= -90 && p.lat <= 90 && p.lng >= -180 && p.lng <= 180
+          );
+
       const dagEindpunten = [...coordPerDag.values()];
-      const routePunten = dagEindpunten.length > 0
-        ? dagEindpunten
-        : Array.isArray(body.routePunten)
-          ? body.routePunten
-              .map((p: any) => ({ lat: Number(p?.lat), lng: Number(p?.lng ?? p?.lon) }))
-              .filter((p: any) => Number.isFinite(p.lat) && Number.isFinite(p.lng))
-          : [];
+      const opgegevenRoutePunten = leesRoutePunten(body.routePunten);
+      const routePunten = opgegevenRoutePunten.length > 0 ? opgegevenRoutePunten : dagEindpunten;
       if (routePunten.length === 0) {
         return NextResponse.json({ success: true, reisvoorzieningen: [] });
       }
@@ -165,22 +171,41 @@ export async function POST(request: Request) {
         : null;
       const metCampings = campingStrategie ? campingStrategie !== 'geen' : profielObj.campingOvernachtingen !== false;
       const alleenCampings = body.alleenCampings === true;
+      const alleenPraktisch = body.alleenPraktisch === true;
       const focusDag = Number.isInteger(Number(body.focusDag)) ? Number(body.focusDag) : null;
       const focusLat = Number(body.focusLat);
       const focusLng = Number(body.focusLng);
       const focusPunt = Number.isFinite(focusLat) && Number.isFinite(focusLng)
         ? { lat: focusLat, lng: focusLng }
         : null;
-      const kandidatenTypes = alleenCampings
-        ? (['camping', 'camperplaats'] as Array<'camping' | 'camperplaats'>)
-        : metCampings
+      const kandidatenTypes = alleenPraktisch
+        ? []
+        : alleenCampings
           ? (['camping', 'camperplaats'] as Array<'camping' | 'camperplaats'>)
-          : [];
+          : metCampings
+            ? (['camping', 'camperplaats'] as Array<'camping' | 'camperplaats'>)
+            : [];
+
+      // Ferryhighlights bevatten vaak de veerhaven/overtochtlocatie. Gebruik
+      // die punten als extra zoekfocus voor OSM-ferryverbindingen.
+      const ferryFocusPunten: Array<{ lat: number; lng: number }> = [];
+      dagPlanningsLijst.forEach((dag: any) => {
+        const highlights = Array.isArray(dag?.extraHighlights) ? dag.extraHighlights : [];
+        highlights.forEach((h: any) => {
+          const hint = h?.ferryNodig === true
+            || h?.island === true
+            || /ferry|veerboot|overtocht|pont/i.test(`${String(h?.categorie || '')} ${String(h?.ferryNaam || '')}`);
+          if (!hint) return;
+          const lat = Number(h?.lat);
+          const lng = Number(h?.lng ?? h?.lon);
+          if (Number.isFinite(lat) && Number.isFinite(lng)) ferryFocusPunten.push({ lat, lng });
+        });
+      });
 
       const [kandidaten, osmVoorzieningen] = await Promise.all([
         kandidatenTypes.length > 0
           ? haalLodgingKandidaten({
-              routePunten: body.routePunten && Array.isArray(body.routePunten) ? routePunten : dagEindpunten,
+              routePunten,
               dagEindpunten: focusPunt ? [focusPunt] : dagEindpunten,
               dagNr: focusDag || undefined,
               types: kandidatenTypes,
@@ -190,7 +215,9 @@ export async function POST(request: Request) {
               minKandidaten: 5,
             }).catch(() => [])
           : Promise.resolve([]),
-        alleenCampings ? Promise.resolve([]) : haalOsmVoorzieningen(routePunten, 12).catch(() => []),
+        alleenCampings
+          ? Promise.resolve([])
+          : haalOsmVoorzieningen(routePunten, 12, { extraFerryPunten: ferryFocusPunten }).catch(() => []),
       ]);
 
       const lodgingVoorzieningen = (kandidaten || []).map((k) => ({
@@ -204,6 +231,7 @@ export async function POST(request: Request) {
         beschrijving: k.bron === 'tradetracker'
           ? `TradeTracker${k.offer?.price != null ? ` • €${k.offer.price}` : ''}`
           : 'OpenStreetMap-fallback • zoek & boek',
+        website: k.website || undefined,
         gratis: k.type === 'camperplaats',
       }));
 

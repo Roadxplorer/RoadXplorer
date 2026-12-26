@@ -434,14 +434,23 @@ export default function InteractieveKaart({
     [reisvoorzieningen]
   );
 
-  const laadReisvoorzieningen = async () => {
+  type LaadVoorzieningenOpties = {
+    stil?: boolean;
+    alleenPraktisch?: boolean;
+    punten?: LatLng[];
+  };
+
+  const laadReisvoorzieningen = async (opties: LaadVoorzieningenOpties = {}) => {
     if (rexUitgeschakeld) {
-      setToast('ReX is niet beschikbaar bij voorbeeldreizen');
+      if (!opties.stil) setToast('ReX is niet beschikbaar bij voorbeeldreizen');
       return;
     }
     if (voorzieningenBusy) return;
     setVoorzieningenBusy(true);
     try {
+      const bronPunten = opties.punten ?? routeLine ?? [];
+      const stap = Math.max(1, Math.ceil(bronPunten.length / 300));
+      const routeVoorApi = bronPunten.filter((_, i) => i % stap === 0 || i === bronPunten.length - 1);
       const res = await fetch('/api/rex', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -451,22 +460,36 @@ export default function InteractieveKaart({
           bestemming,
           vertrekLocatie: vertrek,
           landen,
+          ...(routeVoorApi.length > 0 ? { routePunten: routeVoorApi } : {}),
+          ...(opties.alleenPraktisch ? { alleenPraktisch: true } : {}),
         }),
       });
       const data = await res.json();
       const nieuw = parseReisvoorzieningen(data?.reisvoorzieningen);
-      if (nieuw.length > 0 && onReisvoorzieningenChange) {
-        await onReisvoorzieningenChange(nieuw);
-        setToast(`ReX vond ${nieuw.length} voorzieningen langs de route`);
-      } else if (nieuw.length === 0) {
-        setToast('Geen voorzieningen gevonden langs de route');
+      if (nieuw.length === 0) {
+        if (!opties.stil) setToast('Geen voorzieningen gevonden langs de route');
+        return;
+      }
+      const bestaand = parseReisvoorzieningen(reisvoorzieningen);
+      const samen = opties.alleenPraktisch
+        ? [
+            ...bestaand.filter((v) => v.type === 'camping' || v.type === 'camperplaats'),
+            ...nieuw,
+          ]
+        : nieuw;
+      if (onReisvoorzieningenChange) {
+        await onReisvoorzieningenChange(samen);
+        if (!opties.stil) setToast(`ReX vond ${nieuw.length} voorzieningen langs de route`);
       }
     } catch {
-      setToast('Kon voorzieningen niet laden');
+      if (!opties.stil) setToast('Kon voorzieningen niet laden');
     } finally {
       setVoorzieningenBusy(false);
     }
   };
+  const laadReisvoorzieningenRef = useRef(laadReisvoorzieningen);
+  laadReisvoorzieningenRef.current = laadReisvoorzieningen;
+  const autoVoorzieningenRef = useRef('');
 
   const zichtbareVoorzieningen = useMemo(
     () =>
@@ -477,7 +500,7 @@ export default function InteractieveKaart({
         if ((v.type === 'camping' || v.type === 'camperplaats') && !laagZichtbaar.campings) return false;
         if (v.type === 'camperplaats' && !showCamperplaats) return false;
         if (verborgenMarkers[`rv-${v.id}`]) return false;
-        if (kaartDag !== 'alle') {
+        if (kaartDag !== 'alle' && (v.type === 'camping' || v.type === 'camperplaats')) {
           if (typeof v.aanbevolenDag !== 'number' || v.aanbevolenDag !== kaartDag + 1) return false;
         }
         return true;
@@ -855,6 +878,25 @@ export default function InteractieveKaart({
   }, [stopsResolved, highlightsResolved, planned]);
   const routeKey = JSON.stringify(routePoints);
 
+  // Tankstations, supermarkten en ferries worden automatisch geladen zodra
+  // een reis een dagplanning heeft. Handmatig verversen blijft mogelijk via
+  // de knop in de legenda. Bij voorbeeldreizen (ReX uitgeschakeld) niet.
+  const autoVoorzieningenSleutel = `${bestemming}|${dagLijst.length}|${dagLijst[dagLijst.length - 1]?.eindpunt || ''}`;
+  useEffect(() => {
+    if (rexUitgeschakeld || !onReisvoorzieningenChange || dagLijst.length === 0 || voorzieningenBusy) return;
+    const heeftTankstation = voorzieningen.some((v) => v.type === 'tankstation');
+    const heeftSupermarkt = voorzieningen.some((v) => v.type === 'supermarkt');
+    if (heeftTankstation && heeftSupermarkt) return;
+    if (autoVoorzieningenRef.current === autoVoorzieningenSleutel) return;
+    autoVoorzieningenRef.current = autoVoorzieningenSleutel;
+    void laadReisvoorzieningenRef.current({
+      stil: true,
+      alleenPraktisch: true,
+      punten: routeLine && routeLine.length > 1 ? routeLine : routePoints,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rexUitgeschakeld, onReisvoorzieningenChange, dagLijst, voorzieningenBusy, voorzieningen, autoVoorzieningenSleutel, routeLine, routePoints]);
+
   useEffect(() => {
     if (routePoints.length < 2) {
       setRouteLine(null);
@@ -1197,8 +1239,25 @@ export default function InteractieveKaart({
       if (kaartDag !== 'alle' && (!isPlanned || plannedDay !== kaartDag)) return;
       if (verborgenMarkers[`hl-${h.key}`]) return;
       const icon = isPlanned ? highlightPlannedMarker(plannedDay !== undefined ? plannedDay + 1 : undefined) : highlightAvailableMarker();
-      const ferryWarning = (h.island || h.ferryNodig)
+      const ferryNodig = Boolean(h.island || h.ferryNodig);
+      const ferryWarning = ferryNodig
         ? `<div style="margin-top:7px;padding:6px 8px;border-radius:8px;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.45);color:#FDE68A;font-size:10px;font-weight:800;">⚠ Eilandhighlight – veerboot nodig${h.ferryInfo ? ` · ${esc(h.ferryInfo)}` : ''}</div>`
+        : '';
+      const ferryWebsite = typeof h.raw?.ferryWebsite === 'string' && /^https?:\/\//i.test(h.raw.ferryWebsite)
+        ? h.raw.ferryWebsite
+        : '';
+      const ferryBoekQuery = [
+        'veerboot boeken',
+        h.raw?.ferryNaam,
+        h.raw?.ferryMaatschappij,
+        h.raw?.ferryVertrekhaven && h.raw?.ferryAankomsthaven
+          ? `${h.raw.ferryVertrekhaven} ${h.raw.ferryAankomsthaven}`
+          : h.raw?.ferryVertrekhaven,
+      ].filter(Boolean).join(' ') || `veerboot ${h.naam}`;
+      const ferryBoekUrl = ferryWebsite
+        || `https://www.google.com/search?q=${encodeURIComponent(ferryBoekQuery)}`;
+      const ferryBoekLink = ferryNodig
+        ? `<div style="margin-top:6px;"><a class="rex-popup-btn rex-popup-btn--teal" href="${esc(ferryBoekUrl)}" target="_blank" rel="noreferrer" style="display:inline-flex;">${ferryWebsite ? 'Website / boeken ↗' : 'Veerboot zoeken / boeken ↗'}</a></div>`
         : '';
 
       const el = document.createElement('div');
@@ -1235,6 +1294,7 @@ export default function InteractieveKaart({
             </button>
             <button class="rex-popup-btn" data-role="info" title="Maps">Maps ↗</button>
           </div>
+          ${ferryBoekLink}
         </div>`;
       const btnAdd = el.querySelector('[data-role="add"]') as HTMLButtonElement;
       const btnInfo = el.querySelector('[data-role="info"]') as HTMLButtonElement;
@@ -1286,19 +1346,28 @@ export default function InteractieveKaart({
           ? 'Camping (suggestie)'
           : v.type === 'camperplaats'
           ? (v.gratis ? 'Gratis camperplaats' : 'Camperplaats')
-          : 'Ferry';
+          : 'Veerboot / overtocht';
       const dag = typeof v.aanbevolenDag === 'number' && dayLabels[v.aanbevolenDag - 1]
         ? `<div class="rex-popup-sub" style="margin-top:4px;">${esc(dayLabels[v.aanbevolenDag - 1])}</div>`
         : '';
       const isKamperen = v.type === 'camping' || v.type === 'camperplaats';
       const vLinks = isKamperen
-        ? getCampingLinks(v.naam, v.plaats || '', (v as any).affiliateUrl || (v as any).website || null)
+        ? getCampingLinks(v.naam, v.plaats || '', v.website || null)
         : null;
+      const vWebsite = typeof v.website === 'string' && /^https?:\/\//i.test(v.website) ? v.website : '';
+      const ferryBoekUrl = vWebsite
+        || `https://www.google.com/search?q=${encodeURIComponent('veerboot boeken ' + v.naam + ' ' + (v.plaats || ''))}`;
       const boekLink = v.type === 'ferry'
-        ? `<a class="rex-popup-btn rex-popup-btn--teal" href="https://www.google.com/search?q=${encodeURIComponent('veerboot boeken ' + v.naam + ' ' + (v.plaats || ''))}" target="_blank" rel="noreferrer">Boek online ↗</a>`
+        ? `<a class="rex-popup-btn rex-popup-btn--teal" href="${esc(ferryBoekUrl)}" target="_blank" rel="noreferrer">${vWebsite ? 'Website / boeken ↗' : 'Zoek &amp; boek ↗'}</a>`
         : vLinks
           ? `<a class="rex-popup-btn rex-popup-btn--gold" href="${esc(vLinks.directUrl || vLinks.zoekUrl)}" target="_blank" rel="noreferrer">${vLinks.directUrl ? 'Boek camping ↗' : 'Zoek &amp; boek ↗'}</a>`
           : '';
+      const websiteLink = vWebsite && !isKamperen && v.type !== 'ferry'
+        ? `<a class="rex-popup-btn" href="${esc(vWebsite)}" target="_blank" rel="noreferrer">Website ↗</a>`
+        : '';
+      const operatorRegel = v.operator && !(v.beschrijving || '').toLowerCase().includes(v.operator.toLowerCase())
+        ? `<div class="rex-popup-sub">Exploitant: ${esc(v.operator)}</div>`
+        : '';
       const kampeerFoto = isKamperen ? 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=800&q=85' : '';
       const mapsUrl = vLinks
         ? vLinks.mapsUrl
@@ -1308,10 +1377,12 @@ export default function InteractieveKaart({
           <div class="rex-popup-kicker" style="color:#E9C16F;">${label}${v.gratis ? ' · Gratis' : ''}</div>
           <div class="rex-popup-title">${esc(v.naam)}</div>
           ${v.plaats ? `<div class="rex-popup-sub">📍 ${esc(v.plaats)}</div>` : ''}
+          ${operatorRegel}
           ${v.beschrijving ? `<div class="rex-popup-text">${esc(v.beschrijving)}</div>` : ''}
           ${dag}
           <div class="rex-popup-actions">
             ${boekLink}
+            ${websiteLink}
             <a class="rex-popup-btn" href="${esc(mapsUrl)}" target="_blank" rel="noreferrer">${isKamperen ? 'Navigeer ↗' : 'Open in Maps ↗'}</a>
           </div>
         </div>`;
@@ -1667,7 +1738,7 @@ export default function InteractieveKaart({
 
                   <button
                     type="button"
-                    onClick={laadReisvoorzieningen}
+                    onClick={() => { void laadReisvoorzieningen(); }}
                     disabled={voorzieningenBusy || rexUitgeschakeld}
                     title={rexUitgeschakeld ? 'ReX is niet beschikbaar bij voorbeeldreizen' : undefined}
                     className="mt-1 w-full bg-[#EBF5F6] hover:bg-teal-100 text-[#0B7A7B] border border-teal-200 rounded-lg px-2 py-1.5 text-[10px] font-extrabold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-default"
@@ -2352,7 +2423,7 @@ export default function InteractieveKaart({
                 </button>
                 <button
                   type="button"
-                  onClick={laadReisvoorzieningen}
+                  onClick={() => { void laadReisvoorzieningen(); }}
                   disabled={voorzieningenBusy || rexUitgeschakeld}
                   title={rexUitgeschakeld ? 'ReX is niet beschikbaar bij voorbeeldreizen' : undefined}
                   className="mt-1 w-full bg-white/10 hover:bg-white/20 text-white rounded-lg px-2 py-1.5 text-[10px] font-extrabold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-default border border-white/15"

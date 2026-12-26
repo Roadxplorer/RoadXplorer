@@ -10,6 +10,8 @@ export interface Reisvoorziening {
   aanbevolenDag?: number;
   beschrijving?: string;
   gratis?: boolean;
+  website?: string;
+  operator?: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -18,6 +20,24 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function text(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+}
+
+function websiteUrl(value: unknown): string | undefined {
+  const raw = text(value)?.split(';')[0]?.trim();
+  if (!raw) return undefined;
+  const metProtocol = /^https?:\/\//i.test(raw)
+    ? raw
+    : /^[a-z0-9.-]+\.[a-z]{2,}(\/|$)/i.test(raw)
+      ? `https://${raw}`
+      : '';
+  if (!metProtocol) return undefined;
+  try {
+    const url = new URL(metProtocol);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return undefined;
+    return url.toString();
+  } catch {
+    return undefined;
+  }
 }
 
 function coordinate(value: unknown, min: number, max: number): number | undefined {
@@ -87,6 +107,8 @@ export function parseReisvoorzieningen(value: unknown): Reisvoorziening[] {
       : undefined;
     const plaats = text(item.plaats);
     const beschrijving = text(item.beschrijving);
+    const website = websiteUrl(item.website ?? item.url);
+    const operator = text(item.operator) || text(item.maatschappij);
     const gratis = item.gratis === true || type === 'camperplaats';
 
     voorzieningen.push({
@@ -99,6 +121,8 @@ export function parseReisvoorzieningen(value: unknown): Reisvoorziening[] {
       ...(aanbevolenDag ? { aanbevolenDag } : {}),
       ...(beschrijving ? { beschrijving } : {}),
       ...(gratis ? { gratis: true } : {}),
+      ...(website ? { website } : {}),
+      ...(operator ? { operator } : {}),
     });
   });
 

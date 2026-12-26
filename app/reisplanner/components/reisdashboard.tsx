@@ -3174,7 +3174,22 @@ export default function ReisDashboard({
             reisvoorzieningen={profiel?.reisvoorzieningen || []}
             onReisvoorzieningenChange={async (reisvoorzieningen) => {
               if (onUpdateReisvoorzieningen) await onUpdateReisvoorzieningen(reisvoorzieningen);
-              setProfiel?.((prev: any) => ({ ...prev, reisvoorzieningen }));
+              const updated_at = new Date().toISOString();
+              setProfiel?.((prev: any) => ({ ...prev, reisvoorzieningen, updated_at }));
+              if (onSaveReiscode && !isSharedMode && reisCode) {
+                try {
+                  // Alleen voorzieningen bijwerken; de server merget dit in de
+                  // bestaande reis zodat dagplanning/wijzigingen niet worden
+                  // overschreven door een mogelijk verouderde profielsnapshot.
+                  await onSaveReiscode({
+                    reisvoorzieningen,
+                    bestemming: profiel?.bestemming || bestemming,
+                    updated_at,
+                  });
+                } catch {
+                  /* de kaart blijft de geladen voorzieningen tonen */
+                }
+              }
             }}
             onAddHighlight={addHighlightToDag}
             variant="dashboard"
