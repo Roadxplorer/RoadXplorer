@@ -17,6 +17,32 @@
   display: none !important;
 }
 
+/* Leaflet/OSM-attributie in RoadXplorer-huisstijl */
+.leaflet-container .leaflet-control-attribution {
+  background: rgba(7, 25, 35, 0.82) !important;
+  color: rgba(255, 255, 255, 0.72) !important;
+  font-family: inherit !important;
+  font-size: 9px !important;
+  font-weight: 600 !important;
+  line-height: 1.35 !important;
+  padding: 2px 8px !important;
+  margin: 0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-right: 0;
+  border-bottom: 0;
+  border-top-left-radius: 10px;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 4px 14px -8px rgba(0, 0, 0, 0.6);
+}
+.leaflet-container .leaflet-control-attribution a {
+  color: #e9c16f !important;
+  font-weight: 800 !important;
+  text-decoration: none !important;
+}
+.leaflet-container .leaflet-control-attribution a:hover {
+  text-decoration: underline !important;
+}
+
 @theme inline {
   --color-navy: #0b2735;
   --color-teal: #0b7a7b;

@@ -19,6 +19,8 @@ export interface RouteResult {
   durationMin: number;
   geometry: [number, number][];
   source: RouteSource;
+  /** True als de route met een voertuigspecifiek profiel (HGV) is berekend. */
+  voertuigSpecifiek: boolean;
 }
 
 const ORS_BASE_URL = 'https://api.openrouteservice.org/v2/directions';
@@ -183,35 +185,73 @@ async function haalOsrmRouteFallback(
   'use cache';
   cacheLife('days');
 
-  const coordStr = puntenKey
-    .split(';')
-    .map((paar) => {
-      const [lat, lng] = paar.split(',').map(Number);
-      return `${lng},${lat}`;
-    })
-    .join(';');
-  const response = await fetch(
-    `${OSRM_BASE_URL}/route/v1/driving/${coordStr}?overview=full&geometries=geojson&alternatives=false&steps=false`,
-    {
-      headers: { 'User-Agent': 'RoadXplorer route-service' },
-      signal: AbortSignal.timeout(10000),
+  const punten = puntenKey.split(';').map((paar) => {
+    const [lat, lng] = paar.split(',').map(Number);
+    return [lat, lng] as [number, number];
+  });
+
+  // OSRM's publieke demo-server weigert lange routes met te veel waypoints.
+  // Knip lange reizen in segmenten (max. 80 punten per request) en voeg de
+  // geometrieën aaneen, zodat ook 20-30 daagse reizen een echte routelijn krijgen.
+  const MAX_PUNTEN_PER_SEGMENT = 80;
+  if (punten.length <= MAX_PUNTEN_PER_SEGMENT) {
+    const coordStr = punten.map(([lat, lng]) => `${lng},${lat}`).join(';');
+    const response = await fetch(
+      `${OSRM_BASE_URL}/route/v1/driving/${coordStr}?overview=full&geometries=geojson&alternatives=false&steps=false`,
+      {
+        headers: { 'User-Agent': 'RoadXplorer route-service' },
+        signal: AbortSignal.timeout(10000),
+      }
+    );
+    if (!response.ok) throw new Error(`OSRM gaf status ${response.status}`);
+    const data = await response.json();
+    const route = data?.routes?.[0];
+    const distance = Number(route?.distance);
+    const duration = Number(route?.duration);
+    const geometry = decodeGeometry(route?.geometry);
+    if (!Number.isFinite(distance) || !Number.isFinite(duration) || distance <= 0 || duration <= 0 || geometry.length < 2) {
+      throw new Error('OSRM gaf geen geldige route');
     }
-  );
-  if (!response.ok) {
-    throw new Error(`OSRM gaf status ${response.status}`);
+    return {
+      distanceKm: Math.max(1, Math.round(distance / 1000)),
+      durationMin: Math.max(1, Math.round(duration / 60)),
+      geometry,
+    };
   }
-  const data = await response.json();
-  const route = data?.routes?.[0];
-  const distance = Number(route?.distance);
-  const duration = Number(route?.duration);
-  const geometry = decodeGeometry(route?.geometry);
-  if (!Number.isFinite(distance) || !Number.isFinite(duration) || distance <= 0 || duration <= 0 || geometry.length < 2) {
-    throw new Error('OSRM gaf geen geldige route');
+
+  let totaalAfstand = 0;
+  let totaalDuur = 0;
+  const volledigeGeometrie: [number, number][] = [];
+  for (let start = 0; start < punten.length - 1; start += MAX_PUNTEN_PER_SEGMENT - 1) {
+    const segment = punten.slice(start, Math.min(punten.length, start + MAX_PUNTEN_PER_SEGMENT));
+    if (segment.length < 2) break;
+    const coordStr = segment.map(([lat, lng]) => `${lng},${lat}`).join(';');
+    const response = await fetch(
+      `${OSRM_BASE_URL}/route/v1/driving/${coordStr}?overview=full&geometries=geojson&alternatives=false&steps=false`,
+      {
+        headers: { 'User-Agent': 'RoadXplorer route-service' },
+        signal: AbortSignal.timeout(10000),
+      }
+    );
+    if (!response.ok) throw new Error(`OSRM gaf status ${response.status}`);
+    const data = await response.json();
+    const route = data?.routes?.[0];
+    const distance = Number(route?.distance);
+    const duration = Number(route?.duration);
+    const geometry = decodeGeometry(route?.geometry);
+    if (!Number.isFinite(distance) || !Number.isFinite(duration) || distance <= 0 || duration <= 0 || geometry.length < 2) {
+      throw new Error('OSRM gaf geen geldige route');
+    }
+    totaalAfstand += distance;
+    totaalDuur += duration;
+    const startIndex = volledigeGeometrie.length > 0 && geometry.length > 1 ? 1 : 0;
+    for (let i = startIndex; i < geometry.length; i += 1) volledigeGeometrie.push(geometry[i]);
   }
+  if (volledigeGeometrie.length < 2) throw new Error('OSRM gaf geen geldige route');
   return {
-    distanceKm: Math.max(1, Math.round(distance / 1000)),
-    durationMin: Math.max(1, Math.round(duration / 60)),
-    geometry,
+    distanceKm: Math.max(1, Math.round(totaalAfstand / 1000)),
+    durationMin: Math.max(1, Math.round(totaalDuur / 60)),
+    geometry: volledigeGeometrie,
   };
 }
 
@@ -227,6 +267,7 @@ export async function berekenVoertuigRoute(
       durationMin: 0,
       geometry: withGeometry ? schonePunten.map((punt) => [punt.lat, punt.lng] as [number, number]) : [],
       source: 'estimate',
+      voertuigSpecifiek: false,
     };
   }
 
@@ -252,6 +293,7 @@ export async function berekenVoertuigRoute(
         durationMin: ors.durationMin,
         geometry: withGeometry ? ors.geometry : [],
         source: 'ors',
+        voertuigSpecifiek: bepaalOrsProfiel(genormaliseerdVoertuig) === 'driving-hgv',
       };
     } catch {
       // Val terug op OSRM/schatting zodat de kaart en statistieken blijven werken.
@@ -265,6 +307,7 @@ export async function berekenVoertuigRoute(
       durationMin: osrm.durationMin,
       geometry: withGeometry ? osrm.geometry : [],
       source: 'osrm',
+      voertuigSpecifiek: false,
     };
   } catch {
     const schatting = schatRoute(schonePunten);
@@ -272,6 +315,7 @@ export async function berekenVoertuigRoute(
       ...schatting,
       geometry: withGeometry ? schonePunten.map((punt) => [punt.lat, punt.lng] as [number, number]) : [],
       source: 'estimate',
+      voertuigSpecifiek: false,
     };
   }
 }

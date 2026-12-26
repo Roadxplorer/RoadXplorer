@@ -23,7 +23,8 @@ import {
   Mouse,
   Eye,
   EyeOff,
-  ChevronDown
+  ChevronDown,
+  AlertTriangle
 } from 'lucide-react';
 import PremiumDashboardIcon from './premium-dashboard-icon';
 import { getCampingLinks } from '@/lib/campinglinks';
@@ -62,8 +63,22 @@ interface InteractieveKaartProps {
   /** Bij een geopende opgeslagen reis: geen route-/geocode-API-calls. */
   geenApiCalls?: boolean;
   /** Eerder opgeslagen routegeometrie uit de database. */
-  opgeslagenRoute?: { source?: string | null; geometry?: [number, number][] | null; routeKey?: string } | null;
-  onRouteCalculated?: (route: { source: string | null; geometry: [number, number][] | null; routeKey: string }) => void;
+  opgeslagenRoute?: {
+    source?: string | null;
+    geometry?: [number, number][] | null;
+    routeKey?: string;
+    start?: [number, number] | null;
+    dest?: [number, number] | null;
+    voertuigSpecifiek?: boolean;
+  } | null;
+  onRouteCalculated?: (route: {
+    source: string | null;
+    geometry: [number, number][] | null;
+    routeKey: string;
+    start?: [number, number] | null;
+    dest?: [number, number] | null;
+    voertuigSpecifiek?: boolean;
+  }) => void;
 }
 
 type StopKind = 'start' | 'camping' | 'verblijf' | 'dag' | 'dest';
@@ -322,6 +337,8 @@ export default function InteractieveKaart({
   );
   const onRouteCalculatedRef = useRef(onRouteCalculated);
   onRouteCalculatedRef.current = onRouteCalculated;
+  const [routeVoertuigSpecifiek, setRouteVoertuigSpecifiek] = useState<boolean>(Boolean(opgeslagenRoute?.voertuigSpecifiek));
+  const [googleWarningOpen, setGoogleWarningOpen] = useState(false);
   const [added, setAdded] = useState<Record<string, number>>({});
   const [toast, setToast] = useState<string | null>(null);
   const [geoBusy, setGeoBusy] = useState(false);
@@ -698,20 +715,32 @@ export default function InteractieveKaart({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stops, highlights]);
 
-  const stopsResolved = useMemo(
-    () =>
-      stops.map((s) => {
-        let pos: LatLng | null = s.coords ?? coordsMap[s.query] ?? null;
-        const attempted = s.query in coordsMap || !s.query;
-        if (!pos && attempted) {
-          if (s.kind === 'start') pos = UTRECHT;
-          if (s.kind === 'dest') pos = destFallback;
-        }
-        return { ...s, pos };
-      }),
+  const stopsResolved = useMemo(() => {
+    const bewaardeStart: LatLng | null = Array.isArray(opgeslagenRoute?.start)
+      ? (opgeslagenRoute!.start as LatLng)
+      : Array.isArray(opgeslagenRoute?.geometry) && opgeslagenRoute!.geometry!.length > 1
+        ? (opgeslagenRoute!.geometry![0] as LatLng)
+        : null;
+    const laatsteDagCoord: LatLng | null = (() => {
+      const laatste = dagLijst[dagLijst.length - 1];
+      const lat = num(laatste?.eindpuntLat ?? laatste?.eindpuntCoords?.lat ?? laatste?.eindpunt_coords?.lat);
+      const lng = num(laatste?.eindpuntLng ?? laatste?.eindpuntCoords?.lng ?? laatste?.eindpunt_coords?.lng);
+      return lat !== null && lng !== null ? [lat, lng] : null;
+    })();
+    const bewaardeDest: LatLng | null = Array.isArray(opgeslagenRoute?.dest)
+      ? (opgeslagenRoute!.dest as LatLng)
+      : Array.isArray(opgeslagenRoute?.geometry) && opgeslagenRoute!.geometry!.length > 1
+        ? (opgeslagenRoute!.geometry![opgeslagenRoute!.geometry!.length - 1] as LatLng)
+        : laatsteDagCoord;
+    return stops.map((s) => {
+      let pos: LatLng | null = s.coords ?? coordsMap[s.query] ?? null;
+      const attempted = s.query in coordsMap || !s.query;
+      if (!pos && s.kind === 'start') pos = bewaardeStart || (attempted ? UTRECHT : null);
+      if (!pos && s.kind === 'dest') pos = bewaardeDest || (attempted ? destFallback : null);
+      return { ...s, pos };
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [stops, coordsMap, bestemming]
-  );
+  }, [stops, coordsMap, bestemming, opgeslagenRoute, geenApiCalls]);
 
   const highlightsResolved = useMemo(
     () => filteredHighlights.map((h) => ({ ...h, pos: h.coords ?? coordsMap[h.query] ?? null })),
@@ -815,6 +844,7 @@ export default function InteractieveKaart({
           ? bewaarde.source
           : null
       );
+      setRouteVoertuigSpecifiek(Boolean(bewaarde.voertuigSpecifiek));
       return;
     }
     // Opgeslagen reis: nooit een route-API aanroepen; teken de opgeslagen
@@ -822,6 +852,7 @@ export default function InteractieveKaart({
     if (geenApiCalls) {
       setRouteLine(null);
       setRouteSource(null);
+      setRouteVoertuigSpecifiek(Boolean(opgeslagenRoute?.voertuigSpecifiek));
       return;
     }
     const ctrl = new AbortController();
@@ -845,10 +876,19 @@ export default function InteractieveKaart({
           ? (d.geometry as [number, number][])
           : null;
         const bron = d.source === 'ors' || d.source === 'osrm' || d.source === 'estimate' ? d.source : null;
+        const voertuigSpecifiek = Boolean(d.voertuigSpecifiek);
         setRouteSource(bron);
         setRouteLine(d.source === 'estimate' ? null : geometrie);
-        if (bron && bron !== 'estimate' && Array.isArray(geometrie) && geometrie.length > 1) {
-          onRouteCalculatedRef.current?.({ source: bron, geometry: geometrie, routeKey });
+        setRouteVoertuigSpecifiek(voertuigSpecifiek);
+        if (bron) {
+          onRouteCalculatedRef.current?.({
+            source: bron,
+            geometry: d.source === 'estimate' ? null : (Array.isArray(geometrie) && geometrie.length > 1 ? geometrie : null),
+            routeKey,
+            start: routePoints[0] || null,
+            dest: routePoints[routePoints.length - 1] || null,
+            voertuigSpecifiek,
+          });
         }
       })
       .catch(() => {
@@ -1030,17 +1070,20 @@ export default function InteractieveKaart({
     // Start / camping / dag-eindpunt / bestemming
     stopsResolved.forEach((s) => {
       if (!s.pos) return;
-      // Alleen start, campings en hotels/accommodaties tonen; dagstops en bestemming blijven in de route.
-      if (s.kind !== 'start' && s.kind !== 'camping' && s.kind !== 'verblijf') return;
+      // Start, campings, accommodaties én de eindbestemming altijd als marker tonen.
+      if (s.kind !== 'start' && s.kind !== 'dest' && s.kind !== 'camping' && s.kind !== 'verblijf') return;
       if (s.kind === 'camping' && !laagZichtbaar.campings) return;
       if (s.kind === 'verblijf' && !laagZichtbaar.accommodaties) return;
-      if (s.kind !== 'start' && verborgenMarkers[s.key]) return;
-      if (s.kind !== 'start' && s.dayIdx !== undefined && kaartDag !== 'alle' && s.dayIdx !== kaartDag) return;
+      if (s.kind !== 'start' && s.kind !== 'dest' && verborgenMarkers[s.key]) return;
+      if (s.kind !== 'start' && s.kind !== 'dest' && s.dayIdx !== undefined && kaartDag !== 'alle' && s.dayIdx !== kaartDag) return;
       let icon;
       let popup = '';
       if (s.kind === 'start') {
         icon = startMarker();
         popup = `<div class="rex-popup-kicker">Startpunt</div><div class="rex-popup-title">${esc(s.label)}</div>`;
+      } else if (s.kind === 'dest') {
+        icon = destMarker();
+        popup = `<div class="rex-popup-kicker">Bestemming</div><div class="rex-popup-title">${esc(s.label)}</div>`;
       } else if (s.kind === 'camping' || s.kind === 'verblijf') {
         const isHotel = s.kind === 'verblijf';
         icon = isHotel ? verblijfMarker((s.dayIdx ?? 0) + 1) : campingMarker((s.dayIdx ?? 0) + 1);
@@ -1362,21 +1405,31 @@ export default function InteractieveKaart({
     }
   };
 
-  const openGoogleMapsDirections = () => {
+  const openGoogleMapsUrl = () => {
+    const startStop = stopsResolved.find((s) => s.kind === 'start');
+    const destStop = stopsResolved.find((s) => s.kind === 'dest');
+    const origin = startStop?.pos ? `${startStop.pos[0]},${startStop.pos[1]}` : vertrek;
+    const destination = destStop?.pos ? `${destStop.pos[0]},${destStop.pos[1]}` : bestemming;
     const waypoints = stopsResolved
-      .filter((s) => s.kind === 'camping' || s.kind === 'dag')
+      .filter((s) => (s.kind === 'camping' || s.kind === 'dag') && !s.alternatief)
       .map((s) => (s.pos ? `${s.pos[0]},${s.pos[1]}` : s.label))
       .slice(0, 9)
       .join('|');
-    if (/camper|caravan/i.test(String(voertuig?.voertuigType || ''))) {
-      const doorgaan = window.confirm('Let op: Google Maps houdt geen rekening met camper- of caravanafmetingen (hoogte, breedte, lengte en gewicht). Wil je toch in Google Maps openen? Gebruik anders de GPX-export voor een voertuiggeoptimaliseerde route.');
-      if (!doorgaan) return;
-    }
     const url =
-      `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(vertrek)}` +
-      `&destination=${encodeURIComponent(bestemming)}&travelmode=driving` +
+      `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}` +
+      `&destination=${encodeURIComponent(destination)}&travelmode=driving` +
       (waypoints ? `&waypoints=${encodeURIComponent(waypoints)}` : '');
     window.open(url, '_blank');
+  };
+
+  const openGoogleMapsDirections = () => {
+    // Alleen waarschuwen als de routering echt met een voertuigspecifiek
+    // HGV-profiel is berekend; bij een gewone auto/OSRM-fallback niet.
+    if (routeVoertuigSpecifiek) {
+      setGoogleWarningOpen(true);
+      return;
+    }
+    openGoogleMapsUrl();
   };
 
   const campingStops = stopsResolved.filter((s) => s.kind === 'camping');
@@ -1838,7 +1891,7 @@ export default function InteractieveKaart({
           </div>
         )}
 
-        <div className="absolute bottom-3 right-3 z-[400] pointer-events-auto">
+        <div className="absolute bottom-12 right-3 z-[400] pointer-events-auto">
           <button
             type="button"
             onClick={openGoogleMapsDirections}
@@ -1848,6 +1901,41 @@ export default function InteractieveKaart({
             <span>Open in Google Maps</span>
           </button>
         </div>
+
+        {googleWarningOpen && (
+          <div className="absolute inset-0 z-[1200] flex items-center justify-center bg-[#04151E]/65 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="google-warning-title">
+            <div className="w-full max-w-md rounded-2xl border border-[#D6A23A]/35 bg-gradient-to-br from-[#0B2735] via-[#0B3445] to-[#071F29] p-5 sm:p-6 text-white shadow-2xl">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#D6A23A]/40 bg-[#D6A23A]/15 text-[#E9C16F]">
+                  <AlertTriangle className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-[0.16em] text-[#E9C16F]">Google Maps</p>
+                  <h4 id="google-warning-title" className="mt-0.5 text-base font-black leading-snug">Voertuigspecifieke route</h4>
+                </div>
+              </div>
+              <p className="mt-3 text-xs leading-relaxed text-white/75">
+                Let op: Google Maps houdt geen rekening met camper- of caravanafmetingen (hoogte, breedte, lengte en gewicht). Wil je toch in Google Maps openen? Gebruik anders de GPX-export voor een voertuiggeoptimaliseerde route.
+              </p>
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setGoogleWarningOpen(false)}
+                  className="rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-xs font-black text-white hover:bg-white/20 cursor-pointer"
+                >
+                  Annuleren
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setGoogleWarningOpen(false); openGoogleMapsUrl(); }}
+                  className="rounded-xl bg-gradient-to-r from-[#E9C16F] to-[#D6A23A] px-4 py-2.5 text-xs font-black text-[#0B2735] hover:brightness-105 shadow-lg cursor-pointer"
+                >
+                  Toch openen
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
