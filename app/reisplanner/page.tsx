@@ -2244,8 +2244,8 @@ export default function ReisplannerPage() {
       // daardoor ruim binnen de Cloudflare-requestlimiet; de dagplanning,
       // highlights en voorzieningen worden daarna samengevoegd.
       const totaalDagen = Math.max(1, Number(aiProfiel?.totaalNachten) || 7);
-      const chunkGrootte = totaalDagen > 7 ? 5 : totaalDagen;
-      const MAX_POGINGEN_PER_DEEL = 4;
+      const chunkGrootte = totaalDagen > 7 ? 8 : totaalDagen;
+      const MAX_POGINGEN_PER_DEEL = 6;
       let deelStart = 1;
       let laatsteAiFout = '';
       const verzameldeDagen: any[] = [];
@@ -2341,7 +2341,9 @@ export default function ReisplannerPage() {
             console.error(`AI fetch error (deel ${deelStart}-${deelEind}, poging ${poging}):`, laatsteAiFout);
           }
           if (!deelGelukt && poging < MAX_POGINGEN_PER_DEEL) {
-            await new Promise((resolve) => setTimeout(resolve, Math.min(1500 + poging * 1000, 5000)));
+            // Exponentiële backoff met jitter voor tijdelijke AI-drukte.
+            const wachttijd = Math.min(3000 + poging * 3500, 20_000) + Math.floor(Math.random() * 1200);
+            await new Promise((resolve) => setTimeout(resolve, wachttijd));
           }
         }
 

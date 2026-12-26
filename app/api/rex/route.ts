@@ -11,7 +11,16 @@ import { haalOsmVoorzieningen } from '@/lib/osm-voorzieningen';
 
 async function vraagGeminiMetFallback(apiKey: string, payload: any, timeoutMs = 90_000) {
   const primairModel = envValue('GEMINI_MODEL').trim() || 'gemini-3.5-flash-lite';
-  const modellen = [...new Set([primairModel, 'gemini-3.5-flash-lite', 'gemini-3.8-flash'])];
+  const extraFallbacks = envValue('GEMINI_MODEL_FALLBACKS')
+    .split(',')
+    .map((m) => m.trim())
+    .filter(Boolean);
+  const modellen = [...new Set([
+    primairModel,
+    ...extraFallbacks,
+    'gemini-3.5-flash-lite',
+    'gemini-3.8-flash',
+  ])];
   let laatsteFout = 'Onbekende fout bij Gemini API';
 
   for (const model of modellen) {
@@ -29,10 +38,12 @@ async function vraagGeminiMetFallback(apiKey: string, payload: any, timeoutMs = 
       const data = await res.json();
       if (res.ok) return data;
       laatsteFout = data.error?.message || `HTTP ${res.status}`;
+      console.warn(`Gemini model ${model} gaf status ${res.status}: ${laatsteFout.slice(0, 160)}`);
       if (res.status === 400 || res.status === 401 || res.status === 403) break;
     } catch (err: any) {
       clearTimeout(timer);
       laatsteFout = err?.name === 'AbortError' ? 'Gemini-aanvraag duurde te lang.' : err.message;
+      console.warn(`Gemini model ${model} fetchfout: ${laatsteFout}`);
     }
   }
   throw new Error(laatsteFout);
@@ -805,7 +816,9 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
 - ${vorigeEindpunt ? `De vorige dag eindigde in ${vorigeEindpunt}; laat dag ${deelStart} hier logisch op aansluiten.` : `Start de reis vanuit ${vertrek}.`}
 - Nummer de dagen exact als "Dag ${deelStart}" tot en met "Dag ${deelEind}".
 - Laat 'interessanteBezienswaardighedenKaart' en 'reisvoorzieningen' in deze deelstap leeg ([]); die worden apart opgehaald. Richt je volledig op de dagplanning.
-- Zorg voor minimaal 1 concrete wandelroute per dag in deze deelplanning.`
+- Zorg voor 2-3 concrete wandelroutes per dag in deze deelplanning.
+- Laat "interesseBezienswaardighedenKaart" leeg ([]) en laat "reisvoorzieningen" leeg ([]); die worden apart opgehaald.
+- Geef per dag 2-3 hoogwaardige highlights in "extraHighlights" (niet meer).`
         : '';
 
       const prompt = `Je bent ReX, de exclusieve AI-roadtrip-expert en gecertificeerd route-architect van RoadXplorer.
@@ -961,10 +974,10 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
           generationConfig: {
             temperature: 0.3,
             responseMimeType: 'application/json',
-            maxOutputTokens: isDeel ? 14000 : 65536,
+            maxOutputTokens: isDeel ? 18000 : 65536,
           },
         },
-        isDeel ? 40_000 : 90_000
+        isDeel ? 45_000 : 90_000
       );
 
       const textResult = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
@@ -1350,6 +1363,16 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
     return NextResponse.json({ success: false, fout: 'Onbekende actie' }, { status: 400 });
   } catch (error: any) {
     console.error('API Rex Error:', error);
-    return NextResponse.json({ success: false, fout: error.message || 'Interne serverfout' }, { status: 500 });
+    const ruweFout = String(error?.message || '');
+    const tijdelijkeOverbelasting = /high demand|overloaded|temporarily|unavailable|503|429|resource exhausted|duurde te lang/i.test(ruweFout);
+    return NextResponse.json(
+      {
+        success: false,
+        fout: tijdelijkeOverbelasting
+          ? 'Het AI-model is tijdelijk overbelast. Je voortgang is bewaard — probeer het over een paar minuten opnieuw.'
+          : (ruweFout || 'Interne serverfout'),
+      },
+      { status: tijdelijkeOverbelasting ? 503 : 500 }
+    );
   }
 }

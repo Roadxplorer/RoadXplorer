@@ -3,7 +3,8 @@ import type { LodgingCandidate } from '@/lib/lodging-candidates';
 
 export async function vraagGeminiMetFallback(apiKey: string, payload: any, timeoutMs = 60_000) {
   const primairModel = envValue('GEMINI_MODEL').trim() || 'gemini-3.5-flash-lite';
-  const modellen = [...new Set([primairModel, 'gemini-3.5-flash-lite', 'gemini-3.8-flash'])];
+  const extraFallbacks = envValue('GEMINI_MODEL_FALLBACKS').split(',').map((m) => m.trim()).filter(Boolean);
+  const modellen = [...new Set([primairModel, ...extraFallbacks, 'gemini-3.5-flash-lite', 'gemini-3.8-flash'])];
   let laatsteFout = 'Onbekende fout bij Gemini API';
 
   for (const model of modellen) {
@@ -21,6 +22,7 @@ export async function vraagGeminiMetFallback(apiKey: string, payload: any, timeo
       const data = await res.json();
       if (res.ok) return data;
       laatsteFout = data.error?.message || `HTTP ${res.status}`;
+      console.warn(`Gemini model ${model} gaf status ${res.status}: ${laatsteFout.slice(0, 160)}`);
       if (res.status === 400 || res.status === 401 || res.status === 403) break;
     } catch (err: any) {
       clearTimeout(timer);
