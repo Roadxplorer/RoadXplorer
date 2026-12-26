@@ -62,6 +62,8 @@ interface InteractieveKaartProps {
   voertuig?: RouteVoertuigContext;
   /** Bij een geopende opgeslagen reis: geen route-/geocode-API-calls. */
   geenApiCalls?: boolean;
+  /** ReX-knoppen/interacties uitschakelen (bijv. bij een voorbeeldreis). */
+  rexUitgeschakeld?: boolean;
   /** Eerder opgeslagen routegeometrie uit de database. */
   opgeslagenRoute?: {
     source?: string | null;
@@ -308,6 +310,7 @@ export default function InteractieveKaart({
   variant = 'standalone',
   landen = [],
   voertuig,
+  rexUitgeschakeld = false,
   geenApiCalls = false,
   opgeslagenRoute = null,
   onRouteCalculated,
@@ -432,6 +435,10 @@ export default function InteractieveKaart({
   );
 
   const laadReisvoorzieningen = async () => {
+    if (rexUitgeschakeld) {
+      setToast('ReX is niet beschikbaar bij voorbeeldreizen');
+      return;
+    }
     if (voorzieningenBusy) return;
     setVoorzieningenBusy(true);
     try {
@@ -1626,11 +1633,12 @@ export default function InteractieveKaart({
                   <button
                     type="button"
                     onClick={laadReisvoorzieningen}
-                    disabled={voorzieningenBusy}
-                    className="mt-1 w-full bg-[#EBF5F6] hover:bg-teal-100 text-[#0B7A7B] border border-teal-200 rounded-lg px-2 py-1.5 text-[10px] font-extrabold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    disabled={voorzieningenBusy || rexUitgeschakeld}
+                    title={rexUitgeschakeld ? 'ReX is niet beschikbaar bij voorbeeldreizen' : undefined}
+                    className="mt-1 w-full bg-[#EBF5F6] hover:bg-teal-100 text-[#0B7A7B] border border-teal-200 rounded-lg px-2 py-1.5 text-[10px] font-extrabold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-default"
                   >
                     <PremiumDashboardIcon icon={Sparkles} tone="teal" size="2xs" />
-                    {voorzieningenBusy ? 'ReX zoekt…' : voorzieningen.length === 0 ? 'Laat ReX voorzieningen zoeken' : 'Voorzieningen verversen'}
+                    {rexUitgeschakeld ? 'ReX niet beschikbaar bij voorbeeldreis' : voorzieningenBusy ? 'ReX zoekt…' : voorzieningen.length === 0 ? 'Laat ReX voorzieningen zoeken' : 'Voorzieningen verversen'}
                   </button>
                 </div>
 
@@ -2251,11 +2259,12 @@ export default function InteractieveKaart({
                 <button
                   type="button"
                   onClick={laadReisvoorzieningen}
-                  disabled={voorzieningenBusy}
-                  className="mt-1 w-full bg-white/10 hover:bg-white/20 text-white rounded-lg px-2 py-1.5 text-[10px] font-extrabold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 border border-white/15"
+                  disabled={voorzieningenBusy || rexUitgeschakeld}
+                  title={rexUitgeschakeld ? 'ReX is niet beschikbaar bij voorbeeldreizen' : undefined}
+                  className="mt-1 w-full bg-white/10 hover:bg-white/20 text-white rounded-lg px-2 py-1.5 text-[10px] font-extrabold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-default border border-white/15"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  {voorzieningenBusy ? 'ReX zoekt…' : voorzieningen.length === 0 ? 'Laat ReX voorzieningen zoeken' : 'Voorzieningen verversen'}
+                  {rexUitgeschakeld ? 'ReX niet beschikbaar bij voorbeeldreis' : voorzieningenBusy ? 'ReX zoekt…' : voorzieningen.length === 0 ? 'Laat ReX voorzieningen zoeken' : 'Voorzieningen verversen'}
                 </button>
               </div>
             </section>

@@ -3087,6 +3087,7 @@ export default function ReisDashboard({
             variant="dashboard"
             landen={profiel?.multiCountryLijst || []}
             voertuig={maakRouteVoertuigContext(profiel || {})}
+            rexUitgeschakeld={Boolean(rexUitgeschakeld)}
             geenApiCalls={Boolean(
               isOpgeslagenReis
               && Array.isArray((kaartRoute || (profiel as any)?.kaartRoute)?.geometry)
