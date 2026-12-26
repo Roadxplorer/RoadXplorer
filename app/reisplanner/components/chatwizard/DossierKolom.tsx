@@ -203,14 +203,20 @@ export default function DossierKolom({
                       <Gauge className="w-3.5 h-3.5 text-[#0B7A7B]" />
                     </div>
                     <div className="min-w-0">
-                      <span className="text-[9px] font-bold text-gray-400 uppercase block">Reistempo & Budget</span>
+                      <span className="text-[9px] font-bold text-gray-400 uppercase block">Reistempo &amp; overnachtingen</span>
                       <div className="space-y-0.5">
-                        {!profiel.reisritme && !profiel.budgetNiveau && !profiel.maxRijUrenHeenreis && !profiel.maxRijUrenOpBestemming && !profiel.hotelOvernachtingen && !profiel.hotelComfortNiveau ? (
+                        {!profiel.reistempo && !profiel.reisritme && !profiel.budgetNiveau && !profiel.maxRijUrenHeenreis && !profiel.maxRijUrenOpBestemming && !profiel.hotelOvernachtingen && !profiel.hotelComfortNiveau ? (
                           <div className="font-extrabold text-[#0B2735] text-xs font-sans">Nog te kiezen</div>
                         ) : (
                           <>
+                            {profiel.reistempo && (
+                              <div className="text-[10px] font-bold text-[#0B4455] font-sans">
+                                {({ snel_op_bestemming: 'Snel op bestemming', leuke_tussenstops: 'Leuke tussenstops', reis_is_de_vakantie: 'De reis is de vakantie' } as Record<string, string>)[String(profiel.reistempo)] || String(profiel.reistempo)}
+                                {profiel.reistempo === 'reis_is_de_vakantie' ? ` (${({ beide: 'heen + terug', heen: 'alleen heen', terug: 'alleen terug' } as Record<string, string>)[String(profiel.reistempoToepassing || 'beide')] || 'heen + terug'})` : ''}
+                              </div>
+                            )}
                             <div key={`${profiel.maxRijUrenHeenreis}-${profiel.maxRijUrenOpBestemming}-${campingStrategie}-${profiel.budgetNiveau}-${profiel.hotelComfortNiveau}-${andereAccommodaties.join(',')}-${campingSpecifiekeDagen.join(',')}`} className="font-extrabold text-[#0B2735] text-xs font-sans animate-dossier-in">
-                              {reisStijl === 'fly_drive' ? `Vliegtuig | ${overnachtingKort}` : `Heen: max ${profiel.maxRijUrenHeenreis}u | Lokaal: max ${profiel.maxRijUrenOpBestemming}u | ${overnachtingKort}`}
+                              {reisStijl === 'fly_drive' ? `Vliegtuig | ${overnachtingKort}` : `Doorreis: max ${profiel.maxRijUrenHeenreis}u | Lokaal: max ${profiel.maxRijUrenOpBestemming}u | ${overnachtingKort}`}
                             </div>
                             {profiel.reisritme && (
                               <div key={profiel.reisritme} className="text-[10px] font-medium text-gray-500 font-sans animate-dossier-in">{profiel.reisritme}</div>
@@ -223,7 +229,10 @@ export default function DossierKolom({
                       </div>
                     </div>
                   </div>
-                  <button onClick={() => { setReturnToStap('overzicht_afronding'); setStap('tempo_budget'); }} className="text-[11px] font-bold text-[#0B7A7B] hover:underline shrink-0 group-hover:text-[#0B4455] transition">Wijzig</button>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <button onClick={() => { setReturnToStap('overzicht_afronding'); setStap('reistempo'); }} className="text-[11px] font-bold text-[#0B7A7B] hover:underline group-hover:text-[#0B4455] transition">Reistempo wijzigen</button>
+                    <button onClick={() => { setReturnToStap('overzicht_afronding'); setStap('tempo_budget'); }} className="text-[11px] font-bold text-[#0B7A7B] hover:underline group-hover:text-[#0B4455] transition">Sfeer &amp; overnachtingen wijzigen</button>
+                  </div>
                 </div>
                 {/* 6. Route-stijl */}
                 {profiel.gekozenRouteOptie && (

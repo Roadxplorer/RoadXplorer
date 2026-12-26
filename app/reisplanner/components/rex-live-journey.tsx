@@ -36,6 +36,8 @@ export interface JourneyData {
     hotelIncluded?: boolean | null;
     hotelComfortLevel?: string | null;
     andereAccommodaties?: string[];
+    reistempo?: string | null;
+    reistempoToepassing?: string | null;
     mustHaves: string[];
     specificWishes: string | null;
     routeStyle: string | null;

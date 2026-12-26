@@ -1,7 +1,9 @@
 import type React from 'react';
 
 export type ReisProfiel = { [key: string]: any };
-export type WizardStep = 'intro' | 'gezelschap' | 'reisstijl' | 'datums' | 'voertuig_keuze' | 'voertuig_details' | 'tempo_budget' | 'genereren_klaar' | 'overzicht_afronding';
+export type WizardStep = 'intro' | 'gezelschap' | 'reisstijl' | 'datums' | 'voertuig_keuze' | 'voertuig_details' | 'reistempo' | 'tempo_budget' | 'genereren_klaar' | 'overzicht_afronding';
+export type ReisTempo = 'snel_op_bestemming' | 'leuke_tussenstops' | 'reis_is_de_vakantie';
+export type ReisTempoToepassing = 'beide' | 'heen' | 'terug';
 export type ToastType = 'error' | 'info' | 'success';
 export type ToastFn = (message: string, type?: ToastType) => void;
 export type CampingStrategie = 'alles' | 'mix' | 'afwisselend' | 'geen';

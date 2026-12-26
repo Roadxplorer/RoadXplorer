@@ -457,6 +457,8 @@ Laat 'dagAanpassingen' leeg en 'dagVolgorde' leeg ([]) als er geen wijziging nod
         sfeer: Array.isArray(p.sfeer) ? p.sfeer : [],
         interesses: Array.isArray(p.specifiekeInteresses) ? p.specifiekeInteresses : [],
         reisritme: p.reisritme || '',
+        reistempo: p.reistempo || '',
+        reistempoToepassing: p.reistempoToepassing || 'beide',
         budget: p.budgetNiveau || '',
         hotels: p.hotelOvernachtingen === true ? (p.hotelComfortNiveau || 'Comfort') : false,
         dagen: dagen.slice(0, 30).map((d: any, i: number) => ({
@@ -556,6 +558,12 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
         huisdierenMee: p.huisdierenMee,
         sfeer: p.sfeer,
         camperErvaring: p.camperErvaring,
+        reistempo: ['snel_op_bestemming', 'leuke_tussenstops', 'reis_is_de_vakantie'].includes(String(p.reistempo))
+          ? p.reistempo
+          : undefined,
+        reistempoToepassing: ['beide', 'heen', 'terug'].includes(String(p.reistempoToepassing))
+          ? p.reistempoToepassing
+          : 'beide',
         reisritme: p.reisritme,
         campingVoorkeur: p.campingVoorkeur,
         campingOvernachtingen: p.campingOvernachtingen,
@@ -654,6 +662,26 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
 
       const camperErvaring = sanitizedProfiel?.camperErvaring || 'Ervaren';
       const reisritme = sanitizedProfiel?.reisritme || 'Evenwichtig tempo (afwisselend reizen en rustdagen)';
+      const reistempoRaw = String(sanitizedProfiel?.reistempo || '');
+      const reistempoToepassingRaw = String(sanitizedProfiel?.reistempoToepassing || 'beide');
+      const reistempoLabels: Record<string, string> = {
+        snel_op_bestemming: 'Snel op bestemming',
+        leuke_tussenstops: 'Leuke tussenstops',
+        reis_is_de_vakantie: 'De reis is de vakantie',
+      };
+      const reistempoLabel = reistempoLabels[reistempoRaw] || 'Geen specifiek reistempo opgegeven';
+      const richtingTekst = reistempoToepassingRaw === 'heen'
+        ? 'alleen de heenreis'
+        : reistempoToepassingRaw === 'terug'
+          ? 'alleen de terugreis'
+          : 'zowel de heen- als de terugreis';
+      const reistempoInstructie = reistempoRaw === 'snel_op_bestemming'
+        ? 'SNEL OP BESTEMMING: plan heen- en terugreisdagen op pure doorreis-rijtijd. Geen omwegen en geen extra highlights/stops op doorreisdagen; kies overnachtingen efficiënt dicht bij de snelweg rond het dag-eindpunt. Highlights alleen op bestemmingsdagen, passend bij sfeer en interesses.'
+        : reistempoRaw === 'leuke_tussenstops'
+          ? `LEUKE TUSSENSTOPS: reserveer op doorreisdagen 1 à 2 uur van de pure rijtijd en plan precies 1 hoogwaardige stop of mooi stadje binnen een kleine omweg van maximaal 30–60 minuten van de route. Respecteer daarbij de maximale doorreis-rijtijd (${maxRijHeen} uur pure rijtijd per dag).`
+          : reistempoRaw === 'reis_is_de_vakantie'
+            ? `DE REIS IS DE VAKANTIE: behandel ${richtingTekst} als gewone vakantiedagen met kortere etappes, bewust mooie/binnendoorroutes en hoogwaardige highlights/stops. Binnen dezelfde totale reisduur (${aantalDagen} dagen) mogen meer dagen aan de heen-/terugreis worden besteed; het aantal nachten op de eindbestemming mag daarvoor afnemen. Houd start-/einddatum en totaal aantal dagen gelijk.`
+            : '';
       const campingStrategie = (['alles', 'mix', 'afwisselend', 'geen'].includes(String(sanitizedProfiel?.campingStrategie))
         ? sanitizedProfiel.campingStrategie
         : null) as 'alles' | 'mix' | 'afwisselend' | 'geen' | null;
@@ -800,7 +828,9 @@ GEKOZEN ROUTESTIJL & SFEER:
 - Sfeervoorkeuren: ${sfeer}
 - Interesses van het gezelschap: ${interesses}
 - Camper-ervaring: ${camperErvaring} ${camperErvaring.toLowerCase().includes('beginner') ? '(LET OP: Reiziger is beginner met camper/caravan! Vermijd krappe haarspeldbochten, extreem steile passen en kies campings met ruime inrij-plaatsen).' : '(Ervaren bestuurder: panoramische bergpassen en binnendoorroutes zijn welkom).'}
-- Gewenst reisritme: ${reisritme} ${reisritme.toLowerCase().includes('rustig') ? '(LET OP: Rustig tempo gewenst! Plan waar logisch 2 opeenvolgende nachten op dezelfde camping zodat een dag een rustige lokale verkenningsdag wordt met weinig kilometers).' : ''}
+- Gewenst dagritme (reisritme): ${reisritme} ${reisritme.toLowerCase().includes('rustig') ? '(LET OP: Rustig tempo gewenst! Plan waar logisch 2 opeenvolgende nachten op dezelfde camping zodat een dag een rustige lokale verkenningsdag wordt met weinig kilometers).' : ''}
+- Gekozen reistempo (routekarakter): ${reistempoLabel}${reistempoRaw === 'reis_is_de_vakantie' ? ` — toepassen op ${richtingTekst}` : ''}
+${reistempoInstructie ? `- Reistempo-regel (verplicht): ${reistempoInstructie}` : ''}
 - Campingvoorkeur: ${campingVoorkeur}
 - Tolwegenvoorkeur: ${tolwegenVoorkeur}
 ${isSteden ? '- De reiziger heeft voorkeur voor steden/cultuur: kies overnachtingen en camperparkings die goed bereikbaar zijn voor stadsbezoeken, met P+R of openbaar vervoer naar het centrum.' : ''}

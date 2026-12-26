@@ -9,7 +9,8 @@ interface ReviewModalProps {
   bestemmingLabel: string;
   reviewPeriode: string;
   reviewVoertuig: string;
-  reviewTempoBudget: string;
+  reviewReistempo: string;
+  reviewSfeerOvernachting: string;
   shareRole?: 'edit' | 'view';
   wijzigVanuitReview: (stap: any) => void;
   profiel: ReisProfiel;
@@ -40,7 +41,8 @@ export default function ReviewModal({
   bestemmingLabel,
   reviewPeriode,
   reviewVoertuig,
-  reviewTempoBudget,
+  reviewReistempo,
+  reviewSfeerOvernachting,
   shareRole,
   wijzigVanuitReview,
   profiel,
@@ -103,7 +105,8 @@ export default function ReviewModal({
                       { icon: MapPin, label: 'Bestemming', value: bestemmingLabel || "Nog niet gekozen", target: 'reisstijl' },
                       { icon: Calendar, label: 'Reisperiode', value: reviewPeriode, target: 'datums' },
                       { icon: Van, label: 'Vervoermiddel', value: reviewVoertuig, target: 'voertuig_keuze' },
-                      { icon: Gauge, label: 'Tempo, sfeer & budget', value: reviewTempoBudget, target: 'tempo_budget' },
+                      { icon: Gauge, label: 'Reistempo & rijtijden', value: reviewReistempo, target: 'reistempo' },
+                      { icon: Sparkles, label: 'Sfeer & overnachtingen', value: reviewSfeerOvernachting, target: 'tempo_budget' },
                     ].map((item) => {
                       const Icon = item.icon;
                       const kanWijzigen = !isSharedMode || shareRole !== 'view';
@@ -111,7 +114,7 @@ export default function ReviewModal({
                         <div
                           key={item.label}
                           className={`rounded-2xl bg-white/[0.06] border border-white/10 px-4 py-3.5 flex items-start gap-3 ${
-                            item.target === 'tempo_budget' ? 'sm:col-span-2' : ''
+                            item.target === 'reistempo' || item.target === 'tempo_budget' ? 'sm:col-span-2' : ''
                           }`}
                         >
                           <div className="w-9 h-9 rounded-xl bg-[#0B7A7B]/25 border border-teal-300/20 flex items-center justify-center shrink-0">

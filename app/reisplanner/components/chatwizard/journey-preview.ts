@@ -202,6 +202,8 @@ export function buildJourneyPreview({
           travelers,
           totalNights,
           travelPace: profiel.reisritme || null,
+          reistempo: profiel.reistempo || null,
+          reistempoToepassing: profiel.reistempoToepassing || null,
           budgetLevel: profiel.budgetNiveau || null,
           startDate: profiel.startDatum || null,
           endDate: profiel.eindDatum || null,

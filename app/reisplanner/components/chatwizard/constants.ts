@@ -1,5 +1,32 @@
-import { Tent, Sparkles, Repeat2, Home, Building2, BedDouble, TreePine, Waves, Zap, User, Users, Gift, Ban } from 'lucide-react';
-import type { AndereAccommodatieType, CampingStrategie } from './types';
+import { Tent, Sparkles, Repeat2, Home, Building2, BedDouble, TreePine, Waves, Zap, User, Users, Gift, Ban, Gauge, Route, Compass } from 'lucide-react';
+import type { AndereAccommodatieType, CampingStrategie, ReisTempo, ReisTempoToepassing } from './types';
+
+const REISTEMPO_OPTIES: { id: ReisTempo; titel: string; beschrijving: string; Icon: typeof Gauge }[] = [
+  {
+    id: 'snel_op_bestemming',
+    titel: 'Snel op bestemming',
+    beschrijving: 'Alleen efficiënte overnachtingen, niet omrijden.',
+    Icon: Gauge,
+  },
+  {
+    id: 'leuke_tussenstops',
+    titel: 'Leuke tussenstops',
+    beschrijving: 'Max. 30–60 minuten omrijden voor een leuk stadje, uitzichtpunt of bezienswaardigheid onderweg.',
+    Icon: Route,
+  },
+  {
+    id: 'reis_is_de_vakantie',
+    titel: 'De reis is de vakantie',
+    beschrijving: 'Doorreisdagen zijn korter met bewust mooie binnendoorroutes en stops.',
+    Icon: Compass,
+  },
+];
+
+const REISTEMPO_TOEPASSING_OPTIES: { id: ReisTempoToepassing; label: string }[] = [
+  { id: 'beide', label: 'Heen- en terugreis' },
+  { id: 'heen', label: 'Alleen heenreis' },
+  { id: 'terug', label: 'Alleen terugreis' },
+];
 
 const CAMPING_STRATEGIE_OPTIES: { id: CampingStrategie; titel: string; beschrijving: string; Icon: typeof Tent }[] = [
   { id: 'alles', titel: 'Alle nachten op een camping', beschrijving: 'Elke overnachtingsdag (behalve de terugreis) een camping.', Icon: Tent },
@@ -93,10 +120,10 @@ const POPULAIRE_LANDEN = ['Noorwegen', 'Frankrijk', 'Italië', 'Spanje', 'Oosten
 
 
 const SFEER_OPTIES = [
-  { id: 'Natuur & Rust', label: 'Natuur & Rust', icoon: TreePine, desc: 'Bergen, bossen, meren en vrije natuur' },
-  { id: 'Steden & Cultuur', label: 'Steden & Cultuur', icoon: Building2, desc: 'Historische stadjes, pleinen en musea' },
-  { id: 'Kust & Stranden', label: 'Kust & Stranden', icoon: Waves, desc: 'Kustwegen, strandcampings en zonsondergangen' },
-  { id: 'Avontuur & Hikes', label: 'Avontuur & Hikes', icoon: Zap, desc: 'Bergpassen, uitdagende wandelingen en outdoor' },
+  { id: 'Natuur & rust', label: 'Natuur & rust', icoon: TreePine, desc: 'Bergen, bossen, meren en vrije natuur' },
+  { id: 'Steden & cultuur', label: 'Steden & cultuur', icoon: Building2, desc: 'Historische stadjes, pleinen en musea' },
+  { id: 'Kust & stranden', label: 'Kust & stranden', icoon: Waves, desc: 'Kustwegen, strandcampings en zonsondergangen' },
+  { id: 'Avontuur & hikes', label: 'Avontuur & hikes', icoon: Zap, desc: 'Bergpassen, uitdagende wandelingen en outdoor' },
 ];
 
 const INTERESSE_OPTIES = [
@@ -121,6 +148,8 @@ export {
   SFEER_OPTIES,
   INTERESSE_OPTIES,
   GEZELSCHAP_OPTIES,
+  REISTEMPO_OPTIES,
+  REISTEMPO_TOEPASSING_OPTIES,
 };
 
 export const STAPPEN_LIJST = [
@@ -129,15 +158,17 @@ export const STAPPEN_LIJST = [
   { id: 'datums', nr: 3, label: 'Datums' },
   { id: 'voertuig_keuze', nr: 4, label: 'Voertuigkeuze' },
   { id: 'voertuig_details', nr: 5, label: 'Voertuigdetails' },
-  { id: 'tempo_budget', nr: 6, label: 'Sfeer & tempo' },
-  { id: 'genereren_klaar', nr: 7, label: 'Klaar om te starten' },
+  { id: 'reistempo', nr: 6, label: 'Reistempo' },
+  { id: 'tempo_budget', nr: 7, label: 'Sfeer & overnachtingen' },
+  { id: 'genereren_klaar', nr: 8, label: 'Klaar om te starten' },
 ];
 
 export const STAP_CONTEXT: Record<string, { vraag: string }> = {
   gezelschap: { vraag: 'Met wie ga je op avontuur?' },
   datums: { vraag: 'Wanneer wil je vertrekken?' },
   reisstijl: { vraag: 'Kies je reisstijl en bestemming' },
-  tempo_budget: { vraag: 'Kies jullie sfeer, reistempo & budget' },
+  reistempo: { vraag: 'Hoe willen jullie de reis maken?' },
+  tempo_budget: { vraag: 'Kies jullie sfeer, interesses en overnachtingen' },
   voertuig_keuze: { vraag: 'Met welk voertuig gaan jullie?' },
   voertuig_details: { vraag: 'Kies het meest passende voertuig' },
   genereren_klaar: { vraag: 'Jullie wensen zijn compleet' },

@@ -19,6 +19,7 @@ import GezelschapStap from './steps/GezelschapStap';
 import DatumsStap from './steps/DatumsStap';
 import ReisstijlStap from './steps/ReisstijlStap';
 import BestemmingStap from './steps/BestemmingStap';
+import ReistempoStap from './steps/ReistempoStap';
 import TempoBudgetStap from './steps/TempoBudgetStap';
 import VoertuigKeuzeStap from './steps/VoertuigKeuzeStap';
 import VoertuigDetailsStap from './steps/VoertuigDetailsStap';
@@ -107,10 +108,16 @@ export default function ChatWizard({
   const directNaarReviewRef = useRef(false);
   const tempoBevestigdRef = useRef(false);
   const [tempoWachtOpRex, setTempoWachtOpRex] = useState(false);
+  const reistempoBevestigdRef = useRef(false);
+  const [reistempoWachtOpRex, setReistempoWachtOpRex] = useState(false);
   useEffect(() => {
     if (stap === 'tempo_budget') {
       tempoBevestigdRef.current = false;
       setTempoWachtOpRex(false);
+    }
+    if (stap === 'reistempo') {
+      reistempoBevestigdRef.current = false;
+      setReistempoWachtOpRex(false);
     }
   }, [stap]);
   const [meerlandenAkkoord, setMeerlandenAkkoord] = useState(false);
@@ -468,10 +475,10 @@ export default function ChatWizard({
       destination: 'reisstijl',
       dates: 'datums',
       travelers: 'gezelschap',
-      pace: 'tempo_budget',
+      pace: 'reistempo',
       vehicle: reisStijl === 'fly_drive' ? 'genereren_klaar' : 'voertuig_details',
       preferences: 'tempo_budget',
-      routeStyle: 'genereren_klaar',
+      routeStyle: 'reistempo',
     }[section];
     setReturnToStap('overzicht_afronding');
     setStap(targetStep);
@@ -862,11 +869,12 @@ export default function ChatWizard({
     if (huidige === 'datums') return 'reisstijl';
     if (huidige === 'voertuig_keuze') return 'datums';
     if (huidige === 'voertuig_details') return 'voertuig_keuze';
-    if (huidige === 'tempo_budget') {
+    if (huidige === 'reistempo') {
       const vt = profiel.voertuigType;
       const heeftDetails = vt === 'eigen_camper' || vt === 'eigen_caravan';
       return heeftDetails ? 'voertuig_details' : 'voertuig_keuze';
     }
+    if (huidige === 'tempo_budget') return 'reistempo';
     if (huidige === 'genereren_klaar') return 'tempo_budget';
     return null;
   };
@@ -890,8 +898,11 @@ export default function ChatWizard({
     if (doel === 'voertuig_details') {
       return 'Laten we de voertuigdetails opnieuw bekijken. Kies het type dat het beste bij jullie past.';
     }
+    if (doel === 'reistempo') {
+      return 'Jullie reistempo en rijtijden staan vast. Willen jullie dit nog aanpassen?';
+    }
     if (doel === 'tempo_budget') {
-      return 'Jullie sfeer, reistempo en budget zijn bijna rond. Willen jullie hier nog iets aan aanpassen?';
+      return 'Jullie sfeer, interesses en overnachtingen zijn bijna rond. Willen jullie hier nog iets aan aanpassen?';
     }
     if (doel === 'genereren_klaar') {
       return 'Jullie wensen zijn compleet. Kijk de laatste controle na of pas iets aan.';
@@ -1064,8 +1075,15 @@ export default function ChatWizard({
   };
 
   const toggleSfeer = (sfeerId: string) => {
+    const aliasNaarNieuw: Record<string, string> = {
+      'Natuur & Rust': 'Natuur & rust',
+      'Steden & Cultuur': 'Steden & cultuur',
+      'Kust & Stranden': 'Kust & stranden',
+      'Avontuur & Hikes': 'Avontuur & hikes',
+    };
     setProfiel((prev: any) => {
-      const huidigeSfeer: string[] = Array.isArray(prev.sfeer) ? [...prev.sfeer] : [];
+      const huidigeSfeer: string[] = (Array.isArray(prev.sfeer) ? [...prev.sfeer] : [])
+        .map((s: string) => aliasNaarNieuw[s] || s);
       let nieuweSfeer: string[];
       if (huidigeSfeer.includes(sfeerId)) {
         nieuweSfeer = huidigeSfeer.filter((s) => s !== sfeerId);
@@ -1223,6 +1241,65 @@ export default function ChatWizard({
     }
   };
 
+  const handleBevestigReistempo = () => {
+    if (reistempoBevestigdRef.current) return;
+    if (!profiel.reistempo) {
+      showToast('Kies eerst jullie reistempo.');
+      return;
+    }
+    const toegestaneToepassingen = ['beide', 'heen', 'terug'];
+    const toepassing = toegestaneToepassingen.includes(String(profiel.reistempoToepassing || ''))
+      ? String(profiel.reistempoToepassing)
+      : 'beide';
+    if (profiel.reistempo === 'reis_is_de_vakantie' && !toegestaneToepassingen.includes(toepassing)) {
+      showToast('Kies waarop het reistempo moet worden toegepast.');
+      return;
+    }
+    const isFlyDriveReis = reisStijl === 'fly_drive';
+    const rijHeen = Number(profiel.maxRijUrenHeenreis) || 0;
+    const rijLokaal = Number(profiel.maxRijUrenOpBestemming) || 0;
+    if (!isFlyDriveReis && !(rijHeen > 0)) {
+      showToast('Vul de maximale rijtijd op de heen-/terugreis (doorreis) in.');
+      return;
+    }
+    if (!(rijLokaal > 0)) {
+      showToast('Vul de maximale rijtijd per dag op de bestemming in.');
+      return;
+    }
+    const tempoLabels: Record<string, string> = {
+      snel_op_bestemming: 'Snel op bestemming',
+      leuke_tussenstops: 'Leuke tussenstops',
+      reis_is_de_vakantie: 'De reis is de vakantie',
+    };
+    const toepassingLabels: Record<string, string> = {
+      beide: 'heen- en terugreis',
+      heen: 'alleen heenreis',
+      terug: 'alleen terugreis',
+    };
+    const tempLabel = tempoLabels[String(profiel.reistempo)] || 'Reistempo';
+    const toepassingTekst = profiel.reistempo === 'reis_is_de_vakantie'
+      ? ` (${toepassingLabels[toepassing]})`
+      : '';
+    const rijtijdTekst = isFlyDriveReis
+      ? `max ${rijLokaal}u per dag op locatie`
+      : `doorreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag`;
+    const bevestigdProfiel = {
+      ...profiel,
+      reistempoToepassing: profiel.reistempo === 'reis_is_de_vakantie' ? toepassing : 'beide',
+    };
+    reistempoBevestigdRef.current = true;
+    setReistempoWachtOpRex(true);
+    void gaVerderNaBevestiging('reistempo', bevestigdProfiel, () => reageerLokaal(
+      `Reistempo: ${tempLabel}${toepassingTekst} | ${rijtijdTekst}`,
+      `Top! Jullie reistempo staat op “${tempLabel}”${toepassingTekst}. ${profiel.reistempo === 'snel_op_bestemming'
+        ? 'Ik plan de doorreisdagen efficiënt zonder omwegen en kies overnachtingen dicht bij de snelweg.'
+        : profiel.reistempo === 'leuke_tussenstops'
+          ? 'Ik reserveer onderweg 1 à 2 uur voor een hoogwaardige tussenstop of mooi stadje binnen 30–60 minuten omrijden.'
+          : 'Ik behandel de gekozen doorreisdagen als vakantiedagen met kortere etappes, mooie routes en highlights.'} Kies nu jullie sfeer, interesses en overnachtingen:`,
+      volgendeStapNaBevestiging('tempo_budget')
+    ));
+  };
+
   const handleBevestigTempoBudget = () => {
     if (tempoBevestigdRef.current) return;
     const sfeerArr = Array.isArray(profiel.sfeer) && profiel.sfeer.length ? profiel.sfeer : [];
@@ -1231,7 +1308,7 @@ export default function ChatWizard({
       return;
     }
     if (!profiel.reisritme) {
-      showToast('Kies het reistempo.');
+      showToast('Kies jullie reisritme.');
       return;
     }
     if (!campingStrategie) {
@@ -1265,14 +1342,8 @@ export default function ChatWizard({
       }
     }
     const isFlyDriveReis = reisStijl === 'fly_drive';
-    const rijHeenNummer = Number(profiel.maxRijUrenHeenreis);
-    const rijLokaalNummer = Number(profiel.maxRijUrenOpBestemming);
-    if (!isFlyDriveReis && (!(rijHeenNummer > 0) || !(rijLokaalNummer > 0))) {
-      showToast('Vul bij beide velden een maximaal aantal rij-uren groter dan 0 in.');
-      return;
-    }
-    const rijHeen = isFlyDriveReis ? 4 : rijHeenNummer;
-    const rijLokaal = isFlyDriveReis ? 2 : rijLokaalNummer;
+    const rijHeen = isFlyDriveReis ? 4 : (Number(profiel.maxRijUrenHeenreis) || 0);
+    const rijLokaal = Number(profiel.maxRijUrenOpBestemming) || 0;
     const sfeer = sfeerArr;
     const interesses = Array.isArray(profiel.specifiekeInteresses) && profiel.specifiekeInteresses.length ? profiel.specifiekeInteresses : [];
     const strategie: CampingStrategie = campingStrategie;
@@ -1357,9 +1428,9 @@ rexReactie,
     } else if (optie === 'eigen_camper') {
       rexReactie = `Jullie eigen camper — top! Kies hieronder het campertype (buscamper, alkoof, half integraal of integraal). Dan stem ik de route, hoogte- en lengtebeperkingen en campings daarop af:`;
     } else if (optie === 'eigen_caravan') {
-      rexReactie = `Eigen caravan, dat geeft veel vrijheid! Dan kies ik zo meteen het reistempo en de sfeer die bij jullie caravanvakantie passen:`;
+      rexReactie = `Eigen caravan, dat geeft veel vrijheid! Kies nu jullie reistempo:`;
     } else {
-      rexReactie = `Fly & Drive gekozen! Jullie vliegen naar ${bestemming} en huren daar een voertuig. Geen lange heenreis — de rondreis start op locatie. Kies nu jullie sfeer, reistempo en dagbudget:`;
+      rexReactie = `Fly & Drive gekozen! Jullie vliegen naar ${bestemming} en huren daar een voertuig. Geen lange heenreis — de rondreis start op locatie. Kies nu jullie reistempo:`;
     }
     
     const isEigenVoertuig = optie === 'eigen_camper' || optie === 'eigen_caravan' || optie === 'eigen_auto';
@@ -1375,7 +1446,7 @@ rexReactie,
       if (isEigenVoertuig) {
         // Eigen auto heeft geen voertuigdetails-popup of camperlijst nodig.
         if (optie === 'eigen_auto') {
-          setStap(volgendeStapNaBevestiging('tempo_budget'));
+          setStap(volgendeStapNaBevestiging('reistempo'));
           return;
         }
         // Geen ReX-chat ertussen: direct vloeiend doorschuiven naar de
@@ -1383,7 +1454,7 @@ rexReactie,
         setStap(volgendeStapNaBevestiging('voertuig_details'));
         return;
       }
-      reageerLokaal(label, rexReactie, volgendeStapNaBevestiging(isFlyDriveHuur ? 'tempo_budget' : 'voertuig_details'));
+      reageerLokaal(label, rexReactie, volgendeStapNaBevestiging(isFlyDriveHuur ? 'reistempo' : 'voertuig_details'));
     });
   };
 
@@ -1419,15 +1490,15 @@ rexReactie,
     
     let rexReactie = '';
     if (profiel.voertuigType === 'eigen_caravan') {
-      rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen en houd rekening met jullie caravantype${profiel.caravanType ? ` ${profiel.caravanType}` : ''} bij de route. Kies nu jullie sfeer, reistempo en dagbudget:`;
+      rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen en houd rekening met jullie caravantype${profiel.caravanType ? ` ${profiel.caravanType}` : ''} bij de route. Kies nu jullie reistempo:`;
     } else {
-      rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen en houd rekening met jullie campertype${profiel.camperType ? ` ${profiel.camperType}` : ''} bij de route. Kies nu jullie sfeer, reistempo en dagbudget:`;
+      rexReactie = `Perfect${naam}! Ik heb jullie voertuiggegevens opgeslagen en houd rekening met jullie campertype${profiel.camperType ? ` ${profiel.camperType}` : ''} bij de route. Kies nu jullie reistempo:`;
     }
     
     void gaVerderNaBevestiging('voertuig_details', bevestigdProfiel, () => reageerLokaal(
       'Eigen voertuig ingesteld',
       rexReactie,
-      volgendeStapNaBevestiging('tempo_budget')
+      volgendeStapNaBevestiging('reistempo')
     ));
   };
 
@@ -1483,7 +1554,8 @@ rexReactie,
     reviewGezelschap,
     reviewPeriode,
     reviewVoertuig,
-    reviewTempoBudget,
+    reviewReistempo,
+    reviewSfeerOvernachting,
     reviewBudgetBand,
     reviewBudgetIndicatie,
     reviewBudgetKeuzes,
@@ -1692,7 +1764,27 @@ rexReactie,
               />
             )}
 
-            {/* 4. TEMPO & SFEER SELECTIE */}
+            {/* 4. REISTEMPO */}
+            {stap === 'reistempo' && !reistempoWachtOpRex && (
+              <ReistempoStap
+                profiel={profiel}
+                setProfiel={setProfiel}
+                reisStijl={reisStijl}
+                handleBevestigReistempo={handleBevestigReistempo}
+              />
+            )}
+
+            {stap === 'reistempo' && reistempoWachtOpRex && (
+              <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-[#0B7A7B]/15 bg-gradient-to-br from-white via-[#F7FCFB] to-[#FFF9EC] px-4 py-8 text-center">
+                <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#0B2735] text-[#E9C16F] shadow-[0_10px_24px_-12px_rgba(11,39,53,0.7)]">
+                  <Sparkles className="h-4 w-4" />
+                </span>
+                <p className="text-xs font-extrabold text-[#0B2735]">ReX verwerkt jullie reistempo…</p>
+                <p className="text-[10px] font-semibold text-gray-500">Even geduld, ReX bevestigt jullie keuze in de chat.</p>
+              </div>
+            )}
+
+            {/* 7. SFEER & OVERNACHTINGEN */}
             {stap === 'tempo_budget' && !tempoWachtOpRex && (
               <TempoBudgetStap
                 profiel={profiel}
@@ -1790,7 +1882,8 @@ rexReactie,
         bestemmingLabel={bestemmingLabel}
         reviewPeriode={reviewPeriode}
         reviewVoertuig={reviewVoertuig}
-        reviewTempoBudget={reviewTempoBudget}
+        reviewReistempo={reviewReistempo}
+        reviewSfeerOvernachting={reviewSfeerOvernachting}
         shareRole={shareRole}
         wijzigVanuitReview={wijzigVanuitReview}
         profiel={profiel}

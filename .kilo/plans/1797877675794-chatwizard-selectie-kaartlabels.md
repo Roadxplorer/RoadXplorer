@@ -1,177 +1,178 @@
-# Plan: echte overnachtingen via TradeTracker/D1 + OSM-fallback + AI-whitelist
+# Plan: Reistempo als aparte wizardstap + sfeer & overnachtingen
 
-## Doel en scope
+## Besluit
 
-- **Nooit meer door Gemini verzonnen overnachtingen of coördinaten.** Gemini mag voor overnachtingen alleen kiezen/ranken uit een aangeleverde lijst echte kandidaten en korte redenen schrijven. Namen, adressen, coördinaten, prijzen en boeklinks komen uitsluitend uit D1/TradeTracker of OSM.
-- **Highlights/bezienswaardigheden** blijven voorlopig door AI voorgesteld (zoals nu, met bestaande coördinatenvalidatie/verrijking).
-- **Overnachtingen (`acsiCamping` + opties):** per overnachtingsdag 3–5 echte opties; AI rankt ze en geeft per optie een reden. Optie #1 wordt de geplande overnachting (`dag.acsiCamping`); de overige opties worden `dag.overnachtingOpties` en zijn zichtbaar als alternatieven op de kaart/dashboard.
-- **Bronvolgorde:** TradeTracker-campingfeeds primair in D1 (`campsites` + `affiliate_offers`); gaten en hotels/B&B/vakantiehuizen aanvullen met gratis OSM-data via Overpass API met D1-cache.
-- **Deduplicatie:** elke camping/accommodatie krijgt één marker: dedupe op genormaliseerde naam + afstand (drempel 250 m; naam exact of hoge similariteit). Meerdere affiliate-offers mogen aan één `campsite` hangen.
-- **Kaart:** altijd `© OpenStreetMap contributors` tonen; OSM-fallback krijgt een veilige zoek-deeplink (geen verzonnen directe boek-URL).
+De chatwizard krijgt een extra stap **Reistempo** vóór de bestaande stap **Sfeer & overnachtingen** (`tempo_budget`). De totale wizard wordt daarmee 8 stappen:
 
-## 1. D1-datamodel (additieve migratie)
+1. Gezelschap
+2. Reisstijl & bestemming
+3. Datums
+4. Voertuigkeuze
+5. Voertuigdetails
+6. **Reistempo**
+7. **Sfeer & overnachtingen** (bestaande `tempo_budget`-stap, inhoudelijk opgesplitst)
+8. Klaar om te starten (`genereren_klaar`)
 
-Nieuwe migratie `migrations/0003_lodging_campsites_offers.sql`:
+Interne step-key voor de nieuwe stap: `reistempo`. De bestaande key `tempo_budget` blijft bestaan voor sfeer, reisritme, interesses en overnachtingen.
 
-```sql
-CREATE TABLE campsites (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  normalized_name TEXT NOT NULL,
-  type TEXT NOT NULL CHECK (type IN ('camping','camperplaats','hotel','bnb','vakantiehuis','overig')),
-  lat REAL NOT NULL CHECK (lat BETWEEN -90 AND 90),
-  lon REAL NOT NULL CHECK (lon BETWEEN -180 AND 180),
-  address TEXT, city TEXT, region TEXT, country_code TEXT,
-  website TEXT,
-  source TEXT NOT NULL CHECK (source IN ('tradetracker','osm','manual')),
-  source_id TEXT,
-  osm_type TEXT, osm_id TEXT,
-  description TEXT, image_url TEXT,
-  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, last_seen_at TEXT NOT NULL
-);
-CREATE INDEX idx_campsites_lat_lon ON campsites(lat, lon);
-CREATE INDEX idx_campsites_type ON campsites(type);
-CREATE UNIQUE INDEX idx_campsites_source ON campsites(source, source_id) WHERE source_id IS NOT NULL;
+## 1. Datamodel en opties
 
-CREATE TABLE affiliate_offers (
-  id TEXT PRIMARY KEY,
-  campsite_id TEXT NOT NULL REFERENCES campsites(id) ON DELETE CASCADE,
-  provider TEXT NOT NULL DEFAULT 'tradetracker',
-  campaign_id TEXT, product_id TEXT,
-  offer_name TEXT,
-  affiliate_url TEXT NOT NULL,
-  price REAL, currency TEXT,
-  image_url TEXT,
-  active INTEGER NOT NULL DEFAULT 1,
-  last_seen_at TEXT NOT NULL,
-  created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
-  UNIQUE (provider, campaign_id, product_id)
-);
-CREATE INDEX idx_offers_campsite ON affiliate_offers(campsite_id, active);
+In `app/reisplanner/components/chatwizard/types.ts`:
 
--- Cache voor Overpass-bboxen zodat dezelfde regio niet steeds opnieuw wordt bevraagd.
-CREATE TABLE osm_bbox_cache (
-  bbox_key TEXT PRIMARY KEY,
-  fetched_at TEXT NOT NULL,
-  expires_at TEXT NOT NULL,
-  result_count INTEGER NOT NULL DEFAULT 0
-);
+```ts
+export type ReisTempo = 'snel_op_bestemming' | 'leuke_tussenstops' | 'reis_is_de_vakantie';
+export type ReisTempoToepassing = 'beide' | 'heen' | 'terug';
 ```
 
-- `campsites` is de canonieke plek voor zowel TradeTracker als OSM-fallback; OSM-records hebben `source='osm'`, `affiliate_offers` zijn dan leeg. Bij dedupe wint een bestaande TradeTracker-plek boven een OSM-plek.
-- Voeg desnoods een extra index op `lon` toe als metingen daarom vragen; de bbox-query gebruikt `WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? AND type IN (...)`.
-- Bestaande tabellen en reisdata blijven ongewijzigd.
+Voeg `'reistempo'` toe aan `WizardStep`.
 
-## 2. TradeTracker-import (GitHub Actions cron + Node-script)
+In `constants.ts`:
 
-### Script
-- Nieuw `scripts/import-tradetracker.mjs` (of `.ts` met Node).
-- Configureerbaar via environment/JSON:
-  - lijst van feeds: URL, formaat (`csv`/`xml`), delimiter, kolom-mapping (`naam`, `lat`, `lon`, `stad`, `regio`, `land`, `type`, `url`, `offer_id`, `campagne_id`, `prijs`, `valuta`, `afbeelding`);
-  - default `type`/`country_code` per feed; ondersteuning voor meerdere campagnes.
-- Fetch met timeout, retry en maximale bestandsgrootte; ondersteun CSV (quoted velden) en XML; sla ongeldige rijen over (geen naam, ongeldige/lelijke coördinaten, geen geldige http(s)-URL).
-- Dedupe in-memory én tegen D1:
-  - normaliseer naam (lowercase, diacrieten, leestekens, prefixen als “camping” niet als onderscheidend);
-  - zoek bestaande kandidaten binnen 500 m via bbox-query in D1 en vergelijk naam (exact of hoge similariteit);
-  - match binnen 250 m → zelfde `campsite`; anders nieuwe `campsite`;
-  - meerdere offers voor dezelfde plek worden apart opgeslagen in `affiliate_offers`.
-- Upsert via D1 HTTP API (`POST /accounts/{account}/d1/database/{db}/query`) in batches (max ~100 statements/query); gebruik transacties/batches waar mogelijk.
-- Markeer offers die bij een volledig geslaagde import niet meer voorkomen als `active=0`; verwijder geen campsites bij een gedeeltelijk mislukte import.
-- Log alleen aantallen/duur/fouten per feed; nooit volledige feed-inhoud of affiliate-URL's loggen.
-- `--dry-run` modus voor validatie zonder writes.
+```ts
+export const REISTEMPO_OPTIES = [
+  {
+    id: 'snel_op_bestemming',
+    titel: 'Snel op bestemming',
+    beschrijving: 'Alleen efficiënte overnachtingen, niet omrijden.',
+    icoon: ...
+  },
+  {
+    id: 'leuke_tussenstops',
+    titel: 'Leuke tussenstops',
+    beschrijving: 'Max. 30–60 minuten omrijden voor een leuk stadje, uitzichtpunt of bezienswaardigheid onderweg.',
+    icoon: ...
+  },
+  {
+    id: 'reis_is_de_vakantie',
+    titel: 'De reis is de vakantie',
+    beschrijving: 'Doorreisdagen zijn korter met bewust mooie binnendoorroutes en stops.',
+    icoon: ...
+  },
+];
+```
 
-### Workflow
-- `.github/workflows/import-tradetracker.yml` met cron (bijv. dagelijks) + handmatige `workflow_dispatch`.
-- GitHub encrypted secrets: `CLOUDFLARE_API_TOKEN` (least privilege: D1 Edit voor deze database), `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID`, `TRADETRACKER_FEEDS_JSON` (of per-feed secrets).
-- Waarom GitHub Actions: CSV/XML-parsing van grote feeds past niet betrouwbaar binnen de 10ms-CPU/geheugenlimieten van een gratis Cloudflare Worker/Cron; Node in Actions heeft die beperking niet en is gratis binnen de GitHub-minuten.
+- `reistempo` opslaan in `profiel`.
+- `reistempoToepassing` standaard `'beide'`; alleen tonen en valideren bij `reis_is_de_vakantie`. Opties: **Heen- en terugreis** (`beide`), **Alleen heenreis** (`heen`), **Alleen terugreis** (`terug`).
+- `STAPPEN_LIJST` uitbreiden naar 8 stappen: `reistempo` nr. 6 label `Reistempo`, `tempo_budget` nr. 7 label `Sfeer & overnachtingen`, `genereren_klaar` nr. 8.
+- `STAP_CONTEXT`:
+  - `reistempo`: `{ vraag: 'Hoe willen jullie de reis maken?' }`
+  - `tempo_budget`: `{ vraag: 'Kies jullie sfeer, interesses en overnachtingen' }`
+- `SFEER_OPTIES`: behoud bestaande IDs voor compatibiliteit met opgeslagen profielen, maar pas de labels aan naar **Natuur & rust**, **Steden & cultuur**, **Kust & stranden**, **Avontuur & hikes**.
+- Reisritme in de sfeerstap: drie opties **Rustig**, **Evenwichtig tempo**, **Actief** (waarden zo kiezen dat bestaande prompt-matching op `rustig` blijft werken).
 
-## 3. Veilig en legaal opslaan (gratis opties)
+## 2. Nieuwe stap `ReistempoStap`
 
-- **D1** is versleuteld at-rest door Cloudflare en alleen bereikbaar via server-side bindings of een scoped API-token; geen publieke database-toegang.
-- Gebruik een **Cloudflare API-token met minimale rechten** (alleen D1 Edit voor deze database) in GitHub secrets; nooit tokens of feed-URL's in code of logs.
-- Sla alleen **openbare bedrijfs-/POI-gegevens** op (naam, adres, coördinaten, website, affiliate-URL); geen persoonsgegevens. Bewaar `source`, `source_id`, `last_seen_at` en bronlicentie voor audit/attributie.
-- **OSM/Overpass:** gratis, geen key; respecteer fair-use (batching, caching in `osm_bbox_cache`, timeout, geen bulk-download). OSM-data is ODbL: toon altijd `© OpenStreetMap contributors` en deel geen bulkdatabase publiek. Nominatim alleen voor incidentele geocoding met cache, niet als bulkbron.
-- **TradeTracker:** gebruik feeds alleen binnen de campagnevoorwaarden; toon affiliate-links zoals voorgeschreven en log geen volledige tracking-URL's.
-- Optioneel gratis: private R2-bucket (10 GB gratis) voor quarantaine van afgekeurde rijen met korte lifecycle, en Cloudflare D1 Time Travel/export voor back-ups. Geen betaalde dienst nodig voor deze opzet.
+Nieuw bestand `app/reisplanner/components/chatwizard/steps/ReistempoStap.tsx`:
 
-## 4. Kandidaten zoeken: D1 bbox + exacte route-afstand
+- Kop: **Reistempo** (dynamische stapindicator uit `STAPPEN_LIJST`, niet hardcoded).
+- Drie selecteerbare kaarten met exact de titels/beschrijvingen hierboven.
+- Alleen bij `reis_is_de_vakantie`: subvraag **Waarop moeten we dit toepassen?** met `Heen- en terugreis` (default), `Alleen heenreis`, `Alleen terugreis`.
+- Bij `reisStijl !== 'fly_drive'`:
+  - `AantalStapper` voor **Wat is je maximale rijtijd op de heen-/terugreis (doorreis)** (vervangt de oude tekst “Max rij-uren per dag naar de bestemming (heenreis)”), `min=4`, `max=16`.
+  - `AantalStapper` voor **Max rij-uren per dag eenmaal op bestemming**, `min=1`, `max=8`, step 0.5.
+  - **Tolwegen / vignetten**: geen interactieve dropdown meer; toon een placeholder-veld/tekstblok in de huisstijl, bijvoorbeeld:
+    > “Tolwegen & vignetten — hier komen binnenkort de opties voor tolwegen en vignetten.”
+    Houd `profiel.tolwegenVoorkeur` bestaand of zet een veilige default voor de AI-prompt; gebruiker hoeft niets in te vullen.
+- Bij `fly_drive`: verberg de doorreis-rijtijd en tol-placeholder; de gekozen reistempo-optie en toepassing (indien relevant) blijven wel werken voor de rondreis op locatie.
+- Bevestigknop roept `handleBevestigReistempo` aan.
 
-Nieuw `lib/lodging-candidates.ts`:
+## 3. Bestaande stap ombouwen naar `SfeerOvernachtingStap`
 
-1. **Route/corridor-input:** dag-eindpunten (uit dagplanning) en optioneel de routegeometrie uit `/api/route` (ORS/OSRM); anders minimaal de dagsegmenten tussen opeenvolgende dag-eindpunten.
-2. **Bounding box:** bereken per dag/route-corridor een bbox met marge (bijv. 25 km) via `latDelta = km/111` en `lonDelta = km/(111*cos(lat))`.
-3. **D1-query:** één query per bbox/type-set:
-   ```sql
-   SELECT c.*, o.id AS offer_id, o.affiliate_url, o.price, o.currency, o.active
-   FROM campsites c
-   LEFT JOIN affiliate_offers o ON o.campsite_id = c.id AND o.active = 1
-   WHERE c.lat BETWEEN ? AND ? AND c.lon BETWEEN ? AND ? AND c.type IN (...)
-   LIMIT ?
-   ```
-   Daarna in TypeScript groeperen per `campsite_id` (één marker; kies beste actieve offer).
-4. **Exacte afstand in TypeScript:** haversine + point-to-segment afstand tot de routepolyline (en afstand tot dag-eindpunt). Filter op corridor-afstand (bijv. ≤ 25 km) en dag-eindpunt (bijv. ≤ 20 km); sorteer op afstand, bronprioriteit (TradeTracker boven OSM) en type.
-5. **OSM-fallback via Overpass:**
-   - Activeer alleen als er voor een dag/type onvoldoende D1-kandidaten zijn, of voor hotels/B&B/vakantiehuizen wanneer TradeTracker die niet levert, of in lege regio's.
-   - Overpass-query op bbox met `tourism`/`camp_site`/`caravan_site`/`guest_house`/`hotel`/`apartment`/`chalet`, inclusief `center`/`lat`/`lon`, naam en tags.
-   - Cache bbox-resultaten in `osm_bbox_cache` (TTL bijv. 14 dagen) en upsert gevonden POI's als `campsites` met `source='osm'` (dedupe tegen bestaande TradeTracker-plekken).
-   - Configureerbare `OVERPASS_URL` met publieke fallback-endpoints; timeout, nette foutafhandeling en nooit eindeloos herhalen.
-6. **Geen resultaat:** liever een lege positie met melding “Geen geverifieerde overnachting gevonden in deze regio” dan een verzonnen plek. Alleen echte kandidaten worden geretourneerd.
+`TempoBudgetStap.tsx` aanpassen (of hernoemen naar `SfeerOvernachtingStap.tsx` met import-update):
 
-Nieuwe route `app/api/lodging/candidates/route.ts` (POST) voor dashboard/refresh en interne pipeline:
-- input: routepunten/dag-eindpunten, types, straal, optioneel dagNummer;
-- output: gededupliceerde kandidaten met `campsiteId`, `naam`, `type`, `lat`, `lon`, `plaats`, `bron` (`tradetracker|osm`), `offer` (alleen TradeTracker), `zoekDeeplink` (OSM/fallback), `afstandKm`, `attribution`;
-- rate limiting via bestaande Durable Object limiter; geen ruwe offer-URL's in logs.
+- Verwijder uit deze stap:
+  - de `AantalStapper`-velden voor heenreis/lokale rijtijden;
+  - het tolwegen/vignetten-select.
+- Behoud/vernieuw de inhoud in deze volgorde:
+  1. **Sfeer voorkeur** — de vier sfeerkaarten (Natuur & rust, Steden & cultuur, Kust & stranden, Avontuur & hikes).
+  2. **Reisritme** — keuze Rustig / Evenwichtig tempo / Actief.
+  3. **Interesses en bezienswaardigheden** — bestaande interesse-chips + “Wat mag absoluut niet ontbreken?” (`specifiekeWensen`).
+  4. **Hoe willen jullie overnachten** — bestaande `OvernachtingsVoorkeuren` (campingstrategie, afwisselende dagen, campingcomfort/dagbudget, hotels/B&B/vakantiehuizen + comfortniveau).
+- Kop: **Sfeer voorkeur & overnachtingen** met dynamische stapindicator **stap 7 van 8**.
+- `handleBevestigTempoBudget` valideert alleen nog sfeer, reisritme, campingstrategie, budget/comfort en accommodaties; de validatie van `maxRijUrenHeenreis`/`maxRijUrenOpBestemming` verhuist naar `handleBevestigReistempo`.
+- `TempoBudgetStap`/`SfeerOvernachtingStap` krijgt alleen de props die het nog nodig heeft.
 
-## 5. AI-laag: alleen kiezen uit echte kandidaten
+## 4. ChatWizard-flow en navigatie
 
-### Nieuwe AI-selectieactie
-Nieuwe actie `kies_overnachtingen` (in `app/api/rex/route.ts` of `app/api/lodging/select/route.ts`):
+In `app/reisplanner/components/chatwizard/ChatWizard.tsx`:
 
-Input:
-- dagcontext (dagNr, startpunt, eindpunt, titel, reisstijl/budget/gewenste mix/voorkeuren);
-- per dag een lijst **echte kandidaten** met stabiele `kandidaatId`, naam, type, afstand tot eindpunt, bron, prijs (indien bekend), regio.
+- Importeer `ReistempoStap`; render deze bij `stap === 'reistempo'`.
+- Nieuwe handler `handleBevestigReistempo`:
+  - valideer `profiel.reistempo`;
+  - bij `reis_is_de_vakantie` valideer/standaardiseer `reistempoToepassing` (`beide` default);
+  - bij niet-`fly_drive` valideer beide rij-uren > 0;
+  - sla bevestiging op met `onBevestigStap('reistempo', bevestigdProfiel)`;
+  - chatantwoord: samenvatting reistempo (+ toepassing en rijtijden);
+  - ga naar `tempo_budget` (of direct terug naar review als men vanuit review kwam).
+- `handleBevestigTempoBudget`:
+  - verwijder rijtijden-validatie;
+  - bevestig onder step-key `tempo_budget`;
+  - chatantwoord zonder oude “Heenreis max …”-tekst, met sfeer/overnachting/interesses;
+  - ga naar `genereren_klaar`.
+- Stapovergangen:
+  - `vorigeStapVoor('reistempo')` → voertuigstap (`voertuig_details` als camper/caravan, anders `voertuig_keuze`);
+  - `vorigeStapVoor('tempo_budget')` → `reistempo`;
+  - `vorigeStapVoor('genereren_klaar')` → `tempo_budget`;
+  - `handleKiesVoertuig`/`handleBevestigVoertuigDetails`: volgende stap wordt `reistempo` in plaats van `tempo_budget`;
+  - alle “Kies nu jullie sfeer, reistempo en dagbudget”-teksten splitsen:
+    - na voertuig: “Kies nu jullie reistempo:”;
+    - na reistempo: “Kies nu jullie sfeer, interesses en overnachtingen:”.
+  - `handleJourneyEdit`: `pace` → `reistempo`, `preferences`/`routeStyle` → `tempo_budget` (of bestaande `JourneyEditSection`-mapping aanpassen).
+- Bevestig-/wachtstate: huidige `tempoBevestigdRef`/`tempoWachtOpRex` is alleen voor `tempo_budget`; voeg aparte state/ref toe voor `reistempo` (of generaliseer per stap) zodat dubbel bevestigen en de wacht-op-ReX-animatie per stap kloppen. Reset bij stapwissel.
+- `vraagTekstVoorStap`: nieuwe tekst voor `reistempo`; `tempo_budget`-tekst aanpassen aan sfeer/interesses/overnachtingen.
+- Stap-labels/voortgang in `StapShell` gaan automatisch mee met de uitgebreide `STAPPEN_LIJST`.
+- Stappen-key `reistempo` toevoegen aan de lijst geldige stappen voor gedeelde synchronisatie/presence in `app/reisplanner/page.tsx` en aan de stap-labels aldaar.
 
-Prompt:
-- “Kies per dag 3–5 kandidaten uit deze lijst. Gebruik uitsluitend de opgegeven `kandidaatId`'s. Verzin geen namen, coördinaten of faciliteiten. Geef per keuze een korte reden.”
-- JSON-schema: `{ "dagen": [ { "dagNr": "...", "keuzes": [ { "kandidaatId": "...", "reden": "..." } ] } ] }`.
+## 5. Page, review en dossier
 
-Servervalidatie (verplicht):
-- onbekende `kandidaatId` of kandidaten van een andere dag → negeren;
-- dubbele keuzes verwijderen; max 5, minimaal 1; bij te weinig/ongeldig → deterministische fallback (dichtstbijzijnde/beste TradeTracker-offer);
-- server vult alle velden (naam, coördinaten, type, plaats, offer/zoeklink, bron) zelf uit de kandidaatdata;
-- output per dag bevat `overnachtingOpties` (3–5 echte opties met reden en bron) en #1 wordt `dag.acsiCamping` met:
-  - `naam`, `plaats`, `lat`, `lng`, `verblijfType`, `kenmerk`, `bron`, `campsiteId`, `offerId`/`affiliateUrl` (TradeTracker) of `zoekUrl` (OSM);
-  - `kenmerk` nooit door AI laten verzinnen; afleiden uit echte kandidaatvelden.
+In `app/reisplanner/page.tsx`:
 
-### Promptwijzigingen bestaande acties
-- `genereer_plan` (ook chunked): haal `acsiCamping`, hotel-/camping-/overnachtingscoördinaten en lodging-deel uit de AI-output/prompt; AI genereert alleen route, dagindeling, highlights, wandelingen en uitleg.
-- `genereer_reisvoorzieningen`: verwijder AI-generatie van campings/camperplaatsen/hotels/B&B/vakantiehuizen en hun coördinaten; vervang door de echte kandidatenservice. Tankstations/supermarkten/ferries eveneens uit OSM/D1 halen (of alleen via echte bronnen), zodat Gemini nergens coördinaten verzint.
-- `herbereken_route`: na route-herberekening opnieuw de echte kandidaten + AI-selectie uitvoeren voor de overnachtingen.
+- `ReisProfiel` uitbreiden met `reistempo?: ReisTempo` en `reistempoToepassing?: ReisTempoToepassing`.
+- `DEFAULT_PROFIEL`: `reistempo: ''`, `reistempoToepassing: 'beide'`.
+- `eersteOnvolledigeStap`:
+  - controleer na voertuigstap op geldige `reistempo` + (bij `reis_is_de_vakantie`) geldige toepassing + geldige rij-uren;
+  - daarna pas de bestaande `tempo_budget`-validaties (sfeer, reisritme, overnachtingen, budgets).
+- `geldigeStappen` (shared presence) en `stapLabels`/voortgangsteksten uitbreiden met `reistempo`; label `tempo_budget` wijzigen naar **Sfeer & overnachtingen**.
+- Backwards compatibility: bestaande profielen zonder `reistempo` mogen niet crashen; bij openen van een reeds gegenereerde reis verandert niets. Voor een oude gedeelde reis midden in de wizard mag `reistempo` desgewenst vooraf gevuld worden met een veilige default (`leuke_tussenstops`) of wordt de stap alleen voor nieuwe reizen verplicht.
 
-### Pipeline in `genereer_plan`
-1. AI genereert dag-skelet (zonder overnachtingen).
-2. Dag-eindpunten geocoden (bestaande `/api/geo`/D1-cache) en routegeometrie ophalen via `/api/route`.
-3. Kandidaten per dag ophalen (D1 bbox + exacte afstand; Overpass-fallback).
-4. AI `kies_overnachtingen` aanroepen met alleen die kandidaten; valideren en injecteren in `dagPlanningsLijst`.
-5. Bij lange reizen (bestaande chunking): eerst alle dagdelen genereren/mergen, daarna één lodging-pipeline over de volledige daglijst; houd elke HTTP-request onder de 60s-limiet (kandidaten/AI in batches per paar dagen).
+In `app/reisplanner/components/chatwizard/review.ts` en `ReviewModal.tsx`:
 
-## 6. UI, kaart en links
+- Splits de samenvatting in:
+  - `reviewReistempo`: gekozen reistempo + toepassing (bij `reis_is_de_vakantie`) + max doorreis-/lokale rijtijd;
+  - `reviewSfeerOvernachting`: reisritme, sfeer, interesses en overnachtingen/budget.
+- Review-items:
+  - **Reistempo & rijtijden** → wijzig-knop target `reistempo`;
+  - **Sfeer & overnachtingen** → wijzig-knop target `tempo_budget`.
+- ReviewModal-props bijwerken; `reply`/samenvattingen in DossierKolom/LiveReisOverzicht consistent maken.
 
-- **Dashboard-modal “Campings & accommodaties”** toont per dag de 3–5 `overnachtingOpties`: primaire keuze gemarkeerd, bronbadge (`TradeTracker`/`OSM`), reden, afstand tot dag-eindpunt, prijs indien beschikbaar, en een knop om een alternatief als dag-overnachting te kiezen. Keuze werkt `dag.acsiCamping` bij en bewaart het plan onder de reiscode.
-- **Kaart (`interactievekaart.tsx`):** één marker per `campsiteId`; TradeTracker-offer en OSM-fallback delen de dedupe; popup toont bron, reden en links. OSM-fallback gebruikt alleen een veilige zoek-deeplink (`getVerblijfLinks`/`getCampingLinks`, zonder verzonnen directe URL); TradeTracker gebruikt de feed-affiliate-URL.
-- **Attributie:** zet Leaflet-attributie aan of voeg een zichtbare vaste attributie toe: `© OpenStreetMap contributors` (link naar openstreetmap.org/copyright), ook in dashboardweergave en print/export waar van toepassing.
-- Bestaande kaartlaagfilters (gepland/niet-gepland, campings, accommodaties, dag-dropdown) blijven werken; voeg bron/OSM-markers toe aan de juiste laag.
+In `app/reisplanner/components/chatwizard/DossierKolom.tsx`:
 
-## 7. Migratie en compatibiliteit
+- Toon in het dossier de gekozen reistempo (en toepassing/rijtijden) in het tempo-blok.
+- Splits de “Wijzig”-knoppen: reistempo/rijtijden → `reistempo`, sfeer/overnachtingen → `tempo_budget`.
+- Zorg dat de `journeyData`-samenvatting/Dossier edit-secties de nieuwe stap kunnen openen.
 
-- Bestaande reizen behouden hun huidige `acsiCamping`/`reisvoorzieningen`; nieuwe reizen en herberekeningen gebruiken de echte pipeline. Toon oude data niet als “geverifieerd” tenzij bron aanwezig is.
-- Nieuwe omgeving: eerst migratie + feed-import draaien; controleer aantallen/coördinaten; daarna pipeline deployen.
-- Feature-flag (`LODGING_PIPELINE_ENABLED`) om terug te schakelen bij problemen; bij ontbrekende feeds altijd OSM-fallback en veilige zoeklink, nooit terugvallen op AI-inventie.
+## 6. AI-prompt en planning
 
-## 8. Validatie
+In `app/api/rex/route.ts`:
 
-- Unit tests: bbox-berekening, exacte point-to-polyline afstand, dedupe (zelfde naam binnen 100 m → 1 campsite; zelfde naam 10 km apart → 2), offer-dedupe/keuze, AI-whitelist (onbekende ID's/coördinaten worden geweigerd), OSM-tagmapping, import-parsing CSV/XML en dry-run.
-- Integratietests: sample CSV/XML → D1 (`campsites`, `affiliate_offers`); lege D1-regio → Overpass-mock/cache; kandidatenquery met bbox-index; fallback zonder resultaten.
-- Contracttest: `genereer_plan`-response bevat geen door AI verzonnen `acsiCamping`/coördinaten; alle overnachtingen komen uit kandidaten met bron en geldige coördinaten.
-- Playwright/productie: route genereren → 3–5 opties per dag, #1 in planning, alternatief kiezen, kaart marker + bron/attributie, OSM zoeklink werkt, bestaande filters en dag-dropdown blijven werken.
-- Free-tier check: D1 reads/writes en Overpass-calls monitoren; bbox/OSM-cache hitrate; import via GitHub Actions zonder Worker-CPU-problemen.
+- Neem `reistempo` en `reistempoToepassing` op in `sanitizedProfiel` en in de profielregels van `genereer_plan` (zowel losse als chunked aanvragen).
+- Voeg een expliciete **Reistempo-regel** toe aan de prompt:
+  - **Snel op bestemming:** bereken heen-/terugreisdagen op pure doorreis-rijtijd; geen omwegen of extra highlights op doorreisdagen; kies de overnachting zo efficiënt mogelijk dicht bij de snelweg rond het dag-eindpunt; highlights alleen op bestemmingsdagen volgens sfeer/interesses.
+  - **Leuke tussenstops:** reserveer op doorreisdagen 1 à 2 uur van de pure rijtijd voor precies 1 hoogwaardige stop of mooi stadje binnen een kleine straal/omrijden van maximaal 30–60 minuten van de route; respecteer de maximale doorreis-rijtijd.
+  - **De reis is de vakantie:** behandel de geselecteerde heen-/terugreis (volgens `reistempoToepassing`: `beide`, `heen` of `terug`) als gewone vakantiedagen: kortere etappes, bewust mooie/binnendoorroutes en hoogwaardige highlights/stops. Binnen dezelfde totale reisduur mogen meer dagen aan de heen-/terugreis worden besteed; het aantal nachten op de eindbestemming mag daarvoor afnemen. Houd start-/einddatum en totaal aantal dagen gelijk.
+- Zorg dat de bestaande `reisritme`-regel (Rustig/Evenwichtig/Actief) een aparte betekenis houdt en niet met `reistempo` wordt verward.
+- `tolwegenVoorkeur`: placeholder-opties niet vereisen; gebruik bestaande/standaardwaarde als de gebruiker niets kiest.
+- `review`/chatreacties in `ChatWizard` gebruiken de nieuwe reistempo-samenvatting; `handleBevestigReistempo` stuurt de velden mee in het profiel naar de server en D1.
+
+## 7. Validatie
+
+- `npx tsc --noEmit`, `npm run build`, `npx opennextjs-cloudflare build` en daarna deploy.
+- Playwright/functioneel:
+  1. Nieuwe reis → stapvolgorde toont **Reistempo** vóór **Sfeer & overnachtingen**; voortgang toont stap 6/8 en 7/8.
+  2. Zonder reistempo of (bij niet-flydrive) zonder geldige rijtijden kan niet verder; bij `reis_is_de_vakantie` is de toepassing vraag zichtbaar en verplicht/default `beide`.
+  3. Keuze `Snel op bestemming`, `Leuke tussenstops` en `De reis is de vakantie` wordt opgeslagen in profiel/D1 en meegestuurd naar de AI-prompt; controleer dat de prompt/planning de bijbehorende regels volgt.
+  4. Sfeer & overnachtingen bevat sfeer, reisritme (3 opties), interesses, must-sees en overnachtingen/budget; oude tempo/rijtijdvelden staan hier niet meer.
+  5. Tolwegen/vignetten toont alleen de placeholder-tekst en blokkeert niet.
+  6. Review-modal toont gescheiden items en “Wijzig” opent respectievelijk `reistempo` en `tempo_budget`; daarna keren beide correct terug naar review.
+  7. Shared planning: stap `reistempo` synchroniseert/broadcast correct; oude gedeelde reizen blijven werken.
+  8. Bestaande opgeslagen/voorbeeldreizen openen zonder regressie; `fly_drive` verbergt de doorreis-rijtijd netjes.

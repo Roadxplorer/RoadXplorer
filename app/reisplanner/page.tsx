@@ -22,6 +22,7 @@ type Stap =
   | 'reisstijl'
   | 'bestemming_sfeer'
   | 'datums'
+  | 'reistempo'
   | 'tempo_budget'
   | 'voertuig_keuze'
   | 'voertuig_details'
@@ -86,6 +87,8 @@ interface ReisProfiel {
   gekozenRouteOptie?: string;
   camperErvaring?: string;
   reisritme?: string;
+  reistempo?: 'snel_op_bestemming' | 'leuke_tussenstops' | 'reis_is_de_vakantie' | '';
+  reistempoToepassing?: 'beide' | 'heen' | 'terug';
   campingVoorkeur?: string;
   campingOvernachtingen?: boolean;
   campingStrategie?: 'alles' | 'mix' | 'afwisselend' | 'geen';
@@ -246,6 +249,11 @@ function eersteOnvolledigeStap(p: any): Stap {
   if (!p?.gezelschap) return 'gezelschap';
   if (!p.datumsFlexibel && !(p.startDatum && p.eindDatum) && !(p.totaalNachten > 0)) return 'datums';
   if (!(typeof p.bestemming === 'string' && p.bestemming.trim()) && !(Array.isArray(p.multiCountryLijst) && p.multiCountryLijst.length > 0)) return 'reisstijl';
+  const geldigeReistempos = ['snel_op_bestemming', 'leuke_tussenstops', 'reis_is_de_vakantie'];
+  if (p.reisStijl !== 'fly_drive' && !(Number(p.maxRijUrenHeenreis) > 0)) return 'reistempo';
+  if (!(Number(p.maxRijUrenOpBestemming) > 0)) return 'reistempo';
+  if (!geldigeReistempos.includes(String(p.reistempo || ''))) return 'reistempo';
+  if (p.reistempo === 'reis_is_de_vakantie' && !['beide', 'heen', 'terug'].includes(String(p.reistempoToepassing || ''))) return 'reistempo';
   const strategie = p.campingStrategie;
   if (strategie !== 'alles' && strategie !== 'mix' && strategie !== 'afwisselend' && strategie !== 'geen') return 'tempo_budget';
   if (strategie !== 'geen' && !['Budget', 'Comfort'].includes(String(p.budgetNiveau || ''))) return 'tempo_budget';
@@ -262,7 +270,6 @@ function eersteOnvolledigeStap(p: any): Stap {
       : [];
     if (dagen.length === 0 || dagen.length >= maxDagen) return 'tempo_budget';
   }
-  if (p.reisStijl !== 'fly_drive' && (!(Number(p.maxRijUrenHeenreis) > 0) || !(Number(p.maxRijUrenOpBestemming) > 0))) return 'tempo_budget';
   if (!p.voertuigType) return 'voertuig_keuze';
   return 'gezelschap';
 }
@@ -740,6 +747,8 @@ export default function ReisplannerPage() {
     locatiesZelfde: false,
     specifiekeWensen: '',
     sfeer: [],
+    reistempo: '',
+    reistempoToepassing: 'beide',
     maxRijUrenHeenreis: 0,
     maxRijUrenOpBestemming: 0,
     budgetNiveau: '',
@@ -1638,7 +1647,7 @@ export default function ReisplannerPage() {
           // Een reiziger die al in het dashboard van een bestaande reis staat,
           // mag door een verlate/oude stap-broadcast niet terug naar de wizard.
           if (stapRef.current === 'overzicht_afronding' && waarde.stap !== 'overzicht_afronding') return;
-          const geldigeStappen = ['gezelschap', 'reisstijl', 'datums', 'voertuig_keuze', 'voertuig_details', 'tempo_budget', 'genereren_klaar', 'overzicht_afronding'];
+          const geldigeStappen = ['gezelschap', 'reisstijl', 'datums', 'voertuig_keuze', 'voertuig_details', 'reistempo', 'tempo_budget', 'genereren_klaar', 'overzicht_afronding'];
           if (geldigeStappen.includes(waarde.stap) && waarde.stap !== stapRef.current) {
             pendingBroadcastStapRef.current = { token: sharedToken, stap: waarde.stap, at: Date.now() };
             setStap(waarde.stap);
@@ -2698,7 +2707,8 @@ export default function ReisplannerPage() {
     datums: 'Datums',
     reisstijl: 'Reisstijl',
     bestemming_sfeer: 'Bestemming',
-    tempo_budget: 'Tempo & budget',
+    reistempo: 'Reistempo',
+    tempo_budget: 'Sfeer & overnachtingen',
     voertuig_keuze: 'Voertuig',
     voertuig_details: 'Voertuigdetails',
     route_voorstellen: 'Route kiezen',

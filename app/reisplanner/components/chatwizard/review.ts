@@ -90,14 +90,32 @@ export function buildReviewSummary({
           : campingStrategie === 'geen'
             ? (andereAccommodaties.length > 0 ? `Geen campings + ${reviewAndereAccommodaties}` : 'Geen overnachtingen')
             : (profiel.budgetNiveau || 'Geen camping');
-    const reviewTempoBudget = [
-      profiel.reisritme ? `Tempo: ${profiel.reisritme}` : null,
-      reviewOvernachting,
-      campingStrategie ? null : (profiel.hotelOvernachtingen === true
-        ? `Hotels: ${profiel.hotelComfortNiveau || 'Comfort'}`
-        : profiel.hotelOvernachtingen === false ? 'Geen hotels' : null),
-      reviewSfeer !== 'Nog niet gekozen' ? `Sfeer: ${reviewSfeer}` : null,
+    const reistempoLabels: Record<string, string> = {
+      snel_op_bestemming: 'Snel op bestemming',
+      leuke_tussenstops: 'Leuke tussenstops',
+      reis_is_de_vakantie: 'De reis is de vakantie',
+    };
+    const toepassingLabels: Record<string, string> = {
+      beide: 'heen- en terugreis',
+      heen: 'alleen heenreis',
+      terug: 'alleen terugreis',
+    };
+    const reviewReistempo = [
+      profiel.reistempo ? reistempoLabels[String(profiel.reistempo)] || String(profiel.reistempo) : null,
+      profiel.reistempo === 'reis_is_de_vakantie'
+        ? toepassingLabels[String(profiel.reistempoToepassing || 'beide')]
+        : null,
+      reisStijl === 'fly_drive'
+        ? null
+        : (Number(profiel.maxRijUrenHeenreis) > 0 ? `doorreis max ${profiel.maxRijUrenHeenreis}u/dag` : null),
+      Number(profiel.maxRijUrenOpBestemming) > 0 ? `op bestemming max ${profiel.maxRijUrenOpBestemming}u/dag` : null,
     ].filter(Boolean).join(' · ') || 'Nog niet gekozen';
+    const reviewSfeerOvernachting = [
+      profiel.reisritme ? `Reisritme: ${profiel.reisritme}` : null,
+      reviewSfeer !== 'Nog niet gekozen' ? `Sfeer: ${reviewSfeer}` : null,
+      reviewOvernachting,
+    ].filter(Boolean).join(' · ') || 'Nog niet gekozen';
+    const reviewTempoBudget = reviewSfeerOvernachting;
   
     const reviewCampingBand = profiel.campingOvernachtingen !== false && profiel.budgetNiveau === 'Budget'
       ? { min: 20, max: 75 }
@@ -190,6 +208,8 @@ export function buildReviewSummary({
     reviewGezelschap,
     reviewPeriode,
     reviewVoertuig,
+    reviewReistempo,
+    reviewSfeerOvernachting,
     reviewTempoBudget,
     reviewBudgetBand,
     reviewBudgetIndicatie,
