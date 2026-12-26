@@ -801,16 +801,16 @@ export default function InteractieveKaart({
       punten.push(punt);
     };
 
-    // Alleen expliciete highlights van de dagplanning als waypoints gebruiken,
-    // en die per dag geografisch ordenen (nearest-neighbour) zodat de route niet
-    // heen en weer springt door willekeurige highlightvolgorde of globale matches.
+    // Neem ALLE geplande highlights (ook globale highlights die aan een dag
+    // gekoppeld zijn) op als waypoint, geordend per dag via nearest-neighbour.
+    // Zo heeft elk highlight met een dagbadge ook daadwerkelijk een route.
     const highlightsPerDag = new Map<number, LatLng[]>();
     highlightsResolved.forEach((h) => {
-      const dagIdx = h.dagIdx;
+      const dagIdx = planned[h.key];
       if (dagIdx === undefined || !h.pos) return;
       if (h.island || h.ferryNodig) return;
       const lijst = highlightsPerDag.get(dagIdx) || [];
-      if (lijst.length < 3) lijst.push(h.pos);
+      lijst.push(h.pos);
       highlightsPerDag.set(dagIdx, lijst);
     });
 
@@ -876,9 +876,11 @@ export default function InteractieveKaart({
       setRouteVoertuigSpecifiek(Boolean(bewaarde.voertuigSpecifiek));
       return;
     }
-    // Opgeslagen reis: nooit een route-API aanroepen; teken de opgeslagen
-    // punten als rechte lijn als er geen opgeslagen geometrie is.
-    if (geenApiCalls) {
+    // Alleen wanneer er géén opgeslagen geometrie is, geen route-API gebruiken
+    // bij een opgeslagen reis. Is de opgeslagen geometrie verouderd (andere
+    // waypoints), dan wordt de route één keer opnieuw opgehaald zodat alle
+    // geplande highlights op de route liggen.
+    if (geenApiCalls && !bewaarde) {
       setRouteLine(null);
       setRouteSource(null);
       setRouteVoertuigSpecifiek(Boolean(opgeslagenRoute?.voertuigSpecifiek));

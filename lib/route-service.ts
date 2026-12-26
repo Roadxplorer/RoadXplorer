@@ -26,7 +26,7 @@ export interface RouteResult {
 const ORS_BASE_URL = 'https://api.openrouteservice.org/v2/directions';
 const OSRM_BASE_URL = process.env.OSRM_BASE_URL || 'https://router.project-osrm.org';
 const RIJ_SNELHEID_KM_U = 68;
-const MAX_PUNTEN = 120;
+const MAX_PUNTEN = 200;
 
 export function parseRoutePoint(value: unknown): RoutePoint | null {
   if (!value || typeof value !== 'object') return null;
