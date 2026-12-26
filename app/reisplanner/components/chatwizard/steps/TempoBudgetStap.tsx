@@ -46,7 +46,7 @@ export default function TempoBudgetStap({
   const actiefReisritme = String(profiel.reisritme || '');
   const isRustig = actiefReisritme.toLowerCase().includes('rustig');
   const isActief = actiefReisritme.toLowerCase().includes('actief');
-  const isEvenwichtig = !isRustig && !isActief && (actiefReisritme.toLowerCase().includes('evenwichtig') || actiefReisritme === '');
+  const isEvenwichtig = !isRustig && !isActief && actiefReisritme.toLowerCase().includes('evenwichtig');
 
   return (
     <div className="space-y-5">
