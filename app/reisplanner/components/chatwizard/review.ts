@@ -109,6 +109,7 @@ export function buildReviewSummary({
         ? null
         : (Number(profiel.maxRijUrenHeenreis) > 0 ? `doorreis max ${profiel.maxRijUrenHeenreis}u/dag` : null),
       Number(profiel.maxRijUrenOpBestemming) > 0 ? `op bestemming max ${profiel.maxRijUrenOpBestemming}u/dag` : null,
+      reisStijl === 'fly_drive' ? null : (profiel.tolwegenVoorkeur ? `Tol/vignet: ${profiel.tolwegenVoorkeur}` : null),
     ].filter(Boolean).join(' · ') || 'Nog niet gekozen';
     const reviewSfeerOvernachting = [
       profiel.reisritme ? `Reisritme: ${profiel.reisritme}` : null,

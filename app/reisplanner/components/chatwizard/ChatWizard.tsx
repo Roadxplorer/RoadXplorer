@@ -1266,6 +1266,10 @@ export default function ChatWizard({
       showToast('Vul de maximale rijtijd per dag op de bestemming in.');
       return;
     }
+    if (!isFlyDriveReis && !profiel.tolwegenVoorkeur) {
+      showToast('Kies hoe jullie met tolwegen en vignetten omgaan.');
+      return;
+    }
     const tempoLabels: Record<string, string> = {
       snel_op_bestemming: 'Snel op bestemming',
       leuke_tussenstops: 'Leuke tussenstops',
@@ -1282,7 +1286,7 @@ export default function ChatWizard({
       : '';
     const rijtijdTekst = isFlyDriveReis
       ? `max ${rijLokaal}u per dag op locatie`
-      : `doorreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag`;
+      : `doorreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag, tol/vignet: ${profiel.tolwegenVoorkeur}`;
     const bevestigdProfiel = {
       ...profiel,
       reistempoToepassing: profiel.reistempo === 'reis_is_de_vakantie' ? toepassing : 'beide',

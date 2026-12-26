@@ -251,6 +251,7 @@ function eersteOnvolledigeStap(p: any): Stap {
   if (!(typeof p.bestemming === 'string' && p.bestemming.trim()) && !(Array.isArray(p.multiCountryLijst) && p.multiCountryLijst.length > 0)) return 'reisstijl';
   const geldigeReistempos = ['snel_op_bestemming', 'leuke_tussenstops', 'reis_is_de_vakantie'];
   if (p.reisStijl !== 'fly_drive' && !(Number(p.maxRijUrenHeenreis) > 0)) return 'reistempo';
+  if (p.reisStijl !== 'fly_drive' && !p.tolwegenVoorkeur) return 'reistempo';
   if (!(Number(p.maxRijUrenOpBestemming) > 0)) return 'reistempo';
   if (!geldigeReistempos.includes(String(p.reistempo || ''))) return 'reistempo';
   if (p.reistempo === 'reis_is_de_vakantie' && !['beide', 'heen', 'terug'].includes(String(p.reistempoToepassing || ''))) return 'reistempo';

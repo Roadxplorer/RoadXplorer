@@ -1,8 +1,8 @@
 import type React from 'react';
-import { Check, Gauge, Info, Route } from 'lucide-react';
+import { Check, ChevronDown, Gauge } from 'lucide-react';
 import AantalStapper from '../AantalStapper';
 import { REISTEMPO_OPTIES, REISTEMPO_TOEPASSING_OPTIES, STAPPEN_LIJST } from '../constants';
-import { bevestigKnopClass, selectieIcoonClass, selectieKaartClass, PREMIUM_LABEL_CLASS } from '../style-utils';
+import { bevestigKnopClass, selectieIcoonClass, selectieKaartClass, PREMIUM_LABEL_CLASS, PREMIUM_SELECT_CLASS } from '../style-utils';
 import type { ReisProfiel, ReisTempo, ReisTempoToepassing } from '../types';
 
 interface ReistempoStapProps {
@@ -117,12 +117,22 @@ export default function ReistempoStap({
             />
           </div>
 
-          {/* Tolwegen/vignetten: tijdelijke placeholder in de huisstijl */}
-          <div className="rounded-2xl border border-dashed border-[#D6A23A]/50 bg-[#FFF9EC]/70 p-4">
-            <p className={PREMIUM_LABEL_CLASS}>Tolwegen / vignetten</p>
-            <div className="mt-1 flex items-center gap-2 rounded-xl border border-gray-200 bg-white/80 px-3 py-2.5 text-xs font-semibold text-gray-400">
-              <Info className="h-4 w-4 shrink-0 text-[#D6A23A]" />
-              <span>Hier komen binnenkort de opties voor tolwegen en vignetten. ReX houdt voorlopig rekening met de standaard snelste route.</span>
+          {/* Tolwegen/vignetten: dropdown zonder standaardkeuze */}
+          <div>
+            <label className={PREMIUM_LABEL_CLASS}>Tolwegen / vignetten</label>
+            <div className="relative">
+              <select
+                value={profiel.tolwegenVoorkeur || ''}
+                onChange={(e) => setProfiel((p: any) => ({ ...p, tolwegenVoorkeur: e.target.value }))}
+                className={PREMIUM_SELECT_CLASS}
+              >
+                <option value="" disabled>Maak een keuze voor tolwegen/vignetten</option>
+                <option value="Snelste route (tol/vignet mag)">Snelste route (tol/vignet mag)</option>
+                <option value="Liever tolwegen vermijden waar mogelijk">Liever tolwegen vermijden waar mogelijk</option>
+              </select>
+              <span className="pointer-events-none absolute right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-lg bg-[#0B2735] text-[#E9C16F] shadow-sm" aria-hidden="true">
+                <ChevronDown className="h-3.5 w-3.5" strokeWidth={2.5} />
+              </span>
             </div>
           </div>
         </div>
