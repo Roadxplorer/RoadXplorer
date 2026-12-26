@@ -2220,6 +2220,32 @@ export default function ReisDashboard({
   const kSub = donkereKaarten ? 'text-white/80' : 'text-gray-500';
   const kSub2 = donkereKaarten ? 'text-white/85' : 'text-gray-400';
 
+  // Als een (eerder) opgeslagen reis nog geen overnachtingen heeft, vul die op
+  // de achtergrond aan via dezelfde echte D1/TradeTracker + OSM-pipeline.
+  const lodgingRepairRef = useRef(false);
+  useEffect(() => {
+    if (!isOpgeslagenReis || rexUitgeschakeld || !setProfiel || lodgingRepairRef.current) return;
+    const dagen = Array.isArray(dagLijst) ? dagLijst : [];
+    if (dagen.length === 0) return;
+    const mistOvernachting = dagen.some((dag: any, idx: number) =>
+      idx < dagen.length - 1 && !String(dag?.acsiCamping?.naam || '').trim()
+    );
+    if (!mistOvernachting) return;
+    lodgingRepairRef.current = true;
+    void (async () => {
+      try {
+        const verrijkt = await verrijkOvernachtingenMetEchteData(profiel, dagen, {
+          onUpdate: (tussen) => setProfiel((prev: any) => ({ ...prev, dagPlanningsLijst: tussen })),
+        });
+        const volgende = { ...profiel, dagPlanningsLijst: verrijkt, updated_at: new Date().toISOString() };
+        setProfiel((prev: any) => ({ ...prev, dagPlanningsLijst: verrijkt, updated_at: volgende.updated_at }));
+        void onSaveReiscode?.(volgende)?.catch?.(() => {});
+      } catch {
+        /* bestaande weergave blijft werken */
+      }
+    })();
+  }, [isOpgeslagenReis, rexUitgeschakeld, dagLijst, profiel, setProfiel, onSaveReiscode]);
+
   // Progressieve verrijking: plan staat direct klaar met fallbackfoto's; echte
   // Wikipedia-foto's en ontbrekende campingcoördinaten worden daarna in kleine
   // batches geladen en onder de reiscode bijgewerkt.

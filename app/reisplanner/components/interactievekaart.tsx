@@ -801,17 +801,24 @@ export default function InteractieveKaart({
       punten.push(punt);
     };
 
-    // Geplande highlights per dag als waypoints vóór de overnachting/dagstop.
+    // Alleen expliciete highlights van de dagplanning als waypoints gebruiken,
+    // en die per dag geografisch ordenen (nearest-neighbour) zodat de route niet
+    // heen en weer springt door willekeurige highlightvolgorde of globale matches.
     const highlightsPerDag = new Map<number, LatLng[]>();
     highlightsResolved.forEach((h) => {
-      const dagIdx = planned[h.key];
+      const dagIdx = h.dagIdx;
       if (dagIdx === undefined || !h.pos) return;
-      // Eiland-/veerboot-highlights niet als rijdende waypoint meesturen.
       if (h.island || h.ferryNodig) return;
       const lijst = highlightsPerDag.get(dagIdx) || [];
       if (lijst.length < 3) lijst.push(h.pos);
       highlightsPerDag.set(dagIdx, lijst);
     });
+
+    const afstand = (a: LatLng, b: LatLng) => {
+      const dLat = a[0] - b[0];
+      const dLng = (a[1] - b[1]) * Math.cos(((a[0] + b[0]) / 2) * (Math.PI / 180));
+      return dLat * dLat + dLng * dLng;
+    };
 
     stopsResolved.forEach((stop) => {
       if (stop.alternatief) return;
@@ -824,7 +831,22 @@ export default function InteractieveKaart({
         return;
       }
       if (stop.dayIdx !== undefined) {
-        (highlightsPerDag.get(stop.dayIdx) || []).forEach(voegToe);
+        const kandidaten = [...(highlightsPerDag.get(stop.dayIdx) || [])];
+        let huidig = punten[punten.length - 1] || stop.pos;
+        while (kandidaten.length > 0) {
+          let besteIdx = 0;
+          let besteAfstand = Number.POSITIVE_INFINITY;
+          for (let i = 0; i < kandidaten.length; i += 1) {
+            const d = huidig ? afstand(huidig, kandidaten[i]) : i;
+            if (d < besteAfstand) {
+              besteAfstand = d;
+              besteIdx = i;
+            }
+          }
+          const volgende = kandidaten.splice(besteIdx, 1)[0];
+          voegToe(volgende);
+          huidig = volgende;
+        }
       }
       voegToe(stop.pos);
     });

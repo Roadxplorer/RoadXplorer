@@ -47,7 +47,9 @@ export async function verrijkOvernachtingenMetEchteData<T extends Record<string,
     const { acsiCamping: _a, camping: _b, overnachting: _c, accommodatie: _d, overnachtingOpties: _e, ...rest } = dag;
     return rest;
   });
-  const batchGrootte = Math.max(1, Math.min(8, opties?.batchGrootte || 5));
+  // Eén dag per request houdt elke call ruim onder de Cloudflare-requestlimiet;
+  // meerdere dagen parallel vullen het dashboard geleidelijk.
+  const batchGrootte = Math.max(1, Math.min(4, opties?.batchGrootte || 1));
   const resultaat: Array<T & { acsiCamping?: any; overnachtingOpties?: LodgingCandidate[] }> = new Array(schoon.length);
   const batches: Array<{ start: number; eind: number }> = [];
   for (let start = 0; start < schoon.length; start += batchGrootte) {
@@ -89,6 +91,6 @@ export async function verrijkOvernachtingenMetEchteData<T extends Record<string,
       await verwerkBatch(batches[idx]);
     }
   };
-  await Promise.all(Array.from({ length: Math.min(2, batches.length) }, () => worker()));
+  await Promise.all(Array.from({ length: Math.min(3, batches.length) }, () => worker()));
   return resultaat;
 }
