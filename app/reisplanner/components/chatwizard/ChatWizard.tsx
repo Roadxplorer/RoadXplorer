@@ -109,12 +109,16 @@ export default function ChatWizard({
   const directNaarReviewRef = useRef(false);
   const tempoBevestigdRef = useRef(false);
   const [tempoWachtOpRex, setTempoWachtOpRex] = useState(false);
+  const [toonInteresseWaarschuwing, setToonInteresseWaarschuwing] = useState(false);
+  const interesseWaarschuwingAkkoordRef = useRef(false);
   const reistempoBevestigdRef = useRef(false);
   const [reistempoWachtOpRex, setReistempoWachtOpRex] = useState(false);
   useEffect(() => {
     if (stap === 'tempo_budget') {
       tempoBevestigdRef.current = false;
       setTempoWachtOpRex(false);
+      setToonInteresseWaarschuwing(false);
+      interesseWaarschuwingAkkoordRef.current = false;
     }
     if (stap === 'reistempo') {
       reistempoBevestigdRef.current = false;
@@ -1351,6 +1355,12 @@ export default function ChatWizard({
         return;
       }
     }
+    const heeftInteresses = Array.isArray(profiel.specifiekeInteresses) && profiel.specifiekeInteresses.length > 0;
+    const heeftBezienswaardigheden = typeof profiel.specifiekeWensen === 'string' && profiel.specifiekeWensen.trim().length > 0;
+    if (!heeftInteresses && !heeftBezienswaardigheden && !interesseWaarschuwingAkkoordRef.current) {
+      setToonInteresseWaarschuwing(true);
+      return;
+    }
     const isFlyDriveReis = reisStijl === 'fly_drive';
     const rijHeen = isFlyDriveReis ? 4 : (Number(profiel.maxRijUrenHeenreis) || 0);
     const rijLokaal = Number(profiel.maxRijUrenOpBestemming) || 0;
@@ -1957,6 +1967,52 @@ rexReactie,
                 className="w-full rounded-2xl border border-[#0B2735]/15 bg-white px-4 py-3.5 text-xs font-extrabold text-[#0B2735] shadow-sm transition hover:border-[#0B7A7B]/40 hover:bg-[#F8FAFB] cursor-pointer"
               >
                 Nee, zelf rijden
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {toonInteresseWaarschuwing && (
+        <div className="fixed inset-0 z-[96] flex items-center justify-center bg-[#04151E]/60 px-4 backdrop-blur-sm" role="presentation">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="interesse-waarschuwing-titel"
+            className="w-full max-w-md rounded-3xl border border-[#D6A63A]/30 bg-gradient-to-br from-white via-white to-[#FFF8E6] p-5 shadow-[0_28px_70px_-24px_rgba(4,21,30,0.65)]"
+          >
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#0B2735] text-[#E9C16F] shadow-[0_10px_24px_-12px_rgba(11,39,53,0.7)]">
+                <AlertTriangle className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <h3 id="interesse-waarschuwing-titel" className="text-sm font-extrabold text-[#0B2735]">
+                  Nog geen interesses of bezienswaardigheden ingevuld
+                </h3>
+                <p className="mt-1 text-[11px] font-medium leading-relaxed text-gray-600">
+                  Je kunt gewoon doorgaan, maar ReX kan dan minder gerichte highlights en bezienswaardigheden inplannen.
+                  Wil je eerst interesses of must-sees toevoegen, of doorgaan zoals het nu staat?
+                </p>
+              </div>
+            </div>
+            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setToonInteresseWaarschuwing(false)}
+                className="w-full rounded-2xl border border-[#0B2735]/15 bg-white px-4 py-3.5 text-xs font-extrabold text-[#0B2735] shadow-sm transition hover:border-[#0B7A7B]/40 hover:bg-[#F8FAFB] cursor-pointer"
+              >
+                Terug aanpassen
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  interesseWaarschuwingAkkoordRef.current = true;
+                  setToonInteresseWaarschuwing(false);
+                  handleBevestigTempoBudget();
+                }}
+                className={bevestigKnopClass()}
+              >
+                Ja, doorgaan
               </button>
             </div>
           </div>

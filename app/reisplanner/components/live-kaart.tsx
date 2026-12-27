@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useEffect, useRef } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, Polyline, Tooltip, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Plus, Minus, Navigation, Clock } from 'lucide-react';
@@ -468,53 +468,283 @@ function MovingCamper({ routeCoords, voertuigSoort = 'camper' }: { routeCoords: 
   return null;
 }
 
-/** Houdt de glazige kaartlabels uit elkaars buurt, ongeacht zoom of routevorm. */
-function KaartLabelCollisions() {
+interface KaartLabelSpec {
+  key: string;
+  coords: [number, number];
+  title: string;
+  sub: string;
+}
+
+interface LabelRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+function segmentRaaktRect(ax: number, ay: number, bx: number, by: number, rect: LabelRect): boolean {
+  const dx = bx - ax;
+  const dy = by - ay;
+  let t0 = 0;
+  let t1 = 1;
+  const clip = (p: number, q: number): boolean => {
+    if (p === 0) return q >= 0;
+    const r = q / p;
+    if (p < 0) {
+      if (r > t1) return false;
+      if (r > t0) t0 = r;
+    } else {
+      if (r < t0) return false;
+      if (r < t1) t1 = r;
+    }
+    return true;
+  };
+  return clip(-dx, ax - rect.left)
+    && clip(dx, rect.right - ax)
+    && clip(-dy, ay - rect.top)
+    && clip(dy, rect.bottom - ay);
+}
+
+function cirkelRaaktRect(cx: number, cy: number, straal: number, rect: LabelRect): boolean {
+  const nx = Math.max(rect.left, Math.min(cx, rect.right));
+  const ny = Math.max(rect.top, Math.min(cy, rect.bottom));
+  const dx = cx - nx;
+  const dy = cy - ny;
+  return dx * dx + dy * dy < straal * straal;
+}
+
+function KaartLabelsOverlay({
+  origin,
+  stops,
+  routeGeometry,
+  routeStats,
+  toonAlleLabels,
+  destinationLabel,
+}: {
+  origin?: { coords: [number, number]; naam: string };
+  stops: { i: number; coords: [number, number]; naam: string; isDestination?: boolean }[];
+  routeGeometry: [number, number][];
+  routeStats: { distanceKm?: number | null; durationMin?: number | null; estimated?: boolean } | null;
+  toonAlleLabels: boolean;
+  destinationLabel?: string;
+}) {
   const map = useMap();
+  const labelEls = useRef<Record<string, HTMLDivElement | null>>({});
+  const offsetsRef = useRef<Record<string, { dx: number; dy: number }>>({});
+
+  const specs = useMemo<KaartLabelSpec[]>(() => {
+    const out: KaartLabelSpec[] = [];
+    if (origin?.coords) {
+      out.push({
+        key: 'origin',
+        coords: origin.coords,
+        title: `${origin.naam} — Start`,
+        sub: routeStats?.distanceKm != null ? '0 km' : 'Startpunt',
+      });
+    }
+    stops.forEach((s) => {
+      if (!(s.isDestination || toonAlleLabels)) return;
+      out.push({
+        key: `stop-${s.i}`,
+        coords: s.coords,
+        title: `${toonAlleLabels ? s.naam : (destinationLabel || s.naam)} — Bestemming`,
+        sub: toonAlleLabels && !s.isDestination
+          ? `Bestemming ${s.i + 1} van ${stops.length}`
+          : routeStats?.distanceKm != null
+            ? `${routeStats.estimated ? '± ' : ''}${Math.round(routeStats.distanceKm)} km`
+            : 'Eindpunt',
+      });
+    });
+    return out;
+  }, [origin, stops, toonAlleLabels, destinationLabel, routeStats]);
+
+  const specsSignature = useMemo(() => JSON.stringify(specs), [specs]);
+
   useEffect(() => {
-    let frame: number | null = null;
-    const losOp = () => {
-      if (frame !== null) cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const container = map.getContainer();
-        const chips = Array.from(container.querySelectorAll<HTMLElement>('.rex-map-chip'));
-        if (chips.length < 2) return;
-        for (const chip of chips) {
-          chip.style.transform = '';
-          chip.style.transition = 'transform 180ms ease';
-        }
-        const items = chips.map((chip) => ({ chip, rect: chip.getBoundingClientRect() }))
-          .sort((a, b) => a.rect.top - b.rect.top || a.rect.left - b.rect.left);
-        const geplaatst: Array<{ left: number; right: number; top: number; bottom: number }> = [];
-        for (const item of items) {
-          const rect = item.rect;
-          let shift = 0;
-          for (let poging = 0; poging < 10; poging += 1) {
-            const kandidaat = { left: rect.left, right: rect.right, top: rect.top + shift, bottom: rect.bottom + shift };
-            const botsingen = geplaatst.filter((p) => !(kandidaat.right <= p.left || kandidaat.left >= p.right || kandidaat.bottom <= p.top || kandidaat.top >= p.bottom));
-            if (botsingen.length === 0) break;
-            const onderkant = Math.max(...botsingen.map((p) => p.bottom));
-            shift = (onderkant - rect.top) + 6;
-          }
-          if (shift !== 0) item.chip.style.transform = `translateY(${shift}px)`;
-          geplaatst.push({ left: rect.left, right: rect.right, top: rect.top + shift, bottom: rect.bottom + shift });
-        }
+    let positieFrame: number | null = null;
+    let layoutFrame: number | null = null;
+
+    const pasPositiesToe = () => {
+      specs.forEach((spec) => {
+        const el = labelEls.current[spec.key];
+        const offset = offsetsRef.current[spec.key];
+        if (!el || !offset) return;
+        const punt = map.latLngToContainerPoint(L.latLng(spec.coords[0], spec.coords[1]));
+        el.style.transform = `translate3d(${Math.round(punt.x + offset.dx)}px, ${Math.round(punt.y + offset.dy)}px, 0)`;
       });
     };
-    const timer = window.setTimeout(losOp, 120);
-    map.on('zoomend moveend resize', losOp);
-    const mutationObserver = typeof MutationObserver !== 'undefined'
-      ? new MutationObserver(losOp)
-      : null;
-    mutationObserver?.observe(map.getContainer(), { childList: true, subtree: true, characterData: true });
-    return () => {
-      if (frame !== null) cancelAnimationFrame(frame);
-      window.clearTimeout(timer);
-      map.off('zoomend moveend resize', losOp);
-      mutationObserver?.disconnect();
+
+    const herberekenLayout = () => {
+      const size = map.getSize();
+      if (!size.x || !size.y || specs.length === 0) return;
+      const container = map.getContainer();
+      const containerRect = container.getBoundingClientRect();
+      const routePunten: Array<{ x: number; y: number }> = [];
+      if (routeGeometry.length > 1) {
+        const stap = Math.max(1, Math.floor(routeGeometry.length / 220));
+        for (let i = 0; i < routeGeometry.length; i += stap) {
+          const pt = map.latLngToContainerPoint(L.latLng(routeGeometry[i][0], routeGeometry[i][1]));
+          routePunten.push({ x: pt.x, y: pt.y });
+        }
+        if (stap > 1) {
+          const laatste = map.latLngToContainerPoint(L.latLng(routeGeometry[routeGeometry.length - 1][0], routeGeometry[routeGeometry.length - 1][1]));
+          routePunten.push({ x: laatste.x, y: laatste.y });
+        }
+      }
+      const markerPunten = Array.from(container.querySelectorAll<HTMLElement>('.leaflet-marker-icon'))
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return {
+            x: r.left - containerRect.left + r.width / 2,
+            y: r.top - containerRect.top + r.height / 2,
+            r: Math.max(r.width, r.height) / 2,
+          };
+        })
+        .filter((m) => Number.isFinite(m.x) && Number.isFinite(m.y));
+
+      const geplaatst: LabelRect[] = [];
+      const offsets: Record<string, { dx: number; dy: number }> = {};
+
+      specs.forEach((spec) => {
+        const el = labelEls.current[spec.key];
+        if (!el) return;
+        const w = Math.max(80, el.offsetWidth);
+        const h = Math.max(30, el.offsetHeight);
+        const anker = map.latLngToContainerPoint(L.latLng(spec.coords[0], spec.coords[1]));
+        const gap = 22;
+        const kandidaten = [
+          { dx: gap, dy: -h / 2 },
+          { dx: gap * 0.55, dy: -gap - h },
+          { dx: gap * 0.55, dy: gap },
+          { dx: -gap - w, dy: -h / 2 },
+          { dx: -gap * 0.55 - w, dy: -gap - h },
+          { dx: -gap * 0.55 - w, dy: gap },
+          { dx: -w / 2, dy: -gap - h },
+          { dx: -w / 2, dy: gap },
+        ];
+        let beste = kandidaten[0];
+        let besteScore = Number.POSITIVE_INFINITY;
+
+        kandidaten.forEach((kandidaat, idx) => {
+          const rect: LabelRect = {
+            left: anker.x + kandidaat.dx,
+            top: anker.y + kandidaat.dy,
+            right: anker.x + kandidaat.dx + w,
+            bottom: anker.y + kandidaat.dy + h,
+          };
+          let score = idx * 12;
+          if (rect.left < 8) score += 1_000_000 + (8 - rect.left) * 1000;
+          if (rect.top < 8) score += 1_000_000 + (8 - rect.top) * 1000;
+          if (rect.right > size.x - 8) score += 1_000_000 + (rect.right - (size.x - 8)) * 1000;
+          if (rect.bottom > size.y - 56) score += 400_000 + (rect.bottom - (size.y - 56)) * 800;
+
+          const labelPad = 7;
+          const rectMetPad: LabelRect = {
+            left: rect.left - labelPad,
+            top: rect.top - labelPad,
+            right: rect.right + labelPad,
+            bottom: rect.bottom + labelPad,
+          };
+          geplaatst.forEach((p) => {
+            const overlapX = Math.max(0, Math.min(rectMetPad.right, p.right) - Math.max(rectMetPad.left, p.left));
+            const overlapY = Math.max(0, Math.min(rectMetPad.bottom, p.bottom) - Math.max(rectMetPad.top, p.top));
+            if (overlapX > 0 && overlapY > 0) score += 2_000_000 + overlapX * overlapY * 100;
+          });
+
+          const routePad = 9;
+          const routeRect: LabelRect = {
+            left: rect.left - routePad,
+            top: rect.top - routePad,
+            right: rect.right + routePad,
+            bottom: rect.bottom + routePad,
+          };
+          let raaktRoute = false;
+          for (let i = 0; i < routePunten.length; i += 1) {
+            const p = routePunten[i];
+            if (p.x >= routeRect.left && p.x <= routeRect.right && p.y >= routeRect.top && p.y <= routeRect.bottom) {
+              raaktRoute = true;
+              break;
+            }
+            if (i > 0) {
+              const q = routePunten[i - 1];
+              if (segmentRaaktRect(q.x, q.y, p.x, p.y, routeRect)) {
+                raaktRoute = true;
+                break;
+              }
+            }
+          }
+          if (raaktRoute) score += 120_000;
+
+          markerPunten.forEach((m) => {
+            if (cirkelRaaktRect(m.x, m.y, m.r + 4, rect)) score += 60_000;
+          });
+
+          if (score < besteScore) {
+            besteScore = score;
+            beste = kandidaat;
+          }
+        });
+
+        offsets[spec.key] = { dx: Math.round(beste.dx), dy: Math.round(beste.dy) };
+        geplaatst.push({
+          left: anker.x + beste.dx,
+          top: anker.y + beste.dy,
+          right: anker.x + beste.dx + w,
+          bottom: anker.y + beste.dy + h,
+        });
+        el.style.opacity = '1';
+      });
+
+      offsetsRef.current = offsets;
+      pasPositiesToe();
     };
-  }, [map]);
-  return null;
+
+    const schedulePosities = () => {
+      if (positieFrame !== null) return;
+      positieFrame = requestAnimationFrame(() => {
+        positieFrame = null;
+        pasPositiesToe();
+      });
+    };
+    const scheduleLayout = () => {
+      if (layoutFrame !== null) cancelAnimationFrame(layoutFrame);
+      layoutFrame = requestAnimationFrame(() => {
+        layoutFrame = null;
+        herberekenLayout();
+      });
+    };
+
+    map.on('move zoom', schedulePosities);
+    map.on('moveend zoomend resize', scheduleLayout);
+    const timer1 = window.setTimeout(scheduleLayout, 40);
+    const timer2 = window.setTimeout(scheduleLayout, 320);
+
+    return () => {
+      if (positieFrame !== null) cancelAnimationFrame(positieFrame);
+      if (layoutFrame !== null) cancelAnimationFrame(layoutFrame);
+      window.clearTimeout(timer1);
+      window.clearTimeout(timer2);
+      map.off('move zoom', schedulePosities);
+      map.off('moveend zoomend resize', scheduleLayout);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, specsSignature, routeGeometry]);
+
+  return (
+    <div className="rex-map-label-layer" aria-hidden="true">
+      {specs.map((spec) => (
+        <div
+          key={spec.key}
+          ref={(el) => { labelEls.current[spec.key] = el; }}
+          className="rex-map-chip"
+          style={{ opacity: 0 }}
+        >
+          <span className="rex-map-chip-title">{spec.title}</span>
+          <span className="rex-map-chip-sub">{spec.sub}</span>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7, highlights = [], dagen = 0, topPadding = 64, bottomPadding = 128, isRoundTripPreview = false, toonAlleLabels = false, destinationLabel, routeStats = null, statsBottom = 12, voertuigSoort = 'camper' }: LiveKaartProps) {
@@ -559,14 +789,7 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
           <Marker
             position={origin.coords}
             icon={cachedIcon(`origin-${origin.naam}`, () => premiumMarker('#0B2735', MAP_MARKER_SVG.home, 36))}
-          >
-            <Tooltip permanent direction="right" offset={[26, 0]} className="rex-map-chip-root">
-              <div className="rex-map-chip">
-                <span className="rex-map-chip-title">{origin.naam} — Start</span>
-                <span className="rex-map-chip-sub">{routeStats?.distanceKm != null ? '0 km' : 'Startpunt'}</span>
-              </div>
-            </Tooltip>
-          </Marker>
+          />
         )}
         {stops.map((s) => (
           <Marker
@@ -579,20 +802,6 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
             ))}
           >
             <Popup><span className="text-xs font-bold text-[#0B2735]">{s.naam}</span></Popup>
-            {(s.isDestination || toonAlleLabels) && (
-              <Tooltip permanent direction="right" offset={[27, 0]} className="rex-map-chip-root">
-                <div className="rex-map-chip">
-                  <span className="rex-map-chip-title">{toonAlleLabels ? s.naam : (destinationLabel || s.naam)} — Bestemming</span>
-                  <span className="rex-map-chip-sub">
-                    {toonAlleLabels && !s.isDestination
-                      ? `Bestemming ${s.i + 1} van ${stops.length}`
-                      : routeStats?.distanceKm != null
-                        ? `${routeStats.estimated ? '± ' : ''}${Math.round(routeStats.distanceKm)} km`
-                        : 'Eindpunt'}
-                  </span>
-                </div>
-              </Tooltip>
-            )}
           </Marker>
         ))}
         {highlights.map((h) => (
@@ -605,7 +814,14 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
           </Marker>
         ))}
         {routeGeometry.length >= 2 && <MovingCamper routeCoords={routeGeometry} voertuigSoort={voertuigSoort} />}
-        <KaartLabelCollisions />
+        <KaartLabelsOverlay
+          origin={origin}
+          stops={stops}
+          routeGeometry={routeGeometry}
+          routeStats={routeStats}
+          toonAlleLabels={toonAlleLabels}
+          destinationLabel={destinationLabel}
+        />
         <MapUI />
       </MapContainer>
 
@@ -645,6 +861,20 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
         }
         .rex-map-chip-root::before {
           display: none !important;
+        }
+        .rex-map-label-layer {
+          position: absolute;
+          inset: 0;
+          z-index: 640;
+          overflow: hidden;
+          pointer-events: none;
+        }
+        .rex-map-label-layer .rex-map-chip {
+          position: absolute;
+          top: 0;
+          left: 0;
+          will-change: transform;
+          transition: none !important;
         }
         .rex-map-chip {
           display: flex;
