@@ -68,6 +68,7 @@ import { fetchDestinationImage, fetchPlaceImage, fetchHeroImage, fallbackImage, 
 import PremiumDashboardIcon from './premium-dashboard-icon';
 import { getConcreteWandelingen } from '../wandelingen';
 import { parseReisvoorzieningen, type Reisvoorziening } from '../reisvoorzieningen';
+import { HIGHLIGHT_CATEGORIE_FILTERS, normaliseerHighlightCategorie } from '../highlight-categorie';
 import { getCampingLinks } from '@/lib/campinglinks';
 import { bepaalVerblijfType, isHotelVerblijf, verblijfTypeLabel } from '@/lib/verblijf';
 import { getVerblijfLinks } from '@/lib/verblijflinks';
@@ -1999,7 +2000,8 @@ export default function ReisDashboard({
   const gefilterdeHighlights = useMemo(() => {
     return highlightsLijst.filter((hl) => {
       const naamLower = (hl.naam || '').toLowerCase();
-      const catLower = (hl.categorie || '').toLowerCase();
+      const categorie = normaliseerHighlightCategorie(hl.categorie, { naam: hl.naam, beschrijving: hl.beschrijving });
+      const catLower = `${hl.categorie || ''} ${categorie}`.toLowerCase();
       const regioLower = (hl.regio || '').toLowerCase();
       const matchesSearch =
         !highlightSearchQuery ||
@@ -2007,13 +2009,7 @@ export default function ReisDashboard({
         catLower.includes(highlightSearchQuery.toLowerCase()) ||
         regioLower.includes(highlightSearchQuery.toLowerCase());
 
-      const matchesCat =
-        highlightFilter === 'Alle' ||
-        catLower.includes(highlightFilter.toLowerCase()) ||
-        (highlightFilter === 'Waterval' && catLower.includes('waterval')) ||
-        (highlightFilter === 'Uitzicht' && (catLower.includes('uitzicht') || catLower.includes('panorama'))) ||
-        (highlightFilter === 'Wandeling' && catLower.includes('wandel')) ||
-        (highlightFilter === 'Cultuur' && (catLower.includes('cultuur') || catLower.includes('historie')));
+      const matchesCat = highlightFilter === 'Alle' || categorie === highlightFilter;
 
       const isPlanned = highlightsPlanningStatus[naamLower.trim()] !== undefined;
       const matchesStatus =
@@ -3789,7 +3785,7 @@ export default function ReisDashboard({
 
               {/* Categorie chips */}
               <div className="flex flex-wrap gap-1.5">
-                {['Alle', 'Natuur', 'Waterval', 'Uitzicht', 'Wandeling', 'Cultuur', 'Fjord'].map((cat) => (
+                {HIGHLIGHT_CATEGORIE_FILTERS.map((cat) => (
                   <button
                     key={cat}
                     type="button"
@@ -3864,7 +3860,9 @@ export default function ReisDashboard({
                           <div>
                             <div className="flex items-center justify-between gap-1 mb-0.5">
                               <span className="text-[10px] font-extrabold text-[#0B7A7B] uppercase tracking-wider">
-                                {hl.categorie}
+                                {normaliseerHighlightCategorie(hl.categorie, { naam: hl.naam, beschrijving: hl.beschrijving }) === 'Overig'
+                                  ? (hl.categorie || 'Bezienswaardigheid')
+                                  : normaliseerHighlightCategorie(hl.categorie, { naam: hl.naam, beschrijving: hl.beschrijving })}
                               </span>
                               {isPlanned ? (
                                 <span className="text-[10px] font-extrabold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full flex items-center gap-0.5">

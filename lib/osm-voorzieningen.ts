@@ -1,5 +1,6 @@
 import { getD1 } from '@/lib/cloudflare';
 import { fetchOverpassJson } from '@/lib/overpass';
+import { isGeplandeFerry, type FerryPlanHint } from '@/app/reisplanner/ferry-match';
 import type { Reisvoorziening, ReisvoorzieningType } from '@/app/reisplanner/reisvoorzieningen';
 
 type Punt = { lat: number; lng: number };
@@ -8,10 +9,20 @@ interface OsmVoorzieningenOpties {
   /** Extra punten waar sowieso naar ferries/veerhavens gezocht moet worden. */
   extraFerryPunten?: Punt[];
   maxPunten?: number;
+  ferryHints?: FerryPlanHint[];
+}
+
+interface OsmKandidaat {
+  item: Reisvoorziening;
+  isFerryRoute: boolean;
+  isFerryTerminal: boolean;
+  puntIdx: number;
+  afstand: number;
 }
 
 const AARD_RADIUS_KM = 6371;
 const MAX_PUNTEN_PER_OVERPASS_CALL = 5;
+const MAX_PARALLELE_OVERPASS_CALLS = 2;
 
 function tekst(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
@@ -60,8 +71,7 @@ function kiesRoutePunten(punten: Punt[], maxPunten: number): Punt[] {
   }
   if (totaal < 1 || segmenten.length === 0) return uniek.slice(0, maxPunten);
 
-  // Maximaal ongeveer 100 km tussen twee zoekpunten, met een harde bovengrens.
-  const aantal = Math.max(2, Math.min(maxPunten, Math.ceil(totaal / 100) + 1));
+  const aantal = Math.max(2, Math.min(maxPunten, Math.ceil(totaal / 75) + 1));
   const resultaat: Punt[] = [];
   let segIdx = 0;
   for (let i = 0; i < aantal; i += 1) {
@@ -112,45 +122,41 @@ function geldigeWebsite(value: unknown): string | undefined {
   }
 }
 
-function leesOsmElementen(elements: unknown): Reisvoorziening[] {
-  const items: Reisvoorziening[] = [];
-  const gezien = new Set<string>();
+function dichtstbijzijndePunt(lat: number, lng: number, punten: Punt[]): { idx: number; afstand: number } {
+  let idx = 0;
+  let afstand = Number.POSITIVE_INFINITY;
+  punten.forEach((punt, index) => {
+    const d = afstandKm({ lat, lng }, punt);
+    if (d < afstand) {
+      afstand = d;
+      idx = index;
+    }
+  });
+  return { idx, afstand: Number.isFinite(afstand) ? afstand : 0 };
+}
+
+function leesOsmElementen(
+  elements: unknown,
+  punten: Punt[],
+  ferryHints: FerryPlanHint[]
+): Reisvoorziening[] {
+  const kandidaten: OsmKandidaat[] = [];
+  const gezienIds = new Set<string>();
   const ferrySleutels = new Set<string>();
-  const aantallen: Record<ReisvoorzieningType, number> = {
-    ferry: 0,
-    tankstation: 0,
-    supermarkt: 0,
-    camping: 0,
-    camperplaats: 0,
-  };
-  let ferryRoutes = 0;
-  let ferryTerminals = 0;
+  const includeFerries = ferryHints.length > 0;
 
-  // Overpass levert nodes vaak vóór ways/relations. Sorteer daarom eerst op
-  // relevantie, zodat ferryroutes en tankstations niet wegvallen achter een
-  // grote hoeveelheid ferry-terminals of supermarkten.
-  const prioriteit = (el: any): number => {
-    const tags = el?.tags && typeof el.tags === 'object' ? el.tags : {};
-    const route = tekst(tags.route).toLowerCase();
-    const amenity = tekst(tags.amenity).toLowerCase();
-    const shop = tekst(tags.shop).toLowerCase();
-    if (route === 'ferry') return 0;
-    if (amenity === 'fuel') return 1;
-    if (shop === 'supermarket') return 2;
-    if (amenity === 'ferry_terminal') return 3;
-    return 4;
-  };
-  const gesorteerdeElementen = (Array.isArray(elements) ? [...elements] : [])
-    .filter((el) => el && typeof el === 'object')
-    .sort((a, b) => prioriteit(a) - prioriteit(b))
-    .slice(0, 1200);
-
-  for (const el of gesorteerdeElementen) {
-    const element = el as Record<string, any>;
-    const tags: Record<string, unknown> = element.tags && typeof element.tags === 'object' ? element.tags : {};
+  for (const el of Array.isArray(elements) ? elements : []) {
+    if (!el || typeof el !== 'object') continue;
+    const element = el as Record<string, unknown>;
+    const tags: Record<string, unknown> = element.tags && typeof element.tags === 'object'
+      ? element.tags as Record<string, unknown>
+      : {};
+    const center = element.center && typeof element.center === 'object'
+      ? element.center as Record<string, unknown>
+      : null;
     const tag = (naam: string) => tekst(tags[naam]);
-    const lat = Number(element.lat ?? element.center?.lat);
-    const lng = Number(element.lon ?? element.center?.lon);
+    const lat = Number(element.lat ?? center?.lat);
+    const lng = Number(element.lon ?? center?.lon);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
 
     const isFerryRoute = tag('route').toLowerCase() === 'ferry';
@@ -159,17 +165,12 @@ function leesOsmElementen(elements: unknown): Reisvoorziening[] {
     const isFuel = tag('amenity').toLowerCase() === 'fuel';
     const isSupermarkt = tag('shop').toLowerCase() === 'supermarket';
     if (!isFerry && !isFuel && !isSupermarkt) continue;
-    // Voetgangers-/fietsveerboten zijn niet bruikbaar voor een camper.
+    if (isFerry && !includeFerries) continue;
     if (isFerryRoute && ['motor_vehicle', 'motorcar', 'vehicle'].some((sleutel) => tag(sleutel).toLowerCase() === 'no')) {
       continue;
     }
 
     const type: ReisvoorzieningType = isFerry ? 'ferry' : isFuel ? 'tankstation' : 'supermarkt';
-    if (type === 'tankstation' && aantallen.tankstation >= 18) continue;
-    if (type === 'supermarkt' && aantallen.supermarkt >= 14) continue;
-    if (isFerryRoute && ferryRoutes >= 10) continue;
-    if (isFerryTerminal && ferryTerminals >= 8) continue;
-
     const operator = tag('operator') || tag('brand');
     const brand = tag('brand');
     const from = tag('from') || tag('ferry:from') || tag('route:from');
@@ -182,11 +183,11 @@ function leesOsmElementen(elements: unknown): Reisvoorziening[] {
       naam = routeNaam || (operator ? `Veerboot ${operator}` : '');
     }
     if (!naam && isFerryTerminal) {
-      naam = operator ? `Veerterminal ${operator}` : 'Veerterminal';
+      naam = operator ? `Veerterminal ${operator}` : '';
     }
-    if (!naam) naam = isFuel ? brand || operator || 'Tankstation' : brand || operator || 'Supermarkt';
+    if (!naam && isFuel) naam = brand || operator;
+    if (!naam && isSupermarkt) naam = brand || operator;
     if (!naam) continue;
-    if (isFerry && !tag('name') && !operator && !from && !to && !isFerryTerminal) continue;
 
     if (isFerry) {
       const ferrySleutel = isFerryTerminal
@@ -196,10 +197,9 @@ function leesOsmElementen(elements: unknown): Reisvoorziening[] {
       ferrySleutels.add(ferrySleutel);
     }
 
-    const typeSlug = type;
-    const id = `osm-${typeSlug}-${element.type || 'node'}-${element.id}`;
-    if (gezien.has(id)) continue;
-    gezien.add(id);
+    const elementType = typeof element.type === 'string' ? element.type : 'node';
+    const id = `osm-${type}-${elementType}-${String(element.id ?? '')}`;
+    if (gezienIds.has(id)) continue;
 
     const website = geldigeWebsite(tag('website') || tag('contact:website') || tag('url'));
     const delen: string[] = [];
@@ -216,7 +216,7 @@ function leesOsmElementen(elements: unknown): Reisvoorziening[] {
       if (straat) delen.push(`${straat} ${tag('addr:housenumber')}`.trim());
     }
 
-    items.push({
+    const item: Reisvoorziening = {
       id,
       type,
       naam,
@@ -226,10 +226,45 @@ function leesOsmElementen(elements: unknown): Reisvoorziening[] {
       ...(delen.length > 0 ? { beschrijving: delen.join(' • ') } : {}),
       ...(website ? { website } : {}),
       ...(operator ? { operator } : {}),
+    };
+
+    if (isFerry && !isGeplandeFerry(item, ferryHints)) continue;
+
+    gezienIds.add(id);
+    const dichtstbij = dichtstbijzijndePunt(lat, lng, punten);
+    kandidaten.push({
+      item,
+      isFerryRoute,
+      isFerryTerminal,
+      puntIdx: dichtstbij.idx,
+      afstand: dichtstbij.afstand,
     });
-    if (isFerryRoute) ferryRoutes += 1;
-    if (isFerryTerminal) ferryTerminals += 1;
-    aantallen[type] += 1;
+  }
+
+  const items: Reisvoorziening[] = [];
+  let ferryRoutes = 0;
+  let ferryTerminals = 0;
+  for (const kandidaat of kandidaten) {
+    if (kandidaat.item.type !== 'ferry') continue;
+    if (kandidaat.isFerryRoute && ferryRoutes >= 10) continue;
+    if (kandidaat.isFerryTerminal && ferryTerminals >= 8) continue;
+    if (kandidaat.isFerryRoute) ferryRoutes += 1;
+    if (kandidaat.isFerryTerminal) ferryTerminals += 1;
+    items.push(kandidaat.item);
+  }
+
+  const puntAantal = Math.max(1, punten.length);
+  for (const type of ['tankstation', 'supermarkt'] as const) {
+    const buckets: OsmKandidaat[][] = Array.from({ length: puntAantal }, () => []);
+    for (const kandidaat of kandidaten) {
+      if (kandidaat.item.type !== type) continue;
+      const bucket = buckets[kandidaat.puntIdx];
+      if (bucket) bucket.push(kandidaat);
+    }
+    for (const bucket of buckets) {
+      bucket.sort((a, b) => a.afstand - b.afstand);
+      if (bucket[0]) items.push(bucket[0].item);
+    }
   }
 
   return items;
@@ -238,10 +273,15 @@ function leesOsmElementen(elements: unknown): Reisvoorziening[] {
 async function haalGroepVoorzieningen(
   punten: Punt[],
   radiusKm: number,
-  db: ReturnType<typeof getD1>
+  db: ReturnType<typeof getD1>,
+  includeFerries: boolean,
+  ferryHints: FerryPlanHint[]
 ): Promise<Reisvoorziening[]> {
   const bboxes = punten.map((p) => bboxVoorPunt(p, radiusKm));
-  const cacheKey = `osm:voorzieningen:v3:${radiusKm}:${bboxes.map((b) => b.key).join('|')}`;
+  const ferrySig = includeFerries
+    ? ferryHints.map((hint) => hint.tokens.join('-')).join('|')
+    : 'geen-ferry';
+  const cacheKey = `osm:voorzieningen:v4:${radiusKm}:${ferrySig}:${bboxes.map((b) => b.key).join('|')}`;
   const nu = Date.now();
 
   try {
@@ -261,15 +301,17 @@ async function haalGroepVoorzieningen(
   for (const { bbox } of bboxes) {
     regels.push(`nwr["amenity"="fuel"](${bbox});`);
     regels.push(`nwr["shop"="supermarket"](${bbox});`);
-    regels.push(`nwr["route"="ferry"](${bbox});`);
-    regels.push(`nwr["amenity"="ferry_terminal"](${bbox});`);
+    if (includeFerries) {
+      regels.push(`nwr["route"="ferry"](${bbox});`);
+      regels.push(`nwr["amenity"="ferry_terminal"](${bbox});`);
+    }
   }
   const query = `[out:json][timeout:20];(${regels.join('')});out center tags;`;
 
   try {
     const data = await fetchOverpassJson(query, 18_000);
     if (!data) return [];
-    const items = leesOsmElementen(data?.elements);
+    const items = leesOsmElementen(data?.elements, punten, ferryHints);
     const expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
     await db
       .prepare(`INSERT INTO media_cache (cache_key, payload, expires_at) VALUES (?, ?, ?)
@@ -298,7 +340,9 @@ export async function haalOsmVoorzieningen(
   const extra = geldigePunten(opties.extraFerryPunten);
   if (basis.length === 0 && extra.length === 0) return [];
 
-  const routePunten = kiesRoutePunten(basis, Math.max(2, opties.maxPunten || 20));
+  const ferryHints = opties.ferryHints || [];
+  const includeFerries = ferryHints.length > 0;
+  const routePunten = kiesRoutePunten(basis, Math.max(2, opties.maxPunten || 24));
   const allePunten = ontdubbelPunten([...routePunten, ...extra], 2).slice(0, 25);
   if (allePunten.length === 0) return [];
 
@@ -308,17 +352,22 @@ export async function haalOsmVoorzieningen(
   }
 
   const db = getD1();
-  const resultaten = await Promise.all(
-    groepen.map((groep) => haalGroepVoorzieningen(groep, radiusKm, db))
-  );
+  const resultaten: Reisvoorziening[][] = [];
+  for (let i = 0; i < groepen.length; i += MAX_PARALLELE_OVERPASS_CALLS) {
+    const batch = groepen.slice(i, i + MAX_PARALLELE_OVERPASS_CALLS);
+    const deel = await Promise.all(
+      batch.map((groep) => haalGroepVoorzieningen(groep, radiusKm, db, includeFerries, ferryHints))
+    );
+    resultaten.push(...deel);
+  }
 
   const out: Reisvoorziening[] = [];
   const gezienIds = new Set<string>();
   const gezienFerry = new Set<string>();
   const maxima: Record<ReisvoorzieningType, number> = {
     ferry: 45,
-    tankstation: 90,
-    supermarkt: 65,
+    tankstation: 30,
+    supermarkt: 30,
     camping: 0,
     camperplaats: 0,
   };
@@ -330,11 +379,15 @@ export async function haalOsmVoorzieningen(
     camperplaats: 0,
   };
 
-  for (const items of resultaten) {
-    for (const v of items) {
+  const maxLengte = resultaten.reduce((max, items) => Math.max(max, items.length), 0);
+  for (let i = 0; i < maxLengte; i += 1) {
+    for (const items of resultaten) {
+      const v = items[i];
+      if (!v) continue;
       if (gezienIds.has(v.id)) continue;
       if (tellers[v.type] >= maxima[v.type]) continue;
       if (v.type === 'ferry') {
+        if (!isGeplandeFerry(v, ferryHints)) continue;
         const isTerminal = (v.beschrijving || '').includes('Veerterminal');
         const sleutel = isTerminal
           ? `terminal|${v.naam.toLowerCase()}|${(v.operator || '').toLowerCase()}|${v.lat.toFixed(1)}|${v.lng.toFixed(1)}`

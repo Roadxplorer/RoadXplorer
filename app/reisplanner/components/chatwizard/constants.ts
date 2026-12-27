@@ -5,19 +5,19 @@ const REISTEMPO_OPTIES: { id: ReisTempo; titel: string; beschrijving: string; Ic
   {
     id: 'snel_op_bestemming',
     titel: 'Snel op bestemming',
-    beschrijving: 'Alleen efficiënte overnachtingen, niet omrijden.',
+    beschrijving: 'Direct naar de eerste camping/hotel/B&B binnen de max. doorreistijd; highlights alleen op de bestemming.',
     Icon: Gauge,
   },
   {
     id: 'leuke_tussenstops',
     titel: 'Leuke tussenstops',
-    beschrijving: 'Max. 30–60 minuten omrijden voor een leuk stadje, uitzichtpunt of bezienswaardigheid onderweg.',
+    beschrijving: 'Max. 1 absolute highlight op de route; bezoektijd gaat af van de max. doorreistijd, daarna door naar de eerste overnachting.',
     Icon: Route,
   },
   {
     id: 'reis_is_de_vakantie',
     titel: 'De reis is de vakantie',
-    beschrijving: 'Doorreisdagen zijn korter met bewust mooie binnendoorroutes en stops.',
+    beschrijving: 'Absolute highlights op de route; max. doorreistijd minus bezoektijd naar de eerste overnachting.',
     Icon: Compass,
   },
 ];

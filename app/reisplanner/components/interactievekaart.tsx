@@ -32,6 +32,8 @@ import { bepaalVerblijfType, isHotelVerblijf, verblijfTypeLabel, type VerblijfTy
 import { getVerblijfLinks } from '@/lib/verblijflinks';
 import { fallbackImage } from './destination-images';
 import { parseReisvoorzieningen, type Reisvoorziening, type ReisvoorzieningType } from '../reisvoorzieningen';
+import { isGeplandeFerry, maakFerryHints } from '../ferry-match';
+import { normaliseerHighlightCategorie } from '../highlight-categorie';
 import type { RouteVoertuigContext } from '@/lib/route-voertuig';
 
 /* ------------------------------------------------------------------ */
@@ -346,7 +348,7 @@ export default function InteractieveKaart({
   const [toast, setToast] = useState<string | null>(null);
   const [geoBusy, setGeoBusy] = useState(false);
 
-  // AI gegenereerde routevoorzieningen (tankstations, supermarkten, ferries).
+  // OSM-routevoorzieningen (tankstations, supermarkten, ferries).
   // Standaard zichtbaar; de gebruiker kan ze per laag verbergen.
   const [showFerry, setShowFerry] = useState(true);
   const [showTankstation, setShowTankstation] = useState(true);
@@ -433,6 +435,11 @@ export default function InteractieveKaart({
     () => parseReisvoorzieningen(reisvoorzieningen),
     [reisvoorzieningen]
   );
+  const geplandeFerryHints = useMemo(() => maakFerryHints(dagLijst), [dagLijst]);
+  const ferryVoorzieningen = useMemo(
+    () => voorzieningen.filter((v) => v.type === 'ferry' && isGeplandeFerry(v, geplandeFerryHints)),
+    [voorzieningen, geplandeFerryHints]
+  );
 
   type LaadVoorzieningenOpties = {
     stil?: boolean;
@@ -494,7 +501,7 @@ export default function InteractieveKaart({
   const zichtbareVoorzieningen = useMemo(
     () =>
       voorzieningen.filter((v) => {
-        if (v.type === 'ferry' && !showFerry) return false;
+        if (v.type === 'ferry' && (!showFerry || !isGeplandeFerry(v, geplandeFerryHints))) return false;
         if (v.type === 'tankstation' && !showTankstation) return false;
         if (v.type === 'supermarkt' && !showSupermarkt) return false;
         if ((v.type === 'camping' || v.type === 'camperplaats') && !laagZichtbaar.campings) return false;
@@ -505,7 +512,7 @@ export default function InteractieveKaart({
         }
         return true;
       }),
-    [voorzieningen, showFerry, showTankstation, showSupermarkt, showCamperplaats, laagZichtbaar.campings, verborgenMarkers, kaartDag]
+    [voorzieningen, geplandeFerryHints, showFerry, showTankstation, showSupermarkt, showCamperplaats, laagZichtbaar.campings, verborgenMarkers, kaartDag]
   );
 
   const destFallback: LatLng = bestemming.toLowerCase().includes('noorwegen')
@@ -876,17 +883,14 @@ export default function InteractieveKaart({
 
     return punten;
   }, [stopsResolved, highlightsResolved, planned]);
-  const routeKey = JSON.stringify(routePoints);
+  const routeKey = JSON.stringify({ v: 2, punten: routePoints });
 
   // Tankstations, supermarkten en ferries worden automatisch geladen zodra
   // een reis een dagplanning heeft. Handmatig verversen blijft mogelijk via
   // de knop in de legenda. Bij voorbeeldreizen (ReX uitgeschakeld) niet.
-  const autoVoorzieningenSleutel = `${bestemming}|${dagLijst.length}|${dagLijst[dagLijst.length - 1]?.eindpunt || ''}`;
+  const autoVoorzieningenSleutel = `${bestemming}|${dagLijst.length}|${dagLijst[dagLijst.length - 1]?.eindpunt || ''}|${JSON.stringify(geplandeFerryHints)}`;
   useEffect(() => {
     if (rexUitgeschakeld || !onReisvoorzieningenChange || dagLijst.length === 0 || voorzieningenBusy) return;
-    const heeftTankstation = voorzieningen.some((v) => v.type === 'tankstation');
-    const heeftSupermarkt = voorzieningen.some((v) => v.type === 'supermarkt');
-    if (heeftTankstation && heeftSupermarkt) return;
     if (autoVoorzieningenRef.current === autoVoorzieningenSleutel) return;
     autoVoorzieningenRef.current = autoVoorzieningenSleutel;
     void laadReisvoorzieningenRef.current({
@@ -895,7 +899,7 @@ export default function InteractieveKaart({
       punten: routeLine && routeLine.length > 1 ? routeLine : routePoints,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rexUitgeschakeld, onReisvoorzieningenChange, dagLijst, voorzieningenBusy, voorzieningen, autoVoorzieningenSleutel, routeLine, routePoints]);
+  }, [rexUitgeschakeld, onReisvoorzieningenChange, dagLijst, voorzieningenBusy, autoVoorzieningenSleutel, routeLine, routePoints]);
 
   useEffect(() => {
     if (routePoints.length < 2) {
@@ -908,7 +912,11 @@ export default function InteractieveKaart({
       && opgeslagenRoute.geometry.length > 1
       ? opgeslagenRoute
       : null;
-    if (bewaarde && (!bewaarde.routeKey || bewaarde.routeKey === routeKey)) {
+    const bewaardeBruikbaar = Boolean(bewaarde && (
+      bewaarde.routeKey === routeKey ||
+      (!bewaarde.routeKey && bewaarde.source === 'ors' && bewaarde.voertuigSpecifiek)
+    ));
+    if (bewaarde && bewaardeBruikbaar) {
       setRouteLine(bewaarde.geometry as LatLng[]);
       setRouteSource(
         bewaarde.source === 'ors' || bewaarde.source === 'osrm' || bewaarde.source === 'estimate'
@@ -1276,7 +1284,11 @@ export default function InteractieveKaart({
           <div style="display:flex; gap:11px; align-items:flex-start; margin-bottom:8px;">
             <img src="${highlightImg}" onerror="this.onerror=null;this.src='${highlightFallback}'" style="width:84px; height:84px; object-fit:cover; border-radius:14px; flex-shrink:0; border:1px solid rgba(255,255,255,0.14);" alt="${esc(h.naam)}" />
             <div style="flex:1; min-width:0;">
-              <div class="rex-popup-kicker">${esc(h.raw?.categorie || 'Bezienswaardigheid')}</div>
+              <div class="rex-popup-kicker">${esc(
+                normaliseerHighlightCategorie(h.raw?.categorie, { naam: h.raw?.naam, beschrijving: h.raw?.beschrijving }) === 'Overig'
+                  ? (h.raw?.categorie || 'Bezienswaardigheid')
+                  : normaliseerHighlightCategorie(h.raw?.categorie, { naam: h.raw?.naam, beschrijving: h.raw?.beschrijving })
+              )}</div>
               <div class="rex-popup-title">${esc(h.naam)}</div>
               <div style="margin-top:6px;">
                 <span class="rex-popup-chip" style="${isPlanned ? 'background:rgba(233,193,111,0.18);border-color:rgba(233,193,111,0.5);color:#F7E7B8;' : ''}">
@@ -1719,7 +1731,7 @@ export default function InteractieveKaart({
                       </span>
                       Ferries
                     </span>
-                    <span className="text-gray-400 font-medium">{voorzieningen.filter((v) => v.type === 'ferry').length}</span>
+                    <span className="text-gray-400 font-medium">{ferryVoorzieningen.length}</span>
                   </button>
                   <button
                     type="button"
@@ -2406,7 +2418,7 @@ export default function InteractieveKaart({
                     </span>
                     Ferries
                   </span>
-                  <span className="text-[10px] text-gray-400 font-bold">{voorzieningen.filter((v) => v.type === 'ferry').length}</span>
+                  <span className="text-[10px] text-gray-400 font-bold">{ferryVoorzieningen.length}</span>
                 </button>
                 <button
                   type="button"
