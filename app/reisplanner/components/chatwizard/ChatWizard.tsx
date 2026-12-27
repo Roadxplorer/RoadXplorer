@@ -41,6 +41,7 @@ import {
   WORLD_DESTINATIONS,
   POPULAIRE_LANDEN,
   STAPPEN_LIJST,
+  interessesVoorSfeer,
 } from './constants';
 import {
   normaleerAndereAccommodaties,
@@ -1090,7 +1091,12 @@ export default function ChatWizard({
       } else {
         nieuweSfeer = [...huidigeSfeer, sfeerId];
       }
-      return { ...prev, sfeer: nieuweSfeer };
+      const toegestaneInteresses = new Set(interessesVoorSfeer(nieuweSfeer));
+      const huidigeInteresses: string[] = Array.isArray(prev.specifiekeInteresses) ? prev.specifiekeInteresses : [];
+      const nieuweInteresses = nieuweSfeer.length > 0
+        ? huidigeInteresses.filter((i: string) => toegestaneInteresses.has(i))
+        : huidigeInteresses;
+      return { ...prev, sfeer: nieuweSfeer, specifiekeInteresses: nieuweInteresses };
     });
   };
 

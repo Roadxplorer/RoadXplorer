@@ -295,6 +295,7 @@ export default function ReisplannerPage() {
   const nieuwShareRef = useRef(false);
   // Eigen reiscode (persoonlijke opgeslagen reis) — openen via ?c= of genereren na AI-run
   const [eigenReiscode, setEigenReiscode] = useState<string | null>(null);
+  const [isReiscodeLaden, setIsReiscodeLaden] = useState(false);
   const [generationError, setGenerationError] = useState<string | null>(null);
   const reiscodeUitUrlRef = useRef('');
   const prefillUitUrlRef = useRef(false);
@@ -322,6 +323,7 @@ export default function ReisplannerPage() {
       setAlleenPlannen(true);
       setProfiel({ ...DEFAULT_PROFIEL, reisId: generateReisId() });
       setEigenReiscode(null);
+      setIsReiscodeLaden(false);
       setSharedToken(null);
       setSharedTokenFromUrl('');
       setIsSharedMode(false);
@@ -366,6 +368,7 @@ export default function ReisplannerPage() {
       setEigenReiscode(codeUitUrl);
       setAlleenPlannen(true);
       setReiscodeFout(null);
+      setIsReiscodeLaden(true);
       void (async () => {
         try {
           const res = await fetch(`/api/reisplannen/reiscode/${codeUitUrl}`);
@@ -380,6 +383,8 @@ export default function ReisplannerPage() {
           setStap('overzicht_afronding');
         } catch {
           setReiscodeFout('Kon de reis niet laden. Probeer het opnieuw.');
+        } finally {
+          setIsReiscodeLaden(false);
         }
       })();
     }
@@ -2662,10 +2667,11 @@ export default function ReisplannerPage() {
   // De API genereert de route op basis van multiCountryLijst zodra die gevuld is
   // (landen hebben voorrang op de vrije tekst). De titel in chatwizard/dashboard
   // moet datzelfde tonen, anders lijkt de gekozen bestemming "niet overgenomen".
-  const displayBestemming =
-    (Array.isArray(profiel.multiCountryLijst) && profiel.multiCountryLijst.length > 0
-      ? profiel.multiCountryLijst.join(', ')
-      : profiel.bestemming.trim()) || '';
+  const vrijeBestemming = typeof profiel?.bestemming === 'string' ? profiel.bestemming.trim() : '';
+  const landenBestemming = Array.isArray(profiel?.multiCountryLijst) && profiel.multiCountryLijst.length > 0
+    ? profiel.multiCountryLijst.join(', ')
+    : '';
+  const displayBestemming = vrijeBestemming || landenBestemming || '';
 
   const getGekozenVoertuigLabel = () => {
     if (profiel.gekozenHuurVoertuig?.title) return profiel.gekozenHuurVoertuig.title;
@@ -2982,6 +2988,11 @@ export default function ReisplannerPage() {
           <p className="text-xs font-bold text-gray-500">
             {isVoorbeeldLaden ? 'Voorbeeldreis laden...' : 'ReX AI Reisplanner initialiseren...'}
           </p>
+        </div>
+) : isReiscodeLaden ? (
+        <div className="max-w-md mx-auto py-24 text-center space-y-3">
+          <div className="w-12 h-12 border-4 border-[#0B7A7B] border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-xs font-bold text-gray-500">Je opgeslagen reis laden…</p>
         </div>
 ) : isSharedMode && (isLoadingShared || (!sharedPlanData && !shareError && !tokenFormatError)) ? (
         <div className="max-w-md mx-auto py-24 text-center space-y-3">

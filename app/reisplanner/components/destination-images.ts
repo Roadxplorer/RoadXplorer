@@ -106,11 +106,23 @@ export function getCuratedDestinationFoto(naam: string): string | null {
   return null;
 }
 
-// Wikimedia staat alleen een vaste set miniatuurbreedtes toe (o.a. 1280/1920);
-// andere waarden (zoals 1600) geven een 400. Vraag daarom een toegestane, ruime versie.
+// Wikimedia staat alleen een vaste set miniatuurbreedtes toe (o.a. 320/640/800/1024/1280/1920);
+// andere waarden (zoals 1600) geven een 400. Vraag daarom altijd een toegestane versie.
+const TOEGESTANE_WIKI_BREEDTES = [320, 640, 800, 1024, 1280, 1920];
+
+function kiesWikiBreedte(breedte: number): number {
+  return TOEGESTANE_WIKI_BREEDTES.includes(breedte) ? breedte : breedte >= 1600 ? 1920 : 1280;
+}
+
 function vergrootWikimediaThumb(url: string, breedte = 1280): string {
   if (!/\/thumb\//.test(url)) return url;
-  return url.replace(/\/(\d{2,4})px-/, `/${breedte}px-`);
+  return url.replace(/\/(\d{2,4})px-/, `/${kiesWikiBreedte(breedte)}px-`);
+}
+
+export function normaliseerFotoUrl(url: unknown): string {
+  if (typeof url !== 'string' || !url) return '';
+  if (!/wikimedia\.org\/.*\/thumb\//i.test(url)) return url;
+  return url.replace(/\/(\d{2,4})px-/, (_match, breedte: string) => `/${kiesWikiBreedte(Number(breedte) || 1280)}px-`);
 }
 
 // Weigert vlaggen, kaarten, wapens en zegels als "bestemmingsfoto": de

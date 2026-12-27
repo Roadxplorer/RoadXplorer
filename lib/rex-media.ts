@@ -19,9 +19,16 @@ export function optimaliseerUnsplashFoto(foto: unknown): string | undefined {
   return `${basis}?${parameters.toString()}`;
 }
 
-export function vergrootWikiThumb(url: string, breedte = 1600): string {
+const WIKI_THUMB_BREEDTES = [320, 640, 800, 1024, 1280, 1920];
+
+export function vergrootWikiThumb(url: string, breedte = 1280): string {
   if (!/\/thumb\//.test(url)) return url;
-  return url.replace(/\/(\d{2,4})px-/, `/${breedte}px-`);
+  const doelBreedte = WIKI_THUMB_BREEDTES.includes(breedte)
+    ? breedte
+    : breedte >= 1600
+      ? 1920
+      : 1280;
+  return url.replace(/\/(\d{2,4})px-/, `/${doelBreedte}px-`);
 }
 
 export function pasFallbackFotosToe(dagen: any[], highlights: any[]): { dagen: any[]; highlights: any[] } {
@@ -90,7 +97,7 @@ async function haalWikiBatch(
       titles: titels.join('|'),
       prop: 'pageimages',
       piprop: 'thumbnail|original',
-      pithumbsize: '1600',
+      pithumbsize: '1280',
     });
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 3000);
@@ -161,7 +168,7 @@ export async function verrijkFotos(
     if (hit) {
       try {
         const parsed = JSON.parse(hit.payload);
-        resultaat[item.key] = typeof parsed?.foto === 'string' ? parsed.foto : null;
+        resultaat[item.key] = typeof parsed?.foto === 'string' ? vergrootWikiThumb(parsed.foto, 1280) : null;
         continue;
       } catch {
         /* opnieuw ophalen */

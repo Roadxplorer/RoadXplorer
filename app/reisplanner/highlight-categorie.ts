@@ -24,8 +24,11 @@ const FJORD_RE = /(fjord|kust|coast|zeekust)/;
 const NATUUR_RE = /(natuur|nature|nationaal park|national park|park|berg|gebergte|bergketen|fjord|kust|coast|meer|lake|rivier|river|bos|forest|vallei|valley|gletsjer|glacier|strand|beach|eiland|island|wildlife|dieren|woestijn|desert|grot|cave)/;
 
 function categorieUitContext(context: string): HighlightCategorie | null {
-  if (WATERVAL_RE.test(context)) return 'Waterval';
-  if (WANDEL_RE.test(context)) return 'Wandeling';
+  const heeftWaterval = WATERVAL_RE.test(context);
+  const heeftWandel = WANDEL_RE.test(context);
+  if (heeftWaterval && heeftWandel) return 'Wandeling';
+  if (heeftWaterval) return 'Waterval';
+  if (heeftWandel) return 'Wandeling';
   if (CULTUUR_RE.test(context)) return 'Cultuur';
   if (UITZICHT_RE.test(context)) return 'Uitzicht';
   if (NATUUR_RE.test(context)) return 'Natuur';
@@ -37,20 +40,31 @@ export function normaliseerHighlightCategorie(
   context?: { naam?: unknown; beschrijving?: unknown }
 ): GenormaliseerdeHighlightCategorie {
   const cat = normaliseer(waarde);
-  const contextTekst = normaliseer(`${typeof context?.naam === 'string' ? context.naam : ''} ${typeof context?.beschrijving === 'string' ? context.beschrijving : ''}`);
+  const naam = normaliseer(context?.naam);
+  const beschrijving = normaliseer(context?.beschrijving);
+
+  const naamWaterval = WATERVAL_RE.test(naam);
+  const naamWandel = WANDEL_RE.test(naam);
+  if (naamWaterval && (naamWandel || (WANDEL_RE.test(cat) && WANDEL_RE.test(beschrijving)))) return 'Wandeling';
+  if (naamWaterval) return 'Waterval';
+  if (naamWandel) return 'Wandeling';
+  if (FJORD_RE.test(naam)) {
+    if (UITZICHT_RE.test(beschrijving) || UITZICHT_RE.test(cat)) return 'Uitzicht';
+    return 'Natuur';
+  }
 
   if (WATERVAL_RE.test(cat)) return 'Waterval';
   if (WANDEL_RE.test(cat)) return 'Wandeling';
   if (CULTUUR_RE.test(cat)) return 'Cultuur';
   if (UITZICHT_RE.test(cat)) return 'Uitzicht';
   if (FJORD_RE.test(cat)) {
-    if (WANDEL_RE.test(contextTekst)) return 'Wandeling';
-    if (UITZICHT_RE.test(contextTekst)) return 'Uitzicht';
+    if (WANDEL_RE.test(beschrijving)) return 'Wandeling';
+    if (UITZICHT_RE.test(beschrijving)) return 'Uitzicht';
     return 'Natuur';
   }
   if (NATUUR_RE.test(cat)) return 'Natuur';
 
-  const uitContext = categorieUitContext(contextTekst);
+  const uitContext = categorieUitContext(`${naam} ${beschrijving}`);
   if (uitContext) return uitContext;
   return 'Overig';
 }

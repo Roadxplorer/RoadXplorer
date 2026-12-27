@@ -11,7 +11,7 @@ import { isVlagOfKaartBeeld, LANDMARK_BY_DESTINATION } from '../../reisplanner/c
 import { controleerLandenCombinatie } from '@/lib/landgrenzen';
 import { envValue } from '@/lib/cloudflare';
 import { checkRateLimit as checkDORateLimit, getClientIp } from '@/lib/rate-limit';
-import { pasFallbackFotosToe, verrijkCoordinaten } from '@/lib/rex-media';
+import { pasFallbackFotosToe, verrijkCoordinaten, verrijkFotos } from '@/lib/rex-media';
 import { haalLodgingKandidaten, normaliseerLodgingNaam } from '@/lib/lodging-candidates';
 import { haalOsmVoorzieningen } from '@/lib/osm-voorzieningen';
 
@@ -60,7 +60,8 @@ const ABSOLUTE_HIGHLIGHT_RUBRIC = `ABSOLUTE-HIGHLIGHT-REGEL (verplicht):
 - Neem UITSLUITEND absolute highlights op: iconische, top-beoordeelde bezienswaardigheden met aantoonbaar hoge publieke reputatie/reviews (bijv. UNESCO, nationale parken, iconische natuurwonderen, top-uitzichtpunten, top-wandelroutes, bekende musea/monumenten). Geen generieke dorpen, willekeurige viewpoints of zwakke opvulling.
 - Elke highlight MOET aantoonbaar aansluiten op minimaal één geselecteerde wens, interesse of sfeer. Geen match = weglaten.
 - VERZIN NOOIT reviewcijfers, sterren, reviewaantallen of citaten. Beschrijf alleen echte, controleerbare kenmerken.
-- Geef per highlight verplicht: "absoluteHighlight": true, "kwaliteitsscore" (0-100, intern selectiecijfer dat >= ${ABSOLUTE_HIGHLIGHT_MIN_SCORE} moet zijn), "matchReden" (benoem de geselecteerde wens/interesse waaraan het voldoet) en "categorie" exact één van: ${HIGHLIGHT_CATEGORIEEN.join(' | ')}. Twijfel je? Laat de highlight dan weg.`;
+- Geef per highlight verplicht: "absoluteHighlight": true, "kwaliteitsscore" (0-100, intern selectiecijfer dat >= ${ABSOLUTE_HIGHLIGHT_MIN_SCORE} moet zijn), "matchReden" (benoem de geselecteerde wens/interesse waaraan het voldoet) en "categorie" exact één van: ${HIGHLIGHT_CATEGORIEEN.join(' | ')}. Twijfel je? Laat de highlight dan weg.
+- Categoriseer inhoudelijk: een waterval is "Waterval", tenzij het highlight expliciet een wandelroute naar de waterval is (dan "Wandeling"). Natuur, watervallen, uitzichtpunten en wandelroutes horen nooit onder "Cultuur" tenzij het echt om een culturele bezienswaardigheid gaat.`;
 
 function parseBezoektijdUren(highlight: any): number {
   const direct = Number(highlight?.bezoektijdUur ?? highlight?.geschatteTijdUur ?? highlight?.bezoekduurUur);
@@ -82,6 +83,57 @@ function parseBezoektijdUren(highlight: any): number {
   if (uren > 0) return uren;
   const los = Number(tekst);
   return Number.isFinite(los) && los > 0 ? los : 0;
+}
+
+function sfeerPrioriteitTekst(sfeerRaw: unknown): string {
+  const sfeer = (Array.isArray(sfeerRaw) ? sfeerRaw : []).map((s) => String(s || '').toLowerCase());
+  const regels: string[] = [];
+  if (sfeer.some((s) => s.includes('natuur'))) regels.push('Natuur & rust: focus op Natuur, Waterval en Uitzicht');
+  if (sfeer.some((s) => s.includes('steden') || s.includes('cultuur'))) regels.push('Steden & cultuur: focus op Cultuur en stedelijke highlights');
+  if (sfeer.some((s) => s.includes('kust') || s.includes('strand'))) regels.push('Kust & stranden: focus op kust, strand, havenstadjes en zee-uitzichten (categoriseer als Natuur, Uitzicht of Wandeling)');
+  if (sfeer.some((s) => s.includes('avontuur') || s.includes('hike'))) regels.push('Avontuur & hikes: focus op Wandeling, Waterval en Uitzicht');
+  return regels.length > 0 ? regels.join('; ') : 'Alle sferen mogelijk; volg de gekozen interesses.';
+}
+
+async function verrijkHighlightsMetFotos(
+  highlights: any[],
+  dagen: any[]
+): Promise<{ highlights: any[]; dagen: any[] }> {
+  const namen = new Map<string, string>();
+  const verzamel = (h: any) => {
+    const naam = String(h?.naam || h?.titel || '').trim();
+    if (!naam) return;
+    if (typeof h?.foto === 'string' && /^https?:\/\//i.test(h.foto)) return;
+    const key = naam.toLowerCase();
+    if (!namen.has(key)) namen.set(key, naam);
+  };
+  (Array.isArray(highlights) ? highlights : []).forEach(verzamel);
+  (Array.isArray(dagen) ? dagen : []).forEach((dag: any) => {
+    if (Array.isArray(dag?.extraHighlights)) dag.extraHighlights.forEach(verzamel);
+  });
+  const keys = [...namen.keys()];
+  const fotos: Record<string, string | null> = {};
+  try {
+    for (let i = 0; i < keys.length; i += 12) {
+      const chunk = keys.slice(i, i + 12);
+      const res = await verrijkFotos(chunk.map((key) => ({ key, naam: namen.get(key) || key })));
+      Object.assign(fotos, res);
+    }
+  } catch {
+    /* foto's zijn optioneel; plan blijft werken */
+  }
+  const metFoto = (h: any) => {
+    const key = String(h?.naam || h?.titel || '').trim().toLowerCase();
+    const foto = key ? fotos[key] : null;
+    return typeof foto === 'string' && foto ? { ...h, foto } : h;
+  };
+  return {
+    highlights: (Array.isArray(highlights) ? highlights : []).map(metFoto),
+    dagen: (Array.isArray(dagen) ? dagen : []).map((dag: any) => ({
+      ...dag,
+      extraHighlights: Array.isArray(dag?.extraHighlights) ? dag.extraHighlights.map(metFoto) : dag?.extraHighlights,
+    })),
+  };
 }
 
 function normaliseerHighlightCategorieVeld(highlight: any): any {
@@ -992,6 +1044,7 @@ GEKOZEN ROUTESTIJL & SFEER:
 - Sfeervoorkeuren: ${sfeer}
 - Interesses van het gezelschap: ${interesses}
 - Specifieke wensen van de reiziger: ${wensenTekst}
+- Sfeerprioriteit voor highlights: ${sfeerPrioriteitTekst(sanitizedProfiel?.sfeer)}
 - Camper-ervaring: ${camperErvaring} ${camperErvaring.toLowerCase().includes('beginner') ? '(LET OP: Reiziger is beginner met camper/caravan! Vermijd krappe haarspeldbochten, extreem steile passen en kies campings met ruime inrij-plaatsen).' : '(Ervaren bestuurder: panoramische bergpassen en binnendoorroutes zijn welkom).'}
 - Gewenst dagritme (reisritme): ${reisritme} ${reisritme.toLowerCase().includes('rustig') ? '(LET OP: Rustig tempo gewenst! Plan waar logisch 2 opeenvolgende nachten op dezelfde camping zodat een dag een rustige lokale verkenningsdag wordt met weinig kilometers).' : ''}
 - Gekozen reistempo (routekarakter): ${reistempoLabel}${reistempoRaw === 'reis_is_de_vakantie' ? ` — toepassen op ${richtingTekst}` : ''}
@@ -1228,7 +1281,8 @@ Verzin niets; gebruik bestaande routes. Lever MINIMAAL ${Math.max(10 - telWandel
           isLaatsteDagTerugreis: deelEind === totaalDagen,
         }
       );
-      const { dagen, highlights } = pasFallbackFotosToe(dagenMetTempo, gefilterdeHighlights);
+      const metFotos = await verrijkHighlightsMetFotos(gefilterdeHighlights, dagenMetTempo);
+      const { dagen, highlights } = pasFallbackFotosToe(metFotos.dagen, metFotos.highlights);
 
       const routeKernzin = typeof parsed.routeKernzin === 'string' ? parsed.routeKernzin.trim() : '';
       const routeRedenen = Array.isArray(parsed.routeRedenen)
@@ -1287,7 +1341,8 @@ Verzin niets; gebruik bestaande routes. Lever MINIMAAL ${Math.max(10 - telWandel
 
       const maakHighlightPrompt = (batch: { aantal: number; focus: string }) => `Je bent ReX, de exclusieve AI-roadtrip-expert en gecertificeerd route-architect van RoadXplorer.
 Genereer ${batch.aantal} uitzonderlijke, ECHTE absolute highlights in ${landen}, met focus op: ${batch.focus}.
-De reiziger heeft deze wensen/interesses gekozen: ${wensenHighlight}. Alleen highlights die daar aantoonbaar bij passen en een omweg écht waard zijn; geen zwakke opvulling, geen generieke plekken. Bij twijfel weglaten.
+De reiziger heeft deze wensen/interesses gekozen: ${wensenHighlight}. Sfeerprioriteit: ${sfeerPrioriteitTekst(profiel?.sfeer)}. Alleen highlights die daar aantoonbaar bij passen en een omweg écht waard zijn; geen zwakke opvulling, geen generieke plekken. Bij twijfel weglaten.
+Categoriseer zorgvuldig: een waterval is alleen "Wandeling" als het highlight een wandelroute naar de waterval is; anders "Waterval". Natuur, waterval, uitzicht en wandeling horen nooit onder "Cultuur" tenzij het echt om een culturele bezienswaardigheid gaat.
 
 ${ABSOLUTE_HIGHLIGHT_RUBRIC}
 
@@ -1371,10 +1426,11 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
         return !bevatNietGekozenLand;
       });
 
+      const metFotosHb = await verrijkHighlightsMetFotos(gefilterdeHighlightsHb, []);
       return NextResponse.json({
         success: true,
         bestemming: parsed.bestemming || bestemming,
-        highlights: pasFallbackFotosToe([], gefilterdeHighlightsHb).highlights,
+        highlights: pasFallbackFotosToe([], metFotosHb.highlights).highlights,
       });
     }
 
@@ -1520,6 +1576,11 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
         };
       });
 
+      const metFotosHerberekend = await verrijkHighlightsMetFotos(
+        Array.isArray(parsed.dagPlanningsLijst) ? parsed.dagPlanningsLijst.flatMap((d: any) => (Array.isArray(d?.extraHighlights) ? d.extraHighlights : [])) : [],
+        parsed.dagPlanningsLijst
+      );
+      parsed.dagPlanningsLijst = metFotosHerberekend.dagen;
       const herzieneDagenZonderAiOvernachting = pasFallbackFotosToe(
         (dagenMetWandelingen as any[]).map(normaliseerDagVerblijf),
         []

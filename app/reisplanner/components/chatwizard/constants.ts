@@ -126,11 +126,39 @@ const SFEER_OPTIES = [
   { id: 'Avontuur & hikes', label: 'Avontuur & hikes', icoon: Zap, desc: 'Bergpassen, uitdagende wandelingen en outdoor' },
 ];
 
+const SFEER_INTERESSE_MAP: Record<string, string[]> = {
+  'Natuur & rust': ['Watervallen', 'Meren & fjorden', 'Wildlife & natuur', 'Uitzichtpunten', 'Wandelen & trails', 'Fotogenieke plekken', 'Rustdagen op camping'],
+  'Steden & cultuur': ['Historische steden', 'Musea & cultuur', 'Lokaal eten & drinken', 'Fotogenieke plekken', 'Kindvriendelijke stops', 'Rustdagen op camping'],
+  'Kust & stranden': ['Stranden', 'Kustdorpen & havenstadjes', 'Uitzichtpunten', 'Zonsondergangen aan zee', 'Lokaal eten & drinken', 'Fotogenieke plekken', 'Rustdagen op camping'],
+  'Avontuur & hikes': ['Wandelen & trails', 'Watervallen', 'Uitzichtpunten', 'Meren & fjorden', 'Wildlife & natuur', 'Fotogenieke plekken'],
+};
+
+const SFEER_ALIASEN: Record<string, string> = {
+  'natuur & rust': 'Natuur & rust',
+  'steden & cultuur': 'Steden & cultuur',
+  'kust & stranden': 'Kust & stranden',
+  'avontuur & hikes': 'Avontuur & hikes',
+};
+
 const INTERESSE_OPTIES = [
   'Watervallen', 'Uitzichtpunten', 'Meren & fjorden', 'Wandelen & trails',
   'Historische steden', 'Musea & cultuur', 'Lokaal eten & drinken', 'Kindvriendelijke stops',
-  'Wildlife & natuur', 'Stranden', 'Rustdagen op camping', 'Fotogenieke plekken',
+  'Wildlife & natuur', 'Stranden', 'Kustdorpen & havenstadjes', 'Zonsondergangen aan zee',
+  'Rustdagen op camping', 'Fotogenieke plekken',
 ];
+
+function normaliseerSfeerNaam(sfeer: string): string | null {
+  const key = String(sfeer || '').trim().toLowerCase();
+  return SFEER_ALIASEN[key] || null;
+}
+
+function interessesVoorSfeer(sfeer: unknown): string[] {
+  const gekozen = (Array.isArray(sfeer) ? sfeer : [])
+    .map((s) => normaliseerSfeerNaam(String(s)))
+    .filter((s): s is string => Boolean(s));
+  if (gekozen.length === 0) return INTERESSE_OPTIES;
+  return [...new Set(gekozen.flatMap((s) => SFEER_INTERESSE_MAP[s] || []))];
+}
 
 const GEZELSCHAP_OPTIES = [
   { id: 'Solo', label: 'Solo', desc: 'Alleen op reis', icoon: User },
@@ -147,6 +175,8 @@ export {
   POPULAIRE_LANDEN,
   SFEER_OPTIES,
   INTERESSE_OPTIES,
+  SFEER_INTERESSE_MAP,
+  interessesVoorSfeer,
   GEZELSCHAP_OPTIES,
   REISTEMPO_OPTIES,
   REISTEMPO_TOEPASSING_OPTIES,

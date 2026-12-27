@@ -1,6 +1,6 @@
 import type React from 'react';
 import { Check, Gauge } from 'lucide-react';
-import { INTERESSE_OPTIES, SFEER_OPTIES, STAPPEN_LIJST } from '../constants';
+import { SFEER_OPTIES, STAPPEN_LIJST, interessesVoorSfeer } from '../constants';
 import { PREMIUM_FIELD_CLASS, PREMIUM_LABEL_CLASS, PREMIUM_PANE_CLASS, bevestigKnopClass, selectieIcoonClass, selectieKaartClass } from '../style-utils';
 import OvernachtingsVoorkeuren from './OvernachtingsVoorkeuren';
 import type { AndereAccommodatieType, CampingStrategie, ReisProfiel } from '../types';
@@ -121,8 +121,13 @@ export default function TempoBudgetStap({
         </div>
         <div>
           <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1.5">Interesses (kies meerdere)</label>
+          <p className="text-[10px] text-gray-500 -mt-1 mb-1.5">
+            {(profiel.sfeer || []).length > 0
+              ? 'De interesses zijn afgestemd op je gekozen sfeer.'
+              : 'Kies eerst een sfeer hierboven voor gerichtere interesses; zonder sfeer zie je alle opties.'}
+          </p>
           <div className="flex flex-wrap gap-1.5">
-            {INTERESSE_OPTIES.filter((item) => item !== 'Rustdagen op camping' || Boolean(profiel.campingOvernachtingen)).map((item) => {
+            {interessesVoorSfeer(profiel.sfeer).filter((item) => item !== 'Rustdagen op camping' || Boolean(profiel.campingOvernachtingen)).map((item) => {
               const actief = Array.isArray(profiel.specifiekeInteresses) && profiel.specifiekeInteresses.includes(item);
               return (
                 <button key={item} type="button" onClick={() => toggleInteresse(item)} className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer ${actief ? 'bg-[#0B2735] text-white border-[#D6A637] shadow-[0_6px_16px_-10px_rgba(11,39,53,0.6)]' : 'bg-white text-[#0B2735] border-[#0B2735]/10 hover:border-[#0B7A7B]/40 hover:bg-[#F8FAFB]'}`}>
