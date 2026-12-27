@@ -30,7 +30,8 @@ const OSRM_BASE_URL = process.env.OSRM_BASE_URL || 'https://router.project-osrm.
 const RIJ_SNELHEID_KM_U = 68;
 const MAX_PUNTEN = 200;
 const ORS_MAX_WAYPOINTS = 50;
-const ORS_SEGMENT_WAYPOINTS = 45;
+const ORS_SEGMENT_WAYPOINTS = 20;
+const MAX_ROUTE_GEOMETRY_POINTS = 5000;
 const ORS_AVOID_MAX_AFSTAND_KM = 140;
 const ORS_ROUTE_CACHE_VERSION = 'ors-v2';
 
@@ -121,6 +122,16 @@ function decodeGeometry(value: unknown): [number, number][] {
     .filter(([lat, lng]) => Number.isFinite(lat) && Number.isFinite(lng));
 }
 
+function beperkGeometrie(punten: [number, number][]): [number, number][] {
+  if (punten.length <= MAX_ROUTE_GEOMETRY_POINTS) return punten;
+  const resultaat: [number, number][] = [];
+  const stap = (punten.length - 1) / (MAX_ROUTE_GEOMETRY_POINTS - 1);
+  for (let i = 0; i < MAX_ROUTE_GEOMETRY_POINTS; i += 1) {
+    resultaat.push(punten[Math.round(i * stap)]);
+  }
+  return resultaat;
+}
+
 function routeAfstandKm(punten: RoutePoint[]): number {
   let totaal = 0;
   for (let i = 0; i < punten.length - 1; i += 1) {
@@ -182,7 +193,7 @@ async function haalOrsRoute(
         Accept: 'application/json',
       },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(25000),
     });
   };
 
@@ -287,7 +298,7 @@ async function haalOrsRoute(
   return {
     distanceKm: Math.max(1, Math.round(totaalAfstandM / 1000)),
     durationMin: Math.max(1, Math.round(totaalDuurS / 60)),
-    geometry: volledigeGeometrie,
+    geometry: beperkGeometrie(volledigeGeometrie),
   };
 }
 
@@ -327,7 +338,7 @@ async function haalOsrmRouteFallback(
     return {
       distanceKm: Math.max(1, Math.round(distance / 1000)),
       durationMin: Math.max(1, Math.round(duration / 60)),
-      geometry,
+      geometry: beperkGeometrie(geometry),
     };
   }
 
@@ -363,7 +374,7 @@ async function haalOsrmRouteFallback(
   return {
     distanceKm: Math.max(1, Math.round(totaalAfstand / 1000)),
     durationMin: Math.max(1, Math.round(totaalDuur / 60)),
-    geometry: volledigeGeometrie,
+    geometry: beperkGeometrie(volledigeGeometrie),
   };
 }
 
