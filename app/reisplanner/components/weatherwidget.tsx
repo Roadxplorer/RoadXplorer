@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Sun, Cloud, CloudRain, Snowflake, Compass, AlertCircle } from 'lucide-react';
+import { Sun, Cloud, CloudRain, Snowflake, Compass, AlertCircle, X } from 'lucide-react';
 import PremiumDashboardIcon from './premium-dashboard-icon';
 
 interface WeatherData {
@@ -98,6 +98,7 @@ function WeatherCard({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [locatieBron, setLocatieBron] = useState<'gps' | 'land' | null>(null);
+  const [toonAlleDagen, setToonAlleDagen] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -370,6 +371,8 @@ function WeatherCard({
   if (!weather) return null;
 
   const vandaag = forecast[0];
+  const zichtbareDagen = forecast.slice(0, 5);
+  const alleDagen = forecast.slice(0, 15);
 
   return (
     <div className="bg-white rounded-3xl p-4 border border-gray-200 shadow-sm flex flex-col gap-3">
@@ -379,8 +382,9 @@ function WeatherCard({
           <PremiumDashboardIcon icon={Compass} tone="teal" size="2xs" />
           <div>
             <p className="text-[10px] font-extrabold text-[#0B7A7B] uppercase tracking-wider">
-              {locatieBron === 'gps' ? 'Jouw live weer' : `Weer ${land}`}
+              {locatieBron === 'gps' ? 'Jouw live weer' : 'Weer op bestemming'}
             </p>
+            <p className="text-[10px] font-bold text-[#0B2735] truncate">{land}</p>
             <p className="text-[9px] text-gray-500">{weather.temperature}°C • {weatherCodeToLabel(weather.weathercode)}</p>
           </div>
         </div>
@@ -420,15 +424,15 @@ function WeatherCard({
         </div>
       </div>
 
-      {/* 16-daagse voorspelling */}
+      {/* Eerste dagen + uitklapbare 15-daagse verwachting */}
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-1.5">
-          <p className="text-[9px] font-extrabold text-[#0B7A7B] uppercase tracking-wider">15-daagse verwachting</p>
-          <span className="text-[9px] text-gray-400">{forecast.length} dagen</span>
+          <p className="text-[9px] font-extrabold text-[#0B7A7B] uppercase tracking-wider">Komende dagen in {land}</p>
+          <span className="text-[9px] text-gray-400">15 dagen</span>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-1">
-          {forecast.map((dag, i) => (
-            <div key={i} className="flex flex-col items-center gap-0.5 px-1 py-1 rounded-xl border border-gray-200 bg-white hover:bg-[#F8FAFB] transition cursor-pointer group">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-1">
+          {zichtbareDagen.map((dag, i) => (
+            <div key={i} className="flex flex-col items-center gap-0.5 px-1 py-1.5 rounded-xl border border-gray-200 bg-white hover:bg-[#F8FAFB] transition">
               <p className="text-[9px] font-bold text-gray-600">{formatDate(dag.date)}</p>
               <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FBF4E4]">{weatherCodeToIcon(dag.weathercode)}</div>
               <p className="text-[9px] font-extrabold text-[#0B2735]">{dag.tempMax}°</p>
@@ -439,8 +443,61 @@ function WeatherCard({
             </div>
           ))}
         </div>
+        <button
+          type="button"
+          onClick={() => setToonAlleDagen(true)}
+          className="w-full rounded-xl border border-[#0B7A7B]/25 bg-[#F2FAF9] px-3 py-2 text-[10px] font-extrabold text-[#0B4455] hover:bg-[#E7F5F4] transition cursor-pointer"
+        >
+          Bekijk alle 15 dagen voor {land}
+        </button>
         <p className="text-right text-[9px] text-gray-400">Weerdata: Open-Meteo</p>
       </div>
+
+      {toonAlleDagen && (
+        <div
+          className="fixed inset-0 z-[130] flex items-center justify-center bg-[#04151E]/65 px-4 backdrop-blur-sm"
+          role="presentation"
+          onClick={() => setToonAlleDagen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`15-daagse weersverwachting voor ${land}`}
+            className="max-h-[88vh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-[#D6A23A]/35 bg-gradient-to-br from-white via-[#FCFEFE] to-[#EEF7F7] p-5 shadow-[0_30px_80px_-24px_rgba(4,21,30,0.7)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-[#0B2735]/10 pb-3">
+              <div className="min-w-0">
+                <p className="text-[9px] font-black uppercase tracking-[0.16em] text-[#0B7A7B]">15-daagse verwachting</p>
+                <h4 className="mt-0.5 truncate text-lg font-black text-[#0B2735]">{land}</h4>
+                <p className="text-[10px] font-semibold text-gray-500">Verwachting voor de geplande bestemming · {alleDagen.length} dagen vooruit</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setToonAlleDagen(false)}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-500 hover:text-[#0B2735] cursor-pointer"
+                aria-label="Sluiten"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:grid-cols-5">
+              {alleDagen.map((dag, i) => (
+                <div key={i} className="flex flex-col items-center gap-1 rounded-2xl border border-gray-200 bg-white px-2 py-2.5">
+                  <p className="text-[10px] font-bold text-gray-600">{formatDate(dag.date)}</p>
+                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FBF4E4]">{weatherCodeToIcon(dag.weathercode)}</div>
+                  <p className="text-xs font-black text-[#0B2735]">{dag.tempMax}° <span className="text-[9px] font-semibold text-gray-400">/ {dag.tempMin}°</span></p>
+                  <p className="text-[9px] font-semibold text-gray-500">{weatherCodeToLabel(dag.weathercode)}</p>
+                  {dag.precipProb !== null && (
+                    <p className="text-[9px] text-[#0B7A7B] font-bold">{dag.precipProb}% regen</p>
+                  )}
+                </div>
+              ))}
+            </div>
+            <p className="mt-3 text-right text-[9px] font-semibold text-gray-400">Weerdata: Open-Meteo</p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

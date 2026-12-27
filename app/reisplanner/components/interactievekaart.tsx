@@ -63,7 +63,8 @@ interface InteractieveKaartProps {
   /** Voertuiggegevens voor de voertuiggeoptimaliseerde route (ORS/OSRM) */
   voertuig?: RouteVoertuigContext;
   /** Bij een geopende opgeslagen reis: geen route-/geocode-API-calls. */
-  geenApiCalls?: boolean;
+  /** Opgeslagen reis: gebruik bewaarde data en vul alleen ontbrekende onderdelen eenmalig aan. */
+  isOpgeslagenReis?: boolean;
   /** ReX-knoppen/interacties uitschakelen (bijv. bij een voorbeeldreis). */
   rexUitgeschakeld?: boolean;
   /** Eerder opgeslagen routegeometrie uit de database. */
@@ -313,7 +314,7 @@ export default function InteractieveKaart({
   landen = [],
   voertuig,
   rexUitgeschakeld = false,
-  geenApiCalls = false,
+  isOpgeslagenReis = false,
   opgeslagenRoute = null,
   onRouteCalculated,
 }: InteractieveKaartProps) {
@@ -441,6 +442,9 @@ export default function InteractieveKaart({
     () => voorzieningen.filter((v) => v.type === 'ferry' && isGeplandeFerry(v, geplandeFerryHints)),
     [voorzieningen, geplandeFerryHints]
   );
+  const savedVoorzieningenCompleet = isOpgeslagenReis
+    && voorzieningen.some((v) => v.type === 'tankstation')
+    && voorzieningen.some((v) => v.type === 'supermarkt');
 
   type LaadVoorzieningenOpties = {
     stil?: boolean;
@@ -453,8 +457,8 @@ export default function InteractieveKaart({
       if (!opties.stil) setToast('ReX is niet beschikbaar bij voorbeeldreizen');
       return;
     }
-    if (geenApiCalls) {
-      if (!opties.stil) setToast('Deze opgeslagen reis gebruikt de bewaarde gegevens zonder nieuwe API-calls');
+    if (savedVoorzieningenCompleet) {
+      if (!opties.stil) setToast('Deze opgeslagen reis gebruikt de bewaarde voorzieningen');
       return;
     }
     if (voorzieningenBusy) return;
@@ -696,10 +700,6 @@ export default function InteractieveKaart({
 
   /* ---------- Ontbrekende coördinaten ophalen ---------- */
   useEffect(() => {
-    if (geenApiCalls) {
-      setGeoBusy(false);
-      return;
-    }
     let cancelled = false;
     const queries = Array.from(
       new Set(
@@ -782,7 +782,7 @@ export default function InteractieveKaart({
       return { ...s, pos };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stops, coordsMap, bestemming, opgeslagenRoute, geenApiCalls]);
+  }, [stops, coordsMap, bestemming, opgeslagenRoute]);
 
   const highlightsResolved = useMemo(
     () => filteredHighlights.map((h) => ({ ...h, pos: h.coords ?? coordsMap[h.query] ?? null })),
@@ -895,7 +895,7 @@ export default function InteractieveKaart({
   // de knop in de legenda. Bij voorbeeldreizen (ReX uitgeschakeld) niet.
   const autoVoorzieningenSleutel = `${bestemming}|${dagLijst.length}|${dagLijst[dagLijst.length - 1]?.eindpunt || ''}|${JSON.stringify(geplandeFerryHints)}`;
   useEffect(() => {
-    if (rexUitgeschakeld || geenApiCalls || !onReisvoorzieningenChange || dagLijst.length === 0 || voorzieningenBusy) return;
+    if (rexUitgeschakeld || savedVoorzieningenCompleet || !onReisvoorzieningenChange || dagLijst.length === 0 || voorzieningenBusy) return;
     if (autoVoorzieningenRef.current === autoVoorzieningenSleutel) return;
     autoVoorzieningenRef.current = autoVoorzieningenSleutel;
     void laadReisvoorzieningenRef.current({
@@ -904,7 +904,7 @@ export default function InteractieveKaart({
       punten: routeLine && routeLine.length > 1 ? routeLine : routePoints,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rexUitgeschakeld, geenApiCalls, onReisvoorzieningenChange, dagLijst, voorzieningenBusy, autoVoorzieningenSleutel, routeLine, routePoints]);
+  }, [rexUitgeschakeld, savedVoorzieningenCompleet, onReisvoorzieningenChange, dagLijst, voorzieningenBusy, autoVoorzieningenSleutel, routeLine, routePoints]);
 
   useEffect(() => {
     if (routePoints.length < 2) {
@@ -922,7 +922,7 @@ export default function InteractieveKaart({
       bewaarde.routeKey === routeKey ||
       (!bewaarde.routeKey && bewaarde.source === 'ors' && bewaarde.voertuigSpecifiek)
     ));
-    if (bewaarde && (bewaardeBruikbaar || geenApiCalls)) {
+    if (bewaarde && (bewaardeBruikbaar || isOpgeslagenReis)) {
       setRouteLine(bewaarde.geometry as LatLng[]);
       setRouteSource(
         bewaarde.source === 'ors' || bewaarde.source === 'osrm' || bewaarde.source === 'estimate'
@@ -930,13 +930,6 @@ export default function InteractieveKaart({
           : null
       );
       setRouteVoertuigSpecifiek(Boolean(bewaarde.voertuigSpecifiek));
-      setRouteBezig(false);
-      return;
-    }
-    if (geenApiCalls) {
-      setRouteLine(null);
-      setRouteSource(null);
-      setRouteVoertuigSpecifiek(Boolean(opgeslagenRoute?.voertuigSpecifiek));
       setRouteBezig(false);
       return;
     }
@@ -986,7 +979,7 @@ export default function InteractieveKaart({
       });
     return () => ctrl.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [routeKey, voertuigSleutel, geenApiCalls, opgeslagenRoute]);
+  }, [routeKey, voertuigSleutel, isOpgeslagenReis, opgeslagenRoute]);
 
   /* ---------- Kaart initialiseren ---------- */
   useEffect(() => {
@@ -1764,12 +1757,12 @@ export default function InteractieveKaart({
                   <button
                     type="button"
                     onClick={() => { void laadReisvoorzieningen(); }}
-                    disabled={voorzieningenBusy || rexUitgeschakeld || geenApiCalls}
-                    title={rexUitgeschakeld ? 'ReX is niet beschikbaar bij voorbeeldreizen' : geenApiCalls ? 'Opgeslagen reis: bewaarde voorzieningen worden getoond' : undefined}
+                    disabled={voorzieningenBusy || rexUitgeschakeld || savedVoorzieningenCompleet}
+                    title={rexUitgeschakeld ? 'ReX is niet beschikbaar bij voorbeeldreizen' : savedVoorzieningenCompleet ? 'Opgeslagen reis: bewaarde voorzieningen worden getoond' : undefined}
                     className="mt-1 w-full bg-[#EBF5F6] hover:bg-teal-100 text-[#0B7A7B] border border-teal-200 rounded-lg px-2 py-1.5 text-[10px] font-extrabold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-default"
                   >
                     <PremiumDashboardIcon icon={Sparkles} tone="teal" size="2xs" />
-                  {rexUitgeschakeld ? 'ReX niet beschikbaar bij voorbeeldreis' : geenApiCalls ? 'Opgeslagen voorzieningen' : voorzieningenBusy ? 'ReX zoekt…' : voorzieningen.length === 0 ? 'Laat ReX voorzieningen zoeken' : 'Voorzieningen verversen'}
+                  {rexUitgeschakeld ? 'ReX niet beschikbaar bij voorbeeldreis' : savedVoorzieningenCompleet ? 'Opgeslagen voorzieningen' : voorzieningenBusy ? 'ReX zoekt…' : voorzieningen.length === 0 ? 'Laat ReX voorzieningen zoeken' : 'Voorzieningen verversen'}
                   </button>
                 </div>
 
@@ -2449,11 +2442,11 @@ export default function InteractieveKaart({
                 <button
                   type="button"
                   onClick={() => { void laadReisvoorzieningen(); }}
-                disabled={voorzieningenBusy || rexUitgeschakeld || geenApiCalls}
-                  title={rexUitgeschakeld ? 'ReX is niet beschikbaar bij voorbeeldreizen' : geenApiCalls ? 'Opgeslagen reis: bewaarde voorzieningen worden getoond' : undefined}
+                disabled={voorzieningenBusy || rexUitgeschakeld || savedVoorzieningenCompleet}
+                  title={rexUitgeschakeld ? 'ReX is niet beschikbaar bij voorbeeldreizen' : savedVoorzieningenCompleet ? 'Opgeslagen reis: bewaarde voorzieningen worden getoond' : undefined}
                   className="mt-1 w-full bg-white/10 hover:bg-white/20 text-white rounded-lg px-2 py-1.5 text-[10px] font-extrabold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-default border border-white/15"
                 >
-                  {rexUitgeschakeld ? 'ReX niet beschikbaar bij voorbeeldreis' : geenApiCalls ? 'Opgeslagen voorzieningen' : voorzieningenBusy ? 'ReX zoekt…' : voorzieningen.length === 0 ? 'Laat ReX voorzieningen zoeken' : 'Voorzieningen verversen'}
+                  {rexUitgeschakeld ? 'ReX niet beschikbaar bij voorbeeldreis' : savedVoorzieningenCompleet ? 'Opgeslagen voorzieningen' : voorzieningenBusy ? 'ReX zoekt…' : voorzieningen.length === 0 ? 'Laat ReX voorzieningen zoeken' : 'Voorzieningen verversen'}
                 </button>
               </div>
             </section>

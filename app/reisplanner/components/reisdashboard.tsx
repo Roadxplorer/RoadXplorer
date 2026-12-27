@@ -2999,26 +2999,6 @@ export default function ReisDashboard({
         </div>
         </div>
 
-        {/* Verwachte route: totaal kilometers en rijtijd altijd zichtbaar */}
-        <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-white/10 bg-gradient-to-r from-white/[0.08] via-white/[0.04] to-transparent px-3 py-2 text-white">
-          <span className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-[0.14em] text-[#E9C16F]">
-            <Route className="h-3.5 w-3.5" /> Verwachte route
-          </span>
-          <span className="flex items-baseline gap-1 text-xs font-black sm:text-sm">
-            {Math.round(kilometers)} <span className="text-[10px] font-bold text-white/60">km</span>
-          </span>
-          <span className="h-3 w-px bg-white/15" aria-hidden="true" />
-          <span className="flex items-baseline gap-1 text-xs font-black sm:text-sm">
-            {totaalRijUrenLabel} <span className="text-[10px] font-bold text-white/60">rijden</span>
-          </span>
-          {totaalDagen ? (
-            <>
-              <span className="h-3 w-px bg-white/15 hidden sm:block" aria-hidden="true" />
-              <span className="text-[10px] font-bold text-white/55">{totaalDagen} dagen · gem. {totaalDagen > 0 ? Math.round(kilometers / totaalDagen) : 0} km/dag</span>
-            </>
-          ) : null}
-        </div>
-
         {/* Jullie reiscode — geïntegreerd in dezelfde container als de 5 kaarten */}
         {reisCode && (
           <div className="mt-0.5 flex flex-col gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-3 py-1.5 md:flex-row md:items-center md:justify-between print:hidden">
@@ -3301,13 +3281,42 @@ export default function ReisDashboard({
             landen={profiel?.multiCountryLijst || []}
             voertuig={maakRouteVoertuigContext(profiel || {})}
             rexUitgeschakeld={Boolean(rexUitgeschakeld)}
-            geenApiCalls={Boolean(isOpgeslagenReis)}
+            isOpgeslagenReis={Boolean(isOpgeslagenReis)}
             opgeslagenRoute={kaartRoute || (profiel as any)?.kaartRoute || null}
             onRouteCalculated={(route) => {
               setKaartRoute(route);
               setProfiel?.((prev: any) => ({ ...prev, kaartRoute: route }));
+              if (isOpgeslagenReis && onSaveReiscode && !isSharedMode && reisCode) {
+                void onSaveReiscode({
+                  kaartRoute: route,
+                  bestemming: profiel?.bestemming || bestemming,
+                  updated_at: new Date().toISOString(),
+                }).catch(() => {});
+              }
             }}
           />
+
+          {/* Verwachte route onder de kaart: totaal kilometers en rijtijd */}
+          <div className={`rounded-xl border ${donkereKaarten ? 'border-white/10 bg-white/[0.06]' : 'border-[#0B2735]/10 bg-gradient-to-r from-[#F4FAF9] via-white to-[#FBF7EE]'} px-3 py-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 shadow-xs`}>
+            <span className={`flex items-center gap-1.5 text-[9px] font-black uppercase tracking-[0.14em] ${donkereKaarten ? 'text-[#E9C16F]' : 'text-[#0B7A7B]'}`}>
+              <Route className="h-3.5 w-3.5" /> Verwachte route
+            </span>
+            <span className={`flex items-baseline gap-1 text-xs font-black sm:text-sm ${donkereKaarten ? 'text-white' : 'text-[#0B2735]'}`}>
+              {Math.round(kilometers)} <span className={`text-[10px] font-bold ${donkereKaarten ? 'text-white/60' : 'text-gray-500'}`}>km</span>
+            </span>
+            <span className={`h-3 w-px ${donkereKaarten ? 'bg-white/15' : 'bg-[#0B2735]/10'}`} aria-hidden="true" />
+            <span className={`flex items-baseline gap-1 text-xs font-black sm:text-sm ${donkereKaarten ? 'text-white' : 'text-[#0B2735]'}`}>
+              {totaalRijUrenLabel} <span className={`text-[10px] font-bold ${donkereKaarten ? 'text-white/60' : 'text-gray-500'}`}>rijden</span>
+            </span>
+            {totaalDagen ? (
+              <>
+                <span className={`h-3 w-px hidden sm:block ${donkereKaarten ? 'bg-white/15' : 'bg-[#0B2735]/10'}`} aria-hidden="true" />
+                <span className={`text-[10px] font-bold ${donkereKaarten ? 'text-white/55' : 'text-gray-500'}`}>
+                  {totaalDagen} dagen · gem. {totaalDagen > 0 ? Math.round(kilometers / totaalDagen) : 0} km/dag
+                </span>
+              </>
+            ) : null}
+          </div>
 
           {/* ONDER DE KAART: SNELLE BALK VOOR BEZIENSWAARDIGHEDEN OP BESTEMMING */}
           <div className={`rounded-xl border ${donkereKaarten ? 'bg-[#092B38] border-white/10' : kKaart} shadow-xs p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3`}>
