@@ -330,7 +330,11 @@ export default function InteractieveKaart({
   const [kaartStijl, setKaartStijl] = useState<'kaart' | 'satellite'>('satellite');
   const [leafletLoaded, setLeafletLoaded] = useState(false);
   const [mapReady, setMapReady] = useState(false);
-  const [routeBezig, setRouteBezig] = useState(false);
+  const [routeBezig, setRouteBezig] = useState(() => !(
+    opgeslagenRoute
+    && Array.isArray(opgeslagenRoute.geometry)
+    && opgeslagenRoute.geometry.length > 1
+  ));
   const [coordsMap, setCoordsMap] = useState<Record<string, LatLng | null>>({});
   const [routeLine, setRouteLine] = useState<LatLng[] | null>(() =>
     Array.isArray(opgeslagenRoute?.geometry) && opgeslagenRoute!.geometry!.length > 1
@@ -896,6 +900,7 @@ export default function InteractieveKaart({
   const autoVoorzieningenSleutel = `${bestemming}|${dagLijst.length}|${dagLijst[dagLijst.length - 1]?.eindpunt || ''}|${JSON.stringify(geplandeFerryHints)}`;
   useEffect(() => {
     if (rexUitgeschakeld || savedVoorzieningenCompleet || !onReisvoorzieningenChange || dagLijst.length === 0 || voorzieningenBusy) return;
+    if ((!routeLine || routeLine.length < 2) && routeBezig) return;
     if (autoVoorzieningenRef.current === autoVoorzieningenSleutel) return;
     autoVoorzieningenRef.current = autoVoorzieningenSleutel;
     void laadReisvoorzieningenRef.current({
@@ -904,7 +909,7 @@ export default function InteractieveKaart({
       punten: routeLine && routeLine.length > 1 ? routeLine : routePoints,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rexUitgeschakeld, savedVoorzieningenCompleet, onReisvoorzieningenChange, dagLijst, voorzieningenBusy, autoVoorzieningenSleutel, routeLine, routePoints]);
+  }, [rexUitgeschakeld, savedVoorzieningenCompleet, onReisvoorzieningenChange, dagLijst, voorzieningenBusy, autoVoorzieningenSleutel, routeLine, routePoints, routeBezig]);
 
   useEffect(() => {
     if (routePoints.length < 2) {
@@ -937,47 +942,52 @@ export default function InteractieveKaart({
     setRouteLine(null);
     setRouteSource(null);
     setRouteBezig(true);
-    fetch('/api/route', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        points: routePoints.map(([lat, lng]) => ({ lat, lng })),
-        voertuig: JSON.parse(voertuigSleutel),
-      }),
-      signal: ctrl.signal,
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (ctrl.signal.aborted || !d) return;
-        const geometrie = Array.isArray(d.geometry) && d.geometry.length > 1
-          ? (d.geometry as [number, number][])
-          : null;
-        const bron = d.source === 'ors' || d.source === 'osrm' || d.source === 'estimate' ? d.source : null;
-        const voertuigSpecifiek = Boolean(d.voertuigSpecifiek);
-        setRouteSource(bron);
-        setRouteLine(d.source === 'estimate' ? null : geometrie);
-        setRouteVoertuigSpecifiek(voertuigSpecifiek);
-        if (bron) {
-          onRouteCalculatedRef.current?.({
-            source: bron,
-            geometry: d.source === 'estimate' ? null : (Array.isArray(geometrie) && geometrie.length > 1 ? geometrie : null),
-            routeKey,
-            start: routePoints[0] || null,
-            dest: routePoints[routePoints.length - 1] || null,
-            voertuigSpecifiek,
-          });
-        }
+    const startTimer = window.setTimeout(() => {
+      fetch('/api/route', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          points: routePoints.map(([lat, lng]) => ({ lat, lng })),
+          voertuig: JSON.parse(voertuigSleutel),
+        }),
+        signal: ctrl.signal,
       })
-      .catch(() => {
-        if (!ctrl.signal.aborted) {
-          setRouteLine(null);
-          setRouteSource(null);
-        }
-      })
-      .finally(() => {
-        if (!ctrl.signal.aborted) setRouteBezig(false);
-      });
-    return () => ctrl.abort();
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (ctrl.signal.aborted || !d) return;
+          const geometrie = Array.isArray(d.geometry) && d.geometry.length > 1
+            ? (d.geometry as [number, number][])
+            : null;
+          const bron = d.source === 'ors' || d.source === 'osrm' || d.source === 'estimate' ? d.source : null;
+          const voertuigSpecifiek = Boolean(d.voertuigSpecifiek);
+          setRouteSource(bron);
+          setRouteLine(d.source === 'estimate' ? null : geometrie);
+          setRouteVoertuigSpecifiek(voertuigSpecifiek);
+          if (bron) {
+            onRouteCalculatedRef.current?.({
+              source: bron,
+              geometry: d.source === 'estimate' ? null : (Array.isArray(geometrie) && geometrie.length > 1 ? geometrie : null),
+              routeKey,
+              start: routePoints[0] || null,
+              dest: routePoints[routePoints.length - 1] || null,
+              voertuigSpecifiek,
+            });
+          }
+        })
+        .catch(() => {
+          if (!ctrl.signal.aborted) {
+            setRouteLine(null);
+            setRouteSource(null);
+          }
+        })
+        .finally(() => {
+          if (!ctrl.signal.aborted) setRouteBezig(false);
+        });
+    }, 250);
+    return () => {
+      window.clearTimeout(startTimer);
+      ctrl.abort();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeKey, voertuigSleutel, isOpgeslagenReis, opgeslagenRoute]);
 

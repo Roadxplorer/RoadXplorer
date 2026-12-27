@@ -2375,7 +2375,7 @@ export default function ReisDashboard({
   // de achtergrond aan via dezelfde echte D1/TradeTracker + OSM-pipeline.
   const lodgingRepairRef = useRef(false);
   useEffect(() => {
-    if (!isOpgeslagenReis || rexUitgeschakeld || !setProfiel || lodgingRepairRef.current) return;
+    if (isOpgeslagenReis || rexUitgeschakeld || !setProfiel || lodgingRepairRef.current) return;
     const dagen = Array.isArray(dagLijst) ? dagLijst : [];
     if (dagen.length === 0) return;
     const mistOvernachting = dagen.some((dag: any, idx: number) =>
