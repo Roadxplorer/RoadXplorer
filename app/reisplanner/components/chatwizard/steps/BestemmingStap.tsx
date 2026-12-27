@@ -308,6 +308,13 @@ export default function BestemmingStap({
                     </div>
     
                     {seizoenKaarten}
+                    {profiel.startDatum && profiel.eindDatum && !profiel.datumsFlexibel && (
+                      <div className="rounded-2xl border border-[#0B7A7B]/20 bg-[#F2FAF9] px-4 py-3 text-[11px] font-semibold leading-relaxed text-[#0B4455]">
+                        ReX stemt de gekozen regio&apos;s, gebieden en highlights af op het klimaat en de seizoenen tijdens jullie reisperiode
+                        ({new Date(`${profiel.startDatum}T00:00:00`).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' })} t/m {new Date(`${profiel.eindDatum}T00:00:00`).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })}).
+                        Regio&apos;s die in deze maand ongeschikt of gesloten zijn, worden vermeden of vervangen door een passend alternatief.
+                      </div>
+                    )}
     
                     {landenBlokkade && (
                       <div className="rounded-2xl border border-rose-300/80 bg-rose-50 p-4 space-y-1.5" role="alert">

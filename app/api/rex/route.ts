@@ -95,6 +95,27 @@ function sfeerPrioriteitTekst(sfeerRaw: unknown): string {
   return regels.length > 0 ? regels.join('; ') : 'Alle sferen mogelijk; volg de gekozen interesses.';
 }
 
+function reisPeriodeKlimaatTekst(startDatumRaw: unknown, eindDatumRaw: unknown): string {
+  const maandNamen = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
+  const start = typeof startDatumRaw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(startDatumRaw) ? startDatumRaw : '';
+  const eind = typeof eindDatumRaw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(eindDatumRaw) ? eindDatumRaw : '';
+  const maanden = new Set<number>();
+  if (start) {
+    const s = new Date(`${start}T00:00:00Z`);
+    const e = eind ? new Date(`${eind}T00:00:00Z`) : s;
+    const cursor = new Date(s);
+    for (let i = 0; i < 24 && cursor <= e; i += 1) {
+      maanden.add(cursor.getUTCMonth());
+      cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+    }
+  }
+  const maandTekst = [...maanden].map((m) => maandNamen[m]).join(', ');
+  const periode = start && eind
+    ? `${start} t/m ${eind}${maandTekst ? ` (reis maanden: ${maandTekst})` : ''}`
+    : 'flexibel / nog niet exact bekend';
+  return `KLIMAAT & SEIZOEN (verplicht): De reisperiode is ${periode}. Gebruik je actuele klimaatkennis per land en per regio voor deze maand(en): temperatuur, neerslag, stormen/orkanen, moesson, sneeuw/vorst, brandgevaar, afgesloten bergpassen, ferry's of nationale parken. Stem de gekozen regio's, gebieden, route, overnachtingen en highlights af op deze maanden: plan geen regio's of highlights die in deze maand structureel gesloten, onveilig of ongeschikt zijn en kies geschikte alternatieven in hetzelfde land of een logische aangrenzende regio. Als de gekozen bestemming in deze maand een slechte reisperiode heeft, vermeld dat kort en adviseer een betere regio of periode; plan niet blind door.`;
+}
+
 async function verrijkHighlightsMetFotos(
   highlights: any[],
   dagen: any[]
@@ -739,6 +760,9 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
       const p = profiel || {};
       const sanitizedProfiel = {
         totaalNachten: p.totaalNachten,
+        startDatum: p.startDatum,
+        eindDatum: p.eindDatum,
+        datumsFlexibel: p.datumsFlexibel,
         gekozenRouteOptie: p.gekozenRouteOptie,
         vertrekLocatie: p.vertrekLocatie,
         aankomstLocatie: p.aankomstLocatie,
@@ -1024,6 +1048,7 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
 
       const prompt = `Je bent ReX, de exclusieve AI-roadtrip-expert en gecertificeerd route-architect van RoadXplorer.
 Genereer een ultra-realistische, zeer gedetailleerde en complete dag-tot-dag camper reisplanning van exact ${isDeel ? totaalDagen : aantalDagen} dagen ${introRegio} voor de reiziger.${deelInstructie}
+${reisPeriodeKlimaatTekst(profiel?.startDatum, profiel?.eindDatum)}
 
 BELANGRIJK — OVERNACHTINGEN: Kies GEEN campings, camperplaatsen, hotels, B&B's of vakantiehuizen en verzin GEEN overnachtingscoördinaten. Laat "acsiCamping" in elke dag null/leeg (of weg) en laat "reisvoorzieningen" leeg. De server vult echte, geverifieerde overnachtingen en voorzieningen uit D1/TradeTracker en OpenStreetMap in.
 
@@ -1342,6 +1367,7 @@ Verzin niets; gebruik bestaande routes. Lever MINIMAAL ${Math.max(10 - telWandel
       const maakHighlightPrompt = (batch: { aantal: number; focus: string }) => `Je bent ReX, de exclusieve AI-roadtrip-expert en gecertificeerd route-architect van RoadXplorer.
 Genereer ${batch.aantal} uitzonderlijke, ECHTE absolute highlights in ${landen}, met focus op: ${batch.focus}.
 De reiziger heeft deze wensen/interesses gekozen: ${wensenHighlight}. Sfeerprioriteit: ${sfeerPrioriteitTekst(profiel?.sfeer)}. Alleen highlights die daar aantoonbaar bij passen en een omweg écht waard zijn; geen zwakke opvulling, geen generieke plekken. Bij twijfel weglaten.
+${reisPeriodeKlimaatTekst(profiel?.startDatum, profiel?.eindDatum)}
 Categoriseer zorgvuldig: een waterval is alleen "Wandeling" als het highlight een wandelroute naar de waterval is; anders "Waterval". Natuur, waterval, uitzicht en wandeling horen nooit onder "Cultuur" tenzij het echt om een culturele bezienswaardigheid gaat.
 
 ${ABSOLUTE_HIGHLIGHT_RUBRIC}
@@ -1442,6 +1468,7 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
 De camperreiziger heeft extra bezienswaardigheden geselecteerd voor de reis van ${vertrekLocatie || 'Utrecht'} naar ${bestemming || 'Noorwegen'}.
 
 ${ABSOLUTE_HIGHLIGHT_RUBRIC}
+${reisPeriodeKlimaatTekst(profiel?.startDatum, profiel?.eindDatum)}
 
 NIEUWE / GESELECTEERDE BEZIENSWAARDIGHEDEN:
 ${JSON.stringify(geselecteerdeHighlights || [])}

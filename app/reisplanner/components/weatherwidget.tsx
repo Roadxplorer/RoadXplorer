@@ -423,7 +423,7 @@ function WeatherCard({
       {/* 16-daagse voorspelling */}
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-1.5">
-          <p className="text-[9px] font-extrabold text-[#0B7A7B] uppercase tracking-wider">16-daagse voorspelling</p>
+          <p className="text-[9px] font-extrabold text-[#0B7A7B] uppercase tracking-wider">15-daagse verwachting</p>
           <span className="text-[9px] text-gray-400">{forecast.length} dagen</span>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-1">

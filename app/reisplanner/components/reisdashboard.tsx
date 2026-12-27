@@ -64,6 +64,7 @@ import {
 import InteractieveKaart from './interactievekaart';
 import RexChat from './rexchat';
 import { DailyWeatherForecastCard } from './weatherwidget';
+import WeatherWidget from './weatherwidget';
 import { fetchDestinationImage, fetchPlaceImage, fetchHeroImage, fallbackImage, premiumUniekeReeks, kiesUniekePremiumFoto, IMAGE_MAP, getDestinationImage, normaliseerFotoUrl } from './destination-images';
 import PremiumDashboardIcon from './premium-dashboard-icon';
 import { getConcreteWandelingen } from '../wandelingen';
@@ -247,6 +248,22 @@ export default function ReisDashboard({
   const kilometers = Array.isArray(dagLijst)
     ? dagLijst.reduce((sum, d) => sum + (Number(d?.rijAfstandKm) || 0), 0)
     : 0;
+  const totaalRijUren = Array.isArray(dagLijst)
+    ? dagLijst.reduce((sum, d) => sum + (Number(d?.rijUren) || 0), 0)
+    : 0;
+  const totaalRijUrenLabel = totaalRijUren > 0
+    ? `${totaalRijUren % 1 === 0 ? totaalRijUren : totaalRijUren.toFixed(1).replace('.', ',')} uur`
+    : '—';
+  const bestemmingsSymbolen = (() => {
+    const uitLijst = Array.isArray(profiel?.multiCountryLijst)
+      ? profiel.multiCountryLijst.map((v: any) => String(v || '').trim()).filter(Boolean)
+      : [];
+    if (uitLijst.length > 0) return uitLijst;
+    if (typeof bestemming === 'string' && bestemming && bestemming !== 'Nog te kiezen') {
+      return [...new Set(bestemming.split(/[,/&]/).map((v) => v.trim()).filter(Boolean))];
+    }
+    return [];
+  })();
 
   const [showBudgetSplitser, setShowBudgetSplitser] = useState(false);
   const [nieuweDeelnemer, setNieuweDeelnemer] = useState('');
@@ -2785,13 +2802,14 @@ export default function ReisDashboard({
           title="Reisperiode aanpassen"
           className="group flex items-center min-w-0 rounded-xl border border-white/10 bg-white/[0.06] text-left transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12] min-h-[38px] cursor-pointer"
         >
-          <img
-            key={heroFotoSrc}
-            src={heroFotoSrc}
-            alt=""
-            className="h-10 w-10 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-1.5 sm:ml-2"
-            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
-          />
+          <span className="relative ml-1.5 sm:ml-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#0B7A7B] to-[#0B2735] shadow-sm ring-1 ring-white/15">
+            <MapPin className="h-4 w-4 text-[#F3D58A]" />
+            {bestemmingsSymbolen.length > 1 && (
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#D6A23A] px-1 text-[8px] font-black text-[#0B2735] ring-2 ring-[#0B3345]">
+                {bestemmingsSymbolen.length}
+              </span>
+            )}
+          </span>
           <div className="min-w-0 flex-1 px-2 py-1.5">
             <div className="flex items-center gap-1.5 text-white/70">
               <MapPin className="h-3.5 w-3.5 shrink-0 text-[#0B7A7B]" />
@@ -2979,6 +2997,26 @@ export default function ReisDashboard({
             )}
           </div>
         </div>
+        </div>
+
+        {/* Verwachte route: totaal kilometers en rijtijd altijd zichtbaar */}
+        <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-white/10 bg-gradient-to-r from-white/[0.08] via-white/[0.04] to-transparent px-3 py-2 text-white">
+          <span className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-[0.14em] text-[#E9C16F]">
+            <Route className="h-3.5 w-3.5" /> Verwachte route
+          </span>
+          <span className="flex items-baseline gap-1 text-xs font-black sm:text-sm">
+            {Math.round(kilometers)} <span className="text-[10px] font-bold text-white/60">km</span>
+          </span>
+          <span className="h-3 w-px bg-white/15" aria-hidden="true" />
+          <span className="flex items-baseline gap-1 text-xs font-black sm:text-sm">
+            {totaalRijUrenLabel} <span className="text-[10px] font-bold text-white/60">rijden</span>
+          </span>
+          {totaalDagen ? (
+            <>
+              <span className="h-3 w-px bg-white/15 hidden sm:block" aria-hidden="true" />
+              <span className="text-[10px] font-bold text-white/55">{totaalDagen} dagen · gem. {totaalDagen > 0 ? Math.round(kilometers / totaalDagen) : 0} km/dag</span>
+            </>
+          ) : null}
         </div>
 
         {/* Jullie reiscode — geïntegreerd in dezelfde container als de 5 kaarten */}
@@ -3642,6 +3680,10 @@ export default function ReisDashboard({
                 </div>
               );
             })()}
+            <WeatherWidget
+              landen={[(activeDay?.eindpunt || destinationImageQuery || bestemming.split(',')[0] || 'Nog te kiezen').trim()]}
+              useGpsFallback={false}
+            />
           </div>
 
           {/* Budget & kosten splitser — premium uitstraling, voor iedereen beschikbaar */}
