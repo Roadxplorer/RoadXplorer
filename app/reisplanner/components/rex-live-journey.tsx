@@ -64,6 +64,7 @@ interface ReXLiveJourneyProps {
   onEdit: (section: JourneyEditSection) => void;
   isGenerating?: boolean;
   voertuig?: RouteVoertuigContext;
+  voortgangsTekst?: string;
 }
 
 const DEFAULT_MAP_CENTER: [number, number] = [50.5, 6.5];
@@ -113,7 +114,7 @@ const formatTripDate = (date: string | null): string | null => {
   }).format(parsed);
 };
 
-export default function ReXLiveJourney({ data, onEdit, isGenerating = false, voertuig }: ReXLiveJourneyProps) {
+export default function ReXLiveJourney({ data, onEdit, isGenerating = false, voertuig, voortgangsTekst }: ReXLiveJourneyProps) {
   const journey = data || null;
   const mapFrameRef = useRef<HTMLDivElement>(null);
   const headerContentRef = useRef<HTMLDivElement>(null);
@@ -523,7 +524,7 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false, voe
                   </span>
                 </span>
                 <span key={generatieFase} className="rex-planning-fase mt-0.5 block text-xs font-bold leading-relaxed text-[#BFEFEA]">
-                  {generatieFasen[generatieFase % generatieFasen.length]}
+                  {voortgangsTekst?.trim() || generatieFasen[generatieFase % generatieFasen.length]}
                 </span>
                 <span className="rex-ai-progress-track" role="progressbar" aria-label="Reisplanning wordt opgebouwd">
                   <span className="rex-ai-progress-fill" />

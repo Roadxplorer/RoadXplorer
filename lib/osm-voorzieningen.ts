@@ -377,6 +377,11 @@ function leesOsmElementen(
   return items;
 }
 
+interface GroepVoorzieningenResultaat {
+  items: Reisvoorziening[];
+  gelukt: boolean;
+}
+
 async function haalGroepVoorzieningen(
   punten: Punt[],
   radiusKm: number,
@@ -388,7 +393,7 @@ async function haalGroepVoorzieningen(
   includeToilets: boolean,
   includeParking: boolean,
   parkeergaragesToegestaan: boolean
-): Promise<Reisvoorziening[]> {
+): Promise<GroepVoorzieningenResultaat> {
   const bboxes = punten.map((p) => bboxVoorPunt(p, radiusKm));
   const ferrySig = includeFerries
     ? ferryHints.map((hint) => hint.tokens.join('-')).join('|')
@@ -406,7 +411,7 @@ async function haalGroepVoorzieningen(
       .first<{ payload: string; expires_at: string }>();
     if (cached && new Date(cached.expires_at).getTime() > nu) {
       const parsed = JSON.parse(cached.payload);
-      if (Array.isArray(parsed)) return parsed as Reisvoorziening[];
+      if (Array.isArray(parsed)) return { items: parsed as Reisvoorziening[], gelukt: true };
     }
   } catch {
     /* cache miss */
@@ -432,9 +437,20 @@ async function haalGroepVoorzieningen(
   }
   const query = `[out:json][timeout:20];(${regels.join('')});out center tags;`;
 
+  let data: Awaited<ReturnType<typeof fetchOverpassJson>> = null;
+  for (let poging = 0; poging < 2 && !data; poging += 1) {
+    if (poging > 0) await new Promise((resolve) => setTimeout(resolve, 650));
+    try {
+      data = await fetchOverpassJson(query, 18_000);
+    } catch {
+      data = null;
+    }
+  }
+  if (!data) {
+    console.warn(`[voorzieningen] Overpass-groep mislukt na retry (${punten.length} punten)`);
+    return { items: [], gelukt: false };
+  }
   try {
-    const data = await fetchOverpassJson(query, 18_000);
-    if (!data) return [];
     const items = leesOsmElementen(data?.elements, punten, ferryHints, includeGratisOvernachten, includeDumpstations, includeToilets, includeParking, parkeergaragesToegestaan);
     if (items.length > 0) {
       const expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
@@ -445,10 +461,17 @@ async function haalGroepVoorzieningen(
         .run()
         .catch(() => {});
     }
-    return items;
+    return { items, gelukt: true };
   } catch {
-    return [];
+    return { items: [], gelukt: false };
   }
+}
+
+export interface OsmVoorzieningenResultaat {
+  reisvoorzieningen: Reisvoorziening[];
+  volledig: boolean;
+  gelukteGroepen: number;
+  totaalGroepen: number;
 }
 
 /**
@@ -457,14 +480,16 @@ async function haalGroepVoorzieningen(
  * landelijke bbox die Overpass laat time-outen) en resultaten worden in D1
  * `media_cache` gecachet.
  */
-export async function haalOsmVoorzieningen(
+export async function haalOsmVoorzieningenMetStatus(
   punten: Array<{ lat: number; lng: number }>,
   radiusKm = 12,
   opties: OsmVoorzieningenOpties = {}
-): Promise<Reisvoorziening[]> {
+): Promise<OsmVoorzieningenResultaat> {
   const basis = geldigePunten(punten);
   const extra = geldigePunten(opties.extraFerryPunten);
-  if (basis.length === 0 && extra.length === 0) return [];
+  if (basis.length === 0 && extra.length === 0) {
+    return { reisvoorzieningen: [], volledig: true, gelukteGroepen: 0, totaalGroepen: 0 };
+  }
 
   const ferryHints = opties.ferryHints || [];
   const includeFerries = ferryHints.length > 0;
@@ -477,7 +502,9 @@ export async function haalOsmVoorzieningen(
   const minAfstandVertrekKm = opties.minAfstandVertrekKm ?? 25;
   const routePunten = kiesRoutePunten(basis, Math.max(2, opties.maxPunten || 20));
   const allePunten = ontdubbelPunten([...routePunten, ...extra], 2).slice(0, 25);
-  if (allePunten.length === 0) return [];
+  if (allePunten.length === 0) {
+    return { reisvoorzieningen: [], volledig: true, gelukteGroepen: 0, totaalGroepen: 0 };
+  }
 
   const groepen: Punt[][] = [];
   for (let i = 0; i < allePunten.length; i += MAX_PUNTEN_PER_OVERPASS_CALL) {
@@ -486,12 +513,20 @@ export async function haalOsmVoorzieningen(
 
   const db = getD1();
   const resultaten: Reisvoorziening[][] = [];
+  let gelukteGroepen = 0;
   for (let i = 0; i < groepen.length; i += MAX_PARALLELE_OVERPASS_CALLS) {
     const batch = groepen.slice(i, i + MAX_PARALLELE_OVERPASS_CALLS);
     const deel = await Promise.all(
       batch.map((groep) => haalGroepVoorzieningen(groep, radiusKm, db, includeFerries, ferryHints, includeGratisOvernachten, includeDumpstations, includeToilets, includeParking, parkeergaragesToegestaan))
     );
-    resultaten.push(...deel);
+    for (const resultaat of deel) {
+      if (resultaat.gelukt) gelukteGroepen += 1;
+      resultaten.push(resultaat.items);
+    }
+  }
+  const volledig = gelukteGroepen === groepen.length;
+  if (!volledig) {
+    console.warn(`[voorzieningen] gedeeltelijk resultaat: ${gelukteGroepen}/${groepen.length} groepen gelukt (${allePunten.length} punten)`);
   }
 
   const out: Reisvoorziening[] = [];
@@ -548,5 +583,18 @@ export async function haalOsmVoorzieningen(
     }
   }
 
-  return out;
+  return {
+    reisvoorzieningen: out,
+    volledig,
+    gelukteGroepen,
+    totaalGroepen: groepen.length,
+  };
+}
+
+export async function haalOsmVoorzieningen(
+  punten: Array<{ lat: number; lng: number }>,
+  radiusKm = 12,
+  opties: OsmVoorzieningenOpties = {}
+): Promise<Reisvoorziening[]> {
+  return (await haalOsmVoorzieningenMetStatus(punten, radiusKm, opties)).reisvoorzieningen;
 }

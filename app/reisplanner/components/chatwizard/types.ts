@@ -20,7 +20,7 @@ export interface ChatWizardProps {
   setReturnToStap: (stap: any) => void;
   profiel: any;
   setProfiel: React.Dispatch<React.SetStateAction<any>>;
-  genereerVolledigeDagPlanning: (onStart?: () => void) => Promise<void>;
+  genereerVolledigeDagPlanning: (onStart?: () => void, onProgress?: (tekst: string) => void) => Promise<void>;
   displayVertrek: string;
   displayBestemming: string;
   onDeelReis?: () => void;

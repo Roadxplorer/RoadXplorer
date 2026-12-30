@@ -340,7 +340,7 @@ export default function InteractieveKaart({
   onRouteCalculated,
 }: InteractieveKaartProps) {
   const voertuigSleutel = JSON.stringify(voertuig || {});
-  const savedVoorzieningenVersieSleutel = `rx_voorzieningen_dataset_versie_v12:${String(bestemming || '').toLowerCase()}`;
+  const savedVoorzieningenVersieSleutel = `rx_voorzieningen_dataset_versie_v13:${String(bestemming || '').toLowerCase()}`;
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
   const tileLayerRef = useRef<any>(null);
@@ -508,7 +508,7 @@ export default function InteractieveKaart({
   const [savedVoorzieningenBijwerken, setSavedVoorzieningenBijwerken] = useState(() => {
     if (!isOpgeslagenReis || typeof window === 'undefined') return false;
     try {
-      return window.localStorage.getItem(savedVoorzieningenVersieSleutel) !== 'v12';
+      return window.localStorage.getItem(savedVoorzieningenVersieSleutel) !== 'v13';
     } catch {
       return false;
     }
@@ -535,40 +535,63 @@ export default function InteractieveKaart({
       const bronPunten = opties.punten ?? routeLine ?? [];
       const stap = Math.max(1, Math.ceil(bronPunten.length / 300));
       const routeVoorApi = bronPunten.filter((_, i) => i % stap === 0 || i === bronPunten.length - 1);
-      const res = await fetch('/api/rex', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          actie: 'genereer_reisvoorzieningen',
-          dagPlanningsLijst: dagLijst,
-          bestemming,
-          vertrekLocatie: vertrek,
-          landen,
-          ...(reisProfiel ? { profiel: { ...reisProfiel, bestemming: reisProfiel.bestemming || bestemming } } : {}),
-          ...(routeVoorApi.length > 0 ? { routePunten: routeVoorApi } : {}),
-          ...(opties.alleenPraktisch ? { alleenPraktisch: true } : {}),
-        }),
-      });
-      const data = await res.json();
-      const nieuw = parseReisvoorzieningen(data?.reisvoorzieningen);
-      if (nieuw.length === 0) {
-        if (!opties.stil) setToast('Geen voorzieningen gevonden langs de route');
+      const maxPogingen = 4;
+      let laatsteNieuw: ReturnType<typeof parseReisvoorzieningen> = [];
+      let laatsteVolledig = false;
+      for (let poging = 0; poging < maxPogingen; poging += 1) {
+        if (poging > 0) await new Promise((resolve) => setTimeout(resolve, 900 * poging));
+        try {
+          const res = await fetch('/api/rex', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              actie: 'genereer_reisvoorzieningen',
+              dagPlanningsLijst: dagLijst,
+              bestemming,
+              vertrekLocatie: vertrek,
+              landen,
+              ...(reisProfiel ? { profiel: { ...reisProfiel, bestemming: reisProfiel.bestemming || bestemming } } : {}),
+              ...(routeVoorApi.length > 0 ? { routePunten: routeVoorApi } : {}),
+              ...(opties.alleenPraktisch ? { alleenPraktisch: true } : {}),
+            }),
+          });
+          if (!res.ok) continue;
+          const data = await res.json();
+          const nieuw = parseReisvoorzieningen(data?.reisvoorzieningen);
+          const volledig = data?.volledig !== false;
+          if (nieuw.length >= laatsteNieuw.length) laatsteNieuw = nieuw;
+          if (volledig) {
+            laatsteNieuw = nieuw;
+            laatsteVolledig = true;
+            break;
+          }
+          console.warn(`[voorzieningen] onvolledige respons (poging ${poging + 1}/${maxPogingen}): ${nieuw.length} items, groepen ${data?.gelukteGroepen ?? '?'}/${data?.totaalGroepen ?? '?'}`);
+        } catch {
+          /* volgende poging */
+        }
+      }
+      if (laatsteNieuw.length === 0) {
+        if (!opties.stil) setToast(laatsteVolledig ? 'Geen voorzieningen gevonden langs de route' : 'Voorzieningen konden nog niet volledig worden geladen. Probeer het zo opnieuw.');
         return;
       }
       const bestaand = parseReisvoorzieningen(reisvoorzieningen);
       const samen = opties.alleenPraktisch
         ? [
             ...bestaand.filter((v) => v.type === 'camping' || v.type === 'camperplaats'),
-            ...nieuw,
+            ...laatsteNieuw,
           ]
-        : nieuw;
+        : laatsteNieuw;
       if (onReisvoorzieningenChange) {
         await onReisvoorzieningenChange(samen);
-        if (savedVoorzieningenBijwerken) {
-          try { window.localStorage.setItem(savedVoorzieningenVersieSleutel, 'v12'); } catch { /* ignore */ }
-          setSavedVoorzieningenBijwerken(false);
+        if (laatsteVolledig) {
+          if (savedVoorzieningenBijwerken) {
+            try { window.localStorage.setItem(savedVoorzieningenVersieSleutel, 'v13'); } catch { /* ignore */ }
+            setSavedVoorzieningenBijwerken(false);
+          }
+          if (!opties.stil) setToast(`ReX vond ${laatsteNieuw.length} voorzieningen langs de route`);
+        } else if (!opties.stil) {
+          setToast('Sommige voorzieningen konden nog niet worden geladen; probeer het later opnieuw.');
         }
-        if (!opties.stil) setToast(`ReX vond ${nieuw.length} voorzieningen langs de route`);
       }
     } catch {
       if (!opties.stil) setToast('Kon voorzieningen niet laden');
@@ -976,9 +999,19 @@ export default function InteractieveKaart({
   // Tankstations, supermarkten en ferries worden automatisch geladen zodra
   // een reis een dagplanning heeft. Handmatig verversen blijft mogelijk via
   // de knop in de legenda. Bij voorbeeldreizen (ReX uitgeschakeld) niet.
-  const autoVoorzieningenSleutel = `${bestemming}|${dagLijst.length}|${dagLijst[dagLijst.length - 1]?.eindpunt || ''}|${JSON.stringify(geplandeFerryHints)}`;
+  const autoRouteFingerprint = useMemo(() => {
+    const bron = routeLine && routeLine.length > 1 ? routeLine : routePoints;
+    const stap = Math.max(1, Math.ceil(bron.length / 24));
+    return bron
+      .filter((_, i) => i % stap === 0 || i === bron.length - 1)
+      .map(([lat, lng]) => `${lat.toFixed(2)},${lng.toFixed(2)}`)
+      .join('|');
+  }, [routeLine, routePoints]);
+  const autoVoorzieningenSleutel = `${bestemming}|${dagLijst.length}|${dagLijst[dagLijst.length - 1]?.eindpunt || ''}|${autoRouteFingerprint}|${JSON.stringify(geplandeFerryHints)}`;
   useEffect(() => {
     if (rexUitgeschakeld || (savedVoorzieningenCompleet && !savedVoorzieningenBijwerken) || !onReisvoorzieningenChange || dagLijst.length === 0 || voorzieningenBusy) return;
+    if (routeBezig || geoBusy) return;
+    if ((!routeLine || routeLine.length < 2) && routePoints.length < 2) return;
     if (autoVoorzieningenRef.current === autoVoorzieningenSleutel) return;
     autoVoorzieningenRef.current = autoVoorzieningenSleutel;
     void laadReisvoorzieningenRef.current({
@@ -987,7 +1020,7 @@ export default function InteractieveKaart({
       punten: routeLine && routeLine.length > 1 ? routeLine : routePoints,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rexUitgeschakeld, savedVoorzieningenCompleet, savedVoorzieningenBijwerken, onReisvoorzieningenChange, dagLijst, voorzieningenBusy, autoVoorzieningenSleutel, routeLine, routePoints, routeBezig]);
+  }, [rexUitgeschakeld, savedVoorzieningenCompleet, savedVoorzieningenBijwerken, onReisvoorzieningenChange, dagLijst, voorzieningenBusy, autoVoorzieningenSleutel, routeLine, routePoints, routeBezig, geoBusy]);
 
   useEffect(() => {
     if (routePoints.length < 2) {

@@ -16,7 +16,7 @@ import { checkRateLimit as checkDORateLimit, getClientIp } from '@/lib/rate-limi
 import { pasFallbackFotosToe, verrijkCoordinaten, verrijkFotos } from '@/lib/rex-media';
 import { getLandTips } from '@/lib/landtips';
 import { haalLodgingKandidaten, normaliseerLodgingNaam } from '@/lib/lodging-candidates';
-import { haalOsmVoorzieningen } from '@/lib/osm-voorzieningen';
+import { haalOsmVoorzieningenMetStatus } from '@/lib/osm-voorzieningen';
 import { leesJsonObject } from '@/lib/security';
 
 async function vraagGeminiMetFallback(apiKey: string, payload: any, timeoutMs = 90_000) {
@@ -446,7 +446,7 @@ export async function POST(request: Request) {
       const opgegevenRoutePunten = leesRoutePunten(body.routePunten);
       const routePunten = opgegevenRoutePunten.length > 0 ? opgegevenRoutePunten : dagEindpunten;
       if (routePunten.length === 0) {
-        return NextResponse.json({ success: true, reisvoorzieningen: [] });
+        return NextResponse.json({ success: true, reisvoorzieningen: [], volledig: true, totaalGroepen: 0, gelukteGroepen: 0 });
       }
 
       const campingStrategie = ['alles', 'mix', 'afwisselend', 'geen'].includes(String(profielObj.campingStrategie))
@@ -485,7 +485,8 @@ export async function POST(request: Request) {
         ? { lat: vertrekLatRuw, lng: vertrekLngRuw }
         : undefined;
 
-      const [kandidaten, osmVoorzieningen] = await Promise.all([
+      const startTijd = Date.now();
+      const [kandidaten, osmResultaat] = await Promise.all([
         kandidatenTypes.length > 0
           ? haalLodgingKandidaten({
               routePunten,
@@ -499,8 +500,8 @@ export async function POST(request: Request) {
             }).catch(() => [])
           : Promise.resolve([]),
         alleenCampings
-          ? Promise.resolve([])
-          : haalOsmVoorzieningen(routePunten, 8, {
+          ? Promise.resolve({ reisvoorzieningen: [], volledig: true, gelukteGroepen: 0, totaalGroepen: 0 })
+          : haalOsmVoorzieningenMetStatus(routePunten, 8, {
               extraFerryPunten: ferryFocusPunten,
               ferryHints,
               includeGratisOvernachten,
@@ -510,8 +511,12 @@ export async function POST(request: Request) {
               parkeergaragesToegestaan: isAutoProfiel(profielObj),
               vertrekPunt,
               minAfstandVertrekKm: 25,
-            }).catch(() => []),
+            }).catch(() => ({ reisvoorzieningen: [], volledig: false, gelukteGroepen: 0, totaalGroepen: 0 })),
       ]);
+      const osmVoorzieningen = osmResultaat.reisvoorzieningen;
+      console.info(
+        `[voorzieningen] ${osmVoorzieningen.length} items, groepen ${osmResultaat.gelukteGroepen}/${osmResultaat.totaalGroepen}, volledig=${osmResultaat.volledig}, ${Date.now() - startTijd} ms, routepunten=${routePunten.length}`
+      );
 
       const lodgingVoorzieningen = (kandidaten || []).map((k) => ({
         id: `lodging-${k.id}`,
@@ -531,6 +536,9 @@ export async function POST(request: Request) {
       return NextResponse.json({
         success: true,
         reisvoorzieningen: [...lodgingVoorzieningen, ...osmVoorzieningen],
+        volledig: osmResultaat.volledig,
+        totaalGroepen: osmResultaat.totaalGroepen,
+        gelukteGroepen: osmResultaat.gelukteGroepen,
       });
     }
 
@@ -776,6 +784,108 @@ Laat 'dagAanpassingen' leeg en 'dagVolgorde' leeg ([]) als er geen wijziging nod
         dagAanpassingen: eindAanpassingen,
         dagVolgorde: Array.isArray(parsed.dagVolgorde) ? parsed.dagVolgorde.filter((d: unknown) => typeof d === 'string') : [],
       });
+    }
+
+    if (actie === 'dag_verhaal') {
+      const dagVerhaalRate = await checkDORateLimit('rex-dagverhaal', clientIp || 'anon', 10, 60_000);
+      if (!dagVerhaalRate.allowed) {
+        return NextResponse.json(
+          { success: false, fout: 'Te veel AI-verhaalverzoeken. Probeer het over een minuut opnieuw.' },
+          { status: 429, headers: { 'Retry-After': String(Math.max(1, Math.ceil((dagVerhaalRate.resetAt - Date.now()) / 1000))) } }
+        );
+      }
+      const ruw = body?.dagVerhaalInput && typeof body.dagVerhaalInput === 'object' && !Array.isArray(body.dagVerhaalInput)
+        ? body.dagVerhaalInput as Record<string, unknown>
+        : null;
+      if (!ruw) {
+        return NextResponse.json({ success: false, fout: 'Geen daggegevens ontvangen voor het reisverhaal.' }, { status: 400 });
+      }
+      const veiligObj = (waarde: unknown): Record<string, unknown> => (
+        waarde && typeof waarde === 'object' && !Array.isArray(waarde) ? waarde as Record<string, unknown> : {}
+      );
+      const veiligTekst = (waarde: unknown, max: number): string => (
+        typeof waarde === 'string' ? waarde.trim().slice(0, max) : ''
+      );
+      const veiligGetal = (waarde: unknown): number | null => {
+        if (typeof waarde === 'number' && Number.isFinite(waarde)) return waarde;
+        if (typeof waarde === 'string' && waarde.trim()) {
+          const parsed = Number(waarde.replace(',', '.'));
+          return Number.isFinite(parsed) ? parsed : null;
+        }
+        return null;
+      };
+      const dagRuw = veiligObj(ruw.dag);
+      const profielRuw = veiligObj(ruw.profiel);
+      const overnachtingRuw = dagRuw.overnachting ? veiligObj(dagRuw.overnachting) : null;
+      const highlights = Array.isArray(dagRuw.highlights)
+        ? dagRuw.highlights.slice(0, 6).map((h) => {
+            const hl = veiligObj(h);
+            return { naam: veiligTekst(hl.naam, 120), categorie: veiligTekst(hl.categorie, 40) };
+          }).filter((h) => h.naam)
+        : [];
+      const dagContext = {
+        dagNr: veiligTekst(dagRuw.dagNr, 40),
+        titel: veiligTekst(dagRuw.titel, 160),
+        startpunt: veiligTekst(dagRuw.startpunt, 120),
+        eindpunt: veiligTekst(dagRuw.eindpunt, 120),
+        rijAfstandKm: veiligGetal(dagRuw.rijAfstandKm),
+        rijUren: veiligGetal(dagRuw.rijUren),
+        beschrijving: veiligTekst(dagRuw.beschrijving, 700),
+        ochtendActiviteit: veiligTekst(dagRuw.ochtendActiviteit, 450),
+        middagActiviteit: veiligTekst(dagRuw.middagActiviteit, 450),
+        highlights,
+        overnachting: overnachtingRuw ? {
+          naam: veiligTekst(overnachtingRuw.naam, 140),
+          plaats: veiligTekst(overnachtingRuw.plaats, 120),
+          prijs: veiligGetal(overnachtingRuw.prijs),
+        } : null,
+      };
+      if (!dagContext.startpunt && !dagContext.eindpunt && !dagContext.beschrijving && !dagContext.titel && highlights.length === 0) {
+        return NextResponse.json({ success: false, fout: 'Er zijn te weinig daggegevens om een verhaal te schrijven.' }, { status: 400 });
+      }
+      const profielContext = {
+        reisStijl: veiligTekst(profielRuw.reisStijl, 80),
+        seizoen: veiligTekst(profielRuw.seizoen, 80),
+        bestemming: veiligTekst(profielRuw.bestemming, 120),
+      };
+      const fotoFeiten = Array.isArray(ruw.fotoFeiten)
+        ? ruw.fotoFeiten.slice(0, 4).map((feit) => {
+            const feitObj = veiligObj(feit);
+            return {
+              datum: veiligTekst(feitObj.datum, 20),
+              tijd: veiligTekst(feitObj.tijd, 10),
+              locatie: veiligTekst(feitObj.locatie, 120),
+            };
+          }).filter((feit) => feit.datum || feit.tijd || feit.locatie)
+        : [];
+      const huidigVerhaal = veiligTekst(ruw.huidigVerhaal, 1500);
+      const prompt = `Je bent ReX, de persoonlijke AI-roadtrip-expert van RoadXplorer. Schrijf in het Nederlands het reisverhaal van één reisdag als een warme, persoonlijke herinneringstekst van 3 tot 5 zinnen (maximaal 700 tekens).
+
+DAG- EN REISGEGEVENS (JSON):
+${JSON.stringify({ dag: dagContext, profiel: profielContext, fotoFeiten })}
+${huidigVerhaal ? `\nHUIDIGE TEKST (alleen als stijl-/herschrijfbasis; feiten mogen niet worden toegevoegd):\n${JSON.stringify(huidigVerhaal)}\n` : ''}
+Richtlijnen:
+- Gebruik uitsluitend de feiten uit de JSON hierboven. Verzin GEEN nieuwe plaatsen, campings, highlights, tijden, temperaturen, afstanden of prijzen.
+- Als fotoFeiten aanwezig zijn: laat de opnamedatum, tijd en bekende fotolocatie leidend zijn. Gebruik de dagplanning uitsluitend voor onderdelen die niet al in fotoFeiten staan; noem geen geplande route, startpunt of activiteiten als fotoFeiten al datum/tijd/locatie geven.
+- Beweer niets over wat er gebeurd of te zien is (aankomst, vertrek, activiteit, gevoelens, beeldinhoud) tenzij dat letterlijk in de JSON staat; beschrijf fotofeiten zakelijk als "de foto's zijn gemaakt op..." en maak er een warme maar feitelijke tekst van.
+- Noem alleen highlights, activiteiten, fotolocaties en overnachtingen die daadwerkelijk in de JSON staan.
+- Spreek de reizigers aan met "jullie" of "je"; schrijf vloeiend en positief, zonder opsommingen of clichés.
+- Geen markdown, geen extra uitleg.
+
+Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
+{ "verhaal": "..." }`;
+      const data = await vraagGeminiMetFallback(apiKey, {
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.7, responseMimeType: 'application/json', maxOutputTokens: 500 },
+      }, 30_000);
+      const textResult = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      const jsonMatch = textResult.match(/\{[\s\S]*\}/);
+      const parsed = jsonMatch ? parseJSONSafe(jsonMatch[0]) : {};
+      const verhaal = typeof parsed?.verhaal === 'string' ? parsed.verhaal.trim().slice(0, 1400) : '';
+      if (!verhaal) {
+        return NextResponse.json({ success: false, fout: 'ReX gaf geen dagverhaal terug.' }, { status: 500 });
+      }
+      return NextResponse.json({ success: true, verhaal });
     }
 
     if (actie === 'route_verhaal') {

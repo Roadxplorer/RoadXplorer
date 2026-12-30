@@ -16,8 +16,11 @@ export interface OverpassResponse {
 export async function fetchOverpassJson(query: string, timeoutMs = 12_000): Promise<OverpassResponse | null> {
   const configured = envValue('OVERPASS_URL').trim();
   const endpoints = [...new Set([configured, ...STANDAARD_ENDPOINTS].filter(Boolean))];
-  const perEndpointTimeout = Math.max(2000, Math.min(timeoutMs, 12_000));
+  const deadline = Date.now() + Math.max(2000, timeoutMs);
   for (const endpoint of endpoints) {
+    const resterend = deadline - Date.now();
+    if (resterend < 600) break;
+    const perEndpointTimeout = Math.max(1500, Math.min(resterend, 9_000));
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), perEndpointTimeout);
     try {

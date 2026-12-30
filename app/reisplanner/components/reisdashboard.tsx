@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import {
   MapPin,
   Car,
@@ -77,6 +77,21 @@ const DailyWeatherForecastCard = dynamic(
   () => import('./weatherwidget').then((m) => ({ default: m.DailyWeatherForecastCard })),
   { ssr: false, loading: () => <div className="h-40 animate-pulse rounded-2xl bg-gray-100" /> }
 );
+const ReisverhaalModal = dynamic(() => import('./reisverhaal-modal'), {
+  ssr: false,
+  loading: () => <div className="fixed inset-0 z-[10000] bg-black/50 backdrop-blur-sm" />,
+});
+import {
+  bewaarDagboekMetadata,
+  laadDagboekLokaal,
+  verwijderDagboekFoto,
+  verwijderDagboekFotosVoorDag,
+  voegDagboekFotosToe,
+  wisExifGegevensVoorDag,
+  type DagboekData,
+  type DagboekFoto,
+  type DagboekItem,
+} from '../dagboek-opslag';
 import { fetchDestinationImage, fetchPlaceImage, fetchHeroImage, fallbackImage, premiumUniekeReeks, kiesUniekePremiumFoto, IMAGE_MAP, getDestinationImage, normaliseerFotoUrl } from './destination-images';
 import PremiumDashboardIcon from './premium-dashboard-icon';
 import { getConcreteWandelingen } from '../wandelingen';
@@ -375,7 +390,7 @@ export default function ReisDashboard({
   const [brandstofPrijs, setBrandstofPrijs] = useState(1.95);
   const [verbruikPer100, setVerbruikPer100] = useState<number | null>(null);
   const [boekingenStatus, setBoekingenStatus] = useState<Record<string, boolean>>({});
-  const [dagboek, setDagboek] = useState<Record<string, { notitie: string; fotos: { naam: string; dataUrl: string }[] }>>({});
+  const [dagboek, setDagboek] = useState<DagboekData>({});
   const [lokaleDashboardDataGeladen, setLokaleDashboardDataGeladen] = useState(false);
   const reisSleutel = String(profiel?.reisId || profiel?.bestemming || bestemming || 'reis')
     .toLowerCase()
@@ -476,49 +491,58 @@ export default function ReisDashboard({
 
   const dagSleutelVoor = (idx: number) => String(dagLijst[idx]?.dagNr || `dag-${idx + 1}`);
   const voegDagboekNotitieToe = (sleutel: string, notitie: string) => {
-    setDagboek((prev) => ({ ...prev, [sleutel]: { ...(prev[sleutel] || { notitie: '', fotos: [] }), notitie } }));
+    setDagboek((prev) => ({ ...prev, [sleutel]: { ...(prev[sleutel] || { notitie: '', fotos: [] }), notitie, verhaalBron: 'gebruiker' } }));
+  };
+  const wijzigDagboekItem = useCallback((sleutel: string, wijziging: (huidig: DagboekItem) => DagboekItem) => {
+    setDagboek((prev) => {
+      const huidig = prev[sleutel] || { notitie: '', fotos: [] };
+      return { ...prev, [sleutel]: wijziging(huidig) };
+    });
+  }, []);
+  const stripFotoExif = (foto: DagboekFoto): DagboekFoto => {
+    const kopie: DagboekFoto = { ...foto };
+    delete kopie.genomenOp;
+    delete kopie.locatieNaam;
+    delete kopie.locatieDagIdx;
+    return kopie;
+  };
+  const wijzigDagExifGebruik = async (sleutel: string, aan: boolean) => {
+    setDagboek((prev) => ({
+      ...prev,
+      [sleutel]: {
+        ...(prev[sleutel] || { notitie: '', fotos: [] }),
+        exifGebruik: aan,
+        ...(aan ? {} : { fotos: (prev[sleutel]?.fotos || []).map(stripFotoExif) }),
+      },
+    }));
+    if (!aan) {
+      try { await wisExifGegevensVoorDag(reisSleutel, sleutel); } catch { /* lokale opschoning is best effort */ }
+    }
   };
   const voegDagFotoToe = async (sleutel: string, files: FileList | null) => {
     if (!files || files.length === 0) return;
     const huidig = dagboek[sleutel]?.fotos || [];
-    const ruimte = Math.max(0, 4 - huidig.length);
-    if (ruimte === 0) { setToast('Maximaal 4 foto\'s per dag in de offline dagboekbundle'); return; }
-    const nieuweFotos: { naam: string; dataUrl: string }[] = [];
-    for (const file of Array.from(files).slice(0, ruimte)) {
-      if (!file.type.startsWith('image/')) continue;
-      const dataUrl = await new Promise<string | null>((resolve) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const img = new Image();
-          img.onload = () => {
-            try {
-              const max = 900;
-              const schaal = Math.min(1, max / Math.max(img.width, img.height));
-              const canvas = document.createElement('canvas');
-              canvas.width = Math.round(img.width * schaal);
-              canvas.height = Math.round(img.height * schaal);
-              const ctx = canvas.getContext('2d');
-              if (!ctx) return resolve(String(reader.result));
-              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-              resolve(canvas.toDataURL('image/jpeg', 0.72));
-            } catch { resolve(String(reader.result)); }
-          };
-          img.onerror = () => resolve(null);
-          img.src = String(reader.result);
-        };
-        reader.onerror = () => resolve(null);
-        reader.readAsDataURL(file);
-      });
-      if (dataUrl) nieuweFotos.push({ naam: file.name, dataUrl });
+    const dagIndex = dagLijst.findIndex((_, i) => dagSleutelVoor(i) === sleutel);
+    const resultaat = await voegDagboekFotosToe(reisSleutel, sleutel, files, huidig.length, {
+      exifGebruik: dagboek[sleutel]?.exifGebruik === true,
+      dagen: dagLijst,
+      profiel,
+      huidigeDagIdx: dagIndex >= 0 ? dagIndex : 0,
+    });
+    if (resultaat.fotos.length > 0) {
+      setDagboek((prev) => ({
+        ...prev,
+        [sleutel]: { ...(prev[sleutel] || { notitie: '', fotos: [] }), fotos: [...(prev[sleutel]?.fotos || []), ...resultaat.fotos] },
+      }));
+      setToast(`${resultaat.fotos.length} foto('s) lokaal toegevoegd aan het dagboek`);
     }
-    if (nieuweFotos.length === 0) return;
-    setDagboek((prev) => ({
-      ...prev,
-      [sleutel]: { ...(prev[sleutel] || { notitie: '', fotos: [] }), fotos: [...(prev[sleutel]?.fotos || []), ...nieuweFotos] },
-    }));
-    setToast(`${nieuweFotos.length} foto('s) toegevoegd aan het dagboek`);
+    if (resultaat.fouten.length > 0) setToast(resultaat.fouten.join(' '));
   };
-  const verwijderDagFoto = (sleutel: string, fotoIdx: number) => {
+  const verwijderDagFoto = async (sleutel: string, fotoIdx: number) => {
+    const foto = dagboek[sleutel]?.fotos?.[fotoIdx];
+    if (foto?.id) {
+      try { await verwijderDagboekFoto(foto.id); } catch { /* lokale state blijft leidend */ }
+    }
     setDagboek((prev) => {
       const huidig = prev[sleutel];
       if (!huidig) return prev;
@@ -754,6 +778,7 @@ export default function ReisDashboard({
   const [voertuigNaamInput, setVoertuigNaamInput] = useState('');
   const [showBoekingenModal, setShowBoekingenModal] = useState(false);
   const [showVerhaalModal, setShowVerhaalModal] = useState(false);
+  const [reisverhaalStartIdx, setReisverhaalStartIdx] = useState(0);
   const [showTripEditModal, setShowTripEditModal] = useState(false);
   const [tripEditForm, setTripEditForm] = useState({
     startDatum: '',
@@ -778,13 +803,24 @@ export default function ReisDashboard({
   const [highlightEditForm, setHighlightEditForm] = useState({ naam: '', categorie: '', beschrijving: '', regio: '' });
 
   useEffect(() => {
+    let actief = true;
     try {
       const b = localStorage.getItem(`roadxplorer_boekingen_${reisSleutel}`);
-      const d = localStorage.getItem(`roadxplorer_dagboek_${reisSleutel}`);
       if (b) setBoekingenStatus(JSON.parse(b));
-      if (d) setDagboek(JSON.parse(d));
     } catch {}
-    setLokaleDashboardDataGeladen(true);
+    (async () => {
+      try {
+        const resultaat = await laadDagboekLokaal(reisSleutel);
+        if (!actief) return;
+        setDagboek(resultaat.dagboek);
+        if (resultaat.waarschuwing) setToast(resultaat.waarschuwing);
+      } catch {
+        if (actief) setDagboek({});
+      } finally {
+        if (actief) setLokaleDashboardDataGeladen(true);
+      }
+    })();
+    return () => { actief = false; };
   }, [reisSleutel]);
 
   useEffect(() => {
@@ -794,7 +830,7 @@ export default function ReisDashboard({
 
   useEffect(() => {
     if (!lokaleDashboardDataGeladen) return;
-    try { localStorage.setItem(`roadxplorer_dagboek_${reisSleutel}`, JSON.stringify(dagboek)); } catch {}
+    bewaarDagboekMetadata(reisSleutel, dagboek);
   }, [dagboek, reisSleutel, lokaleDashboardDataGeladen]);
 
   const heeftOudHuurVoertuig = Boolean(profiel?.gekozenHuurVoertuig);
@@ -1744,6 +1780,14 @@ export default function ReisDashboard({
     if (typeof window !== 'undefined' && !window.confirm('Weet je zeker dat je deze dag wilt verwijderen?')) {
       return;
     }
+    const teVerwijderenSleutel = dagSleutelVoor(index);
+    setDagboek((prev) => {
+      if (!prev[teVerwijderenSleutel]) return prev;
+      const next = { ...prev };
+      delete next[teVerwijderenSleutel];
+      return next;
+    });
+    void verwijderDagboekFotosVoorDag(reisSleutel, teVerwijderenSleutel).catch(() => {});
     setDagLijst((prev) => {
       const next = [...prev];
       next.splice(index, 1);
@@ -3975,7 +4019,10 @@ export default function ReisDashboard({
             <div className="relative z-10 pt-2">
               <button
                 type="button"
-                onClick={() => setShowVerhaalModal(true)}
+                onClick={() => {
+                  setReisverhaalStartIdx(activeDayIndex);
+                  setShowVerhaalModal(true);
+                }}
                 className="w-full bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-extrabold text-[11px] py-2 px-2 rounded-xl shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <span>Start reisverhaal</span>
@@ -4971,6 +5018,17 @@ export default function ReisDashboard({
                       onChange={(e) => voegDagboekNotitieToe(sleutel, e.target.value)}
                       className="w-full bg-white border border-teal-200 rounded-xl px-3 py-2 text-xs font-medium text-[#0B2735] outline-none resize-y"
                     />
+                    <label className="flex items-start gap-2 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2">
+                      <input
+                        type="checkbox"
+                        checked={item.exifGebruik === true}
+                        onChange={(e) => { void wijzigDagExifGebruik(sleutel, e.target.checked); }}
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#0B7A7B]"
+                      />
+                      <span className="text-[10px] font-semibold leading-snug text-gray-600">
+                        Gebruik datum en locatie uit nieuwe foto&apos;s voor het reisverhaal (lokaal, alleen afgeleide info; geen exacte GPS of ruwe EXIF).
+                      </span>
+                    </label>
                     <div className="flex flex-wrap items-center gap-2">
                       <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#0B7A7B] bg-white border border-teal-200 hover:bg-teal-50 px-3 py-2 rounded-xl cursor-pointer min-h-10">
                         <Camera className="w-3.5 h-3.5" /> Foto toevoegen
@@ -4981,7 +5039,7 @@ export default function ReisDashboard({
                           onChange={(e) => { void voegDagFotoToe(sleutel, e.target.files); e.target.value = ''; }}
                         />
                       </label>
-                      <span className="text-[10px] text-gray-500">{item.fotos.length}/4 foto&apos;s — worden offline bewaard</span>
+                      <span className="text-[10px] text-gray-500">{item.fotos.length}/4 foto&apos;s — alleen lokaal opgeslagen</span>
                     </div>
                     {item.fotos.length > 0 && (
                       <div className="flex flex-wrap gap-2">
@@ -4990,7 +5048,7 @@ export default function ReisDashboard({
                             <img src={foto.dataUrl} alt={foto.naam} className="w-20 h-16 object-cover rounded-lg border border-white shadow-sm" />
                             <button
                               type="button"
-                              onClick={() => verwijderDagFoto(sleutel, fotoIdx)}
+                              onClick={() => { void verwijderDagFoto(sleutel, fotoIdx); }}
                               aria-label="Foto verwijderen"
                               className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 text-white text-[11px] leading-none flex items-center justify-center shadow cursor-pointer"
                             >
@@ -6005,56 +6063,21 @@ export default function ReisDashboard({
       {/* MODAL: REISVERHAAL & FOTO'S                                    */}
       {/* ============================================================== */}
       {showVerhaalModal && (
-        <div className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md p-3 sm:p-6 overflow-y-auto print:hidden" data-html2canvas-ignore="true">
-          <div className="bg-white rounded-2xl max-w-2xl w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
-            <div className="p-5 bg-[#0E2931] text-white flex items-center justify-between">
-              <div>
-                <p className="text-[10px] uppercase font-extrabold tracking-wider text-[#D6A23A]">Reisdagboek</p>
-                <h3 className="text-lg font-black">Mijn Reisverhaal</h3>
-              </div>
-              <button type="button" onClick={() => setShowVerhaalModal(false)} aria-label="Reisdagboek sluiten" className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"><X className="w-4 h-4 text-white" /></button>
-            </div>
-            <div className="p-4 sm:p-5 space-y-3 max-h-[65vh] overflow-y-auto">
-              {dagLijst.map((dag: any, idx: number) => {
-                const sleutel = dagSleutelVoor(idx);
-                const item = dagboek[sleutel];
-                return (
-                  <div key={sleutel} className="rounded-2xl border border-gray-200 p-3.5 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <p className="font-black text-xs text-[#0B2735]">{dag?.dagNr || `Dag ${idx + 1}`} · {dag?.titel || ''}</p>
-                        <p className="text-[10px] text-gray-500">{dag?.datum || ''} {dag?.eindpunt ? `· ${dag.eindpunt}` : ''}</p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => { setShowVerhaalModal(false); setShowDayEditModal(idx); }}
-                        className="text-[10px] font-bold text-[#0B7A7B] border border-teal-200 hover:bg-teal-50 px-2.5 py-1.5 rounded-lg cursor-pointer"
-                      >
-                        Bewerk dag &amp; dagboek
-                      </button>
-                    </div>
-                    {item?.notitie ? (
-                      <p className="text-[11px] text-gray-700 whitespace-pre-line bg-[#F8FAFB] rounded-xl p-2.5">{item.notitie}</p>
-                    ) : (
-                      <p className="text-[10px] text-gray-400 italic">Nog geen dagboeknotitie.</p>
-                    )}
-                    {item?.fotos?.length ? (
-                      <div className="flex flex-wrap gap-2">
-                        {item.fotos.map((foto, fotoIdx) => (
-                          <img key={fotoIdx} src={foto.dataUrl} alt={foto.naam} className="w-24 h-20 object-cover rounded-xl border border-gray-200 shadow-xs" />
-                        ))}
-                      </div>
-                    ) : null}
-                  </div>
-                );
-              })}
-              {dagLijst.length === 0 && <p className="text-xs text-gray-500">Nog geen dagen in de planning.</p>}
-            </div>
-            <div className="px-5 py-3 bg-gray-50 border-t border-gray-200 text-[10px] text-gray-500">
-              Notities en foto&apos;s worden lokaal op dit apparaat bewaard en meegenomen in de offline reisbundel.
-            </div>
-          </div>
-        </div>
+        <ReisverhaalModal
+          open={showVerhaalModal}
+          dagen={dagLijst}
+          startIndex={reisverhaalStartIdx}
+          reisSleutel={reisSleutel}
+          profiel={profiel}
+          dagboek={dagboek}
+          routeGeometry={Array.isArray(kaartRoute?.geometry) ? kaartRoute.geometry as Array<[number, number]> : null}
+          effectiefVerbruik={effectiefVerbruik}
+          brandstofPrijs={brandstofPrijs}
+          onDagboekWijzigen={wijzigDagboekItem}
+          onActiveDagChange={(idx) => setActiveDayIdx(idx)}
+          onVerwijderDag={(idx) => handleRemoveDag(idx)}
+          onClose={() => setShowVerhaalModal(false)}
+        />
       )}
 
       {/* ============================================================== */}

@@ -16,6 +16,7 @@ interface DossierKolomProps {
   generationError?: string | null;
   handleStartGeneratie: () => void | Promise<void>;
   isPlanningGenereren: boolean;
+  generatieVoortgang?: string;
   profiel: ReisProfiel;
   displayVertrek: string;
   displayBestemming: string;
@@ -39,6 +40,7 @@ export default function DossierKolom({
   generationError,
   handleStartGeneratie,
   isPlanningGenereren,
+  generatieVoortgang,
   profiel,
   displayVertrek,
   displayBestemming,
@@ -70,6 +72,7 @@ export default function DossierKolom({
                 onEdit={handleJourneyEdit}
                 isGenerating={toonGeneratieScherm}
                 voertuig={maakRouteVoertuigContext(profiel)}
+                voortgangsTekst={toonGeneratieScherm ? generatieVoortgang : undefined}
               />
             </div>
             {generationError && (

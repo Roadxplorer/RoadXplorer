@@ -109,6 +109,7 @@ export default function ChatWizard({
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const [gebezigdeTekst, setGebezigdeTekst] = useState('');
   const [isPlanningGenereren, setIsPlanningGenereren] = useState(false);
+  const [generatieVoortgang, setGeneratieVoortgang] = useState('');
   const [showReviewModal, setShowReviewModal] = useState(false);
   const reviewHeropenenRef = useRef(false);
   const directNaarReviewRef = useRef(false);
@@ -1561,9 +1562,13 @@ rexReactie,
     try {
       // onStart wordt pas aangeroepen als alle deelnemers bevestigd hebben en
       // de AI-generatie echt start; daarvoor blijft de wizard gewoon zichtbaar.
-      await genereerVolledigeDagPlanning(() => setIsPlanningGenereren(true));
+      await genereerVolledigeDagPlanning(
+        () => setIsPlanningGenereren(true),
+        (tekst) => setGeneratieVoortgang(tekst),
+      );
     } finally {
       setIsPlanningGenereren(false);
+      setGeneratieVoortgang('');
     }
   };
 
@@ -1883,6 +1888,7 @@ rexReactie,
         generationError={generationError}
         handleStartGeneratie={handleStartGeneratie}
         isPlanningGenereren={isPlanningGenereren}
+        generatieVoortgang={generatieVoortgang}
         profiel={profiel}
         displayVertrek={displayVertrek}
         displayBestemming={displayBestemming}

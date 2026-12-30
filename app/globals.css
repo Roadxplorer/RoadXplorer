@@ -946,3 +946,60 @@ button, [role="button"] {
 .rex-search input[type="date"] {
   color-scheme: dark;
 }
+
+/* Reisverhaal: papierachtige dagpagina en bladzijde-omdraai-animatie */
+.reisverhaal-page-next {
+  animation: reisverhaal-page-next 460ms cubic-bezier(0.22, 0.85, 0.3, 1) both;
+  transform-origin: left center;
+}
+.reisverhaal-page-vorige {
+  animation: reisverhaal-page-vorige 460ms cubic-bezier(0.22, 0.85, 0.3, 1) both;
+  transform-origin: right center;
+}
+@keyframes reisverhaal-page-next {
+  0% { opacity: 0.35; transform: perspective(1800px) rotateY(-18deg) translateX(18px); }
+  100% { opacity: 1; transform: perspective(1800px) rotateY(0deg) translateX(0); }
+}
+@keyframes reisverhaal-page-vorige {
+  0% { opacity: 0.35; transform: perspective(1800px) rotateY(18deg) translateX(-18px); }
+  100% { opacity: 1; transform: perspective(1800px) rotateY(0deg) translateX(0); }
+}
+.reisverhaal-flip-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  border-radius: 20px;
+  background: linear-gradient(105deg, rgba(252, 248, 238, 0.98) 0%, rgba(246, 240, 226, 0.96) 58%, rgba(228, 213, 184, 0.9) 100%);
+  box-shadow: 0 18px 40px -18px rgba(11, 39, 53, 0.5);
+  backface-visibility: hidden;
+}
+.reisverhaal-flip-sheet-next {
+  transform-origin: left center;
+  animation: reisverhaal-sheet-next 480ms cubic-bezier(0.4, 0.05, 0.2, 1) both;
+}
+.reisverhaal-flip-sheet-vorige {
+  transform-origin: right center;
+  animation: reisverhaal-sheet-vorige 480ms cubic-bezier(0.4, 0.05, 0.2, 1) both;
+}
+@keyframes reisverhaal-sheet-next {
+  0% { transform: perspective(1800px) rotateY(0deg); opacity: 1; }
+  72% { opacity: 0.85; }
+  100% { transform: perspective(1800px) rotateY(-96deg); opacity: 0; }
+}
+@keyframes reisverhaal-sheet-vorige {
+  0% { transform: perspective(1800px) rotateY(0deg); opacity: 1; }
+  72% { opacity: 0.85; }
+  100% { transform: perspective(1800px) rotateY(96deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reisverhaal-page-next,
+  .reisverhaal-page-vorige,
+  .reisverhaal-flip-sheet-next,
+  .reisverhaal-flip-sheet-vorige {
+    animation: none !important;
+  }
+  .reisverhaal-flip-sheet {
+    display: none !important;
+  }
+}
