@@ -3275,6 +3275,8 @@ export default function ReisDashboard({
               campingOvernachtingen: profiel?.campingOvernachtingen,
               multiCountryLijst: profiel?.multiCountryLijst,
               bestemming: profiel?.bestemming || bestemming,
+              vertrekLat: profiel?.vertrekLat,
+              vertrekLng: profiel?.vertrekLng,
             }}
             opgeslagenRoute={kaartRoute || (profiel as any)?.kaartRoute || null}
             onRouteCalculated={(route) => {

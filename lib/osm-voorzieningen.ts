@@ -16,6 +16,9 @@ interface OsmVoorzieningenOpties {
   includeDumpstations?: boolean;
   /** Openbare toiletten langs de route meenemen. */
   includeToilets?: boolean;
+  /** Vertrekpunt; praktische voorzieningen te dicht bij het vertrek worden overgeslagen. */
+  vertrekPunt?: Punt;
+  minAfstandVertrekKm?: number;
 }
 
 interface OsmKandidaat {
@@ -420,6 +423,8 @@ export async function haalOsmVoorzieningen(
   const includeGratisOvernachten = opties.includeGratisOvernachten === true;
   const includeDumpstations = opties.includeDumpstations === true;
   const includeToilets = opties.includeToilets === true;
+  const vertrekPunt = opties.vertrekPunt || basis[0] || null;
+  const minAfstandVertrekKm = opties.minAfstandVertrekKm ?? 25;
   const routePunten = kiesRoutePunten(basis, Math.max(2, opties.maxPunten || 24));
   const allePunten = ontdubbelPunten([...routePunten, ...extra], 2).slice(0, 25);
   if (allePunten.length === 0) return [];
@@ -468,6 +473,14 @@ export async function haalOsmVoorzieningen(
       if (!v) continue;
       if (gezienIds.has(v.id)) continue;
       if (tellers[v.type] >= maxima[v.type]) continue;
+      if (
+        vertrekPunt
+        && minAfstandVertrekKm > 0
+        && ['tankstation', 'supermarkt', 'toilet', 'camping', 'camperplaats'].includes(v.type)
+        && afstandKm(vertrekPunt, { lat: v.lat, lng: v.lng }) < minAfstandVertrekKm
+      ) {
+        continue;
+      }
       if (v.type === 'ferry') {
         if (!isGeplandeFerry(v, ferryHints)) continue;
         const isTerminal = (v.beschrijving || '').includes('Veerterminal');

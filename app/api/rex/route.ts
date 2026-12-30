@@ -419,6 +419,11 @@ export async function POST(request: Request) {
       const includeGratisOvernachten = metCampings
         && gratisOvernachtenToegestaanVoorProfiel(profielObj, String(body.bestemming || profielObj.bestemming || ''));
       const includeDumpstations = isCamperOfCaravanProfiel(profielObj);
+      const vertrekLatRuw = Number(profielObj.vertrekLat);
+      const vertrekLngRuw = Number(profielObj.vertrekLng);
+      const vertrekPunt = Number.isFinite(vertrekLatRuw) && Number.isFinite(vertrekLngRuw)
+        ? { lat: vertrekLatRuw, lng: vertrekLngRuw }
+        : undefined;
 
       const [kandidaten, osmVoorzieningen] = await Promise.all([
         kandidatenTypes.length > 0
@@ -441,6 +446,8 @@ export async function POST(request: Request) {
               includeGratisOvernachten,
               includeDumpstations,
               includeToilets: true,
+              vertrekPunt,
+              minAfstandVertrekKm: 25,
             }).catch(() => []),
       ]);
 
@@ -956,11 +963,11 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
           ? 'alleen de terugreis'
           : 'zowel de heen- als de terugreis';
       const reistempoInstructie = reistempoRaw === 'snel_op_bestemming'
-        ? `SNEL OP BESTEMMING: de maximale doorreistijd (${maxRijHeen} uur per dag) is het dagbudget tot de EERSTE camping/hotel/B&B; de overnachting is de laatste stop van de dag. Plan toepasselijke doorreis-/terugreisdagen (${richtingTekst}) op pure, efficiënte doorreis: geen omwegen en geen extraHighlights/stops op die dagen. Zorg dat rijUren <= ${maxRijHeen}. Highlights alleen op bestemmingsdagen, passend bij wensen, interesses en sfeer.`
+        ? `SNEL OP BESTEMMING: de maximale doorreistijd (${maxRijHeen} uur per dag) is het dagbudget tot de EERSTE camping/hotel/B&B; de overnachting is de laatste stop van de dag. Plan toepasselijke doorreis-/terugreisdagen (${richtingTekst}) op pure, efficiënte doorreis: geen omwegen en geen extraHighlights/stops op die dagen. Gebruik het dagbudget vrijwel volledig: rijd tot de eerste overnachting op ongeveer ${maxRijHeen} uur rijden (minimaal ${Math.max(1, maxRijHeen - 1.5)} uur), tenzij de route eindigt of geen passende overnachting bestaat; stop niet onnodig vroeg. Zorg dat rijUren <= ${maxRijHeen}. Highlights alleen op bestemmingsdagen, passend bij wensen, interesses en sfeer.`
         : reistempoRaw === 'leuke_tussenstops'
-          ? `LEUKE TUSSENSTOPS: de maximale doorreistijd (${maxRijHeen} uur per dag) is het dagbudget tot de EERSTE camping/hotel/B&B; de overnachting is de laatste stop van de dag. Plan op toepasselijke doorreis-/terugreisdagen (${richtingTekst}) maximaal 1 absolute highlight en alleen als die op de route ligt (geen omweg) en past bij de gekozen wensen/interesses/sfeer. Rekenregel: trek de bezoektijd van de highlight af van de maximale doorreistijd (${maxRijHeen} uur); de overgebleven uren gebruik je om naar de eerste camping/hotel/B&B te rijden. Voorwaarde: rijUren + bezoektijd(highlights) <= ${maxRijHeen}. Past het niet of ligt het niet op de route: highlight weglaten en direct doorrijden.`
+          ? `LEUKE TUSSENSTOPS: de maximale doorreistijd (${maxRijHeen} uur per dag) is het dagbudget tot de EERSTE camping/hotel/B&B; de overnachting is de laatste stop van de dag. Plan op toepasselijke doorreis-/terugreisdagen (${richtingTekst}) maximaal 1 absolute highlight, en alleen als die op de route ligt (geen omweg) en past bij de gekozen wensen/interesses/sfeer. Rekenregel: trek de bezoektijd van de highlight af van de maximale doorreistijd (${maxRijHeen} uur); de overgebleven uren gebruik je om naar de eerste camping/hotel/B&B te rijden. Voorwaarde: rijUren + bezoektijd(highlights) <= ${maxRijHeen}. GEBRUIK HET DAGBUDGET VRIJWEL VOLLEDIG: rijd door tot de eerste overnachting op ongeveer ${maxRijHeen} uur totaal (rijUren + bezoektijd highlights minimaal ${Math.max(1, maxRijHeen - 1.5)} uur), tenzij de route eindigt of geen passende overnachting bestaat. Is er geen geschikte absolute highlight op de route die bij de wensen past, plan dan GEEN highlight en rijd direct door naar de eerste camping/hotel/B&B op ongeveer ${maxRijHeen} uur. Splits de heenreis niet in onnodig veel korte doorreisdagen en stop niet na 4-5 uur als het dagbudget veel groter is.`
           : reistempoRaw === 'reis_is_de_vakantie'
-            ? `DE REIS IS DE VAKANTIE: behandel ${richtingTekst} als vakantiedagen met kortere, mooie etappes en plan op die doorreis-/terugreisdagen de absolute highlights die op de route liggen en passen bij de gekozen wensen/interesses/sfeer (maximaal 2 per doorreisdag). De maximale doorreistijd (${maxRijHeen} uur per dag) is het dagbudget tot de EERSTE camping/hotel/B&B: trek de bezoektijd van de highlights af van ${maxRijHeen} uur en rijd met de overgebleven uren naar de eerste overnachting. Voorwaarde: rijUren + bezoektijd(highlights) <= ${maxRijHeen}. Binnen dezelfde totale reisduur (${aantalDagen} dagen) mogen meer dagen aan de heen-/terugreis worden besteed; het aantal nachten op de eindbestemming mag daarvoor afnemen. Houd start-/einddatum en totaal aantal dagen gelijk.`
+            ? `DE REIS IS DE VAKANTIE: behandel ${richtingTekst} als vakantiedagen met kortere, mooie etappes en plan op die doorreis-/terugreisdagen de absolute highlights die op de route liggen en passen bij de gekozen wensen/interesses/sfeer (maximaal 2 per doorreisdag). De maximale doorreistijd (${maxRijHeen} uur per dag) is het dagbudget tot de EERSTE camping/hotel/B&B: trek de bezoektijd van de highlights af van ${maxRijHeen} uur en rijd met de overgebleven uren naar de eerste overnachting. Voorwaarde: rijUren + bezoektijd(highlights) <= ${maxRijHeen}. Benut het dagbudget vrijwel volledig (rijUren + bezoektijd minimaal ${Math.max(1, maxRijHeen - 1.5)} uur) en plan highlights op de route; als er geen passende highlight is, rijd door naar de eerste overnachting op ongeveer ${maxRijHeen} uur. Binnen dezelfde totale reisduur (${aantalDagen} dagen) mogen meer dagen aan de heen-/terugreis worden besteed; het aantal nachten op de eindbestemming mag daarvoor afnemen. Houd start-/einddatum en totaal aantal dagen gelijk.`
             : '';
       const campingStrategie = (['alles', 'mix', 'afwisselend', 'geen'].includes(String(sanitizedProfiel?.campingStrategie))
         ? sanitizedProfiel.campingStrategie

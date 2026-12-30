@@ -331,7 +331,7 @@ export default function InteractieveKaart({
   onRouteCalculated,
 }: InteractieveKaartProps) {
   const voertuigSleutel = JSON.stringify(voertuig || {});
-  const savedVoorzieningenVersieSleutel = `rx_voorzieningen_dataset_versie_v8:${String(bestemming || '').toLowerCase()}`;
+  const savedVoorzieningenVersieSleutel = `rx_voorzieningen_dataset_versie_v9:${String(bestemming || '').toLowerCase()}`;
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
   const tileLayerRef = useRef<any>(null);
@@ -456,10 +456,23 @@ export default function InteractieveKaart({
     setShowToilet(false);
   };
 
-  const voorzieningen = useMemo<Reisvoorziening[]>(
-    () => parseReisvoorzieningen(reisvoorzieningen),
-    [reisvoorzieningen]
-  );
+  const voorzieningen = useMemo<Reisvoorziening[]>(() => {
+    const parsed = parseReisvoorzieningen(reisvoorzieningen);
+    const vLat = num(reisProfiel?.vertrekLat);
+    const vLng = num(reisProfiel?.vertrekLng);
+    if (vLat === null || vLng === null) return parsed;
+    const afstandKm = (lat: number, lng: number) => {
+      const rad = (g: number) => (g * Math.PI) / 180;
+      const dLat = rad(lat - vLat);
+      const dLng = rad(lng - vLng);
+      const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(vLat)) * Math.cos(rad(lat)) * Math.sin(dLng / 2) ** 2;
+      return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+    };
+    return parsed.filter((v) => !(
+      ['tankstation', 'supermarkt', 'toilet', 'camping', 'camperplaats'].includes(v.type)
+      && afstandKm(v.lat, v.lng) < 25
+    ));
+  }, [reisvoorzieningen, reisProfiel?.vertrekLat, reisProfiel?.vertrekLng]);
   const geplandeFerryHints = useMemo(() => maakFerryHints(dagLijst), [dagLijst]);
   const ferryVoorzieningen = useMemo(
     () => voorzieningen.filter((v) => v.type === 'ferry' && isGeplandeFerry(v, geplandeFerryHints)),
@@ -471,7 +484,7 @@ export default function InteractieveKaart({
   const [savedVoorzieningenBijwerken, setSavedVoorzieningenBijwerken] = useState(() => {
     if (!isOpgeslagenReis || typeof window === 'undefined') return false;
     try {
-      return window.localStorage.getItem(savedVoorzieningenVersieSleutel) !== 'v8';
+      return window.localStorage.getItem(savedVoorzieningenVersieSleutel) !== 'v9';
     } catch {
       return false;
     }
@@ -528,7 +541,7 @@ export default function InteractieveKaart({
       if (onReisvoorzieningenChange) {
         await onReisvoorzieningenChange(samen);
         if (savedVoorzieningenBijwerken) {
-          try { window.localStorage.setItem(savedVoorzieningenVersieSleutel, 'v8'); } catch { /* ignore */ }
+          try { window.localStorage.setItem(savedVoorzieningenVersieSleutel, 'v9'); } catch { /* ignore */ }
           setSavedVoorzieningenBijwerken(false);
         }
         if (!opties.stil) setToast(`ReX vond ${nieuw.length} voorzieningen langs de route`);
