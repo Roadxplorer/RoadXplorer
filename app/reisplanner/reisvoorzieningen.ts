@@ -1,4 +1,4 @@
-export type ReisvoorzieningType = 'ferry' | 'tankstation' | 'supermarkt' | 'camping' | 'camperplaats' | 'dumpstation';
+export type ReisvoorzieningType = 'ferry' | 'tankstation' | 'supermarkt' | 'camping' | 'camperplaats' | 'dumpstation' | 'toilet';
 
 export interface Reisvoorziening {
   id: string;
@@ -80,6 +80,14 @@ function typeOf(value: unknown): ReisvoorzieningType | undefined {
     case 'sanitair':
     case 'afvalwater':
       return 'dumpstation';
+    case 'toilet':
+    case 'toiletten':
+    case 'openbaar toilet':
+    case 'openbare toiletten':
+    case 'public_toilet':
+    case 'wc':
+    case 'restroom':
+      return 'toilet';
     default:
       return undefined;
   }

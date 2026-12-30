@@ -14,6 +14,8 @@ interface OsmVoorzieningenOpties {
   includeGratisOvernachten?: boolean;
   /** Sanitaire dumpstations voor campers/caravans meenemen. */
   includeDumpstations?: boolean;
+  /** Openbare toiletten langs de route meenemen. */
+  includeToilets?: boolean;
 }
 
 interface OsmKandidaat {
@@ -144,7 +146,8 @@ function leesOsmElementen(
   punten: Punt[],
   ferryHints: FerryPlanHint[],
   includeGratisOvernachten: boolean,
-  includeDumpstations: boolean
+  includeDumpstations: boolean,
+  includeToilets: boolean
 ): Reisvoorziening[] {
   const kandidaten: OsmKandidaat[] = [];
   const gezienIds = new Set<string>();
@@ -167,17 +170,29 @@ function leesOsmElementen(
 
     const amenity = tag('amenity').toLowerCase();
     const tourism = tag('tourism').toLowerCase();
+    const access = tag('access').toLowerCase();
     const feeWaarde = (tag('fee') || tag('charge')).toLowerCase();
     const isFerryRoute = tag('route').toLowerCase() === 'ferry';
     const isFerryTerminal = amenity === 'ferry_terminal';
     const isFerry = isFerryRoute || isFerryTerminal;
     const isFuel = amenity === 'fuel';
     const isSupermarkt = tag('shop').toLowerCase() === 'supermarket';
-    const isDumpstation = amenity === 'sanitary_dump_station';
+    const isDumpstation = amenity === 'sanitary_dump_station'
+      && tag('fixme') === ''
+      && element.id !== undefined
+      && element.id !== null
+      && String(element.id).trim() !== '';
     const isGratisOvernachten = includeGratisOvernachten
       && (tourism === 'caravan_site' || tourism === 'camp_site')
       && /^(no|0|false)$/.test(feeWaarde);
-    if (!isFerry && !isFuel && !isSupermarkt && !isDumpstation && !isGratisOvernachten) continue;
+    const isToilet = includeToilets
+      && amenity === 'toilets'
+      && !['private', 'no', 'customers'].includes(access)
+      && tag('fixme') === ''
+      && element.id !== undefined
+      && element.id !== null
+      && String(element.id).trim() !== '';
+    if (!isFerry && !isFuel && !isSupermarkt && !isDumpstation && !isGratisOvernachten && !isToilet) continue;
     if (isFerry && !includeFerries) continue;
     if (isDumpstation && !includeDumpstations) continue;
     if (isFerryRoute && ['motor_vehicle', 'motorcar', 'vehicle'].some((sleutel) => tag(sleutel).toLowerCase() === 'no')) {
@@ -192,7 +207,9 @@ function leesOsmElementen(
           ? 'supermarkt'
           : isDumpstation
             ? 'dumpstation'
-            : 'camperplaats';
+            : isToilet
+              ? 'toilet'
+              : 'camperplaats';
     const operator = tag('operator') || tag('brand');
     const brand = tag('brand');
     const from = tag('from') || tag('ferry:from') || tag('route:from');
@@ -210,6 +227,7 @@ function leesOsmElementen(
     if (!naam && isFuel) naam = brand || operator;
     if (!naam && isSupermarkt) naam = brand || operator;
     if (!naam && isDumpstation) naam = operator ? `Dumpstation ${operator}` : 'Dumpstation';
+    if (!naam && isToilet) naam = operator ? `Openbaar toilet ${operator}` : 'Openbaar toilet';
     if (!naam && isGratisOvernachten) naam = operator ? `Gratis camperplaats ${operator}` : 'Gratis camperplaats';
     if (!naam) continue;
 
@@ -225,7 +243,10 @@ function leesOsmElementen(
     const id = `osm-${type}-${elementType}-${String(element.id ?? '')}`;
     if (gezienIds.has(id)) continue;
 
-    const website = geldigeWebsite(tag('website') || tag('contact:website') || tag('url'));
+    const osmBronUrl = (isDumpstation || isToilet)
+      ? `https://www.openstreetmap.org/${elementType}/${String(element.id)}`
+      : undefined;
+    const website = geldigeWebsite(tag('website') || tag('contact:website') || tag('url')) || osmBronUrl;
     const delen: string[] = [];
     if (isFerry) {
       if (operator && operator !== naam) delen.push(`Exploitant: ${operator}`);
@@ -234,9 +255,17 @@ function leesOsmElementen(
       if (isFerryTerminal) delen.push('Veerterminal / opstapplaats');
     } else if (isDumpstation) {
       delen.push('Sanitair dumpstation voor campers en caravans');
+      delen.push(`Bron: OpenStreetMap (${elementType}/${String(element.id)})`);
       if (operator && operator !== naam) delen.push(`Exploitant: ${operator}`);
       if (tag('opening_hours')) delen.push(`Openingstijden: ${tag('opening_hours')}`);
       if (feeWaarde) delen.push(`Kosten: ${feeWaarde}`);
+    } else if (isToilet) {
+      delen.push('Openbaar toilet');
+      delen.push(`Bron: OpenStreetMap (${elementType}/${String(element.id)})`);
+      if (operator && operator !== naam) delen.push(`Exploitant: ${operator}`);
+      if (tag('opening_hours')) delen.push(`Openingstijden: ${tag('opening_hours')}`);
+      if (feeWaarde) delen.push(`Kosten: ${feeWaarde}`);
+      if (tag('wheelchair')) delen.push(`Rolstoeltoegankelijk: ${tag('wheelchair')}`);
     } else if (isGratisOvernachten) {
       delen.push('Gratis overnachten volgens OpenStreetMap (fee=no)');
       if (operator && operator !== naam) delen.push(`Exploitant: ${operator}`);
@@ -289,7 +318,7 @@ function leesOsmElementen(
   }
 
   const puntAantal = Math.max(1, punten.length);
-  for (const type of ['tankstation', 'supermarkt', 'camperplaats', 'dumpstation'] as const) {
+  for (const type of ['tankstation', 'supermarkt', 'camperplaats', 'dumpstation', 'toilet'] as const) {
     const buckets: OsmKandidaat[][] = Array.from({ length: puntAantal }, () => []);
     for (const kandidaat of kandidaten) {
       if (kandidaat.item.type !== type) continue;
@@ -312,13 +341,14 @@ async function haalGroepVoorzieningen(
   includeFerries: boolean,
   ferryHints: FerryPlanHint[],
   includeGratisOvernachten: boolean,
-  includeDumpstations: boolean
+  includeDumpstations: boolean,
+  includeToilets: boolean
 ): Promise<Reisvoorziening[]> {
   const bboxes = punten.map((p) => bboxVoorPunt(p, radiusKm));
   const ferrySig = includeFerries
     ? ferryHints.map((hint) => hint.tokens.join('-')).join('|')
     : 'geen-ferry';
-  const cacheKey = `osm:voorzieningen:v5:${radiusKm}:${includeGratisOvernachten ? 'gratis' : 'geen-gratis'}:${includeDumpstations ? 'dump' : 'geen-dump'}:${ferrySig}:${bboxes.map((b) => b.key).join('|')}`;
+  const cacheKey = `osm:voorzieningen:v8:${radiusKm}:${includeGratisOvernachten ? 'gratis' : 'geen-gratis'}:${includeDumpstations ? 'dump' : 'geen-dump'}:${includeToilets ? 'toilet' : 'geen-toilet'}:${ferrySig}:${bboxes.map((b) => b.key).join('|')}`;
   const nu = Date.now();
 
   try {
@@ -335,21 +365,20 @@ async function haalGroepVoorzieningen(
   }
 
   const regels: string[] = [];
+  const amenityWaarden = ['fuel'];
+  if (includeDumpstations) amenityWaarden.push('sanitary_dump_station');
+  if (includeToilets) amenityWaarden.push('toilets');
+  if (includeFerries) amenityWaarden.push('ferry_terminal');
+  const amenityRegex = `^(${amenityWaarden.join('|')})$`;
   for (const { bbox } of bboxes) {
-    regels.push(`nwr["amenity"="fuel"](${bbox});`);
+    regels.push(`nwr["amenity"~"${amenityRegex}"](${bbox});`);
     regels.push(`nwr["shop"="supermarket"](${bbox});`);
     if (includeFerries) {
       regels.push(`nwr["route"="ferry"](${bbox});`);
-      regels.push(`nwr["amenity"="ferry_terminal"](${bbox});`);
-    }
-    if (includeDumpstations) {
-      regels.push(`nwr["amenity"="sanitary_dump_station"](${bbox});`);
     }
     if (includeGratisOvernachten) {
-      regels.push(`nwr["tourism"="caravan_site"]["fee"~"^(no|0|false)$"](${bbox});`);
-      regels.push(`nwr["tourism"="caravan_site"]["charge"~"^(no|0|false)$"](${bbox});`);
-      regels.push(`nwr["tourism"="camp_site"]["fee"~"^(no|0|false)$"](${bbox});`);
-      regels.push(`nwr["tourism"="camp_site"]["charge"~"^(no|0|false)$"](${bbox});`);
+      regels.push(`nwr["tourism"~"^(caravan_site|camp_site)$"]["fee"~"^(no|0|false)$"](${bbox});`);
+      regels.push(`nwr["tourism"~"^(caravan_site|camp_site)$"]["charge"~"^(no|0|false)$"](${bbox});`);
     }
   }
   const query = `[out:json][timeout:20];(${regels.join('')});out center tags;`;
@@ -357,7 +386,7 @@ async function haalGroepVoorzieningen(
   try {
     const data = await fetchOverpassJson(query, 18_000);
     if (!data) return [];
-    const items = leesOsmElementen(data?.elements, punten, ferryHints, includeGratisOvernachten, includeDumpstations);
+    const items = leesOsmElementen(data?.elements, punten, ferryHints, includeGratisOvernachten, includeDumpstations, includeToilets);
     const expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
     await db
       .prepare(`INSERT INTO media_cache (cache_key, payload, expires_at) VALUES (?, ?, ?)
@@ -390,6 +419,7 @@ export async function haalOsmVoorzieningen(
   const includeFerries = ferryHints.length > 0;
   const includeGratisOvernachten = opties.includeGratisOvernachten === true;
   const includeDumpstations = opties.includeDumpstations === true;
+  const includeToilets = opties.includeToilets === true;
   const routePunten = kiesRoutePunten(basis, Math.max(2, opties.maxPunten || 24));
   const allePunten = ontdubbelPunten([...routePunten, ...extra], 2).slice(0, 25);
   if (allePunten.length === 0) return [];
@@ -404,7 +434,7 @@ export async function haalOsmVoorzieningen(
   for (let i = 0; i < groepen.length; i += MAX_PARALLELE_OVERPASS_CALLS) {
     const batch = groepen.slice(i, i + MAX_PARALLELE_OVERPASS_CALLS);
     const deel = await Promise.all(
-      batch.map((groep) => haalGroepVoorzieningen(groep, radiusKm, db, includeFerries, ferryHints, includeGratisOvernachten, includeDumpstations))
+      batch.map((groep) => haalGroepVoorzieningen(groep, radiusKm, db, includeFerries, ferryHints, includeGratisOvernachten, includeDumpstations, includeToilets))
     );
     resultaten.push(...deel);
   }
@@ -419,6 +449,7 @@ export async function haalOsmVoorzieningen(
     camping: 0,
     camperplaats: 24,
     dumpstation: 24,
+    toilet: 24,
   };
   const tellers: Record<ReisvoorzieningType, number> = {
     ferry: 0,
@@ -427,6 +458,7 @@ export async function haalOsmVoorzieningen(
     camping: 0,
     camperplaats: 0,
     dumpstation: 0,
+    toilet: 0,
   };
 
   const maxLengte = resultaten.reduce((max, items) => Math.max(max, items.length), 0);

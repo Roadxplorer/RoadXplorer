@@ -435,11 +435,12 @@ export async function POST(request: Request) {
           : Promise.resolve([]),
         alleenCampings
           ? Promise.resolve([])
-          : haalOsmVoorzieningen(routePunten, 12, {
+          : haalOsmVoorzieningen(routePunten, 8, {
               extraFerryPunten: ferryFocusPunten,
               ferryHints,
               includeGratisOvernachten,
               includeDumpstations,
+              includeToilets: true,
             }).catch(() => []),
       ]);
 
