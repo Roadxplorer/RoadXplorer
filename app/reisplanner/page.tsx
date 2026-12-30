@@ -1153,21 +1153,39 @@ export default function ReisplannerPage() {
     });
   }, []);
 
-  // Haal de laatste stand van de gedeelde reis op (polling/focus en als
-  // vangnet als een realtime-bericht zonder payload binnenkomt).
+  // Haal de laatste stand van de gedeelde reis op (focus, realtime-vangnet
+  // en langzame fallback-polling). Dedupliceer gelijktijdige aanvragen en
+  // respecteer Retry-After bij een 429, zodat één tab de rate limits nooit
+  // zelf kan overschrijden.
+  const sharedRefreshInFlightRef = useRef(false);
+  const sharedRefreshBackoffUntilRef = useRef(0);
   const verversGedeeldeReis = useCallback(async (): Promise<any | null> => {
     if (!sharedToken || !isSharedMode) return null;
+    if (sharedRefreshInFlightRef.current) return null;
+    if (Date.now() < sharedRefreshBackoffUntilRef.current) return null;
+    sharedRefreshInFlightRef.current = true;
     try {
-      const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`);
+      const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, { cache: 'no-store' });
+      if (res.status === 429) {
+        const ruw = Number(res.headers.get('Retry-After'));
+        const wachtMs = Number.isFinite(ruw) && ruw > 0
+          ? Math.min(120_000, Math.max(5_000, ruw * 1000))
+          : 60_000;
+        sharedRefreshBackoffUntilRef.current = Date.now() + wachtMs;
+        return null;
+      }
       if (!res.ok) return null;
       const data = await res.json();
       if (!data.success || !data.plan_data) return null;
+      sharedRefreshBackoffUntilRef.current = 0;
       if (typeof data.bellenAan === 'boolean') setBellenAan(data.bellenAan); else if (data.bellenAan === undefined) setBellenAan(true);
       mergeRemotePlan(data.plan_data);
       return data.plan_data;
     } catch (e) {
       console.warn('Ververs gedeelde reis mislukt:', e);
       return null;
+    } finally {
+      sharedRefreshInFlightRef.current = false;
     }
   }, [sharedToken, isSharedMode, mergeRemotePlan]);
 
@@ -1578,13 +1596,20 @@ export default function ReisplannerPage() {
     };
   }, [isSharedMode, sharedToken, verversGedeeldeReis]);
 
-  // Polling als vangnet: in de lobby elke 2 seconden (gate opent automatisch),
-  // daarna elke 5 seconden voor het geval een realtime-bericht verloren gaat.
+  // Langzame fallback-polling. Realtime is leidend; deze controle vangt alleen
+  // verloren events op. Nooit pollen op een verborgen tabblad en ruim onder de
+  // serverlimieten (max. 12/min i.p.v. de oude 75/min).
   useEffect(() => {
     if (!isSharedMode || !sharedToken) return;
-    const interval = setInterval(() => { void verversGedeeldeReis(); }, sharedGestart ? 1800 : 800);
+    const intervalMs = liveVerbonden
+      ? (sharedGestart ? 45_000 : 15_000)
+      : (sharedGestart ? 15_000 : 5_000);
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      void verversGedeeldeReis();
+    }, intervalMs);
     return () => clearInterval(interval);
-  }, [isSharedMode, sharedToken, sharedGestart, verversGedeeldeReis]);
+  }, [isSharedMode, sharedToken, sharedGestart, liveVerbonden, verversGedeeldeReis]);
 
   // Live-updates via Supabase Realtime: zodra een reisgenoot iets opslaat,
   // broadcast de API dit naar alle tabs — hier direct vernieuwen + waarschuwen.
