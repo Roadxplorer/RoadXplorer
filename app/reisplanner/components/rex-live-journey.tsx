@@ -558,7 +558,7 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false, voe
             label="Jullie reisbrief"
             detail={`${ingevuldeOnderdelen} van 7 reisdetails ingevuld`}
             waarde={(ingevuldeOnderdelen / 7) * 100}
-            onEdit={() => onEdit('destination')}
+            onEdit={isGenerating ? undefined : () => onEdit('destination')}
           />
 
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -570,8 +570,8 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false, voe
                 value={String(stat.value)}
                 detail={stat.detail}
                 accent={stat.id === 'budget' ? 'gold' : 'cyan'}
-                onClick={() => onEdit(stat.editSection)}
-                ariaLabel={`${stat.detail} aanpassen`}
+                onClick={isGenerating ? undefined : () => onEdit(stat.editSection)}
+                ariaLabel={isGenerating ? undefined : `${stat.detail} aanpassen`}
               />
             ))}
           </div>
@@ -583,9 +583,10 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false, voe
                 <React.Fragment key={`${index}-${stop}`}>
                   <button
                     type="button"
-                    onClick={() => onEdit('destination')}
-                    title={stop}
-                    className="min-h-10 max-w-[34%] truncate rounded-lg px-1 text-[11px] font-bold text-white/90 transition hover:bg-white/10 hover:text-[#55D8CE] sm:text-xs"
+                    disabled={isGenerating}
+                    onClick={isGenerating ? undefined : () => onEdit('destination')}
+                    title={isGenerating ? undefined : stop}
+                    className={`min-h-10 max-w-[34%] truncate rounded-lg px-1 text-[11px] font-bold text-white/90 transition sm:text-xs ${isGenerating ? 'cursor-default' : 'hover:bg-white/10 hover:text-[#55D8CE]'}`}
                   >
                     {stop}
                   </button>
@@ -603,13 +604,14 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false, voe
                   <button
                     key={tag.key}
                     type="button"
-                    onClick={() => onEdit(tag.section)}
-                    title={tag.label}
-                    className="inline-flex min-h-10 max-w-full items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.07] px-3 py-1.5 text-[10px] font-bold text-white/90 transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12] sm:max-w-[48%] sm:text-[11px]"
+                    disabled={isGenerating}
+                    onClick={isGenerating ? undefined : () => onEdit(tag.section)}
+                    title={isGenerating ? undefined : tag.label}
+                    className={`inline-flex min-h-10 max-w-full items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.07] px-3 py-1.5 text-[10px] font-bold text-white/90 transition sm:max-w-[48%] sm:text-[11px] ${isGenerating ? 'cursor-default' : 'hover:border-[#55D8CE]/50 hover:bg-white/[0.12]'}`}
                   >
                     <tag.icon className="h-3.5 w-3.5 shrink-0 text-[#55D8CE]" />
                     <span className="truncate">{tag.label}</span>
-                    <Edit3 className="h-3.5 w-3.5 shrink-0 text-white/50" />
+                    {!isGenerating && <Edit3 className="h-3.5 w-3.5 shrink-0 text-white/50" />}
                   </button>
                 ))
               ) : (
@@ -636,8 +638,9 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false, voe
           {nextStop?.image && (
             <button
               type="button"
-              onClick={() => onEdit('routeStyle')}
-              className="group relative mt-2 flex h-16 w-full items-center overflow-hidden rounded-2xl border border-white/15 text-left shadow-lg"
+              disabled={isGenerating}
+              onClick={isGenerating ? undefined : () => onEdit('routeStyle')}
+              className={`group relative mt-2 flex h-16 w-full items-center overflow-hidden rounded-2xl border border-white/15 text-left shadow-lg ${isGenerating ? 'cursor-default' : ''}`}
             >
               <img src={nextStop.image} alt="" className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.03]" />
               <span className="absolute inset-0 bg-gradient-to-r from-[#061923]/90 via-[#061923]/55 to-[#061923]/10" />

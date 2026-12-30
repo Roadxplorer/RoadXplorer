@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import Image from 'next/image';
 import { generateReisId } from '@/lib/reisplannen';
-import { verrijkOvernachtingenMetEchteData } from './lodging-client';
+import { verrijkOvernachtingenMetEchteData, vulOntbrekendeOvernachtingenAan } from './lodging-client';
 import { abonneerOpDeelUpdates, getClientId, broadcastKalenderMaand, broadcastTypt, broadcastScroll, broadcastInteractie, type DeelWaarschuwing, type DeelChatBericht, type DeelChatWaarschuwing, type DeelBelSignalering, type DeelKalenderMaand, type DeelTyptSignalering, type DeelScrollSignalering, type DeelInteractieWaarde } from '@/lib/realtime-reisplannen';
 import { Sparkles, Lock, MessageSquare, Map, Plus, ArrowRight, CheckCircle2, Loader2, User, Copy, Phone, CreditCard, RefreshCw, Share2, Mail, Link2 } from 'lucide-react';
 
@@ -2489,11 +2489,18 @@ export default function ReisplannerPage() {
               }));
             }
           }
-          const verrijkteDagen = await verrijkOvernachtingenMetEchteData(profiel, basisDagen, {
+          let verrijkteDagen = await verrijkOvernachtingenMetEchteData(profiel, basisDagen, {
             onUpdate: (tussen) => {
               setProfiel((prev: any) => ({ ...prev, dagPlanningsLijst: tussen }));
             },
           });
+          if (verrijkteDagen.some((dag: any, idx: number) => idx < verrijkteDagen.length - 1 && !String(dag?.acsiCamping?.naam || '').trim())) {
+            verrijkteDagen = await vulOntbrekendeOvernachtingenAan(profiel, verrijkteDagen, {
+              onUpdate: (tussen) => {
+                setProfiel((prev: any) => ({ ...prev, dagPlanningsLijst: tussen }));
+              },
+            });
+          }
           const eindPlan = maakPlanMetDagen(verrijkteDagen);
           setProfiel((prev: any) => ({
             ...prev,

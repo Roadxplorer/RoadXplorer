@@ -1,110 +1,108 @@
-# Plan: Beveiligingshardening + opsplitsen grote pagina's voor snelheid
+# Plan: kaartvoorzieningen, foto's, route-fallback en dashboardfixes (11 punten)
 
-## Uitgangspunten
+## Context / bevindingen
 
-- Alle bestaande functionaliteit, URLs/queryparameters, sharecodes en UX blijven werken.
-- "Pages opknippen" = grote client-pagina's opdelen in kleinere componenten/modules + lazy-loaded chunks; **geen nieuwe URL-routes** die state/deep-links/shared-sessies zouden breken.
-- Bestaande 8-cijferige reiscodes/sharecodes blijven geldig. Nieuwe codes mogen strenger worden, met backward-compatible validatie.
-- Security fixes eerst (klein, testbaar, direct deploybaar), daarna de refactors in losse stappen met regressietests.
-- Geen betaalde/nieuwe diensten toevoegen.
+- `lib/osm-voorzieningen.ts` zet nu per dumpstation/toilet `Bron: OpenStreetMap (...)` in `beschrijving` en gebruikt een OSM-URL als `website`-fallback. Dat is niet verplicht per object.
+- Er is nog geen `parkeerplaats`-type in `ReisvoorzieningType`, OSM-query of kaartlegenda.
+- Tankstations/supermarkten komen al uit OSM (`amenity=fuel`, `shop=supermarket`) met coördinaten, maar oude/niet-OSM entries en ongeldige/onzekere OSM-coördinaten moeten harder worden gefilterd.
+- Route `source` valt bij lange camperreizen terug op `osrm`; ons huidige ORS-budget (`ORS_TOTAL_TIMEOUT_MS = 12s`, max 3 pogingen) forceert fallback. De badge `Autoroute-fallback — voertuigbeperkingen niet toegepast` blijft daardoor zichtbaar. Dit moet eerst gediagnosticeerd en waar mogelijk verholpen worden; niet alleen de badge verbergen.
+- Bestemmingsgids toont alleen `highlightsLijst` (kaartlijst), terwijl de kaart ook `dagLijst[].extraHighlights` toont. Voor opgeslagen reizen slaan de foto-effecten (`reisdashboard.tsx` regels ~1032 en ~1143) bovendien over, waardoor highlights geen afbeeldingen krijgen.
+- Dagfoto's kunnen herhalen doordat `dagHighlightAssignatie` terugvalt op `metFoto[0]` zodra unieke highlightfoto's op zijn; ook `destinationImage`/`fallbackImage` wordt als gedeelde fallback gebruikt.
+- `routeSaved` wordt groen bij bestaande reiscode en niet al<le wijzigingen markeren dirty (o.a. `pasRexWijzigingenToe` en sommige lokale wijzigingen). Er is geen algemene autosave; wel bestaan losse achtergrond-saves voor route/voorzieningen.
+- `DailyWeatherForecastCard` krijgt `uitgeschakeld={Boolean(isOpgeslagenReis)}` en toont daardoor de melding “weersverwachting niet live geladen voor een opgeslagen reis”.
+- Openbare toiletten krijgen nu een OSM-URL als website; dat moet weg.
+- `aandachtspunten` markeert elke dag zonder `extraHighlights`, ook de laatste terugreisdag.
 
-## Fase 1 — Beveiliging (prioriteit: Critical/High eerst)
+## Beslissingen
 
-### 1.1 Stored XSS en URL-validatie (Critical)
-- `app/reisplanner/components/interactievekaart.tsx`: `highlightImg` escapen in Leaflet-popup (nu ongeescapete `innerHTML`) en popup-inhoud waar mogelijk via DOM/`textContent` opbouwen.
-- Centrale helper `sanitizeExternalImageUrl` toevoegen voor `foto`-URL's (alleen `https:`-allowlist voor Wikimedia/Unsplash/eigen domein; `data:image/*` alleen met maximale grootte). Toepassen in `lib/rex-media.ts`, `destination-images.ts`, `interactievekaart.tsx`, `offline-bundle.ts` (`naarDataUrl` mag geen willekeurige URLs meer fetchen).
-- Alle overige `innerHTML`/HTML-stringinterpolaties in kaart- en offline-bundle-code nalopen op escaping.
+- **Opslaan (punt 6):** handmatig opslaan blijft. De knop wordt pas groen na een geslaagde save; elke gebruikerswijziging zet hem terug op “Opslaan”. Geen automatische server-save van algemene dashboardwijzigingen. Wel een RoadXplorer-bevestigingspopup bij in-app navigatie/terugklik; bij het sluiten van een tab/browser alleen de native browserbevestiging (browsers blokkeren custom UI in `beforeunload`).
+- **Parkeerplaatsen (punt 2):** alle echte openbare OSM-parkeerplaatsen langs de route, met `camperGeschikt`/`caravanGeschikt`-markering **alleen** op basis van expliciete OSM-tags (`motorhome=yes`, `caravan=yes`, `capacity:motorhome`, `capacity:caravan`, `parking:motorhome`, `parking:caravan`, `hgv=yes` e.d.). Geen aannames op basis van naam of ligging.
+- **Bronvermelding (punt 1/9):** per-object `Bron: OpenStreetMap (...)` en OSM-websitefallback verwijderen bij dumpstations/toiletten; openbare toiletten krijgen helemaal geen websiteknop. Eén algemene attributie “© OpenStreetMap contributors” in de kaartlegenda/footer blijft staan (ODbL-verplichting).
+- **Weer (punt 8):** live weersverwachting ook laden voor een reis die via reiscode is geopend; alleen de tekst over “opgeslagen reis” verdwijnt.
+- **Globale werking (punt 7):** alle fixes in gedeelde helpers/components/services, niet per reiscode.
 
-### 1.2 Autorisatie share/reiscode (Critical/High)
-- `app/api/reisplannen/share/[token]/route.ts`: rol (`view`/`edit`) bepalen vóór alle mutatiepaden; `view` mag geen `wizardBerichten`, `generationAction`, `plan_data` of `presenceOnly`-bypass schrijven. Alleen expliciet toegestane presence/chat-acties.
-- `app/api/reisplannen/reiscode/route.ts`: bij update geen vrij spel voor `expiry`, `mode`, `ownerEmail`, `share_role`; alleen geldige velden + eigenaar/rolcontrole; serverkeys strippen.
-- `plan_data`-updates valideren via allowlist/DTO en maximale body-/string-/arraygroottes (ook `share-pay`, `share/[token]` POST).
-- Admin cleanup (`app/api/admin/cleanup-expired-trips/route.ts`): **fail closed** als `CRON_SECRET` ontbreekt, timing-safe vergelijking, rate limit.
+## Taken
 
-### 1.3 Tokens, rate limits en realtime (Critical/High)
-- Globale per-IP-limieten toevoegen aan alle tokenroutes, óók zonder token in de key: `GET/POST share/[token]`, `reiscode` GET/POST, `share-uitnodigen`, `notify`, `share-pay`, `signaal` GET/POST, `bel`, LiveKit-config, websocket-upgrade.
-- `share/[token]/signaal`: token in D1 verifiëren (bestaat/verloopt), rol controleren, eventnamen whitelisten, payloadgrootte begrenzen.
-- Durable Object/websocket: `view`-sockets mogen geen mutatie-/plan-events broadcasten; `bronId` altijd server-side zetten; payload-/berichtgroottelimiet.
-- `lib/rate-limit.ts`: trust alleen `CF-Connecting-IP` (of gevalideerde proxy), fallback-map begrenzen/opschonen en in productie **fail closed** bij DO-fouten.
-- Tokenmigratie: bestaande 8-cijferige codes blijven werken; nieuwe codes krijgen meer entropie (bijv. 12 tekens URL-safe) en tokenhash krijgt peppering met `TOKEN_ENC_KEY`; migratiepad voor bestaande rijen documenteren.
+### 1. Bronvermeldingen en toiletlinks opschonen
+- `lib/osm-voorzieningen.ts`:
+  - Verwijder `Bron: OpenStreetMap (${elementType}/${id})` uit dumpstation- en toiletbeschrijvingen.
+  - Verwijder `osmBronUrl` als `website`-fallback voor dumpstations en toiletten; toiletten krijgen nooit een `website`-veld. Dumpstations behouden alleen een echte OSM-`website`-tag als die aanwezig is (of helemaal geen link als gewenst).
+  - Verwijder “volgens OpenStreetMap” uit de gratis-camperplaatsbeschrijving (bronvermelding hoort algemeen).
+  - Houd `element.id`/`type` intern beschikbaar voor dedupe/debug, maar niet in user-facing tekst.
+- `interactievekaart.tsx`: verberg de website-actie voor `type === 'toilet'`; strip bij weergave eventueel nog aanwezige oude regels `Bron: OpenStreetMap (...)` uit `beschrijving` zodat bestaande opgeslagen reizen direct schoon tonen.
+- Voeg/controleer één algemene OSM-attributie “© OpenStreetMap contributors” in de kaartlegenda of Leaflet-attributie (niet per marker).
+- Verhoog de OSM-voorzieningen-cacheversie (nu `v10` → `v11`) en de localStorage-versiesleutel, zodat bestaande reizen eenmalig opgeschoonde data ophalen.
 
-### 1.4 Secrets, PII en foutafhandeling (Critical/High)
-- `lib/tokens.ts`: verwijder hardcoded fallback voor `TOKEN_ENC_KEY`; productie moet fail-closed zijn. Verwijder plaintext `shareToken` uit `plan_data` (bestaande data migreren; recovery via `token_enc`).
-- Publieke DTO's voor `GET share/[token]`, `GET reiscode/[code]`, `GET signaal` en `/api/populaire-reizen/voorbeeld`: strip alle `_`-serverkeys, owner-emails, `shareToken`, `sharePaid`, `_participants`, `_chat`, `_activity`, huisadres/startcoördinaten.
-- Geen ruwe `e.message`/providerfouten meer retourneren; generieke foutmelding + request-id, details alleen server-side loggen.
-- Gemini-key via header `x-goog-api-key` sturen i.p.v. `?key=` in `app/api/rex/route.ts` en `lib/gemini.ts`.
-- LiveKit: `envValue` consistent gebruiken, unieke random identity per caller, korte TTL, token-minting rate-limiten, `BELLEN_UIT` consistent.
+### 2. Echte parkeerplaatsen + camper/caravan-geschiktheid
+- `app/reisplanner/reisvoorzieningen.ts`: voeg `'parkeerplaats'` toe aan `ReisvoorzieningType`; parse aliases (`parking`, `parkeerplaats`, `car_parking`, `parkeerterrein`); voeg optionele velden `camperGeschikt?: boolean`, `caravanGeschikt?: boolean`, `capaciteit?: number`, `maxHoogteM?: number`, `maxLengteM?: number` toe en neem ze mee in `parseReisvoorzieningen`.
+- `lib/osm-voorzieningen.ts`:
+  - Query `nwr["amenity"="parking"]` binnen dezelfde route-bboxen.
+  - Alleen echte openbare parkings: geldige `lat`/`lng` binnen bereik, geldig OSM-id, geen `fixme`-locatieonzekerheid, en `access` niet `private`/`no`/`customers`.
+  - Naam/omschrijving alleen uit echte OSM-tags (naam/operator/plaats/`parking=surface|multi-storey|underground`, `capacity`, `fee`, `opening_hours`, `maxheight`, `maxlength`); fallbacknaam “Parkeerplaats” zonder verzonnen adres.
+  - `camperGeschikt`/`caravanGeschikt` uitsluitend afleiden uit expliciete OSM-tags; anders `false`. Geen geschiktheid suggereren zonder tag.
+  - Selectie: maximaal 1 parkeerplaats per routepunt (net als tankstations/supermarkten), cap ~20-24, dedupe op OSM-id; in `maxima`/`tellers` opnemen; OSM-cacheversie bumpen.
+- `app/api/rex/route.ts`: zorg dat `includeParking: true` wordt meegegeven in `haalOsmVoorzieningen` (of standaard aan), en dat parkeerplaatsen in dezelfde respons/persistentie meelopen.
+- `interactievekaart.tsx`:
+  - Nieuwe state `showParkeerplaatsen` (default aan) + filter in `zichtbareVoorzieningen`.
+  - Nieuwe marker (duidelijk `P`-icoon), popup met echte tags en badge “Geschikt voor camper/caravan” alleen als gemarkeerd; exacte coördinaten voor Google Maps-link.
+  - Legenda-item “Parkeerplaatsen” met teller (en eventueel sublabel “x camper/caravan geschikt”); in zowel licht als donker thema.
+- Bestaande reizen: na cache/versie-bump verschijnen parkeerplaatsen automatisch bij de volgende load/refresh.
 
-### 1.5 Abuse-limieten voor zware routes (High/Medium)
-- Body-size parser + caps op prompts/arrays (`dagPlanningsLijst`, `geselecteerdeHighlights`, routepunten, chatgeschiedenis).
-- Rate limits toevoegen aan `/api/route`, `/api/route-stats`, `/api/seizoen`, `/api/populaire-reizen*`, `/api/livekit/config`; bestaande AI/lodging/media/geo-limieten aanscherpen en globale budgetten toevoegen.
-- `media/verrijk`, `geo`, `lodging/candidates`: caps verlagen, D1-cache-writes begrenzen, geen onbegrensde attacker-gekozen cachekeys.
-- CSRF/origin-check voor browser-POST-routes: `Origin`/`Sec-Fetch-Site` tegen allowlist + verplicht `application/json` waar passend.
-- `lib/d1-client.ts`: identifiers whitelisten, ongebruikte `escSql` verwijderen; prepared statements/bindings behouden.
+### 3. Tankstations en supermarkten aanscherpen (alleen echte OSM-data)
+- In `leesOsmElementen`: valideer `lat`/`lng` strikt (-90..90 / -180..180), negeer elementen zonder numerieke coördinaten of met ongeldige `fixme`-locatie; behoud alleen OSM-elementen voor tankstations/supermarkten.
+- Filter bij weergave/persistentie eventuele legacy niet-OSM praktische voorzieningen (id niet beginnend met `osm-` voor tankstation/supermarkt/ferry/camperplaats/dumpstation/toilet/parkeerplaats) uit, zodat oude AI-/fallbackdata niet blijft hangen.
+- Zorg dat elke marker de exacte OSM-coördinaat gebruikt en test steekproefsgewijs tegen de OSM API; geen verzonnen namen/coördinaten.
 
-### 1.6 Security headers/CSP (Medium)
-- `next.config.ts` of response-wrapper in `custom-worker.ts`: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` (of stricter), `Permissions-Policy` (camera/microfoon alleen indien call actief), `X-Frame-Options: DENY` / `frame-ancestors 'none'`, HSTS.
-- CSP eerst in **Report-Only** met allowlist voor: Next assets, Leaflet/unpkg (of liever Leaflet lokaal bundelen later), kaarttegels, Wikimedia/Unsplash, Open-Meteo, Supabase, LiveKit/Daily, Google Fonts indien gebruikt. Na controleren van report-only violation logs overgaan op enforce.
-- Controleer alle externe origins en strip onnodige third-party scripts.
+### 4. ORS-route fallback onderzoeken en verhelpen
+- Diagnose (eerst, zonder timeout te verhogen):
+  - Reproduceer `/api/route` voor token `41462869` met productie-logs/tail; log per ORS-segment: aantal punten, afstand, status, response-body, duur.
+  - Test varianten: HGV met huidige waypoints vs alleen dag-overNachtingen/eindbestemmingen (highlights niet als verplichte waypoints), en kleinere segmenten; meet of ORS binnen een acceptabele tijd (<~20s totaal) `source: "ors"` en `voertuigSpecifiek: true` levert.
+  - Controleer of het probleem door `ORS_TOTAL_TIMEOUT_MS=12s`/3 pogingen, door HGV-profielkosten of door provider-limieten komt.
+- Fix op basis van diagnose:
+  - Verminder onnodige ORS-waypoints (gebruik overnachtingen/dag-eindpunten/bestemming; highlights blijven markers en liggen via corridor-filter al op de route).
+  - Verhoog/segmenteer ORS-timeout verantwoord (bijv. totaal 15-20s, client/map-timeout daarop afstemmen) en cache succesvolle segmenten/route; behoud snelle OSRM-fallback als vangnet.
+  - Laat de badge alleen “Autoroute-fallback” tonen als ORS echt faalt; bij ORS-succes “Route via ORS met voertuigprofiel”. Neem de reden (kort) mee in console/tooltip voor diagnose.
+- Acceptatie: voor token `41462869` en een korte testroute is `source === 'ors'`/`voertuigSpecifiek === true` als ORS bereikbaar is; fallback blijft snel (<~25s) en verschijnt niet onnodig.
 
-## Fase 2 — Grote bestanden opsplitsen + lazy loading (snelheid)
+### 5 & 10. Bestemmingsgids-afbeeldingen en unieke dagfoto's
+- `reisdashboard.tsx`:
+  - Laat `usual suspect` foto-effecten ook voor `isOpgeslagenReis` ontbrekende highlightfoto's aanvullen (alleen place-image/D1-cache, geen plan-API), of vul ze server-side bij het opslaan/aanmaken van de reis; gidskaart gebruikt `normaliseerFotoUrl(highlightFotoOverrides[naamKey] || hl.foto)` met nette fallback.
+  - Zorg dat de gids alle highlights uit zowel `interessanteBezienswaardighedenKaart` als `dagLijst[].extraHighlights` meeneemt (bestaande merge behouden), met categorie/afbeeldingen genormaliseerd.
+  - Vervang de repetitieve `metFoto[0]`-fallback in `dagHighlightAssignatie` door een unieke toewijzing: eigen highlightfoto van de dag → unieke highlightfoto’s met `used`-set → `kiesUniekePremiumFoto`/`premiumUniekeReeks` per dag; nooit dezelfde URL voor meerdere dagen. Zelfde voor `onError`-fallback (gebruik per dag een unieke fallback, niet steeds `destinationImage`).
+  - Zorg dat de dagplanning-kaarten en `DagDetailModal` dezelfde unieke dagfoto krijgen.
+- Validatie: token `41462869` gids heeft afbeeldingen bij highlights; de dagen hebben geen herhaalde identieke afbeeldings-URL’s.
 
-### 2.1 Eager bundle-edges eerst verbreken
-- `page.tsx`: ongebruikte `InteractieveKaart`/`Suspense` imports verwijderen; `DossierKolom` dode `LiveReisOverzicht`-tak verwijderen.
-- `DeelChat` lazy loaden en `livekit-client` pas dynamisch importeren bij daadwerkelijk starten van een call (types type-only).
-- `DatumsStap` (react-day-picker/date-fns) lazy loaden.
-- `InteractieveKaart` via `next/dynamic(..., { ssr: false })` met vaste placeholderhoogte; bestaande `opgeslagenRoute`/callbacks behouden.
-- `WeatherWidget`/`DailyWeatherForecastCard` lazy + client-side cache/dedupe per locatie/datum; `offline-bundle` pas dynamisch importeren bij klik; `DagDetailModal` alleen mounten/openen wanneer nodig.
-- Daarna `ReisDashboard` en `ChatWizard` vanuit `page.tsx` lazy loaden; `WORLD_DESTINATIONS` statisch in constants houden voor deep-link prefill.
-- Dead dependency `maplibre-gl` verwijderen na controle.
+### 6. Opslaan-knopstatus + waarschuwing bij verlaten
+- `reisdashboard.tsx`:
+  - Maak één betrouwbare dirty-state: initialiseer `routeSaved` alleen waar bij het laden van een echt opgeslagen reis; elke mutatie (inclusief `pasRexWijzigingenToe`, ongedaan maken, dag/highlight/camping/notitie/checklist/reisbudget/kaartRoute wijzigingen) roept `markeerRouteOnopgeslagen()` aan.
+  - Verwijder/beperk de huidige `useEffect` die `routeSaved` weer op true zet zodra `reisCode` bestaat; alleen na daadwerkelijke save (`handleSaveRoute`/succesvolle achtergrond-save) `markeerRouteOpgeslagen()`.
+  - Knop toont “Opslaan” (niet groen) bij dirty state; “Opgeslagen” groen uitsluitend na geslaagde save. Houd handmatig opslaan; geen algemene autosave.
+  - Voeg een RoadXplorer-modal toe voor in-app navigatie/terug (history/popstate + link/terug-knop-interceptie) met “Nog niet opgeslagen — wil je opslaan/verlaten?”; voor tab/browser-sluiten de native `beforeunload`-waarschuwing behouden (custom popup is daar technisch niet toegestaan).
+- Test: wijziging → knop wordt “Opslaan” → save → groen; browser sluiten/terug toont waarschuwing zolang dirty.
 
-### 2.2 `app/api/rex/route.ts` (1.715 regels) opsplitsen
-- Dunne dispatcher in `route.ts` (rate limit/body/error mapping blijft).
-- Nieuwe modules: `lib/rex/gemini.ts` (call/fallback/timeout), `lib/rex/prompts.ts` (rubric + promptbuilders), `lib/rex/normalize.ts` (tempo/highlight/verblijf/foto-normalisatie), `lib/rex/actions/{voorzieningen,chat,verhaal,plan,highlights,herbereken}.ts`.
-- Alle actienamen, request-/responsevelden, statuscodes, sanitization en fallbackgedrag exact behouden; server-only helpers per actie dynamisch importeren waar nuttig.
+### 7. Legenda-knop “Alle voorzieningen tonen/verbergen”
+- `interactievekaart.tsx`: voeg één toggle/knop toe in de legenda (licht + donker) die alle praktische lagen tegelijk aan/uit zet: tankstations, supermarkten, ferries, gratis camperplaatsen, dumpstations, openbare toiletten en parkeerplaatsen. Laat highlights/campings/accommodaties ongemoeid.
+- Label dynamisch: “Alle voorzieningen verbergen” / “Alle voorzieningen tonen”; count/disabled-state netjes; bestaande individuele toggles blijven werken en reflecteren de nieuwe stand.
 
-### 2.3 `app/reisplanner/components/reisdashboard.tsx` (6.061 regels) opsplitsen
-- `types/reisDashboard.ts` + pure helpers (datum, budget, filters, foto's, checklist/attention, drukte).
-- Hooks: `useDashboardPlanning`, `useDashboardPhotos`, `useDashboardPersistence`, `useDashboardExports`, `useDashboardVoorzieningen`.
-- Views: `DashboardHero/ReisbriefStrip`, `ItineraryColumn` + `DayCard`, `MapColumn`, `AssistantColumn`, `CommandPalette`.
-- Modals naar `components/dashboard/modals/*` (highlights, route edit, planning/PDF, day edit, campings, checklist, reiscode, notities, ReX, voertuig, boekingen, story/photos, budget).
-- Behoud: alle `ReisDashboardProps`/callbacks, localStorage-keys, `#pdf-export-area`, beforeunload-dirty state, auto-save van reiscode/voorzieningen/route, shared-role gedrag.
+### 8. Weersverwachting bij via reiscode geopende reis
+- `reisdashboard.tsx` regel ~3747: verwijder `uitgeschakeld={Boolean(isOpgeslagenReis)}` (of geef altijd `false`) zodat `DailyWeatherForecastCard` live weer ophaalt voor reizen die via `?c=`/`?t=` zijn geopend.
+- `weatherwidget.tsx`: verwijder/behoud alleen de disabled-tekst voor niet-beschikbare contexten, niet voor opgeslagen reizen; foutfallback tonen als live weer echt niet geladen kan worden.
+- Houd de 15-daagse weerkaart intact en test dat de melding “weersverwachting niet live geladen voor een opgeslagen reis” verdwijnt bij token `41462869`.
 
-### 2.4 `app/reisplanner/page.tsx` (3.575 regels) opsplitsen
-- Pure helpers (serialisatie, participant-merge, prefill, eerste onvolledige stap) naar module.
-- Hooks: `useReisplannerDeepLinks` (URL-parse/cleanup), `useSharedReisSession` (laden/merge/presence/pen/broadcast/autosave), `useReisGeneration` (consent/quorum/claim/heartbeat/chunking/parallel highlights/retry/opslaan).
-- Views: `SharedBanner`, `IntroScreen`, `SharedLobby`, `ShareModal`, `NaamModal`, live notificatie.
-- Exact behouden: alle queryparams (`start`, `t`/`token`, `c`/`code`, `voorbeeld`/`demo`, `nieuw`, homepage-prefill), beide prop-sets voor shared/personal, generation timeouts/chunks/retries, auto-save en background enrichment.
+### 9. Openbaar toilet zonder websiteknop
+- `lib/osm-voorzieningen.ts`: geen `website` (ook geen OSM-fallback) voor `type === 'toilet'`; bij dumpstation geen OSM-fallback, alleen echte OSM-website als aanwezig.
+- `interactievekaart.tsx`: popup-actie “Website” niet renderen voor `type === 'toilet'`; test dat toilet-popups alleen beschrijving/coördinaten/Google Maps-link tonen.
 
-### 2.5 `app/reisplanner/components/interactievekaart.tsx` (2.587 regels) opsplitsen
-- Modules: `map/geo.ts` (coördinaten, geocode-cache, landsgrenzen), `map/route.ts`, hooks (`useKaartVoorzieningen`, `useKaartStopsHighlights`, `useKaartRoute`, `useKaartFilters`), Leaflet-loader/markers/layers, UI (`KaartToolbar`, `KaartLegenda`, `KaartLaagFilters`, zoomcontrols).
-- Behoud alle props/callbacks, storage-keys (`rx_kaart_filters`, voorzieningen-versiesleutel), API-endpoints en route-cachegedrag.
+### 11. Aandachtspunt “geen highlights” niet op laatste/terugreisdag
+- `reisdashboard.tsx` `aandachtspunten` (~regel 1450): negeer dagen zonder highlights wanneer het de laatste dag is of `etappeType` `terugreis`/`doorreis` betreft (in ieder geval laatste dag); alleen echte bestemmingsdagen mogen dit aandachtspunt geven.
+- Test met token `41462869`: dag 24 zonder highlight veroorzaakt geen aandachtspunt.
 
-### 2.6 `chatwizard/ChatWizard.tsx` (2.028 regels), `live-kaart.tsx` (928), `rex-live-journey.tsx` (742), `dagdetailmodal.tsx` (686), `weatherwidget.tsx` (554)
-- ChatWizard: hooks `useWizardChat`, `useLandSelection`, `useWizardJourneyPreview`, `useWizardStepActions`; waarschuwingsdialogen apart; penmodel/review/confirmatie-exact behouden.
-- Live-kaart: `live-kaart/geometry.ts`, `markers.tsx` (SVG's/MovingCamper), `overlays.tsx` (labels/MapUI/FitRoute), dunne root; lazy boundary blijft.
-- Live journey: types/derive, `useRouteStats`, `JourneyHeader`, `GenerationProgress`, `JourneySummaryCard`; coördinaten conversie (`[lng,lat]` → Leaflet `[lat,lng]`) behouden.
-- Dagdetailmodal: `useDagDetailForm`, hero/edit/programma/highlights/verblijf-secties; alle `onUpdateDag` + `setActieveDagDetail` updates behouden.
-- Weatherwidget: `weather-client.ts`, `WeatherCard`, `WeatherWidget`, `DailyWeatherForecastCard`, `WeatherForecastModal`; disabled state voor opgeslagen reizen behouden.
+## Validatie / rollout
 
-## Validatie en rollout
-
-### Security-tests
-- XSS-payload in `foto`-URL van highlight → geen script-executie in popup/offline bundel.
-- `view`-rol kan niet schrijven via `presenceOnly`, `wizardBerichten` of generation actions; `view` kan geen signaal/ws mutaties sturen.
-- Admin cleanup zonder/with fout secret → 401/503; rate limits op alle tokenroutes testen vanaf 1 IP met vele codes.
-- Response-DTO's bevatten geen owner-emails/serverkeys/startcoördinaten.
-- `curl -I` op /, /reisplanner, API-routes: headers aanwezig; CSP Report-Only violations monitoren daarna enforce.
-- `TOKEN_ENC_KEY` ontbrekend in productie → fail closed; geen plaintext shareToken meer in responses/plan_data.
-- Foutresponses bevatten geen ruwe provider/D1-meldingen.
-
-### Regressietests (functionaliteit blijft gelijk)
-- `/reisplanner` met `?start=1`, `?t`/`?token`, `?c`/`?code`, `?voorbeeld`/`?demo`, `?nieuw=1` en homepage-prefillparams.
-- Shared lobby/pen/quorum/reconnect, chat/call, generation chunking/retry/background enrichment, autosave.
-- Kaartlagen/route/voorzieningen, route persistentie, PDF/GPX/offline bundel, weer 15 dagen, dagmodal, opslaan/heropenen zonder extra API-calls.
-- `npx tsc --noEmit`, ESLint op gewijzigde bestanden, productie build + Cloudflare deploy.
-
-### Rollout
-- In aparte commits/deploys: eerst securityfixes (1.1–1.4), daarna 1.5/1.6, daarna per refactorstap lazy-loading en file-splitsing.
-- Bundlegrootte/LCP/TTI vóór/na meten op `/reisplanner`; controleren dat lazy chunks pas geladen worden wanneer nodig.
-- CSP eerst Report-Only deployen, violation logs controleren, daarna pas enforced.
+- `npx tsc --noEmit` en ESLint op gewijzigde bestanden.
+- Test tegen productie/API:
+  - token `41462869`: parkeerplaatsen/tankstations/supermarkten/ferries/camperplaatsen/dumpstations/toiletten zichtbaar; geen “Bron:” in dump/toilet; toilet zonder websiteknop; alle legenda-toggles en “Alle voorzieningen verbergen” werken.
+  - bestemmingsgids toont alle highlights (kaart + dag-highlights) met afbeeldingen; dagfoto’s uniek; dag 24 geen wandelroute/aandachtspunt; weerbericht laadt live zonder “opgeslagen reis”-melding.
+  - opslaan-knop: dirty → “Opslaan”, save → “Opgeslagen”, beforeunload/terug-popup werkt.
+  - `/api/route` voor token `41462869` en korte test: ORS-bron indien beschikbaar, anders snelle fallback en badge alleen bij echte fallback.
+- Cache-/datasetversies bumpen voor OSM-voorzieningen zodat bestaande opgeslagen reizen eenmalig de nieuwe parkeerplaatsen/opgeschoonde bronnen ophalen; daarna `npm run cf:deploy`.

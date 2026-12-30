@@ -1,4 +1,4 @@
-export type ReisvoorzieningType = 'ferry' | 'tankstation' | 'supermarkt' | 'camping' | 'camperplaats' | 'dumpstation' | 'toilet';
+export type ReisvoorzieningType = 'ferry' | 'tankstation' | 'supermarkt' | 'camping' | 'camperplaats' | 'dumpstation' | 'toilet' | 'parkeerplaats';
 
 export interface Reisvoorziening {
   id: string;
@@ -12,6 +12,11 @@ export interface Reisvoorziening {
   gratis?: boolean;
   website?: string;
   operator?: string;
+  camperGeschikt?: boolean;
+  caravanGeschikt?: boolean;
+  capaciteit?: number;
+  maxHoogteM?: number;
+  maxLengteM?: number;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -88,6 +93,13 @@ function typeOf(value: unknown): ReisvoorzieningType | undefined {
     case 'wc':
     case 'restroom':
       return 'toilet';
+    case 'parking':
+    case 'parkeerplaats':
+    case 'parkeerplaatsen':
+    case 'parkeerterrein':
+    case 'car_parking':
+    case 'car-parking':
+      return 'parkeerplaats';
     default:
       return undefined;
   }
@@ -120,10 +132,22 @@ export function parseReisvoorzieningen(value: unknown): Reisvoorziening[] {
       ? item.aanbevolenDag
       : undefined;
     const plaats = text(item.plaats);
-    const beschrijving = text(item.beschrijving);
-    const website = websiteUrl(item.website ?? item.url);
+    const ruweBeschrijving = text(item.beschrijving);
+    const beschrijving = ruweBeschrijving
+      ?.replace(/Bron:\s*OpenStreetMap\s*\([^)]*\)\s*•?\s*/gi, '')
+      .replace(/volgens OpenStreetMap\s*\(fee=no\)/gi, '')
+      .replace(/^\s*•\s*|\s*•\s*$/g, '')
+      .trim() || undefined;
+    const website = type === 'toilet' ? undefined : websiteUrl(item.website ?? item.url);
     const operator = text(item.operator) || text(item.maatschappij);
     const gratis = item.gratis === true || type === 'camperplaats';
+    const getal = (value: unknown) => {
+      const n = Number(value);
+      return Number.isFinite(n) && n >= 0 ? n : undefined;
+    };
+    const capaciteit = getal(item.capaciteit ?? item.capacity);
+    const maxHoogteM = getal(item.maxHoogteM ?? item.maxheight);
+    const maxLengteM = getal(item.maxLengteM ?? item.maxlength);
 
     voorzieningen.push({
       id,
@@ -137,6 +161,11 @@ export function parseReisvoorzieningen(value: unknown): Reisvoorziening[] {
       ...(gratis ? { gratis: true } : {}),
       ...(website ? { website } : {}),
       ...(operator ? { operator } : {}),
+      ...(item.camperGeschikt === true ? { camperGeschikt: true } : {}),
+      ...(item.caravanGeschikt === true ? { caravanGeschikt: true } : {}),
+      ...(capaciteit !== undefined ? { capaciteit } : {}),
+      ...(maxHoogteM !== undefined ? { maxHoogteM } : {}),
+      ...(maxLengteM !== undefined ? { maxLengteM } : {}),
     });
   });
 

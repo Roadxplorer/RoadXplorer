@@ -25,17 +25,9 @@ export function ReisbriefStatKaart({
   variant?: 'dark' | 'light';
 }) {
   const isLight = variant === 'light';
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={ariaLabel || (detail ? `${detail} aanpassen` : label)}
-      className={`group relative min-w-0 overflow-hidden rounded-2xl border text-left transition ${
-        isLight
-          ? 'border-gray-200/70 bg-gray-50/40 hover:border-[#A2D0D8] hover:bg-gray-100/70'
-          : 'border-white/10 bg-white/[0.07] hover:border-[#55D8CE]/50 hover:bg-white/[0.12]'
-      } ${compact ? 'min-h-[62px] px-2.5 py-2' : 'min-h-[76px] px-3 py-3'}`}
-    >
+  const interactief = typeof onClick === 'function';
+  const inhoud = (
+    <>
       <div className={`flex items-center gap-1.5 ${isLight ? 'text-gray-500' : 'text-white/70'}`}>
         <Icon className={`h-4 w-4 shrink-0 ${accent === 'gold' ? 'text-[#E9C16F]' : isLight ? 'text-[#0B7A7B]' : 'text-[#55D8CE]'}`} />
         <span className="truncate text-[10px] font-extrabold uppercase tracking-[0.08em] sm:text-[11px]">{label}</span>
@@ -46,6 +38,24 @@ export function ReisbriefStatKaart({
       {detail ? (
         <p className={`mt-0.5 truncate text-[10px] font-semibold ${isLight ? 'text-gray-400 group-hover:text-gray-500' : 'text-white/55 group-hover:text-white/75'}`}>{detail}</p>
       ) : null}
+    </>
+  );
+  const classes = `group relative min-w-0 overflow-hidden rounded-2xl border text-left transition ${
+    isLight
+      ? 'border-gray-200/70 bg-gray-50/40'
+      : 'border-white/10 bg-white/[0.07]'
+  } ${interactief ? (isLight ? 'hover:border-[#A2D0D8] hover:bg-gray-100/70 cursor-pointer' : 'hover:border-[#55D8CE]/50 hover:bg-white/[0.12] cursor-pointer') : 'cursor-default'} ${compact ? 'min-h-[62px] px-2.5 py-2' : 'min-h-[76px] px-3 py-3'}`;
+  if (!interactief) {
+    return <div className={classes} aria-label={ariaLabel || label}>{inhoud}</div>;
+  }
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={ariaLabel || (detail ? `${detail} aanpassen` : label)}
+      className={classes}
+    >
+      {inhoud}
     </button>
   );
 }

@@ -16,6 +16,8 @@ interface OsmVoorzieningenOpties {
   includeDumpstations?: boolean;
   /** Openbare toiletten langs de route meenemen. */
   includeToilets?: boolean;
+  /** Openbare parkeerplaatsen (met camper/caravan-tagmarkering) meenemen. */
+  includeParking?: boolean;
   /** Vertrekpunt; praktische voorzieningen te dicht bij het vertrek worden overgeslagen. */
   vertrekPunt?: Punt;
   minAfstandVertrekKm?: number;
@@ -150,7 +152,8 @@ function leesOsmElementen(
   ferryHints: FerryPlanHint[],
   includeGratisOvernachten: boolean,
   includeDumpstations: boolean,
-  includeToilets: boolean
+  includeToilets: boolean,
+  includeParking: boolean
 ): Reisvoorziening[] {
   const kandidaten: OsmKandidaat[] = [];
   const gezienIds = new Set<string>();
@@ -169,7 +172,7 @@ function leesOsmElementen(
     const tag = (naam: string) => tekst(tags[naam]);
     const lat = Number(element.lat ?? center?.lat);
     const lng = Number(element.lon ?? center?.lon);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) continue;
 
     const amenity = tag('amenity').toLowerCase();
     const tourism = tag('tourism').toLowerCase();
@@ -178,24 +181,29 @@ function leesOsmElementen(
     const isFerryRoute = tag('route').toLowerCase() === 'ferry';
     const isFerryTerminal = amenity === 'ferry_terminal';
     const isFerry = isFerryRoute || isFerryTerminal;
-    const isFuel = amenity === 'fuel';
-    const isSupermarkt = tag('shop').toLowerCase() === 'supermarket';
+    const idBestaand = element.id !== undefined && element.id !== null && String(element.id).trim() !== '';
+    const locatieOnzeker = /(location|locatie|exact|unknown|onbekend|approximate|benader)/i.test(tag('fixme'));
+    const isFuel = amenity === 'fuel' && idBestaand && !locatieOnzeker;
+    const isSupermarkt = tag('shop').toLowerCase() === 'supermarket' && idBestaand && !locatieOnzeker;
     const isDumpstation = amenity === 'sanitary_dump_station'
       && tag('fixme') === ''
-      && element.id !== undefined
-      && element.id !== null
-      && String(element.id).trim() !== '';
+      && idBestaand;
     const isGratisOvernachten = includeGratisOvernachten
       && (tourism === 'caravan_site' || tourism === 'camp_site')
+      && idBestaand
+      && !locatieOnzeker
       && /^(no|0|false)$/.test(feeWaarde);
     const isToilet = includeToilets
       && amenity === 'toilets'
       && !['private', 'no', 'customers'].includes(access)
       && tag('fixme') === ''
-      && element.id !== undefined
-      && element.id !== null
-      && String(element.id).trim() !== '';
-    if (!isFerry && !isFuel && !isSupermarkt && !isDumpstation && !isGratisOvernachten && !isToilet) continue;
+      && idBestaand;
+    const isParking = includeParking
+      && amenity === 'parking'
+      && !['private', 'no', 'customers'].includes(access)
+      && tag('fixme') === ''
+      && idBestaand;
+    if (!isFerry && !isFuel && !isSupermarkt && !isDumpstation && !isGratisOvernachten && !isToilet && !isParking) continue;
     if (isFerry && !includeFerries) continue;
     if (isDumpstation && !includeDumpstations) continue;
     if (isFerryRoute && ['motor_vehicle', 'motorcar', 'vehicle'].some((sleutel) => tag(sleutel).toLowerCase() === 'no')) {
@@ -212,7 +220,9 @@ function leesOsmElementen(
             ? 'dumpstation'
             : isToilet
               ? 'toilet'
-              : 'camperplaats';
+              : isParking
+                ? 'parkeerplaats'
+                : 'camperplaats';
     const operator = tag('operator') || tag('brand');
     const brand = tag('brand');
     const from = tag('from') || tag('ferry:from') || tag('route:from');
@@ -231,6 +241,7 @@ function leesOsmElementen(
     if (!naam && isSupermarkt) naam = brand || operator;
     if (!naam && isDumpstation) naam = operator ? `Dumpstation ${operator}` : 'Dumpstation';
     if (!naam && isToilet) naam = operator ? `Openbaar toilet ${operator}` : 'Openbaar toilet';
+    if (!naam && isParking) naam = operator ? `Parkeerplaats ${operator}` : 'Parkeerplaats';
     if (!naam && isGratisOvernachten) naam = operator ? `Gratis camperplaats ${operator}` : 'Gratis camperplaats';
     if (!naam) continue;
 
@@ -246,11 +257,20 @@ function leesOsmElementen(
     const id = `osm-${type}-${elementType}-${String(element.id ?? '')}`;
     if (gezienIds.has(id)) continue;
 
-    const osmBronUrl = (isDumpstation || isToilet)
-      ? `https://www.openstreetmap.org/${elementType}/${String(element.id)}`
-      : undefined;
-    const website = geldigeWebsite(tag('website') || tag('contact:website') || tag('url')) || osmBronUrl;
+    const website = type === 'toilet' ? undefined : geldigeWebsite(tag('website') || tag('contact:website') || tag('url'));
     const delen: string[] = [];
+    const isGeschikt = (waarde: string) => ['yes', 'designated', 'official', 'permissive'].includes(waarde.toLowerCase());
+    const capaciteitMotorhome = Number(tag('capacity:motorhome'));
+    const capaciteitCaravan = Number(tag('capacity:caravan'));
+    const camperGeschikt = isParking && (
+      isGeschikt(tag('motorhome')) || isGeschikt(tag('parking:motorhome')) || isGeschikt(tag('hgv')) || capaciteitMotorhome > 0
+    );
+    const caravanGeschikt = isParking && (
+      isGeschikt(tag('caravan')) || isGeschikt(tag('parking:caravan')) || capaciteitCaravan > 0
+    );
+    const capaciteitRuw = Number(tag('capacity'));
+    const maxHoogteRuw = Number.parseFloat(tag('maxheight'));
+    const maxLengteRuw = Number.parseFloat(tag('maxlength'));
     if (isFerry) {
       if (operator && operator !== naam) delen.push(`Exploitant: ${operator}`);
       if (from || to) delen.push(`Route: ${[from, to].filter(Boolean).join(' – ')}`);
@@ -258,22 +278,32 @@ function leesOsmElementen(
       if (isFerryTerminal) delen.push('Veerterminal / opstapplaats');
     } else if (isDumpstation) {
       delen.push('Sanitair dumpstation voor campers en caravans');
-      delen.push(`Bron: OpenStreetMap (${elementType}/${String(element.id)})`);
       if (operator && operator !== naam) delen.push(`Exploitant: ${operator}`);
       if (tag('opening_hours')) delen.push(`Openingstijden: ${tag('opening_hours')}`);
       if (feeWaarde) delen.push(`Kosten: ${feeWaarde}`);
     } else if (isToilet) {
       delen.push('Openbaar toilet');
-      delen.push(`Bron: OpenStreetMap (${elementType}/${String(element.id)})`);
       if (operator && operator !== naam) delen.push(`Exploitant: ${operator}`);
       if (tag('opening_hours')) delen.push(`Openingstijden: ${tag('opening_hours')}`);
       if (feeWaarde) delen.push(`Kosten: ${feeWaarde}`);
       if (tag('wheelchair')) delen.push(`Rolstoeltoegankelijk: ${tag('wheelchair')}`);
     } else if (isGratisOvernachten) {
-      delen.push('Gratis overnachten volgens OpenStreetMap (fee=no)');
+      delen.push('Gratis overnachten');
       if (operator && operator !== naam) delen.push(`Exploitant: ${operator}`);
       if (tag('maxstay')) delen.push(`Max. verblijf: ${tag('maxstay')}`);
       if (tag('opening_hours')) delen.push(`Openingstijden: ${tag('opening_hours')}`);
+    } else if (isParking) {
+      if (operator && operator !== naam) delen.push(`Exploitant: ${operator}`);
+      if (tag('parking')) delen.push(`Type: ${tag('parking')}`);
+      if (Number.isFinite(capaciteitRuw) && capaciteitRuw > 0) delen.push(`Capaciteit: ${capaciteitRuw} plaatsen`);
+      if (capaciteitMotorhome > 0) delen.push(`Camperplaatsen: ${capaciteitMotorhome}`);
+      if (capaciteitCaravan > 0) delen.push(`Caravanplaatsen: ${capaciteitCaravan}`);
+      if (Number.isFinite(maxHoogteRuw) && maxHoogteRuw > 0) delen.push(`Max. hoogte: ${maxHoogteRuw} m`);
+      if (Number.isFinite(maxLengteRuw) && maxLengteRuw > 0) delen.push(`Max. lengte: ${maxLengteRuw} m`);
+      if (camperGeschikt) delen.push('Geschikt voor campers');
+      if (caravanGeschikt) delen.push('Geschikt voor caravans');
+      if (tag('opening_hours')) delen.push(`Openingstijden: ${tag('opening_hours')}`);
+      if (feeWaarde) delen.push(`Kosten: ${feeWaarde}`);
     } else {
       const merk = brand || operator;
       if (merk && merk !== naam) delen.push(merk);
@@ -293,6 +323,11 @@ function leesOsmElementen(
       ...(website ? { website } : {}),
       ...(operator ? { operator } : {}),
       ...((isGratisOvernachten || type === 'camperplaats') ? { gratis: true } : {}),
+      ...(camperGeschikt ? { camperGeschikt: true } : {}),
+      ...(caravanGeschikt ? { caravanGeschikt: true } : {}),
+      ...(Number.isFinite(capaciteitRuw) && capaciteitRuw > 0 ? { capaciteit: capaciteitRuw } : {}),
+      ...(Number.isFinite(maxHoogteRuw) && maxHoogteRuw > 0 ? { maxHoogteM: maxHoogteRuw } : {}),
+      ...(Number.isFinite(maxLengteRuw) && maxLengteRuw > 0 ? { maxLengteM: maxLengteRuw } : {}),
     };
 
     if (isFerry && !isGeplandeFerry(item, ferryHints)) continue;
@@ -321,7 +356,7 @@ function leesOsmElementen(
   }
 
   const puntAantal = Math.max(1, punten.length);
-  for (const type of ['tankstation', 'supermarkt', 'camperplaats', 'dumpstation', 'toilet'] as const) {
+  for (const type of ['tankstation', 'supermarkt', 'camperplaats', 'dumpstation', 'toilet', 'parkeerplaats'] as const) {
     const buckets: OsmKandidaat[][] = Array.from({ length: puntAantal }, () => []);
     for (const kandidaat of kandidaten) {
       if (kandidaat.item.type !== type) continue;
@@ -345,13 +380,14 @@ async function haalGroepVoorzieningen(
   ferryHints: FerryPlanHint[],
   includeGratisOvernachten: boolean,
   includeDumpstations: boolean,
-  includeToilets: boolean
+  includeToilets: boolean,
+  includeParking: boolean
 ): Promise<Reisvoorziening[]> {
   const bboxes = punten.map((p) => bboxVoorPunt(p, radiusKm));
   const ferrySig = includeFerries
     ? ferryHints.map((hint) => hint.tokens.join('-')).join('|')
     : 'geen-ferry';
-  const cacheKey = `osm:voorzieningen:v8:${radiusKm}:${includeGratisOvernachten ? 'gratis' : 'geen-gratis'}:${includeDumpstations ? 'dump' : 'geen-dump'}:${includeToilets ? 'toilet' : 'geen-toilet'}:${ferrySig}:${bboxes.map((b) => b.key).join('|')}`;
+  const cacheKey = `osm:voorzieningen:v11:${radiusKm}:${includeGratisOvernachten ? 'gratis' : 'geen-gratis'}:${includeDumpstations ? 'dump' : 'geen-dump'}:${includeToilets ? 'toilet' : 'geen-toilet'}:${includeParking ? 'parking' : 'geen-parking'}:${ferrySig}:${bboxes.map((b) => b.key).join('|')}`;
   const nu = Date.now();
 
   try {
@@ -371,6 +407,7 @@ async function haalGroepVoorzieningen(
   const amenityWaarden = ['fuel'];
   if (includeDumpstations) amenityWaarden.push('sanitary_dump_station');
   if (includeToilets) amenityWaarden.push('toilets');
+  if (includeParking) amenityWaarden.push('parking');
   if (includeFerries) amenityWaarden.push('ferry_terminal');
   const amenityRegex = `^(${amenityWaarden.join('|')})$`;
   for (const { bbox } of bboxes) {
@@ -389,14 +426,16 @@ async function haalGroepVoorzieningen(
   try {
     const data = await fetchOverpassJson(query, 18_000);
     if (!data) return [];
-    const items = leesOsmElementen(data?.elements, punten, ferryHints, includeGratisOvernachten, includeDumpstations, includeToilets);
-    const expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-    await db
-      .prepare(`INSERT INTO media_cache (cache_key, payload, expires_at) VALUES (?, ?, ?)
-                ON CONFLICT(cache_key) DO UPDATE SET payload = excluded.payload, expires_at = excluded.expires_at`)
-      .bind(cacheKey, JSON.stringify(items), expires)
-      .run()
-      .catch(() => {});
+    const items = leesOsmElementen(data?.elements, punten, ferryHints, includeGratisOvernachten, includeDumpstations, includeToilets, includeParking);
+    if (items.length > 0) {
+      const expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      await db
+        .prepare(`INSERT INTO media_cache (cache_key, payload, expires_at) VALUES (?, ?, ?)
+                  ON CONFLICT(cache_key) DO UPDATE SET payload = excluded.payload, expires_at = excluded.expires_at`)
+        .bind(cacheKey, JSON.stringify(items), expires)
+        .run()
+        .catch(() => {});
+    }
     return items;
   } catch {
     return [];
@@ -423,9 +462,10 @@ export async function haalOsmVoorzieningen(
   const includeGratisOvernachten = opties.includeGratisOvernachten === true;
   const includeDumpstations = opties.includeDumpstations === true;
   const includeToilets = opties.includeToilets === true;
+  const includeParking = opties.includeParking !== false;
   const vertrekPunt = opties.vertrekPunt || basis[0] || null;
   const minAfstandVertrekKm = opties.minAfstandVertrekKm ?? 25;
-  const routePunten = kiesRoutePunten(basis, Math.max(2, opties.maxPunten || 24));
+  const routePunten = kiesRoutePunten(basis, Math.max(2, opties.maxPunten || 20));
   const allePunten = ontdubbelPunten([...routePunten, ...extra], 2).slice(0, 25);
   if (allePunten.length === 0) return [];
 
@@ -439,7 +479,7 @@ export async function haalOsmVoorzieningen(
   for (let i = 0; i < groepen.length; i += MAX_PARALLELE_OVERPASS_CALLS) {
     const batch = groepen.slice(i, i + MAX_PARALLELE_OVERPASS_CALLS);
     const deel = await Promise.all(
-      batch.map((groep) => haalGroepVoorzieningen(groep, radiusKm, db, includeFerries, ferryHints, includeGratisOvernachten, includeDumpstations, includeToilets))
+      batch.map((groep) => haalGroepVoorzieningen(groep, radiusKm, db, includeFerries, ferryHints, includeGratisOvernachten, includeDumpstations, includeToilets, includeParking))
     );
     resultaten.push(...deel);
   }
@@ -455,6 +495,7 @@ export async function haalOsmVoorzieningen(
     camperplaats: 24,
     dumpstation: 24,
     toilet: 24,
+    parkeerplaats: 24,
   };
   const tellers: Record<ReisvoorzieningType, number> = {
     ferry: 0,
@@ -464,6 +505,7 @@ export async function haalOsmVoorzieningen(
     camperplaats: 0,
     dumpstation: 0,
     toilet: 0,
+    parkeerplaats: 0,
   };
 
   const maxLengte = resultaten.reduce((max, items) => Math.max(max, items.length), 0);
@@ -476,7 +518,7 @@ export async function haalOsmVoorzieningen(
       if (
         vertrekPunt
         && minAfstandVertrekKm > 0
-        && ['tankstation', 'supermarkt', 'toilet', 'camping', 'camperplaats'].includes(v.type)
+        && ['tankstation', 'supermarkt', 'toilet', 'camping', 'camperplaats', 'parkeerplaats'].includes(v.type)
         && afstandKm(vertrekPunt, { lat: v.lat, lng: v.lng }) < minAfstandVertrekKm
       ) {
         continue;

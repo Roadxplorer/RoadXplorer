@@ -338,7 +338,7 @@ export default function InteractieveKaart({
   onRouteCalculated,
 }: InteractieveKaartProps) {
   const voertuigSleutel = JSON.stringify(voertuig || {});
-  const savedVoorzieningenVersieSleutel = `rx_voorzieningen_dataset_versie_v9:${String(bestemming || '').toLowerCase()}`;
+  const savedVoorzieningenVersieSleutel = `rx_voorzieningen_dataset_versie_v11:${String(bestemming || '').toLowerCase()}`;
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
   const tileLayerRef = useRef<any>(null);
@@ -368,6 +368,7 @@ export default function InteractieveKaart({
   );
   const onRouteCalculatedRef = useRef(onRouteCalculated);
   onRouteCalculatedRef.current = onRouteCalculated;
+  const osrmOpnieuwGeprobeerdRef = useRef<Set<string>>(new Set());
   const [routeVoertuigSpecifiek, setRouteVoertuigSpecifiek] = useState<boolean>(Boolean(opgeslagenRoute?.voertuigSpecifiek));
   const [googleWarningOpen, setGoogleWarningOpen] = useState(false);
   const [added, setAdded] = useState<Record<string, number>>({});
@@ -382,6 +383,7 @@ export default function InteractieveKaart({
   const [showCamperplaats, setShowCamperplaats] = useState(true);
   const [showDumpstation, setShowDumpstation] = useState(true);
   const [showToilet, setShowToilet] = useState(true);
+  const [showParkeerplaatsen, setShowParkeerplaatsen] = useState(true);
   const [showLegenda, setShowLegenda] = useState(false);
   useEffect(() => {
     if (typeof window !== 'undefined' && window.innerWidth >= 1024) setShowLegenda(true);
@@ -451,6 +453,7 @@ export default function InteractieveKaart({
     setShowCamperplaats(true);
     setShowDumpstation(true);
     setShowToilet(true);
+    setShowParkeerplaatsen(true);
     setKaartDag('alle');
   };
   const verbergAllesOpKaart = () => {
@@ -461,6 +464,18 @@ export default function InteractieveKaart({
     setShowCamperplaats(false);
     setShowDumpstation(false);
     setShowToilet(false);
+    setShowParkeerplaatsen(false);
+  };
+  const alleVoorzieningenZichtbaar = showFerry && showTankstation && showSupermarkt && showCamperplaats && showDumpstation && showToilet && showParkeerplaatsen;
+  const toggleAlleVoorzieningen = () => {
+    const doel = !alleVoorzieningenZichtbaar;
+    setShowFerry(doel);
+    setShowTankstation(doel);
+    setShowSupermarkt(doel);
+    setShowCamperplaats(doel);
+    setShowDumpstation(doel);
+    setShowToilet(doel);
+    setShowParkeerplaatsen(doel);
   };
 
   const voorzieningen = useMemo<Reisvoorziening[]>(() => {
@@ -491,7 +506,7 @@ export default function InteractieveKaart({
   const [savedVoorzieningenBijwerken, setSavedVoorzieningenBijwerken] = useState(() => {
     if (!isOpgeslagenReis || typeof window === 'undefined') return false;
     try {
-      return window.localStorage.getItem(savedVoorzieningenVersieSleutel) !== 'v9';
+      return window.localStorage.getItem(savedVoorzieningenVersieSleutel) !== 'v11';
     } catch {
       return false;
     }
@@ -548,7 +563,7 @@ export default function InteractieveKaart({
       if (onReisvoorzieningenChange) {
         await onReisvoorzieningenChange(samen);
         if (savedVoorzieningenBijwerken) {
-          try { window.localStorage.setItem(savedVoorzieningenVersieSleutel, 'v9'); } catch { /* ignore */ }
+          try { window.localStorage.setItem(savedVoorzieningenVersieSleutel, 'v11'); } catch { /* ignore */ }
           setSavedVoorzieningenBijwerken(false);
         }
         if (!opties.stil) setToast(`ReX vond ${nieuw.length} voorzieningen langs de route`);
@@ -571,6 +586,7 @@ export default function InteractieveKaart({
         if (v.type === 'supermarkt' && !showSupermarkt) return false;
         if (v.type === 'dumpstation' && !showDumpstation) return false;
         if (v.type === 'toilet' && !showToilet) return false;
+        if (v.type === 'parkeerplaats' && !showParkeerplaatsen) return false;
         if ((v.type === 'camping' || v.type === 'camperplaats') && !laagZichtbaar.campings) return false;
         if (v.type === 'camperplaats' && !showCamperplaats) return false;
         if (verborgenMarkers[`rv-${v.id}`]) return false;
@@ -579,7 +595,7 @@ export default function InteractieveKaart({
         }
         return true;
       }),
-    [voorzieningen, geplandeFerryHints, showFerry, showTankstation, showSupermarkt, showCamperplaats, showDumpstation, showToilet, laagZichtbaar.campings, verborgenMarkers, kaartDag]
+    [voorzieningen, geplandeFerryHints, showFerry, showTankstation, showSupermarkt, showCamperplaats, showDumpstation, showToilet, showParkeerplaatsen, laagZichtbaar.campings, verborgenMarkers, kaartDag]
   );
 
   const laatsteDagCoordVoorWeergave = (() => {
@@ -697,16 +713,6 @@ export default function InteractieveKaart({
           });
         }
       }
-    });
-    const laatsteDag = dagLijst[dagLijst.length - 1];
-    const laatsteCoord = pickCoords(laatsteDag) || dagEindpuntCoords(laatsteDag);
-    const laatsteNaam = dagEindpuntQuery(laatsteDag) || bestemming || 'Bestemming';
-    list.push({
-      key: 'dest',
-      kind: 'dest',
-      label: laatsteCoord ? laatsteNaam : (bestemming || 'Bestemming'),
-      query: laatsteCoord ? '' : bestemming,
-      coords: laatsteCoord,
     });
     return list;
   }, [dagLijst, vertrek, bestemming]);
@@ -971,7 +977,6 @@ export default function InteractieveKaart({
   const autoVoorzieningenSleutel = `${bestemming}|${dagLijst.length}|${dagLijst[dagLijst.length - 1]?.eindpunt || ''}|${JSON.stringify(geplandeFerryHints)}`;
   useEffect(() => {
     if (rexUitgeschakeld || (savedVoorzieningenCompleet && !savedVoorzieningenBijwerken) || !onReisvoorzieningenChange || dagLijst.length === 0 || voorzieningenBusy) return;
-    if ((!routeLine || routeLine.length < 2) && routeBezig) return;
     if (autoVoorzieningenRef.current === autoVoorzieningenSleutel) return;
     autoVoorzieningenRef.current = autoVoorzieningenSleutel;
     void laadReisvoorzieningenRef.current({
@@ -995,7 +1000,7 @@ export default function InteractieveKaart({
       ? opgeslagenRoute
       : null;
     const bewaardeBruikbaar = Boolean(bewaarde && (
-      bewaarde.routeKey === routeKey ||
+      (bewaarde.routeKey === routeKey && (bewaarde.source !== 'osrm' || osrmOpnieuwGeprobeerdRef.current.has(routeKey))) ||
       (!bewaarde.routeKey && bewaarde.source === 'ors' && bewaarde.voertuigSpecifiek)
     ));
     if (bewaarde && bewaardeBruikbaar) {
@@ -1009,11 +1014,17 @@ export default function InteractieveKaart({
       setRouteBezig(false);
       return;
     }
+    osrmOpnieuwGeprobeerdRef.current.add(routeKey);
     const ctrl = new AbortController();
+    let timeOut = false;
     setRouteLine(null);
     setRouteSource(null);
     setRouteBezig(true);
     const startTimer = window.setTimeout(() => {
+      const requestTimer = window.setTimeout(() => {
+        timeOut = true;
+        ctrl.abort();
+      }, 35_000);
       fetch('/api/route', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1046,13 +1057,14 @@ export default function InteractieveKaart({
           }
         })
         .catch(() => {
-          if (!ctrl.signal.aborted) {
+          if (!ctrl.signal.aborted || timeOut) {
             setRouteLine(null);
             setRouteSource(null);
           }
         })
         .finally(() => {
-          if (!ctrl.signal.aborted) setRouteBezig(false);
+          window.clearTimeout(requestTimer);
+          if (!ctrl.signal.aborted || timeOut) setRouteBezig(false);
         });
     }, 250);
     return () => {
@@ -1151,6 +1163,7 @@ export default function InteractieveKaart({
       moon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>',
       dump: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M6 7v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7"/><path d="M9 4h6l1 3H8l1-3Z"/><path d="M10 12h4"/><path d="M12 12v4"/></svg>',
       toilet: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="4" r="1.6"/><path d="M5.5 21v-7H4.2v-4.2a3.2 3.2 0 0 1 6.4 0V14H9.3v7"/><circle cx="17" cy="4" r="1.6"/><path d="M14.5 21v-6h-1.2v-4.2l2-2.2 2 2.2V15h-1.2v6"/></svg>',
+      parking: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M9 17V7h3.2a2.8 2.8 0 0 1 0 5.6H9"/></svg>',
       bed: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8"/><path d="M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4"/><path d="M2 18h20"/><path d="M8 10h8"/></svg>',
     };
 
@@ -1208,6 +1221,7 @@ export default function InteractieveKaart({
     const camperplaatsMarker = () => premiumMarker('#167A5B', markerIcons.moon, 24, 'rgba(255,255,255,0.82)', 'rgba(2,15,22,0.35)', '#F0FDF4', 'rgba(255,255,255,0.25)');
     const dumpstationMarker = () => premiumMarker('#4B6B7A', markerIcons.dump, 24, 'rgba(255,255,255,0.82)', 'rgba(2,15,22,0.35)', '#EFF8FB', 'rgba(255,255,255,0.25)');
     const toiletMarker = () => premiumMarker('#3D7EA6', markerIcons.toilet, 24, 'rgba(255,255,255,0.82)', 'rgba(2,15,22,0.35)', '#F0F8FF', 'rgba(255,255,255,0.25)');
+    const parkeerplaatsMarker = () => premiumMarker('#4F5D75', markerIcons.parking, 24, 'rgba(255,255,255,0.82)', 'rgba(2,15,22,0.35)', '#F4F7FB', 'rgba(255,255,255,0.25)');
 
     // Helper: make color slightly darker for gradient
     function adjustColor(hex: string, amount: number): string {
@@ -1425,6 +1439,8 @@ export default function InteractieveKaart({
           ? dumpstationMarker()
           : v.type === 'toilet'
           ? toiletMarker()
+          : v.type === 'parkeerplaats'
+          ? parkeerplaatsMarker()
           : ferryMarker();
       const kleur =
         v.type === 'tankstation'
@@ -1439,6 +1455,8 @@ export default function InteractieveKaart({
           ? '#4B6B7A'
           : v.type === 'toilet'
           ? '#3D7EA6'
+          : v.type === 'parkeerplaats'
+          ? '#4F5D75'
           : '#0891B2';
       const label =
         v.type === 'tankstation'
@@ -1453,6 +1471,8 @@ export default function InteractieveKaart({
           ? 'Dumpstation'
           : v.type === 'toilet'
           ? 'Openbaar toilet'
+          : v.type === 'parkeerplaats'
+          ? 'Parkeerplaats'
           : 'Veerboot / overtocht';
       const dag = typeof v.aanbevolenDag === 'number' && dayLabels[v.aanbevolenDag - 1]
         ? `<div class="rex-popup-sub" style="margin-top:4px;">${esc(dayLabels[v.aanbevolenDag - 1])}</div>`
@@ -1476,7 +1496,7 @@ export default function InteractieveKaart({
         ? `<div class="rex-popup-sub">Exploitant: ${esc(v.operator)}</div>`
         : '';
       const kampeerFoto = isKamperen ? 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=800&q=85' : '';
-      const mapsUrl = (v.type === 'dumpstation' || v.type === 'toilet')
+      const mapsUrl = (v.type === 'dumpstation' || v.type === 'toilet' || v.type === 'parkeerplaats')
         ? `https://www.google.com/maps/search/?api=1&query=${v.lat},${v.lng}`
         : vLinks
           ? vLinks.mapsUrl
@@ -1623,7 +1643,7 @@ export default function InteractieveKaart({
 
   const openGoogleMapsUrl = () => {
     const startStop = stopsResolved.find((s) => s.kind === 'start');
-    const destStop = stopsResolved.find((s) => s.kind === 'dest');
+    const destStop = [...stopsResolved].reverse().find((s) => s.kind === 'dag' || s.kind === 'camping' || s.kind === 'verblijf');
     const origin = startStop?.pos ? `${startStop.pos[0]},${startStop.pos[1]}` : vertrek;
     const destination = destStop?.pos ? `${destStop.pos[0]},${destStop.pos[1]}` : bestemming;
     const waypoints = stopsResolved
@@ -1760,41 +1780,6 @@ export default function InteractieveKaart({
                   <button type="button" onClick={toonAllesOpKaart} className="rounded-md border border-gray-200 px-1.5 py-1 text-[9px] font-extrabold text-[#0B2735] hover:bg-gray-50 col-span-1">Alles tonen</button>
                   <button type="button" onClick={verbergAllesOpKaart} className="rounded-md border border-gray-200 px-1.5 py-1 text-[9px] font-extrabold text-gray-600 hover:bg-gray-50 col-span-1">Alles verbergen</button>
                 </div>
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2 px-1 py-1 font-bold text-[#0B2735]">
-                    <span className="w-5 h-5 rounded-full bg-gradient-to-br from-[#122F3C] to-[#0B2735] text-[#F3D58A] ring-2 ring-[#E9C16F]/70 shadow-sm flex items-center justify-center">
-                      <Route className="w-2.5 h-2.5" />
-                    </span>
-                    Reis &amp; route
-                  </div>
-                  <div className="grid grid-cols-2 gap-x-2 gap-y-1 px-1 py-1 text-[10px] font-semibold text-gray-600">
-                    <span className="flex items-center gap-1.5">
-                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-[#122F3C] to-[#0B2735] text-[#F3D58A] ring-1 ring-[#E9C16F]/70"><Flag className="w-2 h-2" /></span> Startpunt
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-[#122F3C] to-[#0B2735] text-[#F3D58A] ring-1 ring-[#E9C16F]/70"><MapPin className="w-2 h-2" /></span> Bestemming
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-[#F1CE7E] to-[#D6A23A] text-[#0B2735] ring-1 ring-white/50"><Star className="w-2.5 h-2.5 fill-current" /></span> Highlight gepland
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-[#122F3C] to-[#0B2735] text-[#E9C16F] ring-1 ring-[#E9C16F]/70"><Star className="w-2.5 h-2.5 fill-current" /></span> Highlight beschikbaar
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-[#14836B] to-[#0B5446] text-[#F7E7B8] ring-1 ring-[#E9C16F]/65"><Tent className="w-2.5 h-2.5" /></span> Camping
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-[#1790AC] to-[#0B6177] text-[#ECFEFF] ring-1 ring-white/25"><Tent className="w-2.5 h-2.5" /></span> Campingsuggestie
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-[#6D4C2E] to-[#3E2A19] text-[#FFF8E7] ring-1 ring-[#E9C16F]/70"><BedDouble className="w-2.5 h-2.5" /></span> Hotel / B&amp;B
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-[#122F3C] to-[#0B2735] text-[#E9C16F] ring-1 ring-[#E9C16F]/60"><Caravan className="w-2.5 h-2.5" /></span> Gratis camperplaats
-                    </span>
-                  </div>
-                </div>
-
                 <div className="border-t border-gray-100 mt-1.5 pt-1.5 space-y-0.5">
                   <button
                     type="button"
@@ -1880,6 +1865,36 @@ export default function InteractieveKaart({
                     </span>
                     <span className="text-gray-400 font-medium">{voorzieningen.filter((v) => v.type === 'toilet').length}</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowParkeerplaatsen((v) => !v)}
+                    className={`w-full flex items-center justify-between gap-2 px-1 py-1 rounded-md transition cursor-pointer ${showParkeerplaatsen ? 'text-[#0B2735] hover:bg-gray-50' : 'text-gray-400 hover:bg-gray-50'}`}
+                    title={showParkeerplaatsen ? 'Parkeerplaatsen verbergen' : 'Parkeerplaatsen tonen'}
+                  >
+                    <span className="flex items-center gap-2">
+                      <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showParkeerplaatsen ? 'bg-gradient-to-br from-[#6B7A94] to-[#3F4C63] text-[#F4F7FB] ring-1 ring-white/30' : 'bg-gray-200 text-gray-400'}`}>
+                        <span className="text-[8px] font-black leading-none">P</span>
+                      </span>
+                      Parkeerplaatsen
+                    </span>
+                    <span className="text-gray-400 font-medium">
+                      {voorzieningen.filter((v) => v.type === 'parkeerplaats').length}
+                      {(() => {
+                        const geschikt = voorzieningen.filter((v) => v.type === 'parkeerplaats' && (v.camperGeschikt || v.caravanGeschikt)).length;
+                        return geschikt > 0 ? ` (${geschikt} camper/caravan)` : '';
+                      })()}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleAlleVoorzieningen}
+                    className="w-full rounded-lg border border-[#0B2735]/15 bg-white px-2 py-1.5 text-[10px] font-extrabold text-[#0B2735] hover:bg-gray-50 transition cursor-pointer"
+                  >
+                    {alleVoorzieningenZichtbaar ? 'Alle voorzieningen verbergen' : 'Alle voorzieningen tonen'}
+                  </button>
+                  <p className="px-1 pt-1 text-[8px] text-gray-400">
+                    Voorzieningen: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline hover:text-gray-600">© OpenStreetMap contributors</a>
+                  </p>
 
                   <button
                     type="button"
@@ -2592,6 +2607,35 @@ export default function InteractieveKaart({
                   </span>
                   <span className="text-[10px] text-gray-400 font-bold">{voorzieningen.filter((v) => v.type === 'toilet').length}</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setShowParkeerplaatsen((v) => !v)}
+                  className={`w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 transition cursor-pointer ${showParkeerplaatsen ? 'text-white/90 hover:bg-white/10' : 'text-gray-500 hover:bg-white/5'}`}
+                >
+                  <span className="flex items-center gap-2 text-[10px] font-bold">
+                    <span className={`w-4 h-4 rounded-md flex items-center justify-center ${showParkeerplaatsen ? 'bg-gradient-to-br from-[#6B7A94] to-[#3F4C63] text-[#F4F7FB] ring-1 ring-white/25' : 'bg-white/10 text-gray-400'}`}>
+                      <span className="text-[8px] font-black leading-none">P</span>
+                    </span>
+                    Parkeerplaatsen
+                  </span>
+                  <span className="text-[10px] text-gray-400 font-bold">
+                    {voorzieningen.filter((v) => v.type === 'parkeerplaats').length}
+                    {(() => {
+                      const geschikt = voorzieningen.filter((v) => v.type === 'parkeerplaats' && (v.camperGeschikt || v.caravanGeschikt)).length;
+                      return geschikt > 0 ? ` (${geschikt} camper/caravan)` : '';
+                    })()}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleAlleVoorzieningen}
+                  className="w-full rounded-lg border border-white/15 bg-white/10 px-2 py-1.5 text-[10px] font-extrabold text-white hover:bg-white/20 transition cursor-pointer"
+                >
+                  {alleVoorzieningenZichtbaar ? 'Alle voorzieningen verbergen' : 'Alle voorzieningen tonen'}
+                </button>
+                <p className="px-2 pt-1 text-[8px] text-gray-400">
+                  Voorzieningen: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline hover:text-white/70">© OpenStreetMap contributors</a>
+                </p>
                 <button
                   type="button"
                   onClick={() => { void laadReisvoorzieningen(); }}

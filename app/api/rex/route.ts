@@ -66,7 +66,8 @@ const ABSOLUTE_HIGHLIGHT_RUBRIC = `ABSOLUTE-HIGHLIGHT-REGEL (verplicht):
 - VERZIN NOOIT reviewcijfers, sterren, reviewaantallen of citaten. Beschrijf alleen echte, controleerbare kenmerken.
 - Geef per highlight verplicht: "absoluteHighlight": true, "kwaliteitsscore" (0-100, intern selectiecijfer dat >= ${ABSOLUTE_HIGHLIGHT_MIN_SCORE} moet zijn), "matchReden" (benoem de geselecteerde wens/interesse waaraan het voldoet) en "categorie" exact één van: ${HIGHLIGHT_CATEGORIEEN.join(' | ')}. Twijfel je? Laat de highlight dan weg.
 - Categoriseer inhoudelijk: een waterval is "Waterval", tenzij het highlight expliciet een wandelroute naar de waterval is (dan "Wandeling"). Natuur, watervallen, uitzichtpunten en wandelroutes horen nooit onder "Cultuur" tenzij het echt om een culturele bezienswaardigheid gaat.
-- Neem alleen highlights op die realistisch op of dicht bij de geplande route liggen (korte omweg, max. circa 45 min / 40 km) en haalbaar zijn binnen de reisdatums. Laat verre uithoeken of meerdaagse uitstapjes die niet in de route passen volledig weg.`;
+- Neem alleen highlights op die realistisch op of dicht bij de geplande route liggen (korte omweg, max. circa 45 min / 40 km) en haalbaar zijn binnen de reisdatums. Laat verre uithoeken of meerdaagse uitstapjes die niet in de route passen volledig weg.
+- Plan GEEN wandelroutes op terugreisdagen of op dagreizen die eindigen binnen circa 25 km van het vertrekpunt.`;
 
 function parseBezoektijdUren(highlight: any): number {
   const direct = Number(highlight?.bezoektijdUur ?? highlight?.geschatteTijdUur ?? highlight?.bezoekduurUur);
@@ -277,6 +278,33 @@ function pasTempoRegelsToeOpDagen(
   });
 }
 
+function coordsAfstandKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const rad = (g: number) => (g * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat);
+  const dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+function verwijderOnnodigeWandelingen(dagen: any[], vertrekLat: unknown, vertrekLng: unknown): any[] {
+  const vLat = Number(vertrekLat);
+  const vLng = Number(vertrekLng);
+  const heeftVertrek = Number.isFinite(vLat) && Number.isFinite(vLng);
+  return (Array.isArray(dagen) ? dagen : []).map((dag) => {
+    if (!dag || typeof dag !== 'object' || !dag.wandeling) return dag;
+    const type = String(dag.etappeType || '').trim().toLowerCase();
+    const lat = Number(dag.eindpuntLat);
+    const lng = Number(dag.eindpuntLng);
+    const dichtBijVertrek = heeftVertrek && Number.isFinite(lat) && Number.isFinite(lng)
+      ? coordsAfstandKm({ lat: vLat, lng: vLng }, { lat, lng }) < 25
+      : false;
+    if (type === 'terugreis' || (dichtBijVertrek && type !== 'bestemming')) {
+      return { ...dag, wandeling: null };
+    }
+    return dag;
+  });
+}
+
 function normaliseerDagVerblijf(dag: any): any {
   if (!dag || typeof dag !== 'object') return dag;
   const c = dag.acsiCamping;
@@ -380,12 +408,16 @@ export async function POST(request: Request) {
           missend.push({ key: `dag-${idx}`, query: [String(dag.eindpunt), land].filter(Boolean).join(', '), dagIdx: idx });
         }
       });
-      for (let i = 0; i < missend.length; i += 5) {
-        const chunk = missend.slice(i, i + 5);
-        const coords = await verrijkCoordinaten(chunk.map((m) => ({ key: m.key, query: m.query }))).catch(() => ({}));
-        for (const m of chunk) {
-          const c = (coords as any)[m.key];
-          if (c) coordPerDag.set(m.dagIdx, c);
+      const heeftOpgegevenRoutePunten = Array.isArray(body.routePunten) && body.routePunten.length > 0;
+      const hoeftDagCoordinatenTeGeocoderen = !heeftOpgegevenRoutePunten || body.alleenCampings === true;
+      if (hoeftDagCoordinatenTeGeocoderen) {
+        for (let i = 0; i < missend.length; i += 5) {
+          const chunk = missend.slice(i, i + 5);
+          const coords = await verrijkCoordinaten(chunk.map((m) => ({ key: m.key, query: m.query }))).catch(() => ({}));
+          for (const m of chunk) {
+            const c = (coords as any)[m.key];
+            if (c) coordPerDag.set(m.dagIdx, c);
+          }
         }
       }
       const leesRoutePunten = (lijst: unknown): Array<{ lat: number; lng: number }> =>
@@ -463,6 +495,7 @@ export async function POST(request: Request) {
               includeGratisOvernachten,
               includeDumpstations,
               includeToilets: true,
+              includeParking: true,
               vertrekPunt,
               minAfstandVertrekKm: 25,
             }).catch(() => []),
@@ -982,7 +1015,7 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
       const reistempoInstructie = reistempoRaw === 'snel_op_bestemming'
         ? `SNEL OP BESTEMMING: de maximale doorreistijd (${maxRijHeen} uur per dag) is het dagbudget tot de EERSTE camping/hotel/B&B; de overnachting is de laatste stop van de dag. Plan toepasselijke doorreis-/terugreisdagen (${richtingTekst}) op pure, efficiënte doorreis: geen omwegen en geen extraHighlights/stops op die dagen. Gebruik het dagbudget vrijwel volledig: rijd tot de eerste overnachting op ongeveer ${maxRijHeen} uur rijden (minimaal ${Math.max(1, maxRijHeen - 1.5)} uur), tenzij de route eindigt of geen passende overnachting bestaat; stop niet onnodig vroeg. Zorg dat rijUren <= ${maxRijHeen}. Highlights alleen op bestemmingsdagen, passend bij wensen, interesses en sfeer.`
         : reistempoRaw === 'leuke_tussenstops'
-          ? `LEUKE TUSSENSTOPS: de maximale doorreistijd (${maxRijHeen} uur per dag) is het dagbudget tot de EERSTE camping/hotel/B&B; de overnachting is de laatste stop van de dag. Plan op toepasselijke doorreis-/terugreisdagen (${richtingTekst}) maximaal 1 absolute highlight, en alleen als die op de route ligt (geen omweg) en past bij de gekozen wensen/interesses/sfeer. Rekenregel: trek de bezoektijd van de highlight af van de maximale doorreistijd (${maxRijHeen} uur); de overgebleven uren gebruik je om naar de eerste camping/hotel/B&B te rijden. Voorwaarde: rijUren + bezoektijd(highlights) <= ${maxRijHeen}. GEBRUIK HET DAGBUDGET VRIJWEL VOLLEDIG: rijd door tot de eerste overnachting op ongeveer ${maxRijHeen} uur totaal (rijUren + bezoektijd highlights minimaal ${Math.max(1, maxRijHeen - 1.5)} uur), tenzij de route eindigt of geen passende overnachting bestaat. Is er geen geschikte absolute highlight op de route die bij de wensen past, plan dan GEEN highlight en rijd direct door naar de eerste camping/hotel/B&B op ongeveer ${maxRijHeen} uur. Splits de heenreis niet in onnodig veel korte doorreisdagen en stop niet na 4-5 uur als het dagbudget veel groter is.`
+          ? `LEUKE TUSSENSTOPS: de maximale doorreistijd (${maxRijHeen} uur per dag) is het dagbudget tot de EERSTE camping/hotel/B&B; de overnachting is de laatste stop van de dag. Plan op toepasselijke doorreis-/terugreisdagen (${richtingTekst}) maximaal 1 absolute highlight, en alleen als die op de route ligt (geen omweg) en past bij de gekozen wensen/interesses/sfeer. Rekenregel: trek de bezoektijd van de highlight af van de maximale doorreistijd (${maxRijHeen} uur); de overgebleven uren gebruik je om naar de eerste camping/hotel/B&B te rijden. Voorwaarde: rijUren + bezoektijd(highlights) <= ${maxRijHeen}. GEBRUIK HET DAGBUDGET VRIJWEL VOLLEDIG: rijd door tot de eerste overnachting op ongeveer ${maxRijHeen} uur totaal (rijUren + bezoektijd highlights minimaal ${Math.max(1, maxRijHeen - 1.5)} uur), tenzij de route eindigt of geen passende overnachting bestaat. Is er geen geschikte absolute highlight op de route die bij de wensen past, plan dan GEEN highlight en rijd direct door naar de eerste camping/hotel/B&B op ongeveer ${maxRijHeen} uur. Splits de heenreis niet over meerdere korte doorreisdagen en stop op dag 1 niet na 3-5 uur als het dagbudget ${maxRijHeen} uur is: de eerste overnachting moet dan rond ${maxRijHeen} uur (of ${Math.max(1, maxRijHeen - 1.5)}-${maxRijHeen} uur) liggen.`
           : reistempoRaw === 'reis_is_de_vakantie'
             ? `DE REIS IS DE VAKANTIE: behandel ${richtingTekst} als vakantiedagen met kortere, mooie etappes en plan op die doorreis-/terugreisdagen de absolute highlights die op de route liggen en passen bij de gekozen wensen/interesses/sfeer (maximaal 2 per doorreisdag). De maximale doorreistijd (${maxRijHeen} uur per dag) is het dagbudget tot de EERSTE camping/hotel/B&B: trek de bezoektijd van de highlights af van ${maxRijHeen} uur en rijd met de overgebleven uren naar de eerste overnachting. Voorwaarde: rijUren + bezoektijd(highlights) <= ${maxRijHeen}. Benut het dagbudget vrijwel volledig (rijUren + bezoektijd minimaal ${Math.max(1, maxRijHeen - 1.5)} uur) en plan highlights op de route; als er geen passende highlight is, rijd door naar de eerste overnachting op ongeveer ${maxRijHeen} uur. Binnen dezelfde totale reisduur (${aantalDagen} dagen) mogen meer dagen aan de heen-/terugreis worden besteed; het aantal nachten op de eindbestemming mag daarvoor afnemen. Houd start-/einddatum en totaal aantal dagen gelijk.`
             : '';
@@ -1147,7 +1180,7 @@ GEKOZEN ROUTESTIJL & SFEER:
 - Sfeerprioriteit voor highlights: ${sfeerPrioriteitTekst(sanitizedProfiel?.sfeer)}
 - ${categorieBeperking}
 - Camper-ervaring: ${camperErvaring} ${camperErvaring.toLowerCase().includes('beginner') ? '(LET OP: Reiziger is beginner met camper/caravan! Vermijd krappe haarspeldbochten, extreem steile passen en kies campings met ruime inrij-plaatsen).' : '(Ervaren bestuurder: panoramische bergpassen en binnendoorroutes zijn welkom).'}
-- Gewenst dagritme (reisritme): ${reisritme} ${reisritme.toLowerCase().includes('rustig') ? '(LET OP: Rustig tempo gewenst! Plan waar logisch 2 opeenvolgende nachten op dezelfde camping zodat een dag een rustige lokale verkenningsdag wordt met weinig kilometers).' : ''}
+- Gewenst dagritme (reisritme): ${reisritme} ${reisritme.toLowerCase().includes('rustig') ? '(LET OP: Rustig tempo gewenst! Plan waar logisch 2 opeenvolgende nachten op dezelfde camping zodat een dag een rustige lokale verkenningsdag wordt met weinig kilometers).' : ''}${reistempoInstructie ? ' (BELANGRIJK: op toepasselijke doorreis-/terugreisdagen gaat de verplichte reistempo-regel hieronder vóór dit algemene dagritme.)' : ''}
 - Gekozen reistempo (routekarakter): ${reistempoLabel}${reistempoRaw === 'reis_is_de_vakantie' ? ` — toepassen op ${richtingTekst}` : ''}
 ${reistempoInstructie ? `- Reistempo-regel (verplicht): ${reistempoInstructie}` : ''}
 - Campingvoorkeur: ${campingVoorkeur}
@@ -1382,7 +1415,12 @@ Verzin niets; gebruik bestaande routes. Lever MINIMAAL ${Math.max(4 - telWandeli
           isLaatsteDagTerugreis: deelEind === totaalDagen,
         }
       );
-      const metFotos = await verrijkHighlightsMetFotos(gefilterdeHighlights, dagenMetTempo);
+      const dagenZonderOnnodigeWandelingen = verwijderOnnodigeWandelingen(
+        dagenMetTempo,
+        profiel?.vertrekLat,
+        profiel?.vertrekLng
+      );
+      const metFotos = await verrijkHighlightsMetFotos(gefilterdeHighlights, dagenZonderOnnodigeWandelingen);
       const { dagen, highlights } = pasFallbackFotosToe(metFotos.dagen, metFotos.highlights);
 
       const routeKernzin = typeof parsed.routeKernzin === 'string' ? parsed.routeKernzin.trim() : '';

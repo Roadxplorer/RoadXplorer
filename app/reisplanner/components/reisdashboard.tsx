@@ -59,7 +59,8 @@ import {
   Languages,
   Plug,
   Snowflake,
-  Wallet
+  Wallet,
+  AlertTriangle
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import RexChat from './rexchat';
@@ -87,7 +88,7 @@ import { getCampingLinks } from '@/lib/campinglinks';
 import { bepaalVerblijfType, isHotelVerblijf, verblijfTypeLabel } from '@/lib/verblijf';
 import { getVerblijfLinks } from '@/lib/verblijflinks';
 import { getLandTips, getHuisdierTips, type LandTipCategorie } from '@/lib/landtips';
-import { verrijkOvernachtingenMetEchteData } from '../lodging-client';
+import { verrijkOvernachtingenMetEchteData, vulOntbrekendeOvernachtingenAan } from '../lodging-client';
 import {
   WORLD_DESTINATIONS,
   REISTEMPO_OPTIES,
@@ -229,19 +230,56 @@ export default function ReisDashboard({
     const categorie = normaliseerHighlightCategorie(hl?.categorie, { naam: hl?.naam, beschrijving: hl?.beschrijving });
     return toegestaneHighlightCategorieen.includes(categorie as any);
   };
-  const normaliseerDagFotos = (dagen: any[]) => (Array.isArray(dagen) ? dagen : []).map((dag: any) => ({
-    ...dag,
-    ...(typeof dag?.foto === 'string' ? { foto: normaliseerFotoUrl(dag.foto) } : {}),
-    ...(Array.isArray(dag?.extraHighlights)
-      ? {
-          extraHighlights: dag.extraHighlights
-            .filter(highlightPastBijInteresse)
-            .map((hl: any) => (
-              typeof hl?.foto === 'string' ? { ...hl, foto: normaliseerFotoUrl(hl.foto) } : hl
-            )),
-        }
-      : {}),
-  }));
+  const afstandKmTussen = (lat1: number, lng1: number, lat2: number, lng2: number) => {
+    const rad = (g: number) => (g * Math.PI) / 180;
+    const dLat = rad(lat2 - lat1);
+    const dLng = rad(lng2 - lng1);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLng / 2) ** 2;
+    return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+  };
+  const vLatDashboard = Number(profiel?.vertrekLat);
+  const vLngDashboard = Number(profiel?.vertrekLng);
+  const dagLigtBijVertrek = (dag: any) => {
+    if (!Number.isFinite(vLatDashboard) || !Number.isFinite(vLngDashboard)) return false;
+    const lat = Number(dag?.eindpuntLat ?? dag?.eindpuntCoords?.lat);
+    const lng = Number(dag?.eindpuntLng ?? dag?.eindpuntCoords?.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+    return afstandKmTussen(vLatDashboard, vLngDashboard, lat, lng) < 25;
+  };
+  const normaliseerDagFotos = (dagen: any[]) => (Array.isArray(dagen) ? dagen : []).map((dag: any) => {
+    const etappeType = String(dag?.etappeType || '').toLowerCase();
+    const wandelingWeg = Boolean(dag?.wandeling) && (etappeType === 'terugreis' || (dagLigtBijVertrek(dag) && etappeType !== 'bestemming'));
+    return {
+      ...dag,
+      ...(wandelingWeg ? { wandeling: null } : {}),
+      ...(typeof dag?.foto === 'string' ? { foto: normaliseerFotoUrl(dag.foto) } : {}),
+      ...(Array.isArray(dag?.extraHighlights)
+        ? {
+            extraHighlights: dag.extraHighlights
+              .filter(highlightPastBijInteresse)
+              .map((hl: any) => (
+                typeof hl?.foto === 'string' ? { ...hl, foto: normaliseerFotoUrl(hl.foto) } : hl
+              )),
+          }
+        : {}),
+    };
+  });
+  const voegDagHighlightsSamen = (highlights: any[], dagen: any[]) => {
+    const uit: any[] = [];
+    const gezien = new Set<string>();
+    const voegToe = (hl: any) => {
+      if (!hl || typeof hl !== 'object') return;
+      const key = String(hl.naam || hl.titel || '').trim().toLowerCase();
+      if (!key || gezien.has(key)) return;
+      gezien.add(key);
+      uit.push(hl);
+    };
+    (Array.isArray(highlights) ? highlights : []).forEach(voegToe);
+    (Array.isArray(dagen) ? dagen : []).forEach((dag: any) => {
+      (Array.isArray(dag?.extraHighlights) ? dag.extraHighlights : []).forEach(voegToe);
+    });
+    return uit;
+  };
   const normaliseerHighlightFotos = (highlights: any[]) => (Array.isArray(highlights) ? highlights : [])
     .filter(highlightPastBijInteresse)
     .map((hl: any) => (
@@ -252,6 +290,8 @@ export default function ReisDashboard({
     const src = Array.isArray(profiel?.dagPlanningsLijst) ? profiel.dagPlanningsLijst : [];
     return normaliseerDagFotos(clone(src));
   });
+
+  const lodgingRepairRef = useRef(false);
 
   // Gedeelde modus: neem een door een reisgenoot (via de claimende tab)
   // gegenereerde dagplanning direct over — deze tab deed de AI-call niet zelf
@@ -265,7 +305,7 @@ export default function ReisDashboard({
       const remoteHighlights = profiel.interessanteBezienswaardighedenKaart;
       const dagenVoorFilter = remote && remote.length > 0 ? remote : dagLijst;
       const gefilterd = filterHighlightsOpRoute(
-        normaliseerHighlightFotos(clone(remoteHighlights)),
+        normaliseerHighlightFotos(clone(voegDagHighlightsSamen(remoteHighlights, dagenVoorFilter))),
         dagenVoorFilter,
         { vertrekLat: profiel?.vertrekLat, vertrekLng: profiel?.vertrekLng, maxAfstandKm: 45 }
       );
@@ -275,6 +315,28 @@ export default function ReisDashboard({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profiel?.dagPlanningsLijst, profiel?.interessanteBezienswaardighedenKaart]);
+
+  useEffect(() => {
+    if (!isOpgeslagenReis || isSharedMode || rexUitgeschakeld || lodgingRepairRef.current) return;
+    if (!Array.isArray(dagLijst) || dagLijst.length < 2) return;
+    const mistOvernachting = dagLijst.slice(0, -1).some((dag: any) => !String(dag?.acsiCamping?.naam || '').trim());
+    if (!mistOvernachting) return;
+    lodgingRepairRef.current = true;
+    void (async () => {
+      try {
+        const hersteld = await vulOntbrekendeOvernachtingenAan(profiel, dagLijst, {
+          onUpdate: (tussen) => setDagLijst(tussen as any),
+        });
+        setDagLijst(hersteld as any);
+        const volgende = { ...profiel, dagPlanningsLijst: hersteld, updated_at: new Date().toISOString() };
+        setProfiel?.((prev: any) => ({ ...prev, dagPlanningsLijst: hersteld, updated_at: volgende.updated_at }));
+        if (onSaveReiscode && !isSharedMode) await onSaveReiscode(volgende);
+      } catch {
+        /* bestaande weergave blijft werken */
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpgeslagenReis, isSharedMode, rexUitgeschakeld, dagLijst, profiel, onSaveReiscode]);
 
   const kilometers = Array.isArray(dagLijst)
     ? dagLijst.reduce((sum, d) => sum + (Number(d?.rijAfstandKm) || 0), 0)
@@ -486,12 +548,17 @@ export default function ReisDashboard({
 
     if (isOpgeslagenReis) {
       const bewaardeOverrides: Record<string, string> = {};
+      const gebruikt = new Set<string>();
       dagLijst.forEach((dag: any, idx: number) => {
-        const foto = (isEchteFoto(dag?.foto) ? dag.foto : null)
-          || (Array.isArray(dag?.extraHighlights)
-            ? dag.extraHighlights.map((h: any) => h?.foto).find((f: unknown) => isEchteFoto(f))
-            : null);
-        if (foto) bewaardeOverrides[`dag-${idx}`] = String(foto);
+        const kandidaten = [
+          isEchteFoto(dag?.foto) ? dag.foto : null,
+          ...(Array.isArray(dag?.extraHighlights) ? dag.extraHighlights.map((h: any) => h?.foto) : []),
+        ].filter((f: unknown): f is string => isEchteFoto(f));
+        const foto = kandidaten.find((f) => !gebruikt.has(f));
+        if (foto) {
+          gebruikt.add(foto);
+          bewaardeOverrides[`dag-${idx}`] = foto;
+        }
       });
       if (Object.keys(bewaardeOverrides).length > 0) {
         setFotoOverrides((prev) => ({ ...prev, ...bewaardeOverrides }));
@@ -547,7 +614,7 @@ export default function ReisDashboard({
       ? profiel.interessanteBezienswaardighedenKaart
       : [];
     return filterHighlightsOpRoute(
-      normaliseerHighlightFotos(clone(src)),
+      normaliseerHighlightFotos(clone(voegDagHighlightsSamen(src, dagLijst))),
       dagLijst,
       { vertrekLat: profiel?.vertrekLat, vertrekLng: profiel?.vertrekLng, maxAfstandKm: 45 }
     );
@@ -780,6 +847,10 @@ export default function ReisDashboard({
     routeDirtyRef.current = false;
     setRouteSaved(true);
   };
+  const [showUnsavedModal, setShowUnsavedModal] = useState(false);
+  const pendingHrefRef = useRef<string | null>(null);
+  const allowLeaveRef = useRef(false);
+  const guardPushedRef = useRef(false);
   const [exportingPdf, setExportingPdf] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -789,12 +860,59 @@ export default function ReisDashboard({
 
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (routeSaved) return;
+      if (routeSaved || allowLeaveRef.current) return;
       event.preventDefault();
       event.returnValue = '';
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [routeSaved]);
+
+  useEffect(() => {
+    if (routeSaved) {
+      guardPushedRef.current = false;
+      return;
+    }
+    if (!guardPushedRef.current) {
+      try {
+        window.history.pushState({ ...(window.history.state || {}), rxUnsavedGuard: true }, '', window.location.href);
+        guardPushedRef.current = true;
+      } catch {}
+    }
+    const onPopState = () => {
+      if (allowLeaveRef.current) {
+        allowLeaveRef.current = false;
+        return;
+      }
+      try {
+        window.history.pushState({ ...(window.history.state || {}), rxUnsavedGuard: true }, '', window.location.href);
+      } catch {}
+      pendingHrefRef.current = null;
+      setShowUnsavedModal(true);
+    };
+    const onClick = (event: MouseEvent) => {
+      if (routeSaved || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      const anchor = target?.closest?.('a[href]') as HTMLAnchorElement | null;
+      if (!anchor) return;
+      const hrefAttr = anchor.getAttribute('href') || '';
+      if (!hrefAttr || hrefAttr.startsWith('#') || hrefAttr.startsWith('javascript:') || anchor.target === '_blank' || anchor.hasAttribute('download')) return;
+      try {
+        const url = new URL(anchor.href, window.location.href);
+        if (url.origin !== window.location.origin) return;
+        if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+        event.preventDefault();
+        event.stopPropagation();
+        pendingHrefRef.current = url.href;
+        setShowUnsavedModal(true);
+      } catch {}
+    };
+    window.addEventListener('popstate', onPopState);
+    document.addEventListener('click', onClick, true);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      document.removeEventListener('click', onClick, true);
+    };
   }, [routeSaved]);
 
   const lokaleWijzigingSnapshotRef = useRef<string | null>(null);
@@ -860,6 +978,7 @@ export default function ReisDashboard({
     next = next.map((d, i) => ({ ...d, dagNr: `Dag ${i + 1}` }));
 
     setDagLijst(next);
+    markeerRouteOnopgeslagen();
     setToast('ReX heeft je reis bijgewerkt');
   };
 
@@ -869,6 +988,7 @@ export default function ReisDashboard({
     const vorige = geschiedenis[geschiedenis.length - 1];
     setDagLijst(clone(vorige.plan));
     setGeschiedenis((h) => h.slice(0, -1));
+    markeerRouteOnopgeslagen();
     setToast(`Wijziging van ${vorige.tijd} ongedaan gemaakt`);
   };
 
@@ -968,7 +1088,6 @@ export default function ReisDashboard({
 
   // Vult ontbrekende highlight-foto's aan met een passende locatiefoto (gecached).
   useEffect(() => {
-    if (isOpgeslagenReis) return;
     let actief = true;
     const isEchteFoto = (v: unknown) =>
       typeof v === 'string' && /^https?:\/\//.test(v) && !/1506744038136|picsum/i.test(v);
@@ -1053,8 +1172,8 @@ export default function ReisDashboard({
     return null;
   };
 
-  // Unieke highlight-foto per dag: elke dag krijgt een andere highlight-foto die
-  // zoveel mogelijk bij de highlights van die dag past (zonder dubbele foto's).
+  // Unieke highlight-foto per dag: elke dag krijgt een andere foto die zoveel
+  // mogelijk bij de highlights van die dag past; nooit dezelfde URL hergebruiken.
   const dagHighlightAssignatie = useMemo(() => {
     const gebruikt = new Set<string>();
     const metFoto = (highlightsLijst || [])
@@ -1064,22 +1183,23 @@ export default function ReisDashboard({
         return { naam, foto };
       })
       .filter((x: any) => x.foto && x.naam);
-    return dagLijst.map((dag: any) => {
+    return dagLijst.map((dag: any, idx: number) => {
       const tekst = `${dag?.titel || ''} ${dag?.beschrijving || ''} ${dag?.startpunt || ''} ${dag?.eindpunt || ''}`.toLowerCase();
       let gekozen = metFoto.find((x: any) => !gebruikt.has(x.foto) && tekst.includes(x.naam));
       if (!gekozen) gekozen = metFoto.find((x: any) => !gebruikt.has(x.foto));
-      if (!gekozen) gekozen = metFoto[0];
       if (gekozen?.foto) {
         gebruikt.add(gekozen.foto);
         return gekozen.foto as string;
       }
-      return null;
+      const seed = `${dag?.titel || ''} ${dag?.eindpunt || ''} ${dag?.startpunt || ''} ${dag?.beschrijving || ''} dag-${idx + 1}`;
+      const uniek = kiesUniekePremiumFoto(seed, gebruikt);
+      gebruikt.add(uniek);
+      return uniek;
     });
   }, [dagLijst, highlightsLijst, highlightFotoOverrides]);
 
   // Zoek per dag de foto van de belangrijkste highlight van die dag (stad of natuur).
   useEffect(() => {
-    if (isOpgeslagenReis) return;
     let actief = true;
     const dagen = Array.isArray(dagLijst) ? dagLijst : [];
     (async () => {
@@ -1390,7 +1510,11 @@ export default function ReisDashboard({
     const items: { tekst: string; label: string; run: () => void }[] = [];
     const zonderCamping = dagLijst.find((d, i) => i < dagLijst.length - 1 && !(d.acsiCamping?.naam || d.camping?.naam || d.overnachting?.naam));
     if (zonderCamping) items.push({ tekst: `Nog geen camping voor ${zonderCamping.dagNr || 'een dag'}`, label: 'Camping zoeken', run: () => setShowCampingsModal(true) });
-    const zonderHighlights = dagLijst.find((d) => !(Array.isArray(d.extraHighlights) && d.extraHighlights.length));
+    const zonderHighlights = dagLijst.find((d, idx) => {
+      const etappeType = String(d?.etappeType || '').toLowerCase();
+      if (idx === dagLijst.length - 1 || etappeType === 'terugreis' || etappeType === 'doorreis') return false;
+      return !(Array.isArray(d.extraHighlights) && d.extraHighlights.length);
+    });
     if (zonderHighlights) items.push({ tekst: `Nog geen highlights voor ${zonderHighlights.dagNr || 'een dag'}`, label: 'Highlights', run: () => setShowHighlightModal(true) });
     if (recenteToegevoegdeHighlights.length > 0) items.push({ tekst: `${recenteToegevoegdeHighlights.length} nieuwe highlight(s) nog niet in de route`, label: 'Route bewerken', run: () => setShowRouteModal(true) });
     return items.slice(0, 3);
@@ -1461,6 +1585,7 @@ export default function ReisDashboard({
           const nieuwe = data.highlights.filter((h: any) => !bestaandeNamen.has((h.naam || '').toLowerCase().trim()));
           return [...prev, ...nieuwe];
         });
+        markeerRouteOnopgeslagen();
         setToast(`ReX heeft ${data.highlights.length} bezienswaardigheden in ${bestemming} gevonden!`);
       } else {
         setToast(`Alle bekende bezienswaardigheden voor ${bestemming} zijn reeds geladen.`);
@@ -1607,6 +1732,7 @@ export default function ReisDashboard({
       return [...prev, nieuw];
     });
     setActiveDayIdx(dagLijst.length);
+    markeerRouteOnopgeslagen();
     setToast('Nieuwe dag toegevoegd');
   };
 
@@ -1631,6 +1757,7 @@ export default function ReisDashboard({
       setActiveDayIdx(Math.max(0, dagLijst.length - 2));
     }
     setShowDayEditModal(null);
+    markeerRouteOnopgeslagen();
     setToast('Dag verwijderd');
   };
 
@@ -1806,7 +1933,7 @@ export default function ReisDashboard({
   };
 
   // Opslaan onder de 8-cijferige reiscode (geen account nodig) & LocalStorage
-  const handleSaveRoute = async () => {
+  const handleSaveRoute = async (): Promise<boolean> => {
     setSavingRoute(true);
     markeerRouteOnopgeslagen();
     const planData = {
@@ -1827,10 +1954,10 @@ export default function ReisDashboard({
         if (res?.ok) {
           markeerRouteOpgeslagen();
           setToast(`Reis bijgewerkt onder reiscode ${reisCode || res.token || ''} ✓`);
-        } else {
-          setToast(res?.error || 'Opslaan onder reiscode mislukt');
+          return true;
         }
-        return;
+        setToast(res?.error || 'Opslaan onder reiscode mislukt');
+        return false;
       }
       const res = await fetch('/api/reisplannen/reiscode', {
         method: 'POST',
@@ -1846,13 +1973,32 @@ export default function ReisDashboard({
       if (res.ok && d?.success) {
         markeerRouteOpgeslagen();
         setToast(`Reis opgeslagen onder reiscode ${d.token || reisCode || ''} ✓`);
-      } else {
-        setToast(d?.fout || 'Opslaan onder reiscode mislukt');
+        return true;
       }
+      setToast(d?.fout || 'Opslaan onder reiscode mislukt');
+      return false;
     } catch {
       setToast('Route lokaal bewaard');
+      return false;
     } finally {
       setSavingRoute(false);
+    }
+  };
+
+  const bevestigVerlaten = () => {
+    const href = pendingHrefRef.current;
+    pendingHrefRef.current = null;
+    setShowUnsavedModal(false);
+    allowLeaveRef.current = true;
+    if (href) {
+      window.location.href = href;
+      return;
+    }
+    if (guardPushedRef.current) {
+      guardPushedRef.current = false;
+      window.history.go(-2);
+    } else {
+      window.history.back();
     }
   };
 
@@ -2739,6 +2885,48 @@ export default function ReisDashboard({
         </div>
       )}
 
+      {showUnsavedModal && (
+        <div className="fixed inset-0 z-[10050] flex items-center justify-center bg-[#04151E]/60 px-4 backdrop-blur-sm" role="presentation">
+          <div role="dialog" aria-modal="true" aria-labelledby="rx-unsaved-titel" className="w-full max-w-md rounded-3xl border border-[#D6A63A]/30 bg-gradient-to-br from-white via-white to-[#FFF8E6] p-5 shadow-[0_28px_70px_-24px_rgba(4,21,30,0.65)]">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#0B2735] text-[#E9C16F] shadow-[0_10px_24px_-12px_rgba(11,39,53,0.7)]">
+                <AlertTriangle className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <h3 id="rx-unsaved-titel" className="text-sm font-extrabold text-[#0B2735]">Je reis is nog niet opgeslagen</h3>
+                <p className="mt-1 text-[11px] font-medium leading-relaxed text-gray-600">
+                  Er zijn wijzigingen die nog niet onder je reiscode zijn opgeslagen. Wil je eerst opslaan voordat je de pagina verlaat?
+                </p>
+              </div>
+            </div>
+            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <button
+                type="button"
+                onClick={() => { setShowUnsavedModal(false); pendingHrefRef.current = null; }}
+                className="w-full rounded-2xl border border-[#0B2735]/15 bg-white px-3 py-3 text-[11px] font-extrabold text-[#0B2735] hover:bg-[#F8FAFB] cursor-pointer"
+              >
+                Blijf hier
+              </button>
+              <button
+                type="button"
+                onClick={() => { void (async () => { const ok = await handleSaveRoute(); if (ok) { const href = pendingHrefRef.current; pendingHrefRef.current = null; setShowUnsavedModal(false); if (href) { allowLeaveRef.current = true; window.location.href = href; } } })(); }}
+                disabled={savingRoute}
+                className="w-full rounded-2xl bg-[#0B7A7B] hover:bg-teal-700 px-3 py-3 text-[11px] font-extrabold text-white disabled:opacity-50 cursor-pointer"
+              >
+                Opslaan
+              </button>
+              <button
+                type="button"
+                onClick={bevestigVerlaten}
+                className="w-full rounded-2xl border border-amber-200 bg-[#FFF8E6] px-3 py-3 text-[11px] font-extrabold text-[#7A5514] hover:bg-[#FFF1CC] cursor-pointer"
+              >
+                Toch verlaten
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* TOAST MELDING */}
       {toast && (
         <div className="fixed bottom-6 right-6 z-[10000] bg-[#0E2931] text-white font-bold px-4 py-2.5 rounded-2xl shadow-2xl text-xs flex items-center gap-2 border border-teal-500/30 animate-bounce">
@@ -3132,7 +3320,7 @@ export default function ReisDashboard({
                       }`}
                     >
                       <img
-                        src={fotoOverrides[`dag-${idx}`] || dagHighlightAssignatie[idx] || dagHighlightFoto(dag) || dagHighlightFotos[idx] || destinationImage || fallbackImage(dag.titel || dag.eindpunt || `dag-${idx + 1}`, 400, 400)}
+                        src={dagHighlightAssignatie[idx] || fotoOverrides[`dag-${idx}`] || dagHighlightFotos[idx] || dagHighlightFoto(dag) || dagPremiumReeks[idx] || fallbackImage(dag.titel || dag.eindpunt || `dag-${idx + 1}`, 400, 400)}
                         alt={dag.titel || `Dag ${idx + 1}`}
                         loading="lazy"
                         decoding="async"
@@ -3141,7 +3329,7 @@ export default function ReisDashboard({
                           const img = e.currentTarget;
                           if (img.dataset.fallback) return;
                           img.dataset.fallback = '1';
-                          img.src = fotoOverrides[`dag-${idx}`] || destinationImage || fallbackImage(dag.titel || dag.eindpunt || `dag-${idx + 1}`, 400, 400);
+                          img.src = dagHighlightAssignatie[idx] || fotoOverrides[`dag-${idx}`] || dagPremiumReeks[idx] || fallbackImage(dag.titel || dag.eindpunt || `dag-${idx + 1}`, 400, 400);
                         }}
                       />
                       <div className="min-w-0 flex-1">
@@ -3688,7 +3876,6 @@ export default function ReisDashboard({
               date={activeForecastDate}
               label={activeDay?.dagNr || `Dag ${activeDayIndex + 1}`}
               donker={donkereKaarten}
-              uitgeschakeld={Boolean(isOpgeslagenReis)}
             />
             {(() => {
               const drukte = drukteVoorDatum(activeForecastDate);

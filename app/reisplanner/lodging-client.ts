@@ -94,3 +94,56 @@ export async function verrijkOvernachtingenMetEchteData<T extends Record<string,
   await Promise.all(Array.from({ length: Math.min(4, batches.length) }, () => worker()));
   return resultaat;
 }
+
+/**
+ * Vult uitsluitend dagen zonder overnachting aan (bestaande overnachtingen
+ * blijven staan). Gebruikt voor het herstellen van eerder opgeslagen reizen
+ * waarvan sommige dagen door een tijdelijke OSM/Overpass-storing leeg bleven.
+ */
+export async function vulOntbrekendeOvernachtingenAan<T extends Record<string, any>>(
+  profiel: any,
+  dagen: T[],
+  opties?: { onUpdate?: (dagen: Array<T & { acsiCamping?: any; overnachtingOpties?: LodgingCandidate[] }>) => void }
+): Promise<Array<T & { acsiCamping?: any; overnachtingOpties?: LodgingCandidate[] }>> {
+  const resultaat: Array<T & { acsiCamping?: any; overnachtingOpties?: LodgingCandidate[] }> = (Array.isArray(dagen) ? dagen : []).map((dag) => ({ ...dag }));
+  const ontbrekend: Array<{ dagIndex: number; dag: any }> = [];
+  resultaat.forEach((dag: any, idx: number) => {
+    if (idx >= resultaat.length - 1) return;
+    if (String(dag?.acsiCamping?.naam || '').trim()) return;
+    ontbrekend.push({ dagIndex: idx, dag: { ...dag, dagNr: dag?.dagNr || `Dag ${idx + 1}`, isLaatsteDag: false } });
+  });
+  if (ontbrekend.length === 0) return resultaat;
+
+  let cursor = 0;
+  const verwerk = async () => {
+    for (;;) {
+      const mijn = cursor;
+      cursor += 1;
+      if (mijn >= ontbrekend.length) return;
+      const { dagIndex, dag } = ontbrekend[mijn];
+      let voorstel: any = null;
+      for (let poging = 0; poging < 3; poging += 1) {
+        const antwoord = await vraagVoorstellen(profiel, [dag]);
+        voorstel = antwoord?.[0] || null;
+        if (voorstel?.acsiCamping) break;
+        if (poging < 2) await new Promise((resolve) => setTimeout(resolve, 900 * (poging + 1)));
+      }
+      if (voorstel?.acsiCamping) {
+        resultaat[dagIndex] = {
+          ...resultaat[dagIndex],
+          acsiCamping: voorstel.acsiCamping,
+          overnachtingOpties: Array.isArray(voorstel.overnachtingOpties) ? voorstel.overnachtingOpties : [],
+        };
+      } else if (voorstel) {
+        resultaat[dagIndex] = {
+          ...resultaat[dagIndex],
+          overnachtingOpties: Array.isArray(voorstel.overnachtingOpties) ? voorstel.overnachtingOpties : [],
+          ...(voorstel.melding ? { _overnachtingMelding: voorstel.melding } : {}),
+        } as any;
+      }
+      opties?.onUpdate?.([...resultaat] as any);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(2, ontbrekend.length) }, () => verwerk()));
+  return resultaat;
+}

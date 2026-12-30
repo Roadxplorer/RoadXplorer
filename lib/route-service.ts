@@ -10,6 +10,7 @@ import {
 export interface RoutePoint {
   lat: number;
   lng: number;
+  tussenpunt?: boolean;
 }
 
 export type RouteSource = 'ors' | 'osrm' | 'estimate';
@@ -30,10 +31,16 @@ const OSRM_BASE_URL = process.env.OSRM_BASE_URL || 'https://router.project-osrm.
 const RIJ_SNELHEID_KM_U = 68;
 const MAX_PUNTEN = 200;
 const ORS_MAX_WAYPOINTS = 50;
-const ORS_SEGMENT_WAYPOINTS = 20;
+const ORS_SEGMENT_WAYPOINTS = 8;
+const ORS_SEGMENT_MAX_DISTANCE_KM = 160;
+const ORS_PARALLEL_SEGMENTS = 4;
+const ORS_TOTAL_TIMEOUT_MS = 20_000;
+const ORS_REQUEST_TIMEOUT_MS = 15_000;
+const ORS_MAX_ATTEMPTS_PER_SEGMENT = 3;
 const MAX_ROUTE_GEOMETRY_POINTS = 5000;
 const ORS_AVOID_MAX_AFSTAND_KM = 140;
-const ORS_ROUTE_CACHE_VERSION = 'ors-v2';
+const ORS_LANGE_BEEN_MAX_KM = 150;
+const ORS_ROUTE_CACHE_VERSION = 'ors-v4';
 
 export function parseRoutePoint(value: unknown): RoutePoint | null {
   if (!value || typeof value !== 'object') return null;
@@ -140,14 +147,44 @@ function routeAfstandKm(punten: RoutePoint[]): number {
   return totaal;
 }
 
+function voegTussenpuntenToe(punten: RoutePoint[]): RoutePoint[] {
+  if (punten.length < 2) return punten;
+  const resultaat: RoutePoint[] = [punten[0]];
+  for (let i = 0; i < punten.length - 1; i += 1) {
+    const van = punten[i];
+    const naar = punten[i + 1];
+    const afstand = haversineKm(van, naar);
+    const delen = Math.ceil(afstand / ORS_LANGE_BEEN_MAX_KM);
+    for (let deel = 1; deel < delen; deel += 1) {
+      const t = deel / delen;
+      resultaat.push({
+        lat: Number((van.lat + (naar.lat - van.lat) * t).toFixed(4)),
+        lng: Number((van.lng + (naar.lng - van.lng) * t).toFixed(4)),
+        tussenpunt: true,
+      });
+    }
+    resultaat.push(naar);
+  }
+  return resultaat;
+}
+
 function splitsOrsSegmenten(punten: RoutePoint[]): RoutePoint[][] {
   const maxPerSegment = Math.min(ORS_SEGMENT_WAYPOINTS, ORS_MAX_WAYPOINTS - 1);
-  if (punten.length <= maxPerSegment) return [punten];
+  if (punten.length <= 2) return [punten];
   const segmenten: RoutePoint[][] = [];
-  for (let start = 0; start < punten.length - 1; start += maxPerSegment - 1) {
-    const segment = punten.slice(start, Math.min(punten.length, start + maxPerSegment));
+  let start = 0;
+  while (start < punten.length - 1) {
+    let end = start + 1;
+    let afstand = haversineKm(punten[start], punten[end]);
+    while (end < punten.length - 1 && end - start + 1 < maxPerSegment) {
+      const volgendeAfstand = afstand + haversineKm(punten[end], punten[end + 1]);
+      if (volgendeAfstand > ORS_SEGMENT_MAX_DISTANCE_KM && end > start + 1) break;
+      end += 1;
+      afstand = volgendeAfstand;
+    }
+    const segment = punten.slice(start, end + 1);
     if (segment.length >= 2) segmenten.push(segment);
-    if (segment.length < maxPerSegment) break;
+    start = end;
   }
   return segmenten;
 }
@@ -170,6 +207,7 @@ async function haalOrsRoute(
   const profiel = bepaalOrsProfiel(voertuig);
   const restrictions = profiel === 'driving-hgv' ? bouwOrsRestricties(voertuig) : undefined;
   const avoidFeatures = vermijdTolwegen(voertuig) ? ['tollways'] : undefined;
+  const deadline = Date.now() + ORS_TOTAL_TIMEOUT_MS;
 
   const postOrs = async (
     segmentPunten: RoutePoint[],
@@ -185,6 +223,9 @@ async function haalOrsRoute(
     };
     if (Object.keys(segmentOptions).length > 0) body.options = segmentOptions;
     if (radiuses && radiuses.length === segmentPunten.length) body.radiuses = radiuses;
+    else if (segmentPunten.some((punt) => punt.tussenpunt)) {
+      body.radiuses = segmentPunten.map((punt) => (punt.tussenpunt ? 2000 : 350));
+    }
     return fetch(`${ORS_BASE_URL}/${profiel}`, {
       method: 'POST',
       headers: {
@@ -193,19 +234,17 @@ async function haalOrsRoute(
         Accept: 'application/json',
       },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(25000),
+      signal: AbortSignal.timeout(Math.max(500, Math.min(ORS_REQUEST_TIMEOUT_MS, deadline - Date.now()))),
     });
   };
 
-  const segmenten = splitsOrsSegmenten(punten);
+  const segmenten = splitsOrsSegmenten(voegTussenpuntenToe(punten));
   if (segmenten.length === 0) throw new Error('OpenRouteService kreeg te weinig punten');
 
-  let totaalAfstandM = 0;
-  let totaalDuurS = 0;
-  const volledigeGeometrie: [number, number][] = [];
-
-  for (let segmentIndex = 0; segmentIndex < segmenten.length; segmentIndex += 1) {
-    const segment = segmenten[segmentIndex];
+  const haalSegment = async (
+    segmentIndex: number,
+    segment: RoutePoint[]
+  ): Promise<{ distance: number; duration: number; geometry: [number, number][] }> => {
     const segmentAfstand = routeAfstandKm(segment);
     const options: Record<string, unknown> = {};
     if (restrictions) {
@@ -225,7 +264,10 @@ async function haalOrsRoute(
     let laatsteFoutTekst = '';
     const segmentPunten = segment.slice();
 
-    for (let poging = 0; poging < 10; poging += 1) {
+    for (let poging = 0; poging < ORS_MAX_ATTEMPTS_PER_SEGMENT; poging += 1) {
+      if (Date.now() >= deadline - 300) {
+        throw new Error('OpenRouteService tijdslimiet bereikt; snelle fallback wordt gebruikt.');
+      }
       const pogingOpties = { ...options };
       if (!gebruikAvoidNu) delete pogingOpties.avoid_features;
       try {
@@ -286,11 +328,34 @@ async function haalOrsRoute(
     if (geometry.length < 2) {
       throw new Error(`OpenRouteService gaf geen routegeometrie (segment ${segmentIndex + 1}/${segmenten.length})`);
     }
-    totaalAfstandM += distance;
-    totaalDuurS += duration;
-    const startIndex = volledigeGeometrie.length > 0 && geometry.length > 1 ? 1 : 0;
-    for (let i = startIndex; i < geometry.length; i += 1) volledigeGeometrie.push(geometry[i]);
-  }
+    return { distance, duration, geometry };
+  };
+
+  const resultaten: Array<{ distance: number; duration: number; geometry: [number, number][] }> = new Array(segmenten.length);
+  let cursor = 0;
+  const worker = async () => {
+    for (;;) {
+      const index = cursor;
+      cursor += 1;
+      if (index >= segmenten.length) return;
+      resultaten[index] = await haalSegment(index, segmenten[index]);
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(ORS_PARALLEL_SEGMENTS, segmenten.length) }, () => worker())
+  );
+
+  let totaalAfstandM = 0;
+  let totaalDuurS = 0;
+  const volledigeGeometrie: [number, number][] = [];
+  resultaten.forEach((resultaat) => {
+    totaalAfstandM += resultaat.distance;
+    totaalDuurS += resultaat.duration;
+    const startIndex = volledigeGeometrie.length > 0 && resultaat.geometry.length > 1 ? 1 : 0;
+    for (let i = startIndex; i < resultaat.geometry.length; i += 1) {
+      volledigeGeometrie.push(resultaat.geometry[i]);
+    }
+  });
 
   if (volledigeGeometrie.length < 2) {
     throw new Error('OpenRouteService gaf geen routegeometrie');
