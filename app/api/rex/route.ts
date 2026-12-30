@@ -122,6 +122,17 @@ function isCamperOfCaravanProfiel(profielObj: any): boolean {
   return true;
 }
 
+function isAutoProfiel(profielObj: unknown): boolean {
+  const profiel = profielObj && typeof profielObj === 'object'
+    ? profielObj as { voertuigType?: unknown; voertuig?: unknown; gekozenHuurVoertuig?: { type?: unknown; title?: unknown } }
+    : {};
+  const voertuigType = String(profiel.voertuigType || profiel.voertuig || '').toLowerCase();
+  const huurType = String(profiel.gekozenHuurVoertuig?.type || profiel.gekozenHuurVoertuig?.title || '').toLowerCase();
+  const waarden = `${voertuigType} ${huurType}`;
+  if (waarden.includes('camper') || waarden.includes('caravan')) return false;
+  return waarden.includes('auto');
+}
+
 function sfeerPrioriteitTekst(sfeerRaw: unknown): string {
   const sfeer = (Array.isArray(sfeerRaw) ? sfeerRaw : []).map((s) => String(s || '').toLowerCase());
   const regels: string[] = [];
@@ -496,6 +507,7 @@ export async function POST(request: Request) {
               includeDumpstations,
               includeToilets: true,
               includeParking: true,
+              parkeergaragesToegestaan: isAutoProfiel(profielObj),
               vertrekPunt,
               minAfstandVertrekKm: 25,
             }).catch(() => []),

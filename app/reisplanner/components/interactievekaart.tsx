@@ -68,6 +68,8 @@ interface InteractieveKaartProps {
   /** Minimale profielcontext voor routevoorzieningen (voertuig, campings, landen). */
   reisProfiel?: {
     voertuigType?: string;
+    reisStijl?: string;
+    gekozenHuurVoertuig?: unknown;
     campingStrategie?: string;
     campingOvernachtingen?: boolean;
     multiCountryLijst?: unknown;
@@ -338,7 +340,7 @@ export default function InteractieveKaart({
   onRouteCalculated,
 }: InteractieveKaartProps) {
   const voertuigSleutel = JSON.stringify(voertuig || {});
-  const savedVoorzieningenVersieSleutel = `rx_voorzieningen_dataset_versie_v11:${String(bestemming || '').toLowerCase()}`;
+  const savedVoorzieningenVersieSleutel = `rx_voorzieningen_dataset_versie_v12:${String(bestemming || '').toLowerCase()}`;
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
   const tileLayerRef = useRef<any>(null);
@@ -506,7 +508,7 @@ export default function InteractieveKaart({
   const [savedVoorzieningenBijwerken, setSavedVoorzieningenBijwerken] = useState(() => {
     if (!isOpgeslagenReis || typeof window === 'undefined') return false;
     try {
-      return window.localStorage.getItem(savedVoorzieningenVersieSleutel) !== 'v11';
+      return window.localStorage.getItem(savedVoorzieningenVersieSleutel) !== 'v12';
     } catch {
       return false;
     }
@@ -563,7 +565,7 @@ export default function InteractieveKaart({
       if (onReisvoorzieningenChange) {
         await onReisvoorzieningenChange(samen);
         if (savedVoorzieningenBijwerken) {
-          try { window.localStorage.setItem(savedVoorzieningenVersieSleutel, 'v11'); } catch { /* ignore */ }
+          try { window.localStorage.setItem(savedVoorzieningenVersieSleutel, 'v12'); } catch { /* ignore */ }
           setSavedVoorzieningenBijwerken(false);
         }
         if (!opties.stil) setToast(`ReX vond ${nieuw.length} voorzieningen langs de route`);
@@ -1879,10 +1881,6 @@ export default function InteractieveKaart({
                     </span>
                     <span className="text-gray-400 font-medium">
                       {voorzieningen.filter((v) => v.type === 'parkeerplaats').length}
-                      {(() => {
-                        const geschikt = voorzieningen.filter((v) => v.type === 'parkeerplaats' && (v.camperGeschikt || v.caravanGeschikt)).length;
-                        return geschikt > 0 ? ` (${geschikt} camper/caravan)` : '';
-                      })()}
                     </span>
                   </button>
                   <button
@@ -2620,10 +2618,6 @@ export default function InteractieveKaart({
                   </span>
                   <span className="text-[10px] text-gray-400 font-bold">
                     {voorzieningen.filter((v) => v.type === 'parkeerplaats').length}
-                    {(() => {
-                      const geschikt = voorzieningen.filter((v) => v.type === 'parkeerplaats' && (v.camperGeschikt || v.caravanGeschikt)).length;
-                      return geschikt > 0 ? ` (${geschikt} camper/caravan)` : '';
-                    })()}
                   </span>
                 </button>
                 <button

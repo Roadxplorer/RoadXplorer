@@ -3482,6 +3482,8 @@ export default function ReisDashboard({
             isOpgeslagenReis={Boolean(isOpgeslagenReis)}
             reisProfiel={{
               voertuigType: profiel?.voertuigType,
+              reisStijl: profiel?.reisStijl,
+              gekozenHuurVoertuig: profiel?.gekozenHuurVoertuig,
               campingStrategie: profiel?.campingStrategie,
               campingOvernachtingen: profiel?.campingOvernachtingen,
               multiCountryLijst: profiel?.multiCountryLijst,

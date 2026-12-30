@@ -18,6 +18,8 @@ interface OsmVoorzieningenOpties {
   includeToilets?: boolean;
   /** Openbare parkeerplaatsen (met camper/caravan-tagmarkering) meenemen. */
   includeParking?: boolean;
+  /** Parkeergarages (multi-storey/underground) meenemen; alleen bij expliciete auto-keuze. */
+  parkeergaragesToegestaan?: boolean;
   /** Vertrekpunt; praktische voorzieningen te dicht bij het vertrek worden overgeslagen. */
   vertrekPunt?: Punt;
   minAfstandVertrekKm?: number;
@@ -153,7 +155,8 @@ function leesOsmElementen(
   includeGratisOvernachten: boolean,
   includeDumpstations: boolean,
   includeToilets: boolean,
-  includeParking: boolean
+  includeParking: boolean,
+  parkeergaragesToegestaan: boolean
 ): Reisvoorziening[] {
   const kandidaten: OsmKandidaat[] = [];
   const gezienIds = new Set<string>();
@@ -198,9 +201,11 @@ function leesOsmElementen(
       && !['private', 'no', 'customers'].includes(access)
       && tag('fixme') === ''
       && idBestaand;
+    const parkingType = tag('parking').toLowerCase();
     const isParking = includeParking
       && amenity === 'parking'
       && !['private', 'no', 'customers'].includes(access)
+      && (parkeergaragesToegestaan || !['multi-storey', 'underground'].includes(parkingType))
       && tag('fixme') === ''
       && idBestaand;
     if (!isFerry && !isFuel && !isSupermarkt && !isDumpstation && !isGratisOvernachten && !isToilet && !isParking) continue;
@@ -381,13 +386,17 @@ async function haalGroepVoorzieningen(
   includeGratisOvernachten: boolean,
   includeDumpstations: boolean,
   includeToilets: boolean,
-  includeParking: boolean
+  includeParking: boolean,
+  parkeergaragesToegestaan: boolean
 ): Promise<Reisvoorziening[]> {
   const bboxes = punten.map((p) => bboxVoorPunt(p, radiusKm));
   const ferrySig = includeFerries
     ? ferryHints.map((hint) => hint.tokens.join('-')).join('|')
     : 'geen-ferry';
-  const cacheKey = `osm:voorzieningen:v11:${radiusKm}:${includeGratisOvernachten ? 'gratis' : 'geen-gratis'}:${includeDumpstations ? 'dump' : 'geen-dump'}:${includeToilets ? 'toilet' : 'geen-toilet'}:${includeParking ? 'parking' : 'geen-parking'}:${ferrySig}:${bboxes.map((b) => b.key).join('|')}`;
+  const parkingSig = includeParking
+    ? (parkeergaragesToegestaan ? 'parking-garage-ja' : 'parking-garage-nee')
+    : 'geen-parking';
+  const cacheKey = `osm:voorzieningen:v12:${radiusKm}:${includeGratisOvernachten ? 'gratis' : 'geen-gratis'}:${includeDumpstations ? 'dump' : 'geen-dump'}:${includeToilets ? 'toilet' : 'geen-toilet'}:${parkingSig}:${ferrySig}:${bboxes.map((b) => b.key).join('|')}`;
   const nu = Date.now();
 
   try {
@@ -426,7 +435,7 @@ async function haalGroepVoorzieningen(
   try {
     const data = await fetchOverpassJson(query, 18_000);
     if (!data) return [];
-    const items = leesOsmElementen(data?.elements, punten, ferryHints, includeGratisOvernachten, includeDumpstations, includeToilets, includeParking);
+    const items = leesOsmElementen(data?.elements, punten, ferryHints, includeGratisOvernachten, includeDumpstations, includeToilets, includeParking, parkeergaragesToegestaan);
     if (items.length > 0) {
       const expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
       await db
@@ -463,6 +472,7 @@ export async function haalOsmVoorzieningen(
   const includeDumpstations = opties.includeDumpstations === true;
   const includeToilets = opties.includeToilets === true;
   const includeParking = opties.includeParking !== false;
+  const parkeergaragesToegestaan = opties.parkeergaragesToegestaan === true;
   const vertrekPunt = opties.vertrekPunt || basis[0] || null;
   const minAfstandVertrekKm = opties.minAfstandVertrekKm ?? 25;
   const routePunten = kiesRoutePunten(basis, Math.max(2, opties.maxPunten || 20));
@@ -479,7 +489,7 @@ export async function haalOsmVoorzieningen(
   for (let i = 0; i < groepen.length; i += MAX_PARALLELE_OVERPASS_CALLS) {
     const batch = groepen.slice(i, i + MAX_PARALLELE_OVERPASS_CALLS);
     const deel = await Promise.all(
-      batch.map((groep) => haalGroepVoorzieningen(groep, radiusKm, db, includeFerries, ferryHints, includeGratisOvernachten, includeDumpstations, includeToilets, includeParking))
+      batch.map((groep) => haalGroepVoorzieningen(groep, radiusKm, db, includeFerries, ferryHints, includeGratisOvernachten, includeDumpstations, includeToilets, includeParking, parkeergaragesToegestaan))
     );
     resultaten.push(...deel);
   }
