@@ -9,9 +9,9 @@ export { ReisKamer, RateLimiter } from './workers/durable-objects';
 const CSP_REPORT_ONLY = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://unpkg.com https://cdn.jsdelivr.net https://*.daily.co https://*.livekit.cloud",
-  "style-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net",
+  "style-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net https://fonts.googleapis.com",
   "img-src 'self' data: blob: https:",
-  "font-src 'self' data:",
+  "font-src 'self' data: https://fonts.gstatic.com",
   "connect-src 'self' https: wss:",
   "media-src 'self' blob: https://*.daily.co https://*.livekit.cloud",
   "frame-src 'self' https://*.daily.co https://*.livekit.cloud",

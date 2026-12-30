@@ -163,6 +163,12 @@ const dagLabel = (dag: any, idx: number): string => {
 const dagEindpuntQuery = (dag: any): string =>
   dag?.eindpunt || dag?.naar || dag?.bestemming || dag?.locatie || dag?.plaats || '';
 
+const dagEindpuntCoords = (dag: any): LatLng | null => {
+  const lat = num(dag?.eindpuntLat ?? dag?.eindpuntCoords?.lat ?? dag?.eindpunt_coords?.lat);
+  const lng = num(dag?.eindpuntLng ?? dag?.eindpuntCoords?.lng ?? dag?.eindpunt_coords?.lng);
+  return lat !== null && lng !== null ? [lat, lng] : null;
+};
+
 /** Staat deze highlight al in de planning van een dag? */
 const dagBevatHighlight = (dag: any, naam: string): boolean => {
   const n = (naam || '').toLowerCase().trim();
@@ -576,9 +582,16 @@ export default function InteractieveKaart({
     [voorzieningen, geplandeFerryHints, showFerry, showTankstation, showSupermarkt, showCamperplaats, showDumpstation, showToilet, laagZichtbaar.campings, verborgenMarkers, kaartDag]
   );
 
-  const destFallback: LatLng = bestemming.toLowerCase().includes('noorwegen')
-    ? [60.472, 8.4689]
-    : [45.4642, 9.19];
+  const laatsteDagCoordVoorWeergave = (() => {
+    const laatsteDag = dagLijst[dagLijst.length - 1];
+    const coord = pickCoords(laatsteDag) || dagEindpuntCoords(laatsteDag);
+    if (coord) return coord;
+    const vLat = num(reisProfiel?.vertrekLat);
+    const vLng = num(reisProfiel?.vertrekLng);
+    if (vLat !== null && vLng !== null) return [vLat, vLng] as LatLng;
+    return bestemming.toLowerCase().includes('noorwegen') ? [60.472, 8.4689] as LatLng : [52.0907, 5.1214] as LatLng;
+  })();
+  const destFallback: LatLng = laatsteDagCoordVoorWeergave;
 
   /* ---------- Leaflet dynamisch laden (SSR-veilig) ---------- */
   useEffect(() => {
@@ -671,7 +684,7 @@ export default function InteractieveKaart({
         }
       } else {
         const q = dagEindpuntQuery(dag);
-        const c = pickCoords(dag);
+        const c = pickCoords(dag) || dagEindpuntCoords(dag);
         if (q || c) {
           list.push({
             key: `dag-${idx}`,
@@ -685,11 +698,21 @@ export default function InteractieveKaart({
         }
       }
     });
-    list.push({ key: 'dest', kind: 'dest', label: bestemming || 'Bestemming', query: bestemming, coords: null });
+    const laatsteDag = dagLijst[dagLijst.length - 1];
+    const laatsteCoord = pickCoords(laatsteDag) || dagEindpuntCoords(laatsteDag);
+    const laatsteNaam = dagEindpuntQuery(laatsteDag) || bestemming || 'Bestemming';
+    list.push({
+      key: 'dest',
+      kind: 'dest',
+      label: laatsteCoord ? laatsteNaam : (bestemming || 'Bestemming'),
+      query: laatsteCoord ? '' : bestemming,
+      coords: laatsteCoord,
+    });
     return list;
   }, [dagLijst, vertrek, bestemming]);
 
   const highlights: HighlightItem[] = useMemo(() => {
+    // (corridor filtering gebeurt in het dashboard en via routepunten hieronder)
     const perNaam = new Map<string, HighlightItem>();
     const voegToe = (h: any, dagIdx?: number) => {
       const naam = String(h?.naam || h?.titel || h?.name || '').trim();
@@ -975,7 +998,7 @@ export default function InteractieveKaart({
       bewaarde.routeKey === routeKey ||
       (!bewaarde.routeKey && bewaarde.source === 'ors' && bewaarde.voertuigSpecifiek)
     ));
-    if (bewaarde && (bewaardeBruikbaar || isOpgeslagenReis)) {
+    if (bewaarde && bewaardeBruikbaar) {
       setRouteLine(bewaarde.geometry as LatLng[]);
       setRouteSource(
         bewaarde.source === 'ors' || bewaarde.source === 'osrm' || bewaarde.source === 'estimate'

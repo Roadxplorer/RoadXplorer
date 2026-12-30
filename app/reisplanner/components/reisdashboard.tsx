@@ -82,6 +82,7 @@ import { getConcreteWandelingen } from '../wandelingen';
 import { parseReisvoorzieningen, type Reisvoorziening } from '../reisvoorzieningen';
 
 import { HIGHLIGHT_CATEGORIE_FILTERS, bepaalToegestaneHighlightCategorieen, normaliseerHighlightCategorie } from '../highlight-categorie';
+import { filterHighlightsOpRoute } from '../highlight-ligging';
 import { getCampingLinks } from '@/lib/campinglinks';
 import { bepaalVerblijfType, isHotelVerblijf, verblijfTypeLabel } from '@/lib/verblijf';
 import { getVerblijfLinks } from '@/lib/verblijflinks';
@@ -262,8 +263,14 @@ export default function ReisDashboard({
     }
     if (Array.isArray(profiel?.interessanteBezienswaardighedenKaart)) {
       const remoteHighlights = profiel.interessanteBezienswaardighedenKaart;
-      if (JSON.stringify(remoteHighlights) !== JSON.stringify(highlightsLijst)) {
-        setHighlightsLijst(normaliseerHighlightFotos(clone(remoteHighlights)));
+      const dagenVoorFilter = remote && remote.length > 0 ? remote : dagLijst;
+      const gefilterd = filterHighlightsOpRoute(
+        normaliseerHighlightFotos(clone(remoteHighlights)),
+        dagenVoorFilter,
+        { vertrekLat: profiel?.vertrekLat, vertrekLng: profiel?.vertrekLng, maxAfstandKm: 45 }
+      );
+      if (JSON.stringify(gefilterd) !== JSON.stringify(highlightsLijst)) {
+        setHighlightsLijst(gefilterd);
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -539,7 +546,11 @@ export default function ReisDashboard({
     const src = Array.isArray(profiel?.interessanteBezienswaardighedenKaart)
       ? profiel.interessanteBezienswaardighedenKaart
       : [];
-    return normaliseerHighlightFotos(clone(src));
+    return filterHighlightsOpRoute(
+      normaliseerHighlightFotos(clone(src)),
+      dagLijst,
+      { vertrekLat: profiel?.vertrekLat, vertrekLng: profiel?.vertrekLng, maxAfstandKm: 45 }
+    );
   });
 
   const [checklist, setChecklist] = useState<any[]>(() => {

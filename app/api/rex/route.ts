@@ -65,7 +65,8 @@ const ABSOLUTE_HIGHLIGHT_RUBRIC = `ABSOLUTE-HIGHLIGHT-REGEL (verplicht):
 - Elke highlight MOET aantoonbaar aansluiten op minimaal één geselecteerde wens, interesse of sfeer. Geen match = weglaten.
 - VERZIN NOOIT reviewcijfers, sterren, reviewaantallen of citaten. Beschrijf alleen echte, controleerbare kenmerken.
 - Geef per highlight verplicht: "absoluteHighlight": true, "kwaliteitsscore" (0-100, intern selectiecijfer dat >= ${ABSOLUTE_HIGHLIGHT_MIN_SCORE} moet zijn), "matchReden" (benoem de geselecteerde wens/interesse waaraan het voldoet) en "categorie" exact één van: ${HIGHLIGHT_CATEGORIEEN.join(' | ')}. Twijfel je? Laat de highlight dan weg.
-- Categoriseer inhoudelijk: een waterval is "Waterval", tenzij het highlight expliciet een wandelroute naar de waterval is (dan "Wandeling"). Natuur, watervallen, uitzichtpunten en wandelroutes horen nooit onder "Cultuur" tenzij het echt om een culturele bezienswaardigheid gaat.`;
+- Categoriseer inhoudelijk: een waterval is "Waterval", tenzij het highlight expliciet een wandelroute naar de waterval is (dan "Wandeling"). Natuur, watervallen, uitzichtpunten en wandelroutes horen nooit onder "Cultuur" tenzij het echt om een culturele bezienswaardigheid gaat.
+- Neem alleen highlights op die realistisch op of dicht bij de geplande route liggen (korte omweg, max. circa 45 min / 40 km) en haalbaar zijn binnen de reisdatums. Laat verre uithoeken of meerdaagse uitstapjes die niet in de route passen volledig weg.`;
 
 function parseBezoektijdUren(highlight: any): number {
   const direct = Number(highlight?.bezoektijdUur ?? highlight?.geschatteTijdUur ?? highlight?.bezoekduurUur);
