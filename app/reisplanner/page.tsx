@@ -2249,8 +2249,33 @@ export default function ReisplannerPage() {
       // daardoor ruim binnen de Cloudflare-requestlimiet; de dagplanning,
       // highlights en voorzieningen worden daarna samengevoegd.
       const totaalDagen = Math.max(1, Number(aiProfiel?.totaalNachten) || 7);
-      const chunkGrootte = totaalDagen > 7 ? 8 : totaalDagen;
-      const MAX_POGINGEN_PER_DEEL = 6;
+      const chunkGrootte = totaalDagen > 8 ? Math.min(14, Math.ceil(totaalDagen / 2)) : totaalDagen;
+      const MAX_POGINGEN_PER_DEEL = 3;
+      const fetchExtra = async (payload: Record<string, unknown>) => {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 90_000);
+        try {
+          const res = await fetch('/api/rex', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify(payload),
+          });
+          clearTimeout(timeoutId);
+          const data = await res.json().catch(() => null);
+          return res.ok && data?.success ? data : null;
+        } catch {
+          clearTimeout(timeoutId);
+          return null;
+        }
+      };
+      const highlightsPromise = totaalDagen > 7
+        ? fetchExtra({
+            actie: 'haal_bezienswaardigheden',
+            profiel: aiProfiel,
+            bestemming: aiProfiel?.bestemming || displayBestemming || '',
+          })
+        : null;
       let deelStart = 1;
       let laatsteAiFout = '';
       const verzameldeDagen: any[] = [];
@@ -2277,7 +2302,7 @@ export default function ReisplannerPage() {
             return;
           }
           const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 75_000);
+          const timeoutId = setTimeout(() => controller.abort(), 90_000);
           try {
             const response = await fetch('/api/rex', {
               method: 'POST',
@@ -2347,7 +2372,7 @@ export default function ReisplannerPage() {
           }
           if (!deelGelukt && poging < MAX_POGINGEN_PER_DEEL) {
             // Exponentiële backoff met jitter voor tijdelijke AI-drukte.
-            const wachttijd = Math.min(3000 + poging * 3500, 20_000) + Math.floor(Math.random() * 1200);
+            const wachttijd = Math.min(1500 + poging * 2000, 8000) + Math.floor(Math.random() * 800);
             await new Promise((resolve) => setTimeout(resolve, wachttijd));
           }
         }
@@ -2359,40 +2384,29 @@ export default function ReisplannerPage() {
         deelStart = deelEind + 1;
       }
 
-      // Bij opgesplitste lange reizen zijn highlights en voorzieningen apart
-      // opgehaald; zo blijft elke individuele AI-call kort en betrouwbaar.
-      if (totaalDagen > 7) {
-        const fetchExtra = async (payload: Record<string, unknown>) => {
-          const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 70_000);
-          try {
-            const res = await fetch('/api/rex', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              signal: controller.signal,
-              body: JSON.stringify(payload),
-            });
-            clearTimeout(timeoutId);
-            const data = await res.json().catch(() => null);
-            return res.ok && data?.success ? data : null;
-          } catch {
-            clearTimeout(timeoutId);
-            return null;
-          }
-        };
-        // Alleen highlights ophalen; routevoorzieningen worden pas lazy geladen
-        // wanneer de kaart/dashboard ze nodig heeft (scheelt veel wachttijd).
-        const highlightsData = await fetchExtra({
-          actie: 'haal_bezienswaardigheden',
-          profiel: aiProfiel,
-          bestemming: aiProfiel?.bestemming || displayBestemming || '',
-        });
+      const mergeHighlights = (highlightsData: any) => {
+        let toegevoegd = false;
         for (const h of Array.isArray(highlightsData?.highlights) ? highlightsData.highlights : []) {
           const key = String(h?.naam || h?.titel || '').trim().toLowerCase();
           if (key && !highlightKeys.has(key)) {
             highlightKeys.add(key);
             verzameldeHighlights.push(h);
+            toegevoegd = true;
           }
+        }
+        return toegevoegd;
+      };
+      // Highlights zijn parallel aan de dagplanning gestart. Wacht er hooguit
+      // kort op zodat het dashboard vrijwel direct kan verschijnen.
+      let highlightsVoorDashboardGemerged = false;
+      if (highlightsPromise) {
+        const snel = await Promise.race([
+          highlightsPromise,
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 1200)),
+        ]);
+        if (snel) {
+          mergeHighlights(snel);
+          highlightsVoorDashboardGemerged = true;
         }
       }
 
@@ -2461,6 +2475,15 @@ export default function ReisplannerPage() {
       // Achtergrondverrijking: mag het dashboard nooit blokkeren.
       void (async () => {
         try {
+          if (highlightsPromise && !highlightsVoorDashboardGemerged) {
+            const highlightsData = await highlightsPromise;
+            if (highlightsData && mergeHighlights(highlightsData)) {
+              setProfiel((prev: any) => ({
+                ...prev,
+                interessanteBezienswaardighedenKaart: [...verzameldeHighlights],
+              }));
+            }
+          }
           const verrijkteDagen = await verrijkOvernachtingenMetEchteData(profiel, basisDagen, {
             onUpdate: (tussen) => {
               setProfiel((prev: any) => ({ ...prev, dagPlanningsLijst: tussen }));

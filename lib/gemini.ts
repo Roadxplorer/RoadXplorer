@@ -126,7 +126,7 @@ Antwoord UITSLUITEND als JSON:
         generationConfig: {
           temperature: 0.2,
           responseMimeType: 'application/json',
-          maxOutputTokens: 3000,
+          maxOutputTokens: 4000,
         },
       },
       45_000

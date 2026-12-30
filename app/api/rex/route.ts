@@ -169,11 +169,14 @@ async function verrijkHighlightsMetFotos(
   const keys = [...namen.keys()];
   const fotos: Record<string, string | null> = {};
   try {
-    for (let i = 0; i < keys.length; i += 12) {
-      const chunk = keys.slice(i, i + 12);
-      const res = await verrijkFotos(chunk.map((key) => ({ key, naam: namen.get(key) || key })));
-      Object.assign(fotos, res);
-    }
+    const chunks: string[][] = [];
+    for (let i = 0; i < keys.length; i += 12) chunks.push(keys.slice(i, i + 12));
+    const resultaten = await Promise.all(
+      chunks.map((chunk) =>
+        verrijkFotos(chunk.map((key) => ({ key, naam: namen.get(key) || key }))).catch(() => ({}))
+      )
+    );
+    resultaten.forEach((res) => Object.assign(fotos, res));
   } catch {
     /* foto's zijn optioneel; plan blijft werken */
   }
@@ -1099,9 +1102,9 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
 - ${vorigeEindpunt ? `De vorige dag eindigde in ${vorigeEindpunt}; laat dag ${deelStart} hier logisch op aansluiten.` : `Start de reis vanuit ${vertrek}.`}
 - Nummer de dagen exact als "Dag ${deelStart}" tot en met "Dag ${deelEind}".
 - Laat 'interessanteBezienswaardighedenKaart' en 'reisvoorzieningen' in deze deelstap leeg ([]); die worden apart opgehaald. Richt je volledig op de dagplanning.
-- Zorg voor 2-3 concrete wandelroutes per dag in deze deelplanning.
+- Zorg voor 1-2 concrete wandelroutes per dag in deze deelplanning (houd de JSON compact).
 - Laat "interesseBezienswaardighedenKaart" leeg ([]) en laat "reisvoorzieningen" leeg ([]); die worden apart opgehaald.
-- Geef per dag 1-3 absolute highlights in "extraHighlights" die aan de ABSOLUTE-HIGHLIGHT-REGEL voldoen (niet meer).`
+- Geef per dag maximaal 1-2 absolute highlights in "extraHighlights" die aan de ABSOLUTE-HIGHLIGHT-REGEL voldoen (niet meer).`
         : '';
 
       const prompt = `Je bent ReX, de exclusieve AI-roadtrip-expert en gecertificeerd route-architect van RoadXplorer.
@@ -1136,7 +1139,7 @@ ${reistempoInstructie ? `- Reistempo-regel (verplicht): ${reistempoInstructie}` 
 - Campingvoorkeur: ${campingVoorkeur}
 - Tolwegenvoorkeur: ${tolwegenVoorkeur}
 ${isSteden ? '- De reiziger heeft voorkeur voor steden/cultuur: kies overnachtingen en camperparkings die goed bereikbaar zijn voor stadsbezoeken, met P+R of openbaar vervoer naar het centrum.' : ''}
-${isNatuur ? '- De reiziger houdt van natuur en off-grid: kies campings aan meren, rivieren, bergen en panoramische natuurparken. **Belangrijk: plan per dag minimaal TWEE actieve wandelingen/natuurwandelingen met realistische wandeltijden (bijv. 1.5-3 uur per wandeling), niet alleen korte stops.**' : ''}
+${isNatuur ? '- De reiziger houdt van natuur en off-grid: kies campings aan meren, rivieren, bergen en panoramische natuurparken. Plan per dag 1-2 actieve wandelingen/natuurwandelingen met realistische wandeltijden.' : ''}
 
 REISGEZELSCHAP & VOERTUIG:
 - Reizigers: ${totaalReizigers} personen ${sanitizedProfiel?.aantalKinderen ? `inclusief ${sanitizedProfiel.aantalKinderen} kinderen` : ''}
@@ -1156,8 +1159,8 @@ STRIKTE EISEN VOOR RIJKE OUTPUT:
 2. Reële afstanden in kilometers en reële camper-reistijden in uren (campers rijden gemiddeld 75-90 km/u op hoofdwegen).
 3. OVERNACHTINGEN: Kies GEEN campings, hotels, B&B's of vakantiehuizen en verzin GEEN overnachtingscoördinaten. Laat acsiCamping overal weg/null; de server vult echte overnachtingen uit D1/TradeTracker/OpenStreetMap in. De overnachting is altijd de allerlaatste stop van de dag (na ochtend, middag, highlights en wandelingen).
 4. Echte, herkenbare wandelroutes met de officiële trailnaam, een concreet trailhead/startpunt (parkeerplaats of nabijgelegen dorp), reële afstand (km), wandeltijd en intensiteit. Gebruik geen generieke namen zoals "Natuurwandeling" of "Alternatieve wandeling" en verzin geen routes.
-5. PER DAG: voeg in "extraHighlights" alleen absolute highlights toe die bij die dag/etappe horen en voldoen aan de ABSOLUTE-HIGHLIGHT-REGEL hierboven (minimaal 1-2 op bestemmingsdagen, geen zwakke opvulling; op doorreis-/terugreisdagen alleen volgens de reistempo-regel). Geef per highlight: naam, "categorie" exact uit ${HIGHLIGHT_CATEGORIEEN.join('|')}, beschrijving, realistische "bezoektijd", ECHTE GPS-coördinaten "lat" en "lng", "plaats", "absoluteHighlight": true, "kwaliteitsscore" (>= ${ABSOLUTE_HIGHLIGHT_MIN_SCORE}), "matchReden" (welke gekozen wens/interesse), en de eilandvelden "island", "ferryNodig", "ferryNaam", "ferryMaatschappij", "ferryVertrekhaven", "ferryAankomsthaven" (alleen invullen als het om een echte ferryverbinding gaat; anders false/leeg).
-6. PER DAG: voeg 3 tot 4 "wandeling" objecten toe (dus meerdere opties per dag). Elke route heeft een bestaande, specifieke naam, startpunt, korte routeomschrijving, afstand in km, duur in uren/minuten, intensiteit en wandeltijd. Kies routes die daadwerkelijk bij de plaats/regio van die dag liggen. Als je geen concrete route kunt noemen, laat die wandeling weg in plaats van een naam of afstand te verzinnen. Varieer tussen eenvoudige en uitdagende routes. **BELANGRIJK: genereer over de HELE reis MINIMAAL 20 concrete wandelroutes in totaal (verdeel ze over de dagen; 3-4 per dag waar mogelijk). Het totale aantal wandelingen in de response mag nooit onder de 20 komen.**
+5. PER DAG: voeg in "extraHighlights" alleen absolute highlights toe die bij die dag/etappe horen en voldoen aan de ABSOLUTE-HIGHLIGHT-REGEL hierboven (minimaal 1 op bestemmingsdagen, geen zwakke opvulling; op doorreis-/terugreisdagen alleen volgens de reistempo-regel). Geef per highlight: naam, "categorie" exact uit ${HIGHLIGHT_CATEGORIEEN.join('|')}, beschrijving, realistische "bezoektijd", ECHTE GPS-coördinaten "lat" en "lng", "plaats", "absoluteHighlight": true, "kwaliteitsscore" (>= ${ABSOLUTE_HIGHLIGHT_MIN_SCORE}), "matchReden" (welke gekozen wens/interesse), en de eilandvelden "island", "ferryNodig", "ferryNaam", "ferryMaatschappij", "ferryVertrekhaven", "ferryAankomsthaven" (alleen invullen als het om een echte ferryverbinding gaat; anders false/leeg).
+6. PER DAG: voeg 1 tot 2 "wandeling" objecten toe (compacte JSON). Elke route heeft een bestaande, specifieke naam, startpunt, korte routeomschrijving, afstand in km, duur in uren/minuten, intensiteit en wandeltijd. Kies routes die daadwerkelijk bij de plaats/regio van die dag liggen. Als je geen concrete route kunt noemen, laat die wandeling weg in plaats van een naam of afstand te verzinnen. Varieer tussen eenvoudige en uitdagende routes. **BELANGRIJK: genereer over de HELE reis MINIMAAL 20 concrete wandelroutes in totaal (verdeel ze over de dagen; 3-4 per dag waar mogelijk). Het totale aantal wandelingen in de response mag nooit onder de 20 komen.**
 7. In "interessanteBezienswaardighedenKaart": genereer 15-25 ECHTE absolute highlights/sights langs de hele route met ECHTE GPS lat en lng coördinaten, verspreid over alle dagen/regio's, die voldoen aan de ABSOLUTE-HIGHLIGHT-REGEL (alleen top-highlights met hoge publieke reputatie/reviews, match met wensen/interesses/sfeer; geen opvulling of verzonnen plekken; velden "absoluteHighlight": true, "kwaliteitsscore" >= ${ABSOLUTE_HIGHLIGHT_MIN_SCORE}, "matchReden", "categorie" exact uit ${HIGHLIGHT_CATEGORIEEN.join('|')}). Vul "aanbevolenDag" in (dagnummer) en dezelfde eiland-/ferryvelden ("island", "ferryNodig", "ferryNaam", "ferryMaatschappij", "ferryVertrekhaven", "ferryAankomsthaven") in. Eilandhighlights alleen opnemen als ze uitzonderlijk genoeg zijn voor een veerbootovertocht én de ferryverbinding echt bestaat; vermeld dan de echte ferrygegevens. Anders een sterk vasteland-alternatief kiezen. STRICT: alle highlights MOETEN liggen in het land(en) dat de reiziger heeft gekozen (${landen}). Geen enkele highlight buiten de gekozen bestemming/landen. Verifieer dat elke GPS-coördinaat binnen de grenzen van de gekozen land(en) valt.
 8. Maak beschrijvingen concreet en nuttig (waarom bijzonder, wat te doen/zien), niet vaag.
 9. Ochtendactiviteit en middagactiviteit moeten gebaseerd zijn op WAARHEID en bestaande locaties/plaatsen. Verzin geen fictieve activiteiten, routes of bestemmingen. Elke activiteit moet een reële, bestaande locatie zijn die in het gekozen land/regio ligt.
@@ -1273,7 +1276,7 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
             maxOutputTokens: isDeel ? 18000 : 65536,
           },
         },
-        isDeel ? 45_000 : 90_000
+        isDeel ? 55_000 : 90_000
       );
 
       const textResult = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
@@ -1311,7 +1314,7 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
       // Garandeer minimaal 10 concrete wandelingen over de hele reis: zo niet, vraag aanvullende trails op.
       const telWandelingen = (dagen: any[]) =>
         dagen.reduce((n, d) => n + getConcreteWandelingen(d?.wandeling).length, 0);
-      if (!isDeel && telWandelingen(dagenMetWandelingen as any[]) < 10) {
+      if (!isDeel && telWandelingen(dagenMetWandelingen as any[]) < 4) {
         try {
           const dagNamen = (dagenMetWandelingen as any[])
             .map((d, i) => `${i + 1}. ${d?.titel || d?.eindpunt || `Dag ${i + 1}`}`)
@@ -1321,7 +1324,7 @@ dagen:
 ${dagNamen}
 
 Geef exact deze JSON: { "dagen": [ { "dagIndex": 0, "wandeling": [ { "naam": "Echte trailnaam", "startpunt": "Trailhead/parkeerplaats", "beschrijving": "Korte routeomschrijving", "afstandKm": 8, "wandeltijd": "2 uur", "intensiteit": "Matig" } ] } ] }
-Verzin niets; gebruik bestaande routes. Lever MINIMAAL ${Math.max(10 - telWandelingen(dagenMetWandelingen as any[]), 1)} extra concrete wandelroutes in totaal, verdeeld over de dagen.`;
+Verzin niets; gebruik bestaande routes. Lever MINIMAAL ${Math.max(4 - telWandelingen(dagenMetWandelingen as any[]), 1)} extra concrete wandelroutes in totaal, verdeeld over de dagen.`;
           const data2 = await vraagGeminiMetFallback(apiKey, {
             contents: [{ parts: [{ text: extraPrompt }] }],
             generationConfig: { temperature: 0.6, responseMimeType: 'application/json', maxOutputTokens: 16384 },
