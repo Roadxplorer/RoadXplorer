@@ -70,7 +70,7 @@ import PremiumDashboardIcon from './premium-dashboard-icon';
 import { getConcreteWandelingen } from '../wandelingen';
 import { parseReisvoorzieningen, type Reisvoorziening } from '../reisvoorzieningen';
 import { bouwOfflineBundelHtml } from '../offline-bundle';
-import { HIGHLIGHT_CATEGORIE_FILTERS, normaliseerHighlightCategorie } from '../highlight-categorie';
+import { HIGHLIGHT_CATEGORIE_FILTERS, bepaalToegestaneHighlightCategorieen, normaliseerHighlightCategorie } from '../highlight-categorie';
 import { getCampingLinks } from '@/lib/campinglinks';
 import { bepaalVerblijfType, isHotelVerblijf, verblijfTypeLabel } from '@/lib/verblijf';
 import { getVerblijfLinks } from '@/lib/verblijflinks';
@@ -208,20 +208,33 @@ export default function ReisDashboard({
   // State — uitsluitend echte AI-data uit de planning. Geen vaste voorbeelddata:
   // ontbreekt de planning (nog), dan tonen we een laadscherm en blijft ReX
   // genereren tot er echte output is (zie het laad-/retry-effect hieronder).
+  const toegestaneHighlightCategorieen = bepaalToegestaneHighlightCategorieen({
+    specifiekeInteresses: profiel?.specifiekeInteresses,
+    sfeer: profiel?.sfeer,
+  });
+  const highlightPastBijInteresse = (hl: any) => {
+    if (!toegestaneHighlightCategorieen) return true;
+    const categorie = normaliseerHighlightCategorie(hl?.categorie, { naam: hl?.naam, beschrijving: hl?.beschrijving });
+    return toegestaneHighlightCategorieen.includes(categorie as any);
+  };
   const normaliseerDagFotos = (dagen: any[]) => (Array.isArray(dagen) ? dagen : []).map((dag: any) => ({
     ...dag,
     ...(typeof dag?.foto === 'string' ? { foto: normaliseerFotoUrl(dag.foto) } : {}),
     ...(Array.isArray(dag?.extraHighlights)
       ? {
-          extraHighlights: dag.extraHighlights.map((hl: any) => (
-            typeof hl?.foto === 'string' ? { ...hl, foto: normaliseerFotoUrl(hl.foto) } : hl
-          )),
+          extraHighlights: dag.extraHighlights
+            .filter(highlightPastBijInteresse)
+            .map((hl: any) => (
+              typeof hl?.foto === 'string' ? { ...hl, foto: normaliseerFotoUrl(hl.foto) } : hl
+            )),
         }
       : {}),
   }));
-  const normaliseerHighlightFotos = (highlights: any[]) => (Array.isArray(highlights) ? highlights : []).map((hl: any) => (
-    typeof hl?.foto === 'string' ? { ...hl, foto: normaliseerFotoUrl(hl.foto) } : hl
-  ));
+  const normaliseerHighlightFotos = (highlights: any[]) => (Array.isArray(highlights) ? highlights : [])
+    .filter(highlightPastBijInteresse)
+    .map((hl: any) => (
+      typeof hl?.foto === 'string' ? { ...hl, foto: normaliseerFotoUrl(hl.foto) } : hl
+    ));
 
   const [dagLijst, setDagLijst] = useState<any[]>(() => {
     const src = Array.isArray(profiel?.dagPlanningsLijst) ? profiel.dagPlanningsLijst : [];
@@ -3256,6 +3269,13 @@ export default function ReisDashboard({
             voertuig={maakRouteVoertuigContext(profiel || {})}
             rexUitgeschakeld={Boolean(rexUitgeschakeld)}
             isOpgeslagenReis={Boolean(isOpgeslagenReis)}
+            reisProfiel={{
+              voertuigType: profiel?.voertuigType,
+              campingStrategie: profiel?.campingStrategie,
+              campingOvernachtingen: profiel?.campingOvernachtingen,
+              multiCountryLijst: profiel?.multiCountryLijst,
+              bestemming: profiel?.bestemming || bestemming,
+            }}
             opgeslagenRoute={kaartRoute || (profiel as any)?.kaartRoute || null}
             onRouteCalculated={(route) => {
               setKaartRoute(route);
@@ -3876,7 +3896,9 @@ export default function ReisDashboard({
 
               {/* Categorie chips */}
               <div className="flex flex-wrap gap-1.5">
-                {HIGHLIGHT_CATEGORIE_FILTERS.map((cat) => (
+                {HIGHLIGHT_CATEGORIE_FILTERS
+                  .filter((cat) => cat === 'Alle' || !toegestaneHighlightCategorieen || toegestaneHighlightCategorieen.includes(cat as any))
+                  .map((cat) => (
                   <button
                     key={cat}
                     type="button"

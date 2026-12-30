@@ -10,6 +10,10 @@ interface OsmVoorzieningenOpties {
   extraFerryPunten?: Punt[];
   maxPunten?: number;
   ferryHints?: FerryPlanHint[];
+  /** Gratis legale overnachtingsplekken (tourism=caravan_site/camp_site met fee=no) meenemen. */
+  includeGratisOvernachten?: boolean;
+  /** Sanitaire dumpstations voor campers/caravans meenemen. */
+  includeDumpstations?: boolean;
 }
 
 interface OsmKandidaat {
@@ -138,7 +142,9 @@ function dichtstbijzijndePunt(lat: number, lng: number, punten: Punt[]): { idx: 
 function leesOsmElementen(
   elements: unknown,
   punten: Punt[],
-  ferryHints: FerryPlanHint[]
+  ferryHints: FerryPlanHint[],
+  includeGratisOvernachten: boolean,
+  includeDumpstations: boolean
 ): Reisvoorziening[] {
   const kandidaten: OsmKandidaat[] = [];
   const gezienIds = new Set<string>();
@@ -159,18 +165,34 @@ function leesOsmElementen(
     const lng = Number(element.lon ?? center?.lon);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
 
+    const amenity = tag('amenity').toLowerCase();
+    const tourism = tag('tourism').toLowerCase();
+    const feeWaarde = (tag('fee') || tag('charge')).toLowerCase();
     const isFerryRoute = tag('route').toLowerCase() === 'ferry';
-    const isFerryTerminal = tag('amenity').toLowerCase() === 'ferry_terminal';
+    const isFerryTerminal = amenity === 'ferry_terminal';
     const isFerry = isFerryRoute || isFerryTerminal;
-    const isFuel = tag('amenity').toLowerCase() === 'fuel';
+    const isFuel = amenity === 'fuel';
     const isSupermarkt = tag('shop').toLowerCase() === 'supermarket';
-    if (!isFerry && !isFuel && !isSupermarkt) continue;
+    const isDumpstation = amenity === 'sanitary_dump_station';
+    const isGratisOvernachten = includeGratisOvernachten
+      && (tourism === 'caravan_site' || tourism === 'camp_site')
+      && /^(no|0|false)$/.test(feeWaarde);
+    if (!isFerry && !isFuel && !isSupermarkt && !isDumpstation && !isGratisOvernachten) continue;
     if (isFerry && !includeFerries) continue;
+    if (isDumpstation && !includeDumpstations) continue;
     if (isFerryRoute && ['motor_vehicle', 'motorcar', 'vehicle'].some((sleutel) => tag(sleutel).toLowerCase() === 'no')) {
       continue;
     }
 
-    const type: ReisvoorzieningType = isFerry ? 'ferry' : isFuel ? 'tankstation' : 'supermarkt';
+    const type: ReisvoorzieningType = isFerry
+      ? 'ferry'
+      : isFuel
+        ? 'tankstation'
+        : isSupermarkt
+          ? 'supermarkt'
+          : isDumpstation
+            ? 'dumpstation'
+            : 'camperplaats';
     const operator = tag('operator') || tag('brand');
     const brand = tag('brand');
     const from = tag('from') || tag('ferry:from') || tag('route:from');
@@ -187,6 +209,8 @@ function leesOsmElementen(
     }
     if (!naam && isFuel) naam = brand || operator;
     if (!naam && isSupermarkt) naam = brand || operator;
+    if (!naam && isDumpstation) naam = operator ? `Dumpstation ${operator}` : 'Dumpstation';
+    if (!naam && isGratisOvernachten) naam = operator ? `Gratis camperplaats ${operator}` : 'Gratis camperplaats';
     if (!naam) continue;
 
     if (isFerry) {
@@ -205,9 +229,19 @@ function leesOsmElementen(
     const delen: string[] = [];
     if (isFerry) {
       if (operator && operator !== naam) delen.push(`Exploitant: ${operator}`);
-      if (from || to) delen.push(`Route: ${[from, to].filter(Boolean).join(' → ')}`);
+      if (from || to) delen.push(`Route: ${[from, to].filter(Boolean).join(' – ')}`);
       if (tag('duration')) delen.push(`Vaartijd: ${tag('duration')}`);
       if (isFerryTerminal) delen.push('Veerterminal / opstapplaats');
+    } else if (isDumpstation) {
+      delen.push('Sanitair dumpstation voor campers en caravans');
+      if (operator && operator !== naam) delen.push(`Exploitant: ${operator}`);
+      if (tag('opening_hours')) delen.push(`Openingstijden: ${tag('opening_hours')}`);
+      if (feeWaarde) delen.push(`Kosten: ${feeWaarde}`);
+    } else if (isGratisOvernachten) {
+      delen.push('Gratis overnachten volgens OpenStreetMap (fee=no)');
+      if (operator && operator !== naam) delen.push(`Exploitant: ${operator}`);
+      if (tag('maxstay')) delen.push(`Max. verblijf: ${tag('maxstay')}`);
+      if (tag('opening_hours')) delen.push(`Openingstijden: ${tag('opening_hours')}`);
     } else {
       const merk = brand || operator;
       if (merk && merk !== naam) delen.push(merk);
@@ -226,6 +260,7 @@ function leesOsmElementen(
       ...(delen.length > 0 ? { beschrijving: delen.join(' • ') } : {}),
       ...(website ? { website } : {}),
       ...(operator ? { operator } : {}),
+      ...((isGratisOvernachten || type === 'camperplaats') ? { gratis: true } : {}),
     };
 
     if (isFerry && !isGeplandeFerry(item, ferryHints)) continue;
@@ -254,7 +289,7 @@ function leesOsmElementen(
   }
 
   const puntAantal = Math.max(1, punten.length);
-  for (const type of ['tankstation', 'supermarkt'] as const) {
+  for (const type of ['tankstation', 'supermarkt', 'camperplaats', 'dumpstation'] as const) {
     const buckets: OsmKandidaat[][] = Array.from({ length: puntAantal }, () => []);
     for (const kandidaat of kandidaten) {
       if (kandidaat.item.type !== type) continue;
@@ -275,13 +310,15 @@ async function haalGroepVoorzieningen(
   radiusKm: number,
   db: ReturnType<typeof getD1>,
   includeFerries: boolean,
-  ferryHints: FerryPlanHint[]
+  ferryHints: FerryPlanHint[],
+  includeGratisOvernachten: boolean,
+  includeDumpstations: boolean
 ): Promise<Reisvoorziening[]> {
   const bboxes = punten.map((p) => bboxVoorPunt(p, radiusKm));
   const ferrySig = includeFerries
     ? ferryHints.map((hint) => hint.tokens.join('-')).join('|')
     : 'geen-ferry';
-  const cacheKey = `osm:voorzieningen:v4:${radiusKm}:${ferrySig}:${bboxes.map((b) => b.key).join('|')}`;
+  const cacheKey = `osm:voorzieningen:v5:${radiusKm}:${includeGratisOvernachten ? 'gratis' : 'geen-gratis'}:${includeDumpstations ? 'dump' : 'geen-dump'}:${ferrySig}:${bboxes.map((b) => b.key).join('|')}`;
   const nu = Date.now();
 
   try {
@@ -305,13 +342,22 @@ async function haalGroepVoorzieningen(
       regels.push(`nwr["route"="ferry"](${bbox});`);
       regels.push(`nwr["amenity"="ferry_terminal"](${bbox});`);
     }
+    if (includeDumpstations) {
+      regels.push(`nwr["amenity"="sanitary_dump_station"](${bbox});`);
+    }
+    if (includeGratisOvernachten) {
+      regels.push(`nwr["tourism"="caravan_site"]["fee"~"^(no|0|false)$"](${bbox});`);
+      regels.push(`nwr["tourism"="caravan_site"]["charge"~"^(no|0|false)$"](${bbox});`);
+      regels.push(`nwr["tourism"="camp_site"]["fee"~"^(no|0|false)$"](${bbox});`);
+      regels.push(`nwr["tourism"="camp_site"]["charge"~"^(no|0|false)$"](${bbox});`);
+    }
   }
   const query = `[out:json][timeout:20];(${regels.join('')});out center tags;`;
 
   try {
     const data = await fetchOverpassJson(query, 18_000);
     if (!data) return [];
-    const items = leesOsmElementen(data?.elements, punten, ferryHints);
+    const items = leesOsmElementen(data?.elements, punten, ferryHints, includeGratisOvernachten, includeDumpstations);
     const expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
     await db
       .prepare(`INSERT INTO media_cache (cache_key, payload, expires_at) VALUES (?, ?, ?)
@@ -342,6 +388,8 @@ export async function haalOsmVoorzieningen(
 
   const ferryHints = opties.ferryHints || [];
   const includeFerries = ferryHints.length > 0;
+  const includeGratisOvernachten = opties.includeGratisOvernachten === true;
+  const includeDumpstations = opties.includeDumpstations === true;
   const routePunten = kiesRoutePunten(basis, Math.max(2, opties.maxPunten || 24));
   const allePunten = ontdubbelPunten([...routePunten, ...extra], 2).slice(0, 25);
   if (allePunten.length === 0) return [];
@@ -356,7 +404,7 @@ export async function haalOsmVoorzieningen(
   for (let i = 0; i < groepen.length; i += MAX_PARALLELE_OVERPASS_CALLS) {
     const batch = groepen.slice(i, i + MAX_PARALLELE_OVERPASS_CALLS);
     const deel = await Promise.all(
-      batch.map((groep) => haalGroepVoorzieningen(groep, radiusKm, db, includeFerries, ferryHints))
+      batch.map((groep) => haalGroepVoorzieningen(groep, radiusKm, db, includeFerries, ferryHints, includeGratisOvernachten, includeDumpstations))
     );
     resultaten.push(...deel);
   }
@@ -369,7 +417,8 @@ export async function haalOsmVoorzieningen(
     tankstation: 30,
     supermarkt: 30,
     camping: 0,
-    camperplaats: 0,
+    camperplaats: 24,
+    dumpstation: 24,
   };
   const tellers: Record<ReisvoorzieningType, number> = {
     ferry: 0,
@@ -377,6 +426,7 @@ export async function haalOsmVoorzieningen(
     supermarkt: 0,
     camping: 0,
     camperplaats: 0,
+    dumpstation: 0,
   };
 
   const maxLengte = resultaten.reduce((max, items) => Math.max(max, items.length), 0);

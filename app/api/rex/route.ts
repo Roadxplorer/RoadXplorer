@@ -4,14 +4,17 @@ import { parseReisvoorzieningen } from '../../reisplanner/reisvoorzieningen';
 import { maakFerryHints } from '../../reisplanner/ferry-match';
 import {
   HIGHLIGHT_CATEGORIEEN,
+  bepaalToegestaneHighlightCategorieen,
   isCanoniekeHighlightCategorie,
   normaliseerHighlightCategorie,
+  type HighlightCategorie,
 } from '../../reisplanner/highlight-categorie';
 import { isVlagOfKaartBeeld, LANDMARK_BY_DESTINATION } from '../../reisplanner/components/destination-images';
 import { controleerLandenCombinatie } from '@/lib/landgrenzen';
 import { envValue } from '@/lib/cloudflare';
 import { checkRateLimit as checkDORateLimit, getClientIp } from '@/lib/rate-limit';
 import { pasFallbackFotosToe, verrijkCoordinaten, verrijkFotos } from '@/lib/rex-media';
+import { getLandTips } from '@/lib/landtips';
 import { haalLodgingKandidaten, normaliseerLodgingNaam } from '@/lib/lodging-candidates';
 import { haalOsmVoorzieningen } from '@/lib/osm-voorzieningen';
 
@@ -83,6 +86,37 @@ function parseBezoektijdUren(highlight: any): number {
   if (uren > 0) return uren;
   const los = Number(tekst);
   return Number.isFinite(los) && los > 0 ? los : 0;
+}
+
+function landenVanProfiel(profielObj: any, bestemmingFallback: string): string[] {
+  const uitLijst = Array.isArray(profielObj?.multiCountryLijst)
+    ? profielObj.multiCountryLijst.map((v: any) => String(v || '').trim()).filter(Boolean)
+    : [];
+  if (uitLijst.length > 0) return uitLijst;
+  const ruw = String(profielObj?.bestemming || bestemmingFallback || '').trim();
+  return ruw ? [...new Set(ruw.split(/[,/&]/).map((v) => v.trim()).filter(Boolean))] : [];
+}
+
+/** Bepaalt op basis van de landtips of vrij/gratis overnachten op de bestemming is toegestaan. */
+function gratisOvernachtenToegestaanVoorProfiel(profielObj: any, bestemmingFallback: string): boolean {
+  const landen = landenVanProfiel(profielObj, bestemmingFallback);
+  return landen.some((land) => {
+    const tips = getLandTips(land)?.tips || [];
+    return tips
+      .filter((tip) => tip.categorie === 'overnachten')
+      .some((tip) => {
+        const tekst = String(tip.tekst || '').toLowerCase();
+        const positief = /(mag je vaak|allemansrätten|allemansratten|vrij staan|vrij overnachten|vrij kamperen)/.test(tekst);
+        const negatief = /(wildkamperen is (?:in principe )?verboden|niet toegestaan|strikt beperkt|aan banden gelegd|mag je vaak niet)/.test(tekst);
+        return positief && !negatief;
+      });
+  });
+}
+
+function isCamperOfCaravanProfiel(profielObj: any): boolean {
+  const voertuigType = String(profielObj?.voertuigType || profielObj?.voertuig || '').toLowerCase();
+  if (voertuigType) return voertuigType.includes('camper') || voertuigType.includes('caravan');
+  return true;
 }
 
 function sfeerPrioriteitTekst(sfeerRaw: unknown): string {
@@ -168,7 +202,7 @@ function normaliseerHighlightCategorieVeld(highlight: any): any {
   };
 }
 
-function filterAbsoluteHighlights(lijst: unknown): any[] {
+function filterAbsoluteHighlights(lijst: unknown, toegestaneCategorieen?: HighlightCategorie[] | null): any[] {
   if (!Array.isArray(lijst)) return [];
   const gezien = new Set<string>();
   return lijst
@@ -179,6 +213,7 @@ function filterAbsoluteHighlights(lijst: unknown): any[] {
       const lng = Number(h.lng);
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
       if (!isCanoniekeHighlightCategorie(h.categorie)) return false;
+      if (toegestaneCategorieen && !toegestaneCategorieen.includes(h.categorie)) return false;
       if (h.absoluteHighlight !== true) return false;
       if (!(Number(h.kwaliteitsscore) >= ABSOLUTE_HIGHLIGHT_MIN_SCORE)) return false;
       if (typeof h.matchReden !== 'string' || h.matchReden.trim().length === 0) return false;
@@ -381,6 +416,10 @@ export async function POST(request: Request) {
           : []
       );
 
+      const includeGratisOvernachten = metCampings
+        && gratisOvernachtenToegestaanVoorProfiel(profielObj, String(body.bestemming || profielObj.bestemming || ''));
+      const includeDumpstations = isCamperOfCaravanProfiel(profielObj);
+
       const [kandidaten, osmVoorzieningen] = await Promise.all([
         kandidatenTypes.length > 0
           ? haalLodgingKandidaten({
@@ -399,6 +438,8 @@ export async function POST(request: Request) {
           : haalOsmVoorzieningen(routePunten, 12, {
               extraFerryPunten: ferryFocusPunten,
               ferryHints,
+              includeGratisOvernachten,
+              includeDumpstations,
             }).catch(() => []),
       ]);
 
@@ -498,6 +539,7 @@ Laat 'dagAanpassingen' leeg en 'dagVolgorde' leeg ([]) als er geen wijziging nod
       const parsed = jsonMatch ? parseJSONSafe(jsonMatch[0]) : { antwoord: textResult };
 
       // AI mag nooit overnachtingen/coördinaten wijzigen; strip die velden.
+      const toegestaneChatCategorieen = bepaalToegestaneHighlightCategorieen(profiel);
       const veiligeAanpassingen = (Array.isArray(parsed.dagAanpassingen) ? parsed.dagAanpassingen : [])
         .map((a: any) => {
           if (!a || typeof a !== 'object' || !a.velden || typeof a.velden !== 'object') return a;
@@ -507,7 +549,11 @@ Laat 'dagAanpassingen' leeg en 'dagVolgorde' leeg ([]) als er geen wijziging nod
             velden: {
               ...rest,
               ...(Array.isArray(rest.extraHighlights)
-                ? { extraHighlights: rest.extraHighlights.map(normaliseerHighlightCategorieVeld) }
+                ? {
+                    extraHighlights: rest.extraHighlights
+                      .map(normaliseerHighlightCategorieVeld)
+                      .filter((h: any) => !toegestaneChatCategorieen || toegestaneChatCategorieen.includes(h?.categorie)),
+                  }
                 : {}),
             },
           };
@@ -1033,6 +1079,10 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
         ? sanitizedProfiel.specifiekeWensen.trim()
         : '';
       const wensenTekst = specifiekeWensen || 'Geen extra vrije wensen opgegeven (match op sfeer, interesses en reisstijl).';
+      const toegestaneHighlightCategorieen = bepaalToegestaneHighlightCategorieen(sanitizedProfiel);
+      const categorieBeperking = toegestaneHighlightCategorieen
+        ? `CATEGORIEBEPERKING (verplicht): gebruik uitsluitend highlightcategorieën uit: ${toegestaneHighlightCategorieen.join(', ')}. Neem GEEN highlights op uit andere categorieën, ook niet als ze op de route liggen.`
+        : `Categorieën: gebruik alleen categorieën uit ${HIGHLIGHT_CATEGORIEEN.join(', ')}.`;
 
       const deelInstructie = isDeel
         ? `\n\nDEELOPDRACHT (belangrijk):
@@ -1070,6 +1120,7 @@ GEKOZEN ROUTESTIJL & SFEER:
 - Interesses van het gezelschap: ${interesses}
 - Specifieke wensen van de reiziger: ${wensenTekst}
 - Sfeerprioriteit voor highlights: ${sfeerPrioriteitTekst(sanitizedProfiel?.sfeer)}
+- ${categorieBeperking}
 - Camper-ervaring: ${camperErvaring} ${camperErvaring.toLowerCase().includes('beginner') ? '(LET OP: Reiziger is beginner met camper/caravan! Vermijd krappe haarspeldbochten, extreem steile passen en kies campings met ruime inrij-plaatsen).' : '(Ervaren bestuurder: panoramische bergpassen en binnendoorroutes zijn welkom).'}
 - Gewenst dagritme (reisritme): ${reisritme} ${reisritme.toLowerCase().includes('rustig') ? '(LET OP: Rustig tempo gewenst! Plan waar logisch 2 opeenvolgende nachten op dezelfde camping zodat een dag een rustige lokale verkenningsdag wordt met weinig kilometers).' : ''}
 - Gekozen reistempo (routekarakter): ${reistempoLabel}${reistempoRaw === 'reis_is_de_vakantie' ? ` — toepassen op ${richtingTekst}` : ''}
@@ -1232,7 +1283,7 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
 
       // Valideer: alleen absolute highlights en alle highlights binnen het gekozen land(en).
       const gekozenLanden = (landen || '').split(/[,&]\s*/).map((l: string) => l.trim()).filter(Boolean);
-      const gefilterdeHighlights = filterAbsoluteHighlights(parsed.interessanteBezienswaardighedenKaart).filter((h: any) => {
+      const gefilterdeHighlights = filterAbsoluteHighlights(parsed.interessanteBezienswaardighedenKaart, toegestaneHighlightCategorieen).filter((h: any) => {
         const tekst = `${h.naam || ''} ${h.beschrijving || ''} ${h.categorie || ''}`.toLowerCase();
         const nietGekozen = ['duitsland', 'oostenrijk', 'zwitserland', 'frankrijk', 'belgië', 'luxemburg', 'nederland', 'denemarken', 'zweden', 'noorwegen', 'finland', 'ijsland', 'ireland', 'ierland', 'polen', 'tsjechië', 'slakije', 'hongarije', 'romenië', 'bulgarije', 'griekenland', 'turkije', 'kroatië', 'slovenië', 'slowakije', 'estland', 'letland', 'litouwen', 'portugal', 'spanje', 'italië', 'malta', 'cyprus'];
         const bevatNietGekozenLand = nietGekozen.some((land: string) => tekst.includes(land.toLowerCase()) && !gekozenLanden.some((gl: string) => tekst.includes(gl.toLowerCase())));
@@ -1244,7 +1295,7 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
         const concreteWandelingen = getConcreteWandelingen(dag.wandeling);
         return {
           ...dag,
-          extraHighlights: filterAbsoluteHighlights(dag.extraHighlights),
+          extraHighlights: filterAbsoluteHighlights(dag.extraHighlights, toegestaneHighlightCategorieen),
           wandeling: concreteWandelingen.length > 0 ? concreteWandelingen : null,
         };
       });
@@ -1349,24 +1400,34 @@ Verzin niets; gebruik bestaande routes. Lever MINIMAAL ${Math.max(10 - telWandel
         profiel?.reisStijl ? `reisstijl: ${profiel.reisStijl}` : '',
         profiel?.reisritme ? `tempo: ${profiel.reisritme}` : '',
       ].filter(Boolean).join(' · ') || 'gevarieerde natuur, cultuur en uitzichtpunten';
+      const toegestaneHighlightCategorieen = bepaalToegestaneHighlightCategorieen(profiel);
+      const categorieBeperkingHb = toegestaneHighlightCategorieen
+        ? `CATEGORIEBEPERKING (verplicht): gebruik uitsluitend categorieën uit ${toegestaneHighlightCategorieen.join(', ')}. Sla highlights uit andere categorieën volledig over.`
+        : `Gebruik alleen categorieën uit ${HIGHLIGHT_CATEGORIEEN.join(', ')}.`;
       const highlightBatches = [
         {
-          aantal: 12,
+          aantal: toegestaneHighlightCategorieen && !toegestaneHighlightCategorieen.includes('Cultuur') ? 14 : 12,
           focus: 'Natuur & Waterval (natuurwonderen, watervallen, nationale parken)',
+          categorieen: ['Natuur', 'Waterval'] as HighlightCategorie[],
         },
         {
           aantal: 12,
           focus: 'Uitzicht (panoramische uitzichtpunten, bergpassen, fjorden/meren/kust; categoriseer fjord als Natuur, Uitzicht of Wandeling)',
+          categorieen: ['Uitzicht', 'Natuur', 'Wandeling'] as HighlightCategorie[],
         },
         {
           aantal: 12,
-          focus: 'Wandeling & Cultuur (top-wandelroutes, musea, historische steden en monumenten)',
+          focus: toegestaneHighlightCategorieen && toegestaneHighlightCategorieen.length === 1 && toegestaneHighlightCategorieen[0] === 'Cultuur'
+            ? 'Cultuur (musea, historische steden, monumenten en cultureel erfgoed)'
+            : 'Wandeling & Cultuur (top-wandelroutes, musea, historische steden en monumenten)',
+          categorieen: ['Wandeling', 'Cultuur'] as HighlightCategorie[],
         },
-      ];
+      ].filter((batch) => !toegestaneHighlightCategorieen || batch.categorieen.some((c) => toegestaneHighlightCategorieen.includes(c)));
 
       const maakHighlightPrompt = (batch: { aantal: number; focus: string }) => `Je bent ReX, de exclusieve AI-roadtrip-expert en gecertificeerd route-architect van RoadXplorer.
 Genereer ${batch.aantal} uitzonderlijke, ECHTE absolute highlights in ${landen}, met focus op: ${batch.focus}.
-De reiziger heeft deze wensen/interesses gekozen: ${wensenHighlight}. Sfeerprioriteit: ${sfeerPrioriteitTekst(profiel?.sfeer)}. Alleen highlights die daar aantoonbaar bij passen en een omweg écht waard zijn; geen zwakke opvulling, geen generieke plekken. Bij twijfel weglaten.
+De reiziger heeft deze wensen/interesses gekozen: ${wensenHighlight}. Sfeerprioriteit: ${sfeerPrioriteitTekst(profiel?.sfeer)}. Alleen highlights die daar aantoonbaar bij passen en een omweg echt waard zijn; geen zwakke opvulling, geen generieke plekken. Bij twijfel weglaten.
+${categorieBeperkingHb}
 ${reisPeriodeKlimaatTekst(profiel?.startDatum, profiel?.eindDatum)}
 Categoriseer zorgvuldig: een waterval is alleen "Wandeling" als het highlight een wandelroute naar de waterval is; anders "Waterval". Natuur, waterval, uitzicht en wandeling horen nooit onder "Cultuur" tenzij het echt om een culturele bezienswaardigheid gaat.
 
@@ -1437,7 +1498,7 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
 
       const parsed = {
         bestemming: highlightUitkomsten.find((u) => u.bestemming)?.bestemming || bestemming,
-        highlights: filterAbsoluteHighlights(highlightUitkomsten.flatMap((u) => u.highlights)),
+        highlights: filterAbsoluteHighlights(highlightUitkomsten.flatMap((u) => u.highlights), toegestaneHighlightCategorieen),
       };
       if (parsed.highlights.length === 0) {
         throw new Error('Geen geldige absolute highlights ontvangen van Gemini.');
@@ -1593,7 +1654,9 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
         return {
           ...dag,
           extraHighlights: Array.isArray((dag as any).extraHighlights)
-            ? (dag as any).extraHighlights.map(normaliseerHighlightCategorieVeld)
+            ? (dag as any).extraHighlights
+                .map(normaliseerHighlightCategorieVeld)
+                .filter((h: any) => !bepaalToegestaneHighlightCategorieen(profiel) || bepaalToegestaneHighlightCategorieen(profiel)!.includes(h?.categorie))
             : (dag as any).extraHighlights,
           wandeling: concreteRoutes.length > 0
             ? concreteRoutes
