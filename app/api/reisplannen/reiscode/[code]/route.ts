@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createHash } from 'crypto';
 import { createD1CompatClient } from '@/lib/d1-client';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { verwijderServerPlanVelden } from '@/lib/security';
 
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -37,10 +38,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ code
     }
     const ip = getClientIp(request);
     const rate = await checkRateLimit('token-lookup', `${ip}:${code}`, 10, 60_000);
-    if (!rate.allowed) {
+    const ipRate = await checkRateLimit('token-lookup-ip', ip, 60, 60_000);
+    if (!rate.allowed || !ipRate.allowed) {
       return NextResponse.json(
         { success: false, fout: 'Te veel pogingen. Probeer het later opnieuw.' },
-        { status: 429, headers: { 'Retry-After': String(Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000))) } }
+        { status: 429, headers: { 'Retry-After': String(Math.max(1, Math.ceil(((!rate.allowed ? rate.resetAt : ipRate.resetAt) - Date.now()) / 1000))) } }
       );
     }
     const tokenHash = hashToken(code);
@@ -65,7 +67,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ code
       success: true,
       mode,
       bestemming: rij.bestemming || plan.bestemming || '',
-      plan_data: plan,
+      plan_data: verwijderServerPlanVelden(plan),
     });
   } catch (e: any) {
     console.error('Reiscode lookup error:', e?.message || e);

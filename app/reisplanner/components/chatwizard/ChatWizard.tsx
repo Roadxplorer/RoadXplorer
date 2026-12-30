@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef, useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { broadcastTypt } from '@/lib/realtime-reisplannen';
 import type { JourneyData, JourneyEditSection } from '../rex-live-journey';
 import { fetchDestinationImage } from '../destination-images';
@@ -16,7 +17,6 @@ import ChatVenster from './ChatVenster';
 import StapShell from './StapShell';
 import Toasts from './Toasts';
 import GezelschapStap from './steps/GezelschapStap';
-import DatumsStap from './steps/DatumsStap';
 import ReisstijlStap from './steps/ReisstijlStap';
 import BestemmingStap from './steps/BestemmingStap';
 import ReistempoStap from './steps/ReistempoStap';
@@ -25,7 +25,12 @@ import VoertuigKeuzeStap from './steps/VoertuigKeuzeStap';
 import VoertuigDetailsStap from './steps/VoertuigDetailsStap';
 import GenereerStap from './steps/GenereerStap';
 import DossierKolom from './DossierKolom';
-import ReviewModal from './ReviewModal';
+
+const DatumsStap = dynamic(() => import('./steps/DatumsStap'), {
+  ssr: false,
+  loading: () => <div className="h-56 animate-pulse rounded-2xl bg-gray-100" />,
+});
+const ReviewModal = dynamic(() => import('./ReviewModal'), { ssr: false });
 import { buildJourneyPreview } from './journey-preview';
 import { buildReviewSummary } from './review';
 import { bevestigKnopClass } from './style-utils';

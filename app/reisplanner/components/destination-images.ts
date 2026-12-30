@@ -121,8 +121,30 @@ function vergrootWikimediaThumb(url: string, breedte = 1280): string {
 
 export function normaliseerFotoUrl(url: unknown): string {
   if (typeof url !== 'string' || !url) return '';
-  if (!/wikimedia\.org\/.*\/thumb\//i.test(url)) return url;
-  return url.replace(/\/(\d{2,4})px-/, (_match, breedte: string) => `/${kiesWikiBreedte(Number(breedte) || 1280)}px-`);
+  const genormaliseerd = /wikimedia\.org\/.*\/thumb\//i.test(url)
+    ? url.replace(/\/(\d{2,4})px-/, (_match, breedte: string) => `/${kiesWikiBreedte(Number(breedte) || 1280)}px-`)
+    : url;
+  return normaliseerVeiligeFotoUrl(genormaliseerd);
+}
+
+function normaliseerVeiligeFotoUrl(url: unknown): string {
+  if (typeof url !== 'string' || !url) return '';
+  const waarde = url.trim();
+  if (/^data:image\/(png|jpe?g|webp|gif|avif);base64,/i.test(waarde)) {
+    return waarde.length <= 2_500_000 ? waarde : '';
+  }
+  if (waarde.startsWith('/')) {
+    return !waarde.startsWith('//') && !/["'<>\s\\]/.test(waarde) ? waarde : '';
+  }
+  try {
+    const parsed = new URL(waarde);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
+    const host = parsed.hostname.toLowerCase();
+    const toegestaan = ['wikimedia.org', 'wikipedia.org', 'unsplash.com', 'pexels.com', 'pixabay.com'];
+    return toegestaan.some((domein) => host === domein || host.endsWith(`.${domein}`)) ? waarde : '';
+  } catch {
+    return '';
+  }
 }
 
 // Weigert vlaggen, kaarten, wapens en zegels als "bestemmingsfoto": de

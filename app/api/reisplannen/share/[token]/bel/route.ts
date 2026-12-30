@@ -5,6 +5,8 @@ import type { VideoGrant } from 'livekit-server-sdk';
 import { createD1CompatClient } from '@/lib/d1-client';
 import { envValue } from '@/lib/cloudflare';
 import { publishRealtimeEvent } from '@/lib/realtime-server';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { leesJsonObject } from '@/lib/security';
 
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -45,6 +47,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (envValue('BELLEN_UIT') === '1') {
     return NextResponse.json({ success: false, fout: 'Bellen is tijdelijk uitgeschakeld.', code: 'BELLEN_UIT' }, { status: 503 });
   }
+  const ipRate = await checkRateLimit('bel-ip', getClientIp(request), 30, 60_000);
+  const tokenRate = await checkRateLimit('bel-token', hashToken(token), 30, 60_000);
+  if (!ipRate.allowed || !tokenRate.allowed) {
+    return NextResponse.json({ success: false, fout: 'Te veel verzoeken.' }, { status: 429 });
+  }
 
   const apiKey = envValue('LIVEKIT_API_KEY');
   const apiSecret = envValue('LIVEKIT_API_SECRET');
@@ -52,12 +59,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ success: false, fout: 'Bellen is niet ingesteld.', code: 'BELLEN_NIET_INGESTELD' }, { status: 503 });
   }
 
-  let body: any = {};
-  try {
-    body = await request.json();
-  } catch {
-    body = {};
-  }
+  const body = (await leesJsonObject<any>(request, 20_000)) || {};
   const actie = body?.actie === 'signaal' ? 'signaal' : 'token';
   const naam = typeof body?.naam === 'string' && body.naam.trim() ? body.naam.trim().slice(0, 40) : 'Reisgenoot';
   const bronId = typeof body?.clientId === 'string' && body.clientId.trim() ? body.clientId.trim().slice(0, 64) : null;

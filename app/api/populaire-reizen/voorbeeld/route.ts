@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getD1 } from '@/lib/cloudflare';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { verwijderServerPlanVelden } from '@/lib/security';
 
 function schoonVoorbeeldPlan(plan: any) {
   const schoon = JSON.parse(JSON.stringify(plan || {}));
@@ -26,7 +28,7 @@ function schoonVoorbeeldPlan(plan: any) {
   delete schoon.updated_at;
   delete schoon.checklist;
   schoon.username = 'Reiziger';
-  return schoon;
+  return verwijderServerPlanVelden(schoon);
 }
 
 function parsePlan(raw: unknown): any | null {
@@ -40,6 +42,8 @@ function parsePlan(raw: unknown): any | null {
 
 export async function GET(request: Request) {
   try {
+    const rate = await checkRateLimit('populaire-voorbeeld', getClientIp(request), 60, 60_000);
+    if (!rate.allowed) return NextResponse.json({ success: false, fout: 'Te veel verzoeken.' }, { status: 429 });
     const land = (new URL(request.url).searchParams.get('land') || '').trim();
     if (!land) return NextResponse.json({ success: false, fout: 'land is verplicht.' }, { status: 400 });
     const db = getD1();

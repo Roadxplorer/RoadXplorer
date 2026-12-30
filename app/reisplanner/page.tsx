@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback, useRef, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import Image from 'next/image';
 import { generateReisId } from '@/lib/reisplannen';
@@ -8,13 +9,17 @@ import { verrijkOvernachtingenMetEchteData } from './lodging-client';
 import { abonneerOpDeelUpdates, getClientId, broadcastKalenderMaand, broadcastTypt, broadcastScroll, broadcastInteractie, type DeelWaarschuwing, type DeelChatBericht, type DeelChatWaarschuwing, type DeelBelSignalering, type DeelKalenderMaand, type DeelTyptSignalering, type DeelScrollSignalering, type DeelInteractieWaarde } from '@/lib/realtime-reisplannen';
 import { Sparkles, Lock, MessageSquare, Map, Plus, ArrowRight, CheckCircle2, Loader2, User, Copy, Phone, CreditCard, RefreshCw, Share2, Mail, Link2 } from 'lucide-react';
 
-import DagDetailModal from './components/dagdetailmodal';
-import ChatWizard, { WORLD_DESTINATIONS } from './components/chatwizard';
-import ReisDashboard from './components/reisdashboard';
-import InteractieveKaart from './components/interactievekaart';
+import { WORLD_DESTINATIONS } from './components/chatwizard/constants';
 import { PrivacyConsentBanner, hasAIConsent } from './components/PrivacyConsentBanner';
-import DeelChat from './components/deelchat';
 import type { Reisvoorziening } from './reisvoorzieningen';
+
+const ChatWizard = dynamic(() => import('./components/chatwizard'), { ssr: false });
+const ReisDashboard = dynamic(() => import('./components/reisdashboard'), {
+  ssr: false,
+  loading: () => <div className="min-h-screen bg-[#F4F6F7]" />,
+});
+const DagDetailModal = dynamic(() => import('./components/dagdetailmodal'), { ssr: false });
+const DeelChat = dynamic(() => import('./components/deelchat'), { ssr: false });
 
 type Stap =
   | 'intro'
@@ -2879,11 +2884,13 @@ export default function ReisplannerPage() {
   return (
     <div ref={pageScrollContainerRef} className="min-h-screen bg-[#F4F6F7] text-[#0B2735] font-sans pb-safe print:bg-white print:pb-0 relative">
       
-      <DagDetailModal
-        actieveDagDetail={actieveDagDetail}
-        setActieveDagDetail={setActieveDagDetail}
-        onUpdateDag={handleUpdateDag}
-      />
+      {actieveDagDetail && (
+        <DagDetailModal
+          actieveDagDetail={actieveDagDetail}
+          setActieveDagDetail={setActieveDagDetail}
+          onUpdateDag={handleUpdateDag}
+        />
+      )}
 
       {/* TOPNAV HEADER BANNER - Desktop only, mobile uses bottom nav */}
       <div className="hidden lg:block bg-[#0B2735] text-white py-2 sm:py-2.5 px-4 sm:px-8 shadow-md sticky top-0 z-40">

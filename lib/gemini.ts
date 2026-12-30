@@ -8,13 +8,13 @@ export async function vraagGeminiMetFallback(apiKey: string, payload: any, timeo
   let laatsteFout = 'Onbekende fout bij Gemini API';
 
   for (const model of modellen) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const res = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify(payload),
         signal: controller.signal,
       });

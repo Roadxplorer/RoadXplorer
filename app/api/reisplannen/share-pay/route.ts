@@ -2,6 +2,7 @@ import { NextResponse, NextRequest } from 'next/server';
 import { createD1CompatClient } from '@/lib/d1-client';
 import { genereerReiscode, hashToken } from '@/lib/tokens';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { leesJsonObject } from '@/lib/security';
 
 const TOKEN_EXPIRY_DAYS = 30;
 
@@ -20,14 +21,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const body = await request.json();
-    const { plan_data, bestemming, share_role } = body || {};
+    const body = await leesJsonObject<any>(request, 1_000_000);
+    const { plan_data: ruwePlanData, bestemming, share_role } = body || {};
 
     const shareRole = share_role === 'view' ? 'view' : 'edit';
 
-    if (!plan_data || typeof plan_data !== 'object') {
+    if (!ruwePlanData || typeof ruwePlanData !== 'object' || Array.isArray(ruwePlanData)) {
       return NextResponse.json({ success: false, fout: 'plan_data is verplicht.' }, { status: 400 });
     }
+    const plan_data = Object.fromEntries(
+      Object.entries(ruwePlanData).filter(([k]) => !k.startsWith('_') && k !== 'shareToken' && k !== 'sharePaid')
+    ) as Record<string, any>;
 
     const schoonBestemming = (v: unknown) => (typeof v === 'string' && v.trim() && v.trim() !== 'Gedeelde reis') ? v.trim() : '';
     const bestemmingResolved = schoonBestemming(bestemming) || schoonBestemming(plan_data.bestemming);
@@ -41,7 +45,6 @@ export async function POST(request: NextRequest) {
       const storedPlanData = {
         ...plan_data,
         bestemming: bestemmingResolved,
-        shareToken,
         sharePaid: true,
         _reiscodeMode: 'shared',
         _shareExpiresAt: expiresAt,
@@ -54,6 +57,7 @@ export async function POST(request: NextRequest) {
           user_id: null,
           bestemming: bestemmingResolved,
           plan_data: storedPlanData,
+          share_token: shareToken,
           share_token_hash: tokenHash,
           share_paid: true,
           share_expires_at: expiresAt,
@@ -64,7 +68,8 @@ export async function POST(request: NextRequest) {
 
       if (!insertError) return NextResponse.json({ success: true, token: shareToken });
       if (!String(insertError.message || '').toLowerCase().includes('unique')) {
-        return NextResponse.json({ success: false, fout: `Kon reis niet opslaan: ${insertError.message}` }, { status: 500 });
+        console.error('Share-pay insert error:', insertError.message);
+        return NextResponse.json({ success: false, fout: 'Kon reis niet opslaan.' }, { status: 500 });
       }
     }
 
@@ -72,7 +77,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Share-pay error:', error);
     return NextResponse.json(
-      { success: false, fout: error.message || 'Interne serverfout.' },
+      { success: false, fout: 'Interne serverfout.' },
       { status: 500 }
     );
   }

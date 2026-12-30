@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getD1 } from '@/lib/cloudflare';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 type Blok = {
   land_code: string;
@@ -32,6 +33,8 @@ function blokGeldt(blok: Blok, maanden: number[]): boolean {
 }
 
 export async function GET(request: Request) {
+  const rate = await checkRateLimit('seizoen', getClientIp(request), 120, 60_000);
+  if (!rate.allowed) return NextResponse.json({ success: true, landen: [] }, { status: 429 });
   const params = new URL(request.url).searchParams;
   const landenParam = params.get('landen') || '';
   const start = params.get('start') || '';

@@ -1,105 +1,110 @@
-# Plan: absolute highlights, categorie-filters, doorreistijd en ORS-fallback
+# Plan: Beveiligingshardening + opsplitsen grote pagina's voor snelheid
 
-## Scope en beslissingen
+## Uitgangspunten
 
-- Punt 2 ("maar één route naar de bestemming(en)") is volgens de gebruiker **buiten scope** en wordt niet aangepast.
-- Punt 1: nu **alleen strenge Gemini-promptselectie + server-side validatie**; geen Google Places of andere betaalde rating-API. Later bij livegang kan een betaald Gemini-model/extra bron worden gekoppeld. Daarom nooit reviewaantallen of sterren door Gemini laten verzinnen; `kwaliteitsscore` is een intern selectiecriterium, geen extern reviewcijfer.
-- Alle highlightcategorieën worden canoniek: `Natuur`, `Waterval`, `Uitzicht`, `Wandeling`, `Cultuur`. `Fjord` verdwijnt als filter/categorie en valt onder `Natuur`, `Uitzicht` of `Wandeling`, afhankelijk van de activiteit.
-- Bestaande opgeslagen reizen moeten de nieuwe categoriefiltering en ferry-/routecorrecties ook krijgen waar mogelijk zonder data te verzinnen.
+- Alle bestaande functionaliteit, URLs/queryparameters, sharecodes en UX blijven werken.
+- "Pages opknippen" = grote client-pagina's opdelen in kleinere componenten/modules + lazy-loaded chunks; **geen nieuwe URL-routes** die state/deep-links/shared-sessies zouden breken.
+- Bestaande 8-cijferige reiscodes/sharecodes blijven geldig. Nieuwe codes mogen strenger worden, met backward-compatible validatie.
+- Security fixes eerst (klein, testbaar, direct deploybaar), daarna de refactors in losse stappen met regressietests.
+- Geen betaalde/nieuwe diensten toevoegen.
 
-## Task 1 — Canonieke highlightcategorieën en werkende filters (punt 3)
+## Fase 1 — Beveiliging (prioriteit: Critical/High eerst)
 
-1. Maak `app/reisplanner/highlight-categorie.ts`:
-   - `HIGHLIGHT_CATEGORIEEN = ['Natuur', 'Waterval', 'Uitzicht', 'Wandeling', 'Cultuur'] as const`.
-   - `normaliseerHighlightCategorie(waarde, context?: { naam?: string; beschrijving?: string })`:
-     - `waterval|waterfall|foss|fosse` → `Waterval`
-     - `wandel|hike|trail|wandeling|walking|pad` → `Wandeling`
-     - `cultuur|historie|museum|stad|dorp|architectuur|kasteel|kerk` → `Cultuur`
-     - `uitzicht|panorama|viewpoint|view point|uitkijk|bergpas|kloof|rots` → `Uitzicht`
-     - `fjord|kust|coast`: kijk naar context/naam/beschrijving: wandelwoorden → `Wandeling`, uitzichtwoorden → `Uitzicht`, anders `Natuur`
-     - `natuur|nationaal park|berg|meer|bos|vallei|gletsjer|strand|eiland|wildlife|woestijn|grot` → `Natuur`
-     - onbekend/oude handmatige categorieën → `Overig` (niet in de filterchips; alleen zichtbaar onder `Alle`).
-2. In `app/api/rex/route.ts` alle AI-highlights normaliseren vóór response:
-   - `genereer_plan`: `interessanteBezienswaardighedenKaart` én per dag `extraHighlights`.
-   - `haal_bezienswaardigheden`: resultaten uit de 3 batches.
-   - `herbereken_route` en `chat`-dagaanpassingen: minstens categorienamen normaliseren; handmatig door gebruiker toegevoegde highlights niet weggooien.
-3. In `reisdashboard.tsx`:
-   - `gefilterdeHighlights` filteren op **exacte canonieke categorie** i.p.v. substring op ruwe AI-categorie; categorienormalisatie ook toepassen op opgeslagen reizen.
-   - Filterchips rond regel 3792: `Fjord` verwijderen; alleen `Alle`, `Natuur`, `Waterval`, `Uitzicht`, `Wandeling`, `Cultuur`.
-   - Kaart/kaartpopup en highlightkaart mogen de genormaliseerde categorie tonen (of minstens zo filteren); oude waarden zoals `Fjord & Kust`, `Uitzichtpunt`, `Cultuur & Historie`, `Stad/Dorp`, `Bergpas` vallen via de helper goed.
-4. In alle relevante Gemini-prompts (`genereer_plan`, `haal_bezienswaardigheden`, `herbereken_route`, eventueel dag-edit) het categorieschema beperken tot exact de 5 canonieke waarden en uitleggen:
-   - Fjord/bergpas/vallei valt onder `Natuur`, `Uitzicht` of `Wandeling` op basis van wat de bezoeker er doet.
-   - Eén highlight krijgt altijd precies één canonieke categorie; geen pipe-lijsten zoals `Natuur|Uitzicht`.
-5. Consistentie: dezelfde helper gebruiken in server en client zodat filteren en opslaan dezelfde uitkomst geven.
+### 1.1 Stored XSS en URL-validatie (Critical)
+- `app/reisplanner/components/interactievekaart.tsx`: `highlightImg` escapen in Leaflet-popup (nu ongeescapete `innerHTML`) en popup-inhoud waar mogelijk via DOM/`textContent` opbouwen.
+- Centrale helper `sanitizeExternalImageUrl` toevoegen voor `foto`-URL's (alleen `https:`-allowlist voor Wikimedia/Unsplash/eigen domein; `data:image/*` alleen met maximale grootte). Toepassen in `lib/rex-media.ts`, `destination-images.ts`, `interactievekaart.tsx`, `offline-bundle.ts` (`naarDataUrl` mag geen willekeurige URLs meer fetchen).
+- Alle overige `innerHTML`/HTML-stringinterpolaties in kaart- en offline-bundle-code nalopen op escaping.
 
-## Task 2 — Alleen absolute highlights die bij wensen/interesses passen (punt 1)
+### 1.2 Autorisatie share/reiscode (Critical/High)
+- `app/api/reisplannen/share/[token]/route.ts`: rol (`view`/`edit`) bepalen vóór alle mutatiepaden; `view` mag geen `wizardBerichten`, `generationAction`, `plan_data` of `presenceOnly`-bypass schrijven. Alleen expliciet toegestane presence/chat-acties.
+- `app/api/reisplannen/reiscode/route.ts`: bij update geen vrij spel voor `expiry`, `mode`, `ownerEmail`, `share_role`; alleen geldige velden + eigenaar/rolcontrole; serverkeys strippen.
+- `plan_data`-updates valideren via allowlist/DTO en maximale body-/string-/arraygroottes (ook `share-pay`, `share/[token]` POST).
+- Admin cleanup (`app/api/admin/cleanup-expired-trips/route.ts`): **fail closed** als `CRON_SECRET` ontbreekt, timing-safe vergelijking, rate limit.
 
-1. `specifiekeWensen` meenemen in `genereer_plan` en `haal_bezienswaardigheden`:
-   - Toevoegen aan `sanitizedProfiel` (bijv. `String(p.specifiekeWensen || '').trim().slice(0, 500)`), net als `specifiekeInteresses`, `sfeer` en `reisStijl`.
-   - Verwijder de verouderde opmerking dat `specifiekeWensen` bewust niet meegaat; overige PII blijft uitgesloten.
-   - In de prompt een blok `GEKOZEN WENSEN & INTERESSES` met sfeer + specifieke interesses + specifieke wensen; als wensen leeg zijn, match op sfeer/interesses/reisstijl.
-2. Definieer in de prompts een harde **absolute-highlight-rubric** en hergebruik die in alle highlightproducerende prompts:
-   - Alleen top-highlights met aantoonbaar hoge publieke reputatie/beoordeling: iconische natuur/UNESCO/nationaal park, top-uitzichtpunten/watervallen/wandelroutes/musea, bekende must-sees met consistent hoge reviews.
-   - Geen generieke dorpjes, willekeurige viewpoints, zwakke opvulling of highlights zonder duidelijke match met minimaal één gekozen wens/interesse/sfeer.
-   - Geen verzonnen reviewcijfers, sterren of citaten; alleen echte plaatsen en echte kenmerken.
-   - Per highlight verplichte velden in output-schema:
-     - `"absoluteHighlight": true`
-     - `"kwaliteitsscore": 85` (0–100, intern selectiecriterium; drempel 85)
-     - `"matchReden": "past bij: <geselecteerde wens/interesse>"`
-     - `"categorie": "Natuur|Waterval|Uitzicht|Wandeling|Cultuur"`
-   - Bij twijfel: highlight weglaten.
-3. Server-side filter in `app/api/rex/route.ts` (bijv. `isAbsoluteHighlight` / `normaliseerHighlights`):
-   - Filter `interessanteBezienswaardighedenKaart` en dag-`extraHighlights` op geldige coördinaten, `absoluteHighlight === true`, `kwaliteitsscore >= 85`, niet-lege `matchReden`, geldige canonieke categorie.
-   - Dedupliceer op genormaliseerde naam; behoud bestaande landvalidatie.
-   - Filter ook resultaten van `haal_bezienswaardigheden`; als een batch daardoor leeg wordt, niets aanvullen met zwakkere stops (mag wel één keer opnieuw proberen met dezelfde strikte instructie).
-   - `extraHighlights` alleen op bestemmingen/doorreis invullen zoals Task 3 voorschrijft.
-4. UI: geen `kwaliteitsscore` of `matchReden` als extern reviewcijfer presenteren. Eventueel intern houden; geen nep-sterren tonen.
+### 1.3 Tokens, rate limits en realtime (Critical/High)
+- Globale per-IP-limieten toevoegen aan alle tokenroutes, óók zonder token in de key: `GET/POST share/[token]`, `reiscode` GET/POST, `share-uitnodigen`, `notify`, `share-pay`, `signaal` GET/POST, `bel`, LiveKit-config, websocket-upgrade.
+- `share/[token]/signaal`: token in D1 verifiëren (bestaat/verloopt), rol controleren, eventnamen whitelisten, payloadgrootte begrenzen.
+- Durable Object/websocket: `view`-sockets mogen geen mutatie-/plan-events broadcasten; `bronId` altijd server-side zetten; payload-/berichtgroottelimiet.
+- `lib/rate-limit.ts`: trust alleen `CF-Connecting-IP` (of gevalideerde proxy), fallback-map begrenzen/opschonen en in productie **fail closed** bij DO-fouten.
+- Tokenmigratie: bestaande 8-cijferige codes blijven werken; nieuwe codes krijgen meer entropie (bijv. 12 tekens URL-safe) en tokenhash krijgt peppering met `TOKEN_ENC_KEY`; migratiepad voor bestaande rijen documenteren.
 
-## Task 3 — Doorreistijd, tempo "snel op bestemming" / "leuke tussenstops" / "reis is de vakantie" (punten 4 & 5)
+### 1.4 Secrets, PII en foutafhandeling (Critical/High)
+- `lib/tokens.ts`: verwijder hardcoded fallback voor `TOKEN_ENC_KEY`; productie moet fail-closed zijn. Verwijder plaintext `shareToken` uit `plan_data` (bestaande data migreren; recovery via `token_enc`).
+- Publieke DTO's voor `GET share/[token]`, `GET reiscode/[code]`, `GET signaal` en `/api/populaire-reizen/voorbeeld`: strip alle `_`-serverkeys, owner-emails, `shareToken`, `sharePaid`, `_participants`, `_chat`, `_activity`, huisadres/startcoördinaten.
+- Geen ruwe `e.message`/providerfouten meer retourneren; generieke foutmelding + request-id, details alleen server-side loggen.
+- Gemini-key via header `x-goog-api-key` sturen i.p.v. `?key=` in `app/api/rex/route.ts` en `lib/gemini.ts`.
+- LiveKit: `envValue` consistent gebruiken, unieke random identity per caller, korte TTL, token-minting rate-limiten, `BELLEN_UIT` consistent.
 
-1. Voeg aan het dag-schema een expliciet veld toe: `"etappeType": "doorreis" | "bestemming" | "terugreis"`.
-   - Prompt definities: `doorreis` = reisdag op weg naar de hoofd(bestemming) vóór de eerste overnachting op bestemming; `terugreis` = reisdag terug; `bestemming` = verblijfs-/verkenningsdag op bestemming of tussenstops in een meerlandenreis.
-   - `reistempoToepassing` blijft leidend: `heen` = alleen doorreisdagen, `terug` = alleen terugreisdagen, `beide` = beide.
-2. In de prompt `reistempoInstructie` (regels 712–718) vervangen door deze regels:
-   - **Maximale doorreistijd** (`maxRijHeen`) is per doorreis-/terugreisdag het dagbudget tot de **eerste camping/hotel/B&B** (de overnachting is de laatste stop van de dag). `rijUren` is de pure rijtijd naar die eerste overnachting, inclusief eventuele route via highlights.
-   - **Snel op bestemming**: op toepasselijke doorreis-/terugreisdagen geen extra highlights/stops en geen omwegen; alleen efficiënt naar de eerste overnachting; `rijUren <= maxRijHeen`. Highlights alleen op bestemmingsdagen.
-   - **Leuke tussenstops**: op toepasselijke doorreisdagen mag maximaal 1 absolute highlight worden gepland, en alleen als die **op de route ligt** (geen omweg) en past bij wensen/interesses. Rekenregel verplicht in prompt: `resterende rijtijd = maxRijHeen - bezoektijd highlight`; plan daarna de route naar de eerste camping/hotel/B&B binnen die resterende uren. Voorwaarde in output: `rijUren + bezoektijd(highlights) <= maxRijHeen`. Past het niet: highlight weglaten en direct doorrijden.
-   - **De reis is de vakantie**: behandel de toepasselijke doorreis-/terugreisdagen als vakantiedagen met kortere/mooie etappes; plan de **absolute highlights** die op de route liggen en passen bij wensen/interesses (max 2 per doorreisdag). Zelfde tijdregel: bezoektijd van `maxRijHeen` aftrekken en de resterende uren naar de eerste overnachting; totaal `rijUren + bezoektijd <= maxRijHeen`. Houd totale reisduur, start-/einddatum en dagNummering gelijk; nachten op eindbestemming mogen afnemen conform bestaande afspraak.
-3. Server-side guard na Gemini-parse (in `genereer_plan`, ook voor deelstappen):
-   - Bepaal toepasselijke doorreis-/terugreisdagen via `etappeType` + `reistempoToepassing`.
-   - `snel_op_bestemming`: `extraHighlights` op die dagen leegmaken.
-   - `leuke_tussenstops`: maximaal 1 highlight op die dagen; behoud alleen als `absoluteHighlight`-filter slaagt en `rijUren + totaalBezoektijd <= maxRijHeen`; anders highlight(en) verwijderen. `bezoektijd` parseren uit velden zoals `bezoektijd`/`geschatteTijdUur` met ondersteuning voor `"1,5 uur"`, `"90 min"`, getallen.
-   - `reis_is_de_vakantie`: maximaal 2 highlights op die dagen, dezelfde budgetcontrole; geen highlights op niet-toepasselijke richting.
-   - Alleen ingrijpen als `etappeType` aanwezig is; oude opgeslagen plannen niet herschrijven.
-   - Optioneel de UI-uitleg bij `ReistempoStap` verduidelijken dat max. doorreistijd geldt tot de eerste overnachting; geen functionele wijziging nodig.
+### 1.5 Abuse-limieten voor zware routes (High/Medium)
+- Body-size parser + caps op prompts/arrays (`dagPlanningsLijst`, `geselecteerdeHighlights`, routepunten, chatgeschiedenis).
+- Rate limits toevoegen aan `/api/route`, `/api/route-stats`, `/api/seizoen`, `/api/populaire-reizen*`, `/api/livekit/config`; bestaande AI/lodging/media/geo-limieten aanscherpen en globale budgetten toevoegen.
+- `media/verrijk`, `geo`, `lodging/candidates`: caps verlagen, D1-cache-writes begrenzen, geen onbegrensde attacker-gekozen cachekeys.
+- CSRF/origin-check voor browser-POST-routes: `Origin`/`Sec-Fetch-Site` tegen allowlist + verplicht `application/json` waar passend.
+- `lib/d1-client.ts`: identifiers whitelisten, ongebruikte `escSql` verwijderen; prepared statements/bindings behouden.
 
-## Task 4 — OpenRouteService-fallback debuggen en verhelpen (punt 6)
+### 1.6 Security headers/CSP (Medium)
+- `next.config.ts` of response-wrapper in `custom-worker.ts`: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` (of stricter), `Permissions-Policy` (camera/microfoon alleen indien call actief), `X-Frame-Options: DENY` / `frame-ancestors 'none'`, HSTS.
+- CSP eerst in **Report-Only** met allowlist voor: Next assets, Leaflet/unpkg (of liever Leaflet lokaal bundelen later), kaarttegels, Wikimedia/Unsplash, Open-Meteo, Supabase, LiveKit/Daily, Google Fonts indien gebruikt. Na controleren van report-only violation logs overgaan op enforce.
+- Controleer alle externe origins en strip onnodige third-party scripts.
 
-**Diagnose:** de ORS hosted API limiet is 50 waypoints per directions-request en 150 km bij avoid-areas. `routePoints` in `interactievekaart.tsx` bevat alle highlights + stops + start/dest en kan >50 punten zijn. `haalOrsRoute` stuurt alles in één request; bij >50 (of te lange avoid_features-route) geeft ORS een 400, de lege `catch` in `berekenVoertuigRoute` slikt die in en valt terug op OSRM. Opgeslagen OSRM-geometrie wordt daarna hergebruikt, waardoor de kaart "Autoroute-fallback" blijft tonen.
+## Fase 2 — Grote bestanden opsplitsen + lazy loading (snelheid)
 
-1. `lib/route-service.ts`:
-   - Definieer constanten: `ORS_MAX_WAYPOINTS = 50`, `ORS_SEGMENT_WAYPOINTS = 45` (veilige chunkgrootte) en `ORS_AVOID_MAX_AFSTAND_KM = 140`.
-   - Refactor `haalOrsRoute` naar chunking: splits `punten` in segmenten van max. 45 punten (overlap van 1 waypoint tussen segmenten), stuur per segment een ORS-request, valideer distance/duration/geometry, tel afstand/duur op en voeg geometrie aaneen zonder dubbele verbindingspunt.
-   - Als `avoidFeatures` aanstaat en een segment hemelsbreed langer is dan ~140 km: laat `avoid_features` voor dat segment weg (of retry één keer zonder `avoid_features` bij een ORS 400 over afstand) zodat ORS met HGV-profiel/restricties blijft werken i.p.v. terugvallen op OSRM.
-   - Houd per segment een timeout (~12–15 s); gooi bij falen een duidelijke foutmelding met segmentnummer/status (zonder API-key in de melding).
-   - In `berekenVoertuigRoute` de stille `catch` vervangen door `console.warn('[route] OpenRouteService mislukt, fallback naar OSRM:', foutmelding)` zodat Cloudflare-logs de echte reden tonen.
-   - Cacheversie voor de ORS-route bumpen (bijv. prefix in `puntenKey`/`voertuigKey`), zodat oude resultaten niet blijven hangen; OSRM-fallback blijft laatste redmiddel.
-2. `app/reisplanner/components/interactievekaart.tsx`:
-   - `routeKey` versioneren (bijv. `JSON.stringify({ v: 2, punten: routePoints })`) zodat een opgeslagen oude OSRM-geometrie niet matcht en de route één keer opnieuw via `/api/route` wordt opgehaald; daarna moet de badge "Route via ORS met voertuigprofiel" tonen.
-   - Controleren dat de route-effect bij een nieuwe ORS-route de oude geometry niet blijft hergebruiken; bij `geenApiCalls` bestaande opgeslagen routes niet forceren.
-3. Verificatie:
-   - Test `/api/route` met een route van 60+ punten en camper: verwacht `source: "ors"`, `voertuigSpecifiek: true`, geometrie >2 punten.
-   - Test met auto en met tolvermijding op lange route; controleer dat ORS niet onnodig faalt en dat HGV-restricties behouden blijven.
-   - Controleer Cloudflare-logs: geen stille fallback; alleen `console.warn` bij echte ORS-storing.
-   - Controleer in de kaart dat bestaande reis na deploy de ORS-badge toont i.p.v. "Autoroute-fallback — voertuigbeperkingen niet toegepast".
+### 2.1 Eager bundle-edges eerst verbreken
+- `page.tsx`: ongebruikte `InteractieveKaart`/`Suspense` imports verwijderen; `DossierKolom` dode `LiveReisOverzicht`-tak verwijderen.
+- `DeelChat` lazy loaden en `livekit-client` pas dynamisch importeren bij daadwerkelijk starten van een call (types type-only).
+- `DatumsStap` (react-day-picker/date-fns) lazy loaden.
+- `InteractieveKaart` via `next/dynamic(..., { ssr: false })` met vaste placeholderhoogte; bestaande `opgeslagenRoute`/callbacks behouden.
+- `WeatherWidget`/`DailyWeatherForecastCard` lazy + client-side cache/dedupe per locatie/datum; `offline-bundle` pas dynamisch importeren bij klik; `DagDetailModal` alleen mounten/openen wanneer nodig.
+- Daarna `ReisDashboard` en `ChatWizard` vanuit `page.tsx` lazy loaden; `WORLD_DESTINATIONS` statisch in constants houden voor deep-link prefill.
+- Dead dependency `maplibre-gl` verwijderen na controle.
 
-## Validatie na implementatie
+### 2.2 `app/api/rex/route.ts` (1.715 regels) opsplitsen
+- Dunne dispatcher in `route.ts` (rate limit/body/error mapping blijft).
+- Nieuwe modules: `lib/rex/gemini.ts` (call/fallback/timeout), `lib/rex/prompts.ts` (rubric + promptbuilders), `lib/rex/normalize.ts` (tempo/highlight/verblijf/foto-normalisatie), `lib/rex/actions/{voorzieningen,chat,verhaal,plan,highlights,herbereken}.ts`.
+- Alle actienamen, request-/responsevelden, statuscodes, sanitization en fallbackgedrag exact behouden; server-only helpers per actie dynamisch importeren waar nuttig.
 
-- `npx tsc --noEmit` en ESLint op gewijzigde bestanden.
-- Handmatige/API-tests:
-  - Alle gegenereerde highlights hebben canonieke categorie, `absoluteHighlight`, score ≥85 en passende `matchReden`; geen Fjord-chip; filterresultaten per categorie zijn verschillend en oude categorieën worden goed gemapt.
-  - `snel_op_bestemming`: lege `extraHighlights` op doorreis-/terugreisdagen en `rijUren <= maxRijHeen`.
-  - `leuke_tussenstops`: max. 1 on-route highlight per doorreisdag en `rijUren + bezoektijd <= maxRijHeen`.
-  - `reis_is_de_vakantie`: absolute highlights op toepasselijke doorreisdagen binnen budget; overige richting ongemoeid.
-  - ORS-route met >50 punten geeft `source: "ors"` en `voertuigSpecifiek: true`; kaartbadge toont ORS.
-- Deploy daarna via `npm run cf:deploy` zodat R2-cache gevuld blijft.
+### 2.3 `app/reisplanner/components/reisdashboard.tsx` (6.061 regels) opsplitsen
+- `types/reisDashboard.ts` + pure helpers (datum, budget, filters, foto's, checklist/attention, drukte).
+- Hooks: `useDashboardPlanning`, `useDashboardPhotos`, `useDashboardPersistence`, `useDashboardExports`, `useDashboardVoorzieningen`.
+- Views: `DashboardHero/ReisbriefStrip`, `ItineraryColumn` + `DayCard`, `MapColumn`, `AssistantColumn`, `CommandPalette`.
+- Modals naar `components/dashboard/modals/*` (highlights, route edit, planning/PDF, day edit, campings, checklist, reiscode, notities, ReX, voertuig, boekingen, story/photos, budget).
+- Behoud: alle `ReisDashboardProps`/callbacks, localStorage-keys, `#pdf-export-area`, beforeunload-dirty state, auto-save van reiscode/voorzieningen/route, shared-role gedrag.
+
+### 2.4 `app/reisplanner/page.tsx` (3.575 regels) opsplitsen
+- Pure helpers (serialisatie, participant-merge, prefill, eerste onvolledige stap) naar module.
+- Hooks: `useReisplannerDeepLinks` (URL-parse/cleanup), `useSharedReisSession` (laden/merge/presence/pen/broadcast/autosave), `useReisGeneration` (consent/quorum/claim/heartbeat/chunking/parallel highlights/retry/opslaan).
+- Views: `SharedBanner`, `IntroScreen`, `SharedLobby`, `ShareModal`, `NaamModal`, live notificatie.
+- Exact behouden: alle queryparams (`start`, `t`/`token`, `c`/`code`, `voorbeeld`/`demo`, `nieuw`, homepage-prefill), beide prop-sets voor shared/personal, generation timeouts/chunks/retries, auto-save en background enrichment.
+
+### 2.5 `app/reisplanner/components/interactievekaart.tsx` (2.587 regels) opsplitsen
+- Modules: `map/geo.ts` (coördinaten, geocode-cache, landsgrenzen), `map/route.ts`, hooks (`useKaartVoorzieningen`, `useKaartStopsHighlights`, `useKaartRoute`, `useKaartFilters`), Leaflet-loader/markers/layers, UI (`KaartToolbar`, `KaartLegenda`, `KaartLaagFilters`, zoomcontrols).
+- Behoud alle props/callbacks, storage-keys (`rx_kaart_filters`, voorzieningen-versiesleutel), API-endpoints en route-cachegedrag.
+
+### 2.6 `chatwizard/ChatWizard.tsx` (2.028 regels), `live-kaart.tsx` (928), `rex-live-journey.tsx` (742), `dagdetailmodal.tsx` (686), `weatherwidget.tsx` (554)
+- ChatWizard: hooks `useWizardChat`, `useLandSelection`, `useWizardJourneyPreview`, `useWizardStepActions`; waarschuwingsdialogen apart; penmodel/review/confirmatie-exact behouden.
+- Live-kaart: `live-kaart/geometry.ts`, `markers.tsx` (SVG's/MovingCamper), `overlays.tsx` (labels/MapUI/FitRoute), dunne root; lazy boundary blijft.
+- Live journey: types/derive, `useRouteStats`, `JourneyHeader`, `GenerationProgress`, `JourneySummaryCard`; coördinaten conversie (`[lng,lat]` → Leaflet `[lat,lng]`) behouden.
+- Dagdetailmodal: `useDagDetailForm`, hero/edit/programma/highlights/verblijf-secties; alle `onUpdateDag` + `setActieveDagDetail` updates behouden.
+- Weatherwidget: `weather-client.ts`, `WeatherCard`, `WeatherWidget`, `DailyWeatherForecastCard`, `WeatherForecastModal`; disabled state voor opgeslagen reizen behouden.
+
+## Validatie en rollout
+
+### Security-tests
+- XSS-payload in `foto`-URL van highlight → geen script-executie in popup/offline bundel.
+- `view`-rol kan niet schrijven via `presenceOnly`, `wizardBerichten` of generation actions; `view` kan geen signaal/ws mutaties sturen.
+- Admin cleanup zonder/with fout secret → 401/503; rate limits op alle tokenroutes testen vanaf 1 IP met vele codes.
+- Response-DTO's bevatten geen owner-emails/serverkeys/startcoördinaten.
+- `curl -I` op /, /reisplanner, API-routes: headers aanwezig; CSP Report-Only violations monitoren daarna enforce.
+- `TOKEN_ENC_KEY` ontbrekend in productie → fail closed; geen plaintext shareToken meer in responses/plan_data.
+- Foutresponses bevatten geen ruwe provider/D1-meldingen.
+
+### Regressietests (functionaliteit blijft gelijk)
+- `/reisplanner` met `?start=1`, `?t`/`?token`, `?c`/`?code`, `?voorbeeld`/`?demo`, `?nieuw=1` en homepage-prefillparams.
+- Shared lobby/pen/quorum/reconnect, chat/call, generation chunking/retry/background enrichment, autosave.
+- Kaartlagen/route/voorzieningen, route persistentie, PDF/GPX/offline bundel, weer 15 dagen, dagmodal, opslaan/heropenen zonder extra API-calls.
+- `npx tsc --noEmit`, ESLint op gewijzigde bestanden, productie build + Cloudflare deploy.
+
+### Rollout
+- In aparte commits/deploys: eerst securityfixes (1.1–1.4), daarna 1.5/1.6, daarna per refactorstap lazy-loading en file-splitsing.
+- Bundlegrootte/LCP/TTI vóór/na meten op `/reisplanner`; controleren dat lazy chunks pas geladen worden wanneer nodig.
+- CSP eerst Report-Only deployen, violation logs controleren, daarna pas enforced.

@@ -17,6 +17,7 @@ import { pasFallbackFotosToe, verrijkCoordinaten, verrijkFotos } from '@/lib/rex
 import { getLandTips } from '@/lib/landtips';
 import { haalLodgingKandidaten, normaliseerLodgingNaam } from '@/lib/lodging-candidates';
 import { haalOsmVoorzieningen } from '@/lib/osm-voorzieningen';
+import { leesJsonObject } from '@/lib/security';
 
 async function vraagGeminiMetFallback(apiKey: string, payload: any, timeoutMs = 90_000) {
   const primairModel = envValue('GEMINI_MODEL').trim() || 'gemini-3.5-flash-lite';
@@ -33,13 +34,13 @@ async function vraagGeminiMetFallback(apiKey: string, payload: any, timeoutMs = 
   let laatsteFout = 'Onbekende fout bij Gemini API';
 
   for (const model of modellen) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const res = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify(payload),
         signal: controller.signal,
       });
@@ -337,8 +338,20 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json();
+    const body = await leesJsonObject<any>(request, 1_500_000);
+    if (!body) {
+      return NextResponse.json({ success: false, fout: 'Ongeldige of te grote aanvraag.' }, { status: 400 });
+    }
     const { actie, profiel } = body;
+    if (actie === 'genereer_plan' || actie === 'herbereken_route') {
+      const zwareRate = await checkDORateLimit(`rex-${actie}`, clientIp || 'anon', 12, 60_000);
+      if (!zwareRate.allowed) {
+        return NextResponse.json(
+          { success: false, fout: 'Te veel zware AI-aanvragen. Probeer het over een minuut opnieuw.' },
+          { status: 429, headers: { 'Retry-After': String(Math.max(1, Math.ceil((zwareRate.resetAt - Date.now()) / 1000))) } }
+        );
+      }
+    }
 
     if (actie === 'genereer_reisvoorzieningen') {
       const dagPlanningsLijst = Array.isArray(body.dagPlanningsLijst) ? body.dagPlanningsLijst : [];
@@ -1707,7 +1720,7 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
         success: false,
         fout: tijdelijkeOverbelasting
           ? 'Het AI-model is tijdelijk overbelast. Je voortgang is bewaard — probeer het over een paar minuten opnieuw.'
-          : (ruweFout || 'Interne serverfout'),
+          : 'Er ging iets mis bij het genereren. Probeer het opnieuw.',
       },
       { status: tijdelijkeOverbelasting ? 503 : 500 }
     );

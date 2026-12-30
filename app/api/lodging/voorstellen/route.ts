@@ -9,6 +9,7 @@ import {
 import { kiesOvernachtingenUitKandidaten } from '@/lib/gemini';
 import { verrijkCoordinaten } from '@/lib/rex-media';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { leesJsonObject } from '@/lib/security';
 
 const TYPES = ['camping', 'camperplaats', 'hotel', 'bnb', 'vakantiehuis'] as const;
 
@@ -97,7 +98,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json();
+    const body = await leesJsonObject<any>(request, 500_000);
+    if (!body) return NextResponse.json({ success: false, fout: 'Ongeldige of te grote aanvraag.' }, { status: 400 });
     const profiel = body?.profiel && typeof body.profiel === 'object' ? body.profiel : {};
     const dagen: any[] = Array.isArray(body?.dagen) ? body.dagen.slice(0, 8) : [];
     if (dagen.length === 0) {
@@ -230,7 +232,8 @@ export async function POST(request: Request) {
       { headers: { 'Cache-Control': 'no-store' } }
     );
   } catch (e: any) {
-    return NextResponse.json({ success: false, fout: e?.message || 'Overnachtingen voorstellen mislukt.' }, { status: 500 });
+    console.error('Lodging voorstellen fout:', e?.message || e);
+    return NextResponse.json({ success: false, fout: 'Overnachtingen voorstellen mislukt.' }, { status: 500 });
   }
 }
 

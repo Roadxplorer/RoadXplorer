@@ -4,6 +4,9 @@ import { createD1CompatClient } from '@/lib/d1-client';
 import { publishRealtimeEvent } from '@/lib/realtime-server';
 import { AccessToken } from 'livekit-server-sdk';
 import type { VideoGrant } from 'livekit-server-sdk';
+import { envValue } from '@/lib/cloudflare';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { leesJsonObject, verwijderServerPlanVelden } from '@/lib/security';
 
 // Helper: hash token voor opslag
 function hashToken(token: string): string {
@@ -28,14 +31,14 @@ function isVerlopen(rij: any): boolean {
 // Token is 2 uur geldig en verleent publish/rechte voor audio-only gesprekken.
 async function genereerLiveKitToken(shareToken: string, userName: string): Promise<string> {
   const roomName = `rx-${createHash('sha256').update(`bel:${shareToken}`).digest('hex').slice(0, 20)}`;
-  const at = new AccessToken(
-    process.env.LIVEKIT_API_KEY!,
-    process.env.LIVEKIT_API_SECRET!,
-    {
-      identity: userName,
-      ttl: 2 * 60 * 60,
-    }
-  );
+  const apiKey = envValue('LIVEKIT_API_KEY');
+  const apiSecret = envValue('LIVEKIT_API_SECRET');
+  if (!apiKey || !apiSecret) throw new Error('LiveKit niet geconfigureerd');
+  const at = new AccessToken(apiKey, apiSecret, {
+    identity: `${userName}-${randomUUID().slice(0, 8)}`,
+    name: userName,
+    ttl: 2 * 60 * 60,
+  });
   at.addGrant({ room: roomName, roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: false } as VideoGrant);
   return at.toJwt();
 }
@@ -51,7 +54,7 @@ function getShareNaamFromToken(token: string): string {
 
 // Huidige dagelijkse bell-status returnen (server-side kill switch)
 function bellenAanStatus(): boolean {
-  return process.env.BELLEN_UIT !== '1';
+  return envValue('BELLEN_UIT') !== '1';
 }
 
 // Zoek rij eerst via beveiligde kolom (share_token_hash), daarna via legacy-kolom (share_token).
@@ -739,7 +742,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
     return NextResponse.json({ success: false, fout: 'Ongeldig token formaat.' }, { status: 400 });
   }
 
+  const ip = getClientIp(request);
+  const ipRate = await checkRateLimit('share-get-ip', ip, 60, 60_000);
   const tokenHash = hashToken(token);
+  const tokenRate = await checkRateLimit('share-get-token', tokenHash, 30, 60_000);
+  if (!ipRate.allowed || !tokenRate.allowed) {
+    return NextResponse.json({ success: false, fout: 'Te veel verzoeken. Probeer het later opnieuw.' }, { status: 429 });
+  }
 
   try {
       const admin = createD1CompatClient();
@@ -764,7 +773,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
         return NextResponse.json({
           success: true,
           bestemming: data.bestemming,
-          plan_data: data.plan_data || {},
+          plan_data: verwijderServerPlanVelden(data.plan_data || {}),
           share_paid: true,
           share_role: shareRole,
           bellenAan: bellenAanStatus(),
@@ -784,7 +793,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
     return NextResponse.json({
       success: true,
       bestemming: devData.bestemming,
-      plan_data: devData.plan_data || {},
+      plan_data: verwijderServerPlanVelden(devData.plan_data || {}),
       share_paid: true,
       share_role: 'edit',
       bellenAan: bellenAanStatus(),
@@ -803,7 +812,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ success: false, fout: 'Ongeldig token formaat.' }, { status: 400 });
   }
 
+  const ip = getClientIp(request);
+  const ipRate = await checkRateLimit('share-post-ip', ip, 120, 60_000);
   const tokenHash = hashToken(token);
+  const tokenRate = await checkRateLimit('share-post-token', tokenHash, 120, 60_000);
+  if (!ipRate.allowed || !tokenRate.allowed) {
+    return NextResponse.json({ success: false, fout: 'Te veel verzoeken. Probeer het later opnieuw.' }, { status: 429 });
+  }
 
   try {
       const admin = createD1CompatClient();
@@ -814,11 +829,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           return NextResponse.json({ success: false, fout: 'Deel-link verlopen.' }, { status: 410 });
         }
 
-        const body = await request.json();
+        const body = await leesJsonObject<Record<string, any>>(request, 1_000_000);
+        if (!body) {
+          return NextResponse.json({ success: false, fout: 'Ongeldige of te grote aanvraag.' }, { status: 400 });
+        }
         const {
           plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap, stapClientAt, clientId,
           chatBericht, chatId, stepConfirmation, generationAction, generationId, draft, gewijzigdeVelden, penTakeover, wizardBerichten, typt,
-        } = body || {};
+        } = body;
         const participantNaam = participant ? sanitizeEditedBy(participant) : null;
         const bronId = typeof clientId === 'string' && clientId.trim() ? clientId.trim().slice(0, 64) : null;
         const generatieActie = typeof generationAction === 'string' ? generationAction : null;
@@ -833,6 +851,23 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         const veiligePenTakeover = penTakeover === true;
         const veiligeTypt = typeof typt === 'boolean' ? typt : null;
         const veiligeStapClientAt = typeof stapClientAt === 'number' && Number.isFinite(stapClientAt) ? stapClientAt : null;
+
+        const shareRole = await haalShareRol(admin, bestaand.id);
+        if (shareRole === 'view') {
+          if (Array.isArray(wizardBerichten) || generatieActie) {
+            return NextResponse.json(
+              { success: false, fout: 'Deze reis is alleen te bekijken. Bewerken is niet mogelijk.' },
+              { status: 403 }
+            );
+          }
+          const isChatOnly = typeof chatBericht === 'string' && chatBericht.trim().length > 0;
+          if (!isChatOnly && presenceOnly !== true) {
+            return NextResponse.json(
+              { success: false, fout: 'Deze reis is alleen te bekijken. Bewerken is niet mogelijk.' },
+              { status: 403 }
+            );
+          }
+        }
 
         // Chatbericht van een reisgenoot: server-side aan de geschiedenis
         // toevoegen (nooit op basis van clientdata) en lichtgewicht
@@ -894,19 +929,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             changes: [],
             presenceOnly: false,
             bronId,
-            plan_data: wizardPlan,
+            plan_data: verwijderServerPlanVelden(wizardPlan),
           });
-          return NextResponse.json({ success: true, plan_data: wizardPlan });
-        }
-
-        // Alleen-beheer ('view'): planinhoud opslaan is verboden; aanwezigheid
-        // registreren (wie is er, welke stap) mag nog wel.
-        const shareRole = await haalShareRol(admin, bestaand.id);
-        if (shareRole === 'view' && presenceOnly !== true) {
-          return NextResponse.json(
-            { success: false, fout: 'Deze reis is alleen te bekijken. Bewerken is niet mogelijk.' },
-            { status: 403 }
-          );
+          return NextResponse.json({ success: true, plan_data: verwijderServerPlanVelden(wizardPlan) });
         }
 
         // Generatiequorum + server-lock: meerdere tabs mogen bevestigen, maar
@@ -1008,11 +1033,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             presenceOnly: false,
             bronId,
             generationAction: generatieActie,
-            ...(genPastInBroadcast ? { plan_data: opgeslagenGen } : {}),
+            ...(genPastInBroadcast ? { plan_data: verwijderServerPlanVelden(opgeslagenGen) } : {}),
           });
           return NextResponse.json({
             success: true,
-            plan_data: opgeslagenGen,
+            plan_data: verwijderServerPlanVelden(opgeslagenGen),
             generation: opgeslagenGen._generation || genResultaat?.generation,
             requiredBy: genResultaat?.requiredBy,
             confirmedBy: genResultaat?.confirmedBy,
@@ -1035,7 +1060,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             penHolderGeweigerd = null;
             if (presenceOnly === true) {
               // Alleen aanwezigheid/startstatus bijwerken; planinhoud onaangeroerd laten
-              const pres = mergePresence(huidigPlan, participantNaam, !!startRequested, !!beginNu, stap || null, (draft && typeof draft === 'object' ? draft : undefined), { penTakeover: veiligePenTakeover, penVanParticipant: shareRole !== 'view' }, veiligeTypt, veiligeStapClientAt);
+              const presDraft = shareRole === 'view' ? undefined : (draft && typeof draft === 'object' ? draft : undefined);
+              const pres = mergePresence(huidigPlan, participantNaam, !!startRequested, !!beginNu, stap || null, presDraft, { penTakeover: veiligePenTakeover, penVanParticipant: shareRole !== 'view' }, veiligeTypt, veiligeStapClientAt);
               return { ...huidigPlan, _participants: pres.participants, _session: pres.session };
             }
             // Pen-handhaving: alleen de penhouder schrijft inhoud (steal-on-click:
@@ -1091,10 +1117,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           presenceOnly: presenceOnly === true,
           bronId,
           stepConfirmation: veiligeStepConfirmation,
-          ...(planPastInBroadcast ? { plan_data: mergedPlan } : {}),
+          ...(planPastInBroadcast ? { plan_data: verwijderServerPlanVelden(mergedPlan) } : {}),
         });
 
-        return NextResponse.json({ success: true, plan_data: mergedPlan });
+        return NextResponse.json({ success: true, plan_data: verwijderServerPlanVelden(mergedPlan) });
       }
     } catch (e) {
       console.error('Share POST database error:', e);
@@ -1155,9 +1181,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       changes: [],
       presenceOnly: false,
       bronId,
-      plan_data: wizardPlanDev,
+      plan_data: verwijderServerPlanVelden(wizardPlanDev),
     });
-    return NextResponse.json({ success: true, plan_data: wizardPlanDev });
+    return NextResponse.json({ success: true, plan_data: verwijderServerPlanVelden(wizardPlanDev) });
   }
 
   if (generatieActie) {
@@ -1204,11 +1230,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       presenceOnly: false,
       bronId,
       generationAction: generatieActie,
-      plan_data: genPlanDev,
+      plan_data: verwijderServerPlanVelden(genPlanDev),
     });
     return NextResponse.json({
       success: true,
-      plan_data: genPlanDev,
+      plan_data: verwijderServerPlanVelden(genPlanDev),
       generation: genPlanDev._generation || resultaatDev.generation,
       requiredBy: resultaatDev.requiredBy,
       confirmedBy: resultaatDev.confirmedBy,
@@ -1258,8 +1284,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     changes: wijzigingenDev,
     presenceOnly: presenceOnly === true,
     bronId,
-    ...(planPastInBroadcastDev ? { plan_data: opgeslagen } : {}),
+    ...(planPastInBroadcastDev ? { plan_data: verwijderServerPlanVelden(opgeslagen) } : {}),
   });
 
-  return NextResponse.json({ success: true, plan_data: opgeslagen });
+  return NextResponse.json({ success: true, plan_data: verwijderServerPlanVelden(opgeslagen) });
 }

@@ -32,11 +32,30 @@ function isHttpUrl(value: unknown): boolean {
   return typeof value === 'string' && /^https?:\/\//i.test(value);
 }
 
+const OFFLINE_FOTO_DOMEINEN = ['wikimedia.org', 'wikipedia.org', 'unsplash.com', 'pexels.com', 'pixabay.com'];
+
+function isToegestaneOfflineFotoUrl(url: unknown): url is string {
+  if (typeof url !== 'string') return false;
+  const waarde = url.trim();
+  if (!waarde) return false;
+  if (/^data:image\/(png|jpe?g|webp|gif|avif);base64,/i.test(waarde)) return waarde.length <= 2_500_000;
+  if (waarde.startsWith('/')) return !waarde.startsWith('//') && !/["'<>\s\\]/.test(waarde);
+  if (!isHttpUrl(waarde)) return false;
+  try {
+    const parsed = new URL(waarde);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    const host = parsed.hostname.toLowerCase();
+    return OFFLINE_FOTO_DOMEINEN.some((domein) => host === domein || host.endsWith(`.${domein}`));
+  } catch {
+    return false;
+  }
+}
+
 async function naarDataUrl(url: string | null | undefined): Promise<string> {
   if (!url) return '';
-  if (/^data:/i.test(url)) return url;
-  if (!isHttpUrl(url) && !(typeof url === 'string' && url.startsWith('/'))) return '';
-  if (typeof url === 'string' && url.startsWith('/')) {
+  if (/^data:/i.test(url)) return isToegestaneOfflineFotoUrl(url) ? url : '';
+  if (!isToegestaneOfflineFotoUrl(url)) return '';
+  if (url.startsWith('/')) {
     try {
       const res = await fetch(url);
       if (!res.ok) return '';

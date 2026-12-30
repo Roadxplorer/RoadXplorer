@@ -1,12 +1,15 @@
 import { NextResponse } from 'next/server';
 import { getD1 } from '@/lib/cloudflare';
 import { getDestinationImage, fallbackImage } from '@/app/reisplanner/components/destination-images';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 function isTestBestemming(naam: string): boolean {
   return /^(test|voorbeeldtest|pers\/test|perstest|promisetest|gedeelde test)/i.test(naam.trim());
 }
 
 export async function GET(request: Request) {
+  const rate = await checkRateLimit('populaire-reizen', getClientIp(request), 60, 60_000);
+  if (!rate.allowed) return NextResponse.json({ success: false, reizen: [] }, { status: 429 });
   const limiet = Math.min(50, Math.max(1, Number(new URL(request.url).searchParams.get('limit')) || 3));
   try {
     const db = getD1();

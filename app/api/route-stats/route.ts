@@ -1,17 +1,21 @@
 import { NextResponse } from 'next/server';
 import { berekenVoertuigRoute, normaliseerRoutePunten, parseRoutePoint, type RoutePoint } from '@/lib/route-service';
 import { maakRouteVoertuigContext } from '@/lib/route-voertuig';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { leesJsonObject } from '@/lib/security';
 
 export async function POST(request: Request) {
-  let body: { origin?: unknown; destination?: unknown; points?: unknown; voertuig?: unknown };
-  try {
-    body = await request.json();
-  } catch {
+  const rate = await checkRateLimit('route-stats-api', getClientIp(request), 120, 60_000);
+  if (!rate.allowed) {
+    return NextResponse.json({ error: 'Te veel verzoeken. Probeer het later opnieuw.' }, { status: 429 });
+  }
+  const body = await leesJsonObject<{ origin?: unknown; destination?: unknown; points?: unknown; voertuig?: unknown }>(request, 250_000);
+  if (!body) {
     return NextResponse.json({ error: 'Ongeldige aanvraag' }, { status: 400 });
   }
 
   let ruwePunten: RoutePoint[] = Array.isArray(body?.points)
-    ? body.points.map(parseRoutePoint).filter((punt): punt is RoutePoint => punt !== null)
+    ? body.points.slice(0, 250).map(parseRoutePoint).filter((punt): punt is RoutePoint => punt !== null)
     : [];
 
   if (ruwePunten.length < 2) {

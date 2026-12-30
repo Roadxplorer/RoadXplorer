@@ -97,7 +97,13 @@ export class ReisKamer {
       }
       const attachment: SocketAttachment = ws.deserializeAttachment?.() || {};
       const payload = parsed.payload && typeof parsed.payload === 'object' ? { ...parsed.payload } : {};
-      if (!payload.bronId && attachment.clientId) payload.bronId = attachment.clientId;
+      const veiligeEvents = new Set(['kalender_maand', 'typt_wijziging', 'scroll_waarde', 'interactie_waarde', 'chat_bericht', 'bel_actief', 'pong']);
+      const viewEvents = new Set(['typt_wijziging', 'scroll_waarde', 'interactie_waarde', 'bel_actief']);
+      if (attachment.role === 'view' && !viewEvents.has(parsed.event)) return;
+      if (parsed.event === 'plan_gewijzigd' && attachment.role !== 'edit') return;
+      if (parsed.event !== 'plan_gewijzigd' && !veiligeEvents.has(parsed.event)) return;
+      if (JSON.stringify(payload).length > 180_000) return;
+      payload.bronId = attachment.clientId || payload.bronId;
       broadcastToRoom(this.ctx, parsed.event, payload, ws);
     } catch {
       /* ongeldig bericht negeren */
@@ -147,8 +153,8 @@ export class RateLimiter {
       hits.push(now);
       await this.ctx.storage.put('rate', { hits });
       return Response.json({ allowed: true, remaining: Math.max(0, limit - hits.length), resetAt: now + windowMs });
-    } catch (e: any) {
-      return Response.json({ allowed: true, remaining: 0, resetAt: Date.now(), fout: e?.message }, { status: 200 });
+    } catch {
+      return Response.json({ allowed: false, remaining: 0, resetAt: Date.now() + 60_000 }, { status: 500 });
     }
   }
 }

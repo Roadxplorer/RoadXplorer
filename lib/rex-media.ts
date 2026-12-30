@@ -1,4 +1,5 @@
 import { getD1 } from '@/lib/cloudflare';
+import { normaliseerVeiligeFotoUrl, isVeiligeFotoUrl } from '@/lib/veilige-media';
 
 const WIKI_HEADERS = {
   'User-Agent': 'RoadXplorer/1.0 (https://roadxplorer.com; contact@roadxplorer.com)',
@@ -8,44 +9,46 @@ const WIKI_HEADERS = {
 export function optimaliseerUnsplashFoto(foto: unknown): string | undefined {
   if (typeof foto !== 'string' || !foto.trim()) return undefined;
   if (/picsum\.photos|photo-1506744038136-46273834b3fb/i.test(foto)) return undefined;
+  if (!isVeiligeFotoUrl(foto)) return undefined;
   const vraagteken = foto.indexOf('?');
   const basis = vraagteken < 0 ? foto : foto.slice(0, vraagteken);
-  if (!/^https:\/\/images\.unsplash\.com\//i.test(basis)) return foto;
+  if (!/^https:\/\/images\.unsplash\.com\//i.test(basis)) return normaliseerVeiligeFotoUrl(foto) || undefined;
   const parameters = new URLSearchParams(vraagteken < 0 ? '' : foto.slice(vraagteken + 1));
   parameters.set('auto', 'format');
   parameters.set('fit', 'crop');
   parameters.set('w', '1600');
   parameters.set('q', '85');
-  return `${basis}?${parameters.toString()}`;
+  return normaliseerVeiligeFotoUrl(`${basis}?${parameters.toString()}`) || undefined;
 }
 
 const WIKI_THUMB_BREEDTES = [320, 640, 800, 1024, 1280, 1920];
 
 export function vergrootWikiThumb(url: string, breedte = 1280): string {
-  if (!/\/thumb\//.test(url)) return url;
+  if (!isVeiligeFotoUrl(url)) return '';
+  if (!/\/thumb\//.test(url)) return normaliseerVeiligeFotoUrl(url);
   const doelBreedte = WIKI_THUMB_BREEDTES.includes(breedte)
     ? breedte
     : breedte >= 1600
       ? 1920
       : 1280;
-  return url.replace(/\/(\d{2,4})px-/, `/${doelBreedte}px-`);
+  return normaliseerVeiligeFotoUrl(url.replace(/\/(\d{2,4})px-/, `/${doelBreedte}px-`));
 }
 
 export function pasFallbackFotosToe(dagen: any[], highlights: any[]): { dagen: any[]; highlights: any[] } {
   const gemapteHighlights = Array.isArray(highlights)
-    ? highlights.map((h) => ({ ...h, foto: optimaliseerUnsplashFoto(h?.foto) || h?.foto || '' }))
+    ? highlights.map((h) => ({ ...h, foto: optimaliseerUnsplashFoto(h?.foto) || normaliseerVeiligeFotoUrl(h?.foto) }))
     : [];
   const gemapteDagen = Array.isArray(dagen)
     ? dagen.map((dag) => {
         const extra = Array.isArray(dag?.extraHighlights)
           ? dag.extraHighlights.map((eh: any) => ({
               ...eh,
-              foto: optimaliseerUnsplashFoto(eh?.foto) || eh?.foto || '',
+              foto: optimaliseerUnsplashFoto(eh?.foto) || normaliseerVeiligeFotoUrl(eh?.foto),
             }))
           : dag?.extraHighlights;
         return {
           ...dag,
-          foto: optimaliseerUnsplashFoto(dag?.foto) || dag?.foto || '',
+          foto: optimaliseerUnsplashFoto(dag?.foto) || normaliseerVeiligeFotoUrl(dag?.foto),
           ...(extra ? { extraHighlights: extra } : {}),
         };
       })
@@ -168,7 +171,7 @@ export async function verrijkFotos(
     if (hit) {
       try {
         const parsed = JSON.parse(hit.payload);
-        resultaat[item.key] = typeof parsed?.foto === 'string' ? vergrootWikiThumb(parsed.foto, 1280) : null;
+        resultaat[item.key] = typeof parsed?.foto === 'string' ? (vergrootWikiThumb(parsed.foto, 1280) || null) : null;
         continue;
       } catch {
         /* opnieuw ophalen */
@@ -185,12 +188,13 @@ export async function verrijkFotos(
     const writes = [];
     for (const item of nogNodig) {
       const foto = nl.get(item.key) || en.get(item.key) || null;
-      resultaat[item.key] = foto;
+      const veiligeFoto = normaliseerVeiligeFotoUrl(foto) || null;
+      resultaat[item.key] = veiligeFoto;
       writes.push(
         db.prepare(
           `INSERT INTO media_cache (cache_key, payload, expires_at) VALUES (?, ?, ?)
            ON CONFLICT(cache_key) DO UPDATE SET payload = excluded.payload, expires_at = excluded.expires_at`
-        ).bind(item.key, JSON.stringify({ foto }), expires)
+        ).bind(item.key, JSON.stringify({ foto: veiligeFoto }), expires)
       );
     }
     try {

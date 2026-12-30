@@ -2,7 +2,8 @@ import { NextResponse, NextRequest } from 'next/server';
 import { createHash } from 'crypto';
 import { createD1CompatClient } from '@/lib/d1-client';
 import { envValue } from '@/lib/cloudflare';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { leesJsonObject } from '@/lib/security';
 
 // POST /api/reisplannen/share-uitnodigen — verstuur deelcode-uitnodiging per e-mail (server-side via Resend-API).
 // E-mailadressen worden niet opgeslagen of gelogd; alleen aantallen/status worden bijgehouden.
@@ -98,7 +99,11 @@ async function verstuurViaResend(
 }
 
 export async function POST(request: NextRequest) {
-  const body = (await request.json().catch(() => null)) as { token?: unknown; emails?: unknown } | null;
+  const ipRate = await checkRateLimit('share-invite-ip', getClientIp(request), 10, 60_000);
+  if (!ipRate.allowed) {
+    return NextResponse.json({ success: false, fout: 'Te veel verzoeken. Probeer het later opnieuw.' }, { status: 429 });
+  }
+  const body = await leesJsonObject<{ token?: unknown; emails?: unknown }>(request, 50_000);
   if (!body) {
     return NextResponse.json({ success: false, fout: 'Ongeldige aanvraag.' }, { status: 400 });
   }
@@ -179,7 +184,7 @@ export async function POST(request: NextRequest) {
 
   const origin = new URL(request.url).origin;
   const link = `${origin}/reisplanner?t=${token}`;
-  const onderwerpBestemming = bestemming.trim();
+  const onderwerpBestemming = bestemming.replace(/[\r\n]+/g, ' ').trim().slice(0, 80);
   const onderwerp = onderwerpBestemming
     ? `Uitnodiging: onze reis naar ${onderwerpBestemming} — RoadXplorer`
     : 'Je bent uitgenodigd voor een gedeelde reis — RoadXplorer';

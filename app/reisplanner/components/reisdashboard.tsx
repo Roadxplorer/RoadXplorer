@@ -61,15 +61,26 @@ import {
   Snowflake,
   Wallet
 } from 'lucide-react';
-import InteractieveKaart from './interactievekaart';
+import dynamic from 'next/dynamic';
 import RexChat from './rexchat';
-import { DailyWeatherForecastCard } from './weatherwidget';
-import WeatherWidget from './weatherwidget';
+
+const InteractieveKaart = dynamic(() => import('./interactievekaart'), {
+  ssr: false,
+  loading: () => <div className="w-full h-full min-h-[420px] animate-pulse bg-[#0B2735]/5" />,
+});
+const WeatherWidget = dynamic(() => import('./weatherwidget'), {
+  ssr: false,
+  loading: () => <div className="h-40 animate-pulse rounded-2xl bg-gray-100" />,
+});
+const DailyWeatherForecastCard = dynamic(
+  () => import('./weatherwidget').then((m) => ({ default: m.DailyWeatherForecastCard })),
+  { ssr: false, loading: () => <div className="h-40 animate-pulse rounded-2xl bg-gray-100" /> }
+);
 import { fetchDestinationImage, fetchPlaceImage, fetchHeroImage, fallbackImage, premiumUniekeReeks, kiesUniekePremiumFoto, IMAGE_MAP, getDestinationImage, normaliseerFotoUrl } from './destination-images';
 import PremiumDashboardIcon from './premium-dashboard-icon';
 import { getConcreteWandelingen } from '../wandelingen';
 import { parseReisvoorzieningen, type Reisvoorziening } from '../reisvoorzieningen';
-import { bouwOfflineBundelHtml } from '../offline-bundle';
+
 import { HIGHLIGHT_CATEGORIE_FILTERS, bepaalToegestaneHighlightCategorieen, normaliseerHighlightCategorie } from '../highlight-categorie';
 import { getCampingLinks } from '@/lib/campinglinks';
 import { bepaalVerblijfType, isHotelVerblijf, verblijfTypeLabel } from '@/lib/verblijf';
@@ -2058,6 +2069,7 @@ export default function ReisDashboard({
     }));
     const routeGeometrie = Array.isArray(kaartRoute?.geometry) ? (kaartRoute.geometry as [number, number][]) : null;
     const coverFoto = destinationImage || verrijkteHighlights.find((h: any) => h?.foto)?.foto || null;
+    const { bouwOfflineBundelHtml } = await import('../offline-bundle');
     const html = await bouwOfflineBundelHtml({
       bestemming,
       vertrek,
@@ -2830,7 +2842,7 @@ export default function ReisDashboard({
               <span className="truncate text-[10px] font-extrabold uppercase tracking-[0.08em] sm:text-[11px]">Voertuig</span>
             </div>
             <span className="mt-1 block truncate text-sm font-black leading-tight sm:text-base">{voertuigNaam}</span>
-            <p className="mt-0.5 truncate text-[10px] font-semibold text-white/55">Van {startDatum}</p>
+            
           </div>
           {heeftOudHuurVoertuig && (
             <div className="flex flex-col items-center gap-1 py-2 pr-2">
@@ -3145,7 +3157,7 @@ export default function ReisDashboard({
                           )}
                         </div>
                         {eersteWandeling && (
-                          <p className="mt-2 flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-[#55D8CE]">
+                          <p className="mt-2 flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-[#0B2735]">
                             <Footprints className="w-3.5 h-3.5 shrink-0" />
                             <span className="truncate">{eersteWandeling.naam}</span>
                           </p>

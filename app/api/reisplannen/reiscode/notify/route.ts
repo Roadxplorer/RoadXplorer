@@ -1,7 +1,9 @@
 import { NextResponse, NextRequest } from 'next/server';
 import { createHash } from 'crypto';
 import { createD1CompatClient } from '@/lib/d1-client';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { decryptToken } from '@/lib/tokens';
+import { isGeldigeReiscode } from '@/lib/tokens';
 
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -74,6 +76,10 @@ export async function POST(request: NextRequest) {
   try {
     const body = (await request.json().catch(() => null)) as any;
     if (!body) return NextResponse.json({ success: false, fout: 'Ongeldige aanvraag.' }, { status: 400 });
+    const ipRate = await checkRateLimit('notify-ip', getClientIp(request), 15, 60_000);
+    if (!ipRate.allowed) {
+      return NextResponse.json({ success: false, fout: 'Te veel verzoeken. Probeer het later opnieuw.' }, { status: 429 });
+    }
     const resend = resendConfig();
     const admin = await adminClient();
     const origin = new URL(request.url).origin;
@@ -86,13 +92,24 @@ export async function POST(request: NextRequest) {
       if (!herstelRate.allowed) return NextResponse.json({ success: true, verzonden: 0, melding: 'Er is zojuist al een e-mail verstuurd. Even geduld.' });
       const treffers: { code: string; mode: 'personal' | 'shared'; bestemming: string }[] = [];
       if (admin) {
-        const { data } = await admin.from('reisplannen').select('plan_data, bestemming').not('share_token_hash', 'is', null).limit(500);
-        for (const r of data || []) {
+        let records: any[] = [];
+        try {
+          const { data } = await admin.from('reisplannen').select('plan_data, bestemming, token_enc').not('share_token_hash', 'is', null).limit(500);
+          records = data || [];
+        } catch {
+          const { data } = await admin.from('reisplannen').select('plan_data, bestemming').not('share_token_hash', 'is', null).limit(500);
+          records = data || [];
+        }
+        for (const r of records) {
           const p = r.plan_data || {};
           const mails = Array.isArray(p._reiscodeOwnerEmails) ? p._reiscodeOwnerEmails.map((x: any) => String(x).toLowerCase()) : [];
           if (!mails.includes(email)) continue;
-          const rawCode = typeof p.shareToken === 'string' ? p.shareToken : null;
-          if (!rawCode || !/^\d{8}$/.test(rawCode)) continue;
+          let rawCode: string | null = typeof p.shareToken === 'string' && isGeldigeReiscode(p.shareToken) ? p.shareToken : null;
+          if (!rawCode && typeof r.token_enc === 'string' && r.token_enc) {
+            const gedecrypt = await decryptToken(r.token_enc);
+            if (isGeldigeReiscode(gedecrypt)) rawCode = gedecrypt;
+          }
+          if (!rawCode) continue;
           const exp = p._shareExpiresAt;
           if (exp && new Date(exp) < new Date()) continue;
           treffers.push({ code: rawCode, mode: p._reiscodeMode === 'shared' || p.sharePaid ? 'shared' : 'personal', bestemming: String(r.bestemming || p.bestemming || '') });
@@ -167,7 +184,8 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const titel = bestemming ? `Onze reis naar ${bestemming} staat klaar` : 'Onze reisplanning staat klaar';
+    const veiligeBestemming = bestemming.replace(/[\r\n]+/g, ' ').slice(0, 80);
+    const titel = veiligeBestemming ? `Onze reis naar ${veiligeBestemming} staat klaar` : 'Onze reisplanning staat klaar';
     const intro = 'De reisplanning is opgeslagen. Open hem op elk apparaat met onderstaande reiscode of de knop hieronder.';
     const text = `${titel}\n\n${intro}\n\nReiscode: ${token}\nOpen: ${link}\n\nBewaar deze code goed. Reiscode kwijt? Vraag hem opnieuw op via de website met het e-mailadres waarop je deze mail ontvangt.`;
     const html = mailHtml({ titel, intro, code: token, link, extra: 'Reiscode kwijt? Vraag hem opnieuw op via de website.' });
@@ -184,9 +202,9 @@ export async function POST(request: NextRequest) {
     const verzonden = resultaten.filter((r) => r.ok).length;
     const mislukt = resultaten.length - verzonden;
     if (verzonden === 0) {
-      return NextResponse.json({ success: false, fout: 'Versturen is mislukt. Probeer het later opnieuw of deel de code handmatig.', verzonden, mislukt, resultaten }, { status: 502 });
+      return NextResponse.json({ success: false, fout: 'Versturen is mislukt. Probeer het later opnieuw of deel de code handmatig.', verzonden, mislukt }, { status: 502 });
     }
-    return NextResponse.json({ success: true, verzonden, mislukt, resultaten, mode });
+    return NextResponse.json({ success: true, verzonden, mislukt, mode });
   } catch (e: any) {
     console.error('Reiscode notify error:', e?.message || e);
     return NextResponse.json({ success: false, fout: 'Interne serverfout.' }, { status: 500 });

@@ -36,6 +36,7 @@ import { fallbackImage } from './destination-images';
 import { parseReisvoorzieningen, type Reisvoorziening, type ReisvoorzieningType } from '../reisvoorzieningen';
 import { isGeplandeFerry, maakFerryHints } from '../ferry-match';
 import { normaliseerHighlightCategorie } from '../highlight-categorie';
+import { normaliseerVeiligeFotoUrl } from '@/lib/veilige-media';
 import type { RouteVoertuigContext } from '@/lib/route-voertuig';
 
 /* ------------------------------------------------------------------ */
@@ -1336,12 +1337,12 @@ export default function InteractieveKaart({
             `<option value="${i}" ${i === (plannedDay ?? 0) ? 'selected' : ''}>${esc(l)}</option>`
         )
         .join('');
-      const highlightImg = h.raw?.foto || fallbackImage(h.naam, 400, 375);
+      const highlightImg = normaliseerVeiligeFotoUrl(h.raw?.foto) || fallbackImage(h.naam, 400, 375);
       const highlightFallback = fallbackImage(h.naam, 400, 375);
       el.innerHTML = `
         <div style="font-family: inherit; font-size:12px;">
           <div style="display:flex; gap:11px; align-items:flex-start; margin-bottom:8px;">
-            <img src="${highlightImg}" onerror="this.onerror=null;this.src='${highlightFallback}'" style="width:84px; height:84px; object-fit:cover; border-radius:14px; flex-shrink:0; border:1px solid rgba(255,255,255,0.14);" alt="${esc(h.naam)}" />
+            <img src="${esc(highlightImg)}" onerror="this.onerror=null;this.src='${esc(highlightFallback)}'" style="width:84px; height:84px; object-fit:cover; border-radius:14px; flex-shrink:0; border:1px solid rgba(255,255,255,0.14);" alt="${esc(h.naam)}" />
             <div style="flex:1; min-width:0;">
               <div class="rex-popup-kicker">${esc(
                 normaliseerHighlightCategorie(h.raw?.categorie, { naam: h.raw?.naam, beschrijving: h.raw?.beschrijving }) === 'Overig'

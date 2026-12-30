@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { haalLodgingKandidaten, OSM_ATTRIBUTION, type LodgingType } from '@/lib/lodging-candidates';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { leesJsonObject } from '@/lib/security';
 
 const TYPES = new Set<LodgingType>(['camping', 'camperplaats', 'hotel', 'bnb', 'vakantiehuis', 'overig']);
 
@@ -21,7 +22,8 @@ export async function POST(request: Request) {
         { status: 429, headers: { 'Retry-After': String(Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000))) } }
       );
     }
-    const body = await request.json();
+    const body = await leesJsonObject<any>(request, 250_000);
+    if (!body) return NextResponse.json({ success: false, fout: 'Ongeldige aanvraag.' }, { status: 400 });
     const routePunten = veiligePunten(body?.routePunten);
     const dagEindpunten = veiligePunten(body?.dagEindpunten);
     const types = Array.isArray(body?.types)
@@ -39,6 +41,7 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ success: true, kandidaten, attribution: OSM_ATTRIBUTION });
   } catch (e: any) {
-    return NextResponse.json({ success: false, fout: e?.message || 'Kandidaten ophalen mislukt.' }, { status: 500 });
+    console.error('Lodging kandidaten fout:', e?.message || e);
+    return NextResponse.json({ success: false, fout: 'Kandidaten ophalen mislukt.' }, { status: 500 });
   }
 }

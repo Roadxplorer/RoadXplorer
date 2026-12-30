@@ -7,6 +7,24 @@ export async function handleReisKamerWebSocket(request: Request, env: any): Prom
   const token = match[1];
   const namespace = env?.REIS_KAMER;
   if (!namespace?.idFromName) return new Response('Realtime niet beschikbaar', { status: 503 });
+  const ip = request.headers.get('cf-connecting-ip') || 'onbekend';
+  try {
+    const limiter = env?.RATE_LIMITER;
+    if (limiter?.idFromName) {
+      const stub = limiter.get(limiter.idFromName(`ws-upgrade:${ip}`));
+      const res = await stub.fetch('https://rate-limit.internal/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ limit: 60, windowMs: 60_000 }),
+      });
+      if (res.ok) {
+        const rate = await res.json() as { allowed?: boolean };
+        if (rate.allowed === false) return new Response('Te veel verbindingen.', { status: 429 });
+      }
+    }
+  } catch {
+    return new Response('Realtime tijdelijk niet beschikbaar.', { status: 503 });
+  }
 
   try {
     const tokenHash = await hashToken(token);
@@ -34,7 +52,7 @@ export async function handleReisKamerWebSocket(request: Request, env: any): Prom
       headers,
     });
     return await stub.fetch(doorgeef);
-  } catch (e: any) {
-    return new Response(`WebSocketfout: ${e?.message || e}`, { status: 500 });
+  } catch {
+    return new Response('WebSocketfout', { status: 500 });
   }
 }

@@ -48,8 +48,11 @@ export async function hashToken(token: string): Promise<string> {
 }
 
 async function getTokenKey(): Promise<CryptoKey> {
-  const rawSecret = process.env.TOKEN_ENC_KEY || 'roadxplorer-dev-token-key-change-in-production';
-  const secretBytes = new TextEncoder().encode(rawSecret);
+  const rawSecret = (process.env.TOKEN_ENC_KEY || '').trim();
+  if (!rawSecret && process.env.NODE_ENV === 'production') {
+    throw new Error('TOKEN_ENC_KEY ontbreekt in productie.');
+  }
+  const secretBytes = new TextEncoder().encode(rawSecret || 'roadxplorer-dev-only-token-key');
   const digest = await crypto.subtle.digest('SHA-256', secretBytes);
   return crypto.subtle.importKey('raw', digest, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
 }
