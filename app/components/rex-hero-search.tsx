@@ -96,7 +96,7 @@ export default function RexHeroSearch() {
               type="button"
               onClick={() => setActiveTab(tab.id)}
               aria-pressed={actief}
-              className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[10px] sm:text-[11px] font-bold backdrop-blur-md transition cursor-pointer ${
+              className={`inline-flex min-h-[44px] items-center gap-1 rounded-full border px-4 py-2 text-[10px] sm:text-[11px] font-bold backdrop-blur-md transition cursor-pointer ${
                 actief
                   ? 'border-[#D6A23A]/80 bg-[#D6A23A]/15 text-[#F3D28A]'
                   : 'border-white/20 bg-white/5 text-white/75 hover:bg-white/10 hover:text-white'
@@ -129,7 +129,7 @@ export default function RexHeroSearch() {
                 onChange={(e) => setDestination(e.target.value)}
                 placeholder="Noorwegen, Schotland..."
                 autoComplete="off"
-                className="w-full min-w-0 bg-transparent text-[11px] font-semibold text-white placeholder:text-white/45 outline-none"
+                className="min-h-[44px] w-full min-w-0 bg-transparent text-[11px] font-semibold text-white placeholder:text-white/45 outline-none"
               />
             </div>
           </div>
@@ -144,7 +144,7 @@ export default function RexHeroSearch() {
               onClick={() => setShowDatePicker((v) => !v)}
               aria-haspopup="dialog"
               aria-expanded={showDatePicker}
-              className="flex w-full items-center gap-1.5 text-left cursor-pointer"
+              className="flex min-h-[44px] w-full items-center gap-1.5 text-left cursor-pointer"
             >
               <CalendarDays className="w-3.5 h-3.5 text-[#E9C16F] shrink-0" />
               <span className={`min-w-0 flex-1 truncate text-[11px] font-semibold ${dateRange.from ? 'text-white' : 'text-white/45'}`}>
@@ -164,7 +164,7 @@ export default function RexHeroSearch() {
               onClick={() => setShowTravelers((v) => !v)}
               aria-haspopup="listbox"
               aria-expanded={showTravelers}
-              className="flex w-full min-w-0 items-center justify-between gap-1 text-left cursor-pointer touch-manipulation"
+              className="flex min-h-[44px] w-full min-w-0 items-center justify-between gap-1 text-left cursor-pointer touch-manipulation"
             >
               <span className="truncate text-[11px] font-semibold text-white">
                 {travelers} {travelers === 1 ? 'reiziger' : 'reizigers'}

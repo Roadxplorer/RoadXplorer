@@ -29,6 +29,7 @@ function metBeveiligingsHeaders(response: Response): Response {
   headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   headers.set('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self), payment=()');
   headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  headers.set('Cross-Origin-Resource-Policy', 'same-site');
   headers.set('Content-Security-Policy-Report-Only', CSP_REPORT_ONLY);
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
@@ -36,6 +37,13 @@ function metBeveiligingsHeaders(response: Response): Response {
 export default {
   async fetch(request: Request, env: any, ctx: any) {
     const url = new URL(request.url);
+    if (url.protocol === 'http:') {
+      url.protocol = 'https:';
+      return metBeveiligingsHeaders(new Response(null, {
+        status: 308,
+        headers: { Location: url.toString() },
+      }));
+    }
     if (isCrossSitePost(request)) {
       return metBeveiligingsHeaders(new Response(JSON.stringify({ success: false, fout: 'Ongeldige origin.' }), {
         status: 403,

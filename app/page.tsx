@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import RexHeroSearch from '@/app/components/rex-hero-search';
 import ReisCodeOpen from '@/app/components/reis-code-open';
 import Button from '@/app/components/Button';
@@ -39,8 +38,6 @@ const REIS_GRADIENTS = [
   'from-[#D6A23A] via-[#0B7A7B] to-[#0B2735]',
 ];
 
-const HOMEPAGE_BG = '/Final_Background.png';
-
 const FEATURES = [
   { icon: Route, titel: 'Voertuigspecifieke routes', sub: 'Geen te smalle wegen' },
   { icon: CalendarCheck, titel: 'Dag-tot-dag planning', sub: 'Rijd in jouw eigen tempo' },
@@ -58,7 +55,7 @@ export default function Home() {
     let actief = true;
     (async () => {
       try {
-        const res = await fetch('/api/populaire-reizen?limit=6', { cache: 'no-store' });
+        const res = await fetch('/api/populaire-reizen?limit=6');
         const data = await res.json();
         if (actief && data?.success && Array.isArray(data.reizen)) {
           setPopulaireReizen(data.reizen);
@@ -90,14 +87,18 @@ export default function Home() {
       {/* ============================================================ */}
       <section className="relative overflow-hidden bg-[#04151E] text-white">
         <div className="absolute inset-0">
-          <Image
-            src={HOMEPAGE_BG}
-            alt="Camper op een bergweg langs een fjord in Noorwegen"
-            fill
-            priority
-            sizes="100vw"
-            className="object-cover object-center"
-          />
+          <picture className="absolute inset-0">
+            <source media="(max-width: 768px)" srcSet="/homepage-hero-960.webp" type="image/webp" />
+            <img
+              src="/homepage-hero-1920.webp"
+              srcSet="/homepage-hero-960.webp 960w, /homepage-hero-1920.webp 1920w"
+              sizes="100vw"
+              alt="Camper op een bergweg langs een fjord in Noorwegen"
+              fetchPriority="high"
+              decoding="async"
+              className="h-full w-full object-cover object-center"
+            />
+          </picture>
           <div
             className="absolute inset-0"
             style={{

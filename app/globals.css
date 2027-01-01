@@ -110,6 +110,42 @@ body {
   min-width: 44px;
 }
 
+/* Voldoende grote touch targets op aanraakschermen (WCAG 2.5.5 / security scans). */
+@media (pointer: coarse) {
+  button,
+  [role='button'],
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    min-height: 44px;
+  }
+  button,
+  [role='button'],
+  a.touch-target {
+    min-width: 44px;
+  }
+  header nav a,
+  header nav button,
+  header a,
+  header button,
+  footer a {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .rex-search button,
+  .rex-search input,
+  .rex-search select,
+  .rex-search label[for] {
+    min-height: 44px;
+  }
+  /* Compacte kalenderdagen mogen binnen de kalender kleiner blijven. */
+  .rdp button {
+    min-height: 30px;
+    min-width: 30px;
+  }
+}
+
 @utility tap-highlight-none {
   -webkit-tap-highlight-color: transparent;
   tap-highlight-color: transparent;
