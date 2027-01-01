@@ -7,9 +7,13 @@ export interface VerrijkteDag {
   [key: string]: any;
 }
 
+function isFlyDriveProfiel(profiel: any): boolean {
+  return String(profiel?.reisStijl || '') === 'fly_drive' || String(profiel?.voertuigType || '') === 'fly_drive';
+}
+
 async function vraagVoorstellen(profiel: any, dagen: any[]): Promise<any[] | null> {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 75_000);
+  const timeoutId = setTimeout(() => controller.abort(), isFlyDriveProfiel(profiel) ? 35_000 : 75_000);
   try {
     const res = await fetch('/api/lodging/voorstellen', {
       method: 'POST',
@@ -64,7 +68,7 @@ export async function verrijkOvernachtingenMetEchteData<T extends Record<string,
       isLaatsteDag: start + i === schoon.length - 1,
     }));
     let antwoord = await vraagVoorstellen(profiel, batch);
-    if (!antwoord) antwoord = await vraagVoorstellen(profiel, batch);
+    if (!antwoord && !isFlyDriveProfiel(profiel)) antwoord = await vraagVoorstellen(profiel, batch);
     for (let i = start; i < eind; i += 1) {
       const bronDag = schoon[i];
       const voorstel = antwoord?.[i - start] || null;
@@ -122,11 +126,12 @@ export async function vulOntbrekendeOvernachtingenAan<T extends Record<string, a
       if (mijn >= ontbrekend.length) return;
       const { dagIndex, dag } = ontbrekend[mijn];
       let voorstel: any = null;
-      for (let poging = 0; poging < 3; poging += 1) {
+      const maxPogingen = isFlyDriveProfiel(profiel) ? 1 : 3;
+      for (let poging = 0; poging < maxPogingen; poging += 1) {
         const antwoord = await vraagVoorstellen(profiel, [dag]);
         voorstel = antwoord?.[0] || null;
         if (voorstel?.acsiCamping) break;
-        if (poging < 2) await new Promise((resolve) => setTimeout(resolve, 900 * (poging + 1)));
+        if (poging < maxPogingen - 1) await new Promise((resolve) => setTimeout(resolve, 900 * (poging + 1)));
       }
       if (voorstel?.acsiCamping) {
         resultaat[dagIndex] = {

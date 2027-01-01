@@ -225,11 +225,21 @@ export default function ReisDashboard({
   const startDatum = formatDatum(profiel?.startDatum) || '—';
   const eindDatum = formatDatum(profiel?.eindDatum, true) || '—';
 
+  const voertuigTypeFallback = (() => {
+    const vt = String(profiel?.voertuigType || '');
+    if (vt === 'eigen_camper') return `Eigen camper - ${profiel?.camperType || 'camper'}`;
+    if (vt === 'huur_camper') return 'Camper';
+    if (vt === 'eigen_caravan') return `Eigen caravan - ${profiel?.caravanType || profiel?.autoMerkModel || 'caravan'}`;
+    if (vt === 'huur_caravan') return 'Caravan';
+    if (vt === 'eigen_auto') return 'Eigen auto';
+    if (vt === 'huur_auto') return 'Auto';
+    return '';
+  })();
   const voertuigNaam = profiel?.voertuigLabelOverride
     ? profiel.voertuigLabelOverride
     : getGekozenVoertuigLabel
     ? getGekozenVoertuigLabel()
-    : profiel?.gekozenHuurVoertuig?.title || profiel?.autoMerkModel || 'Nog te kiezen';
+    : profiel?.gekozenHuurVoertuig?.title || voertuigTypeFallback || profiel?.autoMerkModel || 'Voertuig';
 
   const voertuigFoto = kiesVoertuigFoto(profiel);
 
@@ -251,6 +261,34 @@ export default function ReisDashboard({
     const dLng = rad(lng2 - lng1);
     const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLng / 2) ** 2;
     return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+  };
+  const aanbevolenDagVoorHighlight = (hl: any): { dagIdx: number; afstandKm: number } | null => {
+    const lat = Number(hl?.lat ?? hl?.latitude);
+    const lng = Number(hl?.lng ?? hl?.lon ?? hl?.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    let beste: { dagIdx: number; afstandKm: number } | null = null;
+    dagLijst.forEach((dag: any, dagIdx: number) => {
+      const ankers: Array<[number, number]> = [];
+      const voegAnker = (a: any, b: any) => {
+        const aLat = Number(a);
+        const bLng = Number(b);
+        if (Number.isFinite(aLat) && Number.isFinite(bLng)) ankers.push([aLat, bLng]);
+      };
+      voegAnker(dag?.eindpuntLat, dag?.eindpuntLng);
+      voegAnker(dag?.eindpuntCoords?.lat, dag?.eindpuntCoords?.lng ?? dag?.eindpuntCoords?.lon);
+      voegAnker(dag?.startpuntLat, dag?.startpuntLng);
+      voegAnker(dag?.acsiCamping?.lat, dag?.acsiCamping?.lng ?? dag?.acsiCamping?.lon);
+      voegAnker(dag?.camping?.lat, dag?.camping?.lng ?? dag?.camping?.lon);
+      voegAnker(dag?.overnachting?.lat, dag?.overnachting?.lng ?? dag?.overnachting?.lon);
+      for (const extra of Array.isArray(dag?.extraHighlights) ? dag.extraHighlights : []) {
+        voegAnker(extra?.lat, extra?.lng ?? extra?.lon);
+      }
+      for (const [ankerLat, ankerLng] of ankers) {
+        const afstandOk = afstandKmTussen(lat, lng, ankerLat, ankerLng);
+        if (!beste || afstandOk < beste.afstandKm) beste = { dagIdx, afstandKm: afstandOk };
+      }
+    });
+    return beste;
   };
   const vLatDashboard = Number(profiel?.vertrekLat);
   const vLngDashboard = Number(profiel?.vertrekLng);
@@ -1545,7 +1583,7 @@ export default function ReisDashboard({
   const aandachtspunten = useMemo(() => {
     const items: { tekst: string; label: string; run: () => void }[] = [];
     const zonderCamping = dagLijst.find((d, i) => i < dagLijst.length - 1 && !(d.acsiCamping?.naam || d.camping?.naam || d.overnachting?.naam));
-    if (zonderCamping) items.push({ tekst: `Nog geen camping voor ${zonderCamping.dagNr || 'een dag'}`, label: 'Camping zoeken', run: () => setShowCampingsModal(true) });
+    if (zonderCamping) items.push({ tekst: `Nog geen overnachting voor ${zonderCamping.dagNr || 'een dag'}`, label: 'Dag aanpassen', run: () => setShowDayEditModal(Math.max(0, dagLijst.indexOf(zonderCamping))) });
     const zonderHighlights = dagLijst.find((d, idx) => {
       const etappeType = String(d?.etappeType || '').toLowerCase();
       if (idx === dagLijst.length - 1 || etappeType === 'terugreis' || etappeType === 'doorreis') return false;
@@ -1931,19 +1969,27 @@ export default function ReisDashboard({
     setShowTripEditModal(true);
   };
 
+  const isFlyDriveEdit = profiel?.reisStijl === 'fly_drive' || profiel?.voertuigType === 'fly_drive';
   const handleSaveTripDetails = () => {
     if (setProfiel) {
       setProfiel?.((prev: any) => {
         const next: any = { ...prev };
         if (tripEditForm.startDatum) next.startDatum = tripEditForm.startDatum;
         if (tripEditForm.eindDatum) next.eindDatum = tripEditForm.eindDatum;
-        if (tripEditForm.maxRijUrenHeenreis.trim()) next.maxRijUrenHeenreis = Number(tripEditForm.maxRijUrenHeenreis);
+        if (!isFlyDriveEdit && tripEditForm.maxRijUrenHeenreis.trim()) next.maxRijUrenHeenreis = Number(tripEditForm.maxRijUrenHeenreis);
         if (tripEditForm.maxRijUrenOpBestemming.trim()) next.maxRijUrenOpBestemming = Number(tripEditForm.maxRijUrenOpBestemming);
-        next.reistempo = tripEditForm.reistempo || '';
-        next.reistempoToepassing = tripEditForm.reistempo === 'reis_is_de_vakantie'
-          ? (tripEditForm.reistempoToepassing || 'beide')
-          : 'beide';
-        next.tolwegenVoorkeur = tripEditForm.tolwegenVoorkeur || '';
+        if (isFlyDriveEdit) {
+          next.reistempo = '';
+          next.reistempoToepassing = 'beide';
+          next.tolwegenVoorkeur = '';
+          next.maxRijUrenHeenreis = 0;
+        } else {
+          next.reistempo = tripEditForm.reistempo || '';
+          next.reistempoToepassing = tripEditForm.reistempo === 'reis_is_de_vakantie'
+            ? (tripEditForm.reistempoToepassing || 'beide')
+            : 'beide';
+          next.tolwegenVoorkeur = tripEditForm.tolwegenVoorkeur || '';
+        }
         next.reisritme = tripEditForm.reisritme || '';
         next.sfeer = tripEditForm.sfeer;
         next.specifiekeInteresses = tripEditForm.specifiekeInteresses;
@@ -2336,6 +2382,16 @@ export default function ReisDashboard({
   }, [highlightsLijst, highlightFilter, highlightStatusFilter, highlightSearchQuery, highlightsPlanningStatus]);
 
   const activeDayIndex = dagLijst[activeDayIdx] ? activeDayIdx : 0;
+  const huidigeReisdagIdx = useMemo(() => {
+    const ruw = String(profiel?.startDatum || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ruw)) return -1;
+    const [jaar, maand, dag] = ruw.split('-').map(Number);
+    const nu = new Date();
+    const startMs = Date.UTC(jaar, maand - 1, dag);
+    const vandaagMs = Date.UTC(nu.getFullYear(), nu.getMonth(), nu.getDate());
+    const verschil = Math.round((vandaagMs - startMs) / 86400000);
+    return verschil >= 0 && verschil < dagLijst.length ? verschil : -1;
+  }, [profiel?.startDatum, dagLijst.length]);
   const zichtbareDagen = toonAlleDagen ? dagLijst : dagLijst.slice(0, 7);
   const routeKernzin = typeof profiel?.routeKernzin === 'string' ? profiel.routeKernzin.trim() : '';
   const routeRedenen: Array<{ thema?: string; titel: string; uitleg: string }> = Array.isArray(profiel?.routeRedenen)
@@ -3330,15 +3386,25 @@ export default function ReisDashboard({
             >
               {zichtbareDagen.map((dag, idx) => {
                 const isSelected = activeDayIdx === idx;
+                const isHuidigeDag = huidigeReisdagIdx === idx;
                 const extraCount = Array.isArray(dag.extraHighlights) ? dag.extraHighlights.length : 0;
                 const eersteWandeling = getConcreteWandelingen(dag.wandeling)[0];
                 return (
                   <div key={idx} className="relative group">
-                    <div 
-                      className={`absolute -left-8 top-4 w-5 h-5 rounded-full border-3 transition-all ${
-                        isSelected 
-                          ? 'bg-[#0B7A7B] border-white ring-3 ring-[#0B7A7B]' 
-                          : 'bg-[#0B4455] border-white/40 group-hover:border-white/70'
+                    <button
+                      type="button"
+                      aria-label={`Selecteer ${dag.dagNr || `Dag ${idx + 1}`}`}
+                      title={`Selecteer ${dag.dagNr || `Dag ${idx + 1}`}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveDayIdx(idx);
+                      }}
+                      className={`absolute -left-8 top-4 z-10 w-5 h-5 rounded-full border-3 transition-all cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#0B7A7B] border-white ring-3 ring-[#0B7A7B]'
+                          : isHuidigeDag
+                            ? 'bg-[#D6A23A] border-white ring-2 ring-[#D6A23A]/50 group-hover:border-white'
+                            : 'bg-[#0B4455] border-white/40 group-hover:border-white/70'
                       }`}
                     />
   
@@ -3357,7 +3423,9 @@ export default function ReisDashboard({
                           setActieveDagDetail?.({ ...dag, dagIndex: idx, foto: fotoOverrides[`dag-${idx}`] || dagHighlightAssignatie[idx] || dagHighlightFoto(dag) || dagHighlightFotos[idx] || dag.foto });
                         }
                       }}
-                      className={`card-premium p-3 sm:p-4 rounded-xl border border-white cursor-pointer flex items-center gap-3 sm:gap-4 touch-target focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1 bg-white shadow-sm transition ${
+                      className={`card-premium p-3 sm:p-4 rounded-xl border cursor-pointer flex items-center gap-3 sm:gap-4 touch-target focus-visible:ring-2 focus-visible:ring-[#0B7A7B] focus-visible:ring-offset-1 bg-white shadow-sm transition ${
+                        isHuidigeDag ? 'reisdag-huidig ' : ''
+                      }${
                         isSelected
                           ? 'border-white shadow-sm'
                           : 'border-gray-200 hover:border-[#0B7A7B]/40'
@@ -3383,9 +3451,14 @@ export default function ReisDashboard({
                           </p>
                           {dag.datum && (
                             <>
-                              <span className="text-[#0B2735]/40">•</span>
+                              <span className="text-[#0B2735]/40">â€¢</span>
                               <span className="text-[#0B2735]/60 font-medium truncate">{dag.datum}</span>
                             </>
+                          )}
+                          {isHuidigeDag && (
+                            <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-[#D6A23A] px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide text-[#0B2735]">
+                              Vandaag
+                            </span>
                           )}
                         </div>
                         <p className="font-extrabold text-[12px] sm:text-[12px] text-[#0B2735] line-clamp-2 leading-snug break-words">
@@ -3835,7 +3908,6 @@ export default function ReisDashboard({
                   <div className="max-h-[50vh] overflow-y-auto p-2">
                     {[
                       { label: 'Dag toevoegen', hint: 'Planning', icon: Plus, run: () => handleAddDag() },
-                      { label: 'Zoek campings', hint: 'Campings', icon: Tent, run: () => setShowCampingsModal(true) },
                       { label: 'Route bewerken', hint: 'Route', icon: Route, run: () => setShowRouteModal(true) },
                       { label: 'Opslaan', hint: 'Beheer', icon: Database, run: () => handleSaveRoute() },
                       { label: 'Exporteer PDF', hint: 'Delen', icon: DownloadIcon, run: () => handleExportPdf() },
@@ -3868,24 +3940,6 @@ export default function ReisDashboard({
 
             {/* 4 Actieknoppen in 2x2 grid */}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] font-bold leading-tight print:hidden touch-target" data-html2canvas-ignore="true">
-              <button
-                type="button"
-                onClick={() => setShowRouteModal(true)}
-                className="bg-white hover:bg-[#F0F7F8] text-[#0B2735] border border-gray-200 hover:border-[#0B7A7B] p-3 rounded-xl transition flex items-center justify-center gap-1.5 shadow-2xs text-center cursor-pointer min-h-[44px]"
-              >
-                <PremiumDashboardIcon icon={Shuffle} tone="teal" size="xs" />
-                <span>Pas route aan</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowCampingsModal(true)}
-                className="bg-white hover:bg-[#F0F7F8] text-[#0B2735] border border-gray-200 hover:border-[#0B7A7B] p-3 rounded-xl transition flex items-center justify-center gap-1.5 shadow-2xs text-center cursor-pointer min-h-[44px]"
-              >
-                <PremiumDashboardIcon icon={Tent} tone="teal" size="xs" />
-                <span>Zoek campings</span>
-              </button>
-
               <button
                 type="button"
                 onClick={() => { if (rexUitgeschakeld) openRexPopup('ReX-aanbevelingen voor deze dag'); else setShowRexAanbevelingenModal(true); }}
@@ -4199,6 +4253,7 @@ export default function ReisDashboard({
                     const naamKey = (hl.naam || '').toLowerCase().trim();
                     const plannedDayIdx = highlightsPlanningStatus[naamKey];
                     const isPlanned = plannedDayIdx !== undefined;
+                    const aanbevolen = !isPlanned ? aanbevolenDagVoorHighlight(hl) : null;
                     const realIndex = highlightsLijst.indexOf(hl);
 
                     return (
@@ -4260,17 +4315,24 @@ export default function ReisDashboard({
                           </div>
 
                           <div className="flex flex-col gap-1.5 pt-2 border-t border-gray-100 mt-2">
+                            {!isPlanned && aanbevolen && dagLijst[aanbevolen.dagIdx] && (
+                              <p className="flex items-center gap-1 text-[10px] font-extrabold text-[#0B7A7B]">
+                                <Sparkles className="w-3 h-3" />
+                                Aanbevolen op basis van de route: {dagLijst[aanbevolen.dagIdx]?.dagNr || `Dag ${aanbevolen.dagIdx + 1}`}
+                                {aanbevolen.afstandKm >= 1 ? ` (${Math.round(aanbevolen.afstandKm)} km)` : ''}
+                              </p>
+                            )}
                             <select
                               id={`sel-hl-modal-${idx}`}
-                              defaultValue={isPlanned ? plannedDayIdx : ''}
+                              defaultValue={isPlanned ? plannedDayIdx : aanbevolen?.dagIdx ?? ''}
                               aria-label="Kies een dag"
                               className="w-full bg-gray-50 border border-gray-200 rounded-lg px-2 py-1.5 text-[11px] font-bold text-[#0B2735] outline-none"
                             >
-                              {!isPlanned && dagLijst.length > 0 && <option value="">Selecteer dag</option>}
+                              {!isPlanned && !aanbevolen && dagLijst.length > 0 && <option value="">Selecteer dag</option>}
                               {dagLijst.length === 0 && <option value="">Geen dagen</option>}
                               {dagLijst.map((d, i) => (
                                 <option key={i} value={i}>
-                                  {d.dagNr || `Dag ${i + 1}`}{d.eindpunt ? ` · ${d.eindpunt}` : ''}
+                                  {d.dagNr || `Dag ${i + 1}`}{d.eindpunt ? ` Â· ${d.eindpunt}` : ''}{!isPlanned && aanbevolen?.dagIdx === i ? ' (aanbevolen)' : ''}
                                 </option>
                               ))}
                             </select>
@@ -4745,7 +4807,7 @@ export default function ReisDashboard({
                             <Tent className="w-3.5 h-3.5 text-emerald-700" /> Overnachting & Camping
                           </p>
                           <p className="font-bold text-emerald-950">{camping.naam}</p>
-                          {camping.kenmerk && <p className="text-emerald-700 text-[11px]">{camping.kenmerk}</p>}
+                          {camping.kenmerk && <p className="text-emerald-700 text-[11px]">{String(camping.kenmerk).replace(/OpenStreetMap-fallback|OSM-fallback/gi, 'OpenStreetMap')}</p>}
                         </div>
                       ) : null}
                       {extra.length > 0 && (
@@ -5096,7 +5158,7 @@ export default function ReisDashboard({
             <div className="p-5 bg-[#0E2931] text-white flex items-center justify-between">
               <div>
                 <p className="text-[10px] uppercase font-extrabold tracking-wider text-[#D6A23A]">Reis aanpassen</p>
-                <h3 className="text-lg font-black">Reisperiode, reistempo &amp; reisritme</h3>
+                <h3 className="text-lg font-black">{isFlyDriveEdit ? 'Reisperiode & reisritme' : 'Reisperiode, reistempo & reisritme'}</h3>
               </div>
               <button
                 type="button"
@@ -5130,31 +5192,36 @@ export default function ReisDashboard({
                     />
                   </div>
                 </div>
-                <div>
-                  <label className="text-[10px] font-bold text-gray-500 uppercase">Max rij-uren per dag op bestemming</label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    value={tripEditForm.maxRijUrenOpBestemming || ''}
-                    onChange={(e) => setTripEditForm((p) => ({ ...p, maxRijUrenOpBestemming: e.target.value }))}
-                    placeholder="bijv. 2.5"
-                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-[#0B2735] outline-none"
-                  />
-                  <p className="text-[10px] text-gray-400 mt-1">Hoeveel uur je per dag mag rijden op de bestemming.</p>
-                </div>
-                <div>
-                  <label className="text-[10px] font-bold text-gray-500 uppercase">Wat is je maximale rijtijd op de heen-/terugreis (doorreis)</label>
-                  <input
-                    type="number"
-                    value={tripEditForm.maxRijUrenHeenreis || ''}
-                    onChange={(e) => setTripEditForm((p) => ({ ...p, maxRijUrenHeenreis: e.target.value }))}
-                    placeholder="bijv. 6"
-                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-[#0B2735] outline-none"
-                  />
-                  <p className="text-[10px] text-gray-400 mt-1">Hoeveel uur je per dag mag rijden tijdens de heen- en terugreis.</p>
-                </div>
+                {!isFlyDriveEdit && (
+                  <div>
+                    <label className="text-[10px] font-bold text-gray-500 uppercase">Max rij-uren per dag op bestemming</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      value={tripEditForm.maxRijUrenOpBestemming || ''}
+                      onChange={(e) => setTripEditForm((p) => ({ ...p, maxRijUrenOpBestemming: e.target.value }))}
+                      placeholder="bijv. 2.5"
+                      className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-[#0B2735] outline-none"
+                    />
+                    <p className="text-[10px] text-gray-400 mt-1">Hoeveel uur je per dag mag rijden op de bestemming.</p>
+                  </div>
+                )}
+                {!isFlyDriveEdit && (
+                  <div>
+                    <label className="text-[10px] font-bold text-gray-500 uppercase">Wat is je maximale rijtijd op de heen-/terugreis (doorreis)</label>
+                    <input
+                      type="number"
+                      value={tripEditForm.maxRijUrenHeenreis || ''}
+                      onChange={(e) => setTripEditForm((p) => ({ ...p, maxRijUrenHeenreis: e.target.value }))}
+                      placeholder="bijv. 6"
+                      className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-[#0B2735] outline-none"
+                    />
+                    <p className="text-[10px] text-gray-400 mt-1">Hoeveel uur je per dag mag rijden tijdens de heen- en terugreis.</p>
+                  </div>
+                )}
               </section>
 
+              {!isFlyDriveEdit && (
               <section className="space-y-3 border-t border-gray-100 pt-4">
                 <p className="text-[10px] font-black uppercase tracking-wider text-[#0B7A7B]">Reistempo &amp; tolwegen</p>
                 <div>
@@ -5197,6 +5264,7 @@ export default function ReisDashboard({
                   </select>
                 </div>
               </section>
+              )}
 
               <section className="space-y-3 border-t border-gray-100 pt-4">
                 <p className="text-[10px] font-black uppercase tracking-wider text-[#0B7A7B]">Sfeer &amp; reisritme</p>
@@ -5213,6 +5281,20 @@ export default function ReisDashboard({
                     <option value="Actief">Actief</option>
                   </select>
                 </div>
+                {isFlyDriveEdit && (
+                  <div>
+                    <label className="text-[10px] font-bold text-gray-500 uppercase">Max rij-uren per dag op bestemming</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      value={tripEditForm.maxRijUrenOpBestemming || ''}
+                      onChange={(e) => setTripEditForm((p) => ({ ...p, maxRijUrenOpBestemming: e.target.value }))}
+                      placeholder="bijv. 2.5"
+                      className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-[#0B2735] outline-none"
+                    />
+                    <p className="text-[10px] text-gray-400 mt-1">Hoeveel uur je per dag mag rijden op de bestemming.</p>
+                  </div>
+                )}
                 <div>
                   <label className="text-[10px] font-bold text-gray-500 uppercase">Sfeer voorkeuren</label>
                   <div className="mt-1 flex flex-wrap gap-1.5">
@@ -5380,292 +5462,78 @@ export default function ReisDashboard({
       {/* ============================================================== */}
       {/* MODAL: CAMPINGS OVERZICHT & SELECTIE                          */}
       {/* ============================================================== */}
+      {/* ============================================================== */}
+      {/* MODAL: GEKOZEN OVERNACHTINGEN PER DAG                         */}
+      {/* ============================================================== */}
       {showCampingsModal && (
         <div className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md p-3 sm:p-6 overflow-y-auto print:hidden" data-html2canvas-ignore="true">
           <div className="bg-white rounded-xl max-w-2xl w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
             <div className="p-5 bg-[#0E2931] text-white flex items-center justify-between">
               <div>
-                <p className="text-[10px] uppercase font-extrabold tracking-wider text-[#D6A23A]">ACSI & Partner campings</p>
-                <h3 className="text-lg font-black">Campings &amp; accommodaties ({campingsCount + hotelsCount})</h3>
+                <p className="text-[10px] uppercase font-extrabold tracking-wider text-[#D6A23A]">Overnachtingen</p>
+                <h3 className="text-lg font-black">Gekozen overnachtingen per dag</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowCampingsModal(false)}
+                aria-label="Overnachtingen sluiten"
                 className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4 text-white" />
               </button>
             </div>
-
-            <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+            <div className="p-4 sm:p-5 space-y-2.5 max-h-[75vh] overflow-y-auto">
               <p className="text-xs text-gray-500">
-                Kies een dag en wijs daar een camping aan toe, of voeg je eigen camping toe.
+                Per dag zie je hier de gekozen overnachting. Wil je iets wijzigen? Gebruik het bewerk-icoon bij de dag.
               </p>
-
-              {/* Dag-selector */}
-              <div>
-                <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">Koppel camping aan dag</label>
-                <select
-                  value={activeDayIdx}
-                  onChange={(e) => setActiveDayIdx(Number(e.target.value))}
-                  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-[#0B2735] outline-none"
-                >
-                  {dagLijst.map((d, i) => (
-                    <option key={i} value={i}>
-                      {d.dagNr || `Dag ${i + 1}`}: {d.titel || `${d.startpunt || ''} → ${d.eindpunt || ''}`} {d.acsiCamping?.naam ? `• ${d.acsiCamping.naam}` : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {hotelAccommodaties.length > 0 && (
-                <div className="border border-[#D6A63A]/30 bg-[#FFF9EC] rounded-2xl p-3 space-y-2">
-                  <p className="text-[10px] font-black uppercase tracking-wider text-[#7A5514] flex items-center gap-1.5">
-                    <BedDouble className="w-3.5 h-3.5" /> Hotels, B&amp;B &amp; vakantiehuizen ({hotelAccommodaties.length})
-                  </p>
-                  <div className="space-y-1.5">
-                    {hotelAccommodaties.map((h) => (
-                      <div key={h.key} className="flex items-center justify-between gap-2 rounded-xl border border-[#D6A63A]/25 bg-white/80 px-2.5 py-2">
-                        <div className="min-w-0">
-                          <p className="truncate text-[11px] font-extrabold text-[#0B2735]">{h.naam}</p>
-                          <p className="text-[9px] font-bold text-[#8A602F]">{verblijfTypeLabel(h.type)} · {h.dayNr}{h.plaats ? ` · ${h.plaats}` : ''}</p>
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <a href={h.directUrl || h.zoekUrl} target="_blank" rel="noreferrer" className="rounded-lg bg-[#D6A23A] hover:bg-[#c2902e] px-2 py-1 text-[10px] font-black text-[#0B2735]">
-                            Boek ↗
-                          </a>
-                          <a href={h.mapsUrl} target="_blank" rel="noreferrer" className="rounded-lg border border-gray-200 bg-white px-2 py-1 text-[10px] font-bold text-[#0B2735] hover:bg-gray-50">
-                            Maps ↗
-                          </a>
-                        </div>
+              {dagLijst.map((dag: any, idx: number) => {
+                const ruw = dag?.acsiCamping || dag?.camping || dag?.overnachting || dag?.accommodatie;
+                const object = ruw && typeof ruw === 'object' ? ruw : {};
+                const naam = typeof ruw === 'string' ? ruw : (object.naam || object.name || '');
+                const plaats = object.plaats || object.regio || '';
+                const prijs = Number(object.prijs);
+                const kenmerk = String(object.kenmerk || '').replace(/OpenStreetMap-fallback|OSM-fallback/gi, 'OpenStreetMap');
+                return (
+                  <div key={idx} className={`rounded-2xl border p-3 ${naam ? 'border-emerald-200 bg-emerald-50/50' : 'border-gray-200 bg-gray-50'}`}>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-black uppercase tracking-wider text-gray-400">
+                          {dag?.dagNr || `Dag ${idx + 1}`}{dag?.datum ? ` · ${dag.datum}` : ''}
+                        </p>
+                        <p className="truncate text-xs font-extrabold text-[#0B2735]">
+                          {dag?.titel || `${dag?.startpunt || ''} → ${dag?.eindpunt || ''}`}
+                        </p>
                       </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Huidig gekozen camping voor de geselecteerde dag */}
-              {dagLijst[activeDayIdx]?.acsiCamping?.naam && (
-                <div className="border border-emerald-300 bg-emerald-50 rounded-2xl p-3 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-extrabold uppercase text-emerald-800">Gekozen voor {dagLijst[activeDayIdx]?.dagNr}</p>
-                    <p className="text-xs font-bold text-emerald-950 truncate">{dagLijst[activeDayIdx]?.acsiCamping?.naam}</p>
-                    {dagLijst[activeDayIdx]?.acsiCamping?.kenmerk && (
-                      <p className="text-[10px] text-emerald-700">{dagLijst[activeDayIdx]?.acsiCamping?.kenmerk}</p>
+                      {naam && <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[9px] font-extrabold text-emerald-800">Gekozen</span>}
+                    </div>
+                    {naam ? (
+                      <div className="mt-2 rounded-xl border border-emerald-200/70 bg-white px-3 py-2">
+                        <p className="text-xs font-extrabold text-[#0B2735]">{naam}</p>
+                        <p className="mt-0.5 text-[10px] font-semibold text-gray-500">
+                          {[plaats, Number.isFinite(prijs) && prijs > 0 ? `€ ${prijs.toFixed(2).replace('.', ',')} per nacht` : null, kenmerk].filter(Boolean).join(' · ')}
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="mt-2 text-[11px] font-semibold text-gray-400">Geen overnachting gekozen</p>
                     )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      updateDag(activeDayIdx, { acsiCamping: null });
-                      setToast('Camping losgekoppeld van deze dag');
-                    }}
-                    className="text-rose-600 hover:text-rose-700 text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" /> Verwijder
-                  </button>
-                </div>
-              )}
-
-              {/* Geverifieerde overnachtingen voor de geselecteerde dag */}
-              {Array.isArray(dagLijst[activeDayIdx]?.overnachtingOpties) && dagLijst[activeDayIdx].overnachtingOpties.length > 0 && (
-                <div className="border border-[#0B7A7B]/30 bg-[#F3FBFA] rounded-2xl p-3 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-[10px] font-black uppercase tracking-wider text-[#0B4455]">
-                      Geverifieerde overnachtingen voor {dagLijst[activeDayIdx]?.dagNr || `dag ${activeDayIdx + 1}`}
-                    </p>
-                    <span className="text-[9px] font-bold text-gray-400">TradeTracker / OpenStreetMap</span>
-                  </div>
-                  <div className="space-y-1.5 max-h-[300px] overflow-y-auto">
-                    {dagLijst[activeDayIdx].overnachtingOpties.map((opt: any, idx: number) => {
-                      const primair = Boolean(opt.primair) || idx === 0;
-                      const isOsm = opt.bron === 'osm';
-                      return (
-                        <div key={`${opt.id}-${idx}`} className={`rounded-xl border p-2.5 bg-white ${primair ? 'border-emerald-300 ring-1 ring-emerald-200' : 'border-gray-200'}`}>
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <p className="text-[11px] font-extrabold text-[#0B2735] truncate">{opt.naam}</p>
-                                <span className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-full ${opt.bron === 'tradetracker' ? 'bg-amber-100 text-amber-900' : 'bg-sky-100 text-sky-900'}`}>
-                                  {opt.bron === 'tradetracker' ? 'TradeTracker' : 'OSM-fallback'}
-                                </span>
-                                <span className="text-[9px] font-bold text-gray-500">{verblijfTypeLabel(opt.type)}</span>
-                                {primair && <span className="text-[9px] font-extrabold text-emerald-700">★ Gepland</span>}
-                              </div>
-                              <p className="text-[10px] text-gray-500 mt-0.5">
-                                {[opt.plaats, opt.regio].filter(Boolean).join(', ')}
-                                {typeof opt.afstandKm === 'number' ? ` · ${opt.afstandKm.toFixed(1)} km van dag-eindpunt` : ''}
-                                {opt.offer?.price != null ? ` · €${opt.offer.price}${opt.offer.currency ? ` ${opt.offer.currency}` : ''}` : ''}
-                              </p>
-                              {opt.reden && <p className="text-[10px] text-gray-600 mt-1">{opt.reden}</p>}
-                            </div>
-                            <div className="flex flex-col gap-1 shrink-0">
-                              {!primair && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    updateDag(activeDayIdx, {
-                                      acsiCamping: {
-                                        naam: opt.naam,
-                                        plaats: opt.plaats || opt.regio || '',
-                                        lat: opt.lat,
-                                        lng: opt.lon,
-                                        verblijfType: opt.type,
-                                        kenmerk: opt.bron === 'tradetracker'
-                                          ? `TradeTracker${opt.offer?.price != null ? ` • €${opt.offer.price}${opt.offer.currency ? ` ${opt.offer.currency}` : ''}` : ''}`
-                                          : 'OpenStreetMap-fallback • zoek & boek',
-                                        bron: opt.bron,
-                                        campsiteId: opt.id,
-                                        offerId: opt.offer?.id || null,
-                                        affiliateUrl: opt.bron === 'tradetracker' ? (opt.directUrl || opt.offer?.affiliateUrl || null) : null,
-                                        zoekUrl: opt.zoekUrl,
-                                        mapsUrl: opt.mapsUrl,
-                                        attribution: opt.attribution,
-                                        beschrijving: opt.reden || undefined,
-                                      },
-                                    });
-                                    setToast(`"${opt.naam}" gekozen als overnachting`);
-                                  }}
-                                  className="rounded-lg bg-[#0B7A7B] hover:bg-teal-700 px-2 py-1 text-[10px] font-black text-white cursor-pointer whitespace-nowrap"
-                                >
-                                  Kies deze
-                                </button>
-                              )}
-                              <a
-                                href={opt.bron === 'tradetracker' && (opt.directUrl || opt.offer?.affiliateUrl) ? (opt.directUrl || opt.offer?.affiliateUrl) : opt.zoekUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="rounded-lg bg-[#D6A23A] hover:bg-[#c2902e] px-2 py-1 text-[10px] font-black text-[#0B2735] text-center whitespace-nowrap"
-                              >
-                                {opt.bron === 'tradetracker' ? 'Boek ↗' : 'Zoek ↗'}
-                              </a>
-                            </div>
-                          </div>
-                          {isOsm && (
-                            <p className="mt-1.5 text-[9px] font-semibold text-gray-400">
-                              © OpenStreetMap contributors · geen directe boekingslink, veilige zoeklink gebruikt
-                            </p>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* ReX campingsuggesties dicht bij het dag-eindpunt */}
-              {!magCampingsTonen ? (
-                <div className="rounded-2xl border border-gray-200 bg-gray-50 p-3 text-xs text-gray-500 italic">
-                  Je hebt in de wizard gekozen voor geen campings. Campingsuggesties zijn daarom verborgen.
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-[10px] font-bold text-gray-500 uppercase">
-                      ReX campings dicht bij {dagLijst[activeDayIdx]?.eindpunt || 'het dag-eindpunt'}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={laadCamperSuggesties}
-                      disabled={ladenCampings}
-                      className="text-[11px] font-bold text-[#0B7A7B] hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                    >
-                      {ladenCampings ? <Loader2 className="w-3 h-3 animate-spin" /> : <Bot className="w-3 h-3" />} Vraag ReX om meer info
-                    </button>
-                  </div>
-                  {kampeerSuggesties.length === 0 ? (
-                    <p className="text-xs text-gray-400 italic">
-                      Nog geen suggesties dicht bij dit dag-eindpunt. Klik op "Vraag ReX om meer info".
-                    </p>
-                  ) : (
-                    <div className="space-y-2 max-h-[300px] overflow-y-auto">
-                      {kampeerSuggesties.map((s) => (
-                        <div key={s.id} className="border border-gray-200 rounded-xl p-3 bg-white flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <p className="text-xs font-extrabold text-[#0B2735] truncate">{s.naam}</p>
-                              {s.type === 'camperplaats' && (
-                                <span className="text-[9px] font-extrabold bg-green-100 text-green-800 px-1.5 py-0.5 rounded-full">
-                                  {s.gratis ? 'Gratis overnachten' : 'Camperplaats'}
-                                </span>
-                              )}
-                              {s.aanbevolenDag && (
-                                <span className="text-[9px] font-extrabold bg-[#0B7A7B]/10 text-[#0B7A7B] px-1.5 py-0.5 rounded-full">
-                                  Dag {s.aanbevolenDag}
-                                </span>
-                              )}
-                            </div>
-                            {s.plaats && (
-                              <p className="text-[10px] text-gray-400 flex items-center gap-1 mt-0.5">
-                                <MapPin className="w-3 h-3" /> {s.plaats}
-                              </p>
-                            )}
-                            {s.beschrijving && (
-                              <p className="text-[11px] text-gray-500 leading-snug mt-1">{s.beschrijving}</p>
-                            )}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              updateDag(activeDayIdx, {
-                                acsiCamping: {
-                                  naam: s.naam,
-                                  kenmerk: s.type === 'camperplaats' ? 'Camperplaats / gratis overnachten' : 'Camping',
-                                  plaats: s.plaats || '',
-                                  ...(s.lat && s.lng ? { lat: s.lat, lng: s.lng } : {}),
-                                },
-                              });
-                              setToast(`"${s.naam}" gekoppeld aan ${dagLijst[activeDayIdx]?.dagNr || 'deze dag'}`);
-                            }}
-                            className="shrink-0 bg-[#0B7A7B] hover:bg-teal-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg cursor-pointer whitespace-nowrap"
-                          >
-                            Koppel aan {dagLijst[activeDayIdx]?.dagNr || 'dag'}
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Eigen camping toevoegen */}
-              <div className="bg-[#F8FAFB] border border-gray-200 rounded-2xl p-3.5 space-y-2">
-                <p className="text-xs font-extrabold text-[#0B2735]">Zelf een camping toevoegen aan {dagLijst[activeDayIdx]?.dagNr}</p>
-                <input
-                  id="custom-camping-naam"
-                  placeholder="Naam van de camping"
-                  className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-[#0B2735] outline-none"
-                />
-                <input
-                  id="custom-camping-kenmerk"
-                  placeholder="Kenmerk / voorzieningen (optioneel)"
-                  className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-[#0B2735] outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    const naam = (document.getElementById('custom-camping-naam') as HTMLInputElement)?.value?.trim();
-                    const kenmerk = (document.getElementById('custom-camping-kenmerk') as HTMLInputElement)?.value?.trim();
-                    if (!naam) {
-                      setToast('Vul een campignaam in');
-                      return;
-                    }
-                    updateDag(activeDayIdx, { acsiCamping: { naam, kenmerk: kenmerk || 'Eigen camping', plaats: '' } });
-                    (document.getElementById('custom-camping-naam') as HTMLInputElement).value = '';
-                    (document.getElementById('custom-camping-kenmerk') as HTMLInputElement).value = '';
-                    setToast(`"${naam}" toegevoegd aan ${dagLijst[activeDayIdx]?.dagNr}`);
-                  }}
-                  className="bg-[#0B7A7B] hover:bg-teal-700 text-white text-xs font-bold px-4 py-2 rounded-xl flex items-center gap-1 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" /> Camping toevoegen
-                </button>
-              </div>
+                );
+              })}
+            </div>
+            <div className="px-5 py-3 bg-gray-50 border-t border-gray-200 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowCampingsModal(false)}
+                className="bg-[#0B7A7B] hover:bg-teal-700 text-white text-xs font-bold px-4 py-2 rounded-xl cursor-pointer"
+              >
+                Sluiten
+              </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* ============================================================== */}
+{/* ============================================================== */}
       {/* MODAL: CHECKLIST & ACTIEPUNTEN                                 */}
       {/* ============================================================== */}
       {showChecklistModal && (
@@ -6006,7 +5874,7 @@ export default function ReisDashboard({
               <div className="p-4 sm:p-5 space-y-3 max-h-[60vh] overflow-y-auto">
                 {totaal === 0 ? (
                   <div className="rounded-2xl border border-dashed border-gray-300 p-6 text-center text-xs text-gray-500">
-                    Nog geen campings in de dagplanning. Voeg een camping toe via dag bewerken of "Zoek campings".
+                    Nog geen overnachtingen gekozen in de dagplanning.
                   </div>
                 ) : (
                   campingBoekingen.map((c: any) => {

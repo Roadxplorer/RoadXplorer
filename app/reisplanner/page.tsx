@@ -2199,9 +2199,12 @@ export default function ReisplannerPage() {
   ): Promise<any[]> => {
     const routePunten = bouwVoorzieningenRoutePuntenVoorGeneratie(dagen, prof);
     if (routePunten.length === 0) return [];
+    const isFlyDrive = String(prof?.reisStijl || '') === 'fly_drive' || String(prof?.voertuigType || '') === 'fly_drive';
+    const maxPogingen = isFlyDrive ? 2 : 4;
+    const startTijd = Date.now();
     let laatste: any[] = [];
-    for (let poging = 0; poging < 4; poging += 1) {
-      onProgress?.(poging === 0 ? 'Voorzieningen langs de route laden…' : `Voorzieningen langs de route laden… (poging ${poging + 1})`);
+    for (let poging = 0; poging < maxPogingen; poging += 1) {
+      onProgress?.(poging === 0 ? 'Voorzieningen langs de route laden…' : `Voorzieningen langs de route laden… (poging ${poging + 1}/${maxPogingen})`);
       if (poging > 0) await new Promise((resolve) => setTimeout(resolve, 1200 * poging));
       try {
         const res = await fetch('/api/rex', {
@@ -2222,12 +2225,16 @@ export default function ReisplannerPage() {
         const data = await res.json();
         const nieuw = Array.isArray(data?.reisvoorzieningen) ? data.reisvoorzieningen : [];
         if (nieuw.length >= laatste.length) laatste = nieuw;
-        if (data?.volledig !== false) return nieuw;
+        if (data?.volledig !== false) {
+          console.info(`[voorzieningen] prefetch volledig: ${nieuw.length} items in ${Date.now() - startTijd} ms`);
+          return nieuw;
+        }
         console.warn(`[voorzieningen] generatie-prefetch onvolledig (${data?.gelukteGroepen ?? '?'}/${data?.totaalGroepen ?? '?'})`);
       } catch {
         /* volgende poging */
       }
     }
+    console.warn(`[voorzieningen] prefetch na ${maxPogingen} pogingen gedeeltelijk: ${laatste.length} items in ${Date.now() - startTijd} ms`);
     return laatste;
   };
 
@@ -2500,19 +2507,10 @@ export default function ReisplannerPage() {
         return toegevoegd;
       };
       // Blijf in het live reisverslag totdat highlights, overnachtingen en
-      // voorzieningen klaar zijn. Zo lijkt de reis pas compleet als alles
-      // daadwerkelijk geladen is.
-      onProgress?.('Highlights en bezienswaardigheden inplannen…');
-      if (highlightsPromise) {
-        try {
-          const highlightsData = await highlightsPromise;
-          if (highlightsData) mergeHighlights(highlightsData);
-        } catch {
-          /* highlights zijn aanvullend; ga door met de dagplanning */
-        }
-      }
-
+      // voorzieningen klaar zijn. De drie taken lopen zoveel mogelijk parallel
+      // zodat Fly & Drive niet achter elkaar op elke fase hoeft te wachten.
       const basisDagen = verzameldeDagen;
+      const isFlyDriveGeneratie = String((profiel as any)?.reisStijl || '') === 'fly_drive' || String(profiel?.voertuigType || '') === 'fly_drive';
       const maakPlanMetDagen = (
         dagen: any[],
         voorzieningen: any[] = verzameldeVoorzieningen,
@@ -2528,33 +2526,52 @@ export default function ReisplannerPage() {
         updated_at: updatedAt,
       });
 
-      onProgress?.('Overnachtingen en campings laden…');
-      let verrijkteDagen = basisDagen;
-      try {
-        verrijkteDagen = await verrijkOvernachtingenMetEchteData(profiel, basisDagen, {
-          onUpdate: (tussen) => {
-            setProfiel((prev: any) => ({ ...prev, dagPlanningsLijst: tussen }));
-          },
-        });
-        if (verrijkteDagen.some((dag: any, idx: number) => idx < verrijkteDagen.length - 1 && !String(dag?.acsiCamping?.naam || '').trim())) {
-          verrijkteDagen = await vulOntbrekendeOvernachtingenAan(profiel, verrijkteDagen, {
+      onProgress?.('Overnachtingen, highlights en voorzieningen laden…');
+      const startVerrijking = Date.now();
+      const highlightsTaak = highlightsPromise
+        ? highlightsPromise.then((highlightsData) => { if (highlightsData) mergeHighlights(highlightsData); }).catch(() => null)
+        : Promise.resolve(null);
+      const overnachtingenTaak = (async () => {
+        try {
+          let dagen = await verrijkOvernachtingenMetEchteData(profiel, basisDagen, {
+            onVoortgang: (verwerkt, totaal) => {
+              onProgress?.(`Overnachtingen laden (${verwerkt}/${totaal})…`);
+            },
             onUpdate: (tussen) => {
               setProfiel((prev: any) => ({ ...prev, dagPlanningsLijst: tussen }));
             },
           });
+          // Fly & Drive: geen trage reparatierondes met herhaalde time-outs.
+          if (!isFlyDriveGeneratie && dagen.some((dag: any, idx: number) => idx < dagen.length - 1 && !String(dag?.acsiCamping?.naam || '').trim())) {
+            onProgress?.('Ontbrekende overnachtingen aanvullen…');
+            dagen = await vulOntbrekendeOvernachtingenAan(profiel, dagen, {
+              onUpdate: (tussen) => {
+                setProfiel((prev: any) => ({ ...prev, dagPlanningsLijst: tussen }));
+              },
+            });
+          }
+          return dagen;
+        } catch {
+          return basisDagen;
         }
-      } catch {
-        /* dashboard blijft bruikbaar met de basisovernachtingen */
-      }
+      })();
+      const voorzieningenTaak = (async () => {
+        try {
+          return await haalVoorzieningenVoorGeneratie(basisDagen, profiel, onProgress);
+        } catch {
+          return verzameldeVoorzieningen;
+        }
+      })();
+      const [, verrijkteDagen, geladenVoorzieningen] = await Promise.all([
+        highlightsTaak,
+        overnachtingenTaak,
+        voorzieningenTaak,
+      ]);
+      console.info(`[generatie] verrijking klaar in ${Date.now() - startVerrijking} ms (fly_drive=${isFlyDriveGeneratie})`);
 
       let eindVoorzieningen = verzameldeVoorzieningen;
-      try {
-        const geladenVoorzieningen = await haalVoorzieningenVoorGeneratie(verrijkteDagen, profiel, onProgress);
-        if (Array.isArray(geladenVoorzieningen) && geladenVoorzieningen.length > 0) {
-          eindVoorzieningen = geladenVoorzieningen;
-        }
-      } catch {
-        /* voorzieningen kunnen later via de kaart opnieuw worden geladen */
+      if (Array.isArray(geladenVoorzieningen) && geladenVoorzieningen.length > 0) {
+        eindVoorzieningen = geladenVoorzieningen;
       }
 
       const eindPlan = maakPlanMetDagen(verrijkteDagen, eindVoorzieningen);
@@ -2781,11 +2798,15 @@ export default function ReisplannerPage() {
   const displayBestemming = vrijeBestemming || landenBestemming || '';
 
   const getGekozenVoertuigLabel = () => {
-    if (profiel.gekozenHuurVoertuig?.title) return profiel.gekozenHuurVoertuig.title;
+    const isFlyDrive = (profiel as any).reisStijl === 'fly_drive' || profiel.voertuigType === 'fly_drive';
+    if (!isFlyDrive && profiel.gekozenHuurVoertuig?.title) return profiel.gekozenHuurVoertuig.title;
     if (profiel.voertuigType === 'eigen_camper') return `Eigen camper - ${profiel.camperType || 'camper'}`;
     if (profiel.voertuigType === 'eigen_auto') return 'Eigen auto';
     if (profiel.voertuigType === 'eigen_caravan') return `Eigen caravan - ${profiel.caravanType || profiel.autoMerkModel || 'caravan'}`;
-    return 'Nog te kiezen';
+    if (profiel.voertuigType === 'huur_camper') return 'Camper';
+    if (profiel.voertuigType === 'huur_caravan') return 'Caravan';
+    if (profiel.voertuigType === 'huur_auto') return 'Auto';
+    return 'Voertuig';
   };
 
   const isDashboardView = stap === 'overzicht_afronding';

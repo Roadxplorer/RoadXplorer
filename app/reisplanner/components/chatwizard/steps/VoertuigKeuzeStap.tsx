@@ -37,10 +37,10 @@ export default function VoertuigKeuzeStap({ reisStijl, profiel, handleKiesVoertu
                           : v.titel;
                         const sub = reisStijl === 'fly_drive' && isHuurVoertuig
                           ? (v.id === 'huur_camper'
-                            ? 'Huur op de bestemming een camper'
+                            ? 'Camper ter plekke — eigen of gehuurd'
                             : v.id === 'huur_auto'
-                              ? 'Huur op de bestemming een auto'
-                              : 'Huur op de bestemming een caravan')
+                              ? 'Auto ter plekke — eigen of gehuurd'
+                              : 'Caravan ter plekke — eigen of gehuurd')
                           : v.sub;
                         const isGekozen = profiel.voertuigType === v.id;
                         return (

@@ -192,7 +192,16 @@ export default function DossierKolom({
                     <div>
                       <span className="text-[9px] font-bold text-gray-400 uppercase block">Vervoermiddel</span>
                       <span key={profiel.gekozenHuurVoertuig?.title || profiel.voertuigType || 'leeg'} className="font-extrabold text-[#0B2735] text-xs font-sans animate-dossier-in">
-                        {profiel.gekozenHuurVoertuig?.title || profiel.voertuigType || 'Nog te kiezen'}
+                        {reisStijl === 'fly_drive'
+                          ? ({
+                              huur_camper: 'Camper ter plekke',
+                              huur_caravan: 'Caravan ter plekke',
+                              huur_auto: 'Auto ter plekke',
+                              eigen_camper: 'Eigen camper',
+                              eigen_caravan: 'Eigen caravan',
+                              eigen_auto: 'Eigen auto',
+                            } as Record<string, string>)[profiel.voertuigType || ''] || profiel.voertuigType || 'Nog te kiezen'
+                          : profiel.gekozenHuurVoertuig?.title || profiel.voertuigType || 'Nog te kiezen'}
                       </span>
                     </div>
                   </div>
@@ -206,7 +215,7 @@ export default function DossierKolom({
                       <Gauge className="w-3.5 h-3.5 text-[#0B7A7B]" />
                     </div>
                     <div className="min-w-0">
-                      <span className="text-[9px] font-bold text-gray-400 uppercase block">Reistempo &amp; overnachtingen</span>
+                      <span className="text-[9px] font-bold text-gray-400 uppercase block">{reisStijl === 'fly_drive' ? 'Reisritme & overnachtingen' : 'Reistempo & overnachtingen'}</span>
                       <div className="space-y-0.5">
                         {!profiel.reistempo && !profiel.reisritme && !profiel.budgetNiveau && !profiel.maxRijUrenHeenreis && !profiel.maxRijUrenOpBestemming && !profiel.hotelOvernachtingen && !profiel.hotelComfortNiveau ? (
                           <div className="font-extrabold text-[#0B2735] text-xs font-sans">Nog te kiezen</div>
@@ -219,7 +228,7 @@ export default function DossierKolom({
                               </div>
                             )}
                             <div key={`${profiel.maxRijUrenHeenreis}-${profiel.maxRijUrenOpBestemming}-${campingStrategie}-${profiel.budgetNiveau}-${profiel.hotelComfortNiveau}-${andereAccommodaties.join(',')}-${campingSpecifiekeDagen.join(',')}`} className="font-extrabold text-[#0B2735] text-xs font-sans animate-dossier-in">
-                              {reisStijl === 'fly_drive' ? `Vliegtuig | ${overnachtingKort}` : `Doorreis: max ${profiel.maxRijUrenHeenreis}u | Lokaal: max ${profiel.maxRijUrenOpBestemming}u | ${overnachtingKort}`}
+                              {reisStijl === 'fly_drive' ? `Vliegtuig | Lokaal: max ${profiel.maxRijUrenOpBestemming}u/dag | ${overnachtingKort}` : `Doorreis: max ${profiel.maxRijUrenHeenreis}u | Lokaal: max ${profiel.maxRijUrenOpBestemming}u | ${overnachtingKort}`}
                             </div>
                             {profiel.reisritme && (
                               <div key={profiel.reisritme} className="text-[10px] font-medium text-gray-500 font-sans animate-dossier-in">{profiel.reisritme}</div>

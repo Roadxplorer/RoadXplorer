@@ -1,118 +1,106 @@
-# Reisverhaal baseren op foto-EXIF/GPS (lokaal, opt-in)
+# Fly & Drive: neutraal voertuig, eenvoudiger reisritme en snellere generatie
 
 ## Doel
 
-Het dagverhaal in **Start reisverhaal** primair baseren op de opnamedatum, -tijd en locatie uit de foto's van de gebruiker, met de geplande dagplanning alleen als fallback/aanvulling. Dit gebeurt volledig lokaal en alleen na expliciete opt-in.
+1. Fly & Drive niet meer automatisch als **huur** presenteren: de keuze is simpelweg Camper, Auto of Caravan (eigen of gehuurd).
+2. Voor Fly & Drive de niet-relevante reistempo-opties (Snel op bestemming / Leuke tussenstops / De reis is de vakantie) verwijderen en de **max. rij-uren per dag** verplaatsen naar **Sfeer & overnachtingen → Reisritme**.
+3. Het **live reisverslag** blijft staan tot alles geladen is (keuze gebruiker), maar Fly & Drive-generation wordt aanzienlijk versneld door overnachtingen en voorzieningen sneller en zoveel mogelijk parallel te laden.
 
-## Besluiten (met gebruiker afgestemd)
+## Besluiten
 
-- **Foto's leidend, planning fallback:** foto-EXIF-datum/tijd/locatie krijgen voorrang in het verhaal. Ontbrekende of onbruikbare fotogegevens worden aangevuld met de bestaande dagplanning; zonder fotometadata blijft het huidige planning-gebaseerde verhaal ongewijzigd.
-- **Lokale GPS-verwerking:** GPS wordt lokaal gekoppeld aan de dichtstbijzijnde bekende plaats/stop uit de reis (binnen redelijke afstand, bijv. 30 km). Geen reverse-geocoding, geen externe geocoder en geen coördinaten naar derden.
-- **Geen ruwe EXIF of exacte GPS bewaren:** lees EXIF alleen in het geheugen uit het originele bestand; bewaar uitsluitend afgeleide `genomenOp` (lokale datum/tijd zonder tijdzone) en een plaatsnaam/verwijzing naar een bekende dagstop. De opgeslagen foto-blob blijft EXIF-vrij zoals nu.
-- **Expliciete opt-in per album (per dag), standaard uit:** bij het toevoegen van foto's staat een checkbox "Gebruik datum en locatie uit deze foto's voor dit verhaal" standaard **uit**. Alleen bij aanzetten wordt EXIF uitgelezen. Bij uitzetten worden afgeleide metadata verwijderd en valt het verhaal terug op de dagplanning.
-- **Foto blijft in gekozen dag:** als EXIF-datum of -locatie niet bij de gekozen dag past, blijft de foto staan, volgt het verhaal de fotogegevens (leidend) en toont de editor een duidelijke mismatchmelding met optie om de foto naar de voorgestelde dag te verplaatsen of te verwijderen.
-- **Bestaande foto's:** eerder toegevoegde en gemigreerde foto's hebben geen EXIF meer (die is bij upload verwijderd) en gebruiken de planning-fallback. Alleen nieuwe foto's die na het aanzetten van de opt-in worden toegevoegd, kunnen metadata leveren.
-- **Geen upload / geen ruwe data naar AI:** foto's en EXIF blijven lokaal in IndexedDB. De AI-knop ontvangt alleen tekstuele feiten (datum/tijd/plaatsnaam, geen coördinaten, geen afbeeldingen).
-- Maximaal 4 foto's per dag, geen audio/video; bestaande modal "Etappe bewerken" blijft functioneel.
-
-## Juridische/privacy-uitgangspunten (risicobeperkend, geen juridische garantie)
-
-- Lokale verwerking in de browser; geen serveropslag van foto's of EXIF.
-- Alleen eigen foto's of foto's waarvoor de gebruiker toestemming heeft; duidelijke melding in de album-UI.
-- Dataminimalisatie: alleen afgeleide datum/tijd + plaatsnaam/stop, geen exacte GPS-coördinaten, geen ruwe EXIF-bytes, geen oorspronkelijke bestandsnaam.
-- Verwijderen van een foto verwijdert ook de afgeleide metadata; opt-out wist afgeleide metadata.
-- Geen extra netwerkverzoek bij EXIF-verwerking; geen reverse-geocoding zonder aparte toestemming (nu buiten scope).
+- **Live-flow:** live reisverslag blijft volledig zichtbaar tot highlights, overnachtingen en voorzieningen klaar zijn. Geen overstap naar dashboard met alleen een achtergrondbalk.
+- **Fly & Drive-overnachtingen:** AI-keuze (`kiesOvernachtingenUitKandidaten`) wordt voor Fly & Drive overgeslagen; direct de dichtstbijzijnde geverifieerde D1/OSM-overnachting gebruiken. Alternatieve opties blijven beschikbaar.
+- **Interne voertuig-ID's:** bestaande waarden `huur_camper`, `huur_auto`, `huur_caravan` blijven vooralsnog intern bestaan voor compatibiliteit met opgeslagen reizen en routeprofielen; alle zichtbare labels, ReX-teksten, prompts en waarschuwingen worden neutraal (zonder verplichte huur-aanname).
+- **Rijvakantie blijft ongewijzigd:** reistempo-stap, doorreis-uren, tolwegen en bestaande keuzes blijven daar bestaan.
 
 ## Aanpak / taken
 
-### 1. EXIF uitlezen en lokaal opslaan (`app/reisplanner/dagboek-opslag.ts`)
+### 1. Fly & Drive: neutraal voertuig (geen verplichte huur)
 
-1. Voeg `exifr` (MIT, browser-compatibel) als dependency toe en importeer het alleen dynamisch in de clientmodule wanneer EXIF daadwerkelijk wordt uitgelezen (kleine initiële bundle; geen servergebruik).
-2. Breid de types uit:
-   - `DagboekFoto`: optioneel `genomenOp?: string` (`YYYY-MM-DDTHH:mm`, lokale cameratijd zonder tijdzone), `locatieNaam?: string`, `locatieDagIdx?: number | null`.
-   - `DagboekItem`: `exifGebruik?: boolean` (per album/dag, standaard `false`; in localStorage-metadata opslaan).
-   - `FotoRecord` in IndexedDB: bovengenoemde afgeleide velden optioneel; nooit ruwe EXIF/GPS-coördinaten opslaan.
-3. Breid `voegDagboekFotosToe` uit met opties `{ exifGebruik?: boolean; dagen?: unknown[]; profiel?: unknown; huidigeDagIdx?: number }`:
-   - Als `exifGebruik !== true`: geen `exifr`, geen EXIF-parse, geen afgeleide velden.
-   - Als `true`: lees uit de originele `File` vóór canvas-verkleining alleen `DateTimeOriginal` (fallback `CreateDate` indien nodig) en GPS-lat/lng; valideer coördinaten; zet EXIF-datum om naar lokale `YYYY-MM-DDTHH:mm` zonder UTC-shift.
-   - Bepaal de dichtstbijzijnde bekende plek uit de reis: alle dag-start/eindpunten, highlights, campings/accommodaties en vertrekpunt (naam + coördinaten, dagindex), via lokale haversine-afstand. Binnen bijv. 30 km: `locatieNaam` + `locatieDagIdx`; anders geen locatienaam (`undefined`/neutraal).
-   - Bewaar alleen de afgeleide velden in het foto-record/state; de bestaande canvas-JPEG blijft EXIF-vrij en de exacte GPS wordt na het bepalen van de plaatsnaam niet bewaard.
-   - Bij ontbrekende/onleesbare EXIF of GPS: foto gewoon opslaan zonder metadata; geen foutmelding die upload blokkeert (hooguit subtiele hint).
-4. Voeg lokale opslaghelpers toe:
-   - `wisExifGegevensVoorDag(reisSleutel, dagSleutel)`: verwijdert afgeleide metadata uit IDB-records/state bij opt-out.
-   - `verplaatsDagboekFoto(fotoId, reisSleutel, nieuweDagSleutel, nieuweVolgorde)`: verplaatst een fotorecord naar een andere dag (respecteer max. 4 per dag; UI toont foutmelding als doel vol is).
-   - Bestaande migratie/deletion blijft metadata meenemen; oude records zonder velden blijven geldig.
+1. `chatwizard/steps/VoertuigKeuzeStap.tsx`:
+   - Fly & Drive-opties titels: `Camper`, `Auto`, `Caravan`.
+   - Subteksten neutraal: bijv. "Camper ter plekke (eigen of gehuurd)", "Auto ter plekke (eigen of gehuurd)", "Caravan ter plekke (eigen of gehuurd)".
+   - Geen "Huur ..." of "Huur op de bestemming" teksten.
+2. `chatwizard/ChatWizard.tsx` (`handleKiesVoertuig`, e.d.):
+   - Hernoem/behandel `isFlyDriveHuur` als neutrale Fly & Drive-keuze; ReX-reacties: "Jullie kiezen een camper/auto/caravan ter plekke bij ${bestemming}..." zonder "huren".
+   - `huurVoertuigTerPlekke` blijft eventueel als intern veld bestaan, maar krijgt neutrale waarde; geen verplichte huurvoorwaarden in de tekst.
+   - Zorg dat `voertuigType` blijft werken voor routeprofielen: camper/caravan gebruiken HGV waar nodig, auto krijgt autoprofiel (bestaande `isAutoProfiel` blijft `huur_auto` herkennen).
+3. `chatwizard/review.ts`, `ReviewModal` en prompts (`app/api/rex/route.ts`):
+   - Fly & Drive-intro: "Fly & Drive: kies vervoer ter plekke (camper, auto of caravan; eigen of gehuurd), start de rondreis bij ${vertrek} en eindig bij ${aankomst}".
+   - Voertuiglabels in prompt voor Fly & Drive neutraal (`Camper`, `Auto`, `Caravan`) i.p.v. "Huurcamper (via RoadXplorer)".
+   - Waarschuwing voor Fly & Drive aanpassen: "check rijbewijs, bagage en voertuigvoorwaarden/verzekering (en borg als je huurt)" i.p.v. "huurvoorwaarden/borg van het huurvoertuig".
+   - `DossierKolom`, `journey-preview.ts`, `page.tsx` labelweergave controleren op "Huur"/"huur"-teksten bij Fly & Drive.
 
-### 2. Verhaal- en matchlogica (`app/reisplanner/reisverhaal.ts`)
+### 2. Fly & Drive: reistempo-opties verplaatsen naar Reisritme
 
-1. Breid `bouwDagVerhaal` uit met `fotos` (of afgeleide fotofeiten):
-   - Haal uit de foto's van de dag alleen beschikbare feiten: opnamedatum, tijdstip, locatieNaam, aantal foto's; sorteer op `genomenOp`.
-   - **Als fotogegevens aanwezig zijn:** openingszinnen gebaseerd op de foto's, met voorzichtige formuleringen zoals "Volgens de fotogegevens zijn de foto's gemaakt op 12 januari 2027, tussen 14:32 en 16:10, in de buurt van Langres." Geen beweringen over de beeldinhoud die niet uit metadata volgen; geen ruwe GPS tonen.
-   - **Fallback per ontbrekend feit:** ontbreekt datum/tijd of locatie in de foto's, vul dat aan vanuit de dagplanning; ontbreken alle fotogegevens, gebruik exact de bestaande deterministische planningstekst als fallback.
-   - Meerdere conflicterende fotodata/locaties: noem de verschillende bekende waarden feitelijk (geen willekeurige keuze verzinnen).
-   - Houd lengte/taal en veilige datumformattering (geen UTC-verschuiving) consistent met de bestaande builder.
-2. Voeg `bouwFotoMatch`/afgeleide matchinformatie toe:
-   - Verwachtte dagdatum uit `dag.datum` of `profiel.startDatum + dagIndex`.
-   - Signaleer datumafwijking en locatieafwijking (`locatieDagIdx` wijst naar andere dag); geef voorgestelde dagindex/-naam terug voor de "Verplaats naar..."-actie.
-   - Het verhaal gebruikt altijd de fotogegevens (leidend), ook bij mismatch; de waarschuwing staat daarnaast in de UI.
-3. Breid `bouwDagChips`/broninformatie uit met een bronlabel: "Foto's", "Foto's + planning" of "Planning"; optioneel datum/tijd/locatiechip alleen tonen als afgeleide metadata aanwezig is.
+1. `chatwizard/ChatWizard.tsx`:
+   - Voor `reisStijl === 'fly_drive'` wordt de stap `reistempo` overgeslagen: na `voertuig_keuze` direct door naar `tempo_budget` (zowel in `volgendeStapNaBevestiging`/flow als bij wijzigen vanuit review; stap-voortgang/validatie hierop aanpassen).
+   - `handleBevestigTempoBudget`: voor Fly & Drive `maxRijUrenOpBestemming` valideren (> 0) en opslaan; voor rijvakantie blijft bestaande validatie (inclusief `reistempo`, `maxRijUrenHeenreis`, tolwegen) gelden.
+   - Bij kiezen van `reisStijl === 'fly_drive'` of voertuigkeuze: stale velden `reistempo`, `reistempoToepassing`, `tolwegenVoorkeur`, `maxRijUrenHeenreis` leegmaken, zodat ze niet per ongeluk in prompt/review terechtkomen. Bij terugschakelen naar rijvakantie opnieuw invullen via de normale stap.
+   - `reistempoBevestigdRef`/wachtstatus niet gebruiken voor Fly & Drive; `tempoBevestigdRef` moet de Fly & Drive-validatie afdekken.
+2. `chatwizard/steps/TempoBudgetStap.tsx`:
+   - Onder het blok **Reisritme** (na de drie ritme-opties) voor `reisStijl === 'fly_drive'` een `AantalStapper` tonen: "Max rij-uren per dag op bestemming" (`min=1`, `max=8`, `step=0.5`, suffix `uur/dag`, verplicht positief) gekoppeld aan `profiel.maxRijUrenOpBestemming`.
+3. `chatwizard/steps/ReistempoStap.tsx`:
+   - Fly & Drive-blok met max rij-uren verwijderen; deze stap wordt voor Fly & Drive niet meer getoond. Rijvakantie behoudt de bestaande tempo-opties en velden.
+4. `chatwizard/review.ts`:
+   - Bij Fly & Drive `reviewReistempo` niet tonen (of leeg/`—`), en `reviewSfeerOvernachting`/`reviewTempoBudget` uitbreiden met `op bestemming max X u/dag` onder Reisritme.
+   - Zorg dat de reviewkaarten voor Fly & Drive geen lege "Reistempo"-kaart tonen; controleer `ReviewModal` op conditionele weergave.
+5. `reisdashboard.tsx` (reis aanpassen-modal):
+   - Voor Fly & Drive de sectie "Reistempo & tolwegen" verbergen; het veld `maxRijUrenOpBestemming` verplaatsen naar de sectie "Sfeer & reisritme" onder Reisritme.
+   - Bij opslaan voor Fly & Drive `reistempo`, `reistempoToepassing`, `tolwegenVoorkeur`, `maxRijUrenHeenreis` leegmaken; bestaande opslag/validatie blijft werken.
+6. `app/api/rex/route.ts` + `lib/gemini.ts` (voor zover aanwezig):
+   - Voor Fly & Drive geen reistempo-label/regels in de prompt en geen `pasTempoRegelsToeOpDagen` toepassen; `maxRijUrenOpBestemming` blijft als lokale daglimiet in de prompt staan.
+   - `aiProfiel`/sanitizer: Fly & Drive negeert eventuele oude `reistempo`-waarden; zorg dat `maxRijUrenOpBestemming` altijd wordt meegestuurd.
+   - Voor rijvakantie alle bestaande reistempo-instructies behouden.
 
-### 3. UI en integratie (`reisverhaal-modal.tsx`, `reisdashboard.tsx`)
+### 3. Fly & Drive-generatie versnellen (live verslag blijft)
 
-1. Albumopt-in:
-   - Voeg in het album een checkbox toe: "Gebruik datum en locatie uit deze foto's voor dit verhaal", standaard uit, gekoppeld aan `dagboek[dagSleutel].exifGebruik`.
-   - Duidelijke uitleg: lokaal uitlezen, alleen afgeleide datum/tijd + bekende plaatsnaam, geen exacte GPS/ruwe EXIF, alleen eigen foto's of met toestemming; bestaande foto's zonder EXIF kunnen niet worden hersteld (opnieuw toevoegen na aanzetten).
-   - Bij uitzetten: `wisExifGegevensVoorDag` aanroepen, checkbox bijwerken en auto-verhaal verversen.
-2. Upload doorgeven:
-   - Geef bij `voegDagboekFotosToe` vanuit zowel de nieuwe modal als de oude "Etappe bewerken"-modal `exifGebruik`, `dagen`, `profiel` en `huidigeDagIdx` mee; oude modal respecteert dezelfde daginstelling en toont dezelfde uitleg/checkbox of gebruikt de bestaande daginstelling.
-   - Werk de fotostate/IDB-records bij met afgeleide metadata; alleen aanwezige metadata tonen.
-3. Albumkaarten en waarschuwingen:
-   - Toon per foto een compacte badge met opnamedatum/tijd en plaatsnaam als die zijn afgeleid.
-   - Toon bij mismatch een duidelijke waarschuwing met de fotodatum/locatie versus de gekozen dag en knoppen "Verplaats naar [Dag X]" (indien eenduidig en doel < 4 foto's) en "Verwijderen"; de foto blijft standaard in de huidige dag staan.
-4. Verhaal/automatisch bijwerken:
-   - Geef `fotos` mee aan `bouwDagVerhaal`; maak `autoVerhaal` afhankelijk van de fotometadata (bijv. via stabiele signatuur, niet van dataURL's).
-   - Bij `verhaalBron === 'auto'` opnieuw genereren na toevoegen/verwijderen/verplaatsen/opt-in-wijzigen; bij `gebruiker` of `ai` nooit automatisch overschrijven.
-   - Bronbadge in de verhaalcard tonen (foto's/planning); bestaande bladzijde-flip, dagwissel en AI-knop blijven werken.
-5. AI-knop:
-   - Neem in de payload alleen gesaniteerde tekstuele `fotoFeiten` op (max. 4 regels met datum/tijd en plaatsnaam, geen coördinaten, geen EXIF, geen afbeeldingen) naast de bestaande dagcontext en huidig verhaal.
-   - De prompt vertelt ReX: foto's leidend, planning fallback, geen nieuwe plaatsen/tijden/weer verzinnen.
-
-### 4. AI-endpoint (`app/api/rex/route.ts`)
-
-- Breid actie `dag_verhaal` uit met gesaniteerde `fotoFeiten` (stringlijst, lengtes begrenzen, geen coördinaten/afbeeldingen).
-- Prompt: gebruik fotofeiten als primaire bron, dagplanning alleen als fallback; geen feiten toevoegen die niet in de JSON staan.
-- Geen wijziging aan rate limiting/API-key; foutpad blijft huidige tekst behouden.
+1. **Overnachtingen:**
+   - In `app/api/lodging/voorstellen/route.ts`: als `profiel.reisStijl === 'fly_drive'` (of voertuigType Fly & Drive), `kiesOvernachtingenUitKandidaten` overslaan en direct de eerste/dichtstbijzijnde geverifieerde kandidaat per dag als primaire optie nemen (`item.kandidaten.slice(0, 2)` met bestaande redenen). Geen extra Gemini-call per batch.
+   - `app/reisplanner/lodging-client.ts`: time-out van `vraagVoorstellen` verlagen (bijv. 35 s) en voor Fly & Drive geen volledige dubbele retry na time-out (maximaal 1 poging, of alleen korte netwerkretry).
+   - `vulOntbrekendeOvernachtingenAan`: voor Fly & Drive niet de bestaande 3 herhaalpogingen per ontbrekende dag doen; sla deze reparatieronde voor Fly & Drive over of beperk tot één snelle poging. Ontbrekende overnachtingen blijven zichtbaar via bestaande melding/fallback en kunnen later worden aangevuld.
+   - `verrijkOvernachtingenMetEchteData`: optie `onVoortgang` vanuit de pagina koppelen aan `onProgress` ("Overnachtingen laden (x/y)…").
+2. **Paralleliseren in `app/reisplanner/page.tsx`:**
+   - Start na de AI-dagplanning de drie resterende taken parallel waar mogelijk: highlights afwachten, `verrijkOvernachtingenMetEchteData` en `haalVoorzieningenVoorGeneratie`.
+   - Voor de voorzieningen-prefetch gebruik de basisdagen (met AI-eindpuntcoördinaten/highlights) zodat deze niet hoeft te wachten op de lodging-verrijking; na afloop gezamenlijk samenvoegen.
+   - Wacht met de overstap naar het dashboard tot alle drie de taken klaar zijn (zoals besloten), maar de totale wachttijd wordt max. van de taken i.p.v. de som.
+   - Houd de live voortgang concreet: AI-delen ("Deel 1/2"), highlights, overnachtingen (x/y), voorzieningen (poging x/y).
+3. **Voorzieningen-prefetch begrenzen:**
+   - `haalVoorzieningenVoorGeneratie` voor Fly & Drive maximaal 2 snelle pogingen geven (i.p.v. 4) met korte backoff; de server doet al retry per Overpass-groep.
+   - Als het resultaat na de pogingen niet `volledig` is: geen eindeloze wachttijd; toon een duidelijke melding "Enkele voorzieningen worden later aangevuld" en laat de kaart/auto-refresh dit later afmaken. Live-verslag stopt pas na deze begrensde pogingen.
+4. **Diagnostiek:**
+   - Voeg tijdelijke/gestructureerde timinglogs toe per fase (AI-delen, highlights, lodging, voorzieningen) in de browserconsole of serverlogs om te verifiëren waar de resterende wachttijd zit; geen gevoelige data loggen.
+   - Controleer of de Fly & Drive AI-chunking (`chunkGrootte`) niet onnodig veel sequentiële calls doet; alleen aanpassen als metingen aantonen dat dit de bottleneck is.
 
 ## Betrokken bestanden
 
-- `package.json` / lockfile: `exifr` toevoegen.
-- `app/reisplanner/dagboek-opslag.ts`: EXIF-parse, afgeleide metadata, opt-out opruimen, foto verplaatsen.
-- `app/reisplanner/reisverhaal.ts`: foto-leidende verhaalbuilder, fallback, match/mismatch, bronlabels.
-- `app/reisplanner/components/reisverhaal-modal.tsx`: opt-in, badges, mismatchwaarschuwing, verplaatsen, auto-verhaal dependencies, AI-payload.
-- `app/reisplanner/components/reisdashboard.tsx`: uploadopties/state doorgeven; bestaande modal blijft compatibel.
-- `app/api/rex/route.ts`: `fotoFeiten` sanitizer en prompt.
-
-## Randgevallen en faalmodi
-
-- Geen EXIF, gestripte EXIF (WhatsApp/social media), onbekend formaat of parsefout: foto opslaan zonder metadata; planning-fallback; geen blokkerende fout.
-- GPS ontbreekt maar datum/tijd aanwezig: datum/tijd leidend; locatie uit planning fallback.
-- GPS buiten alle bekende reisplaatsen (>30 km): geen verzonnen plaatsnaam; neutrale omschrijving ("onderweg") en alleen datum/tijd indien aanwezig.
-- Meerdere foto's met verschillende datums/locaties: alle bekende waarden feitelijk noemen; mismatchwaarschuwing tonen.
-- Verkeerde cameraklok/tijdzone: gebruik EXIF zoals vastgelegd, toon mismatch; geen UTC-verschuiving; nooit gebruikerstekst overschrijven.
-- Opt-in staat uit: EXIF-parser niet aanroepen; geen metadata naar AI/PDF; bestaande foto's vallen terug op planning.
-- Doel-dag bij verplaatsen heeft al 4 foto's: verplaatsing weigeren met melding.
-- IndexedDB niet beschikbaar/quota: bestaande foutafhandeling behouden; geen upload-fallback.
-- Bestaande gemigreerde foto's en oude localStorage-data: geen metadata verwacht; blijven werken.
+- `app/reisplanner/components/chatwizard/steps/VoertuigKeuzeStap.tsx`
+- `app/reisplanner/components/chatwizard/steps/TempoBudgetStap.tsx`
+- `app/reisplanner/components/chatwizard/steps/ReistempoStap.tsx`
+- `app/reisplanner/components/chatwizard/ChatWizard.tsx`
+- `app/reisplanner/components/chatwizard/review.ts`
+- `app/reisplanner/components/chatwizard/types.ts` (indien flow/typen aangepast moeten worden)
+- `app/reisplanner/components/reisdashboard.tsx`
+- `app/reisplanner/page.tsx`
+- `app/reisplanner/lodging-client.ts`
+- `app/api/lodging/voorstellen/route.ts`
+- `app/api/rex/route.ts`
+- `app/reisplanner/components/chatwizard/journey-preview.ts` / `DossierKolom.tsx` (labelcontrole)
+- `lib/gemini.ts` alleen als prompt-/keuzehulp daar wordt aangepast
 
 ## Validatie
 
-1. `npx tsc --noEmit`; gerichte ESLint op gewijzigde bestanden (geen nieuwe fouten in nieuwe modules).
-2. Met JPEG-fixtures met EXIF/GPS (en fixtures zonder EXIF):
-   - Opt-in uit: geen parse, geen metadata in IDB/localStorage/state, fallbackverhaal.
-   - Opt-in aan: datum/tijd en dichtstbijzijnde bekende plaatsnaam worden lokaal opgeslagen; exacte GPS/ruwe EXIF staan niet in IDB-record, blob of localStorage; foto-blob is JPEG zonder EXIF.
-   - Foto op andere datum/locatie dan gekozen dag: foto blijft staan, mismatchwaarschuwing verschijnt, verhaal volgt fotofeiten, verplaatsen naar voorgestelde dag werkt en respecteert max. 4.
-   - Verhaal zonder foto-EXIF gebruikt bestaande planningstekst; met foto-EXIF leidt fotodatum/tijd/locatie de tekst en vult planning alleen ontbrekende velden aan.
-   - Auto-verhaal update na toevoegen/verwijderen/opt-out; handmatige/AI-tekst blijft behouden.
-   - AI-request bevat alleen tekst (geen dataURL/afbeelding/coördinaten/ruwe EXIF); foutpad behoudt huidige tekst.
-   - Verwijderen van foto verwijdert IDB-record en afgeleide metadata; oude gemigreerde foto's blijven werken.
-3. Handmatige UI-check op smalle viewport en bestaande "Etappe bewerken"-modal; geen extra netwerkverzoeken bij EXIF-verwerking.
+1. `npx tsc --noEmit` en gerichte ESLint-controles op gewijzigde bestanden.
+2. Fly & Drive-wizard:
+   - Voertuigkeuze toont Camper/Auto/Caravan zonder "huur"-verplichting; ReX-reactie en review zijn neutraal.
+   - Na voertuigkeuze geen reistempo-stap; direct naar Sfeer & overnachtingen; max rij-uren staat onder Reisritme en is verplicht.
+   - Review toont geen lege reistempo-kaart en geen tolwegen/doorreisuren; wel max rij-uren op bestemming.
+   - Dashboard "Reis aanpassen" verbergt reistempo/tol bij Fly & Drive en toont max rij-uren onder Sfeer & reisritme; opslaan wist stale reistempo-velden.
+3. Rijvakantie-regressie: reistempo-stap, tempo-opties, doorreisuren, tolwegen en prompts werken ongewijzigd.
+4. AI-prompt: Fly & Drive bevat geen verplichte huurtekst en geen reistempo-regels; `maxRijUrenOpBestemming` wordt gerespecteerd; `pasTempoRegelsToeOpDagen` wordt voor Fly & Drive overgeslagen.
+5. Generatie:
+   - Meet met een Fly & Drive-reis de tijd per fase; overnachtingen en voorzieningen lopen parallel en de live-fase is merkbaar korter dan voorheen.
+   - `/api/lodging/voorstellen` doet bij Fly & Drive geen Gemini-selectiecall; directe dichtstbijzijnde geverifieerde optie verschijnt.
+   - Live-verslag blijft zichtbaar tot de begrensde fases klaar zijn; voortgangsteksten tonen aantallen/pogingen.
+   - Bij een gedeeltelijk voorzieningenresultaat stopt het live-verslag na de begrensde pogingen en toont het dashboard een duidelijke aanvulmelding; geen valse "compleet"-indruk.
+   - Bestaande opgeslagen Fly & Drive-reizen met oude `reistempo`-waarden blijven laden en worden bij bewerken genormaliseerd.

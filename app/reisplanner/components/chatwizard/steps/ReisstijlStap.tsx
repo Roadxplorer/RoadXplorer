@@ -23,7 +23,7 @@ export default function ReisstijlStap({ reisStijl, setReisStijl, setProfiel }: R
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Reisstijl">
                       {[
                         { id: 'rijvakantie' as const, titel: 'Zelf rijden naar de bestemming', sub: 'Met eigen of huurvoertuig', Icon: Car },
-                        { id: 'fly_drive' as const, titel: 'Vliegen & rijden ter plaatse', sub: 'Vlucht + huurvoertuig op locatie', Icon: Plane },
+                        { id: 'fly_drive' as const, titel: 'Vliegen & rijden ter plaatse', sub: 'Vlucht + camper, auto of caravan ter plekke', Icon: Plane },
                       ].map(({ id, titel, sub, Icon }) => {
                         const actief = reisStijl === id;
                         return (

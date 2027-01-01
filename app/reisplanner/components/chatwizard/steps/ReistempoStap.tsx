@@ -138,22 +138,6 @@ export default function ReistempoStap({
         </div>
       )}
 
-      {reisStijl === 'fly_drive' && (
-        <div className="rounded-2xl border border-[#0B7A7B]/10 bg-white/70 p-4">
-          <AantalStapper
-            label="Max rij-uren per dag eenmaal op bestemming"
-            value={Number(profiel.maxRijUrenOpBestemming) || 0}
-            min={1}
-            max={8}
-            step={0.5}
-            suffix="uur/dag"
-            onChange={(next) => setProfiel((p: any) => ({ ...p, maxRijUrenOpBestemming: next }))}
-            verplichtPositief
-            beschrijving={Number(profiel.maxRijUrenOpBestemming) > 0 ? `Max ${profiel.maxRijUrenOpBestemming} uur per dag op locatie` : undefined}
-          />
-        </div>
-      )}
-
       <button type="button" onClick={handleBevestigReistempo} className={bevestigKnopClass()}>
         Bevestig reistempo &amp; rijtijden &rarr;
       </button>

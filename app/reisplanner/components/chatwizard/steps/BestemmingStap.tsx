@@ -302,7 +302,7 @@ export default function BestemmingStap({
                       />
                       {reisStijl === 'fly_drive' && (
                         <p className="text-[10px] text-[#0B7A7B] font-bold mt-1">
-                          Je vliegt naar de bestemming en huurt er een voertuig ter plekke. Geen lange heenreis met het voertuig.
+                          Je vliegt naar de bestemming en regelt daar je vervoer (camper, auto of caravan — eigen of gehuurd). Geen lange heenreis met het voertuig.
                         </p>
                       )}
                     </div>

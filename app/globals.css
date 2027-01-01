@@ -1003,3 +1003,47 @@ button, [role="button"] {
     display: none !important;
   }
 }
+
+/* Huidige reisdag: ronddraaiende gouden/teal rand om de dagkaart */
+@property --reisdag-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+.reisdag-huidig {
+  position: relative;
+  isolation: isolate;
+  box-shadow: 0 0 0 1px rgba(214, 162, 58, 0.25), 0 8px 22px -14px rgba(214, 162, 58, 0.65);
+}
+.reisdag-huidig::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  z-index: 2;
+  padding: 2px;
+  border-radius: 14px;
+  background: conic-gradient(
+    from var(--reisdag-angle),
+    #D6A23A 0deg,
+    rgba(214, 162, 58, 0) 80deg,
+    #0B7A7B 160deg,
+    rgba(11, 122, 123, 0) 240deg,
+    #D6A23A 320deg,
+    #D6A23A 360deg
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: reisdag-border-spin 3.2s linear infinite;
+}
+@keyframes reisdag-border-spin {
+  to { --reisdag-angle: 360deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reisdag-huidig::before {
+    animation: none;
+    background: #D6A23A;
+  }
+}

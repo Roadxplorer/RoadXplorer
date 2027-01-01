@@ -185,12 +185,23 @@ export function buildJourneyPreview({
         : profiel.vertrekLocatie || (displayVertrek === 'Nog te kiezen' ? '' : displayVertrek) || '';
       const dagTotaalKm = lijst.reduce((som, dag) => som + (Number(dag.rijAfstandKm) || 0), 0);
       const dagTotaalUren = lijst.reduce((som, dag) => som + (Number(dag.rijUren) || 0), 0);
-      const vehicleLabels: Record<string, string> = {
-        huur_camper: 'Camper huren',
-        huur_caravan: 'Caravan huren',
-        eigen_camper: 'Eigen camper',
-        eigen_caravan: 'Eigen caravan',
-      };
+      const vehicleLabels: Record<string, string> = isFlyDrive
+        ? {
+            huur_camper: 'Camper ter plekke',
+            huur_caravan: 'Caravan ter plekke',
+            huur_auto: 'Auto ter plekke',
+            eigen_camper: 'Eigen camper',
+            eigen_caravan: 'Eigen caravan',
+            eigen_auto: 'Eigen auto',
+          }
+        : {
+            huur_camper: 'Camper huren',
+            huur_caravan: 'Caravan huren',
+            huur_auto: 'Auto huren',
+            eigen_camper: 'Eigen camper',
+            eigen_caravan: 'Eigen caravan',
+            eigen_auto: 'Eigen auto',
+          };
       return {
         trip: {
           origin: {
@@ -208,7 +219,7 @@ export function buildJourneyPreview({
           startDate: profiel.startDatum || null,
           endDate: profiel.eindDatum || null,
           datesFlexible: Boolean(profiel.datumsFlexibel),
-          vehicleLabel: profiel.gekozenHuurVoertuig?.title
+          vehicleLabel: (!isFlyDrive ? profiel.gekozenHuurVoertuig?.title : '')
             || (profiel.voertuigType === 'eigen_camper' ? `Eigen camper - ${profiel.camperType || 'camper'}` : profiel.voertuigType === 'eigen_caravan' ? `Eigen caravan - ${profiel.caravanType || profiel.autoMerkModel || 'caravan'}` : vehicleLabels[profiel.voertuigType])
             || null,
           comfortLevel: profiel.verwachtLuxeNiveau || null,

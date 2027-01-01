@@ -50,7 +50,7 @@ export function buildReviewSummary({
         ? `${formatReviewDatum(profiel.startDatum)} – ${formatReviewDatum(profiel.eindDatum)} · ${reviewNachten} nachten`
         : (reviewNachten ? `${reviewNachten} nachten` : 'Nog niet gekozen'));
     const isFlyDriveVoertuig = reisStijl === 'fly_drive';
-    const reviewVoertuig = profiel.gekozenHuurVoertuig?.title
+    const reviewVoertuig = (!isFlyDriveVoertuig ? profiel.gekozenHuurVoertuig?.title : '')
       || (profiel.voertuigType === 'eigen_camper'
         ? `Eigen camper${profiel.camperType ? ` · ${profiel.camperType}` : ''}`
         : profiel.voertuigType === 'eigen_caravan'
@@ -64,7 +64,7 @@ export function buildReviewSummary({
                 : profiel.voertuigType === 'huur_auto'
                   ? 'Auto'
                   : profiel.voertuigType === 'fly_drive'
-                  ? 'Vlieg & Huur ter plekke'
+                  ? 'Vlieg & Drive'
                   : 'Nog niet gekozen');
     const reviewSfeer = Array.isArray(profiel.sfeer) && profiel.sfeer.length > 0 ? profiel.sfeer.join(' & ') : 'Nog niet gekozen';
     const reviewAndereAccommodaties = andereAccommodaties.map((type) => ANDERE_ACCOMMODATIE_LABELS[type]).join(' & ');
@@ -100,19 +100,22 @@ export function buildReviewSummary({
       heen: 'alleen heenreis',
       terug: 'alleen terugreis',
     };
-    const reviewReistempo = [
-      profiel.reistempo ? reistempoLabels[String(profiel.reistempo)] || String(profiel.reistempo) : null,
-      profiel.reistempo === 'reis_is_de_vakantie'
-        ? toepassingLabels[String(profiel.reistempoToepassing || 'beide')]
-        : null,
-      reisStijl === 'fly_drive'
-        ? null
-        : (Number(profiel.maxRijUrenHeenreis) > 0 ? `doorreis max ${profiel.maxRijUrenHeenreis}u/dag` : null),
-      Number(profiel.maxRijUrenOpBestemming) > 0 ? `op bestemming max ${profiel.maxRijUrenOpBestemming}u/dag` : null,
-      reisStijl === 'fly_drive' ? null : (profiel.tolwegenVoorkeur ? `Tol/vignet: ${profiel.tolwegenVoorkeur}` : null),
-    ].filter(Boolean).join(' · ') || 'Nog niet gekozen';
+    const reviewReistempo = reisStijl === 'fly_drive'
+      ? ''
+      : ([
+          profiel.reistempo ? reistempoLabels[String(profiel.reistempo)] || String(profiel.reistempo) : null,
+          profiel.reistempo === 'reis_is_de_vakantie'
+            ? toepassingLabels[String(profiel.reistempoToepassing || 'beide')]
+            : null,
+          Number(profiel.maxRijUrenHeenreis) > 0 ? `doorreis max ${profiel.maxRijUrenHeenreis}u/dag` : null,
+          Number(profiel.maxRijUrenOpBestemming) > 0 ? `op bestemming max ${profiel.maxRijUrenOpBestemming}u/dag` : null,
+          profiel.tolwegenVoorkeur ? `Tol/vignet: ${profiel.tolwegenVoorkeur}` : null,
+        ].filter(Boolean).join(' · ') || 'Nog niet gekozen');
     const reviewSfeerOvernachting = [
       profiel.reisritme ? `Reisritme: ${profiel.reisritme}` : null,
+      reisStijl === 'fly_drive' && Number(profiel.maxRijUrenOpBestemming) > 0
+        ? `max ${profiel.maxRijUrenOpBestemming}u/dag op bestemming`
+        : null,
       reviewSfeer !== 'Nog niet gekozen' ? `Sfeer: ${reviewSfeer}` : null,
       reviewOvernachting,
     ].filter(Boolean).join(' · ') || 'Nog niet gekozen';
@@ -159,7 +162,7 @@ export function buildReviewSummary({
       const caravanType = String(profiel.caravanType || '').toLowerCase();
   
       if (reisStijl === 'fly_drive') {
-        reviewVoertuigWaarschuwingen.push('Fly & drive: check je rijbewijs (soms is een internationaal rijbewijs verplicht), bagageregels van de vlucht en de huurvoorwaarden/borg van het huurvoertuig.');
+        reviewVoertuigWaarschuwingen.push('Fly & drive: check je rijbewijs (soms is een internationaal rijbewijs verplicht), bagageregels van de vlucht en de voertuigvoorwaarden/verzekering (en borg als je ter plekke huurt).');
       } else if (vt === 'eigen_auto' || vt === 'huur_auto') {
         reviewVoertuigWaarschuwingen.push('Auto: let in steden op milieuzones, parkeertarieven en tolwegen; snelheidsregels en alcoholgrenzen verschillen per land.');
         if (vt === 'huur_auto') reviewVoertuigWaarschuwingen.push('Huurauto: controleer verzekering, borg, brandstofregeling en of je het voertuig in een ander land mag gebruiken.');

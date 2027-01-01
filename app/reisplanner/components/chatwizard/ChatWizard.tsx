@@ -875,7 +875,8 @@ export default function ChatWizard({
   const volgendeStapNaBevestiging = (standaard: string) =>
     directNaarReviewRef.current && returnToStap === 'genereren_klaar' && standaard !== 'voertuig_details' ? 'genereren_klaar' : standaard;
 
-  const vorigeStapVoor = (huidige: string): string | null => {
+    const vorigeStapVoor = (huidige: string): string | null => {
+    if (huidige === 'tempo_budget' && reisStijl === 'fly_drive') return 'voertuig_keuze';
     if (huidige === 'reisstijl') return 'gezelschap';
     if (huidige === 'datums') return 'reisstijl';
     if (huidige === 'voertuig_keuze') return 'datums';
@@ -1221,6 +1222,7 @@ export default function ChatWizard({
         ...prev,
         bestemming: prev.bestemming && prev.bestemming.trim().length > 0 ? prev.bestemming : gekozen,
         reisStijl,
+        ...(isFlyDrive ? { reistempo: '', reistempoToepassing: 'beide', tolwegenVoorkeur: '', maxRijUrenHeenreis: 0 } : {}),
       };
       return updates;
     });
@@ -1242,6 +1244,7 @@ export default function ChatWizard({
       bestemming: profiel.bestemming && profiel.bestemming.trim().length > 0 ? profiel.bestemming : (profiel.multiCountryLijst?.length > 0 ? profiel.multiCountryLijst.join(', ') : landVanEindpunt || 'Noorwegen'),
       reisStijl,
       multiCountryLijst: profiel.multiCountryLijst && profiel.multiCountryLijst.length > 0 ? profiel.multiCountryLijst : (landVanEindpunt ? [landVanEindpunt] : []),
+      ...(isFlyDrive ? { reistempo: '', reistempoToepassing: 'beide', tolwegenVoorkeur: '', maxRijUrenHeenreis: 0 } : {}),
       ...(vertrekCoords ? { vertrekLat: vertrekCoords.lat, vertrekLng: vertrekCoords.lng } : {}),
     };
     await gaVerderNaBevestiging('bestemming_sfeer', volgendProfiel, () => reageerLokaal(
@@ -1368,7 +1371,11 @@ export default function ChatWizard({
       return;
     }
     const isFlyDriveReis = reisStijl === 'fly_drive';
-    const rijHeen = isFlyDriveReis ? 4 : (Number(profiel.maxRijUrenHeenreis) || 0);
+    if (isFlyDriveReis && !(Number(profiel.maxRijUrenOpBestemming) > 0)) {
+      showToast('Vul de maximale rijtijd per dag op de bestemming in.');
+      return;
+    }
+    const rijHeen = isFlyDriveReis ? 0 : (Number(profiel.maxRijUrenHeenreis) || 0);
     const rijLokaal = Number(profiel.maxRijUrenOpBestemming) || 0;
     const sfeer = sfeerArr;
     const interesses = Array.isArray(profiel.specifiekeInteresses) && profiel.specifiekeInteresses.length ? profiel.specifiekeInteresses : [];
@@ -1415,19 +1422,25 @@ export default function ChatWizard({
       andereAccommodaties: andereTypes,
       hotelOvernachtingen: andereTypes.length > 0,
       hotelComfortNiveau: hotelBudget,
+      ...(isFlyDriveReis ? { reistempo: '', reistempoToepassing: 'beide', tolwegenVoorkeur: '', maxRijUrenHeenreis: 0 } : {}),
     };
     tempoBevestigdRef.current = true;
     setTempoWachtOpRex(true);
     void gaVerderNaBevestiging('tempo_budget', bevestigdProfiel, () => reageerLokaal(
-      `Heenreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag | ${overnachtingKort}${sfeer.length ? ` | ${sfeerSamenvatting}` : ''}`,
+      isFlyDriveReis
+        ? `Op locatie max ${rijLokaal}u/dag | ${overnachtingKort}${sfeer.length ? ` | ${sfeerSamenvatting}` : ''}`
+        : `Heenreis max ${rijHeen}u/dag, op locatie max ${rijLokaal}u/dag | ${overnachtingKort}${sfeer.length ? ` | ${sfeerSamenvatting}` : ''}`,
 rexReactie,
       volgendeStapNaBevestiging('genereren_klaar')
     ));
   };
 
   const handleKiesVoertuig = (optie: string, label: string) => {
-    const isFlyDriveHuur = reisStijl === 'fly_drive' && (optie === 'huur_camper' || optie === 'huur_caravan' || optie === 'huur_auto');
+    const isFlyDriveVoertuig = reisStijl === 'fly_drive' && (optie === 'huur_camper' || optie === 'huur_caravan' || optie === 'huur_auto');
     const isHuurCamperOfCaravan = optie === 'huur_camper' || optie === 'huur_caravan';
+    const schoneFlyDriveVelden = isFlyDriveVoertuig
+      ? { reistempo: '', reistempoToepassing: 'beide', tolwegenVoorkeur: '', maxRijUrenHeenreis: 0 }
+      : {};
     setProfiel((p: any) => ({
       ...p,
       voertuigType: optie,
@@ -1436,27 +1449,21 @@ rexReactie,
       caravanType: optie === 'eigen_caravan' ? p.caravanType : '',
       verwachtLuxeNiveau: isHuurCamperOfCaravan ? p.verwachtLuxeNiveau : '',
       voertuigEigenVoorkeuren: isHuurCamperOfCaravan ? p.voertuigEigenVoorkeuren : '',
-      huurVoertuigTerPlekke: isFlyDriveHuur ? label : p.huurVoertuigTerPlekke,
+      huurVoertuigTerPlekke: isFlyDriveVoertuig ? label : p.huurVoertuigTerPlekke,
+      ...schoneFlyDriveVelden,
     }));
     let rexReactie = '';
     const bestemming = profiel.bestemming || displayBestemming || 'de bestemming';
 
-    if (isFlyDriveHuur) {
-      if (optie === 'huur_camper') {
-        rexReactie = `Goed gekozen! Jullie huren een camper ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis.`;
-      } else if (optie === 'huur_caravan') {
-        rexReactie = `Goed gekozen! Jullie huren een caravan ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis.`;
-      } else if (optie === 'huur_auto') {
-        rexReactie = `Goed gekozen! Jullie huren een auto ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis.`;
-      } else {
-        rexReactie = `Goed gekozen! Jullie huren een voertuig ter plekke bij ${bestemming}. Geen lange heenreis — jullie vliegen naar de bestemming en starten daar jullie rondreis.`;
-      }
+    if (isFlyDriveVoertuig) {
+      const voertuigNaam = optie === 'huur_camper' ? 'camper' : optie === 'huur_caravan' ? 'caravan' : 'auto';
+      rexReactie = `Jullie kiezen een ${voertuigNaam} ter plekke bij ${bestemming} — eigen vervoer of gehuurd. Geen lange heenreis: jullie vliegen naar de bestemming en starten daar jullie rondreis. Kies nu jullie sfeer, interesses en overnachtingen:`;
     } else if (optie === 'eigen_camper') {
       rexReactie = `Jullie eigen camper — top! Kies hieronder het campertype (buscamper, alkoof, half integraal of integraal). Dan stem ik de route, hoogte- en lengtebeperkingen en campings daarop af:`;
     } else if (optie === 'eigen_caravan') {
       rexReactie = `Eigen caravan, dat geeft veel vrijheid! Kies nu jullie reistempo:`;
     } else {
-      rexReactie = `Fly & Drive gekozen! Jullie vliegen naar ${bestemming} en huren daar een voertuig. Geen lange heenreis — de rondreis start op locatie. Kies nu jullie reistempo:`;
+      rexReactie = `Jullie reizen naar ${bestemming} en regelen ter plekke jullie vervoer. Geen lange heenreis — de rondreis start op locatie. Kies nu jullie reistempo:`;
     }
     
     const isEigenVoertuig = optie === 'eigen_camper' || optie === 'eigen_caravan' || optie === 'eigen_auto';
@@ -1466,7 +1473,8 @@ rexReactie,
       gekozenHuurVoertuig: undefined,
       verwachtLuxeNiveau: isHuurCamperOfCaravan ? profiel.verwachtLuxeNiveau : '',
       voertuigEigenVoorkeuren: isHuurCamperOfCaravan ? profiel.voertuigEigenVoorkeuren : '',
-      huurVoertuigTerPlekke: isFlyDriveHuur ? label : profiel.huurVoertuigTerPlekke,
+      huurVoertuigTerPlekke: isFlyDriveVoertuig ? label : profiel.huurVoertuigTerPlekke,
+      ...schoneFlyDriveVelden,
     };
     void gaVerderNaBevestiging('voertuig_keuze', volgendProfiel, () => {
       if (isEigenVoertuig) {
@@ -1480,7 +1488,7 @@ rexReactie,
         setStap(volgendeStapNaBevestiging('voertuig_details'));
         return;
       }
-      reageerLokaal(label, rexReactie, volgendeStapNaBevestiging(isFlyDriveHuur ? 'reistempo' : 'voertuig_details'));
+      reageerLokaal(label, rexReactie, volgendeStapNaBevestiging(isFlyDriveVoertuig ? 'tempo_budget' : 'voertuig_details'));
     });
   };
 

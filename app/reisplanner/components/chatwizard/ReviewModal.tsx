@@ -105,7 +105,9 @@ export default function ReviewModal({
                       { icon: MapPin, label: 'Bestemming', value: bestemmingLabel || "Nog niet gekozen", target: 'reisstijl' },
                       { icon: Calendar, label: 'Reisperiode', value: reviewPeriode, target: 'datums' },
                       { icon: Van, label: 'Vervoermiddel', value: reviewVoertuig, target: 'voertuig_keuze' },
-                      { icon: Gauge, label: 'Reistempo & rijtijden', value: reviewReistempo, target: 'reistempo' },
+                      ...(reisStijl === 'fly_drive'
+                        ? []
+                        : [{ icon: Gauge, label: 'Reistempo & rijtijden', value: reviewReistempo, target: 'reistempo' }]),
                       { icon: Sparkles, label: 'Sfeer & overnachtingen', value: reviewSfeerOvernachting, target: 'tempo_budget' },
                     ].map((item) => {
                       const Icon = item.icon;
@@ -169,7 +171,7 @@ export default function ReviewModal({
                       </p>
                     )}
                     <p className="text-xs leading-relaxed text-teal-100/65">
-                      Dit is een indicatieve bandbreedte op basis van jullie invoer en de dagbudgetten uit de wizard.Geen AI-schatting en exclusief brandstof, tol, veerboten{profiel.reisStijl === 'fly_drive' || reisStijl === 'fly_drive' ? ', vluchten en huur van het voertuig' : ''}. De definitieve kostenraming volgt in het reisdashboard nadat de route gegenereerd is.
+                      Dit is een indicatieve bandbreedte op basis van jullie invoer en de dagbudgetten uit de wizard. Geen AI-schatting en exclusief brandstof, tol, veerboten{profiel.reisStijl === 'fly_drive' || reisStijl === 'fly_drive' ? ', vluchten en vervoer ter plekke' : ''}. De definitieve kostenraming volgt in het reisdashboard nadat de route gegenereerd is.
                     </p>
                   </div>
     

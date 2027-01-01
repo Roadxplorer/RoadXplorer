@@ -528,7 +528,7 @@ export async function POST(request: Request) {
         aanbevolenDag: focusDag || k.dagNr || undefined,
         beschrijving: k.bron === 'tradetracker'
           ? `TradeTracker${k.offer?.price != null ? ` • €${k.offer.price}` : ''}`
-          : 'OpenStreetMap-fallback • zoek & boek',
+          : 'OpenStreetMap • zoek & boek',
         website: k.website || undefined,
         gratis: k.type === 'camperplaats',
       }));
@@ -709,7 +709,7 @@ Laat 'dagAanpassingen' leeg en 'dagVolgorde' leeg ([]) als er geen wijziging nod
                   lat: alternatief.lat,
                   lng: alternatief.lon,
                   verblijfType: alternatief.type,
-                  kenmerk: alternatief.bron === 'tradetracker' ? `TradeTracker${prijsTekst}` : 'OpenStreetMap-fallback • zoek & boek',
+                  kenmerk: alternatief.bron === 'tradetracker' ? `TradeTracker${prijsTekst}` : 'OpenStreetMap • zoek & boek',
                   bron: alternatief.bron,
                   campsiteId: alternatief.id,
                   offerId: alternatief.offer?.id || null,
@@ -1075,7 +1075,7 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
       const isMultiCountry = gekozenLandenRoute.length > 1 || landen.includes(',') || landen.includes('&');
       const isFlyDrive = sanitizedProfiel?.reisStijl === 'fly_drive' || sanitizedProfiel?.voertuigType === 'fly_drive';
       const introRegio = isFlyDrive
-        ? `van ${vertrek} naar ${aankomst} via ${landen} (Fly & Drive: huur een voertuig ter plekke, start de rondreis bij ${vertrek} en eindig bij ${aankomst})`
+        ? `van ${vertrek} naar ${aankomst} via ${landen} (Fly & Drive: kies vervoer ter plekke — camper, auto of caravan, eigen of gehuurd — start de rondreis bij ${vertrek} en eindig bij ${aankomst})`
         : `van ${vertrek} naar ${landen}`;
 
       const sfeer = Array.isArray(sanitizedProfiel?.sfeer) ? sanitizedProfiel.sfeer.join(', ') : (sanitizedProfiel?.sfeer || 'Natuur & Vrijheid');
@@ -1083,7 +1083,7 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
       const isNatuur = sfeer.toLowerCase().includes('natuur') || sfeer.toLowerCase().includes('off-grid') || sfeer.toLowerCase().includes('hike');
 
       const voertuigType = sanitizedProfiel?.voertuigType || 'Camper';
-      const huurTitel = sanitizedProfiel?.gekozenHuurVoertuig?.title || '';
+      const huurTitel = isFlyDrive ? '' : (sanitizedProfiel?.gekozenHuurVoertuig?.title || '');
       const voertuigLengte = sanitizedProfiel?.gekozenHuurVoertuig?.lengte || sanitizedProfiel?.lengteMeter || 6.0;
       const voertuigHoogte = sanitizedProfiel?.hoogteMeter || 2.8;
       const voertuigBreedte = sanitizedProfiel?.breedteMeter || 2.3;
@@ -1094,15 +1094,25 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
       const maxRijHeen = sanitizedProfiel?.maxRijUrenHeenreis || 6;
       const maxRijLokaal = sanitizedProfiel?.maxRijUrenOpBestemming || 2.5;
 
-      const voertuigTypeLabels: Record<string, string> = {
-        huur_camper: 'Huurcamper (via RoadXplorer)',
-        huur_caravan: 'Huurcaravan (via RoadXplorer)',
-        eigen_camper: 'Eigen camper',
-        eigen_caravan: 'Eigen caravan achter de auto',
-        huur_auto: 'Auto',
-        eigen_auto: 'Eigen auto',
-        fly_drive: 'Vlieg & Huur ter plekke',
-      };
+      const voertuigTypeLabels: Record<string, string> = isFlyDrive
+        ? {
+            huur_camper: 'Camper ter plekke (eigen of gehuurd)',
+            huur_caravan: 'Caravan ter plekke (eigen of gehuurd)',
+            huur_auto: 'Auto ter plekke (eigen of gehuurd)',
+            eigen_camper: 'Camper ter plekke',
+            eigen_caravan: 'Caravan ter plekke',
+            eigen_auto: 'Auto ter plekke',
+            fly_drive: 'Fly & Drive (vervoer ter plekke)',
+          }
+        : {
+            huur_camper: 'Huurcamper (via RoadXplorer)',
+            huur_caravan: 'Huurcaravan (via RoadXplorer)',
+            eigen_camper: 'Eigen camper',
+            eigen_caravan: 'Eigen caravan achter de auto',
+            huur_auto: 'Auto',
+            eigen_auto: 'Eigen auto',
+            fly_drive: 'Vlieg & Huur ter plekke',
+          };
       const voertuigTypeLabel = voertuigTypeLabels[String(voertuigType)] || (isCaravan ? 'Caravan' : 'Camper');
       const camperTypeTekst = sanitizedProfiel?.camperType ? `, campertype: ${sanitizedProfiel.camperType}` : '';
       const caravanTypeTekst = sanitizedProfiel?.caravanType ? `, caravantype: ${sanitizedProfiel.caravanType}` : '';
@@ -1121,7 +1131,7 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
 
       const camperErvaring = sanitizedProfiel?.camperErvaring || 'Ervaren';
       const reisritme = sanitizedProfiel?.reisritme || 'Evenwichtig tempo (afwisselend reizen en rustdagen)';
-      const reistempoRaw = String(sanitizedProfiel?.reistempo || '');
+      const reistempoRaw = isFlyDrive ? '' : String(sanitizedProfiel?.reistempo || '');
       const reistempoToepassingRaw = String(sanitizedProfiel?.reistempoToepassing || 'beide');
       const reistempoLabels: Record<string, string> = {
         snel_op_bestemming: 'Snel op bestemming',
@@ -1303,7 +1313,7 @@ GEKOZEN ROUTESTIJL & SFEER:
 - ${categorieBeperking}
 - Camper-ervaring: ${camperErvaring} ${camperErvaring.toLowerCase().includes('beginner') ? '(LET OP: Reiziger is beginner met camper/caravan! Vermijd krappe haarspeldbochten, extreem steile passen en kies campings met ruime inrij-plaatsen).' : '(Ervaren bestuurder: panoramische bergpassen en binnendoorroutes zijn welkom).'}
 - Gewenst dagritme (reisritme): ${reisritme} ${reisritme.toLowerCase().includes('rustig') ? '(LET OP: Rustig tempo gewenst! Plan waar logisch 2 opeenvolgende nachten op dezelfde camping zodat een dag een rustige lokale verkenningsdag wordt met weinig kilometers).' : ''}${reistempoInstructie ? ' (BELANGRIJK: op toepasselijke doorreis-/terugreisdagen gaat de verplichte reistempo-regel hieronder vóór dit algemene dagritme.)' : ''}
-- Gekozen reistempo (routekarakter): ${reistempoLabel}${reistempoRaw === 'reis_is_de_vakantie' ? ` — toepassen op ${richtingTekst}` : ''}
+${isFlyDrive ? '' : `- Gekozen reistempo (routekarakter): ${reistempoLabel}${reistempoRaw === 'reis_is_de_vakantie' ? ` — toepassen op ${richtingTekst}` : ''}`}
 ${reistempoInstructie ? `- Reistempo-regel (verplicht): ${reistempoInstructie}` : ''}
 - Campingvoorkeur: ${campingVoorkeur}
 - Tolwegenvoorkeur: ${tolwegenVoorkeur}

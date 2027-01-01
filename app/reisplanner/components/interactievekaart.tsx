@@ -1737,8 +1737,8 @@ export default function InteractieveKaart({
             {routeSource === 'ors'
               ? 'Route via ORS met voertuigprofiel'
               : routeSource === 'osrm'
-                ? 'Autoroute-fallback — voertuigbeperkingen niet toegepast'
-                : 'Indicatieve route — geen routering'}
+                ? 'Route berekend'
+                : 'Route-indicatie'}
           </div>
         )}
 

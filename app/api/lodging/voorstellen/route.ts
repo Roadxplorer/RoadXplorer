@@ -69,7 +69,7 @@ function maakAcsiCamping(k: LodgingCandidate, dag: any) {
     : '';
   const bronLabel = k.bron === 'tradetracker'
     ? `TradeTracker${prijs ? ` • ${prijs}` : ''}`
-    : 'OpenStreetMap-fallback • zoek & boek';
+    : 'OpenStreetMap • zoek & boek';
   return {
     naam: k.naam,
     plaats: k.plaats || k.regio || dag?.eindpunt || '',
@@ -180,9 +180,12 @@ export async function POST(request: Request) {
       })
     );
 
+    const isFlyDriveLodging = String(profiel?.reisStijl || '') === 'fly_drive' || String(profiel?.voertuigType || '') === 'fly_drive';
     const teSelecteren = kandidatenPerDag.filter((d) => d.kandidaten.length > 0);
     let aiKeuzes: Array<{ dagNr: string; keuzes: Array<{ kandidaat: LodgingCandidate; reden: string; primair: boolean }> }> = [];
-    if (teSelecteren.length > 0) {
+    // Fly & Drive: direct de dichtstbijzijnde geverifieerde D1/OSM-optie nemen.
+    // Dat scheelt een trage extra Gemini-rondgang per batch.
+    if (teSelecteren.length > 0 && !isFlyDriveLodging) {
       const apiKey = envValue('GEMINI_API_KEY');
       if (apiKey) {
         aiKeuzes = await kiesOvernachtingenUitKandidaten(

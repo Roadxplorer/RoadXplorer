@@ -3,6 +3,7 @@ import { Check, Gauge } from 'lucide-react';
 import { SFEER_OPTIES, STAPPEN_LIJST, interessesVoorSfeer } from '../constants';
 import { PREMIUM_FIELD_CLASS, PREMIUM_LABEL_CLASS, PREMIUM_PANE_CLASS, bevestigKnopClass, selectieIcoonClass, selectieKaartClass } from '../style-utils';
 import OvernachtingsVoorkeuren from './OvernachtingsVoorkeuren';
+import AantalStapper from '../AantalStapper';
 import type { AndereAccommodatieType, CampingStrategie, ReisProfiel } from '../types';
 
 interface TempoBudgetStapProps {
@@ -30,6 +31,7 @@ const REISRITME_OPTIES = [
 export default function TempoBudgetStap({
   profiel,
   setProfiel,
+  reisStijl,
   campingStrategie,
   overnachtingsDagen,
   campingSpecifiekeDagen,
@@ -111,6 +113,21 @@ export default function TempoBudgetStap({
             );
           })}
         </div>
+        {reisStijl === 'fly_drive' && (
+          <div className="rounded-2xl border border-[#0B7A7B]/10 bg-white/70 p-4">
+            <AantalStapper
+              label="Max rij-uren per dag op bestemming"
+              value={Number(profiel.maxRijUrenOpBestemming) || 0}
+              min={1}
+              max={8}
+              step={0.5}
+              suffix="uur/dag"
+              onChange={(next) => setProfiel((p: any) => ({ ...p, maxRijUrenOpBestemming: next }))}
+              verplichtPositief
+              beschrijving={Number(profiel.maxRijUrenOpBestemming) > 0 ? `Max ${profiel.maxRijUrenOpBestemming} uur per dag op locatie` : undefined}
+            />
+          </div>
+        )}
       </div>
 
       {/* Interesses en bezienswaardigheden */}
