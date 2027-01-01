@@ -28,6 +28,7 @@ import {
   ChevronDown,
   AlertTriangle
 } from 'lucide-react';
+import 'leaflet/dist/leaflet.css';
 import PremiumDashboardIcon from './premium-dashboard-icon';
 import { getCampingLinks } from '@/lib/campinglinks';
 import { bepaalVerblijfType, isHotelVerblijf, verblijfTypeLabel, type VerblijfType } from '@/lib/verblijf';
@@ -36,7 +37,7 @@ import { fallbackImage } from './destination-images';
 import { parseReisvoorzieningen, type Reisvoorziening, type ReisvoorzieningType } from '../reisvoorzieningen';
 import { isGeplandeFerry, maakFerryHints } from '../ferry-match';
 import { normaliseerHighlightCategorie } from '../highlight-categorie';
-import { normaliseerVeiligeFotoUrl } from '@/lib/veilige-media';
+import { normaliseerVeiligeFotoUrl, proxyBeeldUrl } from '@/lib/veilige-media';
 import type { RouteVoertuigContext } from '@/lib/route-voertuig';
 
 /* ------------------------------------------------------------------ */
@@ -218,13 +219,12 @@ async function geocode(q: string): Promise<LatLng | null> {
     if (wait) await new Promise((r) => setTimeout(r, wait));
     lastGeoCall = Date.now();
     try {
-      const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=nl&q=${encodeURIComponent(kandidaat)}`
-      );
+      const res = await fetch(`/api/geo?q=${encodeURIComponent(kandidaat)}`);
       if (!res.ok) continue;
       const data = await res.json();
-      const result: LatLng | null = data?.[0]
-        ? [parseFloat(data[0].lat), parseFloat(data[0].lon)]
+      const coord = data?.coord;
+      const result: LatLng | null = coord && Number.isFinite(Number(coord.lat)) && Number.isFinite(Number(coord.lng))
+        ? [Number(coord.lat), Number(coord.lng)]
         : null;
       if (result) {
         geoCache.set(q, result);
@@ -634,32 +634,25 @@ export default function InteractieveKaart({
   })();
   const destFallback: LatLng = laatsteDagCoordVoorWeergave;
 
-  /* ---------- Leaflet dynamisch laden (SSR-veilig) ---------- */
+  /* ---------- Leaflet lokaal/self-hosted laden (SSR-veilig) ---------- */
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if ((window as any).L) {
       setLeafletLoaded(true);
       return;
     }
-    if (!document.getElementById('leaflet-css')) {
-      const link = document.createElement('link');
-      link.id = 'leaflet-css';
-      link.rel = 'stylesheet';
-      link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
-      document.head.appendChild(link);
-    }
-    const existing = document.getElementById('leaflet-js') as HTMLScriptElement | null;
-    if (!existing) {
-      const script = document.createElement('script');
-      script.id = 'leaflet-js';
-      script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-      script.async = true;
-      script.onload = () => setLeafletLoaded(true);
-      document.body.appendChild(script);
-    } else {
-      existing.addEventListener('load', () => setLeafletLoaded(true));
-      if ((window as any).L) setLeafletLoaded(true);
-    }
+    let actief = true;
+    void (async () => {
+      try {
+        const moduleLeaflet = await import('leaflet');
+        if (!actief) return;
+        (window as any).L = (moduleLeaflet as any).default || moduleLeaflet;
+        setLeafletLoaded(true);
+      } catch {
+        if (actief) setLeafletLoaded(false);
+      }
+    })();
+    return () => { actief = false; };
   }, []);
 
   /* ---------- Route-stops uit dagLijst (zelfde bron als DagDetailModal) ---------- */
@@ -1156,10 +1149,10 @@ export default function InteractieveKaart({
     const map = mapInstanceRef.current;
     if (tileLayerRef.current) map.removeLayer(tileLayerRef.current);
 
-    let tileUrl = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+    let tileUrl = '/api/tiles/osm/{z}/{x}/{y}';
     let attribution = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors';
     if (kaartStijl === 'satellite') {
-      tileUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+      tileUrl = '/api/tiles/esri/{z}/{x}/{y}';
       attribution = `Tiles &copy; Esri &mdash; ${attribution}`;
     }
     tileLayerRef.current = L.tileLayer(tileUrl, { maxZoom: 19, attribution }).addTo(map);
@@ -1313,9 +1306,9 @@ export default function InteractieveKaart({
         const nachten = dag.aantalNachten;
         const verblijfType = s.verblijfType || (isHotel ? bepaalVerblijfType(camping) : 'camping');
         const typeLabel = verblijfTypeLabel(verblijfType);
-        const campingFoto = camping.foto || (isHotel
-          ? 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=85'
-          : 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=800&q=85');
+        const hotelFallbackFoto = proxyBeeldUrl('https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=85');
+        const campingFallbackFoto = proxyBeeldUrl('https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=800&q=85');
+        const campingFoto = proxyBeeldUrl(camping.foto) || (isHotel ? hotelFallbackFoto : campingFallbackFoto);
         const kenmerkChips = kenmerk
           ? kenmerk
               .split(/•|\||,/)
@@ -1338,7 +1331,7 @@ export default function InteractieveKaart({
           ? `<a class="rex-popup-btn" href="${esc(links.zoekUrl)}" target="_blank" rel="noreferrer">ACSI zoeken ↗</a>`
           : '';
         popup = `<div style="font-family:inherit;font-size:12px;width:268px;max-width:100%;">
-            <img class="rex-popup-photo" src="${esc(campingFoto)}" alt="${esc(campingNaam)}" onerror="this.onerror=null;this.src='${isHotel ? 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=85' : 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=800&q=85'}'" />
+            <img class="rex-popup-photo" src="${esc(campingFoto)}" alt="${esc(campingNaam)}" onerror="this.onerror=null;this.src='${esc(isHotel ? hotelFallbackFoto : campingFallbackFoto)}'" />
             <div class="rex-popup-kicker">
               ${s.alternatief ? `Niet gepland · alternatief ${esc(typeLabel.toLowerCase())}` : esc(typeLabel)}${s.dayIdx !== undefined ? ` · ${esc(dayLabels[s.dayIdx] || 'Overnachting')}` : ''}${typeof nachten === 'number' && !isHotel ? ` · ${nachten} ${nachten === 1 ? 'nacht' : 'nachten'}` : ''}
             </div>
@@ -1409,8 +1402,8 @@ export default function InteractieveKaart({
             `<option value="${i}" ${i === (plannedDay ?? 0) ? 'selected' : ''}>${esc(l)}</option>`
         )
         .join('');
-      const highlightImg = normaliseerVeiligeFotoUrl(h.raw?.foto) || fallbackImage(h.naam, 400, 375);
-      const highlightFallback = fallbackImage(h.naam, 400, 375);
+      const highlightImg = proxyBeeldUrl(normaliseerVeiligeFotoUrl(h.raw?.foto)) || proxyBeeldUrl(fallbackImage(h.naam, 400, 375));
+      const highlightFallback = proxyBeeldUrl(fallbackImage(h.naam, 400, 375));
       el.innerHTML = `
         <div style="font-family: inherit; font-size:12px;">
           <div style="display:flex; gap:11px; align-items:flex-start; margin-bottom:8px;">
@@ -1530,14 +1523,15 @@ export default function InteractieveKaart({
       const operatorRegel = v.operator && !(v.beschrijving || '').toLowerCase().includes(v.operator.toLowerCase())
         ? `<div class="rex-popup-sub">Exploitant: ${esc(v.operator)}</div>`
         : '';
-      const kampeerFoto = isKamperen ? 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=800&q=85' : '';
+      const kampeerFallback = proxyBeeldUrl('https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=800&q=85');
+      const kampeerFoto = isKamperen ? kampeerFallback : '';
       const mapsUrl = (v.type === 'dumpstation' || v.type === 'toilet' || v.type === 'parkeerplaats')
         ? `https://www.google.com/maps/search/?api=1&query=${v.lat},${v.lng}`
         : vLinks
           ? vLinks.mapsUrl
           : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.naam + ' ' + (v.plaats || ''))}`;
       const popup = `<div style="font-family:inherit;font-size:12px;width:250px;max-width:100%;">
-          ${isKamperen ? `<img class="rex-popup-photo" src="${esc(kampeerFoto)}" alt="${esc(v.naam)}" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=800&q=85'" />` : ''}
+          ${isKamperen ? `<img class="rex-popup-photo" src="${esc(kampeerFoto)}" alt="${esc(v.naam)}" onerror="this.onerror=null;this.src='${esc(kampeerFallback)}'" />` : ''}
           <div class="rex-popup-kicker" style="color:#E9C16F;">${label}${v.gratis ? ' · Gratis' : ''}</div>
           <div class="rex-popup-title">${esc(v.naam)}</div>
           ${v.plaats ? `<div class="rex-popup-sub">📍 ${esc(v.plaats)}</div>` : ''}
@@ -1924,7 +1918,7 @@ export default function InteractieveKaart({
                     {alleVoorzieningenZichtbaar ? 'Alle voorzieningen verbergen' : 'Alle voorzieningen tonen'}
                   </button>
                   <p className="px-1 pt-1 text-[8px] text-gray-400">
-                    Voorzieningen: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline hover:text-gray-600">© OpenStreetMap contributors</a>
+                    Voorzieningen: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-6 items-center underline hover:text-gray-600">© OpenStreetMap contributors</a>
                   </p>
 
                   <button
@@ -2074,7 +2068,7 @@ export default function InteractieveKaart({
                               href={links.directUrl || links.zoekUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="shrink-0 rounded-md border border-[#D6A63A]/40 bg-[#FFF8E6] px-1.5 py-0.5 text-[9px] font-black text-[#7A5514] hover:bg-[#FFF1CC]"
+                              className="inline-flex min-h-6 items-center shrink-0 rounded-md border border-[#D6A63A]/40 bg-[#FFF8E6] px-1.5 py-0.5 text-[9px] font-black text-[#7A5514] hover:bg-[#FFF1CC]"
                               title={`Bekijk & boek ${verblijfTypeLabel(verblijfType).toLowerCase()}`}
                             >
                               Boek ↗
@@ -2133,7 +2127,7 @@ export default function InteractieveKaart({
                               href={links.directUrl || links.zoekUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="shrink-0 rounded-md border border-[#D6A63A]/40 bg-[#FFF8E6] px-1.5 py-0.5 text-[9px] font-black text-[#7A5514] hover:bg-[#FFF1CC]"
+                              className="inline-flex min-h-6 items-center shrink-0 rounded-md border border-[#D6A63A]/40 bg-[#FFF8E6] px-1.5 py-0.5 text-[9px] font-black text-[#7A5514] hover:bg-[#FFF1CC]"
                               title={isHotel ? `Bekijk & boek ${verblijfTypeLabel(verblijfType).toLowerCase()}` : 'Zoek & boek camping'}
                             >
                               {links.directUrl ? 'Boek ↗' : 'Zoek ↗'}
@@ -2490,7 +2484,7 @@ export default function InteractieveKaart({
                           href={links.directUrl || links.zoekUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="shrink-0 rounded-md border border-[#D6A63A]/40 bg-[#D6A23A]/15 px-2 py-1 text-[9px] font-black text-[#F4D28A] hover:bg-[#D6A23A]/25"
+                          className="inline-flex min-h-6 items-center shrink-0 rounded-md border border-[#D6A63A]/40 bg-[#D6A23A]/15 px-2 py-1 text-[9px] font-black text-[#F4D28A] hover:bg-[#D6A23A]/25"
                         >
                           Boek ↗
                         </a>
@@ -2661,7 +2655,7 @@ export default function InteractieveKaart({
                   {alleVoorzieningenZichtbaar ? 'Alle voorzieningen verbergen' : 'Alle voorzieningen tonen'}
                 </button>
                 <p className="px-2 pt-1 text-[8px] text-gray-400">
-                  Voorzieningen: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline hover:text-white/70">© OpenStreetMap contributors</a>
+                  Voorzieningen: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-6 items-center underline hover:text-white/70">© OpenStreetMap contributors</a>
                 </p>
                 <button
                   type="button"

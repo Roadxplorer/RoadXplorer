@@ -93,6 +93,7 @@ import {
   type DagboekItem,
 } from '../dagboek-opslag';
 import { fetchDestinationImage, fetchPlaceImage, fetchHeroImage, fallbackImage, premiumUniekeReeks, kiesUniekePremiumFoto, IMAGE_MAP, getDestinationImage, normaliseerFotoUrl } from './destination-images';
+import { proxyBeeldUrl } from '@/lib/veilige-media';
 import PremiumDashboardIcon from './premium-dashboard-icon';
 import { getConcreteWandelingen } from '../wandelingen';
 import { parseReisvoorzieningen, type Reisvoorziening } from '../reisvoorzieningen';
@@ -2958,8 +2959,7 @@ export default function ReisDashboard({
         }
       `}</style>
       <style jsx global>{`
-        @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&display=swap');
-        .font-script { font-family: 'Caveat', cursive; }
+        .font-script { font-family: var(--font-script), cursive; }
         @keyframes dash {
           to { stroke-dashoffset: -20; }
         }
@@ -3165,10 +3165,10 @@ export default function ReisDashboard({
           className="group flex items-center min-w-0 rounded-xl border border-white/10 bg-white/[0.06] text-white min-h-[38px] cursor-pointer transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12]"
         >
           <img
-            src={voertuigFoto}
+            src={proxyBeeldUrl(voertuigFoto) || '/logo.png'}
             alt=""
             className="h-10 w-10 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-1.5 sm:ml-2"
-            onError={(e) => { (e.currentTarget as HTMLImageElement).src = VOERTUIG_FOTO_FALLBACK; }}
+            onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/logo.png'; }}
           />
           <div className="min-w-0 flex-1 px-2.5 py-2">
             <div className="flex items-center gap-1.5 text-white/70">
@@ -3206,10 +3206,10 @@ export default function ReisDashboard({
           className="group flex items-center min-w-0 rounded-xl border border-white/10 bg-white/[0.06] text-left text-white min-h-[38px] cursor-pointer transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12]"
         >
           <img
-            src="https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=200&q=80"
+            src={proxyBeeldUrl('https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=200&q=80')}
             alt=""
             className="h-10 w-10 shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-black/5 ml-1.5 sm:ml-2"
-            onError={(e) => { (e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=200&q=80'; }}
+            onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/logo.png'; }}
           />
           <div className="min-w-0 flex-1 px-2.5 py-2">
             <div className="flex items-center gap-1.5 text-white/70">
@@ -3467,7 +3467,7 @@ export default function ReisDashboard({
                       }`}
                     >
                       <img
-                        src={dagHighlightAssignatie[idx] || fotoOverrides[`dag-${idx}`] || dagHighlightFotos[idx] || dagHighlightFoto(dag) || dagPremiumReeks[idx] || fallbackImage(dag.titel || dag.eindpunt || `dag-${idx + 1}`, 400, 400)}
+                        src={proxyBeeldUrl(dagHighlightAssignatie[idx] || fotoOverrides[`dag-${idx}`] || dagHighlightFotos[idx] || dagHighlightFoto(dag) || dagPremiumReeks[idx] || fallbackImage(dag.titel || dag.eindpunt || `dag-${idx + 1}`, 400, 400))}
                         alt={dag.titel || `Dag ${idx + 1}`}
                         loading="lazy"
                         decoding="async"
@@ -3486,7 +3486,7 @@ export default function ReisDashboard({
                           </p>
                           {dag.datum && (
                             <>
-                              <span className="text-[#0B2735]/40">â€¢</span>
+                              <span className="text-[#0B2735]/40">•</span>
                               <span className="text-[#0B2735]/60 font-medium truncate">{dag.datum}</span>
                             </>
                           )}
@@ -4093,7 +4093,7 @@ export default function ReisDashboard({
           <div
             className="relative rounded-2xl overflow-hidden shadow-sm border border-black/10 flex flex-col justify-between p-3 text-white select-none group min-h-[104px]"
             style={{
-              backgroundImage: `url('https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=600&q=80')`,
+              backgroundImage: `url('${proxyBeeldUrl('https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=600&q=80')}')`,
               backgroundSize: 'cover',
               backgroundPosition: 'center',
             }}
@@ -4267,74 +4267,6 @@ export default function ReisDashboard({
 
             {/* Lijst met bezienswaardigheden */}
             <div className="p-5 space-y-4 overflow-y-auto">
-              {(() => {
-                const zoek = highlightSearchQuery.trim().toLowerCase();
-                const toonWandelsectie = wandelingenInGids.length > 0
-                  && highlightStatusFilter !== 'beschikbaar'
-                  && (highlightFilter === 'Alle' || /wandel/i.test(highlightFilter));
-                const zichtbareWandelingen = wandelingenInGids.filter((wandeling) => (
-                  !zoek
-                  || `${wandeling.naam} ${wandeling.startpunt || ''} ${wandeling.locatie || ''} ${wandeling.beschrijving || ''} ${wandeling.dagNr || ''}`.toLowerCase().includes(zoek)
-                ));
-                if (!toonWandelsectie || zichtbareWandelingen.length === 0) return null;
-                return (
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-[#0B7A7B]">
-                        <Footprints className="h-3.5 w-3.5" /> Wandelingen in jullie dagplanning
-                      </p>
-                      <span className="text-[10px] font-bold text-gray-400">{zichtbareWandelingen.length}</span>
-                    </div>
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                      {zichtbareWandelingen.map((wandeling, wandelIdx) => {
-                        const routeInfo = [
-                          wandeling.duur,
-                          typeof wandeling.afstandKm === 'number' ? `${wandeling.afstandKm} km` : null,
-                          wandeling.intensiteit,
-                        ].filter(Boolean).join(' · ');
-                        const wandelFotoRuw = (wandeling as any).foto;
-                        const wandelFoto = typeof wandelFotoRuw === 'string' && /^https?:\/\//i.test(wandelFotoRuw)
-                          ? wandelFotoRuw
-                          : null;
-                        return (
-                          <div key={`wandel-${wandelIdx}-${wandeling.naam}`} className="flex gap-3.5 rounded-2xl border border-amber-200 bg-amber-50/50 p-3.5 shadow-2xs">
-                            <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-amber-200/70 bg-gradient-to-br from-amber-100 to-amber-50 text-amber-800">
-                              <Footprints className="h-6 w-6" />
-                              {wandelFoto ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
-                                  src={wandelFoto}
-                                  alt={wandeling.naam}
-                                  loading="lazy"
-                                  decoding="async"
-                                  className="absolute inset-0 h-full w-full object-cover"
-                                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                                />
-                              ) : null}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-start justify-between gap-2">
-                                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#9A6B16]">Wandeling</span>
-                                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[9px] font-extrabold text-amber-900">{wandeling.dagNr}</span>
-                              </div>
-                              <h4 className="mt-0.5 truncate text-xs font-extrabold text-[#0B2735]">{wandeling.naam}</h4>
-                              {(wandeling.startpunt || wandeling.locatie) && (
-                                <p className="mt-0.5 flex items-center gap-1 text-[10px] font-semibold text-gray-500">
-                                  <MapPin className="h-3 w-3 shrink-0" /> {wandeling.startpunt || wandeling.locatie}
-                                </p>
-                              )}
-                              {wandeling.beschrijving && (
-                                <p className="mt-1 line-clamp-3 text-[11px] leading-snug text-gray-600">{wandeling.beschrijving}</p>
-                              )}
-                              {routeInfo && <p className="mt-1.5 text-[10px] font-bold text-[#0B7A7B]">{routeInfo}</p>}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })()}
               {gefilterdeHighlights.length === 0 ? (
                 <div className="text-center py-12 text-gray-500 space-y-2">
                   <p className="font-bold text-sm">Geen bezienswaardigheden gevonden voor deze filters.</p>
@@ -4377,7 +4309,7 @@ export default function ReisDashboard({
                               </div>
                               {hlFoto && (
                                 <img
-                                  src={hlFoto}
+                                  src={proxyBeeldUrl(hlFoto)}
                                   alt={hl.naam}
                                   loading="lazy"
                                   decoding="async"
@@ -4435,7 +4367,7 @@ export default function ReisDashboard({
                               {dagLijst.length === 0 && <option value="">Geen dagen</option>}
                               {dagLijst.map((d, i) => (
                                 <option key={i} value={i}>
-                                  {d.dagNr || `Dag ${i + 1}`}{d.eindpunt ? ` Â· ${d.eindpunt}` : ''}{!isPlanned && aanbevolen?.dagIdx === i ? ' (aanbevolen)' : ''}
+                                  {d.dagNr || `Dag ${i + 1}`}{d.eindpunt ? ` · ${d.eindpunt}` : ''}{!isPlanned && aanbevolen?.dagIdx === i ? ' (aanbevolen)' : ''}
                                 </option>
                               ))}
                             </select>
@@ -4492,6 +4424,75 @@ export default function ReisDashboard({
                   })}
                 </div>
               )}
+
+              {(() => {
+                const zoek = highlightSearchQuery.trim().toLowerCase();
+                const toonWandelsectie = wandelingenInGids.length > 0
+                  && highlightStatusFilter !== 'beschikbaar'
+                  && (highlightFilter === 'Alle' || /wandel/i.test(highlightFilter));
+                const zichtbareWandelingen = wandelingenInGids.filter((wandeling) => (
+                  !zoek
+                  || `${wandeling.naam} ${wandeling.startpunt || ''} ${wandeling.locatie || ''} ${wandeling.beschrijving || ''} ${wandeling.dagNr || ''}`.toLowerCase().includes(zoek)
+                ));
+                if (!toonWandelsectie || zichtbareWandelingen.length === 0) return null;
+                return (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-[#0B7A7B]">
+                        <Footprints className="h-3.5 w-3.5" /> Wandelingen in jullie dagplanning
+                      </p>
+                      <span className="text-[10px] font-bold text-gray-400">{zichtbareWandelingen.length}</span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                      {zichtbareWandelingen.map((wandeling, wandelIdx) => {
+                        const routeInfo = [
+                          wandeling.duur,
+                          typeof wandeling.afstandKm === 'number' ? `${wandeling.afstandKm} km` : null,
+                          wandeling.intensiteit,
+                        ].filter(Boolean).join(' · ');
+                        const wandelFotoRuw = (wandeling as any).foto;
+                        const wandelFoto = typeof wandelFotoRuw === 'string' && /^https?:\/\//i.test(wandelFotoRuw)
+                          ? wandelFotoRuw
+                          : null;
+                        return (
+                          <div key={`wandel-${wandelIdx}-${wandeling.naam}`} className="flex gap-3.5 rounded-2xl border border-amber-200 bg-amber-50/50 p-3.5 shadow-2xs">
+                            <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-amber-200/70 bg-gradient-to-br from-amber-100 to-amber-50 text-amber-800">
+                              <Footprints className="h-6 w-6" />
+                              {wandelFoto ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={proxyBeeldUrl(wandelFoto)}
+                                  alt={wandeling.naam}
+                                  loading="lazy"
+                                  decoding="async"
+                                  className="absolute inset-0 h-full w-full object-cover"
+                                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                />
+                              ) : null}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-start justify-between gap-2">
+                                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#9A6B16]">Wandeling</span>
+                                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[9px] font-extrabold text-amber-900">{wandeling.dagNr}</span>
+                              </div>
+                              <h4 className="mt-0.5 truncate text-xs font-extrabold text-[#0B2735]">{wandeling.naam}</h4>
+                              {(wandeling.startpunt || wandeling.locatie) && (
+                                <p className="mt-0.5 flex items-center gap-1 text-[10px] font-semibold text-gray-500">
+                                  <MapPin className="h-3 w-3 shrink-0" /> {wandeling.startpunt || wandeling.locatie}
+                                </p>
+                              )}
+                              {wandeling.beschrijving && (
+                                <p className="mt-1 line-clamp-3 text-[11px] leading-snug text-gray-600">{wandeling.beschrijving}</p>
+                              )}
+                              {routeInfo && <p className="mt-1.5 text-[10px] font-bold text-[#0B7A7B]">{routeInfo}</p>}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Formulier om een eigen bezienswaardigheid aan te maken */}
               <div className="bg-[#F8FAFB] border border-gray-200 rounded-2xl p-4 space-y-2 mt-4">
@@ -4929,7 +4930,7 @@ export default function ReisDashboard({
                                 <li key={hi} className="flex items-start gap-1.5 bg-gray-50 border border-gray-150 rounded-lg p-2">
                                   {h.foto && (
                                     <img
-                                      src={h.foto}
+                                      src={proxyBeeldUrl(h.foto)}
                                       alt={h.naam || h.titel}
                                       className="w-7 h-7 rounded-lg object-cover shrink-0 border border-gray-200"
                                       onError={(e) => { (e.target as any).src = '/homepage background.webp'; }}
@@ -5700,7 +5701,7 @@ export default function ReisDashboard({
                                 href={opt.bron === 'tradetracker' && (opt.directUrl || opt.offer?.affiliateUrl) ? (opt.directUrl || opt.offer?.affiliateUrl) : opt.zoekUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="rounded-lg bg-[#D6A23A] hover:bg-[#c2902e] px-2 py-1 text-[10px] font-black text-[#0B2735] text-center whitespace-nowrap"
+                                className="inline-flex min-h-6 items-center justify-center rounded-lg bg-[#D6A23A] hover:bg-[#c2902e] px-2 py-1 text-[10px] font-black text-[#0B2735] text-center whitespace-nowrap"
                               >
                                 {opt.bron === 'tradetracker' ? 'Boek ↗' : 'Zoek ↗'}
                               </a>

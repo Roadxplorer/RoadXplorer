@@ -193,9 +193,18 @@ interface WikiSearchResponse {
 
 async function fetchMetTimeout(url: string, ms = 5000): Promise<Response | null> {
   try {
+    let doelUrl = url;
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === 'https:' && (parsed.hostname === 'wikipedia.org' || parsed.hostname.endsWith('.wikipedia.org'))) {
+        doelUrl = `/api/media/wikipedia?url=${encodeURIComponent(url)}`;
+      }
+    } catch {
+      /* gebruik originele url */
+    }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), ms);
-    const res = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
+    const res = await fetch(doelUrl, { signal: controller.signal, headers: { Accept: 'application/json' } });
     clearTimeout(timer);
     return res;
   } catch {

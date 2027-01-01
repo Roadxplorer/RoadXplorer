@@ -3079,7 +3079,7 @@ export default function ReisplannerPage() {
 
             <Link 
               href="/" 
-              className="text-[11px] font-medium text-gray-300 hover:text-white underline px-1.5 py-0.5 transition"
+              className="inline-flex min-h-6 items-center text-[11px] font-medium text-gray-300 hover:text-white underline px-1.5 py-0.5 transition"
             >
               &larr; Homepage
             </Link>

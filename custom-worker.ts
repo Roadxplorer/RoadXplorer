@@ -6,23 +6,28 @@ import { isCrossSitePost } from './lib/security';
 
 export { ReisKamer, RateLimiter } from './workers/durable-objects';
 
-const CSP_REPORT_ONLY = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://unpkg.com https://cdn.jsdelivr.net https://*.daily.co https://*.livekit.cloud",
-  "style-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net https://fonts.googleapis.com",
-  "img-src 'self' data: blob: https:",
-  "font-src 'self' data: https://fonts.gstatic.com",
-  "connect-src 'self' https: wss:",
-  "media-src 'self' blob: https://*.daily.co https://*.livekit.cloud",
-  "frame-src 'self' https://*.daily.co https://*.livekit.cloud",
-  "worker-src 'self' blob:",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-].join('; ');
+function bouwCsp(host: string): string {
+  const eigenWs = host ? `wss://${host}` : '';
+  const eigenHttp = host ? `https://${host}` : '';
+  return [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' https://*.daily.co https://*.livekit.cloud",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https://upload.wikimedia.org https://*.wikipedia.org https://images.unsplash.com https://images.pexels.com https://images.pixabay.com",
+    "font-src 'self' data:",
+    `connect-src 'self' ${eigenWs} ${eigenHttp} https://*.daily.co wss://*.daily.co https://*.livekit.cloud wss://*.livekit.cloud https://*.wikipedia.org`,
+    "media-src 'self' blob: https://*.daily.co https://*.livekit.cloud",
+    "frame-src 'self' https://*.daily.co https://*.livekit.cloud",
+    "worker-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "upgrade-insecure-requests",
+  ].filter(Boolean).join('; ');
+}
 
-function metBeveiligingsHeaders(response: Response): Response {
+function metBeveiligingsHeaders(response: Response, host = ''): Response {
   const headers = new Headers(response.headers);
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('X-Frame-Options', 'DENY');
@@ -30,7 +35,7 @@ function metBeveiligingsHeaders(response: Response): Response {
   headers.set('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self), payment=()');
   headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   headers.set('Cross-Origin-Resource-Policy', 'same-site');
-  headers.set('Content-Security-Policy-Report-Only', CSP_REPORT_ONLY);
+  headers.set('Content-Security-Policy', bouwCsp(host));
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
@@ -42,22 +47,22 @@ export default {
       return metBeveiligingsHeaders(new Response(null, {
         status: 308,
         headers: { Location: url.toString() },
-      }));
+      }), url.host);
     }
     if (isCrossSitePost(request)) {
       return metBeveiligingsHeaders(new Response(JSON.stringify({ success: false, fout: 'Ongeldige origin.' }), {
         status: 403,
         headers: { 'Content-Type': 'application/json' },
-      }));
+      }), url.host);
     }
     if (/^\/api\/reisplannen\/share\/\d{8}\/ws$/.test(url.pathname)) {
       if ((request.headers.get('upgrade') || '').toLowerCase() === 'websocket') {
         return handleReisKamerWebSocket(request, env);
       }
-      return metBeveiligingsHeaders(new Response('Expected WebSocket upgrade', { status: 426 }));
+      return metBeveiligingsHeaders(new Response('Expected WebSocket upgrade', { status: 426 }), url.host);
     }
     const response = await (handler as any).fetch(request, env, ctx);
-    return metBeveiligingsHeaders(response);
+    return metBeveiligingsHeaders(response, url.host);
   },
   async scheduled(_event: unknown, env: unknown, ctx: { waitUntil: (promise: Promise<unknown>) => void }) {
     ctx.waitUntil(runCleanup(env));

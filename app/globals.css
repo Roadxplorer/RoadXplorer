@@ -110,6 +110,50 @@ body {
   min-width: 44px;
 }
 
+/* WCAG 2.5.8: ook op desktop minimaal 24×24 px voor bedienbare elementen. */
+button,
+[role='button'],
+select,
+input[type='checkbox'],
+input[type='radio'],
+input[type='color'],
+input[type='range'] {
+  min-height: 24px;
+  min-width: 24px;
+}
+input[type='checkbox'],
+input[type='radio'] {
+  width: 24px;
+  height: 24px;
+  accent-color: #0B7A7B;
+}
+footer a,
+header nav a,
+header nav button,
+.rex-popup-btn,
+.rex-popup-select,
+.leaflet-control-zoom a,
+.leaflet-control-attribution a {
+  min-height: 24px;
+}
+footer a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 24px;
+}
+.leaflet-container a.leaflet-popup-close-button {
+  min-width: 26px !important;
+  min-height: 26px !important;
+}
+.leaflet-control-attribution a,
+.leaflet-control-zoom a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+}
+
 /* Voldoende grote touch targets op aanraakschermen (WCAG 2.5.5 / security scans). */
 @media (pointer: coarse) {
   button,

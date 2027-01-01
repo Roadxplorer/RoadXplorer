@@ -756,7 +756,7 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
     () => routeLegs.flatMap((leg, index) => (index === 0 ? leg : leg.slice(1))),
     [routeLegs]
   );
-  const tileUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+  const tileUrl = '/api/tiles/esri/{z}/{x}/{y}';
   // Cache divIcons per marker-signatuur zodat re-renders (bijv. na een
   // bevestiging in de wizard) de markers niet opnieuw hoeven aan te maken.
   const iconCacheRef = useRef<Record<string, L.DivIcon>>({});

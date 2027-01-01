@@ -185,7 +185,7 @@ function DagWeerChipInner({
         let lng = coord?.lng ?? null;
         if (lat === null || lng === null) {
           const geo = await fetch(
-            `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(plaats)}&count=1&language=nl&format=json`,
+            `/api/weer?type=geocode&name=${encodeURIComponent(plaats)}`,
             { signal: controller.signal }
           );
           if (!geo.ok) return;
@@ -199,7 +199,7 @@ function DagWeerChipInner({
           lng = gLng;
         }
         const res = await fetch(
-          `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&daily=temperature_2m_max,temperature_2m_min,weathercode&timezone=auto&forecast_days=16`,
+          `/api/weer?type=forecast&lat=${lat}&lng=${lng}`,
           { signal: controller.signal }
         );
         if (!res.ok) return;

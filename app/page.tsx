@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import RexHeroSearch from '@/app/components/rex-hero-search';
+import { proxyBeeldUrl } from '@/lib/veilige-media';
 import ReisCodeOpen from '@/app/components/reis-code-open';
 import Button from '@/app/components/Button';
 import { translations } from '@/lib/translations';
@@ -229,11 +230,11 @@ export default function Home() {
         <div className="w-full max-w-[1680px] mx-auto space-y-7">
           <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-4">
             <div>
-              <span className="inline-block text-[13px] font-black uppercase tracking-widest text-gold bg-gold/10 px-3 py-1 rounded-full mb-3">Meest opgeslagen</span>
+              <span className="inline-block text-[13px] font-black uppercase tracking-widest text-[#7A4F08] bg-[#F3E2BC] px-3 py-1 rounded-full mb-3">Meest opgeslagen</span>
               <h2 className="text-2xl sm:text-3xl font-bold text-navy">Populaire reizen</h2>
               <p className="text-gray-500 text-xs sm:text-sm mt-1">Live samengesteld uit de reizen die onze reizigers het vaakst opslaan.</p>
             </div>
-              <Link href="/reisplanner?start=1" className="inline-flex items-center gap-1 text-[13px] font-bold text-teal hover:underline whitespace-nowrap">
+              <Link href="/reisplanner?start=1" className="inline-flex min-h-6 items-center gap-1 text-[13px] font-bold text-teal hover:underline whitespace-nowrap">
                 Alle reizen bekijken
               </Link>
           </div>
@@ -262,7 +263,7 @@ export default function Home() {
                   <div className="relative h-40 bg-gradient-to-br from-[#0B2735] via-[#0B7A7B] to-[#0B2735] overflow-hidden">
                     {trip.foto && (
                       <img
-                        src={trip.foto}
+                        src={proxyBeeldUrl(trip.foto)}
                         alt={`Reis naar ${trip.land}`}
                         loading="lazy"
                         className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"

@@ -49,10 +49,11 @@ export default function LiveReisOverzicht({ profiel, displayVertrek, displayBest
     const q = (displayBestemming || profiel.bestemming || '').trim();
     if (!q || !heeftBestemming) { setBestemmingCoords(null); return; }
     setBestemmingCoords(null);
-    fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`)
+    fetch(`/api/geo?q=${encodeURIComponent(q)}`)
       .then((r) => r.json())
       .then((data) => {
-        if (!cancelled && data?.[0]) setBestemmingCoords([parseFloat(data[0].lat), parseFloat(data[0].lon)]);
+        const coord = data?.coord;
+        if (!cancelled && coord) setBestemmingCoords([Number(coord.lat), Number(coord.lng)]);
       })
       .catch(() => {});
     return () => { cancelled = true; };

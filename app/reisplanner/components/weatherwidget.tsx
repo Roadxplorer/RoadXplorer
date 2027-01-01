@@ -141,7 +141,7 @@ function WeatherCard({
       if (lat === null || lng === null) {
         try {
           const geoResp = await fetch(
-            `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(land)}&count=1&language=nl&format=json`
+            `/api/weer?type=geocode&name=${encodeURIComponent(land)}`
           );
           if (!geoResp.ok) throw new Error(`Geocoding request mislukt (${geoResp.status})`);
           const geoData = await geoResp.json();
@@ -170,7 +170,7 @@ function WeatherCard({
       }
       try {
         const resp = await fetch(
-          `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current_weather=true&daily=temperature_2m_max,temperature_2m_min,weathercode,precipitation_probability_max&timezone=auto&forecast_days=16`
+          `/api/weer?type=forecast&lat=${lat}&lng=${lng}`
         );
         if (!resp.ok) throw new Error(`Weeropvraag mislukt (${resp.status})`);
         const data = await resp.json();

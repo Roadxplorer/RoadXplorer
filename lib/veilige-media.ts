@@ -35,3 +35,11 @@ export function isVeiligeFotoUrl(url: unknown): url is string {
 export function normaliseerVeiligeFotoUrl(url: unknown): string {
   return isVeiligeFotoUrl(url) ? url.trim() : '';
 }
+
+/** Laat externe afbeeldingen via ons eigen domein en cache lopen. */
+export function proxyBeeldUrl(url: unknown): string {
+  const veilig = normaliseerVeiligeFotoUrl(url);
+  if (!veilig) return '';
+  if (veilig.startsWith('/') || veilig.startsWith('data:') || veilig.startsWith('blob:')) return veilig;
+  return `/api/media/afbeelding?url=${encodeURIComponent(veilig)}`;
+}
