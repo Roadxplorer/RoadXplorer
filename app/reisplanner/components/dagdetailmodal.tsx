@@ -3,6 +3,15 @@
 import React, { useEffect, useState } from 'react';
 import { getConcreteWandelingen } from '../wandelingen';
 import { fetchPlaceImage, fallbackImage } from './destination-images';
+import NavigatieKeuzeModal, { useNavigatieVoorkeur, type NavigatieContext } from './navigatie-keuzemodal';
+import {
+  bouwNavigatieUrl,
+  heeftVoertuigBeperkingen,
+  navigatieAppInfo,
+  voertuigAfmetingenSamenvatting,
+  type NavigatieDoel,
+  type NavigatiePunt,
+} from '@/lib/navigatie-apps';
 import { bepaalVerblijfType, isHotelVerblijf } from '@/lib/verblijf';
 import { 
   X, 
@@ -11,6 +20,7 @@ import {
   Tent, 
   CheckCircle2, 
   Navigation, 
+  ChevronDown,
   Star, 
   Clock, 
   MapPin, 
@@ -35,6 +45,7 @@ interface DagDetailModalProps {
   onUpdateDag?: (bijgewerkteDag: any) => void;
   onOpenHighlightsSelector?: () => void;
   beschikbareHighlights?: any[];
+  profiel?: any;
 }
 
 const REGIO_ACSI_CAMPINGS = [
@@ -51,8 +62,13 @@ export default function DagDetailModal({
   actieveDagDetail, 
   setActieveDagDetail,
   onUpdateDag,
-  beschikbareHighlights = []
+  beschikbareHighlights = [],
+  profiel,
 }: DagDetailModalProps) {
+  const { standaard: navStandaard, wijzigStandaard: wijzigNavStandaard } = useNavigatieVoorkeur();
+  const [navModalOpen, setNavModalOpen] = useState(false);
+  const [navModalModus, setNavModalModus] = useState<'keuze' | 'instellingen'>('keuze');
+  const [navContext, setNavContext] = useState<NavigatieContext | null>(null);
   const huidigeDag = dag || actieveDagDetail;
   const isGelijkOpen = isOpen !== undefined ? isOpen : !!actieveDagDetail;
   const sluitHandler = onClose || (() => setActieveDagDetail?.(null));
@@ -104,9 +120,38 @@ export default function DagDetailModal({
 
   if (!isGelijkOpen || !huidigeDag) return null;
 
+  const openDagNavigatie = (bestemmingNaam: string, forceerKeuze = false, extra?: { lat?: number | null; lng?: number | null }) => {
+    const naam = String(bestemmingNaam || '').trim();
+    if (!naam) return;
+    const camping = huidigeDag?.acsiCamping && typeof huidigeDag.acsiCamping === 'object' ? huidigeDag.acsiCamping : {};
+    const latRuw = extra?.lat ?? camping.lat ?? camping.latitude ?? huidigeDag?.eindpuntLat ?? huidigeDag?.eindpuntCoords?.lat;
+    const lngRuw = extra?.lng ?? camping.lng ?? camping.lon ?? camping.longitude ?? huidigeDag?.eindpuntLng ?? huidigeDag?.eindpuntCoords?.lng;
+    const lat = Number(latRuw);
+    const lng = Number(lngRuw);
+    const punt: NavigatiePunt = {
+      ...(Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0) ? { lat, lng } : {}),
+      query: naam,
+      label: naam,
+    };
+    const doel: NavigatieDoel = { destination: punt, volledigeRoute: false };
+    const waarschuwing = heeftVoertuigBeperkingen(profiel);
+    setNavContext({
+      titel: naam,
+      doel,
+      voertuigSamenvatting: voertuigAfmetingenSamenvatting(profiel),
+      voertuigWaarschuwing: waarschuwing,
+      gpxBeschikbaar: false,
+    });
+    if (!forceerKeuze && navStandaard && (!waarschuwing || navStandaard === 'osmand')) {
+      window.open(bouwNavigatieUrl(navStandaard, doel), '_blank', 'noopener,noreferrer');
+      return;
+    }
+    setNavModalModus('keuze');
+    setNavModalOpen(true);
+  };
+
   const startNavigatie = (bestemmingNaam: string) => {
-    const query = encodeURIComponent(bestemmingNaam);
-    window.open(`https://www.google.com/maps/dir/?api=1&destination=${query}`, '_blank');
+    openDagNavigatie(bestemmingNaam, false);
   };
 
   const extraHighlights: any[] = Array.isArray(huidigeDag.extraHighlights) ? huidigeDag.extraHighlights : [];
@@ -210,6 +255,19 @@ export default function DagDetailModal({
         if (e.target === e.currentTarget) sluitHandler();
       }}
     >
+      <NavigatieKeuzeModal
+        open={navModalOpen}
+        modus={navModalModus}
+        context={navContext}
+        standaard={navStandaard}
+        onStandaardChange={wijzigNavStandaard}
+        onNavigeer={(app) => {
+          if (navContext) window.open(bouwNavigatieUrl(app, navContext.doel), '_blank', 'noopener,noreferrer');
+          setNavModalOpen(false);
+        }}
+        onOpenInstellingen={() => setNavModalModus('instellingen')}
+        onClose={() => setNavModalOpen(false)}
+      />
       <div className="relative bg-white rounded-3xl max-w-2xl sm:max-w-3xl w-full shadow-2xl border border-gray-150 overflow-hidden my-auto max-h-[92vh] flex flex-col">
         
         {/* HIGH END HERO HEADER MET FOTO EN STATS */}
@@ -661,15 +719,32 @@ export default function DagDetailModal({
 
         {/* HIGH END FOOTER MET DIRECTE GOOGLE MAPS ROUTE KNOP */}
         <div className="p-4 sm:px-7 sm:py-4 bg-gray-50 border-t border-gray-150 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={() => startNavigatie(huidigeDag.acsiCamping?.naam || huidigeDag.eindpunt || huidigeDag.titel)}
-            className="w-full sm:w-auto flex-1 bg-[#0B7A7B] hover:bg-teal-700 text-white py-3 px-5 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 shadow-md transition cursor-pointer"
-          >
-            <Navigation className="w-4 h-4" />
-            <span>Start Direct Navigatie (Google Maps)</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex w-full sm:w-auto sm:flex-1 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => startNavigatie(huidigeDag.acsiCamping?.naam || huidigeDag.eindpunt || huidigeDag.titel)}
+              className="flex-1 bg-[#0B7A7B] hover:bg-teal-700 text-white py-3 px-5 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 shadow-md transition cursor-pointer"
+            >
+              <Navigation className="w-4 h-4" />
+              <span>{navStandaard ? `Navigeer met ${navigatieAppInfo(navStandaard).label}` : 'Navigeer'}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => openDagNavigatie(
+                huidigeDag.acsiCamping?.naam || huidigeDag.eindpunt || huidigeDag.titel,
+                true,
+                huidigeDag.acsiCamping && typeof huidigeDag.acsiCamping === 'object'
+                  ? { lat: huidigeDag.acsiCamping.lat, lng: huidigeDag.acsiCamping.lng ?? huidigeDag.acsiCamping.lon }
+                  : undefined
+              )}
+              aria-label="Kies navigatie-app"
+              title="Kies navigatie-app"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-[#0B2735] border border-gray-200 hover:bg-gray-100 shadow-sm transition cursor-pointer"
+            >
+              <ChevronDown className="w-4 h-4" />
+            </button>
+          </div>
 
           <button
             type="button"

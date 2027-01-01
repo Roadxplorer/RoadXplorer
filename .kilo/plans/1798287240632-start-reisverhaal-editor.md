@@ -1,114 +1,114 @@
-# Security & accessibility scan: CSP, touch targets, contrast en third-party
+# Meerdere navigatie-apps met apparaatstandaard
 
 ## Doel
 
-De resterende scanpunten oplossen:
-- een echte, afdwingbare **Content-Security-Policy** (nu staat alleen `Content-Security-Policy-Report-Only`);
-- de **9 interactieve elementen < 24×24 px** en het **contrastprobleem** verhelpen;
-- het **third-party aandeel** van de pagina's verlagen door externe scripts, kaarttiles, API-calls en afbeeldingen via eigen domein/cache te laten lopen.
+Gebruikers vanuit het reisdashboard en de kaart laten kiezen tussen meerdere navigatie-apps, met een vaste standaard per apparaat. Camper/caravan-afmetingen moeten duidelijk worden gerespecteerd: dimension-aware navigatie loopt via de bestaande ORS-route + GPX-export; consumenten-apps krijgen een duidelijke waarschuwing.
 
-## Bevindingen uit de code en productie
+## Besluiten (met gebruiker afgestemd)
 
-- **CSP:** `custom-worker.ts` zet alleen `Content-Security-Policy-Report-Only`. De policy bevat nog brede bronnen (`https:`, `unpkg.com`, `cdn.jsdelivr.net`, Google Fonts) en `'unsafe-eval'`.
-- **Touch targets homepage:** automatische meting op `/` vindt precies 9 elementen onder 24 px hoog:
-  - 8 footerlinks (ca. 21 px hoog);
-  - de link **“Alle reizen bekijken”** (ca. 20 px hoog).
-  - Daarnaast vallen checkboxen/radiobuttons buiten de huidige `@media (pointer: coarse)`-regel en zijn Leaflet-popupknoppen/attributielinks klein.
-- **Contrast:** de badge **“Meest opgeslagen”** gebruikt goud op licht goud (`text-gold` op `bg-gold/10`, ca. 2,3:1). Dit is waarschijnlijk het ene gemelde contrastprobleem.
-- **Third-party bronnen:**
-  - homepage: Unsplash/Wikimedia-afbeeldingen;
-  - reisplanner/kaart: Leaflet-CSS/JS via `unpkg.com`, tiles via `arcgisonline.com`/`tile.openstreetmap.org`, Nominatim en Open-Meteo direct vanuit de browser, Unsplash/Wikimedia-afbeeldingen;
-  - `reisdashboard.tsx` bevat nog een dubbele Google Fonts `@import`, terwijl `layout.tsx` dezelfde fonts al via `next/font` self-host.
+- **Aanbod:** Google Maps, Apple Maps, Waze en **GPX-route voor camperapps** (TomTom GO Camper, Sygic Truck & Caravan, CoPilot e.d.). Geen directe deep links voor TomTom/Sygic/CoPilot: die zijn niet betrouwbaar/officieel ondersteund met afmetingen.
+- **Standaard per apparaat/browser:** opgeslagen in `localStorage` (geen account-/reissync). Op elk apparaat kan een andere standaard gelden.
+- **UX:** eerste keer op **Navigeer** verschijnt het keuzemenu. Zodra een standaard is ingesteld, opent **Navigeer** direct de standaardapp; een aparte pijl/knop ernaast opent altijd het keuzemenu. De standaard kan ook via een aparte knop **Navigatie-instellingen** worden gewijzigd of gewist (“Altijd vragen”).
+- **Afmetingen:** Google Maps, Apple Maps en Waze krijgen een voertuigwaarschuwing bij camper/caravan (hoogte/breedte/lengte/gewicht). De GPX-optie gebruikt de bestaande ORS-route met voertuigprofiel en is de aanbevolen keuze voor voertuigbeperkingen.
+- **Waze:** ondersteunt geen meerdaagse route; Waze opent de **eerstvolgende stop** (of het enkele doel als het om een losse stop gaat).
+- **GPX:** alleen beschikbaar voor de volledige route (niet voor een losse highlight/camping); bestaande GPX-knop blijft werken en gebruikt dezelfde generator.
 
 ## Aanpak / taken
 
-### 1. Touch targets en contrast (snel en gericht)
+### 1. Centrale navigatie-module (`lib/navigatie-apps.ts`)
 
-1. **Homepage-links:**
-   - In `app/components/Footer.tsx` alle footerlinks minimaal 24 px hoog maken (bijv. `min-h-6 inline-flex items-center py-0.5`; opaanraakschermen blijft 44 px via de bestaande coarse-regel).
-   - In `app/page.tsx` de link **“Alle reizen bekijken”** voorzien van `min-h-6 inline-flex items-center`.
-2. **Globale minimale doelgrootte:**
-   - In `app/globals.css` een basisregel toevoegen (niet alleen `@media (pointer: coarse)`):
-     - `input[type='checkbox'], input[type='radio']` 24×24 px;
-     - `button, [role='button'], select, .rex-popup-btn, .rex-popup-select, .leaflet-control-zoom a, .leaflet-control-attribution a` minimaal 24 px hoog/breed waar van toepassing;
-     - footer/header-links minimaal 24 px hoog.
-   - Bestaande 44 px-regels voor aanraakschermen behouden.
-3. **Contrast:**
-   - De badge **“Meest opgeslagen”** in `app/page.tsx` voorzien van een donkere tekstkleur op de lichte achtergrond (bijv. `text-[#7A4F08]` of `bg-[#F5E7C7]`) met minimaal 4,5:1 contrast.
-   - Daarna een contrastaudit op `/` en het reisplanner-dashboard uitvoeren en vergelijkbare lichtgrijze/lichtgouden tekst op witte/lichte vlakken corrigeren.
+1. Definieer:
+   - `type NavigatieAppId = 'google' | 'apple' | 'waze' | 'gpx'`;
+   - `type NavigatieDoel = { origin?: { lat?: number; lng?: number; query: string }; destination: { lat?: number; lng?: number; query: string }; waypoints?: Array<{ lat?: number; lng?: number; query: string }>; volledigeRoute: boolean }`.
+   - app-metadata: label, uitleg, `ondersteuntAfmetingen` (alleen GPX), badge “Geen afmetingen” / “Met voertuigafmetingen”.
+2. URL-builders:
+   - **Google Maps:** bestaande `https://www.google.com/maps/dir/?api=1&origin=...&destination=...&travelmode=driving&waypoints=...`; max. 9 waypoints; coördinaten preferred, anders ge-encodeerde query.
+   - **Apple Maps:** `https://maps.apple.com/?dirflg=d&saddr=...&daddr=...`; waypoints als `+to:`-segmenten (cap op 8/9; test op iOS/macOS; fallback naar enkel destination als waypoint-URL niet werkt).
+   - **Waze:** `https://www.waze.com/ul?ll=${lat}%2C${lng}&navigate=yes&zoom=17`; zonder coördinaten `?q=...&navigate=yes`. Kies eerste waypoint als volgende stop, anders destination.
+   - **GPX:** geen URL; bestaande GPX-generator hergebruiken (zie hieronder).
+3. Voorkeur-opslag:
+   - `localStorage`-sleutel bijv. `roadxplorer_navigatie_app` met waarde `google | apple | waze` of leeg = altijd vragen.
+   - Veilige read/write-helpers + hook/utility; geen server- of profielsync; luisteroptioneel naar `storage`-events voor andere tabs.
+4. Helper `heeftVoertuigBeperkingen(profiel)`: bepaalt op basis van `voertuigType`/`camperType`/`caravanType` en `hoogteMeter`, `lengteMeter`, `breedteMeter`, `gewichtKg` of een afmetingenwaarschuwing nodig is.
 
-### 2. Third-party requests verminderen
+### 2. Herbruikbare keuzemodal + instellingen
 
-1. **Leaflet self-hosten:**
-   - In `interactievekaart.tsx` de dynamische `unpkg.com`-script/style-injectie vervangen door de bestaande npm-package `leaflet` (lokaal importeren/dynamisch importeren + `leaflet/dist/leaflet.css`), net zoals `live-kaart.tsx` al doet.
-   - `unpkg.com` en `cdn.jsdelivr.net` kunnen daarna uit de CSP.
-2. **Dubbele Google Fonts verwijderen:**
-   - De `@import url('https://fonts.googleapis.com/...Caveat...')` uit `reisdashboard.tsx` verwijderen; `layout.tsx` laadt Caveat al via `next/font`. Controleren dat `.font-script` gebruikt blijft werken.
-3. **Eigen mediaproxy:**
-   - Nieuwe serverroute `app/api/media/afbeelding/route.ts` (of Worker-route) met strikte domein-allowlist (wikimedia/wikipedia/unsplash/pexels/pixabay), alleen `https`, grootte-/content-typecontrole, `Cache-Control` en Cloudflare-cache.
-   - Centrale helper in `destination-images.ts`/`lib/veilige-media.ts` die externe afbeeldings-URL's omzet naar `/api/media/afbeelding?url=...`; toepassen op homepage-kaarten, destination guide, dagfoto's, kaartpopups en fallback-afbeeldingen. Lokale `/...`, `data:` en `blob:` niet proxien.
-   - Wikipedia/Wikimedia-zoek-API-calls vanuit de browser (`destination-images.ts`) via eenzelfde serverproxy of bestaande servercaching laten lopen.
-4. **Geocoding en weer via eigen API:**
-   - Bestaande `/api/geo` uitbreiden voor de Nominatim-calls vanuit `interactievekaart.tsx`, `live-reis-overzicht.tsx`, `reisverhaal-modal.tsx` en `page.tsx` (met cache).
-   - Nieuwe route `app/api/weer/route.ts` als proxy/cache voor Open-Meteo; `weatherwidget.tsx` en `DagWeerChip` gebruiken die route.
-5. **Kaarttiles via eigen domein:**
-   - Nieuwe route `/api/tiles/[stijl]/[z]/[x]/[y]` (of custom-worker route) die OSM/Esri-tiles valideert, ophaalt en aan de rand cachet (`Cache-Control`/Cloudflare cache). Attributie (`© OpenStreetMap contributors`, Esri) blijft zichtbaar.
-   - Tile-URL's in `interactievekaart.tsx` en `live-kaart.tsx` naar dezelfde-origin proxy laten wijzen.
-   - Alleen publieke kaarttiles proxien; nooit privégebruikerscontent cachen.
-6. **Inline event-handlers opruimen:**
-   - De `onerror="..."`-attributen in Leaflet-popup HTML (`interactievekaart.tsx`) vervangen door na het openen van de popup event listeners te koppelen; dit voorkomt CSP-problemen bij latere strengere policy.
-7. **Calls (Daily/LiveKit):**
-   - Alleen de benodigde video/audio-origins laten staan in CSP; deze worden niet actief geladen voordat de gebruiker een gesprek start.
+1. Nieuwe component bijv. `app/reisplanner/components/navigatie-keuzemodal.tsx` (of vergelijkbaar):
+   - Toont context: `Naar [doel]` of `Volledige route: [start] → [eind]`.
+   - Bij camper/caravan een compacte samenvatting van de voertuigafmetingen en waarschuwing dat alleen de GPX-optie de voertuigbeperkingen meeneemt.
+   - Opties als duidelijke kaarten/knoppen:
+     - Google Maps — “Volledige route” / “Enkele stop”, badge “Geen afmetingen”;
+     - Apple Maps — idem;
+     - Waze — “Volgende stop” (bij volledige route) of “Dit adres”, badge “Geen afmetingen”;
+     - GPX-route — alleen bij `volledigeRoute`: “Download GPX voor TomTom GO Camper / Sygic / CoPilot” met korte importuitleg en badge “Met voertuigafmetingen”.
+   - Checkbox **“Onthoud als standaard op dit apparaat”**: standaard aan als er nog geen standaard is, standaard uit als er al een standaard is (of duidelijke “Standaard wijzigen”-variant). Gekozen app wordt bij aanvinken opgeslagen.
+   - Sluitknop, Escape/backdrop, focus/voldoende touch targets (min. 44 px op aanraakschermen).
+2. Instellingenmodal `navigatie-instellingen` (kan dezelfde component zijn in “instellingenmodus”):
+   - Radio-opties: Google Maps, Apple Maps, Waze, **Altijd vragen (geen standaard)**.
+   - Toont huidige standaard en slaat direct lokaal op.
+   - Toegankelijk via een knop **Navigatie-instellingen** bij de kaartnavigatie en via het dashboard-actiemenu.
+3. Bestaande waarschuwing `googleWarningOpen` in `interactievekaart.tsx` vervangen/uitbreiden:
+   - Niet langer alleen “Toch openen in Google Maps”, maar algemene voertuigwaarschuwing met:
+     - primaire knop **GPX downloaden (met afmetingen)**;
+     - **Toch [gekozen app] openen**;
+     - **Andere app kiezen** (opent keuzemodal).
+   - Bij alleen auto-profiel/geen relevant risico geen waarschuwing.
 
-### 3. CSP afdwingen
+### 3. Integratie in dashboard, kaart en popups
 
-1. In `custom-worker.ts` de policy omzetten naar de echte header `Content-Security-Policy` (en eventueel een strengere variant als `Content-Security-Policy-Report-Only` voor monitoring).
-2. Policy na bovenstaande opruiming:
-   - `default-src 'self'`;
-   - `script-src 'self' 'unsafe-inline'` (Next hydration vereist inline scripts; `'unsafe-eval'` verwijderen als de productiebuild zonder eval werkt);
-   - `style-src 'self' 'unsafe-inline'`;
-   - `img-src 'self' data: blob:`;
-   - `font-src 'self' data:`;
-   - `connect-src 'self' wss://<eigen-host> https://<eigen-host> https://*.daily.co https://*.livekit.cloud`;
-   - `media-src 'self' blob: https://*.daily.co https://*.livekit.cloud`;
-   - `frame-src 'self' https://*.daily.co https://*.livekit.cloud`;
-   - `worker-src 'self' blob:`;
-   - `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`, `upgrade-insecure-requests`.
-   - Eigen host/origin dynamisch uit de request-URL opnemen als dat nodig is voor same-origin WebSocket.
-3. Controleer of `public/_headers` geen tegenstrijdige CSP zet en of de header op HTML-documenten via de Worker aanwezig is.
-4. Niet in scope: volledige nonce/hash-migratie voor Next.js; noteer dit als vervolgstap na bewezen werkende enforcing policy.
+1. **Kaartnavigatie (`interactievekaart.tsx`):**
+   - Splits de huidige knop “Open in Google Maps” in:
+     - hoofdknop **Navigeer** (of `Navigeer met [standaard]`): gebruikt standaard direct; zonder standaard opent keuzemodal;
+     - chevron-knop ernaast: opent altijd keuzemodal;
+     - kleine instellingenknop/tandwiel of menu-item voor **Navigatie-instellingen**.
+   - Bestaande routecontext (`openGoogleMapsUrl` met start, stops, waypoints, bestemming) verplaatsen naar de centrale navigatie-helper; stop-/camping-/verblijfkeuzes uit `stopsResolved` behouden.
+   - Leaflet-popup “Navigeer ↗” / “Open in Maps ↗”: koppel click-afhandeling aan dezelfde navigatie-opener/keuzemodal in plaats van hardcoded Google Maps. (Via event listener/delegation of React-callback; geen inline `onclick`-CSP-problemen introduceren.)
+2. **Losse doelen:**
+   - Dashboard-highlight “Bekijk in Google Maps” (`reisdashboard.tsx`) omzetten naar dezelfde navigatie-opener met het highlight als doel (zonder GPX-optie / met duidelijke enkele-stop-context).
+   - `lib/campinglinks.ts` en `lib/verblijflinks.ts`: hardcoded Google `mapsUrl` vervangen door neutrale doelobjecten of de centrale URL-builder; alle bestaande plekken die `mapsUrl` gebruikten laten aansluiten op de gekozen/default app.
+   - `dagdetailmodal.tsx` (`startNavigatie`): ook via de centrale opener laten lopen als deze modal nog actief is.
+3. **GPX-generator:**
+   - Bestaande `handleExportGpx` in `reisdashboard.tsx` opsplitsen in herbruikbare functie (bijv. `downloadRouteGpx(profiel, dagLijst, highlights)`) die exact de bestaande ORS-route met voertuigprofiel gebruikt.
+   - Aanroepen vanuit keuzemodal en bestaande GPX-knop; na download duidelijke toast met importinstructie voor camperapps.
+   - Foutafhandeling behouden (“Geen coördinaten...” / netwerkfout).
+4. **Default-waarschuwing bij directe navigatie:**
+   - Als standaard Google/Apple/Waze is en het voertuig camper/caravan (of route is voertuigspecifiek), toont de directe route eerst de voertuigwaarschuwing; geen stille doorgang.
+   - Voor losse stops: waarschuwing op basis van voertuigtype/afmetingen, niet alleen routebron.
 
 ## Betrokken bestanden
 
-- `custom-worker.ts`
-- `app/globals.css`
-- `app/components/Footer.tsx`
-- `app/page.tsx`
-- `app/reisplanner/components/interactievekaart.tsx`
-- `app/reisplanner/components/live-kaart.tsx`
-- `app/reisplanner/components/reisdashboard.tsx`
-- `app/reisplanner/components/weatherwidget.tsx`
-- `app/reisplanner/components/reisverhaal-modal.tsx`
-- `app/reisplanner/components/live-reis-overzicht.tsx`
-- `app/reisplanner/components/destination-images.ts`
-- `app/reisplanner/page.tsx`
-- `app/api/geo/route.ts` + nieuwe `app/api/weer/route.ts`, `app/api/media/...`, `app/api/tiles/...` (of Worker-routes)
-- `lib/veilige-media.ts`, `lib/relatieve-...`/helpers voor proxied URL's
+- Nieuw: `lib/navigatie-apps.ts` (URL-builders, localStorage, voertuigcheck)
+- Nieuw: `app/reisplanner/components/navigatie-keuzemodal.tsx` (keuze + instellingen)
+- `app/reisplanner/components/interactievekaart.tsx` (hoofdknop, chevron, popup-navigatie, waarschuwing, GPX-optie)
+- `app/reisplanner/components/reisdashboard.tsx` (instellingenknop/actiemenu, highlight-navigatie, GPX-helper)
+- `app/reisplanner/components/dagdetailmodal.tsx` (navigatie via centrale opener)
+- `lib/campinglinks.ts`, `lib/verblijflinks.ts` (Google `mapsUrl` vervangen/neutraliseren)
 
 ## Randgevallen en risico's
 
-- **CSP breekt onverwacht:** test alle kernflows vóór definitieve enforcement; bij overtredingen tijdelijke specifieke origin/allowlist toevoegen, niet terugvallen op `https:`/`*`.
-- **Proxy caching:** alleen publieke externe media/tiles cachen; queryparameters valideren; geen open proxy/SSRF; respecteer providervoorwaarden en attributie.
-- **Providerfouten:** bestaande fallbacks voor afbeeldingen en kaarten behouden; bij proxyfout geen lege pagina's.
-- **Touch-target layout:** globale minimumregels kunnen compacte knoppen/checkboxen vergroten; visuele regressie op header, kalender, kaart en dashboard controleren.
-- **Contrast:** kleurwijzigingen alleen op tekst/achtergrondcontrast; huisstijl zoveel mogelijk behouden.
-- **Third-party score:** live-call-origins blijven externe domeinen; dat is functioneel noodzakelijk en alleen actief tijdens een gesprek. Alle pagina's zonder actieve call moeten op eigen domein blijven.
+- **Geen coördinaten:** URL-builder valt terug op ge-encodeerde naam/plaats; Waze gebruikt `q=`; als noch coördinaten noch naam bestaat: nette foutmelding.
+- **Te veel waypoints:** Google/Apple caps respecteren; resterende stops niet stil verbergen zonder melding (bijv. “Route bevat meer stops dan de app aankan; Waze opent de volgende stop”).
+- **Pop-upblockers:** externe navigatie openen via een directe gebruikersklik (`window.open`/anchor), niet vanuit een async callback zonder user gesture; indien `window.open` geblokkeerd wordt, duidelijke melding/fallback link.
+- **Apple Maps waypoint-formaat:** testen op iOS/macOS; als `+to:` niet betrouwbaar werkt, voor Apple alleen saddr/daddr of eerste bestemming aanbieden en dat expliciet labelen.
+- **GPX:** alleen volledige route; bevat de bestaande ORS-route met voertuigprofiel; import in externe app kan voertuigprofiel/beperkingen verliezen bij herberekenen — waarschuwing behouden.
+- **localStorage geblokkeerd/privémodus:** keuze werkt in-memory voor de sessie; geen crash, eventueel kleine melding.
+- **Gedeelde reis:** standaard is apparaatgebonden en wordt niet in plan_data opgeslagen; medereizigers houden hun eigen standaard.
+- **Touch targets/CSP:** nieuwe knoppen/kaarten minimaal 44 px op aanraakschermen; geen inline event handlers toevoegen die met de bestaande CSP kunnen conflicteren; externe navigatie via anchor/`window.open` naar toegestane https-domeinen.
 
 ## Validatie
 
 1. `npx tsc --noEmit`, gerichte ESLint, productie-build.
-2. **Touch targets:** DOM-audit op `/` en `/reisplanner?c=41462869` (inclusief modals) toont 0 zichtbare interactieve elementen met breedte of hoogte < 24 px.
-3. **Contrast:** contrastaudit op `/` en reisplanner-dashboard toont geen teksten onder 4,5:1 (grote tekst 3:1); badge “Meest opgeslagen” expliciet controleren.
-4. **CSP:** productie-response bevat `Content-Security-Policy` (niet alleen Report-Only); browserconsole toont geen CSP-overtredingen op homepage, wizard, generatie, routekaart, popups, gedeelde reis/realtime, AI-chat, export en (indien getest) audio/video-gesprek.
-5. **Third-party:** `performance.getEntriesByType('resource')` op `/` en een opgeslagen reis toont geen externe origins meer voor afbeeldingen, fonts, Leaflet, geocoding, weer of kaarttiles (behalve live-call-origins tijdens een actief gesprek).
-6. Handmatige visuele controle van kaartpayloads, popupfoto's, tiles, Attributie en mobiele layout.
+2. Unittests/Node-checks voor URL-builders:
+   - Google volledige route met origin/destination/waypoints en escaping;
+   - Apple met `saddr`/`daddr`/`+to:`;
+   - Waze gebruikt eerstvolgende stop of enkel doel;
+   - zonder coördinaten query-fallback;
+   - waypoint-cap en foutpad.
+3. Playwright/handmatig:
+   - Geen standaard: klik **Navigeer** opent keuzemodal; keuze + “Onthoud als standaard” slaat `localStorage` op.
+   - Volgende klik opent direct de standaardapp (window.open geïntercept); chevron opent altijd keuzemodal.
+   - Instellingenmodal kan standaard wijzigen en op “Altijd vragen” zetten; andere browser/incognito heeft geen standaard.
+   - Camper/caravan: waarschuwing toont afmetingen; GPX-knop downloadt GPX met ORS-route (`trkpt`/`wpt`) en bestaande GPX-knop blijft werken.
+   - Auto-profiel: geen onnodige afmetingenwaarschuwing.
+   - Losse highlight/camping/hotel opent gekozen app of keuzemodal met het juiste doel; Waze gebruikt enkele bestemming.
+   - Mobiele weergave: knoppen/kaarten voldoen aan touch-targets; geen CSP-overtredingen.

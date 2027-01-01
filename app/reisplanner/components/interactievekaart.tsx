@@ -26,7 +26,8 @@ import {
   Eye,
   EyeOff,
   ChevronDown,
-  AlertTriangle
+  AlertTriangle,
+  Settings as SettingsIcon
 } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
 import PremiumDashboardIcon from './premium-dashboard-icon';
@@ -39,6 +40,16 @@ import { isGeplandeFerry, maakFerryHints } from '../ferry-match';
 import { normaliseerHighlightCategorie } from '../highlight-categorie';
 import { normaliseerVeiligeFotoUrl, proxyBeeldUrl } from '@/lib/veilige-media';
 import type { RouteVoertuigContext } from '@/lib/route-voertuig';
+import NavigatieKeuzeModal, { useNavigatieVoorkeur, type NavigatieContext } from './navigatie-keuzemodal';
+import {
+  bouwNavigatieUrl,
+  heeftVoertuigBeperkingen,
+  navigatieAppInfo,
+  voertuigAfmetingenSamenvatting,
+  type NavigatieAppId,
+  type NavigatieDoel,
+  type NavigatiePunt,
+} from '@/lib/navigatie-apps';
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -99,6 +110,7 @@ interface InteractieveKaartProps {
     dest?: [number, number] | null;
     voertuigSpecifiek?: boolean;
   }) => void;
+  onExportGpx?: () => void;
 }
 
 type StopKind = 'start' | 'camping' | 'verblijf' | 'dag' | 'dest';
@@ -338,6 +350,7 @@ export default function InteractieveKaart({
   isOpgeslagenReis = false,
   opgeslagenRoute = null,
   onRouteCalculated,
+  onExportGpx,
 }: InteractieveKaartProps) {
   const voertuigSleutel = JSON.stringify(voertuig || {});
   const savedVoorzieningenVersieSleutel = `rx_voorzieningen_dataset_versie_v13:${String(bestemming || '').toLowerCase()}`;
@@ -372,7 +385,11 @@ export default function InteractieveKaart({
   onRouteCalculatedRef.current = onRouteCalculated;
   const osrmOpnieuwGeprobeerdRef = useRef<Set<string>>(new Set());
   const [routeVoertuigSpecifiek, setRouteVoertuigSpecifiek] = useState<boolean>(Boolean(opgeslagenRoute?.voertuigSpecifiek));
-  const [googleWarningOpen, setGoogleWarningOpen] = useState(false);
+  const { standaard: navStandaard, wijzigStandaard: wijzigNavStandaard } = useNavigatieVoorkeur();
+  const [navModalOpen, setNavModalOpen] = useState(false);
+  const [navModalModus, setNavModalModus] = useState<'keuze' | 'instellingen'>('keuze');
+  const [navContext, setNavContext] = useState<NavigatieContext | null>(null);
+  const openStopNavigatieRef = useRef<(punt: NavigatiePunt) => void>(() => {});
   const [added, setAdded] = useState<Record<string, number>>({});
   const [toast, setToast] = useState<string | null>(null);
   const [geoBusy, setGeoBusy] = useState(false);
@@ -1341,7 +1358,7 @@ export default function InteractieveKaart({
             <div class="rex-popup-actions">
               ${boekLink}
               ${extraZoek}
-              <a class="rex-popup-btn" href="${esc(links.mapsUrl)}" target="_blank" rel="noreferrer">Navigeer ↗</a>
+              <a class="rex-popup-btn" href="${esc(links.mapsUrl)}" data-rex-nav data-nav-query="${esc(campingNaam + ' ' + (campingPlaats || ''))}" data-nav-label="${esc(campingNaam)}" target="_blank" rel="noreferrer">Navigeer ↗</a>
             </div>
             <div class="rex-popup-sub" style="margin-top:7px;font-weight:600;">
               ${links.boekbaar ? 'Beschikbaarheid en prijzen bij de partner.' : isHotel ? 'Zoek en boek via Booking.com of de accommodatie.' : 'Zoek de camping op ACSI/Eurocampings en boek bij de aanbieder.'}
@@ -1444,7 +1461,11 @@ export default function InteractieveKaart({
       });
       btnInfo.addEventListener('click', (e) => {
         e.stopPropagation();
-        window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.naam + ' ' + bestemming)}`, '_blank');
+        openStopNavigatieRef.current({
+          ...(h.coords ? { lat: h.coords[0], lng: h.coords[1] } : {}),
+          query: `${h.naam} ${bestemming}`,
+          label: h.naam,
+        });
       });
 
       const m = L.marker(h.pos, { icon }).addTo(group).bindPopup(el).bindTooltip(esc(h.naam), { direction: 'top', offset: [0, -12] });
@@ -1541,7 +1562,7 @@ export default function InteractieveKaart({
           <div class="rex-popup-actions">
             ${boekLink}
             ${websiteLink}
-            <a class="rex-popup-btn" href="${esc(mapsUrl)}" target="_blank" rel="noreferrer">${isKamperen ? 'Navigeer ↗' : 'Open in Maps ↗'}</a>
+            <a class="rex-popup-btn" href="${esc(mapsUrl)}" data-rex-nav data-nav-query="${esc(v.naam + ' ' + (v.plaats || ''))}" data-nav-label="${esc(v.naam)}" ${Number.isFinite(Number(v.lat)) && Number.isFinite(Number(v.lng)) ? `data-nav-lat="${Number(v.lat)}" data-nav-lng="${Number(v.lng)}"` : ''} target="_blank" rel="noreferrer">${isKamperen ? 'Navigeer ↗' : 'Open in Maps ↗'}</a>
           </div>
         </div>`;
       const m = L.marker([v.lat, v.lng], { icon }).addTo(group).bindPopup(popup).bindTooltip(esc(v.naam), { direction: 'top', offset: [0, -12] });
@@ -1670,32 +1691,95 @@ export default function InteractieveKaart({
     }
   };
 
-  const openGoogleMapsUrl = () => {
+  const maakVolledigeRouteDoel = (): NavigatieDoel => {
     const startStop = stopsResolved.find((s) => s.kind === 'start');
     const destStop = [...stopsResolved].reverse().find((s) => s.kind === 'dag' || s.kind === 'camping' || s.kind === 'verblijf');
-    const origin = startStop?.pos ? `${startStop.pos[0]},${startStop.pos[1]}` : vertrek;
-    const destination = destStop?.pos ? `${destStop.pos[0]},${destStop.pos[1]}` : bestemming;
-    const waypoints = stopsResolved
-      .filter((s) => (s.kind === 'camping' || s.kind === 'dag') && !s.alternatief)
-      .map((s) => (s.pos ? `${s.pos[0]},${s.pos[1]}` : s.label))
-      .slice(0, 9)
-      .join('|');
-    const url =
-      `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}` +
-      `&destination=${encodeURIComponent(destination)}&travelmode=driving` +
-      (waypoints ? `&waypoints=${encodeURIComponent(waypoints)}` : '');
-    window.open(url, '_blank');
+    const naarPunt = (stop: { pos?: LatLng | null; query?: string; label?: string } | undefined, fallback: string): NavigatiePunt => ({
+      ...(stop?.pos ? { lat: stop.pos[0], lng: stop.pos[1] } : {}),
+      query: stop?.query || stop?.label || fallback,
+      label: stop?.label || fallback,
+    });
+    return {
+      origin: naarPunt(startStop, vertrek || 'Start'),
+      destination: naarPunt(destStop, bestemming || 'Eindbestemming'),
+      waypoints: stopsResolved
+        .filter((s) => (s.kind === 'camping' || s.kind === 'dag') && !s.alternatief)
+        .map((s) => naarPunt(s, s.label))
+        .slice(0, 9),
+      volledigeRoute: true,
+    };
   };
 
-  const openGoogleMapsDirections = () => {
-    // Alleen waarschuwen als de routering echt met een voertuigspecifiek
-    // HGV-profiel is berekend; bij een gewone auto/OSRM-fallback niet.
-    if (routeVoertuigSpecifiek) {
-      setGoogleWarningOpen(true);
+  const openNavigatieApp = (app: NavigatieAppId, doel: NavigatieDoel) => {
+    const url = bouwNavigatieUrl(app, doel);
+    if (!url) {
+      setToast('Geen geldige bestemming voor navigatie');
       return;
     }
-    openGoogleMapsUrl();
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
+
+  const openRouteNavigatie = (forceerKeuze = false) => {
+    const doel = maakVolledigeRouteDoel();
+    const waarschuwing = routeVoertuigSpecifiek || heeftVoertuigBeperkingen(reisProfiel);
+    const context: NavigatieContext = {
+      titel: `${vertrek || 'Start'} → ${bestemming || 'eindbestemming'}`,
+      doel,
+      voertuigSamenvatting: voertuigAfmetingenSamenvatting(reisProfiel),
+      voertuigWaarschuwing: waarschuwing,
+      gpxBeschikbaar: Boolean(onExportGpx),
+    };
+    setNavContext(context);
+    if (!forceerKeuze && navStandaard && (!waarschuwing || navStandaard === 'osmand')) {
+      openNavigatieApp(navStandaard, doel);
+      return;
+    }
+    setNavModalModus('keuze');
+    setNavModalOpen(true);
+  };
+
+  const openStopNavigatie = (punt: NavigatiePunt) => {
+    const doel: NavigatieDoel = { destination: punt, volledigeRoute: false };
+    const waarschuwing = heeftVoertuigBeperkingen(reisProfiel);
+    const context: NavigatieContext = {
+      titel: punt.label || punt.query || 'bestemming',
+      doel,
+      voertuigSamenvatting: voertuigAfmetingenSamenvatting(reisProfiel),
+      voertuigWaarschuwing: waarschuwing,
+      gpxBeschikbaar: false,
+    };
+    setNavContext(context);
+    if (navStandaard && (!waarschuwing || navStandaard === 'osmand')) {
+      openNavigatieApp(navStandaard, doel);
+      return;
+    }
+    setNavModalModus('keuze');
+    setNavModalOpen(true);
+  };
+
+  useEffect(() => {
+    openStopNavigatieRef.current = openStopNavigatie;
+  });
+
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      const doelElement = (event.target as HTMLElement | null)?.closest('[data-rex-nav]') as HTMLElement | null;
+      if (!doelElement) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const lat = Number(doelElement.dataset.navLat);
+      const lng = Number(doelElement.dataset.navLng);
+      const query = doelElement.dataset.navQuery || doelElement.dataset.navLabel || '';
+      const label = doelElement.dataset.navLabel || query;
+      openStopNavigatieRef.current({
+        ...(Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : {}),
+        query,
+        label,
+      });
+    };
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, []);
 
   const campingStops = stopsResolved.filter((s) => s.kind === 'camping' && !s.alternatief);
   const verblijfStops = stopsResolved.filter((s) => s.kind === 'verblijf' && !s.alternatief);
@@ -2249,51 +2333,52 @@ export default function InteractieveKaart({
           </div>
         )}
 
-        <div className="absolute bottom-12 right-3 z-[400] pointer-events-auto">
+        <div className="absolute bottom-12 right-3 z-[400] pointer-events-auto flex items-center gap-1.5">
           <button
             type="button"
-            onClick={openGoogleMapsDirections}
+            onClick={() => openRouteNavigatie(false)}
             className="bg-[#0E2931] hover:bg-[#0B7A7B] text-white font-extrabold px-3.5 py-2 rounded-xl text-xs shadow-xl flex items-center gap-2 transition border border-white/20 cursor-pointer"
           >
             <PremiumDashboardIcon icon={Compass} tone="glass" size="xs" />
-            <span>Open in Google Maps</span>
+            <span>{navStandaard ? `Navigeer met ${navigatieAppInfo(navStandaard).label}` : 'Navigeer'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => openRouteNavigatie(true)}
+            aria-label="Kies navigatie-app"
+            title="Kies navigatie-app"
+            className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0E2931] text-white shadow-xl border border-white/20 hover:bg-[#0B7A7B] transition cursor-pointer"
+          >
+            <ChevronDown className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => { setNavModalModus('instellingen'); setNavModalOpen(true); }}
+            aria-label="Navigatie-instellingen"
+            title="Navigatie-instellingen"
+            className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/95 text-[#0B2735] shadow-xl border border-gray-200 hover:bg-white transition cursor-pointer"
+          >
+            <SettingsIcon className="h-4 w-4" />
           </button>
         </div>
 
-        {googleWarningOpen && (
-          <div className="absolute inset-0 z-[1200] flex items-center justify-center bg-[#04151E]/65 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="google-warning-title">
-            <div className="w-full max-w-md rounded-2xl border border-[#D6A23A]/35 bg-gradient-to-br from-[#0B2735] via-[#0B3445] to-[#071F29] p-5 sm:p-6 text-white shadow-2xl">
-              <div className="flex items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#D6A23A]/40 bg-[#D6A23A]/15 text-[#E9C16F]">
-                  <AlertTriangle className="h-5 w-5" />
-                </div>
-                <div>
-                  <p className="text-[10px] font-black uppercase tracking-[0.16em] text-[#E9C16F]">Google Maps</p>
-                  <h4 id="google-warning-title" className="mt-0.5 text-base font-black leading-snug">Voertuigspecifieke route</h4>
-                </div>
-              </div>
-              <p className="mt-3 text-xs leading-relaxed text-white/75">
-                Let op: Google Maps houdt geen rekening met camper- of caravanafmetingen (hoogte, breedte, lengte en gewicht). Wil je toch in Google Maps openen? Gebruik anders de GPX-export voor een voertuiggeoptimaliseerde route.
-              </p>
-              <div className="mt-5 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setGoogleWarningOpen(false)}
-                  className="rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-xs font-black text-white hover:bg-white/20 cursor-pointer"
-                >
-                  Annuleren
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setGoogleWarningOpen(false); openGoogleMapsUrl(); }}
-                  className="rounded-xl bg-gradient-to-r from-[#E9C16F] to-[#D6A23A] px-4 py-2.5 text-xs font-black text-[#0B2735] hover:brightness-105 shadow-lg cursor-pointer"
-                >
-                  Toch openen
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        <NavigatieKeuzeModal
+          open={navModalOpen}
+          modus={navModalModus}
+          context={navContext}
+          standaard={navStandaard}
+          onStandaardChange={wijzigNavStandaard}
+          onNavigeer={(app) => {
+            if (navContext) openNavigatieApp(app, navContext.doel);
+            setNavModalOpen(false);
+          }}
+          onGpx={() => {
+            setNavModalOpen(false);
+            onExportGpx?.();
+          }}
+          onOpenInstellingen={() => setNavModalModus('instellingen')}
+          onClose={() => setNavModalOpen(false)}
+        />
       </div>
     );
   }
@@ -2340,15 +2425,51 @@ export default function InteractieveKaart({
             </div>
           )}
 
-          <div className="absolute bottom-3 right-3 z-[400]">
+          <div className="absolute bottom-3 right-3 z-[400] flex items-center gap-1.5">
             <button
-              onClick={openGoogleMapsDirections}
-              className="bg-[#0B7A7B] hover:bg-teal-700 text-white font-extrabold px-4 py-2.5 rounded-xl text-xs shadow-xl flex items-center gap-2 transition border border-white/20"
+              type="button"
+              onClick={() => openRouteNavigatie(false)}
+              className="bg-[#0B7A7B] hover:bg-teal-700 text-white font-extrabold px-4 py-2.5 rounded-xl text-xs shadow-xl flex items-center gap-2 transition border border-white/20 cursor-pointer"
             >
-              <span>Open in Google Maps</span>
+              <span>{navStandaard ? `Navigeer met ${navigatieAppInfo(navStandaard).label}` : 'Navigeer'}</span>
               <ExternalLink className="w-4 h-4" />
             </button>
+            <button
+              type="button"
+              onClick={() => openRouteNavigatie(true)}
+              aria-label="Kies navigatie-app"
+              title="Kies navigatie-app"
+              className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0B7A7B] text-white shadow-xl border border-white/20 hover:bg-teal-700 transition cursor-pointer"
+            >
+              <ChevronDown className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => { setNavModalModus('instellingen'); setNavModalOpen(true); }}
+              aria-label="Navigatie-instellingen"
+              title="Navigatie-instellingen"
+              className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/95 text-[#0B2735] shadow-xl border border-gray-200 hover:bg-white transition cursor-pointer"
+            >
+              <SettingsIcon className="w-4 h-4" />
+            </button>
           </div>
+          <NavigatieKeuzeModal
+            open={navModalOpen}
+            modus={navModalModus}
+            context={navContext}
+            standaard={navStandaard}
+            onStandaardChange={wijzigNavStandaard}
+            onNavigeer={(app) => {
+              if (navContext) openNavigatieApp(app, navContext.doel);
+              setNavModalOpen(false);
+            }}
+            onGpx={() => {
+              setNavModalOpen(false);
+              onExportGpx?.();
+            }}
+            onOpenInstellingen={() => setNavModalModus('instellingen')}
+            onClose={() => setNavModalOpen(false)}
+          />
         </div>
 
         {/* Legenda — Premium */}

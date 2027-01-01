@@ -2989,6 +2989,7 @@ export default function ReisplannerPage() {
           actieveDagDetail={actieveDagDetail}
           setActieveDagDetail={setActieveDagDetail}
           onUpdateDag={handleUpdateDag}
+          profiel={profiel}
         />
       )}
 

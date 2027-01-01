@@ -116,6 +116,8 @@ import {
 } from './chatwizard/constants';
 import { maakRouteVoertuigContext } from '@/lib/route-voertuig';
 import { kiesVoertuigFoto, VOERTUIG_FOTO_FALLBACK } from '@/lib/voertuig-fotos';
+import NavigatieKeuzeModal, { useNavigatieVoorkeur, type NavigatieContext } from './navigatie-keuzemodal';
+import { bouwNavigatieUrl, heeftVoertuigBeperkingen, voertuigAfmetingenSamenvatting, type NavigatieDoel, type NavigatiePunt } from '@/lib/navigatie-apps';
 import {
   berekenReisbudget,
   normaliseerReisbudget,
@@ -806,6 +808,10 @@ export default function ReisDashboard({
   const [showDayEditModal, setShowDayEditModal] = useState<number | null>(null);
   const [showHighlightModal, setShowHighlightModal] = useState(false);
   const [showCampingsModal, setShowCampingsModal] = useState(false);
+  const { standaard: navStandaard, wijzigStandaard: wijzigNavStandaard } = useNavigatieVoorkeur();
+  const [navModalOpen, setNavModalOpen] = useState(false);
+  const [navModalModus, setNavModalModus] = useState<'keuze' | 'instellingen'>('keuze');
+  const [navContext, setNavContext] = useState<NavigatieContext | null>(null);
   const [ladenCampings, setLadenCampings] = useState(false);
   const [showCommandPalette, setShowCommandPalette] = useState(false);
   const [commandQuery, setCommandQuery] = useState('');
@@ -2297,7 +2303,25 @@ export default function ReisDashboard({
       : '';
     const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="RoadXplorer" xmlns="http://www.topografix.com/GPX/1/1">\n  <metadata><name>${xmlEscape(`Reis naar ${bestemming}`)}</name><desc>${xmlEscape('Indicatieve route berekend met het gekozen voertuigprofiel. Controleer altijd borden, hoogte- en gewichtsbeperkingen ter plaatse; bij herberekenen in een externe app kunnen voertuigbeperkingen verloren gaan.')}</desc></metadata>\n${wpt.join('\n')}\n${trk}\n</gpx>\n`;
     downloadBlob(`Roadtrip-${bestemming.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'reis'}.gpx`, gpx, 'application/gpx+xml');
-    setToast('GPX-route gedownload — open in je navigatie-app');
+    setToast('GPX-route gedownload — importeer in TomTom GO Camper, Sygic of CoPilot');
+  };
+
+  const openNavigatieVoorStop = (punt: NavigatiePunt) => {
+    const doel: NavigatieDoel = { destination: punt, volledigeRoute: false };
+    const waarschuwing = heeftVoertuigBeperkingen(profiel);
+    setNavContext({
+      titel: punt.label || punt.query || 'bestemming',
+      doel,
+      voertuigSamenvatting: voertuigAfmetingenSamenvatting(profiel),
+      voertuigWaarschuwing: waarschuwing,
+      gpxBeschikbaar: false,
+    });
+    if (navStandaard && (!waarschuwing || navStandaard === 'osmand')) {
+      window.open(bouwNavigatieUrl(navStandaard, doel), '_blank', 'noopener,noreferrer');
+      return;
+    }
+    setNavModalModus('keuze');
+    setNavModalOpen(true);
   };
 
   const handleDownloadOfflineBundel = async () => {
@@ -3627,6 +3651,7 @@ export default function ReisDashboard({
               }
             }}
             onAddHighlight={addHighlightToDag}
+            onExportGpx={handleExportGpx}
             variant="dashboard"
             landen={profiel?.multiCountryLijst || []}
             voertuig={maakRouteVoertuigContext(profiel || {})}
@@ -3947,6 +3972,7 @@ export default function ReisDashboard({
                       { label: 'Opslaan', hint: 'Beheer', icon: Database, run: () => handleSaveRoute() },
                       { label: 'Exporteer PDF', hint: 'Delen', icon: DownloadIcon, run: () => handleExportPdf() },
                       { label: 'Exporteer GPX-route', hint: 'Delen', icon: Navigation, run: () => handleExportGpx() },
+                      { label: 'Navigatie-instellingen', hint: 'Navigatie', icon: Compass, run: () => { setNavModalModus('instellingen'); setNavModalOpen(true); } },
                       { label: 'Offline reisbundel', hint: 'Offline', icon: WifiOff, run: () => handleDownloadOfflineBundel() },
                       { label: 'Reis delen', hint: 'Delen', icon: Share2, run: () => handleShare() },
                     ]
@@ -4000,6 +4026,15 @@ export default function ReisDashboard({
               >
                 <Navigation className="w-4 h-4 text-[#0B7A7B]" />
                 <span>GPX-route</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => { setNavModalModus('instellingen'); setNavModalOpen(true); }}
+                className="bg-white hover:bg-[#F0F7F8] text-[#0B2735] border border-gray-200 hover:border-[#0B7A7B] p-3 rounded-xl transition flex items-center justify-center gap-1.5 shadow-2xs text-center cursor-pointer min-h-[44px]"
+              >
+                <Compass className="w-4 h-4 text-[#0B7A7B]" />
+                <span>Navigatie-app</span>
               </button>
 
             </div>
@@ -4409,10 +4444,18 @@ export default function ReisDashboard({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(hl.naam + ' ' + bestemming)}`, '_blank')}
+                                onClick={() => {
+                                  const lat = Number(hl.lat ?? hl.latitude);
+                                  const lng = Number(hl.lng ?? hl.lon ?? hl.longitude);
+                                  openNavigatieVoorStop({
+                                    ...(Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : {}),
+                                    query: `${hl.naam} ${bestemming}`,
+                                    label: hl.naam,
+                                  });
+                                }}
                                 className="p-1.5 text-gray-400 hover:text-black border border-gray-200 rounded-lg"
-                                title="Bekijk in Google Maps"
-                                aria-label="Bekijk in Google Maps"
+                                title={`Navigeer naar ${hl.naam}`}
+                                aria-label={`Navigeer naar ${hl.naam}`}
                               >
                                 <ExternalLink className="w-3.5 h-3.5" />
                               </button>
@@ -6228,6 +6271,24 @@ export default function ReisDashboard({
       {/* ============================================================== */}
       {/* MODAL: REISVERHAAL & FOTO'S                                    */}
       {/* ============================================================== */}
+      <NavigatieKeuzeModal
+        open={navModalOpen}
+        modus={navModalModus}
+        context={navContext}
+        standaard={navStandaard}
+        onStandaardChange={wijzigNavStandaard}
+        onNavigeer={(app) => {
+          if (navContext) window.open(bouwNavigatieUrl(app, navContext.doel), '_blank', 'noopener,noreferrer');
+          setNavModalOpen(false);
+        }}
+        onGpx={() => {
+          setNavModalOpen(false);
+          void handleExportGpx();
+        }}
+        onOpenInstellingen={() => setNavModalModus('instellingen')}
+        onClose={() => setNavModalOpen(false)}
+      />
+
       {showVerhaalModal && (
         <ReisverhaalModal
           open={showVerhaalModal}
