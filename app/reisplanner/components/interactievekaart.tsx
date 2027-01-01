@@ -1429,7 +1429,7 @@ export default function InteractieveKaart({
               </div>
             </div>
           </div>
-          <div class="rex-popup-text">${esc(h.beschrijving || 'Mooie bezienswaardigheid op de bestemming.')}</div>
+          ${h.beschrijving ? `<div class="rex-popup-text">${esc(h.beschrijving)}</div>` : ''}
           ${ferryWarning}
           <div style="display:flex; gap:6px; align-items:center; margin-top:9px;">
             <select class="rex-popup-select" data-role="day">${options}</select>

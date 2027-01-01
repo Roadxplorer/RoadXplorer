@@ -2634,6 +2634,41 @@ export default function ReisDashboard({
       .filter(Boolean);
     return (metFoto[0] as string) || null;
   }, [highlightsLijst, highlightFotoOverrides]);
+  // Zelfde foto's als de bestemmingsgids doorgeven aan de routekaart-popups.
+  const highlightsVoorKaart = useMemo(
+    () => highlightsLijst.map((hl: any) => {
+      const key = String(hl?.naam || hl?.titel || '').toLowerCase().trim();
+      const foto = highlightFotoOverrides[key];
+      return foto ? { ...hl, foto } : hl;
+    }),
+    [highlightsLijst, highlightFotoOverrides]
+  );
+  const dagLijstVoorKaart = useMemo(
+    () => dagLijst.map((dag: any) => ({
+      ...dag,
+      ...(Array.isArray(dag?.extraHighlights)
+        ? {
+            extraHighlights: dag.extraHighlights.map((hl: any) => {
+              const key = String(hl?.naam || hl?.titel || '').toLowerCase().trim();
+              const foto = highlightFotoOverrides[key];
+              return foto ? { ...hl, foto } : hl;
+            }),
+          }
+        : {}),
+    })),
+    [dagLijst, highlightFotoOverrides]
+  );
+  const wandelingenInGids = useMemo(
+    () => dagLijst.flatMap((dag: any, idx: number) =>
+      getConcreteWandelingen(dag?.wandeling).map((wandeling) => ({
+        ...wandeling,
+        dagIdx: idx,
+        dagNr: dag?.dagNr || `Dag ${idx + 1}`,
+        dagTitel: dag?.titel || `${dag?.startpunt || ''} → ${dag?.eindpunt || ''}`,
+      }))
+    ),
+    [dagLijst]
+  );
   // Hero-achtergrond: gebruik de bestemmingsfoto, met een werkende fallback
   // (dag-, highlight- of standaardfoto) zodra een bron niet laadt.
   const heroFallback =
@@ -3569,8 +3604,8 @@ export default function ReisDashboard({
           <InteractieveKaart
             vertrek={vertrek}
             bestemming={bestemming}
-            dagLijst={dagLijst}
-            bezienswaardigheden={highlightsLijst}
+            dagLijst={dagLijstVoorKaart}
+            bezienswaardigheden={highlightsVoorKaart}
             reisvoorzieningen={profiel?.reisvoorzieningen || []}
             onReisvoorzieningenChange={async (reisvoorzieningen) => {
               if (onUpdateReisvoorzieningen) await onUpdateReisvoorzieningen(reisvoorzieningen);
@@ -4232,6 +4267,74 @@ export default function ReisDashboard({
 
             {/* Lijst met bezienswaardigheden */}
             <div className="p-5 space-y-4 overflow-y-auto">
+              {(() => {
+                const zoek = highlightSearchQuery.trim().toLowerCase();
+                const toonWandelsectie = wandelingenInGids.length > 0
+                  && highlightStatusFilter !== 'beschikbaar'
+                  && (highlightFilter === 'Alle' || /wandel/i.test(highlightFilter));
+                const zichtbareWandelingen = wandelingenInGids.filter((wandeling) => (
+                  !zoek
+                  || `${wandeling.naam} ${wandeling.startpunt || ''} ${wandeling.locatie || ''} ${wandeling.beschrijving || ''} ${wandeling.dagNr || ''}`.toLowerCase().includes(zoek)
+                ));
+                if (!toonWandelsectie || zichtbareWandelingen.length === 0) return null;
+                return (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-[#0B7A7B]">
+                        <Footprints className="h-3.5 w-3.5" /> Wandelingen in jullie dagplanning
+                      </p>
+                      <span className="text-[10px] font-bold text-gray-400">{zichtbareWandelingen.length}</span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                      {zichtbareWandelingen.map((wandeling, wandelIdx) => {
+                        const routeInfo = [
+                          wandeling.duur,
+                          typeof wandeling.afstandKm === 'number' ? `${wandeling.afstandKm} km` : null,
+                          wandeling.intensiteit,
+                        ].filter(Boolean).join(' · ');
+                        const wandelFotoRuw = (wandeling as any).foto;
+                        const wandelFoto = typeof wandelFotoRuw === 'string' && /^https?:\/\//i.test(wandelFotoRuw)
+                          ? wandelFotoRuw
+                          : null;
+                        return (
+                          <div key={`wandel-${wandelIdx}-${wandeling.naam}`} className="flex gap-3.5 rounded-2xl border border-amber-200 bg-amber-50/50 p-3.5 shadow-2xs">
+                            <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-amber-200/70 bg-gradient-to-br from-amber-100 to-amber-50 text-amber-800">
+                              <Footprints className="h-6 w-6" />
+                              {wandelFoto ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={wandelFoto}
+                                  alt={wandeling.naam}
+                                  loading="lazy"
+                                  decoding="async"
+                                  className="absolute inset-0 h-full w-full object-cover"
+                                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                />
+                              ) : null}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-start justify-between gap-2">
+                                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#9A6B16]">Wandeling</span>
+                                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[9px] font-extrabold text-amber-900">{wandeling.dagNr}</span>
+                              </div>
+                              <h4 className="mt-0.5 truncate text-xs font-extrabold text-[#0B2735]">{wandeling.naam}</h4>
+                              {(wandeling.startpunt || wandeling.locatie) && (
+                                <p className="mt-0.5 flex items-center gap-1 text-[10px] font-semibold text-gray-500">
+                                  <MapPin className="h-3 w-3 shrink-0" /> {wandeling.startpunt || wandeling.locatie}
+                                </p>
+                              )}
+                              {wandeling.beschrijving && (
+                                <p className="mt-1 line-clamp-3 text-[11px] leading-snug text-gray-600">{wandeling.beschrijving}</p>
+                              )}
+                              {routeInfo && <p className="mt-1.5 text-[10px] font-bold text-[#0B7A7B]">{routeInfo}</p>}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
               {gefilterdeHighlights.length === 0 ? (
                 <div className="text-center py-12 text-gray-500 space-y-2">
                   <p className="font-bold text-sm">Geen bezienswaardigheden gevonden voor deze filters.</p>
@@ -4299,7 +4402,7 @@ export default function ReisDashboard({
                                 </span>
                               ) : (
                                 <span className="text-[10px] font-bold bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full">
-                                  ★ Voeg toe aan dag
+                                  Nog niet gepland
                                 </span>
                               )}
                             </div>
@@ -4324,11 +4427,11 @@ export default function ReisDashboard({
                             )}
                             <select
                               id={`sel-hl-modal-${idx}`}
-                              defaultValue={isPlanned ? plannedDayIdx : aanbevolen?.dagIdx ?? ''}
+                              defaultValue={isPlanned ? plannedDayIdx : ''}
                               aria-label="Kies een dag"
                               className="w-full bg-gray-50 border border-gray-200 rounded-lg px-2 py-1.5 text-[11px] font-bold text-[#0B2735] outline-none"
                             >
-                              {!isPlanned && !aanbevolen && dagLijst.length > 0 && <option value="">Selecteer dag</option>}
+                              {!isPlanned && dagLijst.length > 0 && <option value="">Nog niet gepland</option>}
                               {dagLijst.length === 0 && <option value="">Geen dagen</option>}
                               {dagLijst.map((d, i) => (
                                 <option key={i} value={i}>
@@ -4341,11 +4444,14 @@ export default function ReisDashboard({
                                 type="button"
                                 onClick={() => {
                                   const sel = document.getElementById(`sel-hl-modal-${idx}`) as HTMLSelectElement;
-                                  if (!sel || sel.value === '') {
-                                    setToast('Selecteer eerst een dag');
+                                  const gekozenDag = sel && sel.value !== ''
+                                    ? Number(sel.value)
+                                    : aanbevolen?.dagIdx;
+                                  if (gekozenDag === undefined || !dagLijst[gekozenDag]) {
+                                    setToast('Kies eerst een dag');
                                     return;
                                   }
-                                  addHighlightToDag(Number(sel.value), hl);
+                                  addHighlightToDag(gekozenDag, hl);
                                 }}
                                 className="flex-1 bg-[#0B7A7B] hover:bg-teal-700 text-white text-[11px] font-extrabold px-3 py-1.5 rounded-lg cursor-pointer whitespace-nowrap shadow-xs"
                               >
