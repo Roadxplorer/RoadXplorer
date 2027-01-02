@@ -20,6 +20,7 @@ interface LiveKaartProps {
   toonAlleLabels?: boolean;
   destinationLabel?: string;
   routeStats?: { distanceKm?: number | null; durationMin?: number | null; estimated?: boolean } | null;
+  routeStatsLabel?: string;
   statsBottom?: number;
   voertuigSoort?: 'camper' | 'auto' | 'caravan';
 }
@@ -747,7 +748,7 @@ function KaartLabelsOverlay({
   );
 }
 
-export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7, highlights = [], dagen = 0, topPadding = 64, bottomPadding = 128, isRoundTripPreview = false, toonAlleLabels = false, destinationLabel, routeStats = null, statsBottom = 12, voertuigSoort = 'camper' }: LiveKaartProps) {
+export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7, highlights = [], dagen = 0, topPadding = 64, bottomPadding = 128, isRoundTripPreview = false, toonAlleLabels = false, destinationLabel, routeStats = null, routeStatsLabel, statsBottom = 12, voertuigSoort = 'camper' }: LiveKaartProps) {
   const routeLegs = useMemo(
     () => createRouteLegs(routeCoords, isRoundTripPreview, !toonAlleLabels),
     [routeCoords, isRoundTripPreview, toonAlleLabels]
@@ -827,7 +828,22 @@ export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7
 
       {(routeStats?.distanceKm != null || routeStats?.durationMin != null) && routeCoords.length >= 2 && (
         <div className="pointer-events-none absolute inset-x-3 z-[500] flex justify-start" style={{ bottom: statsBottom }}>
-          <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-[#061923]/65 px-4 py-2 text-[11px] font-extrabold text-white shadow-[0_16px_36px_-16px_rgba(0,0,0,0.7)] backdrop-blur-xl">
+          <div
+            className="flex items-center gap-3 rounded-2xl border border-white/15 bg-[#061923]/65 px-4 py-2 text-[11px] font-extrabold text-white shadow-[0_16px_36px_-16px_rgba(0,0,0,0.7)] backdrop-blur-xl"
+            title={routeStatsLabel === 'Directe route'
+              ? 'Directe route vertrekpunt → bestemming'
+              : routeStatsLabel === 'Totale route'
+                ? 'Totale route over alle dagetappes'
+                : undefined}
+          >
+            {routeStatsLabel && (
+              <>
+                <span className="whitespace-nowrap text-[10px] font-extrabold uppercase tracking-wider text-white/65">
+                  {routeStatsLabel}
+                </span>
+                <span className="h-3.5 w-px bg-white/20" aria-hidden="true" />
+              </>
+            )}
             {routeStats?.durationMin != null && (
               <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><Clock className="h-3.5 w-3.5 text-[#E9C16F]" />{routeStats.estimated ? '± ' : ''}{formatReistijd(routeStats.durationMin)} rijden</span>
             )}

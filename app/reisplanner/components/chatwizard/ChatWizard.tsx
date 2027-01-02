@@ -151,7 +151,8 @@ export default function ChatWizard({
   // ----- State, refs en gedeelde sessie -----
   // Het fullscreen "live reisverslag" (ReXLiveJourney) verschijnt pas zodra
   // iedereen heeft bevestigd en de generatie echt loopt (status 'generating').
-  const toonGeneratieScherm = Boolean(isPlanningGenereren || (isSharedMode && generationInfo?.status === 'generating') || generationError);
+  const isFeitelijkAanHetGenereren = Boolean(isPlanningGenereren || (isSharedMode && generationInfo?.status === 'generating'));
+  const toonGeneratieScherm = Boolean(isFeitelijkAanHetGenereren || generationError);
   const eigenGeneratieNaam = (eigenNaam || '').trim();
   const eigenGeneratieBevestigd = Boolean(
     isSharedMode
@@ -467,19 +468,26 @@ export default function ChatWizard({
   }, [reisStijl, startpuntQuery, eindpuntQuery, geocodeBestemming, setProfiel]);
 
   // Bouw de kaart uitsluitend uit locatiegegevens van de reiziger en de AI-planning.
-  const journeyData = React.useMemo<JourneyData>(() => buildJourneyPreview({
-    profiel,
-    bestemmingCoords,
-    reisStartCoords,
-    displayBestemming,
-    displayVertrek,
-    countryImages,
-    reisStijl,
-    bestemmingLabel,
-    eindpuntQuery,
-    startpuntQuery,
-    meerlandenLijst,
-  }), [profiel, bestemmingCoords, reisStartCoords, displayBestemming, displayVertrek, countryImages, reisStijl, bestemmingLabel, eindpuntQuery, startpuntQuery, meerlandenLijst]);
+  // Tijdens actieve generatie mag een oude planning geen route/afstand tonen:
+  // gebruik dan alleen vertrekpunt en bestemming als directe preview.
+  const journeyData = React.useMemo<JourneyData>(() => {
+    const profielVoorJourney = isFeitelijkAanHetGenereren
+      ? { ...profiel, dagPlanningsLijst: [], interessanteBezienswaardighedenKaart: [] }
+      : profiel;
+    return buildJourneyPreview({
+      profiel: profielVoorJourney,
+      bestemmingCoords,
+      reisStartCoords,
+      displayBestemming,
+      displayVertrek,
+      countryImages,
+      reisStijl,
+      bestemmingLabel,
+      eindpuntQuery,
+      startpuntQuery,
+      meerlandenLijst,
+    });
+  }, [profiel, isFeitelijkAanHetGenereren, bestemmingCoords, reisStartCoords, displayBestemming, displayVertrek, countryImages, reisStijl, bestemmingLabel, eindpuntQuery, startpuntQuery, meerlandenLijst]);
 
   // Houd de kaartreferentie stabiel zolang de inhoud gelijk blijft: voorkomt
   // flikker/herstart van route-, camper- en markeranimaties bij bevestigingen.

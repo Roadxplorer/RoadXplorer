@@ -1115,6 +1115,26 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
       const isDeel = deelStart > 1 || deelEind < totaalDagen;
       const deelAantal = deelEind - deelStart + 1;
       const vorigeEindpunt = typeof body.vorigeEindpunt === 'string' ? body.vorigeEindpunt.trim().slice(0, 120) : '';
+      const eerdereDagen: Array<{
+        dagNr: string;
+        etappeType: string;
+        startpunt: string;
+        eindpunt: string;
+        eindpuntLat?: number;
+        eindpuntLng?: number;
+      }> = Array.isArray(body.eerdereDagen)
+        ? (body.eerdereDagen as any[]).slice(-60).map((d: any) => {
+            const lat = Number(d?.eindpuntLat);
+            const lng = Number(d?.eindpuntLng);
+            return {
+              dagNr: String(d?.dagNr || '').trim().slice(0, 40),
+              etappeType: String(d?.etappeType || '').trim().toLowerCase().slice(0, 20),
+              startpunt: String(d?.startpunt || '').trim().slice(0, 80),
+              eindpunt: String(d?.eindpunt || '').trim().slice(0, 80),
+              ...(Number.isFinite(lat) && Number.isFinite(lng) ? { eindpuntLat: lat, eindpuntLng: lng } : {}),
+            };
+          }).filter((d: any) => d.dagNr || d.startpunt || d.eindpunt)
+        : [];
       const routeStijl = sanitizedProfiel?.gekozenRouteOptie || 'De Natuur & Scenic Route';
       
       const vertrek = sanitizedProfiel?.vertrekLocatie || 'Nederland (Utrecht)';
@@ -1213,6 +1233,30 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
           : reistempoRaw === 'reis_is_de_vakantie'
             ? `DE REIS IS DE VAKANTIE: behandel ${richtingTekst} als vakantiedagen met kortere, mooie etappes en plan op die doorreis-/terugreisdagen de absolute highlights die op de route liggen en passen bij de gekozen wensen/interesses/sfeer (maximaal 2 per doorreisdag). De maximale doorreistijd (${maxRijHeen} uur per dag) is het dagbudget tot de EERSTE camping/hotel/B&B: trek de bezoektijd van de highlights af van ${maxRijHeen} uur en rijd met de overgebleven uren naar de eerste overnachting. Voorwaarde: rijUren + bezoektijd(highlights) <= ${maxRijHeen}. Benut het dagbudget vrijwel volledig (rijUren + bezoektijd minimaal ${Math.max(1, maxRijHeen - 1.5)} uur) en plan highlights op de route; als er geen passende highlight is, rijd door naar de eerste overnachting op ongeveer ${maxRijHeen} uur. Binnen dezelfde totale reisduur (${aantalDagen} dagen) mogen meer dagen aan de heen-/terugreis worden besteed; het aantal nachten op de eindbestemming mag daarvoor afnemen. Houd start-/einddatum en totaal aantal dagen gelijk.`
             : '';
+      const returnTempo = reistempoToepassingRaw === 'heen' ? '' : reistempoRaw;
+      const reisritmeKort = String(reisritme || '').toLowerCase();
+      const ritmeTerugInstructie = reisritmeKort.includes('rustig')
+        ? 'Het gekozen reisritme is Rustig: plan kortere terugreisetappes en liever een extra tussenstop dan lange rijdagen.'
+        : reisritmeKort.includes('actief')
+          ? 'Het gekozen reisritme is Actief: terugreisdagen mogen strak gepland worden, maar houd altijd rijUren <= de maximale doorreistijd.'
+          : 'Het gekozen reisritme is Evenwichtig: houd een gezond evenwicht tussen rijtijd en rust op de terugreis.';
+      const terugreisInstructie = isFlyDrive
+        ? ''
+        : [
+            `De reis is een rondreis en eindigt altijd weer in ${vertrek}.`,
+            `Reserveer voldoende aaneengesloten dagen met etappeType "terugreis" om binnen maximaal ${maxRijHeen} uur per dag thuis te komen; begin met terugreizen voordat de laatste dag aanbreekt als de afstand dat vereist. De allerlaatste dag eindigt in ${vertrek}.`,
+            returnTempo === 'snel_op_bestemming'
+              ? 'Kies voor de terugreis de snelste, efficiëntste corridor naar huis; dezelfde route als de heenreis is toegestaan. Geen omwegen en geen extraHighlights op terugreisdagen.'
+              : returnTempo === 'leuke_tussenstops'
+                ? 'Kies voor de terugreis waar redelijk een andere logische corridor dan de heenreis en herhaal geen overnachtingsplaatsen van de heenreis. Maximaal 1 absolute highlight per terugreisdag en alleen als die op de route ligt zonder omweg.'
+                : returnTempo === 'reis_is_de_vakantie'
+                  ? 'Plan de terugreis als vakantieroute via een duidelijk andere corridor/regio dan de heenreis, met maximaal 2 highlights per terugreisdag en zonder overnachtingsplaatsen van de heenreis te herhalen. Binnen dezelfde totale reisduur mogen meer dagen naar de terugreis gaan; het totale aantal dagen blijft gelijk.'
+                  : 'Kies voor de terugreis een efficiënte corridor naar huis en herhaal geen onnodige omwegen; highlights alleen conform de algemene regels.',
+            ritmeTerugInstructie,
+          ].join(' ');
+      const eerdereRouteTekst = eerdereDagen.length > 0
+        ? `\n\nEERDER GEPLANDE DAGEN (${eerdereDagen.length}):\n${eerdereDagen.map((d) => `- ${d.dagNr || 'Dag'}${d.etappeType ? ` [${d.etappeType}]` : ''}: ${d.startpunt || '?'} → ${d.eindpunt || '?'}`).join('\n')}\n- De laatste dag van de totale reis eindigt weer in ${vertrek}. Herhaal op terugreisdagen geen overnachtingsplaatsen uit deze lijst, tenzij het vertrekpunt is en het reistempo een directe terugreis voorschrijft.`
+        : '';
       const campingStrategie = (['alles', 'mix', 'afwisselend', 'geen'].includes(String(sanitizedProfiel?.campingStrategie))
         ? sanitizedProfiel.campingStrategie
         : null) as 'alles' | 'mix' | 'afwisselend' | 'geen' | null;
@@ -1349,7 +1393,7 @@ Antwoord uitsluitend als pure JSON (geen \`\`\`json markdown):
         : '';
 
       const prompt = `Je bent ReX, de exclusieve AI-roadtrip-expert en gecertificeerd route-architect van RoadXplorer.
-Genereer een ultra-realistische, zeer gedetailleerde en complete dag-tot-dag camper reisplanning van exact ${isDeel ? totaalDagen : aantalDagen} dagen ${introRegio} voor de reiziger.${deelInstructie}
+Genereer een ultra-realistische, zeer gedetailleerde en complete dag-tot-dag camper reisplanning van exact ${isDeel ? totaalDagen : aantalDagen} dagen ${introRegio} voor de reiziger.${deelInstructie}${eerdereRouteTekst}
 ${reisPeriodeKlimaatTekst(profiel?.startDatum, profiel?.eindDatum)}
 
 BELANGRIJK — OVERNACHTINGEN: Kies GEEN campings, camperplaatsen, hotels, B&B's of vakantiehuizen en verzin GEEN overnachtingscoördinaten. Laat "acsiCamping" in elke dag null/leeg (of weg) en laat "reisvoorzieningen" leeg. De server vult echte, geverifieerde overnachtingen en voorzieningen uit D1/TradeTracker en OpenStreetMap in.
@@ -1377,6 +1421,7 @@ GEKOZEN ROUTESTIJL & SFEER:
 - Gewenst dagritme (reisritme): ${reisritme} ${reisritme.toLowerCase().includes('rustig') ? '(LET OP: Rustig tempo gewenst! Plan waar logisch 2 opeenvolgende nachten op dezelfde camping zodat een dag een rustige lokale verkenningsdag wordt met weinig kilometers).' : ''}${reistempoInstructie ? ' (BELANGRIJK: op toepasselijke doorreis-/terugreisdagen gaat de verplichte reistempo-regel hieronder vóór dit algemene dagritme.)' : ''}
 ${isFlyDrive ? '' : `- Gekozen reistempo (routekarakter): ${reistempoLabel}${reistempoRaw === 'reis_is_de_vakantie' ? ` — toepassen op ${richtingTekst}` : ''}`}
 ${reistempoInstructie ? `- Reistempo-regel (verplicht): ${reistempoInstructie}` : ''}
+${terugreisInstructie ? `- Terugreis naar vertrekpunt (verplicht): ${terugreisInstructie}` : ''}
 - Campingvoorkeur: ${campingVoorkeur}
 - Tolwegenvoorkeur: ${tolwegenVoorkeur}
 ${isSteden ? '- De reiziger heeft voorkeur voor steden/cultuur: kies overnachtingen en camperparkings die goed bereikbaar zijn voor stadsbezoeken, met P+R of openbaar vervoer naar het centrum.' : ''}
@@ -1396,7 +1441,7 @@ ${campingStrategie === 'afwisselend' ? `- Campingdagen: dag ${campingDagen.join(
 ${!metCampings && !metHotels ? '- Campings en hotels: NIET meenemen in de planning (geen acsiCamping/overnachtingen; alleen route, etappes en highlights).' : ''}
 
 STRIKTE EISEN VOOR RIJKE OUTPUT:
-1. Exact ${aantalDagen} opeenvolgende dagen in "dagPlanningsLijst". Dag 1 start in ${isFlyDrive ? aankomst : vertrek}. Eindpunt is ${isFlyDrive ? vertrek : landen}. Vul per dag ook "eindpuntLat" en "eindpuntLng" met de ECHTE GPS-coördinaten van het dag-eindpunt. Zet per dag "etappeType" exact op "doorreis", "bestemming" of "terugreis": "doorreis" = reisdag op weg naar de hoofd(bestemming) vóór de eerste overnachting op bestemming; "terugreis" = reisdag terug naar huis; "bestemming" = verblijfs-/verkenningsdag op bestemming of tussenstop in een meerlandenreis. De allerlaatste dag van de totale reis (Dag ${totaalDagen}) is altijd "terugreis".
+1. Exact ${aantalDagen} opeenvolgende dagen in "dagPlanningsLijst". ${isFlyDrive ? `Dag 1 start in ${aankomst}. Eindpunt is ${vertrek}.` : `Dag 1 start in ${vertrek} en de laatste dag eindigt weer in ${vertrek} (rondreis).`} Vul per dag ook "eindpuntLat" en "eindpuntLng" met de ECHTE GPS-coördinaten van het dag-eindpunt. Zet per dag "etappeType" exact op "doorreis", "bestemming" of "terugreis": "doorreis" = reisdag op weg naar de hoofd(bestemming) vóór de eerste overnachting op bestemming; "terugreis" = reisdag terug naar huis; "bestemming" = verblijfs-/verkenningsdag op bestemming of tussenstop in een meerlandenreis. De allerlaatste dag van de totale reis (Dag ${totaalDagen}) is altijd "terugreis".${isFlyDrive ? '' : ` Plan zo veel terugreisdagen als nodig is om binnen ${maxRijHeen} uur per dag in ${vertrek} terug te zijn.`}
 2. Reële afstanden in kilometers en reële camper-reistijden in uren (campers rijden gemiddeld 75-90 km/u op hoofdwegen).
 3. OVERNACHTINGEN: Kies GEEN campings, hotels, B&B's of vakantiehuizen en verzin GEEN overnachtingscoördinaten. Laat acsiCamping overal weg/null; de server vult echte overnachtingen uit D1/TradeTracker/OpenStreetMap in. De overnachting is altijd de allerlaatste stop van de dag (na ochtend, middag, highlights en wandelingen).
 4. Echte, herkenbare wandelroutes met de officiële trailnaam, een concreet trailhead/startpunt (parkeerplaats of nabijgelegen dorp), reële afstand (km), wandeltijd en intensiteit. Gebruik geen generieke namen zoals "Natuurwandeling" of "Alternatieve wandeling" en verzin geen routes.
@@ -1412,7 +1457,7 @@ STRIKTE EISEN VOOR RIJKE OUTPUT:
       - Comfortniveau: premium voertuigen hoger bij comfortbudget, eenvoudigere bij laag budget.
       - Voertuig moet realistisch rijbaar zijn op de geplande route (bergpassen, smalle wegen, campings).
 11. Laat "reisvoorzieningen" leeg ([]). De server vult echte tankstations, supermarkten, ferries, campings en accommodaties uit OpenStreetMap/D1.
-12. De LAATSTE dag van de totale reis (Dag ${totaalDagen}) is de terugreis; de server vult echte overnachtingen voor de overige dagen in.
+12. De LAATSTE dag van de totale reis (Dag ${totaalDagen}) is de terugreis; de server vult echte overnachtingen voor de overige dagen in.${isFlyDrive ? '' : ` De laatste dag eindigt in ${vertrek} en elke terugreisdag blijft binnen ${maxRijHeen} uur rijden.`}
 13. Laat "acsiCamping" en "affiliateUrl" weg; overnachtingen en boeklinks komen uitsluitend uit geverifieerde serverdata.
 14. Schrijf in "routeKernzin" één kernzin van maximaal 20 woorden die de rode draad van de hele reis samenvat. Zet in "routeRedenen" 3 tot 4 korte redenen waarom je voor dit HELE reisplan hebt gekozen, elk als object { "thema": "route|tempo|overnachting|beleving|praktisch", "titel": "2-4 woorden", "uitleg": "maximaal 15 woorden" }. Dek samen de route/volgorde, het tempo/afstanden, de overnachtingen, de highlights/sfeer en eventueel voertuig/praktisch. Gebruik alleen feiten uit deze planning; verzin geen nieuwe plaatsen of highlights.
 
@@ -1604,8 +1649,13 @@ Verzin niets; gebruik bestaande routes. Lever MINIMAAL ${Math.max(4 - telWandeli
         }
       }
 
+      const dagenVoorTempo = (dagenMetWandelingen as any[]).map(normaliseerDagVerblijf);
+      if (!isFlyDrive && deelEind === totaalDagen && dagenVoorTempo.length > 0) {
+        const laatsteIndex = dagenVoorTempo.length - 1;
+        dagenVoorTempo[laatsteIndex] = { ...dagenVoorTempo[laatsteIndex], etappeType: 'terugreis' };
+      }
       const dagenMetTempo = pasTempoRegelsToeOpDagen(
-        (dagenMetWandelingen as any[]).map(normaliseerDagVerblijf),
+        dagenVoorTempo,
         {
           reistempo: reistempoRaw,
           toepassing: reistempoToepassingRaw,
@@ -1613,6 +1663,22 @@ Verzin niets; gebruik bestaande routes. Lever MINIMAAL ${Math.max(4 - telWandeli
           isLaatsteDagTerugreis: deelEind === totaalDagen,
         }
       );
+      if (!isFlyDrive && deelEind === totaalDagen && dagenMetTempo.length > 0) {
+        const laatsteDag = dagenMetTempo[dagenMetTempo.length - 1];
+        const vertrekNorm = String(vertrek || '').trim().toLowerCase();
+        const laatsteEind = String(laatsteDag?.eindpunt || '').trim().toLowerCase();
+        if (vertrekNorm && laatsteEind && !laatsteEind.includes(vertrekNorm) && !vertrekNorm.includes(laatsteEind)) {
+          console.warn(`Terugreiscontrole: laatste dag eindigt in "${laatsteDag?.eindpunt}" in plaats van vertrekpunt "${vertrek}".`);
+        }
+        const maxUrenTerug = Math.max(1, Number(maxRijHeen) || 6);
+        for (const dag of dagenMetTempo) {
+          if (String(dag?.etappeType || '').toLowerCase() !== 'terugreis') continue;
+          const uren = Number(dag?.rijUren ?? dag?.rijuren ?? dag?.rijtijdUren);
+          if (Number.isFinite(uren) && uren > maxUrenTerug + 0.05) {
+            console.warn(`Terugreiscontrole: ${dag?.dagNr || 'terugreisdag'} duurt ${uren} uur (max ${maxUrenTerug} uur).`);
+          }
+        }
+      }
       const dagenZonderOnnodigeWandelingen = verwijderOnnodigeWandelingen(
         dagenMetTempo,
         profiel?.vertrekLat,

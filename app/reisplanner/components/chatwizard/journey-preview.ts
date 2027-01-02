@@ -97,6 +97,7 @@ export function buildJourneyPreview({
             coordinates: hlCoords,
             type: 'stop',
             image: item.foto || destinationImage,
+            isHighlight: true,
           });
         });
         const coordinates = readCoordinates(day) || readCoordinates(highlight);
@@ -146,6 +147,7 @@ export function buildJourneyPreview({
             coordinates,
             type: 'stop',
             image: highlight.foto || destinationImage,
+            isHighlight: true,
           });
         });
       }

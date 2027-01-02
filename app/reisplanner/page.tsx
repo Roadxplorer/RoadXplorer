@@ -2546,6 +2546,14 @@ export default function ReisplannerPage() {
                 deelEind,
                 totaalDagen,
                 vorigeEindpunt,
+                eerdereDagen: verzameldeDagen.slice(-60).map((d: any) => ({
+                  dagNr: String(d?.dagNr || '').slice(0, 40),
+                  etappeType: String(d?.etappeType || '').slice(0, 20),
+                  startpunt: String(d?.startpunt || '').slice(0, 80),
+                  eindpunt: String(d?.eindpunt || '').slice(0, 80),
+                  eindpuntLat: Number.isFinite(Number(d?.eindpuntLat)) ? Number(d.eindpuntLat) : undefined,
+                  eindpuntLng: Number.isFinite(Number(d?.eindpuntLng)) ? Number(d.eindpuntLng) : undefined,
+                })),
               }),
             });
             clearTimeout(timeoutId);

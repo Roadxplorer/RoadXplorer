@@ -15,6 +15,8 @@ export interface JourneyStop {
   type: 'destination' | 'camping' | 'stop';
   nights?: number;
   image?: string;
+  /** Alleen een marker/bezienswaardigheid, geen waypoint voor de routeberekening. */
+  isHighlight?: boolean;
 }
 
 export interface JourneyData {
@@ -181,6 +183,12 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false, voe
     },
     [journey]
   );
+  const routeStops = useMemo(() => {
+    const stops = journey?.stops || [];
+    const nietHighlight = stops.filter((s) => !s.isHighlight);
+    // Bij een reis met alleen highlights (zonder dagetappes) blijven die de route bepalen.
+    return nietHighlight.length > 0 ? nietHighlight : stops;
+  }, [journey]);
   const routeCoords: [number, number][] = useMemo(() => {
     if (journey?.previewRouteCoordinates?.length) {
       return journey.previewRouteCoordinates.map(
@@ -190,9 +198,9 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false, voe
 
     return [
       ...(journey && heeftCoordinaten(journey.trip.origin.coordinates) && center ? [center] : []),
-      ...(journey?.stops.filter((s) => heeftCoordinaten(s.coordinates)).map((s) => [s.coordinates[1], s.coordinates[0]] as [number, number]) || []),
+      ...(routeStops.filter((s) => heeftCoordinaten(s.coordinates)).map((s) => [s.coordinates[1], s.coordinates[0]] as [number, number]) || []),
     ];
-  }, [journey, center]);
+  }, [journey, center, routeStops]);
   const kaartStops = useMemo(
     () => {
       const stops = journey?.previewRouteCoordinates?.length
@@ -237,13 +245,13 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false, voe
     }
 
     if (originMarker) voegToe(originMarker.coords);
-    (journey?.stops || []).forEach((stop) => {
+    routeStops.forEach((stop) => {
       if (heeftCoordinaten(stop.coordinates)) {
         voegToe([stop.coordinates[1], stop.coordinates[0]]);
       }
     });
     return punten;
-  }, [journey, originMarker]);
+  }, [journey, originMarker, routeStops]);
 
   const [routeStats, setRouteStats] = useState<{ distanceKm: number; durationMin: number; estimated: boolean } | null>(null);
   const routeStatsKey = routePoints.length >= 2
@@ -265,6 +273,8 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false, voe
       setRouteStats(null);
       return;
     }
+    // Oude afstand/tijd niet laten staan terwijl de route voor de nieuwe punten wordt opgehaald.
+    setRouteStats(null);
     const controller = new AbortController();
     fetch('/api/route-stats', {
       method: 'POST',
@@ -437,6 +447,9 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false, voe
           toonAlleLabels={Boolean(journey?.multiCountryPreview)}
           destinationLabel={journey?.multiCountryPreview ? undefined : journey?.trip.destination || undefined}
           routeStats={zichtbareRouteStats}
+          routeStatsLabel={isGenerating || !journey?.stops.some((s) => !s.isHighlight && s.id.startsWith('day-'))
+            ? (journey?.multiCountryPreview ? 'Route-overzicht' : 'Directe route')
+            : 'Totale route'}
           statsBottom={Math.max(12, mapPadding.bottom - 4)}
           voertuigSoort={bepaalAnimatieVoertuig(voertuig)}
         />
