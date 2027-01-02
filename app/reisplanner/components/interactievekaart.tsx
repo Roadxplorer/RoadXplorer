@@ -449,10 +449,16 @@ export default function InteractieveKaart({
       if (!naam) return;
       const norm = naam.toLowerCase();
       const coords = pickCoords(h);
-      const island = h?.island === true || h?.isEiland === true || h?.ferryNodig === true;
       const ferryInfo = [h?.ferryNaam, h?.ferryMaatschappij, h?.ferryVertrekhaven && h?.ferryAankomsthaven ? `${h.ferryVertrekhaven} → ${h.ferryAankomsthaven}` : null]
         .filter(Boolean)
         .join(' · ');
+      // Alleen als echte ferrygegevens bekend zijn is dit een ferryhighlight;
+      // losse AI-vlaggen (bijv. Venetië/San Marco) mogen geen waarschuwing geven.
+      const island = Boolean(ferryInfo) && (
+        h?.island === true || h?.isEiland === true || h?.ferryNodig === true
+        || Boolean(h?.ferryNaam) || Boolean(h?.ferryMaatschappij)
+        || Boolean(h?.ferryVertrekhaven && h?.ferryAankomsthaven)
+      );
       const bestaand = perNaam.get(norm);
       if (bestaand) {
         if (!bestaand.coords && coords) bestaand.coords = coords;

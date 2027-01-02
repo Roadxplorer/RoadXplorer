@@ -73,10 +73,25 @@ export function escapeHerstelHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+const STANDAARD_RESEND_FROM = 'RoadXplorer <noreply@send.roadxplorer.com>';
+
+export function normaliseerResendFrom(raw: string): string {
+  const schoon = String(raw || '')
+    .trim()
+    .replace(/^['"]|['"]$/g, '')
+    .replace(/[\r\n]+/g, ' ')
+    .trim();
+  const alleenEmail = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+  const metNaam = /^[^<>]+<[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>$/;
+  if (alleenEmail.test(schoon) || metNaam.test(schoon)) return schoon;
+  if (schoon) console.warn('RESEND_FROM heeft een ongeldig formaat; standaard afzender wordt gebruikt.');
+  return STANDAARD_RESEND_FROM;
+}
+
 export function resendConfig(): { apiKey: string; from: string } | null {
   const apiKey = envWaarde('RESEND_API_KEY');
   if (!apiKey) return null;
-  return { apiKey, from: envWaarde('RESEND_FROM') || 'RoadXplorer <noreply@send.roadxplorer.com>' };
+  return { apiKey, from: normaliseerResendFrom(envWaarde('RESEND_FROM')) };
 }
 
 export async function sendHerstelMail(

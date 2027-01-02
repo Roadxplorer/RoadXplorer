@@ -74,3 +74,45 @@ export async function GET(request: Request, { params }: { params: Promise<{ code
     return NextResponse.json({ success: false, fout: 'Interne serverfout.' }, { status: 500 });
   }
 }
+
+export async function DELETE(request: Request, { params }: { params: Promise<{ code: string }> }) {
+  try {
+    const { code } = await params;
+    if (!/^\d{8}$/.test(code)) {
+      return NextResponse.json({ success: false, fout: 'Ongeldige code (8 cijfers).' }, { status: 400 });
+    }
+    const ip = getClientIp(request);
+    const rate = await checkRateLimit('reiscode-delete', `${ip}:${code}`, 5, 60_000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { success: false, fout: 'Te veel pogingen. Probeer het later opnieuw.' },
+        { status: 429, headers: { 'Retry-After': String(Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000))) } },
+      );
+    }
+    const tokenHash = hashToken(code);
+    const admin = await adminClient();
+    const rij = await zoekOpHash(admin, tokenHash);
+    if (!rij) {
+      return NextResponse.json({ success: false, fout: 'Reis niet gevonden met deze reiscode.' }, { status: 404 });
+    }
+    const plan = rij.plan_data || {};
+    const mode = plan._reiscodeMode === 'shared' || plan.sharePaid === true || (Array.isArray(plan._participants) && plan._participants.length > 0)
+      ? 'shared'
+      : 'personal';
+    if (mode === 'shared') {
+      return NextResponse.json(
+        { success: false, fout: 'Gedeelde reizen kunnen niet via deze knop worden verwijderd.' },
+        { status: 403 },
+      );
+    }
+    const { error } = await admin.from('reisplannen').delete().eq('id', rij.id);
+    if (error) {
+      console.error('Reiscode verwijderen mislukt:', error.message);
+      return NextResponse.json({ success: false, fout: 'Verwijderen mislukt. Probeer het later opnieuw.' }, { status: 500 });
+    }
+    return NextResponse.json({ success: true });
+  } catch (e: any) {
+    console.error('Reiscode delete error:', e?.message || e);
+    return NextResponse.json({ success: false, fout: 'Interne serverfout.' }, { status: 500 });
+  }
+}

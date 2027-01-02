@@ -2,17 +2,13 @@ import { NextResponse, NextRequest } from 'next/server';
 import { createHash } from 'crypto';
 import { createD1CompatClient } from '@/lib/d1-client';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { resendConfig } from '@/lib/reis-herstel';
 
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 function escapeHtml(t: string): string {
   return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-function resendConfig() {
-  const apiKey = (process.env.RESEND_API_KEY || '').trim();
-  if (!apiKey) return null;
-  return { apiKey, from: (process.env.RESEND_FROM || '').trim() || 'RoadXplorer <noreply@send.roadxplorer.com>' };
 }
 async function sendMail(cfg: { apiKey: string; from: string }, naar: string, onderwerp: string, text: string, html: string) {
   const res = await fetch('https://api.resend.com/emails', {

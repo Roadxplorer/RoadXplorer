@@ -20,6 +20,8 @@ interface LiveKaartProps {
   toonAlleLabels?: boolean;
   destinationLabel?: string;
   routeStats?: { distanceKm?: number | null; durationMin?: number | null; estimated?: boolean } | null;
+  /** Gebruik de aangeleverde routeCoords als echte routeringsgeometrie (geen synthetische bochten). */
+  isEchteRouteGeometrie?: boolean;
   routeStatsLabel?: string;
   statsBottom?: number;
   voertuigSoort?: 'camper' | 'auto' | 'caravan';
@@ -748,10 +750,12 @@ function KaartLabelsOverlay({
   );
 }
 
-export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7, highlights = [], dagen = 0, topPadding = 64, bottomPadding = 128, isRoundTripPreview = false, toonAlleLabels = false, destinationLabel, routeStats = null, routeStatsLabel, statsBottom = 12, voertuigSoort = 'camper' }: LiveKaartProps) {
+export default function LiveKaart({ routeCoords, stops, center, origin, zoom = 7, highlights = [], dagen = 0, topPadding = 64, bottomPadding = 128, isRoundTripPreview = false, toonAlleLabels = false, destinationLabel, routeStats = null, isEchteRouteGeometrie = false, routeStatsLabel, statsBottom = 12, voertuigSoort = 'camper' }: LiveKaartProps) {
   const routeLegs = useMemo(
-    () => createRouteLegs(routeCoords, isRoundTripPreview, !toonAlleLabels),
-    [routeCoords, isRoundTripPreview, toonAlleLabels]
+    () => (isEchteRouteGeometrie && routeCoords.length >= 2
+      ? [routeCoords]
+      : createRouteLegs(routeCoords, isRoundTripPreview, !toonAlleLabels)),
+    [routeCoords, isRoundTripPreview, toonAlleLabels, isEchteRouteGeometrie]
   );
   const routeGeometry = useMemo<[number, number][]>(
     () => routeLegs.flatMap((leg, index) => (index === 0 ? leg : leg.slice(1))),

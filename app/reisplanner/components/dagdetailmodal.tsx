@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { getConcreteWandelingen } from '../wandelingen';
 import { fetchPlaceImage, fallbackImage } from './destination-images';
+import { toonFerryWaarschuwing } from '../ferry-match';
 import NavigatieKeuzeModal, { useNavigatieVoorkeur, type NavigatieContext } from './navigatie-keuzemodal';
 import {
   bouwNavigatieUrl,
@@ -578,7 +579,7 @@ export default function DagDetailModal({
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <p className="text-xs font-extrabold text-[#0B2735] truncate">{naam}</p>
-                          {(h?.island === true || h?.isEiland === true || h?.ferryNodig === true) && (
+                          {toonFerryWaarschuwing(h) && (
                             <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-900 px-1.5 py-0.5 text-[9px] font-extrabold">
                               Eilandhighlight · veerboot nodig
                             </span>

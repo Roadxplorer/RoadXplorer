@@ -16,6 +16,7 @@ import CampingsModal from './reisdashboard/modals/CampingsModal';
 import ChecklistModal from './reisdashboard/modals/ChecklistModal';
 import ReiscodeModal from './reisdashboard/modals/ReiscodeModal';
 import HerstelEmailPaneel from './reisdashboard/modals/HerstelEmailPaneel';
+import DeleteTripModal from './reisdashboard/modals/DeleteTripModal';
 import NotesModal from './reisdashboard/modals/NotesModal';
 import RexRecommendationsModal from './reisdashboard/modals/RexRecommendationsModal';
 import VehicleNameModal from './reisdashboard/modals/VehicleNameModal';
@@ -80,7 +81,7 @@ interface ReisDashboardProps {
   onOpenAuth?: () => void;
   onBackToDossier?: () => void;
   onUpgrade?: () => void;
-  onDeleteTrip?: () => void;
+  onDeleteTrip?: () => Promise<{ ok: boolean; error?: string } | void> | void;
   isPremium?: boolean;
   tripsCount?: number;
   /** Alleen in de wizard: automatisch genereren wanneer er nog geen planning is. */
@@ -327,6 +328,9 @@ export default function ReisDashboard({
   const [showReiscodeModal, setShowReiscodeModal] = useState(false);
   const [reiscodeEmails, setReiscodeEmails] = useState('');
   const [showHerstelEmailPrompt, setShowHerstelEmailPrompt] = useState(false);
+  const [showDeleteTripModal, setShowDeleteTripModal] = useState(false);
+  const [deleteTripBezig, setDeleteTripBezig] = useState(false);
+  const [deleteTripFout, setDeleteTripFout] = useState<string | null>(null);
   const [reiscodeBezig, setReiscodeBezig] = useState(false);
   const [reiscodeMelding, setReiscodeMelding] = useState<string | null>(null);
   const [reiscodeResultaten, setReiscodeResultaten] = useState<{ email: string; ok: boolean; fout?: string }[]>([]);
@@ -1966,6 +1970,24 @@ export default function ReisDashboard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profiel]);
 
+  const bevestigVerwijderReis = async () => {
+    if (!onDeleteTrip || deleteTripBezig) return;
+    setDeleteTripBezig(true);
+    setDeleteTripFout(null);
+    try {
+      const resultaat = await onDeleteTrip();
+      if (resultaat && resultaat.ok === false) {
+        setDeleteTripFout(resultaat.error || 'Verwijderen mislukt. Probeer het later opnieuw.');
+        return;
+      }
+      setShowDeleteTripModal(false);
+    } catch {
+      setDeleteTripFout('Verwijderen mislukt. Probeer het later opnieuw.');
+    } finally {
+      setDeleteTripBezig(false);
+    }
+  };
+
   // Opslaan onder de 8-cijferige reiscode (geen account nodig) & LocalStorage
   const handleSaveRoute = async (): Promise<boolean> => {
     if (isVoorbeeldReis || profiel?._voorbeeldReis) {
@@ -2952,7 +2974,7 @@ export default function ReisDashboard({
 
       <UnsavedChangesModal {...{ allowLeaveRef, bevestigVerlaten, handleSaveRoute, pendingHrefRef, savingRoute, setShowUnsavedModal, showUnsavedModal }} />
 
-      <DashboardHeader {...{ aandachtspunten, aiLoadingHighlights, aiRecalculatingRoute, bestemming, bestemmingsSymbolen, campingsCount, campingsGeselecteerdCheck, dagenTotVertrek, eindDatum, exportingPdf, generationInfo, geschiedenis, handleExportPdf, handleHerberekenRouteAI, handleSaveRoute, handleShare, heeftOudHuurVoertuig, hotelsCount, kopieerReiscode, onBackToDossier, onDeleteTrip, ongedaanMaken, openTripEditModal, openVoertuigNaamModal, recenteToegevoegdeHighlights, reisNaarFoto: heroFotoSrc, reisCode, reiscodeGekopieerd, reiscodeGroep, routeGeplandCheck, routeSaved, samenBanner, savingRoute, setRecenteToegevoegdeHighlights, setReiscodeMelding, setReiscodeResultaten, setShowCampingsModal, setShowChecklistModal, setShowReiscodeModal, setShowRouteModal, shareRole, startDatum, toast, totaalDagen, verwijderVoertuigUitReis, voertuigFoto, voertuigGeregeldCheck, voertuigNaam, vraagPlanningGeneratie }} />
+      <DashboardHeader {...{ aandachtspunten, aiLoadingHighlights, aiRecalculatingRoute, bestemming, bestemmingsSymbolen, campingsCount, campingsGeselecteerdCheck, dagenTotVertrek, eindDatum, exportingPdf, generationInfo, geschiedenis, handleExportPdf, handleHerberekenRouteAI, handleSaveRoute, handleShare, heeftOudHuurVoertuig, hotelsCount, kopieerReiscode, onBackToDossier, onDeleteTrip: onDeleteTrip ? () => { setDeleteTripFout(null); setShowDeleteTripModal(true); } : undefined, ongedaanMaken, openTripEditModal, openVoertuigNaamModal, recenteToegevoegdeHighlights, reisNaarFoto: heroFotoSrc, reisCode, reiscodeGekopieerd, reiscodeGroep, routeGeplandCheck, routeSaved, samenBanner, savingRoute, setRecenteToegevoegdeHighlights, setReiscodeMelding, setReiscodeResultaten, setShowCampingsModal, setShowChecklistModal, setShowReiscodeModal, setShowRouteModal, shareRole, startDatum, toast, totaalDagen, verwijderVoertuigUitReis, voertuigFoto, voertuigGeregeldCheck, voertuigNaam, vraagPlanningGeneratie }} />
 
       {/* 3. MAIN CONTENT: ITINERARY, MAP AND TRIP ASSISTANT */}
       <div className={kaartTegenRanden
@@ -2974,6 +2996,8 @@ export default function ReisDashboard({
       <CampingsModal {...{ activeDayIdx, campingsCount, dagLijst, hotelsCount, kampeerSuggesties, laadCamperSuggesties, ladenCampings, magCampingsTonen, setActiveDayIdx, setShowCampingsModal, setToast, showCampingsModal, updateDag }} />
       <ChecklistModal {...{ checklist, handleToggleChecklist, progressPercent, setShowChecklistModal, showChecklistModal }} />
       <ReiscodeModal {...{ deelReiscodeWhatsApp, kopieerReiscode, reisCode, reiscodeBezig, reiscodeEmails, reiscodeGekopieerd, reiscodeGroep, reiscodeMelding, reiscodeResultaten, reiscodeUrl, setReiscodeEmails, setShowReiscodeModal, showReiscodeModal, stuurReiscodeBevestigingen }} />
+
+      <DeleteTripModal {...{ bezig: deleteTripBezig, bestemming, fout: deleteTripFout, onAnnuleren: () => { if (!deleteTripBezig) setShowDeleteTripModal(false); }, onBevestigen: () => void bevestigVerwijderReis(), show: showDeleteTripModal }} />
 
       {showHerstelEmailPrompt && reisCode && !showReiscodeModal && (
         <div className="fixed inset-0 z-[9998] bg-black/75 backdrop-blur-md p-3 sm:p-6 overflow-y-auto print:hidden" data-html2canvas-ignore="true">

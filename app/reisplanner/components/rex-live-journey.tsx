@@ -45,6 +45,7 @@ export interface JourneyData {
     routeStyle: string | null;
   };
   stops: JourneyStop[];
+  reisStijl?: 'rijvakantie' | 'fly_drive';
   previewRouteCoordinates?: [number, number][];
   multiCountryPreview?: boolean;
   nextStop?: string;
@@ -201,6 +202,12 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false, voe
       ...(routeStops.filter((s) => heeftCoordinaten(s.coordinates)).map((s) => [s.coordinates[1], s.coordinates[0]] as [number, number]) || []),
     ];
   }, [journey, center, routeStops]);
+  const isZelfRijdenPreview = Boolean(
+    journey
+    && journey.reisStijl !== 'fly_drive'
+    && !journey.previewRouteCoordinates?.length
+    && !journey.stops.some((s) => String(s.id).startsWith('day-')),
+  );
   const kaartStops = useMemo(
     () => {
       const stops = journey?.previewRouteCoordinates?.length
@@ -254,6 +261,7 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false, voe
   }, [journey, originMarker, routeStops]);
 
   const [routeStats, setRouteStats] = useState<{ distanceKm: number; durationMin: number; estimated: boolean } | null>(null);
+  const [previewGeometrie, setPreviewGeometrie] = useState<[number, number][] | null>(null);
   const routeStatsKey = routePoints.length >= 2
     ? routePoints.map(([lat, lng]) => `${lat.toFixed(4)},${lng.toFixed(4)}`).join('|')
     : '';
@@ -263,6 +271,7 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false, voe
   useEffect(() => {
     if (heeftVasteRouteStats || !routeStatsKey) {
       setRouteStats(null);
+      setPreviewGeometrie(null);
       return;
     }
     const coords = routeStatsKey.split('|').map((paar) => {
@@ -275,11 +284,16 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false, voe
     }
     // Oude afstand/tijd niet laten staan terwijl de route voor de nieuwe punten wordt opgehaald.
     setRouteStats(null);
+    setPreviewGeometrie(null);
     const controller = new AbortController();
     fetch('/api/route-stats', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ points: coords, voertuig: JSON.parse(voertuigSleutel) }),
+      body: JSON.stringify({
+        points: coords,
+        voertuig: JSON.parse(voertuigSleutel),
+        includeGeometry: isZelfRijdenPreview,
+      }),
       signal: controller.signal,
     })
       .then((response) => (response.ok ? response.json() : null))
@@ -291,10 +305,22 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false, voe
             estimated: data.source === 'estimate',
           });
         }
+        if (
+          isZelfRijdenPreview
+          && (data?.source === 'ors' || data?.source === 'osrm')
+          && Array.isArray(data?.geometry)
+          && data.geometry.length >= 2
+        ) {
+          const geometrie = data.geometry
+            .filter((pair: unknown): pair is [number, number] => Array.isArray(pair) && pair.length >= 2)
+            .map(([lat, lng]: [number, number]) => [Number(lat), Number(lng)] as [number, number])
+            .filter(([lat, lng]: [number, number]) => Number.isFinite(lat) && Number.isFinite(lng));
+          setPreviewGeometrie(geometrie.length >= 2 ? geometrie : null);
+        }
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [routeStatsKey, heeftVasteRouteStats, voertuigSleutel]);
+  }, [routeStatsKey, heeftVasteRouteStats, voertuigSleutel, isZelfRijdenPreview]);
 
   const zichtbareRouteStats = heeftVasteRouteStats
     ? { distanceKm: journey?.routeDistanceKm ?? null, durationMin: journey?.routeDurationMin ?? null, estimated: false }
@@ -304,6 +330,8 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false, voe
     ? undefined
     : journey?.stops.find((s) => s.name === journey.nextStop) || journey?.stops[0];
 
+  const kaartRouteCoords = isZelfRijdenPreview ? (previewGeometrie || []) : routeCoords;
+  const heeftEchtePreviewGeometrie = isZelfRijdenPreview && Boolean(previewGeometrie?.length);
   const heeftRoute = routeCoords.length >= 2;
   const heeftStartpunt = Boolean(journey?.trip.origin.name);
   const heeftBestemming = Boolean(journey?.trip.destination);
@@ -435,7 +463,8 @@ export default function ReXLiveJourney({ data, onEdit, isGenerating = false, voe
     >
       <div className="absolute inset-0">
         <LiveKaart
-          routeCoords={routeCoords}
+          routeCoords={kaartRouteCoords}
+          isEchteRouteGeometrie={heeftEchtePreviewGeometrie}
           stops={kaartStops}
           center={center || DEFAULT_MAP_CENTER}
           origin={originMarker}

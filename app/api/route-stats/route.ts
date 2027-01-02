@@ -9,7 +9,7 @@ export async function POST(request: Request) {
   if (!rate.allowed) {
     return NextResponse.json({ error: 'Te veel verzoeken. Probeer het later opnieuw.' }, { status: 429 });
   }
-  const body = await leesJsonObject<{ origin?: unknown; destination?: unknown; points?: unknown; voertuig?: unknown }>(request, 250_000);
+  const body = await leesJsonObject<{ origin?: unknown; destination?: unknown; points?: unknown; voertuig?: unknown; includeGeometry?: unknown }>(request, 250_000);
   if (!body) {
     return NextResponse.json({ error: 'Ongeldige aanvraag' }, { status: 400 });
   }
@@ -33,10 +33,12 @@ export async function POST(request: Request) {
   }
 
   const voertuig = maakRouteVoertuigContext(body?.voertuig);
-  const resultaat = await berekenVoertuigRoute(punten, voertuig, false);
+  const includeGeometry = body?.includeGeometry === true;
+  const resultaat = await berekenVoertuigRoute(punten, voertuig, includeGeometry);
   return NextResponse.json({
     distanceKm: resultaat.distanceKm,
     durationMin: resultaat.durationMin,
     source: resultaat.source,
+    ...(includeGeometry ? { geometry: resultaat.geometry } : {}),
   });
 }

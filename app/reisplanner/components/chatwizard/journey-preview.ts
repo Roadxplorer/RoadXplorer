@@ -237,6 +237,7 @@ export function buildJourneyPreview({
           routeStyle: profiel.gekozenRouteOptie || null,
         },
         stops,
+        reisStijl,
         previewRouteCoordinates,
         multiCountryPreview: landenPreviewActief,
         nextStop: previewRouteCoordinates ? undefined : stops[0]?.name,

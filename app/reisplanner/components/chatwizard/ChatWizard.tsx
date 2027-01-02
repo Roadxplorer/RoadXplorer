@@ -1049,7 +1049,13 @@ export default function ChatWizard({
     // (ReX eerder, dan deze gebruikerskeuze, dan het nieuwe antwoord) klopt.
     if (typingIntervalRef.current || typeBerichtRef.current) finaliseerTypAnimatie();
     voegBerichtToe('gebruiker', gebruikersTekst);
-    startTypeAnimatie(rexAntwoord, volgendeStap);
+    const antwoord = String(rexAntwoord || '').trim();
+    if (!antwoord) {
+      console.error('ReX-antwoord ontbreekt voor stap:', stapRef.current);
+      startTypeAnimatie('Top! Ik ga verder met de volgende stap.', volgendeStap);
+      return;
+    }
+    startTypeAnimatie(antwoord, volgendeStap);
   };
 
   // Stapbevestiging in gedeelde modus: eerst naar de server (penhouder),
@@ -1335,14 +1341,18 @@ export default function ChatWizard({
       return updates;
     });
 
-    let rexTekst = '';
-    if (isMulti) {
-      rexTekst = `Wat een ambitieuze rondreis door ${gekozenBestemming}! Ik stippel een aaneengesloten corridor uit met logische grensovergangen en de mooiste doorgaande routes.`;
-    }
-
     const vertrekLabel = reisStijl === 'fly_drive'
       ? `${profiel.vertrekLocatie} → ${profiel.locatiesZelfde ? profiel.vertrekLocatie : profiel.aankomstLocatie}`
       : profiel.vertrekLocatie || 'Nederland';
+
+    let rexTekst = '';
+    if (isMulti) {
+      rexTekst = `Wat een ambitieuze rondreis door ${gekozenBestemming}! Ik stippel een aaneengesloten corridor uit met logische grensovergangen en de mooiste doorgaande routes.`;
+    } else if (isFlyDrive) {
+      rexTekst = `Top! Jullie vliegen naar ${gekozenBestemming} en starten daar de rondreis vanuit ${vertrekLabel}. Ik plan de route, overnachtingen en highlights ter plaatse.`;
+    } else {
+      rexTekst = `Leuk! Jullie gaan met de camper naar ${gekozenBestemming} vanuit ${vertrekLabel}. Ik zoek de mooiste route en tussenstops voor jullie uit.`;
+    }
 
     const gesprekstitel = reisStijl === 'fly_drive'
       ? `Rondreis ${vertrekLabel} door ${gekozenBestemming}`
@@ -1360,7 +1370,8 @@ export default function ChatWizard({
       rexTekst,
       volgendeStapNaBevestiging('datums')
     ));
-    } catch {
+    } catch (fout) {
+      console.error('Bevestigen bestemming mislukt:', fout);
       // Bevestiging mislukt (bijv. geocoding): gebruiker kan opnieuw bevestigen.
     } finally {
       bestemmingBezigRef.current = false;

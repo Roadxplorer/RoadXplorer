@@ -325,6 +325,7 @@ export default function ReisplannerPage() {
   const nieuwShareRef = useRef(false);
   // Eigen reiscode (persoonlijke opgeslagen reis) — openen via ?c= of genereren na AI-run
   const [eigenReiscode, setEigenReiscode] = useState<string | null>(null);
+  const [isReiscodeGeopend, setIsReiscodeGeopend] = useState(false);
   const [isReiscodeLaden, setIsReiscodeLaden] = useState(false);
   const [generationError, setGenerationError] = useState<string | null>(null);
   const reiscodeUitUrlRef = useRef('');
@@ -348,6 +349,7 @@ export default function ReisplannerPage() {
       forceerIntroRef.current = true;
       setIsVoorbeeldReis(false);
       setIsOpgeslagenReis(false);
+      setIsReiscodeGeopend(false);
       sharedTokenFromUrlRef.current = '';
       reiscodeUitUrlRef.current = '';
       setAlleenPlannen(true);
@@ -382,6 +384,7 @@ export default function ReisplannerPage() {
             setStap('overzicht_afronding');
             setIsVoorbeeldReis(true);
             setIsOpgeslagenReis(true);
+            setIsReiscodeGeopend(false);
             setEigenReiscode(null);
             reiscodeUitUrlRef.current = '';
             window.history.replaceState({}, document.title, window.location.pathname);
@@ -412,6 +415,7 @@ export default function ReisplannerPage() {
           const pd = data.plan_data || {};
           setProfiel((prev: any) => ({ ...prev, ...pd, username: pd.username || prev.username || 'Reiziger' }));
           setIsOpgeslagenReis(true);
+          setIsReiscodeGeopend(data.mode !== 'shared');
           setStap('overzicht_afronding');
         } catch {
           setReiscodeFout('Kon de reis niet laden. Probeer het opnieuw.');
@@ -2162,6 +2166,39 @@ export default function ReisplannerPage() {
     }
   }, [profiel.startDatum, profiel.eindDatum, profiel.datumsFlexibel]);
 
+  const verwijderHuidigeReis = async (): Promise<{ ok: boolean; error?: string }> => {
+    if (!isReiscodeGeopend || !eigenReiscode || isVoorbeeldReis || isSharedMode) {
+      return { ok: false, error: 'Alleen reizen die met een reiscode zijn geopend kunnen worden verwijderd.' };
+    }
+    try {
+      const res = await fetch(`/api/reisplannen/reiscode/${encodeURIComponent(eigenReiscode)}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        return { ok: false, error: data?.fout || 'Verwijderen mislukt. Probeer het later opnieuw.' };
+      }
+      try {
+        if (localStorage.getItem('roadxplorer_reiscode') === eigenReiscode) localStorage.removeItem('roadxplorer_reiscode');
+        localStorage.removeItem('roadxplorer_rex_reisplan');
+      } catch {}
+      resetNaVerwijderenReis();
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Verwijderen mislukt. Controleer je verbinding en probeer het opnieuw.' };
+    }
+  };
+
+  const resetNaVerwijderenReis = () => {
+    setEigenReiscode(null);
+    setIsReiscodeGeopend(false);
+    setIsOpgeslagenReis(false);
+    setIsVoorbeeldReis(false);
+    reiscodeUitUrlRef.current = '';
+    setBerichten([]);
+    setProfiel({ ...DEFAULT_PROFIEL, username: profiel.username || 'Reiziger', reisId: generateReisId() });
+    setStap('intro');
+    window.history.replaceState({}, document.title, window.location.pathname);
+  };
+
   const slaOpReiscode = async (planData: any) => {
     if (isVoorbeeldReis || (profiel as any)?._voorbeeldReis) {
       return { ok: false, error: 'Voorbeeldreis: wijzigingen worden niet opgeslagen.' };
@@ -3335,6 +3372,7 @@ export default function ReisplannerPage() {
                 reisCode={isVoorbeeldReis ? null : (isSharedMode ? sharedToken : eigenReiscode)}
                 reisModus={isSharedMode ? 'shared' : 'personal'}
                 onSaveReiscode={!isSharedMode && !isVoorbeeldReis ? slaOpReiscode : undefined}
+                onDeleteTrip={isReiscodeGeopend && !isVoorbeeldReis && !isSharedMode && eigenReiscode ? verwijderHuidigeReis : undefined}
                 samenBanner={isSharedMode ? sharedBanner : null}
               />
             </div>
@@ -3543,6 +3581,7 @@ export default function ReisplannerPage() {
                 reisCode={isVoorbeeldReis ? null : (isSharedMode ? sharedToken : eigenReiscode)}
                 reisModus={isSharedMode ? 'shared' : 'personal'}
                 onSaveReiscode={!isSharedMode && !isVoorbeeldReis ? slaOpReiscode : undefined}
+                onDeleteTrip={isReiscodeGeopend && !isVoorbeeldReis && !isSharedMode && eigenReiscode ? verwijderHuidigeReis : undefined}
                 samenBanner={isSharedMode ? sharedBanner : null}
           />
         </div>
