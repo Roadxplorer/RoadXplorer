@@ -1639,12 +1639,12 @@ export default function InteractieveKaart({
         )}
 
         {/* Navigatie net boven de Leaflet/OSM-attributie */}
-        <div className="absolute bottom-6 right-2 z-[450] pointer-events-auto">
+        <div className="absolute bottom-10 right-2 z-[450] pointer-events-auto">
           {dashboardNavControls}
         </div>
-        {/* Voertuigroute-indicator gecentreerd onderaan */}
+        {/* Voertuigroute-indicator gecentreerd onderaan, boven de attributie */}
         {routeBronBadge && (
-          <div className="pointer-events-none absolute bottom-3 left-1/2 z-[400] -translate-x-1/2">
+          <div className="pointer-events-none absolute bottom-24 left-1/2 z-[400] -translate-x-1/2 sm:bottom-10">
             {routeBronBadge}
           </div>
         )}
