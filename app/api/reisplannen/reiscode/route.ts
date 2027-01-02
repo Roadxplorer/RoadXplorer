@@ -49,6 +49,12 @@ export async function POST(request: NextRequest) {
     if (!body || typeof body.plan_data !== 'object' || !body.plan_data) {
       return NextResponse.json({ success: false, fout: 'plan_data is verplicht.' }, { status: 400 });
     }
+    if (body.plan_data?._voorbeeldReis === true) {
+      return NextResponse.json(
+        { success: false, fout: 'Voorbeeldreizen kunnen niet worden opgeslagen.' },
+        { status: 403 },
+      );
+    }
     const mode = body.mode === 'shared' ? 'shared' : 'personal';
     const bestemming = String(body.bestemming || body.plan_data?.bestemming || '').trim().slice(0, 120);
     const ownerEmail = typeof body.ownerEmail === 'string' && body.ownerEmail.includes('@')

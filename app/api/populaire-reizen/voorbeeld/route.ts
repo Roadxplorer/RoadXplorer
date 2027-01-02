@@ -20,6 +20,11 @@ function schoonVoorbeeldPlan(plan: any) {
   delete schoon.shareToken;
   delete schoon.sharePaid;
   delete schoon.shareTokenHash;
+  delete schoon.reiscode;
+  delete schoon.reisCode;
+  delete schoon.eigenReiscode;
+  delete schoon.shareId;
+  delete schoon._voorbeeldReis;
   delete schoon.reisId;
   delete schoon._generation;
   delete schoon._stepConfirmations;
@@ -29,7 +34,9 @@ function schoonVoorbeeldPlan(plan: any) {
   delete schoon.updated_at;
   delete schoon.checklist;
   schoon.username = 'Reiziger';
-  return verwijderServerPlanVelden(schoon);
+  const resultaat = verwijderServerPlanVelden(schoon);
+  resultaat._voorbeeldReis = true;
+  return resultaat;
 }
 
 function parsePlan(raw: unknown): any | null {

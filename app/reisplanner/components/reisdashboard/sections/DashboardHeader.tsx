@@ -1,13 +1,12 @@
 'use client';
 
-import { MapPin, Car, Tent, Compass, Check, Clock, Download as DownloadIcon, Database, Share2, Sparkles, Trash2, X, RefreshCw, RotateCcw, Loader2, Lightbulb, KeyRound, Copy, Mail } from 'lucide-react';
+import { MapPin, Car, Tent, Check, Clock, Download as DownloadIcon, Database, Share2, Sparkles, Trash2, X, RefreshCw, RotateCcw, Loader2, Lightbulb, KeyRound, Copy, Mail } from 'lucide-react';
 import { proxyBeeldUrl } from '@/lib/veilige-media';
 import PremiumDashboardIcon from '../../premium-dashboard-icon';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 
 interface DashboardHeaderProps {
   aandachtspunten: { tekst: string; label: string; run: () => void; }[];
-  aiLoadingHighlights: boolean;
   aiRecalculatingRoute: boolean;
   bestemming: any;
   bestemmingsSymbolen: any;
@@ -16,7 +15,6 @@ interface DashboardHeaderProps {
   dagenTotVertrek: number | null;
   eindDatum: string;
   exportingPdf: boolean;
-  generationInfo: any;
   geschiedenis: { plan: any[]; label: string; tijd: string; }[];
   handleExportPdf: () => Promise<void>;
   handleHerberekenRouteAI: () => Promise<void>;
@@ -46,7 +44,6 @@ interface DashboardHeaderProps {
   setShowChecklistModal: Dispatch<SetStateAction<boolean>>;
   setShowReiscodeModal: Dispatch<SetStateAction<boolean>>;
   setShowRouteModal: Dispatch<SetStateAction<boolean>>;
-  shareRole: "edit" | "view" | undefined;
   startDatum: string;
   toast: string | null;
   totaalDagen: any;
@@ -54,10 +51,9 @@ interface DashboardHeaderProps {
   voertuigFoto: string;
   voertuigGeregeldCheck: boolean;
   voertuigNaam: any;
-  vraagPlanningGeneratie: () => void;
 }
 
-export default function DashboardHeader({ aandachtspunten, aiLoadingHighlights, aiRecalculatingRoute, bestemming, bestemmingsSymbolen, campingsCount, campingsGeselecteerdCheck, dagenTotVertrek, eindDatum, exportingPdf, generationInfo, geschiedenis, handleExportPdf, handleHerberekenRouteAI, handleSaveRoute, handleShare, heeftOudHuurVoertuig, hotelsCount, kopieerReiscode, onBackToDossier, onDeleteTrip, ongedaanMaken, openTripEditModal, openVoertuigNaamModal, recenteToegevoegdeHighlights, reisNaarFoto, reisCode, reiscodeGekopieerd, reiscodeGroep, routeGeplandCheck, routeSaved, samenBanner, savingRoute, setRecenteToegevoegdeHighlights, setReiscodeMelding, setReiscodeResultaten, setShowCampingsModal, setShowChecklistModal, setShowReiscodeModal, setShowRouteModal, shareRole, startDatum, toast, totaalDagen, verwijderVoertuigUitReis, voertuigFoto, voertuigGeregeldCheck, voertuigNaam, vraagPlanningGeneratie }: DashboardHeaderProps) {
+export default function DashboardHeader({ aandachtspunten, aiRecalculatingRoute, bestemming, bestemmingsSymbolen, campingsCount, campingsGeselecteerdCheck, dagenTotVertrek, eindDatum, exportingPdf, geschiedenis, handleExportPdf, handleHerberekenRouteAI, handleSaveRoute, handleShare, heeftOudHuurVoertuig, hotelsCount, kopieerReiscode, onBackToDossier, onDeleteTrip, ongedaanMaken, openTripEditModal, openVoertuigNaamModal, recenteToegevoegdeHighlights, reisNaarFoto, reisCode, reiscodeGekopieerd, reiscodeGroep, routeGeplandCheck, routeSaved, samenBanner, savingRoute, setRecenteToegevoegdeHighlights, setReiscodeMelding, setReiscodeResultaten, setShowCampingsModal, setShowChecklistModal, setShowReiscodeModal, setShowRouteModal, startDatum, toast, totaalDagen, verwijderVoertuigUitReis, voertuigFoto, voertuigGeregeldCheck, voertuigNaam }: DashboardHeaderProps) {
   return (
     <>
       {/* TOAST MELDING */}
@@ -94,15 +90,6 @@ export default function DashboardHeader({ aandachtspunten, aiLoadingHighlights, 
             >
               {aiRecalculatingRoute ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <PremiumDashboardIcon icon={RefreshCw} tone="ink" size="xs" />}
               <span>{aiRecalculatingRoute ? 'ReX optimaliseert...' : 'Herbereken route'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={vraagPlanningGeneratie}
-              disabled={aiLoadingHighlights || aiRecalculatingRoute || generationInfo?.status === 'generating' || shareRole === 'view'}
-              className="bg-[#0B2735] hover:bg-[#0B4455] text-white font-black text-xs px-3.5 py-2 rounded-xl shadow-md transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-            >
-              <PremiumDashboardIcon icon={Compass} tone="glass" size="xs" />
-              <span>{generationInfo?.status === 'generating' && generationInfo.claimedBy ? `${generationInfo.claimedBy} genereert…` : 'Volledige planning herberekenen'}</span>
             </button>
             <button
               type="button"

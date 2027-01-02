@@ -1,19 +1,21 @@
 'use client';
 
-import { X } from 'lucide-react';
+import { X, RefreshCw, Loader2 } from 'lucide-react';
 import { REISTEMPO_OPTIES, REISTEMPO_TOEPASSING_OPTIES, SFEER_OPTIES, INTERESSE_OPTIES, CAMPING_STRATEGIE_OPTIES, ANDERE_ACCOMMODATIE_OPTIES } from '../../chatwizard/constants';
 import type { Dispatch, SetStateAction } from 'react';
 
 interface TripEditModalProps {
-  handleSaveTripDetails: () => void;
+  handleSaveTripDetails: (enHerbereken?: boolean) => void;
   isFlyDriveEdit: boolean;
+  kanHerberekenen: boolean;
+  generationClaimedBy?: string;
   setShowTripEditModal: Dispatch<SetStateAction<boolean>>;
   setTripEditForm: Dispatch<SetStateAction<{ startDatum: string; eindDatum: string; maxRijUrenHeenreis: string; maxRijUrenOpBestemming: string; reistempo: string; reistempoToepassing: string; tolwegenVoorkeur: string; reisritme: string; sfeer: string[]; specifiekeInteresses: string[]; specifiekeWensen: string; campingStrategie: string; andereAccommodaties: string[]; hotelComfortNiveau: string; budgetNiveau: string; campingVoorkeur: string; }>>;
   showTripEditModal: boolean;
   tripEditForm: { startDatum: string; eindDatum: string; maxRijUrenHeenreis: string; maxRijUrenOpBestemming: string; reistempo: string; reistempoToepassing: string; tolwegenVoorkeur: string; reisritme: string; sfeer: string[]; specifiekeInteresses: string[]; specifiekeWensen: string; campingStrategie: string; andereAccommodaties: string[]; hotelComfortNiveau: string; budgetNiveau: string; campingVoorkeur: string; };
 }
 
-export default function TripEditModal({ handleSaveTripDetails, isFlyDriveEdit, setShowTripEditModal, setTripEditForm, showTripEditModal, tripEditForm }: TripEditModalProps) {
+export default function TripEditModal({ handleSaveTripDetails, isFlyDriveEdit, kanHerberekenen, generationClaimedBy, setShowTripEditModal, setTripEditForm, showTripEditModal, tripEditForm }: TripEditModalProps) {
   return (
     <>
       {/* ============================================================== */}
@@ -316,10 +318,16 @@ export default function TripEditModal({ handleSaveTripDetails, isFlyDriveEdit, s
               </button>
               <button
                 type="button"
-                onClick={handleSaveTripDetails}
-                className="bg-[#0B7A7B] hover:bg-teal-700 text-white text-xs font-bold px-4 py-2 rounded-xl cursor-pointer"
+                onClick={() => handleSaveTripDetails(true)}
+                disabled={!kanHerberekenen}
+                className="bg-[#0B7A7B] hover:bg-teal-700 text-white text-xs font-bold px-4 py-2 rounded-xl cursor-pointer inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Opslaan
+                {generationClaimedBy ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="w-3.5 h-3.5" />
+                )}
+                <span>{generationClaimedBy ? `${generationClaimedBy} genereert…` : 'Opslaan en herberekenen'}</span>
               </button>
             </div>
           </div>

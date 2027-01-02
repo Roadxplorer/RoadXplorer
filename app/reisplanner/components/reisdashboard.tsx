@@ -104,6 +104,8 @@ interface ReisDashboardProps {
   onSaveReiscode?: (planData: any) => Promise<{ ok: boolean; token?: string; error?: string } | null>;
   /** ReX tonen maar niet interactief maken (bijv. bij een voorbeeldreis). */
   rexUitgeschakeld?: boolean;
+  /** Voorbeeldreis: lokaal aanpasbaar, maar nooit opslaan onder een reiscode. */
+  isVoorbeeldReis?: boolean;
   /** Reis is geopend uit de database; geen extra API-calls voor verrijking/route/weer. */
   isOpgeslagenReis?: boolean;
 }
@@ -138,6 +140,7 @@ export default function ReisDashboard({
   onSaveReiscode,
   samenBanner,
   rexUitgeschakeld = false,
+  isVoorbeeldReis = false,
   isOpgeslagenReis = false,
 }: ReisDashboardProps) {
   const bestemming = displayBestemming || profiel?.bestemming || 'Nog te kiezen';
@@ -455,11 +458,15 @@ export default function ReisDashboard({
         ...(aan ? {} : { fotos: (prev[sleutel]?.fotos || []).map(stripFotoExif) }),
       },
     }));
-    if (!aan) {
+    if (!aan && !isVoorbeeldReis) {
       try { await wisExifGegevensVoorDag(reisSleutel, sleutel); } catch { /* lokale opschoning is best effort */ }
     }
   };
   const voegDagFotoToe = async (sleutel: string, files: FileList | null) => {
+    if (isVoorbeeldReis) {
+      setToast('Voorbeeldreis: foto\'s worden niet opgeslagen.');
+      return;
+    }
     if (!files || files.length === 0) return;
     const huidig = dagboek[sleutel]?.fotos || [];
     const dagIndex = dagLijst.findIndex((_, i) => dagSleutelVoor(i) === sleutel);
@@ -479,6 +486,10 @@ export default function ReisDashboard({
     if (resultaat.fouten.length > 0) setToast(resultaat.fouten.join(' '));
   };
   const verwijderDagFoto = async (sleutel: string, fotoIdx: number) => {
+    if (isVoorbeeldReis) {
+      setToast('Voorbeeldreis: wijzigingen worden niet opgeslagen.');
+      return;
+    }
     const foto = dagboek[sleutel]?.fotos?.[fotoIdx];
     if (foto?.id) {
       try { await verwijderDagboekFoto(foto.id); } catch { /* lokale state blijft leidend */ }
@@ -745,6 +756,7 @@ export default function ReisDashboard({
   const [showHighlightEditModal, setShowHighlightEditModal] = useState(false);
   const [highlightEditIndex, setHighlightEditIndex] = useState<number | null>(null);
   const [highlightEditForm, setHighlightEditForm] = useState({ naam: '', categorie: '', beschrijving: '', regio: '' });
+  const herberekenNaOpslaanRef = useRef(false);
 
   useEffect(() => {
     let actief = true;
@@ -768,14 +780,14 @@ export default function ReisDashboard({
   }, [reisSleutel]);
 
   useEffect(() => {
-    if (!lokaleDashboardDataGeladen) return;
+    if (!lokaleDashboardDataGeladen || isVoorbeeldReis) return;
     try { localStorage.setItem(`roadxplorer_boekingen_${reisSleutel}`, JSON.stringify(boekingenStatus)); } catch {}
-  }, [boekingenStatus, reisSleutel, lokaleDashboardDataGeladen]);
+  }, [boekingenStatus, reisSleutel, lokaleDashboardDataGeladen, isVoorbeeldReis]);
 
   useEffect(() => {
-    if (!lokaleDashboardDataGeladen) return;
+    if (!lokaleDashboardDataGeladen || isVoorbeeldReis) return;
     bewaarDagboekMetadata(reisSleutel, dagboek);
-  }, [dagboek, reisSleutel, lokaleDashboardDataGeladen]);
+  }, [dagboek, reisSleutel, lokaleDashboardDataGeladen, isVoorbeeldReis]);
 
   const heeftOudHuurVoertuig = Boolean(profiel?.gekozenHuurVoertuig);
   const verwijderVoertuigUitReis = () => {
@@ -820,6 +832,7 @@ export default function ReisDashboard({
   const [routeSaved, setRouteSaved] = useState(() => Boolean(isOpgeslagenReis || reisCode));
   const routeDirtyRef = useRef(false);
   const markeerRouteOnopgeslagen = () => {
+    if (isVoorbeeldReis) return;
     routeDirtyRef.current = true;
     setRouteSaved(false);
   };
@@ -1876,7 +1889,7 @@ export default function ReisDashboard({
   };
 
   const isFlyDriveEdit = profiel?.reisStijl === 'fly_drive' || profiel?.voertuigType === 'fly_drive';
-  const handleSaveTripDetails = () => {
+  const handleSaveTripDetails = (enHerbereken = false) => {
     if (setProfiel) {
       setProfiel?.((prev: any) => {
         const next: any = { ...prev };
@@ -1921,15 +1934,32 @@ export default function ReisDashboard({
       });
     }
     setShowTripEditModal(false);
+    if (isVoorbeeldReis || profiel?._voorbeeldReis) {
+      setToast('Voorbeeldreis: wijzigingen worden niet opgeslagen.');
+      return;
+    }
     markeerRouteOnopgeslagen();
-    setToast('Reisgegevens en reisritme bijgewerkt en bewaard ✓');
-    // Bewust GEEN automatische hergeneratie: de opgeslagen planning en alle
-    // handmatige aanpassingen blijven behouden. Opnieuw genereren kan de
-    // reiziger zelf doen via de knop "Opnieuw genereren".
+    if (enHerbereken) {
+      herberekenNaOpslaanRef.current = true;
+      setToast('Reisgegevens opgeslagen. ReX herberekent de volledige planning…');
+    } else {
+      setToast('Reisgegevens en reisritme bijgewerkt en bewaard ✓');
+    }
   };
+
+  useEffect(() => {
+    if (!herberekenNaOpslaanRef.current) return;
+    herberekenNaOpslaanRef.current = false;
+    vraagPlanningGeneratie();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profiel]);
 
   // Opslaan onder de 8-cijferige reiscode (geen account nodig) & LocalStorage
   const handleSaveRoute = async (): Promise<boolean> => {
+    if (isVoorbeeldReis || profiel?._voorbeeldReis) {
+      setToast('Voorbeeldreis: wijzigingen worden niet opgeslagen.');
+      return true;
+    }
     setSavingRoute(true);
     markeerRouteOnopgeslagen();
     const planData = {
@@ -2918,7 +2948,7 @@ export default function ReisDashboard({
         : 'grid grid-cols-1 xl:grid-cols-[minmax(340px,1.3fr)_minmax(0,2.3fr)_minmax(300px,1fr)] gap-4 items-start'}>
       <DagplanningKolom {...{ activeDayIdx, dagHighlightAssignatie, dagHighlightFoto, dagHighlightFotos, dagLijst, dagPremiumReeks, fotoOverrides, handleAddDag, handleRemoveDag, handleTouchEnd, handleTouchStart, huidigeReisdagIdx, setActieveDagDetail, setActiveDayIdx, setShowDayEditModal, setShowFullPlanning, setShowRouteModal, setToonAlleDagen, toonAlleDagen, zichtbareDagen }} />
 
-      <KaartKolom {...{ InteractieveKaart, actieveHuisdierTips, actieveLandTips, actieveTipLandNaam, actieveTipsWeergave, addHighlightToDag, aiLoadingHighlights, bestemming, dagLijstVoorKaart, donkereKaarten, fetchAIHighlights, handleExportGpx, heeftHuisdierenTips, heeftPraktischeTips, highlightsLijst, highlightsVoorKaart, isOpgeslagenReis, isSharedMode, kKaart, kSub, kTitel, kaartRoute, kilometers, onSaveReiscode, onUpdateReisvoorzieningen, profiel, reisCode, rexUitgeschakeld, seizoenWaarschuwingen, setActieveTipLand, setActieveTipsTab, setKaartRoute, setProfiel, setShowHighlightModal, setToonAlleTips, tipLanden, toonAlleTips, totaalDagen, totaalRijUrenLabel, vertrek }} />
+      <KaartKolom {...{ InteractieveKaart, actieveHuisdierTips, actieveLandTips, actieveTipLandNaam, actieveTipsWeergave, addHighlightToDag, aiLoadingHighlights, bestemming, dagLijstVoorKaart, donkereKaarten, fetchAIHighlights, handleExportGpx, heeftHuisdierenTips, heeftPraktischeTips, highlightsLijst, highlightsVoorKaart, isOpgeslagenReis, isSharedMode, isVoorbeeldReis, kKaart, kSub, kTitel, kaartRoute, kilometers, onSaveReiscode, onUpdateReisvoorzieningen, profiel, reisCode, rexUitgeschakeld, seizoenWaarschuwingen, setActieveTipLand, setActieveTipsTab, setKaartRoute, setProfiel, setShowHighlightModal, setToonAlleTips, tipLanden, toonAlleTips, totaalDagen, totaalRijUrenLabel, vertrek }} />
 
       <RexWeerNotitiesKolom {...{ DailyWeatherForecastCard, WeatherWidget, activeDay, activeDayIndex, activeForecastDate, bestemming, commandQuery, dagLijst, destinationImageQuery, donkereKaarten, drukteVoorDatum, handleAddDag, handleDownloadOfflineBundel, handleExportGpx, handleExportPdf, handleSaveRoute, handleShare, kKaart, notitiesTekst, openRexPopup, pasRexWijzigingenToe, profiel, reisbudget, reisbudgetSamenvatting, rexSuggesties, rexUitgeschakeld, setCommandQuery, setKostBetaaldDoor, setNavModalModus, setNavModalOpen, setReisverhaalStartIdx, setShowBudgetSplitser, setShowCommandPalette, setShowNotesModal, setShowRexAanbevelingenModal, setShowRouteModal, setShowVerhaalModal, showCommandPalette }} />
       </div>
@@ -2928,7 +2958,7 @@ export default function ReisDashboard({
       <RouteEditModal {...{ aiLoadingHighlights, aiRecalculatingRoute, dagLijst, generationInfo, handleAddDag, handleHerberekenRouteAI, removeHighlightFromDag, routeToelichting, setShowDayEditModal, setShowHighlightModal, setShowRouteModal, setToast, shareRole, showRouteModal, vraagPlanningGeneratie }} />
       <FullPlanningModal {...{ bestemming, dagLijst, eindDatum, exportingPdf, handleExportPdf, setShowFullPlanning, showFullPlanning, startDatum }} />
       <DayEditModal {...{ bestemming, dagLijst, dagSleutelVoor, dagboek, handleRemoveDag, isCaravanVoertuig, setShowDayEditModal, setToast, showDayEditModal, updateDag, verwijderDagFoto, voegDagFotoToe, voegDagboekNotitieToe, wijzigDagExifGebruik }} />
-      <TripEditModal {...{ handleSaveTripDetails, isFlyDriveEdit, setShowTripEditModal, setTripEditForm, showTripEditModal, tripEditForm }} />
+      <TripEditModal {...{ handleSaveTripDetails, isFlyDriveEdit, kanHerberekenen: shareRole !== 'view' && generationInfo?.status !== 'generating' && !aiLoadingHighlights && !aiRecalculatingRoute, generationClaimedBy: generationInfo?.status === 'generating' ? (generationInfo?.claimedBy || 'ReX') : undefined, setShowTripEditModal, setTripEditForm, showTripEditModal, tripEditForm }} />
       <CampingsModal {...{ activeDayIdx, campingsCount, dagLijst, hotelsCount, kampeerSuggesties, laadCamperSuggesties, ladenCampings, magCampingsTonen, setActiveDayIdx, setShowCampingsModal, setToast, showCampingsModal, updateDag }} />
       <ChecklistModal {...{ checklist, handleToggleChecklist, progressPercent, setShowChecklistModal, showChecklistModal }} />
       <ReiscodeModal {...{ deelReiscodeWhatsApp, kopieerReiscode, reisCode, reiscodeBezig, reiscodeEmails, reiscodeGekopieerd, reiscodeGroep, reiscodeMelding, reiscodeOwnerEmail, reiscodeResultaten, reiscodeUrl, setReiscodeEmails, setReiscodeOwnerEmail, setShowReiscodeModal, showReiscodeModal, stuurReiscodeBevestigingen }} />

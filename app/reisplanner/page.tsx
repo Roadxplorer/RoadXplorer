@@ -382,6 +382,8 @@ export default function ReisplannerPage() {
             setStap('overzicht_afronding');
             setIsVoorbeeldReis(true);
             setIsOpgeslagenReis(true);
+            setEigenReiscode(null);
+            reiscodeUitUrlRef.current = '';
             window.history.replaceState({}, document.title, window.location.pathname);
           } else {
             setVoorbeeldFout(data?.fout || 'Geen voorbeeldreis gevonden voor deze bestemming.');
@@ -2036,7 +2038,7 @@ export default function ReisplannerPage() {
   // Houd de lokale reisplan-kopie bij en sla op in Supabase (of via share-API in shared mode).
   // Alleen minimale, niet-PII data in localStorage (geen username, wensen, notities, etc.)
   useEffect(() => {
-    if (typeof window !== 'undefined' && profiel.bestemming) {
+    if (!isVoorbeeldReis && !(profiel as any)?._voorbeeldReis && typeof window !== 'undefined' && profiel.bestemming) {
       const minimalPlanData = {
         bestemming: profiel.bestemming,
         vertrekLocatie: profiel.vertrekLocatie,
@@ -2145,7 +2147,7 @@ export default function ReisplannerPage() {
       };
     }
 
-  }, [profiel, isSharedMode, sharedToken, shareRole, stap, sharedGestart, mijnGestart, postSharedContent, isPenHolder]);
+  }, [profiel, isVoorbeeldReis, isSharedMode, sharedToken, shareRole, stap, sharedGestart, mijnGestart, postSharedContent, isPenHolder]);
 
   useEffect(() => {
     if (!profiel.datumsFlexibel && profiel.startDatum && profiel.eindDatum) {
@@ -2161,6 +2163,9 @@ export default function ReisplannerPage() {
   }, [profiel.startDatum, profiel.eindDatum, profiel.datumsFlexibel]);
 
   const slaOpReiscode = async (planData: any) => {
+    if (isVoorbeeldReis || (profiel as any)?._voorbeeldReis) {
+      return { ok: false, error: 'Voorbeeldreis: wijzigingen worden niet opgeslagen.' };
+    }
     try {
       const res = await fetch('/api/reisplannen/reiscode', {
         method: 'POST',
@@ -2364,6 +2369,7 @@ export default function ReisplannerPage() {
     onStart?: () => void,
     onProgress?: (tekst: string) => void,
   ): Promise<void> => {
+    if (isVoorbeeldReis || (profiel as any)?._voorbeeldReis) return;
     if (!hasAIConsent()) {
       setPrivacyPopupShown(true);
       return;
@@ -3321,13 +3327,14 @@ export default function ReisplannerPage() {
                 onUpdateDag={handleUpdateDag}
                 autoGenereerPlanning={false}
                 rexUitgeschakeld={isVoorbeeldReis}
+                isVoorbeeldReis={isVoorbeeldReis}
                 isOpgeslagenReis={isOpgeslagenReis}
                 isSharedMode={isSharedMode}
                 shareRole={shareRole}
                 generationInfo={generationInfo}
-                reisCode={isSharedMode ? sharedToken : eigenReiscode}
+                reisCode={isVoorbeeldReis ? null : (isSharedMode ? sharedToken : eigenReiscode)}
                 reisModus={isSharedMode ? 'shared' : 'personal'}
-                onSaveReiscode={!isSharedMode ? slaOpReiscode : undefined}
+                onSaveReiscode={!isSharedMode && !isVoorbeeldReis ? slaOpReiscode : undefined}
                 samenBanner={isSharedMode ? sharedBanner : null}
               />
             </div>
@@ -3531,10 +3538,11 @@ export default function ReisplannerPage() {
             genereerVolledigeDagPlanning={genereerVolledigeDagPlanning}
             onUpdateDag={handleUpdateDag}
                 rexUitgeschakeld={isVoorbeeldReis}
+                isVoorbeeldReis={isVoorbeeldReis}
                 isOpgeslagenReis={isOpgeslagenReis}
-                reisCode={isSharedMode ? sharedToken : eigenReiscode}
+                reisCode={isVoorbeeldReis ? null : (isSharedMode ? sharedToken : eigenReiscode)}
                 reisModus={isSharedMode ? 'shared' : 'personal'}
-                onSaveReiscode={!isSharedMode ? slaOpReiscode : undefined}
+                onSaveReiscode={!isSharedMode && !isVoorbeeldReis ? slaOpReiscode : undefined}
                 samenBanner={isSharedMode ? sharedBanner : null}
           />
         </div>

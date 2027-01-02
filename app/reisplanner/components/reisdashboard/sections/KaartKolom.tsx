@@ -27,6 +27,7 @@ interface KaartKolomProps {
   highlightsVoorKaart: any[];
   isOpgeslagenReis: boolean;
   isSharedMode: boolean;
+  isVoorbeeldReis?: boolean;
   kKaart: "bg-white/5 border-white/10 backdrop-blur-sm" | "bg-white border-gray-200/90";
   kSub: "text-white/80" | "text-gray-500";
   kTitel: "text-white" | "text-[#0B2735]";
@@ -51,7 +52,7 @@ interface KaartKolomProps {
   vertrek: any;
 }
 
-export default function KaartKolom({ InteractieveKaart, actieveHuisdierTips, actieveLandTips, actieveTipLandNaam, actieveTipsWeergave, addHighlightToDag, aiLoadingHighlights, bestemming, dagLijstVoorKaart, donkereKaarten, fetchAIHighlights, handleExportGpx, heeftHuisdierenTips, heeftPraktischeTips, highlightsLijst, highlightsVoorKaart, isOpgeslagenReis, isSharedMode, kKaart, kSub, kTitel, kaartRoute, kilometers, onSaveReiscode, onUpdateReisvoorzieningen, profiel, reisCode, rexUitgeschakeld, seizoenWaarschuwingen, setActieveTipLand, setActieveTipsTab, setKaartRoute, setProfiel, setShowHighlightModal, setToonAlleTips, tipLanden, toonAlleTips, totaalDagen, totaalRijUrenLabel, vertrek }: KaartKolomProps) {
+export default function KaartKolom({ InteractieveKaart, actieveHuisdierTips, actieveLandTips, actieveTipLandNaam, actieveTipsWeergave, addHighlightToDag, aiLoadingHighlights, bestemming, dagLijstVoorKaart, donkereKaarten, fetchAIHighlights, handleExportGpx, heeftHuisdierenTips, heeftPraktischeTips, highlightsLijst, highlightsVoorKaart, isOpgeslagenReis, isSharedMode, isVoorbeeldReis = false, kKaart, kSub, kTitel, kaartRoute, kilometers, onSaveReiscode, onUpdateReisvoorzieningen, profiel, reisCode, rexUitgeschakeld, seizoenWaarschuwingen, setActieveTipLand, setActieveTipsTab, setKaartRoute, setProfiel, setShowHighlightModal, setToonAlleTips, tipLanden, toonAlleTips, totaalDagen, totaalRijUrenLabel, vertrek }: KaartKolomProps) {
   return (
     <>
         {/* MIDDELSTE KOLOM: INTERACTIEVE KAART */}
@@ -66,7 +67,7 @@ export default function KaartKolom({ InteractieveKaart, actieveHuisdierTips, act
               if (onUpdateReisvoorzieningen) await onUpdateReisvoorzieningen(reisvoorzieningen);
               const updated_at = new Date().toISOString();
               setProfiel?.((prev: any) => ({ ...prev, reisvoorzieningen, updated_at }));
-              if (onSaveReiscode && !isSharedMode && reisCode) {
+              if (!isVoorbeeldReis && onSaveReiscode && !isSharedMode && reisCode) {
                 try {
                   // Alleen voorzieningen bijwerken; de server merget dit in de
                   // bestaande reis zodat dagplanning/wijzigingen niet worden
@@ -103,7 +104,7 @@ export default function KaartKolom({ InteractieveKaart, actieveHuisdierTips, act
             onRouteCalculated={(route) => {
               setKaartRoute(route);
               setProfiel?.((prev: any) => ({ ...prev, kaartRoute: route }));
-              if (isOpgeslagenReis && onSaveReiscode && !isSharedMode && reisCode) {
+              if (!isVoorbeeldReis && isOpgeslagenReis && onSaveReiscode && !isSharedMode && reisCode) {
                 void onSaveReiscode({
                   kaartRoute: route,
                   bestemming: profiel?.bestemming || bestemming,

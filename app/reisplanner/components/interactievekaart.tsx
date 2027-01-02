@@ -1472,20 +1472,6 @@ export default function InteractieveKaart({
             </div>
           </div>
         )}
-        {routeSource && !routeBezig && (
-          <div className={`pointer-events-none absolute top-2.5 right-2.5 z-[400] max-w-[190px] rounded-xl border px-2.5 py-1.5 text-[9px] font-extrabold leading-tight backdrop-blur-md ${
-            routeSource === 'ors'
-              ? 'border-[#55D8CE]/30 bg-[#0B2735]/75 text-[#BFEFEA]'
-              : 'border-[#D6A63A]/40 bg-[#FFF8E6]/90 text-[#7A5514]'
-          }`}>
-            {routeSource === 'ors'
-              ? 'Route via ORS met voertuigprofiel'
-              : routeSource === 'osrm'
-                ? 'Route berekend'
-                : 'Route-indicatie'}
-          </div>
-        )}
-
         <DashboardOverlay {...{ alleVoorzieningenZichtbaar, alternatieveStops, bestemming, campingStops, dayLabels, ferryVoorzieningen, focusMarker, focusStop, highlightsGesorteerd, highlightsResolved, kaartDag, kaartStijl, laadReisvoorzieningen, laagZichtbaar, onGeplandeCampings, planned, rexUitgeschakeld, savedVoorzieningenCompleet, setKaartDag, setKaartStijl, setLaagZichtbaar, setShowCamperplaats, setShowDumpstation, setShowFerry, setShowLegenda, setShowParkeerplaatsen, setShowSupermarkt, setShowTankstation, setShowToilet, showCamperplaats, showDumpstation, showFerry, showLegenda, showParkeerplaatsen, showSupermarkt, showTankstation, showToilet, toggleAlleVoorzieningen, toggleMarkerVerborgen, toonAllesOpKaart, verbergAllesOpKaart, verblijfStops, verborgenMarkers, voorzieningen, voorzieningenBusy }} />
 
         {/* Top Right: Zoom controls and Fullscreen */}
@@ -1543,33 +1529,48 @@ export default function InteractieveKaart({
           </div>
         )}
 
-        <div className="absolute bottom-12 right-3 z-[400] pointer-events-auto flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => openRouteNavigatie(false)}
-            className="bg-[#0E2931] hover:bg-[#0B7A7B] text-white font-extrabold px-3.5 py-2 rounded-xl text-xs shadow-xl flex items-center gap-2 transition border border-white/20 cursor-pointer"
-          >
-            <PremiumDashboardIcon icon={Compass} tone="glass" size="xs" />
-            <span>{navStandaard ? `Navigeer met ${navigatieAppInfo(navStandaard).label}` : 'Navigeer'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => openRouteNavigatie(true)}
-            aria-label="Kies navigatie-app"
-            title="Kies navigatie-app"
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0E2931] text-white shadow-xl border border-white/20 hover:bg-[#0B7A7B] transition cursor-pointer"
-          >
-            <ChevronDown className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => { setNavModalModus('instellingen'); setNavModalOpen(true); }}
-            aria-label="Navigatie-instellingen"
-            title="Navigatie-instellingen"
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/95 text-[#0B2735] shadow-xl border border-gray-200 hover:bg-white transition cursor-pointer"
-          >
-            <SettingsIcon className="h-4 w-4" />
-          </button>
+        <div className="absolute bottom-12 right-3 z-[400] pointer-events-auto flex flex-col items-end gap-2">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => openRouteNavigatie(false)}
+              className="bg-[#0E2931] hover:bg-[#0B7A7B] text-white font-extrabold px-3.5 py-2 rounded-xl text-xs shadow-xl flex items-center gap-2 transition border border-white/20 cursor-pointer"
+            >
+              <PremiumDashboardIcon icon={Compass} tone="glass" size="xs" />
+              <span>{navStandaard ? `Navigeer met ${navigatieAppInfo(navStandaard).label}` : 'Navigeer'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openRouteNavigatie(true)}
+              aria-label="Kies navigatie-app"
+              title="Kies navigatie-app"
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0E2931] text-white shadow-xl border border-white/20 hover:bg-[#0B7A7B] transition cursor-pointer"
+            >
+              <ChevronDown className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => { setNavModalModus('instellingen'); setNavModalOpen(true); }}
+              aria-label="Navigatie-instellingen"
+              title="Navigatie-instellingen"
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/95 text-[#0B2735] shadow-xl border border-gray-200 hover:bg-white transition cursor-pointer"
+            >
+              <SettingsIcon className="h-4 w-4" />
+            </button>
+          </div>
+          {routeSource && !routeBezig && (
+            <div className={`pointer-events-none max-w-[190px] rounded-xl border px-2.5 py-1.5 text-[9px] font-extrabold leading-tight backdrop-blur-md ${
+              routeSource === 'ors'
+                ? 'border-[#55D8CE]/30 bg-[#0B2735]/75 text-[#BFEFEA]'
+                : 'border-[#D6A63A]/40 bg-[#FFF8E6]/90 text-[#7A5514]'
+            }`}>
+              {routeSource === 'ors'
+                ? 'Route via ORS met voertuigprofiel'
+                : routeSource === 'osrm'
+                  ? 'Route berekend'
+                  : 'Route-indicatie'}
+            </div>
+          )}
         </div>
 
         <NavigatieKeuzeModal

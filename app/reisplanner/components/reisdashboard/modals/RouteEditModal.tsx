@@ -5,10 +5,8 @@ import PremiumDashboardIcon from '../../premium-dashboard-icon';
 import type { Dispatch, SetStateAction } from 'react';
 
 interface RouteEditModalProps {
-  aiLoadingHighlights: boolean;
   aiRecalculatingRoute: boolean;
   dagLijst: any[];
-  generationInfo: any;
   handleAddDag: () => void;
   handleHerberekenRouteAI: () => Promise<void>;
   removeHighlightFromDag: (dagIndex: number, hlIndex: number) => void;
@@ -17,12 +15,10 @@ interface RouteEditModalProps {
   setShowHighlightModal: Dispatch<SetStateAction<boolean>>;
   setShowRouteModal: Dispatch<SetStateAction<boolean>>;
   setToast: Dispatch<SetStateAction<string | null>>;
-  shareRole: "edit" | "view" | undefined;
   showRouteModal: boolean;
-  vraagPlanningGeneratie: () => void;
 }
 
-export default function RouteEditModal({ aiLoadingHighlights, aiRecalculatingRoute, dagLijst, generationInfo, handleAddDag, handleHerberekenRouteAI, removeHighlightFromDag, routeToelichting, setShowDayEditModal, setShowHighlightModal, setShowRouteModal, setToast, shareRole, showRouteModal, vraagPlanningGeneratie }: RouteEditModalProps) {
+export default function RouteEditModal({ aiRecalculatingRoute, dagLijst, handleAddDag, handleHerberekenRouteAI, removeHighlightFromDag, routeToelichting, setShowDayEditModal, setShowHighlightModal, setShowRouteModal, setToast, showRouteModal }: RouteEditModalProps) {
   return (
     <>
       {/* ============================================================== */}
@@ -183,15 +179,6 @@ export default function RouteEditModal({ aiLoadingHighlights, aiRecalculatingRou
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>Route herberekenen met ReX</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={vraagPlanningGeneratie}
-                  disabled={aiLoadingHighlights || aiRecalculatingRoute || generationInfo?.status === 'generating' || shareRole === 'view'}
-                  className="bg-[#0B2735] hover:bg-[#0B4455] text-white font-black text-xs px-4 py-2.5 rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 w-full sm:w-auto"
-                >
-                  <Loader2 className="w-3.5 h-3.5" />
-                  <span>{generationInfo?.status === 'generating' && generationInfo.claimedBy ? `${generationInfo.claimedBy} genereert…` : 'Volledige planning herberekenen'}</span>
                 </button>
               </div>
               <button
