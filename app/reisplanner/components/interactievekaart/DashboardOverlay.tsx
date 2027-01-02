@@ -6,7 +6,7 @@ import { getCampingLinks } from '@/lib/campinglinks';
 import { verblijfTypeLabel, type VerblijfType } from '@/lib/verblijf';
 import { getVerblijfLinks } from '@/lib/verblijflinks';
 import { type Reisvoorziening } from '../../reisvoorzieningen';
-import type { Dispatch, SetStateAction } from 'react';
+import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import type { LaadVoorzieningenOpties, LatLng, MapLaagKey, StopKind, WandelingItem } from './types';
 
 interface DashboardOverlayProps {
@@ -56,9 +56,10 @@ interface DashboardOverlayProps {
   voorzieningen: Reisvoorziening[];
   voorzieningenBusy: boolean;
   wandelItems: WandelingItem[];
+  navControls?: ReactNode;
 }
 
-export default function DashboardOverlay({ alleVoorzieningenZichtbaar, alternatieveStops, bestemming, campingStops, dayLabels, ferryVoorzieningen, focusMarker, focusStop, highlightsGesorteerd, highlightsResolved, kaartDag, kaartStijl, laadReisvoorzieningen, laagZichtbaar, onGeplandeCampings, planned, rexUitgeschakeld, savedVoorzieningenCompleet, setKaartDag, setKaartStijl, setLaagZichtbaar, setShowCamperplaats, setShowDumpstation, setShowFerry, setShowLegenda, setShowParkeerplaatsen, setShowSupermarkt, setShowTankstation, setShowToilet, showCamperplaats, showDumpstation, showFerry, showLegenda, showParkeerplaatsen, showSupermarkt, showTankstation, showToilet, toggleAlleVoorzieningen, toggleMarkerVerborgen, toonAllesOpKaart, verbergAllesOpKaart, verblijfStops, verborgenMarkers, voorzieningen, voorzieningenBusy, wandelItems }: DashboardOverlayProps) {
+export default function DashboardOverlay({ alleVoorzieningenZichtbaar, alternatieveStops, bestemming, campingStops, dayLabels, ferryVoorzieningen, focusMarker, focusStop, highlightsGesorteerd, highlightsResolved, kaartDag, kaartStijl, laadReisvoorzieningen, laagZichtbaar, onGeplandeCampings, planned, rexUitgeschakeld, savedVoorzieningenCompleet, setKaartDag, setKaartStijl, setLaagZichtbaar, setShowCamperplaats, setShowDumpstation, setShowFerry, setShowLegenda, setShowParkeerplaatsen, setShowSupermarkt, setShowTankstation, setShowToilet, showCamperplaats, showDumpstation, showFerry, showLegenda, showParkeerplaatsen, showSupermarkt, showTankstation, showToilet, toggleAlleVoorzieningen, toggleMarkerVerborgen, toonAllesOpKaart, verbergAllesOpKaart, verblijfStops, verborgenMarkers, voorzieningen, voorzieningenBusy, wandelItems, navControls }: DashboardOverlayProps) {
   return (
     <>
         {/* Top Left: gecombineerde balk (kaartstijl + legenda) */}
@@ -568,6 +569,11 @@ export default function DashboardOverlay({ alleVoorzieningenZichtbaar, alternati
               </div>
             )}
           </div>
+          {navControls && (
+            <div className="mt-2 w-full">
+              {navControls}
+            </div>
+          )}
         </div>
     </>
   );
