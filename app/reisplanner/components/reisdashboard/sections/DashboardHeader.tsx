@@ -43,7 +43,6 @@ interface DashboardHeaderProps {
   setShowCampingsModal: Dispatch<SetStateAction<boolean>>;
   setShowChecklistModal: Dispatch<SetStateAction<boolean>>;
   setShowReiscodeModal: Dispatch<SetStateAction<boolean>>;
-  setShowRouteModal: Dispatch<SetStateAction<boolean>>;
   startDatum: string;
   toast: string | null;
   totaalDagen: any;
@@ -53,7 +52,7 @@ interface DashboardHeaderProps {
   voertuigNaam: any;
 }
 
-export default function DashboardHeader({ aandachtspunten, aiRecalculatingRoute, bestemming, bestemmingsSymbolen, campingsCount, campingsGeselecteerdCheck, dagenTotVertrek, eindDatum, exportingPdf, geschiedenis, handleExportPdf, handleHerberekenRouteAI, handleSaveRoute, handleShare, heeftOudHuurVoertuig, hotelsCount, kopieerReiscode, onBackToDossier, onDeleteTrip, ongedaanMaken, openTripEditModal, openVoertuigNaamModal, recenteToegevoegdeHighlights, reisNaarFoto, reisCode, reiscodeGekopieerd, reiscodeGroep, routeGeplandCheck, routeSaved, samenBanner, savingRoute, setRecenteToegevoegdeHighlights, setReiscodeMelding, setReiscodeResultaten, setShowCampingsModal, setShowChecklistModal, setShowReiscodeModal, setShowRouteModal, startDatum, toast, totaalDagen, verwijderVoertuigUitReis, voertuigFoto, voertuigGeregeldCheck, voertuigNaam }: DashboardHeaderProps) {
+export default function DashboardHeader({ aandachtspunten, aiRecalculatingRoute, bestemming, bestemmingsSymbolen, campingsCount, campingsGeselecteerdCheck, dagenTotVertrek, eindDatum, exportingPdf, geschiedenis, handleExportPdf, handleHerberekenRouteAI, handleSaveRoute, handleShare, heeftOudHuurVoertuig, hotelsCount, kopieerReiscode, onBackToDossier, onDeleteTrip, ongedaanMaken, openTripEditModal, openVoertuigNaamModal, recenteToegevoegdeHighlights, reisNaarFoto, reisCode, reiscodeGekopieerd, reiscodeGroep, routeGeplandCheck, routeSaved, samenBanner, savingRoute, setRecenteToegevoegdeHighlights, setReiscodeMelding, setReiscodeResultaten, setShowCampingsModal, setShowChecklistModal, setShowReiscodeModal, startDatum, toast, totaalDagen, verwijderVoertuigUitReis, voertuigFoto, voertuigGeregeldCheck, voertuigNaam }: DashboardHeaderProps) {
   return (
     <>
       {/* TOAST MELDING */}
@@ -90,13 +89,6 @@ export default function DashboardHeader({ aandachtspunten, aiRecalculatingRoute,
             >
               {aiRecalculatingRoute ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <PremiumDashboardIcon icon={RefreshCw} tone="ink" size="xs" />}
               <span>{aiRecalculatingRoute ? 'ReX optimaliseert...' : 'Herbereken route'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowRouteModal(true)}
-              className="bg-white/15 hover:bg-white/25 text-white font-bold text-xs px-3 py-2 rounded-xl border border-white/20 transition cursor-pointer"
-            >
-              Handmatig bewerken
             </button>
             <button
               type="button"

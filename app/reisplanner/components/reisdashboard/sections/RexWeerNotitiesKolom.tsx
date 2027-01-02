@@ -1,6 +1,6 @@
 'use client';
 
-import { Download as DownloadIcon, Database, Plus, Share2, Sparkles, Search, Navigation, Route, WifiOff, Wallet } from 'lucide-react';
+import { Download as DownloadIcon, Database, Plus, Share2, Sparkles, Search, Navigation, WifiOff, Wallet } from 'lucide-react';
 import RexChat from '../../rexchat';
 import { proxyBeeldUrl } from '@/lib/veilige-media';
 import PremiumDashboardIcon from '../../premium-dashboard-icon';
@@ -44,12 +44,11 @@ interface RexWeerNotitiesKolomProps {
   setShowCommandPalette: Dispatch<SetStateAction<boolean>>;
   setShowNotesModal: Dispatch<SetStateAction<boolean>>;
   setShowRexAanbevelingenModal: Dispatch<SetStateAction<boolean>>;
-  setShowRouteModal: Dispatch<SetStateAction<boolean>>;
   setShowVerhaalModal: Dispatch<SetStateAction<boolean>>;
   showCommandPalette: boolean;
 }
 
-export default function RexWeerNotitiesKolom({ DailyWeatherForecastCard, WeatherWidget, activeDay, activeDayIndex, activeForecastDate, bestemming, commandQuery, dagLijst, destinationImageQuery, donkereKaarten, drukteVoorDatum, handleAddDag, handleDownloadOfflineBundel, handleExportGpx, handleExportPdf, handleSaveRoute, handleShare, kKaart, notitiesTekst, openRexPopup, pasRexWijzigingenToe, profiel, reisbudget, reisbudgetSamenvatting, rexSuggesties, rexUitgeschakeld, setCommandQuery, setKostBetaaldDoor, setNavModalModus, setNavModalOpen, setReisverhaalStartIdx, setShowBudgetSplitser, setShowCommandPalette, setShowNotesModal, setShowRexAanbevelingenModal, setShowRouteModal, setShowVerhaalModal, showCommandPalette }: RexWeerNotitiesKolomProps) {
+export default function RexWeerNotitiesKolom({ DailyWeatherForecastCard, WeatherWidget, activeDay, activeDayIndex, activeForecastDate, bestemming, commandQuery, dagLijst, destinationImageQuery, donkereKaarten, drukteVoorDatum, handleAddDag, handleDownloadOfflineBundel, handleExportGpx, handleExportPdf, handleSaveRoute, handleShare, kKaart, notitiesTekst, openRexPopup, pasRexWijzigingenToe, profiel, reisbudget, reisbudgetSamenvatting, rexSuggesties, rexUitgeschakeld, setCommandQuery, setKostBetaaldDoor, setNavModalModus, setNavModalOpen, setReisverhaalStartIdx, setShowBudgetSplitser, setShowCommandPalette, setShowNotesModal, setShowRexAanbevelingenModal, setShowVerhaalModal, showCommandPalette }: RexWeerNotitiesKolomProps) {
   return (
     <>
         {/* RECHTER KOLOM: REX + WEER + NOTITIES */}
@@ -100,7 +99,6 @@ export default function RexWeerNotitiesKolom({ DailyWeatherForecastCard, Weather
                   <div className="max-h-[50vh] overflow-y-auto p-2">
                     {[
                       { label: 'Dag toevoegen', hint: 'Planning', icon: Plus, run: () => handleAddDag() },
-                      { label: 'Route bewerken', hint: 'Route', icon: Route, run: () => setShowRouteModal(true) },
                       { label: 'Opslaan', hint: 'Beheer', icon: Database, run: () => handleSaveRoute() },
                       { label: 'Exporteer PDF', hint: 'Delen', icon: DownloadIcon, run: () => handleExportPdf() },
                       { label: 'Exporteer GPX-route', hint: 'Delen', icon: Navigation, run: () => handleExportGpx() },

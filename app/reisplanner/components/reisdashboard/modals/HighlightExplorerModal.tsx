@@ -10,6 +10,7 @@ interface HighlightExplorerModalProps {
   aanbevolenDagVoorHighlight: (hl: any) => { dagIdx: number; afstandKm: number; } | null;
   addHighlightToDag: (dagIndex: number, hl: any) => void;
   aiLoadingHighlights: boolean;
+  aiRecalculatingRoute: boolean;
   bestemming: any;
   customHighlight: { naam: string; categorie: string; beschrijving: string; };
   customHighlightDag: number;
@@ -18,6 +19,7 @@ interface HighlightExplorerModalProps {
   gefilterdeHighlights: any[];
   handleAddCustomHighlight: () => void;
   handleDeleteHighlight: (index: number) => void;
+  handleHerberekenRouteAI: () => Promise<void>;
   highlightFilter: string;
   highlightFotoOverrides: Record<string, string>;
   highlightSearchQuery: string;
@@ -32,14 +34,13 @@ interface HighlightExplorerModalProps {
   setHighlightSearchQuery: Dispatch<SetStateAction<string>>;
   setHighlightStatusFilter: Dispatch<SetStateAction<"alle" | "beschikbaar" | "in_route">>;
   setShowHighlightModal: Dispatch<SetStateAction<boolean>>;
-  setShowRouteModal: Dispatch<SetStateAction<boolean>>;
   setToast: Dispatch<SetStateAction<string | null>>;
   showHighlightModal: boolean;
   toegestaneHighlightCategorieen: ("Natuur" | "Waterval" | "Uitzicht" | "Wandeling" | "Cultuur")[] | null;
   wandelingenInGids: { dagIdx: number; dagNr: any; dagTitel: any; naam: string; startpunt?: string | undefined; locatie?: string | undefined; beschrijving?: string | undefined; duur?: string | undefined; afstandKm?: number | undefined; intensiteit?: string | undefined; wandeltijd?: string | undefined; }[];
 }
 
-export default function HighlightExplorerModal({ aanbevolenDagVoorHighlight, addHighlightToDag, aiLoadingHighlights, bestemming, customHighlight, customHighlightDag, dagLijst, fetchAIHighlights, gefilterdeHighlights, handleAddCustomHighlight, handleDeleteHighlight, highlightFilter, highlightFotoOverrides, highlightSearchQuery, highlightStatusFilter, highlightsLijst, highlightsPlanningStatus, openHighlightEdit, openNavigatieVoorStop, setCustomHighlight, setCustomHighlightDag, setHighlightFilter, setHighlightSearchQuery, setHighlightStatusFilter, setShowHighlightModal, setShowRouteModal, setToast, showHighlightModal, toegestaneHighlightCategorieen, wandelingenInGids }: HighlightExplorerModalProps) {
+export default function HighlightExplorerModal({ aanbevolenDagVoorHighlight, addHighlightToDag, aiLoadingHighlights, aiRecalculatingRoute, bestemming, customHighlight, customHighlightDag, dagLijst, fetchAIHighlights, gefilterdeHighlights, handleAddCustomHighlight, handleDeleteHighlight, handleHerberekenRouteAI, highlightFilter, highlightFotoOverrides, highlightSearchQuery, highlightStatusFilter, highlightsLijst, highlightsPlanningStatus, openHighlightEdit, openNavigatieVoorStop, setCustomHighlight, setCustomHighlightDag, setHighlightFilter, setHighlightSearchQuery, setHighlightStatusFilter, setShowHighlightModal, setToast, showHighlightModal, toegestaneHighlightCategorieen, wandelingenInGids }: HighlightExplorerModalProps) {
   return (
     <>
       {/* ============================================================== */}
@@ -70,6 +71,16 @@ export default function HighlightExplorerModal({ aanbevolenDagVoorHighlight, add
                 >
                   {aiLoadingHighlights ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Bot className="w-3.5 h-3.5" />}
                   <span>{aiLoadingHighlights ? 'ReX zoekt...' : 'Vraag ReX meer'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleHerberekenRouteAI()}
+                  disabled={aiRecalculatingRoute}
+                  className="bg-[#0B7A7B] hover:bg-[#0B4455] text-white font-black text-xs px-3 py-2 rounded-xl transition flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50"
+                  title="Laat ReX de route en dagplanning herberekenen"
+                >
+                  {aiRecalculatingRoute ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                  <span>{aiRecalculatingRoute ? 'ReX herberekent...' : 'Laat ReX herberekenen'}</span>
                 </button>
                 <button
                   type="button"
@@ -442,14 +453,12 @@ export default function HighlightExplorerModal({ aanbevolenDagVoorHighlight, add
             <div className="p-4 bg-gray-50 border-t border-gray-200 flex justify-between items-center shrink-0">
               <button
                 type="button"
-                onClick={() => {
-                  setShowHighlightModal(false);
-                  setShowRouteModal(true);
-                }}
-                className="bg-[#0E2931] hover:bg-[#0B7A7B] text-white text-xs font-extrabold px-4 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-sm"
+                onClick={() => void handleHerberekenRouteAI()}
+                disabled={aiRecalculatingRoute}
+                className="bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] text-xs font-extrabold px-4 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-50"
               >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>Ga naar Route Bewerken & Optimaliseren &rarr;</span>
+                {aiRecalculatingRoute ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                <span>{aiRecalculatingRoute ? 'ReX herberekent...' : 'Laat ReX herberekenen'}</span>
               </button>
               <button
                 type="button"

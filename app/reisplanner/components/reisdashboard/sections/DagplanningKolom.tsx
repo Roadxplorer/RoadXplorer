@@ -1,6 +1,6 @@
 'use client';
 
-import { Footprints, Plus, Star, Trash2, ChevronRight, ChevronDown, Edit3, RefreshCw } from 'lucide-react';
+import { Footprints, Plus, Star, Trash2, ChevronRight, ChevronDown } from 'lucide-react';
 import { fallbackImage } from '../../destination-images';
 import { proxyBeeldUrl } from '@/lib/veilige-media';
 import PremiumDashboardIcon from '../../premium-dashboard-icon';
@@ -22,15 +22,13 @@ interface DagplanningKolomProps {
   huidigeReisdagIdx: number;
   setActieveDagDetail: ((dag: any) => void) | undefined;
   setActiveDayIdx: Dispatch<SetStateAction<number>>;
-  setShowDayEditModal: Dispatch<SetStateAction<number | null>>;
   setShowFullPlanning: Dispatch<SetStateAction<boolean>>;
-  setShowRouteModal: Dispatch<SetStateAction<boolean>>;
   setToonAlleDagen: Dispatch<SetStateAction<boolean>>;
   toonAlleDagen: boolean;
   zichtbareDagen: any[];
 }
 
-export default function DagplanningKolom({ activeDayIdx, dagHighlightAssignatie, dagHighlightFoto, dagHighlightFotos, dagLijst, dagPremiumReeks, fotoOverrides, handleAddDag, handleRemoveDag, handleTouchEnd, handleTouchStart, huidigeReisdagIdx, setActieveDagDetail, setActiveDayIdx, setShowDayEditModal, setShowFullPlanning, setShowRouteModal, setToonAlleDagen, toonAlleDagen, zichtbareDagen }: DagplanningKolomProps) {
+export default function DagplanningKolom({ activeDayIdx, dagHighlightAssignatie, dagHighlightFoto, dagHighlightFotos, dagLijst, dagPremiumReeks, fotoOverrides, handleAddDag, handleRemoveDag, handleTouchEnd, handleTouchStart, huidigeReisdagIdx, setActieveDagDetail, setActiveDayIdx, setShowFullPlanning, setToonAlleDagen, toonAlleDagen, zichtbareDagen }: DagplanningKolomProps) {
   return (
     <>
         {/* LINKER KOLOM: DAGPLANNING TIMELINE - VERGROOT EN PROMINENTER */}
@@ -157,18 +155,6 @@ export default function DagplanningKolom({ activeDayIdx, dagHighlightAssignatie,
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            setShowDayEditModal(idx);
-                          }}
-                          aria-label={`Bewerk ${dag.dagNr || `Dag ${idx + 1}`}`}
-                          className="p-2 text-white/60 hover:text-[#55D8CE] rounded-lg transition cursor-pointer print:hidden touch-target focus-visible:ring-2 focus-visible:ring-[#0B7A7B]"
-                          title="Bewerk dag"
-                        >
-                          <PremiumDashboardIcon icon={Edit3} tone="teal" size="xs" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
                             handleRemoveDag(idx);
                           }}
                           aria-label={`Verwijder ${dag.dagNr || `Dag ${idx + 1}`}`}
@@ -216,14 +202,6 @@ export default function DagplanningKolom({ activeDayIdx, dagHighlightAssignatie,
             </div>
 
             <div className="pt-4 border-t border-gray-150 mt-5 space-y-3 print:hidden" data-html2canvas-ignore="true">
-              <button
-                type="button"
-                onClick={() => setShowRouteModal(true)}
-                className="w-full bg-[#0B7A7B] hover:bg-teal-700 text-white font-extrabold text-xs py-3 px-4 rounded-2xl shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <PremiumDashboardIcon icon={RefreshCw} tone="glass" size="xs" />
-                <span>Route bewerken</span>
-              </button>
               <button
                 type="button"
                 onClick={() => setShowFullPlanning(true)}
