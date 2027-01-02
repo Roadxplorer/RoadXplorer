@@ -52,7 +52,7 @@ export default function VoertuigKeuzeStap({ reisStijl, profiel, handleKiesVoertu
                       <span className="rounded-full border border-[#0B7A7B]/15 bg-[#F4FAF9] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#0B7A7B]">Stap 4 van 7</span>
                     </div>
     
-                    <div className="grid auto-rows-fr grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="grid auto-rows-fr grid-cols-1 sm:grid-cols-3 gap-3">
                       {[
                         { id: 'huur_camper', titel: 'Camper huren via RoadXplorer', sub: 'Luxe huurcampers met volledige uitrusting' },
                         { id: 'huur_auto', titel: 'Auto', sub: 'Huur een auto ter plekke' },
@@ -93,6 +93,9 @@ export default function VoertuigKeuzeStap({ reisStijl, profiel, handleKiesVoertu
                           </button>
                         );
                       })}
+                    </div>
+
+                    <div className="grid auto-rows-fr grid-cols-1 sm:grid-cols-2 gap-3">
                       {goboonyOpties.map((optie) => {
                         const gekozen = isGoboonyGekozen(optie.id, optie.label);
                         return (
