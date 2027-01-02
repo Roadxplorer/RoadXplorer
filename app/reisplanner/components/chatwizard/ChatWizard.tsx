@@ -496,7 +496,7 @@ export default function ChatWizard({
       pace: 'reistempo',
       vehicle: reisStijl === 'fly_drive'
         ? 'genereren_klaar'
-        : (profiel.voertuigType === 'huur_camper' ? 'voertuig_keuze' : 'voertuig_details'),
+        : ((profiel.voertuigType === 'huur_camper' || profiel.voertuigType === 'huur_caravan') ? 'voertuig_keuze' : 'voertuig_details'),
       preferences: 'tempo_budget',
       routeStyle: 'reistempo',
     }[section];
@@ -1538,8 +1538,8 @@ rexReactie,
   const handleKiesVoertuig = (optie: string, label: string) => {
     const isFlyDriveVoertuig = reisStijl === 'fly_drive' && (optie === 'huur_camper' || optie === 'huur_caravan' || optie === 'huur_auto');
     const isHuurCamperOfCaravan = optie === 'huur_camper' || optie === 'huur_caravan';
-    const isHuurcamperZelfRijden = reisStijl !== 'fly_drive' && optie === 'huur_camper';
-    const slaHuurVoertuigLabelOp = isFlyDriveVoertuig || isHuurcamperZelfRijden;
+    const isHuurvoertuigZelfRijden = reisStijl !== 'fly_drive' && (optie === 'huur_camper' || optie === 'huur_caravan');
+    const slaHuurVoertuigLabelOp = isFlyDriveVoertuig || isHuurvoertuigZelfRijden;
     const schoneFlyDriveVelden = isFlyDriveVoertuig
       ? { reistempo: '', reistempoToepassing: 'beide', tolwegenVoorkeur: '', maxRijUrenHeenreis: 0 }
       : {};
@@ -1560,8 +1560,9 @@ rexReactie,
     if (isFlyDriveVoertuig) {
       const voertuigNaam = optie === 'huur_camper' ? 'camper' : optie === 'huur_caravan' ? 'caravan' : 'auto';
       rexReactie = `Jullie kiezen een ${voertuigNaam} ter plekke bij ${bestemming} — eigen vervoer of gehuurd. Geen lange heenreis: jullie vliegen naar de bestemming en starten daar jullie rondreis. Kies nu jullie sfeer, interesses en overnachtingen:`;
-    } else if (isHuurcamperZelfRijden) {
-      rexReactie = `Jullie huren een camper — top! Kies nu jullie reistempo:`;
+    } else if (isHuurvoertuigZelfRijden) {
+      const huurVoertuigNaam = optie === 'huur_caravan' ? 'caravan' : 'camper';
+      rexReactie = `Jullie huren een ${huurVoertuigNaam} — top! Kies nu jullie reistempo:`;
     } else if (optie === 'eigen_camper') {
       rexReactie = `Jullie eigen camper — top! Kies hieronder het campertype (buscamper, alkoof, half integraal of integraal). Dan stem ik de route, hoogte- en lengtebeperkingen en campings daarop af:`;
     } else if (optie === 'eigen_caravan') {
@@ -1594,7 +1595,7 @@ rexReactie,
       }
       const standaardVolgendeStap = isFlyDriveVoertuig
         ? 'tempo_budget'
-        : (isHuurcamperZelfRijden ? 'reistempo' : 'voertuig_details');
+        : (isHuurvoertuigZelfRijden ? 'reistempo' : 'voertuig_details');
       reageerLokaal(label, rexReactie, volgendeStapNaBevestiging(standaardVolgendeStap));
     });
   };

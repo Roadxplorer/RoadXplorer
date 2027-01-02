@@ -3,8 +3,10 @@ import { ExternalLink, Van } from 'lucide-react';
 import { selectieKaartClass } from '../style-utils';
 import {
   GOBOONY_HUURCAMPER_LABEL,
+  GOBOONY_HUURCARAVAN_LABEL,
   GOBOONY_RADIUS_KM,
   bouwGoboonyHuurcamperUrl,
+  bouwGoboonyHuurcaravanUrl,
 } from '../goboony';
 import type { ReisProfiel } from '../types';
 
@@ -16,15 +18,29 @@ interface VoertuigKeuzeStapProps {
 
 export default function VoertuigKeuzeStap({ reisStijl, profiel, handleKiesVoertuig }: VoertuigKeuzeStapProps) {
   const vertrekLocatie = String(profiel.vertrekLocatie || '').trim();
-  const goboonyUrl = bouwGoboonyHuurcamperUrl(vertrekLocatie);
-  const goboonySub = vertrekLocatie
-    ? `Bekijk campers binnen ${GOBOONY_RADIUS_KM} km van ${vertrekLocatie}`
-    : 'Bekijk beschikbare campers op Goboony';
-  const goboonyGekozen = profiel.voertuigType === 'huur_camper'
-    && (reisStijl !== 'fly_drive' || profiel.huurVoertuigTerPlekke === GOBOONY_HUURCAMPER_LABEL);
-  const handleGoboonyClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
+  const goboonyOpties = [
+    {
+      id: 'huur_camper',
+      label: GOBOONY_HUURCAMPER_LABEL,
+      url: bouwGoboonyHuurcamperUrl(vertrekLocatie),
+      sub: vertrekLocatie
+        ? `Bekijk campers binnen ${GOBOONY_RADIUS_KM} km van ${vertrekLocatie}`
+        : 'Bekijk beschikbare campers op Goboony',
+    },
+    {
+      id: 'huur_caravan',
+      label: GOBOONY_HUURCARAVAN_LABEL,
+      url: bouwGoboonyHuurcaravanUrl(vertrekLocatie),
+      sub: vertrekLocatie
+        ? `Bekijk caravans binnen ${GOBOONY_RADIUS_KM} km van ${vertrekLocatie}`
+        : 'Bekijk beschikbare caravans op Goboony',
+    },
+  ];
+  const isGoboonyGekozen = (id: string, label: string) => profiel.voertuigType === id
+    && (reisStijl !== 'fly_drive' || profiel.huurVoertuigTerPlekke === label);
+  const handleGoboonyClick = (id: string, label: string) => (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    handleKiesVoertuig('huur_camper', GOBOONY_HUURCAMPER_LABEL);
+    handleKiesVoertuig(id, label);
   };
 
   return (
@@ -36,7 +52,7 @@ export default function VoertuigKeuzeStap({ reisStijl, profiel, handleKiesVoertu
                       <span className="rounded-full border border-[#0B7A7B]/15 bg-[#F4FAF9] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#0B7A7B]">Stap 4 van 7</span>
                     </div>
     
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="grid auto-rows-fr grid-cols-1 sm:grid-cols-2 gap-3">
                       {[
                         { id: 'huur_camper', titel: 'Camper huren via RoadXplorer', sub: 'Luxe huurcampers met volledige uitrusting' },
                         { id: 'huur_auto', titel: 'Auto', sub: 'Huur een auto ter plekke' },
@@ -60,14 +76,16 @@ export default function VoertuigKeuzeStap({ reisStijl, profiel, handleKiesVoertu
                               ? 'Auto ter plekke — eigen of gehuurd'
                               : 'Caravan ter plekke — eigen of gehuurd')
                           : v.sub;
-                        const isGekozen = profiel.voertuigType === v.id
-                          && !(v.id === 'huur_camper' && reisStijl === 'fly_drive' && goboonyGekozen);
+                        const viaGoboonyGekozen = reisStijl === 'fly_drive'
+                          && ((v.id === 'huur_camper' && isGoboonyGekozen('huur_camper', GOBOONY_HUURCAMPER_LABEL))
+                            || (v.id === 'huur_caravan' && isGoboonyGekozen('huur_caravan', GOBOONY_HUURCARAVAN_LABEL)));
+                        const isGekozen = profiel.voertuigType === v.id && !viaGoboonyGekozen;
                         return (
                           <button 
                             key={v.id} 
                             type="button" 
                             onClick={() => handleKiesVoertuig(v.id, titel)} 
-                            className={`flex flex-col ${sub ? 'gap-1 p-3.5' : 'gap-0.5 px-3 py-2.5'} ${selectieKaartClass(isGekozen)}`}
+                            className={`flex h-full min-h-[96px] flex-col gap-1 p-3.5 ${selectieKaartClass(isGekozen)}`}
                           >
                             <span className={`text-[9px] font-extrabold uppercase tracking-wider ${isGekozen ? 'text-[#D6A23A]' : 'text-[#0B7A7B]'}`}>Selectie</span>
                             <p className={`font-extrabold ${sub ? 'text-sm' : 'text-[13px]'}`}>{titel}</p>
@@ -75,24 +93,30 @@ export default function VoertuigKeuzeStap({ reisStijl, profiel, handleKiesVoertu
                           </button>
                         );
                       })}
-                      <a
-                        href={goboonyUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={handleGoboonyClick}
-                        className={`flex flex-col gap-1 p-3.5 ${selectieKaartClass(goboonyGekozen)}`}
-                      >
-                        <span className={`text-[9px] font-extrabold uppercase tracking-wider ${goboonyGekozen ? 'text-[#D6A23A]' : 'text-[#0B7A7B]'}`}>Selectie</span>
-                        <span className="flex items-center gap-1.5">
-                          <span className={`font-extrabold text-sm ${goboonyGekozen ? 'text-white' : 'text-[#0B2735]'}`}>{GOBOONY_HUURCAMPER_LABEL}</span>
-                          <ExternalLink
-                            aria-hidden="true"
-                            className={`h-3.5 w-3.5 shrink-0 ${goboonyGekozen ? 'text-gray-300' : 'text-[#0B7A7B]'}`}
-                            strokeWidth={2.2}
-                          />
-                        </span>
-                        <span className={`text-[11px] ${goboonyGekozen ? 'text-gray-300' : 'text-gray-500'}`}>{goboonySub}</span>
-                      </a>
+                      {goboonyOpties.map((optie) => {
+                        const gekozen = isGoboonyGekozen(optie.id, optie.label);
+                        return (
+                          <a
+                            key={optie.id}
+                            href={optie.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={handleGoboonyClick(optie.id, optie.label)}
+                            className={`flex h-full min-h-[96px] flex-col gap-1 p-3.5 ${selectieKaartClass(gekozen)}`}
+                          >
+                            <span className={`text-[9px] font-extrabold uppercase tracking-wider ${gekozen ? 'text-[#D6A23A]' : 'text-[#0B7A7B]'}`}>Selectie</span>
+                            <span className="flex items-center gap-1.5">
+                              <span className={`font-extrabold text-sm ${gekozen ? 'text-white' : 'text-[#0B2735]'}`}>{optie.label}</span>
+                              <ExternalLink
+                                aria-hidden="true"
+                                className={`h-3.5 w-3.5 shrink-0 ${gekozen ? 'text-gray-300' : 'text-[#0B7A7B]'}`}
+                                strokeWidth={2.2}
+                              />
+                            </span>
+                            <span className={`text-[11px] ${gekozen ? 'text-gray-300' : 'text-gray-500'}`}>{optie.sub}</span>
+                          </a>
+                        );
+                      })}
                     </div>
                   </div>
   );
