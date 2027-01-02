@@ -80,6 +80,7 @@ export default function TripEditModal({ handleSaveTripDetails, isFlyDriveEdit, k
                     <label className="text-[10px] font-bold text-gray-500 uppercase">Wat is je maximale rijtijd op de heen-/terugreis (doorreis)</label>
                     <input
                       type="number"
+                      step="0.5"
                       value={tripEditForm.maxRijUrenHeenreis || ''}
                       onChange={(e) => setTripEditForm((p) => ({ ...p, maxRijUrenHeenreis: e.target.value }))}
                       placeholder="bijv. 6"

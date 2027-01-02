@@ -7,7 +7,7 @@ import { verblijfTypeLabel, type VerblijfType } from '@/lib/verblijf';
 import { getVerblijfLinks } from '@/lib/verblijflinks';
 import { type Reisvoorziening } from '../../reisvoorzieningen';
 import type { Dispatch, SetStateAction } from 'react';
-import type { LaadVoorzieningenOpties, LatLng, MapLaagKey, StopKind } from './types';
+import type { LaadVoorzieningenOpties, LatLng, MapLaagKey, StopKind, WandelingItem } from './types';
 
 interface DashboardOverlayProps {
   alleVoorzieningenZichtbaar: boolean;
@@ -55,9 +55,10 @@ interface DashboardOverlayProps {
   verborgenMarkers: Record<string, boolean>;
   voorzieningen: Reisvoorziening[];
   voorzieningenBusy: boolean;
+  wandelItems: WandelingItem[];
 }
 
-export default function DashboardOverlay({ alleVoorzieningenZichtbaar, alternatieveStops, bestemming, campingStops, dayLabels, ferryVoorzieningen, focusMarker, focusStop, highlightsGesorteerd, highlightsResolved, kaartDag, kaartStijl, laadReisvoorzieningen, laagZichtbaar, onGeplandeCampings, planned, rexUitgeschakeld, savedVoorzieningenCompleet, setKaartDag, setKaartStijl, setLaagZichtbaar, setShowCamperplaats, setShowDumpstation, setShowFerry, setShowLegenda, setShowParkeerplaatsen, setShowSupermarkt, setShowTankstation, setShowToilet, showCamperplaats, showDumpstation, showFerry, showLegenda, showParkeerplaatsen, showSupermarkt, showTankstation, showToilet, toggleAlleVoorzieningen, toggleMarkerVerborgen, toonAllesOpKaart, verbergAllesOpKaart, verblijfStops, verborgenMarkers, voorzieningen, voorzieningenBusy }: DashboardOverlayProps) {
+export default function DashboardOverlay({ alleVoorzieningenZichtbaar, alternatieveStops, bestemming, campingStops, dayLabels, ferryVoorzieningen, focusMarker, focusStop, highlightsGesorteerd, highlightsResolved, kaartDag, kaartStijl, laadReisvoorzieningen, laagZichtbaar, onGeplandeCampings, planned, rexUitgeschakeld, savedVoorzieningenCompleet, setKaartDag, setKaartStijl, setLaagZichtbaar, setShowCamperplaats, setShowDumpstation, setShowFerry, setShowLegenda, setShowParkeerplaatsen, setShowSupermarkt, setShowTankstation, setShowToilet, showCamperplaats, showDumpstation, showFerry, showLegenda, showParkeerplaatsen, showSupermarkt, showTankstation, showToilet, toggleAlleVoorzieningen, toggleMarkerVerborgen, toonAllesOpKaart, verbergAllesOpKaart, verblijfStops, verborgenMarkers, voorzieningen, voorzieningenBusy, wandelItems }: DashboardOverlayProps) {
   return (
     <>
         {/* Top Left: gecombineerde balk (kaartstijl + legenda) */}
@@ -113,6 +114,7 @@ export default function DashboardOverlay({ alleVoorzieningenZichtbaar, alternati
                     ['nietGeplandeHighlights', 'Niet-gepland'],
                     ['campings', 'Campings'],
                     ['accommodaties', 'Accommodaties'],
+                    ['wandelingen', 'Wandelingen'],
                   ] as Array<[MapLaagKey, string]>).map(([key, label]) => {
                     const zichtbaar = laagZichtbaar[key];
                     return (
@@ -462,6 +464,56 @@ export default function DashboardOverlay({ alleVoorzieningenZichtbaar, alternati
                     </div>
                   </div>
                 )}
+
+                {/* Highlights: gepland vs. niet gepland */}
+                <div className="border-t border-gray-100 mt-1.5 pt-1.5">
+                  <div className="flex items-center justify-between px-1 pb-1">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-[#0B2735]">Wandelingen</span>
+                    <span className="text-[10px] text-gray-400 font-bold">{wandelItems.length}</span>
+                  </div>
+                  <div className="max-h-[120px] overflow-y-auto space-y-0.5 pr-0.5">
+                    {wandelItems.length === 0 && (
+                      <p className="text-[10px] text-gray-400 px-1">Geen wandelingen in de planning.</p>
+                    )}
+                    {wandelItems.map((w) => {
+                      const markerKey = `walk-${w.key}`;
+                      const verborgen = Boolean(verborgenMarkers[markerKey]);
+                      const details = [
+                        typeof w.afstandKm === 'number' ? `${w.afstandKm} km` : '',
+                        w.wandeltijd || '',
+                      ].filter(Boolean).join(' · ');
+                      return (
+                        <div key={w.key} className={`flex items-center gap-0.5 rounded-md hover:bg-gray-50 transition ${verborgen ? 'opacity-45' : ''}`}>
+                          <button
+                            type="button"
+                            disabled={!w.coords}
+                            onClick={() => focusMarker(markerKey, w.coords)}
+                            className="min-w-0 flex-1 flex items-center gap-2 px-1 py-1 text-left disabled:opacity-50 cursor-pointer"
+                          >
+                            <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#3D9A5F] to-[#1F6B3A] text-white ring-1 ring-white/40">
+                              <span className="text-[9px] font-black">W</span>
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[10px] font-bold text-[#0B2735]">{w.naam}</span>
+                              <span className="block truncate text-[9px] font-bold text-[#3B6B4B]">
+                                {dayLabels[w.dagIdx] || `Dag ${w.dagIdx + 1}`}{details ? ` · ${details}` : ''}
+                              </span>
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => toggleMarkerVerborgen(markerKey)}
+                            className="shrink-0 p-1 rounded hover:bg-gray-200 text-gray-500 cursor-pointer"
+                            title={verborgen ? 'Wandeling op kaart tonen' : 'Wandeling op kaart verbergen'}
+                            aria-label={verborgen ? 'Wandeling op kaart tonen' : 'Wandeling op kaart verbergen'}
+                          >
+                            {verborgen ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
 
                 {/* Highlights: gepland vs. niet gepland */}
                 <div className="border-t border-gray-100 mt-1.5 pt-1.5">

@@ -19,7 +19,8 @@ import { normaliseerVeiligeFotoUrl, proxyBeeldUrl } from '@/lib/veilige-media';
 import NavigatieKeuzeModal, { useNavigatieVoorkeur, type NavigatieContext } from './navigatie-keuzemodal';
 import { bouwNavigatieUrl, heeftVoertuigBeperkingen, navigatieAppInfo, voertuigAfmetingenSamenvatting, type NavigatieAppId, type NavigatieDoel, type NavigatiePunt } from '@/lib/navigatie-apps';
 
-import type { HighlightItem, InteractieveKaartProps, LaadVoorzieningenOpties, LatLng, MapLaagKey, Stop } from './interactievekaart/types';
+import type { HighlightItem, InteractieveKaartProps, LaadVoorzieningenOpties, LatLng, MapLaagKey, Stop, WandelingItem } from './interactievekaart/types';
+import { getConcreteWandelingen } from '../wandelingen';
 import { dagBevatHighlight, dagEindpuntCoords, dagEindpuntQuery, dagLabel, esc, inLand, num, pickCoords, UTRECHT } from './interactievekaart/helpers';
 import { geocode } from './interactievekaart/geo';
 import { adjustColor, MARKER_ICONS } from './interactievekaart/marker-stijlen';
@@ -112,6 +113,7 @@ export default function InteractieveKaart({
     nietGeplandeHighlights: true,
     campings: true,
     accommodaties: true,
+    wandelingen: true,
   });
   const [verborgenMarkers, setVerborgenMarkers] = useState<Record<string, boolean>>({});
   const [kaartDag, setKaartDag] = useState<'alle' | number>('alle');
@@ -128,6 +130,7 @@ export default function InteractieveKaart({
             nietGeplandeHighlights: opgeslagen.laagZichtbaar.nietGeplandeHighlights !== false,
             campings: opgeslagen.laagZichtbaar.campings !== false,
             accommodaties: opgeslagen.laagZichtbaar.accommodaties !== false,
+            wandelingen: opgeslagen.laagZichtbaar.wandelingen !== false,
           });
         }
         if (opgeslagen?.verborgenMarkers && typeof opgeslagen.verborgenMarkers === 'object') {
@@ -159,7 +162,7 @@ export default function InteractieveKaart({
     });
   };
   const toonAllesOpKaart = () => {
-    setLaagZichtbaar({ geplandeHighlights: true, nietGeplandeHighlights: true, campings: true, accommodaties: true });
+    setLaagZichtbaar({ geplandeHighlights: true, nietGeplandeHighlights: true, campings: true, accommodaties: true, wandelingen: true });
     setVerborgenMarkers({});
     setShowFerry(true);
     setShowTankstation(true);
@@ -171,7 +174,7 @@ export default function InteractieveKaart({
     setKaartDag('alle');
   };
   const verbergAllesOpKaart = () => {
-    setLaagZichtbaar({ geplandeHighlights: false, nietGeplandeHighlights: false, campings: false, accommodaties: false });
+    setLaagZichtbaar({ geplandeHighlights: false, nietGeplandeHighlights: false, campings: false, accommodaties: false, wandelingen: false });
     setShowFerry(false);
     setShowTankstation(false);
     setShowSupermarkt(false);
@@ -508,6 +511,30 @@ export default function InteractieveKaart({
     }),
     [highlights, landen]
   );
+
+  const wandelItems = useMemo<WandelingItem[]>(() => {
+    const uit: WandelingItem[] = [];
+    (dagLijst || []).forEach((dag: any, dagIdx: number) => {
+      const dagCoords = pickCoords(dag) || dagEindpuntCoords(dag);
+      getConcreteWandelingen(dag?.wandeling).forEach((w, idx) => {
+        const coords = pickCoords(w) || dagCoords;
+        if (!coords) return;
+        uit.push({
+          key: `walk-d${dagIdx + 1}-${idx}`,
+          naam: w.naam,
+          beschrijving: w.beschrijving,
+          startpunt: w.startpunt || w.locatie,
+          afstandKm: w.afstandKm,
+          wandeltijd: w.wandeltijd || w.duur,
+          intensiteit: w.intensiteit,
+          coords,
+          dagIdx,
+          raw: w,
+        });
+      });
+    });
+    return uit;
+  }, [dagLijst]);
 
   /* ---------- Ontbrekende coördinaten ophalen ---------- */
   useEffect(() => {
@@ -938,6 +965,7 @@ export default function InteractieveKaart({
         'rgba(255,255,255,0.55)'
       );
     const highlightAvailableMarker = () => premiumMarker('#0B2735', markerIcons.star, 30, 'rgba(233,193,111,0.85)', 'rgba(0,0,0,0.4)', '#E9C16F', 'rgba(233,193,111,0.5)');
+    const walkMarker = (dag?: number) => premiumMarker('#2F7D4A', `${markerIcons.walk}${dagBadge(dag)}`, 26, 'rgba(255,255,255,0.92)', 'rgba(2,15,22,0.4)', '#F0FDF4', 'rgba(255,255,255,0.38)');
     const tankstationMarker = () => premiumMarker('#B4533A', markerIcons.fuel, 24, 'rgba(255,255,255,0.82)', 'rgba(2,15,22,0.35)', '#FFF3E8', 'rgba(255,255,255,0.28)');
     const supermarktMarker = () => premiumMarker('#5B5470', markerIcons.grocery, 24, 'rgba(255,255,255,0.82)', 'rgba(2,15,22,0.35)', '#F5F0FF', 'rgba(255,255,255,0.25)');
     const ferryMarker = () => premiumMarker('#0E7490', markerIcons.ferry, 26, 'rgba(255,255,255,0.88)', 'rgba(2,15,22,0.4)', '#ECFEFF', 'rgba(233,193,111,0.45)');
@@ -1242,6 +1270,33 @@ export default function InteractieveKaart({
       markerObjects.push(m);
     });
 
+    // Wandelingen uit de dagplanning (eigen groene marker per trail)
+    wandelItems.forEach((w) => {
+      if (!w.coords) return;
+      if (!laagZichtbaar.wandelingen) return;
+      if (kaartDag !== 'alle' && w.dagIdx !== kaartDag) return;
+      const markerKey = `walk-${w.key}`;
+      if (verborgenMarkers[markerKey]) return;
+      const meta = [
+        w.startpunt ? `Start: ${esc(w.startpunt)}` : '',
+        typeof w.afstandKm === 'number' && Number.isFinite(w.afstandKm) ? `${w.afstandKm} km` : '',
+        w.wandeltijd ? esc(w.wandeltijd) : '',
+        w.intensiteit ? esc(w.intensiteit) : '',
+      ].filter(Boolean).join(' · ');
+      const popup = `<div style="font-family:inherit;font-size:12px;width:250px;max-width:100%;">
+          <div class="rex-popup-kicker" style="color:#A7F3D0;">Wandeling · ${esc(dayLabels[w.dagIdx] || `Dag ${w.dagIdx + 1}`)}</div>
+          <div class="rex-popup-title">${esc(w.naam)}</div>
+          ${meta ? `<div class="rex-popup-sub">${meta}</div>` : ''}
+          ${w.beschrijving ? `<div class="rex-popup-text">${esc(w.beschrijving)}</div>` : ''}
+          <div class="rex-popup-actions">
+            <a class="rex-popup-btn" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${w.naam} ${w.startpunt || ''}`)}" target="_blank" rel="noreferrer">Open in Maps ↗</a>
+          </div>
+        </div>`;
+      const m = L.marker(w.coords, { icon: walkMarker(w.dagIdx + 1) }).addTo(group).bindPopup(popup).bindTooltip(esc(w.naam), { direction: 'top', offset: [0, -12] });
+      markerRefs.current[markerKey] = m;
+      markerObjects.push(m);
+    });
+
     // Eenmalig inzoomen op de route zodra die verandert
     if (routePoints.length > 1 && lastFitKeyRef.current !== routeKey) {
       lastFitKeyRef.current = routeKey;
@@ -1324,7 +1379,7 @@ export default function InteractieveKaart({
       ankerLaag.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapReady, routeLine, routeBezig, stopsResolved, highlightsResolved, planned, dayLabels, zichtbareVoorzieningen, laagZichtbaar, verborgenMarkers, kaartDag]);
+  }, [mapReady, routeLine, routeBezig, stopsResolved, highlightsResolved, planned, dayLabels, zichtbareVoorzieningen, laagZichtbaar, verborgenMarkers, kaartDag, wandelItems]);
 
   /* ---------- Acties ---------- */
   const focusMarker = (markerKey: string, pos: LatLng | null) => {
@@ -1478,7 +1533,7 @@ export default function InteractieveKaart({
             </div>
           </div>
         )}
-        <DashboardOverlay {...{ alleVoorzieningenZichtbaar, alternatieveStops, bestemming, campingStops, dayLabels, ferryVoorzieningen, focusMarker, focusStop, highlightsGesorteerd, highlightsResolved, kaartDag, kaartStijl, laadReisvoorzieningen, laagZichtbaar, onGeplandeCampings, planned, rexUitgeschakeld, savedVoorzieningenCompleet, setKaartDag, setKaartStijl, setLaagZichtbaar, setShowCamperplaats, setShowDumpstation, setShowFerry, setShowLegenda, setShowParkeerplaatsen, setShowSupermarkt, setShowTankstation, setShowToilet, showCamperplaats, showDumpstation, showFerry, showLegenda, showParkeerplaatsen, showSupermarkt, showTankstation, showToilet, toggleAlleVoorzieningen, toggleMarkerVerborgen, toonAllesOpKaart, verbergAllesOpKaart, verblijfStops, verborgenMarkers, voorzieningen, voorzieningenBusy }} />
+        <DashboardOverlay {...{ alleVoorzieningenZichtbaar, alternatieveStops, bestemming, campingStops, dayLabels, ferryVoorzieningen, focusMarker, focusStop, highlightsGesorteerd, highlightsResolved, kaartDag, kaartStijl, laadReisvoorzieningen, laagZichtbaar, onGeplandeCampings, planned, rexUitgeschakeld, savedVoorzieningenCompleet, setKaartDag, setKaartStijl, setLaagZichtbaar, setShowCamperplaats, setShowDumpstation, setShowFerry, setShowLegenda, setShowParkeerplaatsen, setShowSupermarkt, setShowTankstation, setShowToilet, showCamperplaats, showDumpstation, showFerry, showLegenda, showParkeerplaatsen, showSupermarkt, showTankstation, showToilet, toggleAlleVoorzieningen, toggleMarkerVerborgen, toonAllesOpKaart, verbergAllesOpKaart, verblijfStops, verborgenMarkers, voorzieningen, voorzieningenBusy, wandelItems }} />
 
         {/* Top Right: Zoom controls and Fullscreen */}
         <div className="absolute top-3 right-3 z-[400] flex flex-col items-center gap-2 pointer-events-auto">
@@ -1689,7 +1744,7 @@ export default function InteractieveKaart({
           />
         </div>
 
-        <LegendaPaneel {...{ alleVoorzieningenZichtbaar, bestemming, campingStops, dayLabels, ferryVoorzieningen, focusMarker, focusStop, highlights, highlightsGesorteerd, kaartDag, laadReisvoorzieningen, laagZichtbaar, planned, rexUitgeschakeld, savedVoorzieningenCompleet, setKaartDag, setLaagZichtbaar, setShowCamperplaats, setShowDumpstation, setShowFerry, setShowParkeerplaatsen, setShowSupermarkt, setShowTankstation, setShowToilet, showCamperplaats, showDumpstation, showFerry, showParkeerplaatsen, showSupermarkt, showTankstation, showToilet, toggleAlleVoorzieningen, toggleMarkerVerborgen, toonAllesOpKaart, verbergAllesOpKaart, verblijfStops, verborgenMarkers, vertrek, voorzieningen, voorzieningenBusy }} />
+        <LegendaPaneel {...{ alleVoorzieningenZichtbaar, bestemming, campingStops, dayLabels, ferryVoorzieningen, focusMarker, focusStop, highlights, highlightsGesorteerd, kaartDag, laadReisvoorzieningen, laagZichtbaar, planned, rexUitgeschakeld, savedVoorzieningenCompleet, setKaartDag, setLaagZichtbaar, setShowCamperplaats, setShowDumpstation, setShowFerry, setShowParkeerplaatsen, setShowSupermarkt, setShowTankstation, setShowToilet, showCamperplaats, showDumpstation, showFerry, showParkeerplaatsen, showSupermarkt, showTankstation, showToilet, toggleAlleVoorzieningen, toggleMarkerVerborgen, toonAllesOpKaart, verbergAllesOpKaart, verblijfStops, verborgenMarkers, vertrek, voorzieningen, voorzieningenBusy, wandelItems }} />
       </div>
     </div>
   );

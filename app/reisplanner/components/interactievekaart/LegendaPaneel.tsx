@@ -5,7 +5,7 @@ import { verblijfTypeLabel, type VerblijfType } from '@/lib/verblijf';
 import { getVerblijfLinks } from '@/lib/verblijflinks';
 import { type Reisvoorziening } from '../../reisvoorzieningen';
 import type { Dispatch, SetStateAction } from 'react';
-import type { HighlightItem, LaadVoorzieningenOpties, LatLng, MapLaagKey, StopKind } from './types';
+import type { HighlightItem, LaadVoorzieningenOpties, LatLng, MapLaagKey, StopKind, WandelingItem } from './types';
 
 interface LegendaPaneelProps {
   alleVoorzieningenZichtbaar: boolean;
@@ -48,9 +48,10 @@ interface LegendaPaneelProps {
   vertrek: string;
   voorzieningen: Reisvoorziening[];
   voorzieningenBusy: boolean;
+  wandelItems: WandelingItem[];
 }
 
-export default function LegendaPaneel({ alleVoorzieningenZichtbaar, bestemming, campingStops, dayLabels, ferryVoorzieningen, focusMarker, focusStop, highlights, highlightsGesorteerd, kaartDag, laadReisvoorzieningen, laagZichtbaar, planned, rexUitgeschakeld, savedVoorzieningenCompleet, setKaartDag, setLaagZichtbaar, setShowCamperplaats, setShowDumpstation, setShowFerry, setShowParkeerplaatsen, setShowSupermarkt, setShowTankstation, setShowToilet, showCamperplaats, showDumpstation, showFerry, showParkeerplaatsen, showSupermarkt, showTankstation, showToilet, toggleAlleVoorzieningen, toggleMarkerVerborgen, toonAllesOpKaart, verbergAllesOpKaart, verblijfStops, verborgenMarkers, vertrek, voorzieningen, voorzieningenBusy }: LegendaPaneelProps) {
+export default function LegendaPaneel({ alleVoorzieningenZichtbaar, bestemming, campingStops, dayLabels, ferryVoorzieningen, focusMarker, focusStop, highlights, highlightsGesorteerd, kaartDag, laadReisvoorzieningen, laagZichtbaar, planned, rexUitgeschakeld, savedVoorzieningenCompleet, setKaartDag, setLaagZichtbaar, setShowCamperplaats, setShowDumpstation, setShowFerry, setShowParkeerplaatsen, setShowSupermarkt, setShowTankstation, setShowToilet, showCamperplaats, showDumpstation, showFerry, showParkeerplaatsen, showSupermarkt, showTankstation, showToilet, toggleAlleVoorzieningen, toggleMarkerVerborgen, toonAllesOpKaart, verbergAllesOpKaart, verblijfStops, verborgenMarkers, vertrek, voorzieningen, voorzieningenBusy, wandelItems }: LegendaPaneelProps) {
   return (
     <>
         {/* Legenda — Premium */}
@@ -88,6 +89,7 @@ export default function LegendaPaneel({ alleVoorzieningenZichtbaar, bestemming, 
                   ['nietGeplandeHighlights', 'Niet-gepland'],
                   ['campings', 'Campings'],
                   ['accommodaties', 'Accommodaties'],
+                  ['wandelingen', 'Wandelingen'],
                 ] as Array<[MapLaagKey, string]>).map(([key, label]) => {
                   const zichtbaar = laagZichtbaar[key];
                   return (
@@ -196,6 +198,49 @@ export default function LegendaPaneel({ alleVoorzieningenZichtbaar, bestemming, 
                 </ul>
               </section>
             )}
+
+            <section className="p-3 rounded-xl bg-white/[0.045] border border-white/10">
+              <p className="font-black text-[10px] text-[#A7F3D0] uppercase tracking-[0.14em] mb-2 flex items-center gap-1.5">
+                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-[#3D9A5F] to-[#1F6B3A] text-[8px] text-white font-black">W</span>
+                Wandelingen ({wandelItems.length})
+              </p>
+              {wandelItems.length === 0 && <p className="text-gray-400 text-[10px]">Geen wandelingen in de planning.</p>}
+              <ul className="space-y-1">
+                {wandelItems.map((w) => {
+                  const markerKey = `walk-${w.key}`;
+                  const verborgen = Boolean(verborgenMarkers[markerKey]);
+                  const details = [typeof w.afstandKm === 'number' ? `${w.afstandKm} km` : '', w.wandeltijd || ''].filter(Boolean).join(' · ');
+                  return (
+                    <li key={w.key} className={`flex items-start gap-0.5 rounded-lg hover:bg-white/10 ${verborgen ? 'opacity-45' : ''}`}>
+                      <button
+                        onClick={() => focusMarker(markerKey, w.coords)}
+                        disabled={!w.coords}
+                        className="min-w-0 flex-1 text-left flex items-start gap-2 px-2 py-1.5 disabled:opacity-50 cursor-pointer"
+                      >
+                        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#3D9A5F] to-[#1F6B3A] text-white ring-1 ring-white/30">
+                          <span className="text-[9px] font-black">W</span>
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block font-bold truncate text-[10px]">{w.naam}</span>
+                          <span className="block text-[9px] text-gray-400">
+                            {dayLabels[w.dagIdx] || `Dag ${w.dagIdx + 1}`}{details ? ` · ${details}` : ''}
+                          </span>
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleMarkerVerborgen(markerKey)}
+                        className="shrink-0 p-1.5 rounded-lg text-gray-400 hover:bg-white/10 hover:text-white cursor-pointer"
+                        title={verborgen ? 'Wandeling op kaart tonen' : 'Wandeling op kaart verbergen'}
+                        aria-label={verborgen ? 'Wandeling op kaart tonen' : 'Wandeling op kaart verbergen'}
+                      >
+                        {verborgen ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
 
             <section className="p-3 rounded-xl bg-white/[0.045] border border-white/10">
               <p className="font-black text-[10px] text-[#E9C16F] uppercase tracking-[0.14em] mb-3 flex items-center gap-1.5">

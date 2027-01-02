@@ -99,6 +99,7 @@ export default function ReistempoStap({
               value={Number(profiel.maxRijUrenHeenreis) || 0}
               min={4}
               max={16}
+              step={0.5}
               suffix="uur/dag"
               onChange={(next) => setProfiel((p: any) => ({ ...p, maxRijUrenHeenreis: next }))}
               verplichtPositief

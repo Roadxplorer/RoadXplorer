@@ -12,6 +12,7 @@ export const MARKER_ICONS = {
   toilet: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="4" r="1.6"/><path d="M5.5 21v-7H4.2v-4.2a3.2 3.2 0 0 1 6.4 0V14H9.3v7"/><circle cx="17" cy="4" r="1.6"/><path d="M14.5 21v-6h-1.2v-4.2l2-2.2 2 2.2V15h-1.2v6"/></svg>',
   parking: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M9 17V7h3.2a2.8 2.8 0 0 1 0 5.6H9"/></svg>',
   bed: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8"/><path d="M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4"/><path d="M2 18h20"/><path d="M8 10h8"/></svg>',
+  walk: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="4" r="1.8"/><path d="m9 20 1.2-5.2 2.1-2.1-1.1-4-2.7 1.7-1.2 2.8"/><path d="m15.2 20-1.1-5.1 1.9-2.6 2.8-1.1"/><path d="m10.5 12.7 3.8 1.8 2.3 5.5"/></svg>',
 } as const;
 
 export function adjustColor(hex: string, amount: number): string {

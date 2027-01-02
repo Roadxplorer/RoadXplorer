@@ -90,7 +90,20 @@ export interface HighlightItem {
   ferryInfo?: string;
 }
 
-export type MapLaagKey = 'geplandeHighlights' | 'nietGeplandeHighlights' | 'campings' | 'accommodaties';
+export interface WandelingItem {
+  key: string;
+  naam: string;
+  beschrijving?: string;
+  startpunt?: string;
+  afstandKm?: number;
+  wandeltijd?: string;
+  intensiteit?: string;
+  coords: LatLng | null;
+  dagIdx: number;
+  raw: any;
+}
+
+export type MapLaagKey = 'geplandeHighlights' | 'nietGeplandeHighlights' | 'campings' | 'accommodaties' | 'wandelingen';
 
 export type LaadVoorzieningenOpties = {
   stil?: boolean;
