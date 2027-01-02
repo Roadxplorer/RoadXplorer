@@ -57,9 +57,12 @@ function HeaderContent() {
 
   return (
     <>
-      <header className="sticky top-0 z-50 border-b border-white/10 bg-[#04151E]/60 backdrop-blur-2xl backdrop-saturate-150 shadow-[0_12px_40px_-18px_rgba(0,0,0,0.85)]">
+      <header className="sticky top-0 z-50 border-b border-white/10 bg-[#04151E] backdrop-blur-2xl backdrop-saturate-150 shadow-[0_12px_40px_-18px_rgba(0,0,0,0.85)]">
         <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-r from-[#0B7A7B]/20 via-transparent to-[#D6A23A]/10" />
+          <div
+            className="absolute inset-0"
+            style={{ background: 'linear-gradient(90deg, rgba(4,21,30,0.93) 0%, rgba(4,21,30,0.42) 40%, rgba(4,21,30,0) 52%)' }}
+          />
           <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent" />
         </div>
         <div className="relative w-full max-w-[1680px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-3 flex items-center justify-between gap-2 lg:gap-4">
