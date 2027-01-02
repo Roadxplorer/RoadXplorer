@@ -14,15 +14,18 @@ export async function GET(request: Request) {
   try {
     const db = getD1();
     const nu = new Date().toISOString();
+    const dertigDagenGeleden = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
     const res = await db
       .prepare(
         `SELECT bestemming, plan_data, updated_at
          FROM trips
          WHERE (expires_at IS NULL OR expires_at > ?)
+           AND updated_at IS NOT NULL
+           AND updated_at >= ?
          ORDER BY updated_at DESC
          LIMIT 500`
       )
-      .bind(nu)
+      .bind(nu, dertigDagenGeleden)
       .all<any>();
 
     const groepen = new Map<string, {
@@ -66,27 +69,9 @@ export async function GET(request: Request) {
       }
     }
 
-    let resultaat = [...groepen.values()]
+    const resultaat = [...groepen.values()]
       .sort((a, b) => b.aantal - a.aantal || b.laatsteUpdate.localeCompare(a.laatsteUpdate))
       .slice(0, limiet);
-
-    // Fallback naar geseede voorbeeldreizen als er nog geen opgeslagen reizen zijn.
-    if (resultaat.length === 0) {
-      const vb = await db.prepare('SELECT land, plan_data FROM voorbeeldreizen LIMIT ?').bind(limiet).all<any>();
-      resultaat = (vb.results || []).map((rij: any) => {
-        let plan: any = {};
-        try { plan = JSON.parse(rij.plan_data || '{}'); } catch { plan = {}; }
-        const dagen = Array.isArray(plan?.dagPlanningsLijst) ? plan.dagPlanningsLijst : [];
-        return {
-          land: String(rij.land || plan?.bestemming || ''),
-          aantal: 1,
-          dagenTotaal: dagen.length,
-          stopsTotaal: dagen.length + (Array.isArray(plan?.interessanteBezienswaardighedenKaart) ? plan.interessanteBezienswaardighedenKaart.length : 0),
-          tags: new Map((Array.isArray(plan?.specifiekeInteresses) ? plan.specifiekeInteresses : []).map((t: any) => [String(t), 1])),
-          laatsteUpdate: '',
-        };
-      });
-    }
 
     const reizen = resultaat.map((groep) => {
       const basisFoto = getDestinationImage(groep.land) || fallbackImage(groep.land);

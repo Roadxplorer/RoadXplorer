@@ -2,7 +2,7 @@ import { NextResponse, NextRequest } from 'next/server';
 import { createHash } from 'crypto';
 import { createD1CompatClient } from '@/lib/d1-client';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
-import { resendConfig } from '@/lib/reis-herstel';
+import { merkHeaderHtml, resendConfig } from '@/lib/reis-herstel';
 
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -38,24 +38,28 @@ const g = globalThis as unknown as Globals;
 if (!g.__devReiscodeStore) g.__devReiscodeStore = new Map();
 const devStore = g.__devReiscodeStore;
 
-function mailHtml(opts: { titel: string; intro: string; code: string; link: string; extra?: string }) {
+function mailHtml(opts: { origin: string; titel: string; intro: string; code: string; link: string; extra?: string }) {
   const codeGroep = `${opts.code.slice(0, 4)} ${opts.code.slice(4)}`;
-  return `<!doctype html><html lang="nl"><body style="margin:0;padding:24px 12px;background:#F3EFE8;font-family:Arial,Helvetica,sans-serif;color:#123332;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
-      <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:560px;max-width:100%;background:#fff;border-radius:20px;overflow:hidden;border:1px solid #E0D8C3;">
-        <tr><td align="center" style="background:#0C3B3D;padding:28px;color:#fff;font-family:Georgia,serif;font-size:20px;letter-spacing:4px;text-transform:uppercase;">RoadXplorer</td></tr>
-        <tr><td align="center" style="padding:34px 32px;">
-          <h1 style="margin:0 0 12px;font-family:Georgia,serif;font-weight:normal;font-size:24px;">${escapeHtml(opts.titel)}</h1>
-          <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#4a5d5c;">${escapeHtml(opts.intro)}</p>
-          <div style="background:#FAF6EC;border:2px dashed #C9A86A;border-radius:14px;padding:18px 12px;text-align:center;">
+  return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(opts.titel)}</title></head><body style="margin:0;padding:24px 12px;background-color:#F3EFE8;font-family:Arial,Helvetica,sans-serif;color:#123332;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F3EFE8;"><tr><td align="center">
+      <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:100%;background-color:#FFFFFF;border-radius:24px;overflow:hidden;border:1px solid #DCE7E5;box-shadow:0 12px 32px rgba(4,21,30,0.08);">
+        ${merkHeaderHtml(opts.origin)}
+        <tr><td align="center" style="padding:36px 34px 30px;">
+          <h1 style="margin:0 0 12px;font-family:Georgia,'Times New Roman',serif;font-weight:normal;font-size:25px;line-height:1.25;color:#0B2735;">${escapeHtml(opts.titel)}</h1>
+          <p style="margin:0 0 24px;font-size:15px;line-height:1.65;color:#4a5d5c;">${escapeHtml(opts.intro)}</p>
+          <div style="background-color:#FAF6EC;border:2px dashed #C9A86A;border-radius:16px;padding:18px 12px;text-align:center;">
             <div style="font-size:11px;letter-spacing:3px;color:#9A7F4C;font-weight:bold;">JULLIE REISCODE</div>
-            <div style="font-family:'Courier New',monospace;font-size:32px;font-weight:bold;letter-spacing:6px;margin-top:8px;">${escapeHtml(codeGroep)}</div>
+            <div style="font-family:'Courier New',monospace;font-size:32px;font-weight:bold;letter-spacing:6px;margin-top:8px;color:#0B2735;">${escapeHtml(codeGroep)}</div>
           </div>
           <div style="text-align:center;margin-top:26px;">
-            <a href="${escapeHtml(opts.link)}" style="display:inline-block;padding:15px 34px;background:#0C3B3D;color:#fff;text-decoration:none;border-radius:999px;font-weight:bold;letter-spacing:1px;">Open de reisplanning</a>
+            <a href="${escapeHtml(opts.link)}" style="display:inline-block;padding:15px 34px;background-color:#0B7A7B;color:#FFFFFF;text-decoration:none;border-radius:999px;font-weight:bold;letter-spacing:0.8px;font-size:14px;">Open de reisplanning</a>
           </div>
-          <p style="margin:20px 0 0;text-align:center;font-size:13px;color:#5b6b6b;">Of open: <a href="${escapeHtml(opts.link)}" style="color:#0C3B3D;">${escapeHtml(opts.link)}</a></p>
-          ${opts.extra ? `<p style="margin:16px 0 0;text-align:center;font-size:12px;color:#7a7162;">${escapeHtml(opts.extra)}</p>` : ''}
+          <p style="margin:20px 0 0;text-align:center;font-size:12px;color:#5b6b6b;line-height:1.6;">Of open: <a href="${escapeHtml(opts.link)}" style="color:#0B7A7B;word-break:break-all;">${escapeHtml(opts.link)}</a></p>
+          ${opts.extra ? `<p style="margin:16px 0 0;text-align:center;font-size:12px;color:#7a7162;line-height:1.6;">${escapeHtml(opts.extra)}</p>` : ''}
+        </td></tr>
+        <tr><td align="center" style="padding:18px 32px 26px;border-top:1px solid #EDF3F2;">
+          <p style="margin:0;font-size:11px;line-height:1.65;color:#7A8A89;">Deze e-mail is verstuurd via RoadXplorer. Bewaar je reiscode goed en deel hem alleen met mensen die je vertrouwt.</p>
+          <p style="margin:10px 0 0;font-size:11px;line-height:1.5;color:#9AA8A6;">RoadXplorer &middot; Travel smarter. Explore further.</p>
         </td></tr>
       </table>
     </td></tr></table></body></html>`;
@@ -117,7 +121,7 @@ export async function POST(request: NextRequest) {
     const titel = veiligeBestemming ? `Onze reis naar ${veiligeBestemming} staat klaar` : 'Onze reisplanning staat klaar';
     const intro = 'De reisplanning is opgeslagen. Open hem op elk apparaat met onderstaande reiscode of de knop hieronder.';
     const text = `${titel}\n\n${intro}\n\nReiscode: ${token}\nOpen: ${link}\n\nBewaar deze code goed. Reiscode kwijt? Vraag hem opnieuw op via de website met het e-mailadres dat je aan de reis hebt gekoppeld en bevestigd.`;
-    const html = mailHtml({ titel, intro, code: token, link, extra: 'Reiscode kwijt? Vraag hem opnieuw op via de website.' });
+    const html = mailHtml({ origin, titel, intro, code: token, link, extra: 'Reiscode kwijt? Vraag hem opnieuw op via de website.' });
 
     const resultaten: { email: string; ok: boolean; fout?: string }[] = [];
     for (const email of emails) {

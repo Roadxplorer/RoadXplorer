@@ -22,6 +22,7 @@ interface BestemmingStapProps {
   verwijderMeerland: (naam: string) => void;
   toggleLand: (naam: string) => void;
   filteredDestinations: any[];
+  populaireLandenGeladen: boolean;
   countryImages: Record<string, string>;
   specifiekeRegioWaarde: string;
   seizoenKaarten: React.ReactNode;
@@ -47,6 +48,7 @@ export default function BestemmingStap({
   verwijderMeerland,
   toggleLand,
   filteredDestinations,
+  populaireLandenGeladen,
   countryImages,
   specifiekeRegioWaarde,
   seizoenKaarten,
@@ -216,6 +218,19 @@ export default function BestemmingStap({
                         </div>
                       )}
     
+                      {activeTab === 'populair' && !searchQuery.trim() && filteredDestinations.length === 0 && (
+                        <div className="rounded-2xl border border-[#0B7A7B]/15 bg-gradient-to-br from-white via-white to-[#F4FAF9] p-4 text-center shadow-[0_10px_24px_-20px_rgba(11,39,53,0.4)]">
+                          <p className="text-xs font-extrabold text-[#0B2735]">
+                            {populaireLandenGeladen ? 'Nog geen populaire keuzes beschikbaar.' : 'Populaire keuzes laden…'}
+                          </p>
+                          {populaireLandenGeladen && (
+                            <p className="mt-1 text-[10px] font-semibold leading-relaxed text-gray-500">
+                              Er zijn de afgelopen 30 dagen nog geen reizen opgeslagen. Kies een regio of bekijk alle landen.
+                            </p>
+                          )}
+                        </div>
+                      )}
+
                       {/* Destination Cards */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
                         {filteredDestinations.map((land) => {

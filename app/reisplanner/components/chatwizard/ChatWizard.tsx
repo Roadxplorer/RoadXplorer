@@ -44,7 +44,6 @@ const EUROPA_RIJ_LANDEN = new Set([
 import {
   ANDERE_ACCOMMODATIE_LABELS,
   WORLD_DESTINATIONS,
-  POPULAIRE_LANDEN,
   STAPPEN_LIJST,
   interessesVoorSfeer,
 } from './constants';
@@ -262,9 +261,10 @@ export default function ChatWizard({
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('populair');
   const [showAllCountries, setShowAllCountries] = useState(false);
-  // Populaire landen worden dynamisch bepaald door de meest opgeslagen
-  // bestemmingen (fallback: vaste selectie zolang er te weinig data is).
-  const [populaireLanden, setPopulaireLanden] = useState<string[]>(POPULAIRE_LANDEN);
+  // Populaire keuzes zijn uitsluitend bestemmingen van reizen die in de
+  // laatste 30 dagen zijn opgeslagen; geen statische fallback.
+  const [populaireLanden, setPopulaireLanden] = useState<string[]>([]);
+  const [populaireLandenGeladen, setPopulaireLandenGeladen] = useState(false);
   const [countryImages, setCountryImages] = useState<Record<string, string>>({});
   const [seizoenOpgehaald, setSeizoenOpgehaald] = useState<{ sleutel: string; landen: Array<{ landCode: string; landNaam: string; blokken: Array<{ label: string; waarschuwing: string; startMaand: number | null; eindMaand: number | null }> }> }>({ sleutel: '', landen: [] });
 
@@ -539,15 +539,19 @@ export default function ChatWizard({
     return lijst;
   }, [activeTab, searchQuery, showAllCountries, autoDetectedCountry, populaireLanden]);
 
-  // Haal de meest gekozen landen op uit alle opgeslagen reizen en vul daarmee
-  // het "Populair"-tabblad. Bij te weinig data blijft de vaste selectie staan.
+  // Populaire keuzes = de meest opgeslagen bestemmingen van de laatste 30 dagen.
   useEffect(() => {
     let actief = true;
     (async () => {
       try {
         const res = await fetch('/api/populaire-reizen?limit=12');
         const data = await res.json();
-        if (!actief || !data?.success || !Array.isArray(data.reizen)) return;
+        if (!actief) return;
+        if (!data?.success || !Array.isArray(data.reizen)) {
+          setPopulaireLanden([]);
+          setPopulaireLandenGeladen(true);
+          return;
+        }
         const namen = WORLD_DESTINATIONS.map((d) => d.naam);
         const gekozen = data.reizen
           .map((r: any) => {
@@ -555,11 +559,12 @@ export default function ChatWizard({
             return namen.find((n) => n.toLowerCase() === land.toLowerCase());
           })
           .filter((n: string | undefined): n is string => Boolean(n));
-        if (gekozen.length >= 3) {
-          setPopulaireLanden(Array.from(new Set(gekozen)));
-        }
+        setPopulaireLanden(Array.from(new Set(gekozen)));
+        setPopulaireLandenGeladen(true);
       } catch {
-        // Stil falen: de vaste selectie blijft dan zichtbaar.
+        if (!actief) return;
+        setPopulaireLanden([]);
+        setPopulaireLandenGeladen(true);
       }
     })();
     return () => {
@@ -1920,6 +1925,7 @@ rexReactie,
                 verwijderMeerland={verwijderMeerland}
                 toggleLand={toggleLand}
                 filteredDestinations={filteredDestinations}
+                populaireLandenGeladen={populaireLandenGeladen}
                 countryImages={countryImages}
                 specifiekeRegioWaarde={specifiekeRegioWaarde}
                 seizoenKaarten={seizoenKaarten}

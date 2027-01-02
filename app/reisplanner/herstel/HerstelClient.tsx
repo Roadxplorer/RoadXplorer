@@ -57,7 +57,13 @@ export default function HerstelClient() {
         return;
       }
       setGelukt(true);
-      setMelding(data?.melding || 'Je e-mailadres is bevestigd. Je kunt je reiscode nu herstellen via \'Reiscode kwijt?\'.');
+      setMelding(data?.melding || 'Je e-mailadres is bevestigd. Je reis wordt geopend…');
+      if (data?.reiscode) {
+        const doel = data?.mode === 'shared'
+          ? `/reisplanner?t=${encodeURIComponent(String(data.reiscode))}`
+          : `/reisplanner?c=${encodeURIComponent(String(data.reiscode))}`;
+        window.location.replace(doel);
+      }
     } catch {
       setFout('Er ging iets mis. Probeer het later opnieuw.');
     } finally {
