@@ -19,7 +19,35 @@ import { haalLodgingKandidaten, normaliseerLodgingNaam } from '@/lib/lodging-can
 import { haalOsmVoorzieningenMetStatus } from '@/lib/osm-voorzieningen';
 import { leesJsonObject } from '@/lib/security';
 
-async function vraagGeminiMetFallback(apiKey: string, payload: any, timeoutMs = 90_000) {
+type GeminiFallbackOpties = {
+  label?: string;
+  pogingenPerModel?: number;
+  backoffBasisMs?: number;
+  deadlineMs?: number;
+};
+
+const wachtMs = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+function retryAfterWachttijdMs(res: Response, data: any): number | null {
+  const header = res.headers.get('retry-after');
+  if (header) {
+    const seconden = Number(header);
+    if (Number.isFinite(seconden) && seconden >= 0) return seconden * 1000;
+    const datum = Date.parse(header);
+    if (Number.isFinite(datum)) return Math.max(0, datum - Date.now());
+  }
+  const details = Array.isArray(data?.error?.details) ? data.error.details : [];
+  const retryInfo = details.find((d: any) => String(d?.['@type'] || '').includes('RetryInfo'));
+  const delay = typeof retryInfo?.retryDelay === 'string' ? retryInfo.retryDelay.match(/^(\d+(?:\.\d+)?)s$/) : null;
+  return delay ? Number(delay[1]) * 1000 : null;
+}
+
+async function vraagGeminiMetFallback(
+  apiKey: string,
+  payload: any,
+  timeoutMs = 90_000,
+  opties: GeminiFallbackOpties = {},
+) {
   const primairModel = envValue('GEMINI_MODEL').trim() || 'gemini-3.5-flash-lite';
   const extraFallbacks = envValue('GEMINI_MODEL_FALLBACKS')
     .split(',')
@@ -31,29 +59,63 @@ async function vraagGeminiMetFallback(apiKey: string, payload: any, timeoutMs = 
     'gemini-3.5-flash-lite',
     'gemini-3.8-flash',
   ])];
+  const pogingenPerModel = Math.max(1, Math.min(3, Math.floor(opties.pogingenPerModel ?? 2)));
+  const backoffBasisMs = Math.max(0, opties.backoffBasisMs ?? 900);
+  const label = opties.label ? ` (${opties.label})` : '';
   let laatsteFout = 'Onbekende fout bij Gemini API';
+  let fataleFout = false;
 
   for (const model of modellen) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      });
-      clearTimeout(timer);
-      const data = await res.json();
-      if (res.ok) return data;
-      laatsteFout = data.error?.message || `HTTP ${res.status}`;
-      console.warn(`Gemini model ${model} gaf status ${res.status}: ${laatsteFout.slice(0, 160)}`);
-      if (res.status === 400 || res.status === 401 || res.status === 403) break;
-    } catch (err: any) {
-      clearTimeout(timer);
-      laatsteFout = err?.name === 'AbortError' ? 'Gemini-aanvraag duurde te lang.' : err.message;
-      console.warn(`Gemini model ${model} fetchfout: ${laatsteFout}`);
+    if (fataleFout) break;
+    for (let poging = 1; poging <= pogingenPerModel; poging += 1) {
+      if (opties.deadlineMs && Date.now() >= opties.deadlineMs - 250) break;
+      const resterend = opties.deadlineMs ? Math.max(250, opties.deadlineMs - Date.now()) : timeoutMs;
+      const pogingTimeout = Math.max(250, Math.min(timeoutMs, resterend));
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), pogingTimeout);
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+        // Lees de body binnen dezelfde timeout: headers kunnen snel binnen
+        // zijn terwijl de daadwerkelijke generatie nog loopt.
+        const ruweBody = await res.text();
+        let data: any = {};
+        try {
+          data = ruweBody ? JSON.parse(ruweBody) : {};
+        } catch {
+          data = {};
+        }
+        if (res.ok) return data;
+        laatsteFout = data?.error?.message || `HTTP ${res.status}`;
+        console.warn(`Gemini model ${model}${label} poging ${poging}/${pogingenPerModel} gaf status ${res.status}: ${laatsteFout.slice(0, 160)}`);
+        if (res.status === 400 || res.status === 401 || res.status === 403) {
+          fataleFout = true;
+          break;
+        }
+        const tijdelijk = res.status === 408 || res.status === 409 || res.status === 425 || res.status === 429 || res.status >= 500;
+        if (tijdelijk && poging < pogingenPerModel) {
+          const retryAfter = retryAfterWachttijdMs(res, data);
+          const basis = backoffBasisMs * (2 ** (poging - 1));
+          const wachttijd = Math.min(4500, Math.max(350, retryAfter ?? basis) + Math.floor(Math.random() * 250));
+          if (opties.deadlineMs && Date.now() + wachttijd >= opties.deadlineMs) break;
+          await wachtMs(wachttijd);
+          continue;
+        }
+        break;
+      } catch (err: any) {
+        laatsteFout = err?.name === 'AbortError' ? 'Gemini-aanvraag duurde te lang.' : err.message;
+        console.warn(`Gemini model ${model}${label} poging ${poging}/${pogingenPerModel} fetchfout: ${laatsteFout}`);
+        // Bij een time-out niet hetzelfde trage model opnieuw proberen; ga
+        // direct door naar de volgende fallback.
+        break;
+      } finally {
+        clearTimeout(timer);
+      }
     }
   }
   throw new Error(laatsteFout);
@@ -1455,7 +1517,11 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
             maxOutputTokens: isDeel ? 18000 : 65536,
           },
         },
-        isDeel ? 55_000 : 90_000
+        isDeel ? 45_000 : 75_000,
+        {
+          label: isDeel ? `plan ${deelStart}-${deelEind}` : 'plan',
+          pogingenPerModel: 2,
+        }
       );
 
       const textResult = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
@@ -1507,7 +1573,7 @@ Verzin niets; gebruik bestaande routes. Lever MINIMAAL ${Math.max(4 - telWandeli
           const data2 = await vraagGeminiMetFallback(apiKey, {
             contents: [{ parts: [{ text: extraPrompt }] }],
             generationConfig: { temperature: 0.6, responseMimeType: 'application/json', maxOutputTokens: 16384 },
-          });
+          }, 45_000, { label: 'trails', pogingenPerModel: 1 });
           const text2 = data2?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
           const m2 = text2.match(/\{[\s\S]*\}/);
           if (m2) {
@@ -1662,34 +1728,43 @@ Antwoord UITSLUITEND met pure JSON (geen \`\`\`json markdown):
   ]
 }`;
 
-      const highlightUitkomsten = await Promise.all(
-        highlightBatches.map(async (batch) => {
-          try {
-            const data = await vraagGeminiMetFallback(
-              apiKey,
-              {
-                contents: [{ parts: [{ text: maakHighlightPrompt(batch) }] }],
-                generationConfig: {
-                  temperature: 0.2,
-                  responseMimeType: 'application/json',
-                  maxOutputTokens: 4200,
-                },
+      // Sequentiële batches met een gedeelde deadline: minder gelijktijdige
+      // Gemini-calls (belangrijk op de gratis tier) en nooit eindeloos wachten
+      // doordat meerdere batches tegelijk tegen time-outs/503 aanlopen.
+      const highlightDeadline = Date.now() + 80_000;
+      const highlightUitkomsten: { bestemming: string; highlights: any[] }[] = [];
+      for (const batch of highlightBatches) {
+        const resterend = highlightDeadline - Date.now();
+        if (resterend < 4_000) break;
+        try {
+          const data = await vraagGeminiMetFallback(
+            apiKey,
+            {
+              contents: [{ parts: [{ text: maakHighlightPrompt(batch) }] }],
+              generationConfig: {
+                temperature: 0.2,
+                responseMimeType: 'application/json',
+                maxOutputTokens: 4200,
               },
-              35_000
-            );
-            const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-            const match = text.match(/\{[\s\S]*\}/);
-            if (!match) return { bestemming, highlights: [] as any[] };
-            const parsedBatch = parseJSONSafe(match[0]);
-            return {
-              bestemming: parsedBatch.bestemming || bestemming,
-              highlights: Array.isArray(parsedBatch.highlights) ? parsedBatch.highlights : [],
-            };
-          } catch {
-            return { bestemming, highlights: [] as any[] };
+            },
+            Math.min(30_000, resterend),
+            { label: 'highlights', pogingenPerModel: 2, deadlineMs: highlightDeadline }
+          );
+          const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+          const match = text.match(/\{[\s\S]*\}/);
+          if (!match) {
+            highlightUitkomsten.push({ bestemming, highlights: [] });
+            continue;
           }
-        })
-      );
+          const parsedBatch = parseJSONSafe(match[0]);
+          highlightUitkomsten.push({
+            bestemming: parsedBatch.bestemming || bestemming,
+            highlights: Array.isArray(parsedBatch.highlights) ? parsedBatch.highlights : [],
+          });
+        } catch {
+          highlightUitkomsten.push({ bestemming, highlights: [] });
+        }
+      }
 
       const parsed = {
         bestemming: highlightUitkomsten.find((u) => u.bestemming)?.bestemming || bestemming,

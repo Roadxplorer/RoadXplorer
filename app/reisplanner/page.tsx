@@ -2477,15 +2477,18 @@ export default function ReisplannerPage() {
         }
       }
 
-      // Verdeel lange reizen in delen van maximaal 5 dagen. Elke AI-call blijft
-      // daardoor ruim binnen de Cloudflare-requestlimiet; de dagplanning,
-      // highlights en voorzieningen worden daarna samengevoegd.
+      // Verdeel lange reizen in kleinere delen (maximaal 8 dagen). Kleinere
+      // AI-calls zijn sneller, kansrijker binnen de time-out en vriendelijker
+      // voor gratis Gemini-quota. De dagplanning, highlights en voorzieningen
+      // worden daarna samengevoegd.
       const totaalDagen = Math.max(1, Number(aiProfiel?.totaalNachten) || 7);
-      const chunkGrootte = totaalDagen > 8 ? Math.min(14, Math.ceil(totaalDagen / 2)) : totaalDagen;
-      const MAX_POGINGEN_PER_DEEL = 3;
+      const chunkGrootte = totaalDagen <= 7
+        ? totaalDagen
+        : Math.min(8, Math.max(4, Math.ceil(totaalDagen / 3)));
+      const MAX_POGINGEN_PER_DEEL = 2;
       const fetchExtra = async (payload: Record<string, unknown>) => {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 90_000);
+        const timeoutId = setTimeout(() => controller.abort(), 150_000);
         try {
           const res = await fetch('/api/rex', {
             method: 'POST',
@@ -2501,13 +2504,6 @@ export default function ReisplannerPage() {
           return null;
         }
       };
-      const highlightsPromise = totaalDagen > 7
-        ? fetchExtra({
-            actie: 'haal_bezienswaardigheden',
-            profiel: aiProfiel,
-            bestemming: aiProfiel?.bestemming || displayBestemming || '',
-          })
-        : null;
       let deelStart = 1;
       let laatsteAiFout = '';
       const verzameldeDagen: any[] = [];
@@ -2523,6 +2519,9 @@ export default function ReisplannerPage() {
           return;
         }
         const deelEind = Math.min(totaalDagen, deelStart + chunkGrootte - 1);
+        onProgress?.(totaalDagen > chunkGrootte
+          ? `Route en etappes opbouwen (dag ${deelStart}-${deelEind})…`
+          : 'Route en etappes opbouwen…');
         const vorigeEindpunt = verzameldeDagen.length > 0
           ? String((verzameldeDagen[verzameldeDagen.length - 1] as any)?.eindpunt || '')
           : String(aiProfiel?.vertrekLocatie || '');
@@ -2534,7 +2533,7 @@ export default function ReisplannerPage() {
             return;
           }
           const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 90_000);
+          const timeoutId = setTimeout(() => controller.abort(), 120_000);
           try {
             const response = await fetch('/api/rex', {
               method: 'POST',
@@ -2616,6 +2615,15 @@ export default function ReisplannerPage() {
         deelStart = deelEind + 1;
       }
 
+      // Start highlight-batches pas nadat de dagplanning klaar is, zodat we
+      // niet onnodig veel gelijktijdige Gemini-calls doen naast genereer_plan.
+      const highlightsPromise = totaalDagen > 7
+        ? fetchExtra({
+            actie: 'haal_bezienswaardigheden',
+            profiel: aiProfiel,
+            bestemming: aiProfiel?.bestemming || displayBestemming || '',
+          })
+        : null;
       const mergeHighlights = (highlightsData: any) => {
         let toegevoegd = false;
         for (const h of Array.isArray(highlightsData?.highlights) ? highlightsData.highlights : []) {
