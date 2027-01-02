@@ -347,6 +347,58 @@ const CARAVAN_SVG = `
   </svg>
 `;
 
+type RouteArc = {
+  points: [number, number][];
+  cumulative: number[];
+  total: number;
+};
+
+function afstandTussenCoords(a: [number, number], b: [number, number]): number {
+  const rad = Math.PI / 180;
+  const dLat = (b[0] - a[0]) * 111320;
+  const dLng = (b[1] - a[1]) * 111320 * Math.cos(((a[0] + b[0]) / 2) * rad);
+  return Math.hypot(dLat, dLng);
+}
+
+function bouwRouteArc(points: [number, number][]): RouteArc {
+  const cumulative: number[] = new Array(points.length).fill(0);
+  for (let i = 1; i < points.length; i += 1) {
+    cumulative[i] = cumulative[i - 1] + afstandTussenCoords(points[i - 1], points[i]);
+  }
+  return { points, cumulative, total: cumulative[cumulative.length - 1] || 0 };
+}
+
+function positieOpAfstand(arc: RouteArc, afstand: number): [number, number] {
+  const { points, cumulative } = arc;
+  if (points.length === 0) return [0, 0];
+  if (points.length === 1 || afstand <= 0) return points[0];
+  const totaal = arc.total;
+  if (afstand >= totaal) return points[points.length - 1];
+  let laag = 0;
+  let hoog = cumulative.length - 1;
+  while (laag + 1 < hoog) {
+    const midden = Math.floor((laag + hoog) / 2);
+    if (cumulative[midden] <= afstand) laag = midden;
+    else hoog = midden;
+  }
+  const segStart = cumulative[laag];
+  const segLengte = Math.max(1e-9, cumulative[hoog] - segStart);
+  const t = Math.min(1, Math.max(0, (afstand - segStart) / segLengte));
+  const a = points[laag];
+  const b = points[hoog];
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+}
+
+function koersOpAfstand(arc: RouteArc, afstand: number, venster: number): number | null {
+  const pA = positieOpAfstand(arc, Math.max(0, afstand - venster));
+  const pB = positieOpAfstand(arc, Math.min(arc.total, afstand + venster));
+  const gemiddeldeBreedte = ((pA[0] + pB[0]) / 2) * Math.PI / 180;
+  const oost = (pB[1] - pA[1]) * Math.cos(gemiddeldeBreedte);
+  const zuid = -(pB[0] - pA[0]);
+  if (oost === 0 && zuid === 0) return null;
+  return Math.atan2(zuid, oost) * 180 / Math.PI;
+}
+
 function MovingCamper({ routeCoords, voertuigSoort = 'camper' }: { routeCoords: [number, number][]; voertuigSoort?: 'camper' | 'auto' | 'caravan' }) {
   const map = useMap();
   const markerRef = useRef<L.Marker | null>(null);
@@ -355,9 +407,10 @@ function MovingCamper({ routeCoords, voertuigSoort = 'camper' }: { routeCoords: 
   // (cleanup + progress=0) en de camper de route nooit afmaken.
   const geometrieRef = useRef<[number, number][]>(routeCoords);
   geometrieRef.current = routeCoords;
-  const voortgangRef = useRef(0);
+  const afstandRef = useRef(0);
   const hoekRef = useRef(0);
   const signatuurRef = useRef('');
+  const arcRef = useRef<RouteArc | null>(null);
   const camperElRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -366,7 +419,7 @@ function MovingCamper({ routeCoords, voertuigSoort = 'camper' }: { routeCoords: 
     const voertuigSvg = voertuigSoort === 'auto' ? AUTO_SVG : voertuigSoort === 'caravan' ? CARAVAN_SVG : CAMPER_SVG;
     const icon = L.divIcon({
       className: 'rex-camper-marker-icon',
-      html: `<div class="rex-route-camper" style="width:64px;height:39px;position:relative;display:grid;place-items:center;transform-origin:center;transition:transform 90ms linear,opacity 200ms ease;opacity:1;">
+      html: `<div class="rex-route-camper" style="width:64px;height:39px;position:relative;display:grid;place-items:center;transform-origin:center;transition:opacity 200ms ease;opacity:1;">
         <span class="rex-route-camper-aura" aria-hidden="true"></span>
         <span class="rex-route-camper-bob" aria-hidden="true">${voertuigSvg}</span>
       </div>`,
@@ -384,26 +437,37 @@ function MovingCamper({ routeCoords, voertuigSoort = 'camper' }: { routeCoords: 
       if (marker && geo.length >= 2) {
         const dt = Math.min(48, Math.max(0, nu - vorigeTijd));
         vorigeTijd = nu;
-        const maxProgress = geo.length - 1;
 
-        // Alleen resetten als de route zelf wijzigt (nieuwe endpoints), niet bij
-        // elke nieuwe geometry-array met dezelfde route.
-        const eerste = geo[0];
-        const laatste = geo[geo.length - 1];
-        const signatuur = `${eerste[0].toFixed(4)},${eerste[1].toFixed(4)}|${laatste[0].toFixed(4)},${laatste[1].toFixed(4)}`;
-        if (signatuur !== signatuurRef.current) {
-          signatuurRef.current = signatuur;
-          voortgangRef.current = 0;
-          hoekRef.current = 0;
-          vorigeTijd = nu;
+        if (arcRef.current?.points !== geo) {
+          arcRef.current = bouwRouteArc(geo);
+        }
+        const arc = arcRef.current;
+        if (!arc || arc.total <= 0) {
+          animatieId = requestAnimationFrame(frame);
+          return;
         }
 
-        const duurMs = Math.max(12000, Math.min(24000, maxProgress * 200));
-        let progress = voortgangRef.current + (dt / duurMs) * maxProgress;
-        if (progress >= maxProgress) {
+        // Alleen resetten als de route zelf wijzigt (nieuwe endpoints/lengte),
+        // niet bij elke nieuwe array met dezelfde route.
+        const eerste = geo[0];
+        const laatste = geo[geo.length - 1];
+        const signatuur = `${geo.length}|${arc.total.toFixed(1)}|${eerste[0].toFixed(4)},${eerste[1].toFixed(4)}|${laatste[0].toFixed(4)},${laatste[1].toFixed(4)}`;
+        if (signatuur !== signatuurRef.current) {
+          signatuurRef.current = signatuur;
+          afstandRef.current = 0;
+          hoekRef.current = 0;
+          vorigeTijd = nu;
+          marker.setLatLng(geo[0]);
+        }
+
+        // Constante snelheid over de werkelijke weglengte (niet per puntindex,
+        // want routeringsgeometrie heeft wisselende puntdichtheden).
+        const duurMs = Math.max(14000, Math.min(28000, 12000 + arc.total / 250));
+        let afstand = afstandRef.current + (dt / duurMs) * arc.total;
+        if (afstand >= arc.total) {
           // Zachte herstart: camper vervaagt kort bij de bestemming en komt
           // daarna weer op het vertrekpunt op.
-          progress = 0;
+          afstand = 0;
           const camperEl = camperElRef.current;
           if (camperEl) {
             camperEl.style.opacity = '0';
@@ -413,13 +477,8 @@ function MovingCamper({ routeCoords, voertuigSoort = 'camper' }: { routeCoords: 
             }, 180);
           }
         }
-        voortgangRef.current = progress;
-        const segment = Math.min(Math.floor(progress), maxProgress - 1);
-        const t = progress - segment;
-        const a = geo[segment];
-        const b = geo[segment + 1];
-        const lat = a[0] + (b[0] - a[0]) * t;
-        const lng = a[1] + (b[1] - a[1]) * t;
+        afstandRef.current = afstand;
+        const [lat, lng] = positieOpAfstand(arc, afstand);
         marker.setLatLng([lat, lng]);
 
         // Camper-element lui (her)zoeken: getElement() kan direct na addTo nog null
@@ -430,26 +489,14 @@ function MovingCamper({ routeCoords, voertuigSoort = 'camper' }: { routeCoords: 
         }
         const camperElement = camperElRef.current;
         if (camperElement) {
-          // Rijhoek uit de lokale wegtangens (±2 segmenten, licht gesmootht):
-          // de camper volgt de getekende weg ook in haarspeldbochten. Een brede
-          // chord (±12% van de route) wees daarentegen tot >90° af van de lokale
-          // rijrichting, waardoor de camper achteruit leek te rijden. De sprite
-          // is een bovenaanzicht met de voorkant naar rechts (+x), dus elke
-          // rijhoek oogt correct — een zijaanzicht oogde bij westelijke koersen
-          // onderste boven. In schermcoördinaten is x = oost en y = zuid
-          // (omgekeerd aan latitude), dus de rijhoek is atan2(zuid, oost):
-          // oost = 0 graden, zuid = 90, west = 180, noord = -90.
-          const idxA = Math.max(0, segment - 2);
-          const idxB = Math.min(geo.length - 1, segment + 3);
-          const pA = geo[idxA];
-          const pB = geo[idxB];
-          const gemiddeldeBreedte = ((pA[0] + pB[0]) / 2) * Math.PI / 180;
-          const oost = (pB[1] - pA[1]) * Math.cos(gemiddeldeBreedte);
-          const zuid = -(pB[0] - pA[0]);
-          if (oost !== 0 || zuid !== 0) {
-            const doelHoek = Math.atan2(zuid, oost) * 180 / Math.PI;
+          // Rijhoek op basis van een korte afstand voor/achter de camper, zodat
+          // dicht opeengelegen routeringspunten geen trillende neus veroorzaken.
+          const venster = Math.max(8, Math.min(35, arc.total * 0.01));
+          const doelHoek = koersOpAfstand(arc, afstand, venster);
+          if (doelHoek !== null) {
             const verschil = (((doelHoek - hoekRef.current) % 360) + 540) % 360 - 180;
-            hoekRef.current += verschil;
+            const demping = 1 - Math.exp(-dt / 120);
+            hoekRef.current = (((hoekRef.current + verschil * demping) % 360) + 540) % 360 - 180;
             camperElement.style.transform = `rotate(${hoekRef.current}deg)`;
           }
         }

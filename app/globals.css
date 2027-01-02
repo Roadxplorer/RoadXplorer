@@ -872,12 +872,53 @@ button, [role="button"] {
 }
 
 /* Reduced motion */
+@keyframes rexEssentialSpin {
+  to { transform: rotate(360deg); }
+}
+@keyframes rexEssentialBob {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-2px) scale(1.06); }
+}
+@keyframes rexEssentialDot {
+  0%, 100% { opacity: 0.25; transform: translateY(0); }
+  50% { opacity: 1; transform: translateY(-2px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  /* Beweging van de ReX-planning is essentiële statusfeedback, ook wanneer
+     het besturingssysteem (bijv. Windows/Chrome) reduced motion aan heeft. */
+  .rex-planning-ring {
+    animation: rexEssentialSpin 2.6s linear infinite !important;
+  }
+  .rex-planning-car {
+    animation: rexEssentialBob 2.4s ease-in-out infinite !important;
+  }
+  .rex-planning-dots span {
+    animation: rexEssentialDot 1.8s ease-in-out infinite !important;
+  }
+  .rex-planning-dots span:nth-child(2) { animation-delay: 0.3s !important; }
+  .rex-planning-dots span:nth-child(3) { animation-delay: 0.6s !important; }
+  .rex-gen-progress {
+    animation: rexGenProgress 2.6s cubic-bezier(0.45, 0, 0.25, 1) infinite !important;
+  }
+  .rex-ai-progress-fill {
+    animation: rexAiProgress 2.6s cubic-bezier(0.45, 0, 0.25, 1) infinite !important;
+  }
+  .rex-ai-progress-shimmer {
+    animation: rexAiProgressShimmer 2.4s linear infinite !important;
+  }
+  .animate-spin {
+    animation: rexEssentialSpin 1.4s linear infinite !important;
+  }
+  .rex-route-camper-bob {
+    animation: rexCamperBob 2.4s ease-in-out infinite !important;
   }
 }
 
