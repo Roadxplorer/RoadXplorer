@@ -69,6 +69,7 @@ const introGestartPerSessie = new globalThis.Map<string, 'bezig' | 'klaar'>();
 export default function ChatWizard({
   berichten,
   setBerichten,
+  onVervangWizardBerichten,
   rexTypt,
   setRexTypt,
   stap,
@@ -107,6 +108,12 @@ export default function ChatWizard({
 }: ChatWizardProps) {
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const stapRef = useRef(stap);
+  stapRef.current = stap;
+  const berichtenRef = useRef<any[]>(berichten);
+  berichtenRef.current = berichten;
+  const negeerStapGrensRef = useRef(false);
+  const laatsteGrensStapRef = useRef<string | null>(null);
   const [gebezigdeTekst, setGebezigdeTekst] = useState('');
   const [isPlanningGenereren, setIsPlanningGenereren] = useState(false);
   const [generatieVoortgang, setGeneratieVoortgang] = useState('');
@@ -487,7 +494,9 @@ export default function ChatWizard({
       dates: 'datums',
       travelers: 'gezelschap',
       pace: 'reistempo',
-      vehicle: reisStijl === 'fly_drive' ? 'genereren_klaar' : 'voertuig_details',
+      vehicle: reisStijl === 'fly_drive'
+        ? 'genereren_klaar'
+        : (profiel.voertuigType === 'huur_camper' ? 'voertuig_keuze' : 'voertuig_details'),
       preferences: 'tempo_budget',
       routeStyle: 'reistempo',
     }[section];
@@ -711,6 +720,10 @@ export default function ChatWizard({
       setIntroVoltooid(true);
       return;
     }
+    // De intro is nu lokaal aan het typen (bijv. door een tussentijdse
+    // berichten-update zoals een stapgrens): niet voortijdig als voltooid
+    // markeren.
+    if (typeBerichtRef.current?.isIntro) return;
     // Intro is in deze sessie al afgerond (bijv. pen-overname/remount):
     // nooit opnieuw afspelen.
     if (introGestartPerSessie.get(introSessieSleutel) === 'klaar' || introGespeeldRef.current) {
@@ -723,6 +736,53 @@ export default function ChatWizard({
     setIntroVoltooid(false);
     startTypeAnimatie(tekst, undefined, true);
   }, [stap, isPenHolder, penHolderTypt, eigenNaam, berichten]);
+
+  const isStapGrensBericht = (m: any): boolean => m?.soort === 'stap_grens';
+
+  const isWizardStap = (waarde: string): boolean => STAPPEN_LIJST.some((s) => s.id === waarde);
+
+  const maakStapGrens = (doelStap: string) => ({
+    id: `stapgrens-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    afzender: 'rex' as const,
+    tekst: '',
+    tijdstip: new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }),
+    soort: 'stap_grens' as const,
+    stap: doelStap,
+  });
+
+  const knipTotStapGrens = (lijst: any[], doelStap: string): any[] | null => {
+    for (let i = lijst.length - 1; i >= 0; i -= 1) {
+      const m = lijst[i];
+      if (isStapGrensBericht(m) && m?.stap === doelStap) {
+        return lijst.slice(0, i + 1);
+      }
+    }
+    return null;
+  };
+
+  const markeerStapGrens = (doelStap: string) => {
+    if (!isWizardStap(doelStap)) return;
+    const grens = maakStapGrens(doelStap);
+    berichtenRef.current = [...berichtenRef.current, grens];
+    setBerichten((prev) => {
+      if (prev.some((m: any) => m?.id === grens.id)) return prev;
+      return [...prev, grens];
+    });
+  };
+
+  useEffect(() => {
+    const huidigeStap = stap;
+    const vorigeStap = laatsteGrensStapRef.current;
+    laatsteGrensStapRef.current = huidigeStap;
+    if (!isWizardStap(huidigeStap)) return;
+    if (negeerStapGrensRef.current) {
+      negeerStapGrensRef.current = false;
+      return;
+    }
+    if (isSharedMode && !isPenHolder) return;
+    if (vorigeStap === huidigeStap) return;
+    markeerStapGrens(huidigeStap);
+  }, [stap, isSharedMode, isPenHolder]);
 
   const normaliseerBerichtVoorDedupe = (waarde: string) => {
     let s = String(waarde || '');
@@ -738,6 +798,7 @@ export default function ChatWizard({
       // Voorkom dubbele identieke berichten (bijv. lokale afronding + server-sync).
       const genormaliseerd = normaliseerBerichtVoorDedupe(tekst);
       if (prev.some((m: any) => {
+        if (isStapGrensBericht(m)) return false;
         if (m?.afzender !== afzender) return false;
         const bestaand = String(m?.tekst || '');
         if (afzender === 'gebruiker') {
@@ -765,6 +826,33 @@ export default function ChatWizard({
         ...prev,
       ];
     });
+  };
+
+  const zendTyptUit = () => {
+    if (isSharedMode && sharedToken) {
+      void broadcastTypt(sharedToken, false);
+    }
+  };
+
+  // Annuleer een lopende typanimatie zonder het hangende bericht te committen
+  // en zonder een nog geplande vervolgstap toe te passen. Gebruikt bij
+  // teruggaan: de verlaten tak mag geen oud bericht of oude stap achterlaten.
+  const annuleerTypAnimatie = () => {
+    const pending = typeBerichtRef.current;
+    if (typingIntervalRef.current) {
+      clearInterval(typingIntervalRef.current);
+      typingIntervalRef.current = null;
+    }
+    if (stapOpenTimerRef.current) {
+      clearTimeout(stapOpenTimerRef.current);
+      stapOpenTimerRef.current = null;
+    }
+    typeBerichtRef.current = null;
+    setRexTypt(false);
+    setGebezigdeTekst('');
+    if (pending && !pending.isIntro && isSharedMode && sharedToken) {
+      zendTyptUit();
+    }
   };
 
   // Als een gebruiker al een keuze bevestigt terwijl ReX nog typt (bijv. de
@@ -923,11 +1011,23 @@ export default function ChatWizard({
   };
 
   const gaNaarVorigeVraag = () => {
-    const vorige = vorigeStapVoor(stap);
+    const huidigeStap = stapRef.current;
+    const vorige = vorigeStapVoor(huidigeStap);
     if (!vorige) return;
-    if (typingIntervalRef.current || typeBerichtRef.current) finaliseerTypAnimatie();
+    annuleerTypAnimatie();
     directNaarReviewRef.current = false;
     reviewHeropenenRef.current = false;
+    const afgeknipt = knipTotStapGrens(berichtenRef.current, vorige);
+    if (afgeknipt) {
+      berichtenRef.current = afgeknipt;
+      if (onVervangWizardBerichten) {
+        void onVervangWizardBerichten(afgeknipt);
+      } else {
+        setBerichten(afgeknipt);
+      }
+    }
+    stapRef.current = vorige;
+    negeerStapGrensRef.current = true;
     setStap(vorige);
     startTypeAnimatie(vraagTekstVoorStap(vorige));
     if (isPenHolder && sharedToken && broadcastInteractie) {
@@ -1438,6 +1538,8 @@ rexReactie,
   const handleKiesVoertuig = (optie: string, label: string) => {
     const isFlyDriveVoertuig = reisStijl === 'fly_drive' && (optie === 'huur_camper' || optie === 'huur_caravan' || optie === 'huur_auto');
     const isHuurCamperOfCaravan = optie === 'huur_camper' || optie === 'huur_caravan';
+    const isHuurcamperZelfRijden = reisStijl !== 'fly_drive' && optie === 'huur_camper';
+    const slaHuurVoertuigLabelOp = isFlyDriveVoertuig || isHuurcamperZelfRijden;
     const schoneFlyDriveVelden = isFlyDriveVoertuig
       ? { reistempo: '', reistempoToepassing: 'beide', tolwegenVoorkeur: '', maxRijUrenHeenreis: 0 }
       : {};
@@ -1449,7 +1551,7 @@ rexReactie,
       caravanType: optie === 'eigen_caravan' ? p.caravanType : '',
       verwachtLuxeNiveau: isHuurCamperOfCaravan ? p.verwachtLuxeNiveau : '',
       voertuigEigenVoorkeuren: isHuurCamperOfCaravan ? p.voertuigEigenVoorkeuren : '',
-      huurVoertuigTerPlekke: isFlyDriveVoertuig ? label : p.huurVoertuigTerPlekke,
+      huurVoertuigTerPlekke: slaHuurVoertuigLabelOp ? label : '',
       ...schoneFlyDriveVelden,
     }));
     let rexReactie = '';
@@ -1458,6 +1560,8 @@ rexReactie,
     if (isFlyDriveVoertuig) {
       const voertuigNaam = optie === 'huur_camper' ? 'camper' : optie === 'huur_caravan' ? 'caravan' : 'auto';
       rexReactie = `Jullie kiezen een ${voertuigNaam} ter plekke bij ${bestemming} — eigen vervoer of gehuurd. Geen lange heenreis: jullie vliegen naar de bestemming en starten daar jullie rondreis. Kies nu jullie sfeer, interesses en overnachtingen:`;
+    } else if (isHuurcamperZelfRijden) {
+      rexReactie = `Jullie huren een camper — top! Kies nu jullie reistempo:`;
     } else if (optie === 'eigen_camper') {
       rexReactie = `Jullie eigen camper — top! Kies hieronder het campertype (buscamper, alkoof, half integraal of integraal). Dan stem ik de route, hoogte- en lengtebeperkingen en campings daarop af:`;
     } else if (optie === 'eigen_caravan') {
@@ -1473,7 +1577,7 @@ rexReactie,
       gekozenHuurVoertuig: undefined,
       verwachtLuxeNiveau: isHuurCamperOfCaravan ? profiel.verwachtLuxeNiveau : '',
       voertuigEigenVoorkeuren: isHuurCamperOfCaravan ? profiel.voertuigEigenVoorkeuren : '',
-      huurVoertuigTerPlekke: isFlyDriveVoertuig ? label : profiel.huurVoertuigTerPlekke,
+      huurVoertuigTerPlekke: slaHuurVoertuigLabelOp ? label : '',
       ...schoneFlyDriveVelden,
     };
     void gaVerderNaBevestiging('voertuig_keuze', volgendProfiel, () => {
@@ -1488,7 +1592,10 @@ rexReactie,
         setStap(volgendeStapNaBevestiging('voertuig_details'));
         return;
       }
-      reageerLokaal(label, rexReactie, volgendeStapNaBevestiging(isFlyDriveVoertuig ? 'tempo_budget' : 'voertuig_details'));
+      const standaardVolgendeStap = isFlyDriveVoertuig
+        ? 'tempo_budget'
+        : (isHuurcamperZelfRijden ? 'reistempo' : 'voertuig_details');
+      reageerLokaal(label, rexReactie, volgendeStapNaBevestiging(standaardVolgendeStap));
     });
   };
 
@@ -1666,6 +1773,7 @@ rexReactie,
     const gezien = new Set<string>();
     const uniek: typeof berichten = [];
     for (const m of berichten) {
+      if (isStapGrensBericht(m)) continue;
       const afzender = m?.afzender || 'rex';
       const ruweTekst = String(m?.tekst || '');
       const tekstSleutel = afzender === 'gebruiker'

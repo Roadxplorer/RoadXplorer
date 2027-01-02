@@ -137,7 +137,7 @@ async function werkPlanBijMetVersieCheck(
 }
 
 // Server-eigen keys in plan_data: nooit door de client meesturen/overschrijven.
-const SERVER_KEYS = new Set(['_activity', '_lastChange', '_shareExpiresAt', 'shareToken', 'sharePaid', 'reisId', '_participants', '_session', '_chat', '_wizardChat', '_generation', '_stepConfirmations', '_fieldConfirmations', '_reiscodeMode', '_reiscodeOwnerEmails', '_reiscodeCreatedAt']);
+const SERVER_KEYS = new Set(['_activity', '_lastChange', '_shareExpiresAt', 'shareToken', 'sharePaid', 'reisId', '_participants', '_session', '_chat', '_wizardChat', '_wizardChatVersie', '_generation', '_stepConfirmations', '_fieldConfirmations', '_reiscodeMode', '_reiscodeOwnerEmails', '_reiscodeCreatedAt']);
 
 const GENERATION_STALE_MS = 90_000;
 
@@ -581,6 +581,9 @@ function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, pres
   // Chatgeschiedenis server-side behouden (nooit op basis van clientdata)
   if (Array.isArray(oud._chat)) stored._chat = oud._chat;
   if (Array.isArray(oud._wizardChat)) stored._wizardChat = oud._wizardChat;
+  if (typeof oud._wizardChatVersie === 'number' && Number.isFinite(oud._wizardChatVersie) && oud._wizardChatVersie >= 0) {
+    stored._wizardChatVersie = Math.floor(oud._wizardChatVersie);
+  }
 
   // Aanwezigheid/startstatus server-side mergen (nooit op basis van clientlijsten)
   const pres = mergePresence(oud, presenceOpts?.participant ?? null, !!presenceOpts?.startRequested, !!presenceOpts?.beginNu, presenceOpts?.stap ?? null, presenceOpts?.draft ?? undefined, { penTakeover: presenceOpts?.penTakeover === true, penVanParticipant: presenceOpts?.penVanParticipant !== false }, presenceOpts?.typt ?? null, presenceOpts?.stapClientAt ?? null);
@@ -590,11 +593,31 @@ function bouwOpgeslagenPlan(oudPlan: any, nieuwPlan: any, editedBy: string, pres
   return stored;
 }
 
-// Wizard-chat (ReX ↔ gebruiker) server-side samenvoegen: union op
-// bericht-id met de bestaande geschiedenis (nooit een kale client-import die
-// historie wist), laatste 50 bewaard. Zo zien alle deelnemers dezelfde
-// ReX-teksten, ook na een pen-overname.
-function mergeWizardBerichten(oudPlan: any, nieuw: any): any[] {
+function wizardChatVersieVan(plan: any): number {
+  const n = Number(plan?._wizardChatVersie);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+}
+
+function beperkWizardChatBerichten(lijst: any[], maxZichtbaar = 50): any[] {
+  if (!Array.isArray(lijst)) return [];
+  let zichtbaar = 0;
+  let start = lijst.length;
+  for (let i = lijst.length - 1; i >= 0; i -= 1) {
+    start = i;
+    if (lijst[i]?.soort !== 'stap_grens') {
+      zichtbaar += 1;
+      if (zichtbaar >= maxZichtbaar) break;
+    }
+  }
+  return lijst.slice(start);
+}
+
+// Wizard-chat (ReX ↔ gebruiker) server-side samenvoegen: standaard union op
+// bericht-id met de bestaande geschiedenis. Met `vervangen` is de inkomende
+// lijst leidend (terugspoelen na 'Vorige vraag'); anders kan oude chat nooit
+// verdwijnen. Stapgrenzen zijn interne metadata en worden nooit op tekst
+// gededupliceerd. Laatste 50 zichtbare berichten (+ hun grenzen) bewaard.
+function mergeWizardBerichten(oudPlan: any, nieuw: any, vervangen = false): any[] {
   const oud = Array.isArray(oudPlan?._wizardChat) ? oudPlan._wizardChat : [];
   // Canonieke sleutel per bericht: ReX-teksten bevatten soms de lokale naam
   // ("Hoi, Roel!", "Uitstekende keuze, Stan!") — bij pen-overname maakt de
@@ -604,7 +627,7 @@ function mergeWizardBerichten(oudPlan: any, nieuw: any): any[] {
     if (!m || typeof m.tekst !== 'string') return null;
     if (m.afzender === 'gebruiker') return `gebruiker|${m.tekst}`;
     if (m.tekst.startsWith('Hoi') && m.tekst.includes('Ik ben ReX')) return 'rex|__intro__';
-    let genormaliseerd = m.tekst
+    const genormaliseerd = m.tekst
       .replace(/,\s*[A-Z][\p{L}'-]{1,30}[,.!]/gu, '!')
       .replace(/\s[A-Z][\p{L}'-]{1,30}[,.!]/gu, '!')
       .replace(/\s+/g, ' ')
@@ -612,30 +635,48 @@ function mergeWizardBerichten(oudPlan: any, nieuw: any): any[] {
       .toLowerCase();
     return `rex|${genormaliseerd}`;
   };
-  const gezien = new Set<string>();
+  const schoonBericht = (m: any): any | null => {
+    if (!m || typeof m.id !== 'string' || !m.id.trim()) return null;
+    if (m.soort === 'stap_grens') {
+      const stap = typeof m.stap === 'string' ? m.stap.trim().slice(0, 32) : '';
+      if (!stap || !/^[a-z_]+$/.test(stap)) return null;
+      return {
+        id: m.id.slice(0, 64),
+        afzender: 'rex',
+        tekst: '',
+        tijdstip: typeof m.tijdstip === 'string' ? m.tijdstip.slice(0, 32) : '',
+        soort: 'stap_grens',
+        stap,
+      };
+    }
+    if (typeof m.tekst !== 'string') return null;
+    return {
+      id: m.id.slice(0, 64),
+      afzender: m.afzender === 'gebruiker' ? 'gebruiker' : 'rex',
+      tekst: m.tekst.slice(0, 2000),
+      tijdstip: typeof m.tijdstip === 'string' ? m.tijdstip.slice(0, 32) : '',
+    };
+  };
+  const gezienId = new Set<string>();
+  const gezienTekst = new Set<string>();
   const uit: any[] = [];
-  for (const m of oud) {
-    const k = canonSleutel(m);
-    if (k && gezien.has(k)) continue;
-    if (k) gezien.add(k);
-    uit.push(m);
+  const voegToe = (m: any, tekstDedupe: boolean) => {
+    const bericht = schoonBericht(m);
+    if (!bericht || gezienId.has(bericht.id)) return;
+    const isGrens = bericht.soort === 'stap_grens';
+    const sleutel = isGrens ? null : canonSleutel(bericht);
+    if (tekstDedupe && sleutel && gezienTekst.has(sleutel)) return;
+    gezienId.add(bericht.id);
+    if (sleutel) gezienTekst.add(sleutel);
+    uit.push(bericht);
+  };
+  if (!vervangen) {
+    for (const m of oud) voegToe(m, true);
   }
   if (Array.isArray(nieuw)) {
-    for (const m of nieuw.slice(-50)) {
-      if (!m || typeof m.id !== 'string' || typeof m.tekst !== 'string') continue;
-      if (uit.some((b: any) => b?.id === m.id)) continue;
-      const sleutel = canonSleutel(m);
-      if (sleutel && gezien.has(sleutel)) continue;
-      if (sleutel) gezien.add(sleutel);
-      uit.push({
-        id: m.id.slice(0, 64),
-        afzender: m.afzender === 'gebruiker' ? 'gebruiker' : 'rex',
-        tekst: m.tekst.slice(0, 2000),
-        tijdstip: typeof m.tijdstip === 'string' ? m.tijdstip.slice(0, 32) : '',
-      });
-    }
+    for (const m of nieuw.slice(-200)) voegToe(m, !vervangen);
   }
-  return uit.slice(-50);
+  return beperkWizardChatBerichten(uit, 50);
 }
 
 // Aanwezigheidslijst + gezamenlijke startstatus samenvoegen.
@@ -836,6 +877,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         const {
           plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap, stapClientAt, clientId,
           chatBericht, chatId, stepConfirmation, generationAction, generationId, draft, gewijzigdeVelden, penTakeover, wizardBerichten, typt,
+          wizardChatModus, wizardChatVersie,
         } = body;
         const participantNaam = participant ? sanitizeEditedBy(participant) : null;
         const bronId = typeof clientId === 'string' && clientId.trim() ? clientId.trim().slice(0, 64) : null;
@@ -851,6 +893,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         const veiligePenTakeover = penTakeover === true;
         const veiligeTypt = typeof typt === 'boolean' ? typt : null;
         const veiligeStapClientAt = typeof stapClientAt === 'number' && Number.isFinite(stapClientAt) ? stapClientAt : null;
+        const wizardChatVervangen = wizardChatModus === 'vervang';
+        const wizardChatBasisVersie = typeof wizardChatVersie === 'number' && Number.isFinite(wizardChatVersie)
+          ? Math.max(0, Math.floor(wizardChatVersie))
+          : null;
 
         const shareRole = await haalShareRol(admin, bestaand.id);
         if (shareRole === 'view') {
@@ -907,17 +953,33 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           return NextResponse.json({ success: true, chat: chatLijst, bericht: berichtRef });
         }
 
-        // Wizard-chat (ReX-berichten): server-side samenvoegen met de bestaande
-        // geschiedenis (union op id) en als volledige planstand broadcasten,
-        // zodat alle deelnemers exact dezelfde ReX-teksten zien.
+        // Wizard-chat (ReX-berichten): server-side samenvoegen of (bij
+        // terugspoelen) vervangen, met monotone versie tegen late oude POSTs.
         if (Array.isArray(wizardBerichten)) {
           let wizardPlan: Record<string, any>;
+          let wizardConflictPlan: Record<string, any> | null = null;
           try {
-            wizardPlan = await werkPlanBijMetVersieCheck(admin, bestaand.id, (huidigPlan) => ({
-              ...huidigPlan,
-              _wizardChat: mergeWizardBerichten(huidigPlan, wizardBerichten),
-            }));
+            wizardPlan = await werkPlanBijMetVersieCheck(admin, bestaand.id, (huidigPlan) => {
+              const huidigeVersie = wizardChatVersieVan(huidigPlan);
+              if (wizardChatBasisVersie !== null && wizardChatBasisVersie !== huidigeVersie) {
+                wizardConflictPlan = huidigPlan;
+                throw new Error('WIZARD_CHAT_VERSIE_CONFLICT');
+              }
+              return {
+                ...huidigPlan,
+                _wizardChat: mergeWizardBerichten(huidigPlan, wizardBerichten, wizardChatVervangen),
+                _wizardChatVersie: huidigeVersie + 1,
+              };
+            });
           } catch (wizardFout: any) {
+            if (wizardFout?.message === 'WIZARD_CHAT_VERSIE_CONFLICT') {
+              return NextResponse.json({
+                success: false,
+                foutCode: 'VERSIE_CONFLICT',
+                fout: 'De wizard-chat is net door iemand anders bijgewerkt. Probeer het opnieuw.',
+                plan_data: verwijderServerPlanVelden(wizardConflictPlan || {}),
+              }, { status: 409 });
+            }
             return NextResponse.json(
               { success: false, fout: wizardFout?.message || 'Wizard-chat opslaan mislukt.', foutCode: 'VERSIE_CONFLICT' },
               { status: wizardFout?.message === 'VERSIE_CONFLICT' ? 409 : 500 },
@@ -1139,6 +1201,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const {
     plan_data, editedBy, participant, startRequested, beginNu, presenceOnly, stap, stapClientAt, clientId,
     chatBericht, chatId, stepConfirmation, generationAction, generationId, draft, gewijzigdeVelden, penTakeover, wizardBerichten, typt,
+    wizardChatModus, wizardChatVersie,
   } = body || {};
   const participantNaam = participant ? sanitizeEditedBy(participant) : null;
   const bronId = typeof clientId === 'string' && clientId.trim() ? clientId.trim().slice(0, 64) : null;
@@ -1153,6 +1216,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const veiligePenTakeoverDev = penTakeover === true;
   const veiligeTyptDev = typeof typt === 'boolean' ? typt : null;
   const veiligeStapClientAtDev = typeof stapClientAt === 'number' && Number.isFinite(stapClientAt) ? stapClientAt : null;
+  const wizardChatVervangenDev = wizardChatModus === 'vervang';
+  const wizardChatBasisVersieDev = typeof wizardChatVersie === 'number' && Number.isFinite(wizardChatVersie)
+    ? Math.max(0, Math.floor(wizardChatVersie))
+    : null;
 
   // Chatbericht (dev-fallback): zelfde server-side append als de echte route.
   if (typeof chatBericht === 'string' && chatBericht.trim()) {
@@ -1171,9 +1238,23 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ success: true, chat: nieuweChatDev, bericht: berichtDev });
   }
 
-  // Wizard-chat (dev-fallback): zelfde union-merge als de echte route.
+  // Wizard-chat (dev-fallback): zelfde merge/vervang + versiecheck als de echte route.
   if (Array.isArray(wizardBerichten)) {
-    const wizardPlanDev = { ...(devData.plan_data || {}), _wizardChat: mergeWizardBerichten(devData.plan_data || {}, wizardBerichten) };
+    const oudWizardPlanDev = devData.plan_data || {};
+    const huidigeWizardVersieDev = wizardChatVersieVan(oudWizardPlanDev);
+    if (wizardChatBasisVersieDev !== null && wizardChatBasisVersieDev !== huidigeWizardVersieDev) {
+      return NextResponse.json({
+        success: false,
+        foutCode: 'VERSIE_CONFLICT',
+        fout: 'De wizard-chat is net door iemand anders bijgewerkt. Probeer het opnieuw.',
+        plan_data: verwijderServerPlanVelden(oudWizardPlanDev),
+      }, { status: 409 });
+    }
+    const wizardPlanDev = {
+      ...oudWizardPlanDev,
+      _wizardChat: mergeWizardBerichten(oudWizardPlanDev, wizardBerichten, wizardChatVervangenDev),
+      _wizardChatVersie: huidigeWizardVersieDev + 1,
+    };
     devShareStore.set(tokenHash, { ...devData, plan_data: wizardPlanDev });
     await broadcastSharedUpdate(token, {
       by: sanitizeEditedBy(editedBy),

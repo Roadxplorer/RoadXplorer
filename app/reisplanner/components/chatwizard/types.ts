@@ -2,6 +2,14 @@ import type React from 'react';
 
 export type ReisProfiel = { [key: string]: any };
 export type WizardStep = 'intro' | 'gezelschap' | 'reisstijl' | 'datums' | 'voertuig_keuze' | 'voertuig_details' | 'reistempo' | 'tempo_budget' | 'genereren_klaar' | 'overzicht_afronding';
+export interface WizardChatBericht {
+  id: string;
+  afzender: 'rex' | 'gebruiker';
+  tekst: string;
+  tijdstip: string;
+  soort?: 'stap_grens';
+  stap?: WizardStep | string;
+}
 export type ReisTempo = 'snel_op_bestemming' | 'leuke_tussenstops' | 'reis_is_de_vakantie';
 export type ReisTempoToepassing = 'beide' | 'heen' | 'terug';
 export type ToastType = 'error' | 'info' | 'success';
@@ -12,6 +20,8 @@ export type AndereAccommodatieType = 'hotel' | 'bnb' | 'vakantiehuis';
 export interface ChatWizardProps {
   berichten: any[];
   setBerichten: React.Dispatch<React.SetStateAction<any[]>>;
+  /** Vervangt de wizard-chatgeschiedenis (bijv. na terugspoelen) en synchroniseert die in gedeelde modus. */
+  onVervangWizardBerichten?: (nieuw: any[]) => void | Promise<void>;
   rexTypt: boolean;
   setRexTypt: (val: boolean) => void;
   stap: string;

@@ -1,5 +1,11 @@
-import { Van } from 'lucide-react';
+import type React from 'react';
+import { ExternalLink, Van } from 'lucide-react';
 import { selectieKaartClass } from '../style-utils';
+import {
+  GOBOONY_HUURCAMPER_LABEL,
+  GOBOONY_RADIUS_KM,
+  bouwGoboonyHuurcamperUrl,
+} from '../goboony';
 import type { ReisProfiel } from '../types';
 
 interface VoertuigKeuzeStapProps {
@@ -9,6 +15,18 @@ interface VoertuigKeuzeStapProps {
 }
 
 export default function VoertuigKeuzeStap({ reisStijl, profiel, handleKiesVoertuig }: VoertuigKeuzeStapProps) {
+  const vertrekLocatie = String(profiel.vertrekLocatie || '').trim();
+  const goboonyUrl = bouwGoboonyHuurcamperUrl(vertrekLocatie);
+  const goboonySub = vertrekLocatie
+    ? `Bekijk campers binnen ${GOBOONY_RADIUS_KM} km van ${vertrekLocatie}`
+    : 'Bekijk beschikbare campers op Goboony';
+  const goboonyGekozen = profiel.voertuigType === 'huur_camper'
+    && (reisStijl !== 'fly_drive' || profiel.huurVoertuigTerPlekke === GOBOONY_HUURCAMPER_LABEL);
+  const handleGoboonyClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    handleKiesVoertuig('huur_camper', GOBOONY_HUURCAMPER_LABEL);
+  };
+
   return (
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
@@ -42,7 +60,8 @@ export default function VoertuigKeuzeStap({ reisStijl, profiel, handleKiesVoertu
                               ? 'Auto ter plekke — eigen of gehuurd'
                               : 'Caravan ter plekke — eigen of gehuurd')
                           : v.sub;
-                        const isGekozen = profiel.voertuigType === v.id;
+                        const isGekozen = profiel.voertuigType === v.id
+                          && !(v.id === 'huur_camper' && reisStijl === 'fly_drive' && goboonyGekozen);
                         return (
                           <button 
                             key={v.id} 
@@ -56,6 +75,24 @@ export default function VoertuigKeuzeStap({ reisStijl, profiel, handleKiesVoertu
                           </button>
                         );
                       })}
+                      <a
+                        href={goboonyUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={handleGoboonyClick}
+                        className={`flex flex-col gap-1 p-3.5 ${selectieKaartClass(goboonyGekozen)}`}
+                      >
+                        <span className={`text-[9px] font-extrabold uppercase tracking-wider ${goboonyGekozen ? 'text-[#D6A23A]' : 'text-[#0B7A7B]'}`}>Selectie</span>
+                        <span className="flex items-center gap-1.5">
+                          <span className={`font-extrabold text-sm ${goboonyGekozen ? 'text-white' : 'text-[#0B2735]'}`}>{GOBOONY_HUURCAMPER_LABEL}</span>
+                          <ExternalLink
+                            aria-hidden="true"
+                            className={`h-3.5 w-3.5 shrink-0 ${goboonyGekozen ? 'text-gray-300' : 'text-[#0B7A7B]'}`}
+                            strokeWidth={2.2}
+                          />
+                        </span>
+                        <span className={`text-[11px] ${goboonyGekozen ? 'text-gray-300' : 'text-gray-500'}`}>{goboonySub}</span>
+                      </a>
                     </div>
                   </div>
   );

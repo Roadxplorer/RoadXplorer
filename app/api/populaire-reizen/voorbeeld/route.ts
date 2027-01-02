@@ -8,6 +8,7 @@ function schoonVoorbeeldPlan(plan: any) {
   delete schoon.username;
   delete schoon.notities;
   delete schoon._wizardChat;
+  delete schoon._wizardChatVersie;
   delete schoon._chat;
   delete schoon._participants;
   delete schoon._session;

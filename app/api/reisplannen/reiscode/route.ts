@@ -89,7 +89,7 @@ export async function POST(request: NextRequest) {
       const mails = new Set<string>(Array.isArray(oudPlan._reiscodeOwnerEmails) ? oudPlan._reiscodeOwnerEmails : []);
       const schoneClientPlan = Object.fromEntries(Object.entries(body.plan_data || {}).filter(([k]) => !k.startsWith('_') && k !== 'shareToken' && k !== 'sharePaid'));
       const behouden: Record<string, any> = {};
-      for (const k of ['sharePaid', '_participants', '_session', '_chat', '_wizardChat', '_generation', '_stepConfirmations', '_fieldConfirmations', '_activity', '_lastChange', '_shareExpiresAt']) {
+      for (const k of ['sharePaid', '_participants', '_session', '_chat', '_wizardChat', '_wizardChatVersie', '_generation', '_stepConfirmations', '_fieldConfirmations', '_activity', '_lastChange', '_shareExpiresAt']) {
         if (oudPlan[k] !== undefined) behouden[k] = oudPlan[k];
       }
       const bewaardeMode = oudPlan._reiscodeMode === 'shared' ? 'shared' : (oudPlan._reiscodeMode === 'personal' ? 'personal' : mode);

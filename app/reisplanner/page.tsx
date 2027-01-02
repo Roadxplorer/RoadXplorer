@@ -43,6 +43,8 @@ interface ChatBericht {
   afzender: 'rex' | 'gebruiker';
   tekst: string;
   tijdstip: string;
+  soort?: 'stap_grens';
+  stap?: string;
 }
 
 interface ReisProfiel {
@@ -118,7 +120,7 @@ function gedeeldePayload(p: any): Record<string, any> {
   delete out.username;
   delete out._activity;
   delete out._lastChange;
-  for (const key of ['_shareExpiresAt', '_participants', '_session', '_chat', '_wizardChat', '_generation', '_stepConfirmations', '_fieldConfirmations']) {
+  for (const key of ['_shareExpiresAt', '_participants', '_session', '_chat', '_wizardChat', '_wizardChatVersie', '_generation', '_stepConfirmations', '_fieldConfirmations']) {
     delete out[key];
   }
   return out;
@@ -157,6 +159,29 @@ const KEUZE_VELDEN = [
 // ReX-introbericht ("Hoi, Naam! ... Ik ben ReX ..."). In gedeelde modus speelt
 // elke browser zijn eigen intro met zijn eigen naam; deze berichten worden
 // daarom niet tussen browsers gesynchroniseerd.
+function isStapGrensBericht(m: any): boolean {
+  return m?.soort === 'stap_grens';
+}
+
+function beperkWizardChatBerichten(lijst: any[], maxZichtbaar = 50): any[] {
+  if (!Array.isArray(lijst)) return [];
+  let zichtbaar = 0;
+  let start = lijst.length;
+  for (let i = lijst.length - 1; i >= 0; i -= 1) {
+    start = i;
+    if (!isStapGrensBericht(lijst[i])) {
+      zichtbaar += 1;
+      if (zichtbaar >= maxZichtbaar) break;
+    }
+  }
+  return lijst.slice(start);
+}
+
+function wizardChatVersieUitPlan(plan: any): number {
+  const n = Number(plan?._wizardChatVersie);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+}
+
 function isRexIntroBericht(m: any): boolean {
   return Boolean(
     m
@@ -685,6 +710,12 @@ export default function ReisplannerPage() {
   // Laatst naar de server gestuurde wizard-berichten (canonieke serialisatie):
   // voorkomt POST-loops wanneer de eigen broadcast terugkomt als merge.
   const wizardChatVerstuurdRef = useRef<string>('');
+  // Laatst toegepaste serverversie van de wizard-chat (monotone teller).
+  // Een hogere versie betekent dat de serverstand leidend is (incl. terugspoelen).
+  const wizardChatVersieRef = useRef<number>(0);
+  // Seriële schrijfacties voor wizard-chat (replace/append nooit tegelijk).
+  const wizardChatWriteRef = useRef<Promise<void>>(Promise.resolve());
+  const wizardChatPendingAantalRef = useRef<number>(0);
   // Pen-model (steal-on-click): penPendingRef = ik heb zojuist geklikt om
   // over te nemen; de volgende inhouds-POST stuurt penTakeover mee tot de
   // server bevestigt. isPenHolderRef spiegelt de afgeleide penhouder-status
@@ -889,9 +920,10 @@ export default function ReisplannerPage() {
           seededVoorTokenRef.current = sharedTokenFromUrl;
           setBerichten([]);
           wizardChatVerstuurdRef.current = '';
+          wizardChatVersieRef.current = wizardChatVersieUitPlan(data.plan_data);
           const bestaandeChat = Array.isArray(data.plan_data?._wizardChat) ? data.plan_data._wizardChat : [];
           if (bestaandeChat.length > 0) {
-            syncWizardBerichten(bestaandeChat, true);
+            syncWizardBerichten(bestaandeChat, true, true);
           }
           const heeftInhoud = (typeof doelProfiel.bestemming === 'string' && doelProfiel.bestemming.trim())
             || (Array.isArray(doelProfiel.dagPlanningsLijst) && doelProfiel.dagPlanningsLijst.length > 0);
@@ -985,39 +1017,45 @@ export default function ReisplannerPage() {
   // elke gebruiker lokaal met een eigen id — zonder tekst-dedupe zou hij
   // dubbel verschijnen zodra de penhouder-versie binnenkomt). Servervolgorde
   // wint; alleen-lokale (nog niet-gesyncede) berichten blijven achteraan.
-  const syncWizardBerichten = useCallback((nieuw: any[], filterIntro = false) => {
-    if (!Array.isArray(nieuw) || nieuw.length === 0) return;
+  const syncWizardBerichten = useCallback((nieuw: any[], filterIntro = false, vervangen = false) => {
+    if (!Array.isArray(nieuw)) return;
     // In gedeelde modus nooit de intro van een ander doorgeven: elke browser
     // speelt en toont zijn eigen "Hoi, <eigen naam>!"-intro.
     const bron = filterIntro ? nieuw.filter((m: any) => !isRexIntroBericht(m)) : nieuw;
-    if (bron.length === 0) return;
+    if (bron.length === 0 && !vervangen) return;
     setBerichten((prev) => {
       const gezienId = new Set<string>();
       const gezienTekst = new Set<string>();
       const uit: ChatBericht[] = [];
       const voegToe = (m: any) => {
-        if (!m?.id || typeof m.tekst !== 'string') return;
+        if (!m?.id) return;
+        const isGrens = isStapGrensBericht(m);
+        if (!isGrens && typeof m.tekst !== 'string') return;
+        const tekst = isGrens ? '' : m.tekst;
         // Canonieke dedupe-sleutel: ReX-berichten bevatten soms de lokale naam
         // ("Hoi, Roel!", "Uitstekende keuze, Stan!") — bij pen-overname maakt
         // de andere client hetzelfde bericht met z'n eigen naam erin. Naam
         // normaliseren zodat zulke dubbels op één sleutel vallen.
-        let tekstVoorSleutel = m.tekst;
+        let tekstVoorSleutel = tekst;
         tekstVoorSleutel = tekstVoorSleutel.replace(/,\s*[A-Z][\p{L}'-]{1,30}[,.!]/gu, '!');
         tekstVoorSleutel = tekstVoorSleutel.replace(/\s[A-Z][\p{L}'-]{1,30}[,.!]/gu, '!');
         tekstVoorSleutel = tekstVoorSleutel.replace(/\s+/g, ' ').trim().toLowerCase();
-        const tekstSleutel = m.afzender === 'gebruiker'
-          ? `${m.afzender}|${m.tekst}`
-          : (m.tekst.startsWith('Hoi') && m.tekst.includes('Ik ben ReX'))
-            ? 'rex|__intro__'
-            : `rex|${tekstVoorSleutel}`;
-        if (gezienId.has(m.id) || gezienTekst.has(tekstSleutel)) return;
+        const tekstSleutel = isGrens
+          ? `grens|${m.id}`
+          : m.afzender === 'gebruiker'
+            ? `${m.afzender}|${tekst}`
+            : (tekst.startsWith('Hoi') && tekst.includes('Ik ben ReX'))
+              ? 'rex|__intro__'
+              : `rex|${tekstVoorSleutel}`;
+        if (gezienId.has(m.id) || (!isGrens && gezienTekst.has(tekstSleutel))) return;
         gezienId.add(m.id);
-        gezienTekst.add(tekstSleutel);
+        if (!isGrens) gezienTekst.add(tekstSleutel);
         uit.push({
           id: m.id,
           afzender: m.afzender === 'gebruiker' ? 'gebruiker' : 'rex',
-          tekst: m.tekst,
+          tekst,
           tijdstip: typeof m.tijdstip === 'string' ? m.tijdstip : '',
+          ...(isGrens ? { soort: 'stap_grens' as const, stap: typeof m.stap === 'string' ? m.stap : undefined } : {}),
         });
       };
       // 1) Eigen intro altijd bovenaan (nooit door servervolgorde laten
@@ -1028,10 +1066,14 @@ export default function ReisplannerPage() {
       // 2) Serverberichten in servervolgorde.
       for (const m of bron as any[]) voegToe(m);
       // 3) Alleen-lokale, nog niet gesynchroniseerde berichten achteraan.
-      for (const m of prev) {
-        if (!isRexIntroBericht(m)) voegToe(m);
+      //    Bij een expliciete vervanging (terugspoelen) is de serverstand
+      //    leidend en mogen oude lokale berichten niet terugkomen.
+      if (!vervangen) {
+        for (const m of prev) {
+          if (!isRexIntroBericht(m)) voegToe(m);
+        }
       }
-      const beperkt = uit.slice(-50);
+      const beperkt = beperkWizardChatBerichten(uit, 50);
       return canoniekStringify(beperkt) === canoniekStringify(prev) ? prev : beperkt;
     });
   }, []);
@@ -1087,7 +1129,20 @@ export default function ReisplannerPage() {
       return metDeelnemers;
     });
     if (Array.isArray(nieuwPlan._chat)) syncChatBerichten(nieuwPlan._chat);
-    if (Array.isArray(nieuwPlan._wizardChat)) syncWizardBerichten(nieuwPlan._wizardChat, isSharedModeRef.current);
+    if (wizardChatPendingAantalRef.current === 0) {
+      const heeftRemoteVersie = typeof nieuwPlan._wizardChatVersie === 'number' && Number.isFinite(nieuwPlan._wizardChatVersie);
+      const inkomendeWizardVersie = wizardChatVersieUitPlan(nieuwPlan);
+      const isVerouderdeWizardStand = heeftRemoteVersie && inkomendeWizardVersie < wizardChatVersieRef.current;
+      if (!isVerouderdeWizardStand) {
+        const wizardMoetVervangen = heeftRemoteVersie && inkomendeWizardVersie > wizardChatVersieRef.current;
+        if (heeftRemoteVersie && inkomendeWizardVersie > wizardChatVersieRef.current) {
+          wizardChatVersieRef.current = inkomendeWizardVersie;
+        }
+        if (Array.isArray(nieuwPlan._wizardChat)) {
+          syncWizardBerichten(nieuwPlan._wizardChat, isSharedModeRef.current, wizardMoetVervangen);
+        }
+      }
+    }
 
     if (nieuwSerialized === lastSyncedRef.current) {
       // Geen inhoudelijke wijziging — alleen activiteitsinfo bijwerken als die echt veranderd is
@@ -1152,6 +1207,80 @@ export default function ReisplannerPage() {
       return merged;
     });
   }, []);
+
+  // Seriële wizard-chat-schrijver voor gedeelde reizen. De basisversie wordt
+  // pas bij uitvoering van de taak gelezen, zodat een replace en de direct
+  // volgende append nooit met dezelfde oude versie kunnen racen.
+  const verstuurWizardChat = useCallback((lijst: any[], modus: 'vervang' | 'aanvullen', force = false) => {
+    if (!isSharedMode || !sharedToken || shareRole === 'view') return;
+    if (!isPenHolderRef.current && !penPendingRef.current) return;
+    const teSyncen = beperkWizardChatBerichten(
+      (Array.isArray(lijst) ? lijst : []).filter((m: any) => !isRexIntroBericht(m)),
+      50,
+    );
+    if (teSyncen.length === 0 && modus !== 'vervang') {
+      wizardChatVerstuurdRef.current = '';
+      return;
+    }
+    const ser = canoniekStringify(teSyncen);
+    if (!force && ser === wizardChatVerstuurdRef.current) return;
+    wizardChatVerstuurdRef.current = ser;
+    wizardChatPendingAantalRef.current += 1;
+    const taak = async () => {
+      let verlaagd = false;
+      const verlaagPending = () => {
+        if (verlaagd) return;
+        verlaagd = true;
+        wizardChatPendingAantalRef.current = Math.max(0, wizardChatPendingAantalRef.current - 1);
+      };
+      try {
+        const basisVersie = wizardChatVersieRef.current;
+        const res = await fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            wizardBerichten: teSyncen,
+            wizardChatModus: modus,
+            wizardChatVersie: basisVersie,
+            participant: getShareNaam(sharedToken) || undefined,
+            editedBy: getShareNaam(sharedToken) || undefined,
+            clientId: getClientId(),
+          }),
+        });
+        const data = await res.json().catch(() => null);
+        if (res.ok && data?.success) {
+          const plan = data.plan_data;
+          if (plan) {
+            const nieuweVersie = wizardChatVersieUitPlan(plan);
+            if (nieuweVersie > wizardChatVersieRef.current) {
+              wizardChatVersieRef.current = nieuweVersie;
+            }
+          }
+          verlaagPending();
+          if (wizardChatPendingAantalRef.current === 0 && Array.isArray(plan?._wizardChat)) {
+            syncWizardBerichten(plan._wizardChat, true, false);
+          }
+          return;
+        }
+        const conflictPlan = res.status === 409 ? data?.plan_data : null;
+        wizardChatVerstuurdRef.current = '';
+        verlaagPending();
+        if (conflictPlan && wizardChatPendingAantalRef.current === 0) {
+          mergeRemotePlan(conflictPlan);
+        }
+      } catch {
+        wizardChatVerstuurdRef.current = '';
+        verlaagPending();
+      }
+    };
+    wizardChatWriteRef.current = wizardChatWriteRef.current.then(taak);
+  }, [isSharedMode, sharedToken, shareRole, syncWizardBerichten, mergeRemotePlan]);
+
+  const vervangWizardBerichten = useCallback((nieuw: any[]) => {
+    setBerichten(nieuw);
+    if (!isSharedMode || !sharedToken || shareRole === 'view') return;
+    verstuurWizardChat(nieuw, 'vervang', true);
+  }, [isSharedMode, sharedToken, shareRole, verstuurWizardChat]);
 
   // Haal de laatste stand van de gedeelde reis op (focus, realtime-vangnet
   // en langzame fallback-polling). Dedupliceer gelijktijdige aanvragen en
@@ -1836,28 +1965,21 @@ export default function ReisplannerPage() {
     if (berichten.length === 0) return;
     // Gedeelde modus: sla de lokale intro niet op (elke browser heeft zijn
     // eigen naam-intro), zodat een andere browser nooit andermans naam ziet.
-    const teSyncen = isSharedMode ? berichten.filter((m) => !isRexIntroBericht(m)) : berichten;
+    const teSyncen = beperkWizardChatBerichten(
+      berichten.filter((m) => !isRexIntroBericht(m)),
+      50,
+    );
     if (teSyncen.length === 0) {
       wizardChatVerstuurdRef.current = '';
       return;
     }
-    const ser = canoniekStringify(teSyncen.slice(-50));
+    const ser = canoniekStringify(teSyncen);
     if (ser === wizardChatVerstuurdRef.current) return;
     const timer = setTimeout(() => {
-      wizardChatVerstuurdRef.current = ser;
-      void fetch(`/api/reisplannen/share/${encodeURIComponent(sharedToken)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          wizardBerichten: teSyncen.slice(-50),
-          participant: getShareNaam(sharedToken) || undefined,
-          editedBy: getShareNaam(sharedToken) || undefined,
-          clientId: getClientId(),
-        }),
-      }).catch(() => null);
+      verstuurWizardChat(berichten, 'aanvullen');
     }, 150);
     return () => clearTimeout(timer);
-  }, [berichten, isSharedMode, sharedToken, shareRole]);
+  }, [berichten, isSharedMode, sharedToken, shareRole, verstuurWizardChat]);
 
   // Pas remote scroll (van penhouder) toe op de pagina-container.
   // Programmatische wijziging → geen broadcast terug (vermijd feedback-loop).
@@ -3142,6 +3264,7 @@ export default function ReisplannerPage() {
               <ChatWizard
                 berichten={berichten}
                 setBerichten={setBerichten}
+                onVervangWizardBerichten={vervangWizardBerichten}
                 rexTypt={rexTypt}
                 setRexTypt={setRexTypt}
                 stap={stap}
@@ -3418,6 +3541,7 @@ export default function ReisplannerPage() {
           <ChatWizard
             berichten={berichten}
             setBerichten={setBerichten}
+            onVervangWizardBerichten={vervangWizardBerichten}
             rexTypt={rexTypt}
             setRexTypt={setRexTypt}
             stap={stap}
