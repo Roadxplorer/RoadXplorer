@@ -58,7 +58,7 @@ import {
 
 type DagRecord = Record<string, unknown>;
 
-interface ReisverhaalModalProps {
+export interface ReisverhaalModalProps {
   open: boolean;
   dagen: DagRecord[];
   startIndex: number;

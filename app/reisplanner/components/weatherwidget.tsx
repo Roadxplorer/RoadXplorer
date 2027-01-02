@@ -503,7 +503,7 @@ function WeatherCard({
 }
 
 /* ---------- Hoofdwidget: toont één kaart per gekozen land ---------- */
-interface WeatherWidgetProps {
+export interface WeatherWidgetProps {
   landen: string[];          // Gekozen landen uit chatwizard (bijv. ['Noorwegen', 'Zweden'])
   useGpsFallback: boolean;   // Gebruik GPS als er geen landen zijn
 }

@@ -57,7 +57,7 @@ import {
 
 type LatLng = [number, number];
 
-interface InteractieveKaartProps {
+export interface InteractieveKaartProps {
   vertrek: string;
   bestemming: string;
   /** Dezelfde dagLijst die DagDetailModal gebruikt (incl. acsiCamping per dag) */
