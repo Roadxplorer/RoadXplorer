@@ -82,7 +82,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'data-veilig',
     category: 'techniek',
     question: 'Is mijn data veilig bij RoadXplorer?',
-    answer: 'Ja. Je gegevens staan in de EU (Supabase) en zijn beveiligd met Row Level Security: alleen jij ziet je eigen reizen. Verder: HTTPS overal en geen tracking- of advertentiecookies. Lees de privacyverklaring voor details.',
+    answer: 'Je reis wordt opgeslagen onder een persoonlijke reiscode op onze Cloudflare-infrastructuur (Workers en D1). Zonder die code of een door jou bevestigd herstel-e-mailadres is de reis niet voor anderen toegankelijk. Verder: HTTPS overal, versleutelde/gehashte tokens en geen tracking- of advertentiecookies. Lees de privacyverklaring voor details.',
   },
   {
     id: 'reiscode-werkt',

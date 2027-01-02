@@ -19,6 +19,12 @@ const REIS_KOLOMMEN: Record<string, string> = {
   updated_at: 'updated_at',
   version: 'version',
   mode: 'mode',
+  recovery_email_hash: 'recovery_email_hash',
+  recovery_email_verified_at: 'recovery_email_verified_at',
+  recovery_verify_token_hash: 'recovery_verify_token_hash',
+  recovery_verify_expires_at: 'recovery_verify_expires_at',
+  recovery_token_hash: 'recovery_token_hash',
+  recovery_token_expires_at: 'recovery_token_expires_at',
 };
 
 function mapColumn(table: string, column: string): string {
@@ -69,10 +75,10 @@ function toD1Value(value: unknown): D1Value {
   return JSON.stringify(value);
 }
 
-async function prepareInsertValues(table: string, values: Row): Promise<{ columns: string[]; binds: D1Value[]; ownerEmails: string[] }> {
+async function prepareInsertValues(table: string, values: Row): Promise<{ columns: string[]; binds: D1Value[] }> {
   if (table !== 'reisplannen') {
     const columns = Object.keys(values);
-    return { columns, binds: columns.map((c) => toD1Value(values[c])), ownerEmails: [] };
+    return { columns, binds: columns.map((c) => toD1Value(values[c])) };
   }
 
   const now = new Date().toISOString();
@@ -108,12 +114,8 @@ async function prepareInsertValues(table: string, values: Row): Promise<{ column
     expires_at: expiresAt,
   };
 
-  const ownerEmails = Array.isArray(planData._reiscodeOwnerEmails)
-    ? [...new Set(planData._reiscodeOwnerEmails.map((e) => String(e).trim().toLowerCase()).filter((e) => e.includes('@')))]
-    : [];
-
   const columns = Object.keys(record);
-  return { columns, binds: columns.map((c) => toD1Value(record[c])), ownerEmails };
+  return { columns, binds: columns.map((c) => toD1Value(record[c])) };
 }
 
 async function prepareUpdateValues(table: string, values: Row): Promise<{ assignments: string[]; binds: D1Value[] }> {
@@ -300,18 +302,10 @@ export class D1QueryBuilder {
     }
 
     if (this.action === 'insert') {
-      const { columns, binds, ownerEmails } = await prepareInsertValues('reisplannen', this.insertValue || {});
+      const { columns, binds } = await prepareInsertValues('reisplannen', this.insertValue || {});
       const stmt = db.prepare(`INSERT INTO trips (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`).bind(...binds);
       const res = await stmt.run();
       if (!res.success) return { data: null, error: { message: 'Insert mislukt.' } };
-      if (ownerEmails.length > 0) {
-        const id = binds[columns.indexOf('id')] as string;
-        const created = new Date().toISOString();
-        const inserts = ownerEmails.map((email) =>
-          db.prepare('INSERT OR IGNORE INTO trip_owner_emails (email, trip_id, created_at) VALUES (?, ?, ?)').bind(email, id, created)
-        );
-        await db.batch(inserts);
-      }
       return { data: null, error: null };
     }
 

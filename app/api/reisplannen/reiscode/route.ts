@@ -37,7 +37,7 @@ async function zoekOpHash(admin: any, tokenHash: string): Promise<any | null> {
 
 // POST /api/reisplannen/reiscode
 // Maakt een reiscode aan of werkt een bestaande code bij.
-// Body: { token?: string, plan_data: object, bestemming?: string, mode?: 'personal'|'shared', ownerEmail?: string }
+// Body: { token?: string, plan_data: object, bestemming?: string, mode?: 'personal'|'shared' }
 export async function POST(request: NextRequest) {
   try {
     const ip = getClientIp(request);
@@ -57,9 +57,6 @@ export async function POST(request: NextRequest) {
     }
     const mode = body.mode === 'shared' ? 'shared' : 'personal';
     const bestemming = String(body.bestemming || body.plan_data?.bestemming || '').trim().slice(0, 120);
-    const ownerEmail = typeof body.ownerEmail === 'string' && body.ownerEmail.includes('@')
-      ? body.ownerEmail.trim().toLowerCase().slice(0, 254)
-      : null;
     const admin = await adminClient();
     const now = new Date().toISOString();
     const expiresAt = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
@@ -74,7 +71,6 @@ export async function POST(request: NextRequest) {
       if (!admin) {
         const bestaand = devStore.get(tokenHash);
         if (!bestaand) return NextResponse.json({ success: false, fout: 'Reiscode niet gevonden.' }, { status: 404 });
-        const mails = new Set<string>(Array.isArray(bestaand.plan_data?._reiscodeOwnerEmails) ? bestaand.plan_data._reiscodeOwnerEmails : []);
         const schoneClientPlan = Object.fromEntries(Object.entries(body.plan_data || {}).filter(([k]) => !k.startsWith('_') && k !== 'shareToken'));
         const bewaardeMode = bestaand.plan_data?._reiscodeMode === 'shared' ? 'shared' : (bestaand.plan_data?._reiscodeMode === 'personal' ? 'personal' : mode);
         bestaand.plan_data = {
@@ -82,9 +78,9 @@ export async function POST(request: NextRequest) {
           ...schoneClientPlan,
           bestemming,
           _reiscodeMode: bewaardeMode,
-          _reiscodeOwnerEmails: [...mails],
           _shareExpiresAt: bestaand.expiresAt || expiresAt,
         };
+        delete bestaand.plan_data._reiscodeOwnerEmails;
         bestaand.bestemming = bestemming;
         bestaand.expiresAt = bestaand.expiresAt || expiresAt;
         return NextResponse.json({ success: true, token, mode: bewaardeMode, bijgewerkt: true });
@@ -92,7 +88,6 @@ export async function POST(request: NextRequest) {
       const bestaand = await zoekOpHash(admin, tokenHash);
       if (!bestaand) return NextResponse.json({ success: false, fout: 'Reiscode niet gevonden.' }, { status: 404 });
       const oudPlan = bestaand.plan_data || {};
-      const mails = new Set<string>(Array.isArray(oudPlan._reiscodeOwnerEmails) ? oudPlan._reiscodeOwnerEmails : []);
       const schoneClientPlan = Object.fromEntries(Object.entries(body.plan_data || {}).filter(([k]) => !k.startsWith('_') && k !== 'shareToken' && k !== 'sharePaid'));
       const behouden: Record<string, any> = {};
       for (const k of ['sharePaid', '_participants', '_session', '_chat', '_wizardChat', '_wizardChatVersie', '_generation', '_stepConfirmations', '_fieldConfirmations', '_activity', '_lastChange', '_shareExpiresAt']) {
@@ -106,10 +101,10 @@ export async function POST(request: NextRequest) {
         ...behouden,
         bestemming,
         _reiscodeMode: bewaardeMode,
-        _reiscodeOwnerEmails: [...mails],
         _shareExpiresAt: bewaardeExpiry,
       };
       delete nieuwPlan.shareToken;
+      delete nieuwPlan._reiscodeOwnerEmails;
       const { error } = await admin.from('reisplannen').update({
         bestemming,
         plan_data: nieuwPlan,
@@ -134,7 +129,6 @@ export async function POST(request: NextRequest) {
         sharePaid: false,
         _reiscodeMode: mode,
         _reiscodeCreatedAt: now,
-        _reiscodeOwnerEmails: ownerEmail ? [ownerEmail] : [],
         _shareExpiresAt: expiresAt,
       };
       if (!admin) {

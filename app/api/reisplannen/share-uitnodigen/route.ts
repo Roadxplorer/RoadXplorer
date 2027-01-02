@@ -12,7 +12,7 @@ function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
-// In-memory fallback voor development zonder Supabase (gedeeld met share-routes)
+// In-memory fallback voor development zonder D1 (gedeeld met share-routes)
 type DevShareEntry = { plan_data: { bestemming?: string } & Record<string, unknown>; bestemming: string; expiresAt: string };
 type ReisRij = {
   share_expires_at?: string | null;

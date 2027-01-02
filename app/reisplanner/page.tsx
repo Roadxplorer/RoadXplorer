@@ -548,13 +548,13 @@ export default function ReisplannerPage() {
     setHerstelBezig(true);
     setHerstelMelding(null);
     try {
-      const res = await fetch('/api/reisplannen/reiscode/notify', {
+      const res = await fetch('/api/reisplannen/reiscode/herstel/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ herstelEmail: mail }),
+        body: JSON.stringify({ email: mail }),
       });
       const data = await res.json().catch(() => null);
-      setHerstelMelding(data?.melding || data?.fout || 'Als dit e-mailadres bekend is, ontvang je een e-mail met de reiscode(s).');
+      setHerstelMelding(data?.melding || data?.fout || 'Als dit e-mailadres aan een reis gekoppeld en bevestigd is, ontvang je een herstelbericht.');
     } catch {
       setHerstelMelding('Versturen mislukt. Probeer het later opnieuw.');
     } finally {
@@ -667,7 +667,7 @@ export default function ReisplannerPage() {
   const [startBezig, setStartBezig] = useState(false);
   const startBezigRef = useRef(false);
   const [startFout, setStartFout] = useState('');
-  // Live-status van de gedeelde reis (Supabase Realtime)
+  // Live-status van de gedeelde reis (realtime via Cloudflare Durable Objects)
   const [shareRole, setShareRole] = useState<'edit' | 'view'>('edit');
   // Laatste stap in een ref voor de realtime-callback (die anders een
   // verouderde stap uit zijn closure zou gebruiken en daardoor naar een
@@ -685,7 +685,7 @@ export default function ReisplannerPage() {
   const [bellenAan, setBellenAan] = useState<boolean | null>(null);
   const [externeMelding, setExterneMelding] = useState<DeelWaarschuwing | null>(null);
   const meldingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Zichtbare kalendermaand, gesynchroniseerd met reisgenoten via Supabase Realtime.
+  // Zichtbare kalendermaand, gesynchroniseerd met reisgenoten via realtime.
   const [visibleMonth, setVisibleMonth] = useState<Date | null>(null);
   // Live typindicator: ReX typt bij de penhouder, ontvangen via typt_wijziging broadcast.
   // Timer vangt het geval op dat de afsluitende typt=false-broadcast wegvalt
@@ -1742,7 +1742,7 @@ export default function ReisplannerPage() {
     return () => clearInterval(interval);
   }, [isSharedMode, sharedToken, sharedGestart, liveVerbonden, verversGedeeldeReis]);
 
-  // Live-updates via Supabase Realtime: zodra een reisgenoot iets opslaat,
+  // Live-updates via realtime: zodra een reisgenoot iets opslaat,
   // broadcast de API dit naar alle tabs — hier direct vernieuwen + waarschuwen.
   useEffect(() => {
     if (!isSharedMode || !sharedToken) return;
@@ -2035,7 +2035,7 @@ export default function ReisplannerPage() {
     if (remoteTyptTimerRef.current) clearTimeout(remoteTyptTimerRef.current);
   }, []);
 
-  // Houd de lokale reisplan-kopie bij en sla op in Supabase (of via share-API in shared mode).
+  // Houd de lokale reisplan-kopie bij en sla op in D1 (of via share-API in shared mode).
   // Alleen minimale, niet-PII data in localStorage (geen username, wensen, notities, etc.)
   useEffect(() => {
     if (!isVoorbeeldReis && !(profiel as any)?._voorbeeldReis && typeof window !== 'undefined' && profiel.bestemming) {
@@ -3491,7 +3491,7 @@ export default function ReisplannerPage() {
                 </div>
                 {showHerstel && (
                   <div className="mt-2 rounded-2xl bg-[#F4F6F7] border border-gray-200 p-3 space-y-2 text-left">
-                    <p className="text-[10px] font-bold text-gray-600">Vul het e-mailadres in waarmee je de bevestiging hebt ontvangen. We sturen de bijbehorende reiscode(s) toe.</p>
+                    <p className="text-[10px] font-bold text-gray-600">Vul het e-mailadres in dat je aan je reis hebt gekoppeld en bevestigd. We sturen je een herstellink.</p>
                     <div className="flex gap-2">
                       <input
                         type="email"

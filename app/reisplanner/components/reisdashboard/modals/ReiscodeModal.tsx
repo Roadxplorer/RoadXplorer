@@ -2,6 +2,7 @@
 
 import { Check, X, Loader2, KeyRound, Copy, Mail, Phone, Link2 } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
+import HerstelEmailPaneel from './HerstelEmailPaneel';
 
 interface ReiscodeModalProps {
   deelReiscodeWhatsApp: () => void;
@@ -12,17 +13,15 @@ interface ReiscodeModalProps {
   reiscodeGekopieerd: string | null;
   reiscodeGroep: string;
   reiscodeMelding: string | null;
-  reiscodeOwnerEmail: string;
   reiscodeResultaten: { email: string; ok: boolean; fout?: string | undefined; }[];
   reiscodeUrl: string;
   setReiscodeEmails: Dispatch<SetStateAction<string>>;
-  setReiscodeOwnerEmail: Dispatch<SetStateAction<string>>;
   setShowReiscodeModal: Dispatch<SetStateAction<boolean>>;
   showReiscodeModal: boolean;
   stuurReiscodeBevestigingen: () => Promise<void>;
 }
 
-export default function ReiscodeModal({ deelReiscodeWhatsApp, kopieerReiscode, reisCode, reiscodeBezig, reiscodeEmails, reiscodeGekopieerd, reiscodeGroep, reiscodeMelding, reiscodeOwnerEmail, reiscodeResultaten, reiscodeUrl, setReiscodeEmails, setReiscodeOwnerEmail, setShowReiscodeModal, showReiscodeModal, stuurReiscodeBevestigingen }: ReiscodeModalProps) {
+export default function ReiscodeModal({ deelReiscodeWhatsApp, kopieerReiscode, reisCode, reiscodeBezig, reiscodeEmails, reiscodeGekopieerd, reiscodeGroep, reiscodeMelding, reiscodeResultaten, reiscodeUrl, setReiscodeEmails, setShowReiscodeModal, showReiscodeModal, stuurReiscodeBevestigingen }: ReiscodeModalProps) {
   return (
     <>
       {/* ============================================================== */}
@@ -69,13 +68,6 @@ export default function ReiscodeModal({ deelReiscodeWhatsApp, kopieerReiscode, r
                   placeholder="naam@voorbeeld.nl, partner@voorbeeld.nl"
                   className="w-full rounded-xl border border-gray-200 bg-[#F8FAFB] px-3 py-2 text-xs font-semibold outline-none focus:border-[#0B7A7B]"
                 />
-                <input
-                  type="email"
-                  value={reiscodeOwnerEmail}
-                  onChange={(e) => setReiscodeOwnerEmail(e.target.value)}
-                  placeholder="Je eigen e-mail (optioneel, voor herstel als je de code kwijt bent)"
-                  className="w-full rounded-xl border border-gray-200 bg-[#F8FAFB] px-3 py-2 text-xs font-semibold outline-none focus:border-[#0B7A7B]"
-                />
                 <button
                   type="button"
                   disabled={reiscodeBezig}
@@ -97,8 +89,9 @@ export default function ReiscodeModal({ deelReiscodeWhatsApp, kopieerReiscode, r
                   </ul>
                 )}
               </div>
+              <HerstelEmailPaneel reisCode={reisCode} />
               <p className="text-[10px] leading-relaxed text-gray-500">
-                E-mails worden server-side via Resend verstuurd. Bewaar de reiscode goed of laat hem naar je eigen e-mail sturen.
+                E-mails worden server-side via Resend verstuurd. Bewaar de reiscode goed of koppel een bevestigd e-mailadres voor herstel.
               </p>
             </div>
             <div className="px-5 py-3 bg-gray-50 border-t border-gray-200 flex justify-end">

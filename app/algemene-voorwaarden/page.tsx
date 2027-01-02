@@ -11,7 +11,7 @@ export default function AlgemeneVoorwaardenPage() {
       <h1 className="text-3xl font-bold mb-8">Algemene voorwaarden en juridische informatie</h1>
 
       <p className="mb-8 text-navy font-semibold">
-        Concept, laatst bijgewerkt: [datum]
+        Laatst bijgewerkt: 2 januari 2027
       </p>
 
       {/* Inhoudsopgave */}
@@ -26,7 +26,7 @@ export default function AlgemeneVoorwaardenPage() {
           <li><a href="#wijzigen" className="hover:text-teal transition">6. Wijzigen, annuleren en herroepen</a></li>
           <li><a href="#rex" className="hover:text-teal transition">7. ReX en kunstmatige intelligentie</a></li>
           <li><a href="#voertuig" className="hover:text-teal transition">8. Eigen vervoer en verkeersveiligheid</a></li>
-          <li><a href="#account" className="hover:text-teal transition">9. Account en gebruik</a></li>
+          <li><a href="#account" className="hover:text-teal transition">9. Toegang via reiscode en gebruik</a></li>
           <li><a href="#inhoud" className="hover:text-teal transition">10. Inhoud en intellectueel eigendom</a></li>
           <li><a href="#aansprakelijkheid" className="hover:text-teal transition">11. Beschikbaarheid, aansprakelijkheid en overmacht</a></li>
           <li><a href="#privacy" className="hover:text-teal transition">12. Privacy en cookies</a></li>
@@ -53,10 +53,10 @@ export default function AlgemeneVoorwaardenPage() {
       <section id="begrippen" className="mb-8">
         <h2 className="text-xl font-bold mb-2">2. Begrippen en toepasselijkheid</h2>
         <p className="text-sm text-gray-700 mb-2">
-          Gebruiker: iedereen die de website of ReX gebruikt. Consument: een gebruiker die niet voor beroep of bedrijf handelt. Partner: een derde die producten of diensten aanbiedt, verkoopt, verhuurt of uitvoert.
+          Gebruiker: iedereen die de website of ReX gebruikt. Consument: een gebruiker die niet voor beroep of bedrijf handelt. Partner: een derde die producten of diensten aanbiedt, verkoopt, verhuurt of uitvoert. Reiscode: de persoonlijke toegangscode waarmee een reisplanning wordt opgeslagen en geopend; er zijn geen accounts of wachtwoorden. Herstelkanaal: een optioneel, vooraf per e-mail bevestigd adres waarmee een kwijtgeraakte reiscode kan worden hersteld.
         </p>
         <p className="text-sm text-gray-700">
-          Deze voorwaarden gelden voor elk gebruik van de website, het account en onze diensten. Je kunt ze opslaan en afdrukken. Is een bepaling ongeldig, dan blijven de overige gelden.
+          Deze voorwaarden gelden voor elk gebruik van de website, de reisplanner en onze diensten. Je kunt ze opslaan en afdrukken. Is een bepaling ongeldig, dan blijven de overige gelden.
         </p>
       </section>
 
@@ -124,12 +124,15 @@ export default function AlgemeneVoorwaardenPage() {
       </section>
 
       <section id="account" className="mb-8">
-        <h2 className="text-xl font-bold mb-2">9. Account en gebruik</h2>
+        <h2 className="text-xl font-bold mb-2">9. Toegang via reiscode, herstel en gebruik</h2>
         <p className="text-sm text-gray-700 mb-2">
-          Voor betaalde diensten moet je 18 jaar zijn of toestemming hebben van je ouder of voogd. Geef juiste gegevens, houd je wachtwoord geheim en meld misbruik direct. Je kunt je gratis account altijd verwijderen; voor betaalde diensten geldt artikel 5.
+          RoadXplorer gebruikt geen accounts of wachtwoorden. Toegang tot een opgeslagen reis verloopt via de reiscode. De reiscode is een persoonlijke toegangssleutel: je bent zelf verantwoordelijk voor het geheimhouden en veilig bewaren daarvan. Iedereen die over de reiscode beschikt, kan de reis inzien en wijzigen; deel de code dus alleen met personen die je vertrouwt.
+        </p>
+        <p className="text-sm text-gray-700 mb-2">
+          Herstel van een kwijtgeraakte reiscode is optioneel en alleen mogelijk als je vooraf een e-mailadres aan de reis hebt gekoppeld en dat adres via een verificatielink hebt bevestigd. Herstel verloopt via een kort geldige, eenmalige link die naar dat bevestigde e-mailadres wordt gestuurd. Er is geen handmatig herstel via support. Zonder bevestigd herstelkanaal, of als je ook geen toegang meer hebt tot dat e-mailaccount, kunnen wij een verloren reiscode niet herstellen. Je bent verantwoordelijk voor de beveiliging van je e-mailaccount.
         </p>
         <p className="text-sm text-gray-700">
-          Niet toegestaan zijn inbreken, verstoren, geautomatiseerd gegevens verzamelen, onze dienst kopiëren of doorverkopen en onrechtmatige inhoud plaatsen. Wij mogen dan inhoud verwijderen of een account beperken. We melden de reden en je kunt bezwaar maken.
+          Voor betaalde diensten moet je 18 jaar zijn of toestemming hebben van je ouder of voogd. Geef juiste gegevens en meld misbruik direct. Niet toegestaan zijn inbreken, verstoren, geautomatiseerd gegevens verzamelen, onze dienst kopiëren of doorverkopen en onrechtmatige inhoud plaatsen. Wij mogen dan inhoud verwijderen of toegang beperken. We melden de reden en je kunt bezwaar maken.
         </p>
       </section>
 
@@ -151,15 +154,18 @@ export default function AlgemeneVoorwaardenPage() {
         <p className="text-sm text-gray-700 mb-2">
           Wij zijn verantwoordelijk voor de zorgvuldigheid van onze eigen dienst. Bij een toerekenbare tekortkoming is onze aansprakelijkheid beperkt tot directe schade, tot maximaal wat je ons in de 12 maanden daarvoor betaalde, met een minimum van € [bedrag]. Wij zijn niet aansprakelijk voor schade door partners of door onjuist gebruik. Deze beperkingen gelden niet bij opzet of bewuste roekeloosheid, bij letsel of overlijden, of waar de wet beperking verbiedt.
         </p>
-        <p className="text-sm text-gray-700">
+        <p className="text-sm text-gray-700 mb-2">
           Wij zijn niet aansprakelijk bij overmacht, zoals storingen bij leveranciers, netwerkuitval, cyberaanvallen ondanks passende beveiliging, natuurgeweld of overheidsmaatregelen. Je recht op ontbinding en terugbetaling blijft bestaan.
+        </p>
+        <p className="text-sm text-gray-700">
+          Herstel van een reiscode is een optionele service die wij naar beste inspanning bieden. Wij garanderen niet dat herstel altijd mogelijk is. Voor zover wettelijk toegestaan zijn wij niet aansprakelijk voor verlies van toegang doordat je de reiscode verliest of deelt, doordat een e-mailadres niet of onjuist is bevestigd, doordat je geen toegang meer hebt tot je e-mailaccount, door storingen of vertraging bij e-mailverzending, of doordat een reis is verlopen of verwijderd. Ook niet-aangevraagde of onderschepte magic links vallen onder jouw verantwoordelijkheid voor de beveiliging van je e-mailaccount. Deze beperkingen gelden niet bij opzet of bewuste roekeloosheid, bij letsel of overlijden, of waar de wet een beperking verbiedt.
         </p>
       </section>
 
       <section id="privacy" className="mb-8">
         <h2 className="text-xl font-bold mb-2">12. Privacy en cookies</h2>
         <p className="text-sm text-gray-700 mb-2">
-          Wij verwerken persoonsgegevens voor zover nodig voor het platform, je reiswensen, communicatie en boekingen. Delen met partners of dienstverleners gebeurt op een wettelijke grondslag. Zie de [privacyverklaring].
+          Wij verwerken persoonsgegevens voor zover nodig voor het platform, je reiswensen, communicatie en boekingen. Voor herstel bewaren wij alleen een hash van je e-mailadres en de verificatiestatus, niet je e-mailadres in platte tekst. Delen met partners of dienstverleners gebeurt op een wettelijke grondslag. Zie de <a href="/privacyverklaring" className="underline hover:text-teal transition">privacyverklaring</a>.
         </p>
         <p className="text-sm text-gray-700 mb-2">
           Wij kunnen cookies gebruiken voor werking, beveiliging en verbetering. Waar toestemming nodig is, vragen wij die vooraf. Je kunt je keuze wijzigen via de cookie-instellingen. Zie de [cookieverklaring].

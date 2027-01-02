@@ -15,6 +15,7 @@ import TripEditModal from './reisdashboard/modals/TripEditModal';
 import CampingsModal from './reisdashboard/modals/CampingsModal';
 import ChecklistModal from './reisdashboard/modals/ChecklistModal';
 import ReiscodeModal from './reisdashboard/modals/ReiscodeModal';
+import HerstelEmailPaneel from './reisdashboard/modals/HerstelEmailPaneel';
 import NotesModal from './reisdashboard/modals/NotesModal';
 import RexRecommendationsModal from './reisdashboard/modals/RexRecommendationsModal';
 import VehicleNameModal from './reisdashboard/modals/VehicleNameModal';
@@ -325,7 +326,7 @@ export default function ReisDashboard({
   const [kostGedeeldMet, setKostGedeeldMet] = useState<string[]>([]);
   const [showReiscodeModal, setShowReiscodeModal] = useState(false);
   const [reiscodeEmails, setReiscodeEmails] = useState('');
-  const [reiscodeOwnerEmail, setReiscodeOwnerEmail] = useState('');
+  const [showHerstelEmailPrompt, setShowHerstelEmailPrompt] = useState(false);
   const [reiscodeBezig, setReiscodeBezig] = useState(false);
   const [reiscodeMelding, setReiscodeMelding] = useState<string | null>(null);
   const [reiscodeResultaten, setReiscodeResultaten] = useState<{ email: string; ok: boolean; fout?: string }[]>([]);
@@ -788,6 +789,17 @@ export default function ReisDashboard({
     if (!lokaleDashboardDataGeladen || isVoorbeeldReis) return;
     bewaarDagboekMetadata(reisSleutel, dagboek);
   }, [dagboek, reisSleutel, lokaleDashboardDataGeladen, isVoorbeeldReis]);
+
+  useEffect(() => {
+    if (!reisCode || isVoorbeeldReis || isSharedMode) {
+      setShowHerstelEmailPrompt(false);
+      return;
+    }
+    try {
+      if (localStorage.getItem(`roadxplorer_herstel_prompt_${reisCode}`) === '1') return;
+    } catch {}
+    setShowHerstelEmailPrompt(true);
+  }, [reisCode, isVoorbeeldReis, isSharedMode]);
 
   const heeftOudHuurVoertuig = Boolean(profiel?.gekozenHuurVoertuig);
   const verwijderVoertuigUitReis = () => {
@@ -2064,7 +2076,7 @@ export default function ReisDashboard({
       const res = await fetch('/api/reisplannen/reiscode/notify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: reisCode, emails, ownerEmail: reiscodeOwnerEmail.trim() || undefined }),
+        body: JSON.stringify({ token: reisCode, emails }),
       });
       const data = await res.json().catch(() => null);
       if (Array.isArray(data?.resultaten)) setReiscodeResultaten(data.resultaten);
@@ -2961,7 +2973,37 @@ export default function ReisDashboard({
       <TripEditModal {...{ handleSaveTripDetails, isFlyDriveEdit, kanHerberekenen: shareRole !== 'view' && generationInfo?.status !== 'generating' && !aiLoadingHighlights && !aiRecalculatingRoute, generationClaimedBy: generationInfo?.status === 'generating' ? (generationInfo?.claimedBy || 'ReX') : undefined, setShowTripEditModal, setTripEditForm, showTripEditModal, tripEditForm }} />
       <CampingsModal {...{ activeDayIdx, campingsCount, dagLijst, hotelsCount, kampeerSuggesties, laadCamperSuggesties, ladenCampings, magCampingsTonen, setActiveDayIdx, setShowCampingsModal, setToast, showCampingsModal, updateDag }} />
       <ChecklistModal {...{ checklist, handleToggleChecklist, progressPercent, setShowChecklistModal, showChecklistModal }} />
-      <ReiscodeModal {...{ deelReiscodeWhatsApp, kopieerReiscode, reisCode, reiscodeBezig, reiscodeEmails, reiscodeGekopieerd, reiscodeGroep, reiscodeMelding, reiscodeOwnerEmail, reiscodeResultaten, reiscodeUrl, setReiscodeEmails, setReiscodeOwnerEmail, setShowReiscodeModal, showReiscodeModal, stuurReiscodeBevestigingen }} />
+      <ReiscodeModal {...{ deelReiscodeWhatsApp, kopieerReiscode, reisCode, reiscodeBezig, reiscodeEmails, reiscodeGekopieerd, reiscodeGroep, reiscodeMelding, reiscodeResultaten, reiscodeUrl, setReiscodeEmails, setShowReiscodeModal, showReiscodeModal, stuurReiscodeBevestigingen }} />
+
+      {showHerstelEmailPrompt && reisCode && !showReiscodeModal && (
+        <div className="fixed inset-0 z-[9998] bg-black/75 backdrop-blur-md p-3 sm:p-6 overflow-y-auto print:hidden" data-html2canvas-ignore="true">
+          <div className="bg-white rounded-2xl max-w-md w-full mx-auto shadow-2xl border border-gray-200 overflow-hidden">
+            <div className="p-5 bg-gradient-to-r from-[#0E2931] via-[#0B2735] to-[#0E2931] text-white">
+              <h3 className="text-lg font-black">Bewaar toegang tot je reis</h3>
+              <p className="text-[11px] text-teal-100/80 mt-1">Koppel optioneel een e-mailadres zodat je je reiscode later kunt herstellen als je hem kwijtraakt.</p>
+            </div>
+            <div className="p-4 sm:p-5 space-y-4">
+              <HerstelEmailPaneel
+                reisCode={reisCode}
+                onBevestigd={() => {
+                  try { localStorage.setItem(`roadxplorer_herstel_prompt_${reisCode}`, '1'); } catch {}
+                  setShowHerstelEmailPrompt(false);
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  try { localStorage.setItem(`roadxplorer_herstel_prompt_${reisCode}`, '1'); } catch {}
+                  setShowHerstelEmailPrompt(false);
+                }}
+                className="w-full rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-600 text-xs font-bold py-2.5 cursor-pointer"
+              >
+                Later
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <NotesModal {...{ notitiesTekst, setNotitiesTekst, setShowNotesModal, setToast, showNotesModal }} />
       <RexRecommendationsModal {...{ activeDay, setShowRexAanbevelingenModal, showRexAanbevelingenModal }} />
       <VehicleNameModal {...{ handleSaveVoertuigNaam, setShowVoertuigModal, setVoertuigNaamInput, showVoertuigModal, voertuigNaamInput }} />

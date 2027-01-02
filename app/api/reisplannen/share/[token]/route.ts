@@ -13,7 +13,7 @@ function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
-// In-memory fallback voor development zonder Supabase (gedeeld met share-pay route)
+// In-memory fallback voor development zonder D1 (gedeeld met share-pay route)
 type DevShareEntry = { plan_data: any; bestemming: string; expiresAt: string };
 const globalStore = globalThis as any;
 if (!globalStore.__devShareStore) globalStore.__devShareStore = new Map<string, DevShareEntry>();
@@ -1333,7 +1333,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (!plan_data || typeof plan_data !== 'object') {
       return NextResponse.json({ success: false, fout: 'plan_data is verplicht.' }, { status: 400 });
     }
-    // Pen-handhaving (dev-fallback): zelfde weigering als de Supabase-route.
+    // Pen-handhaving (dev-fallback): zelfde weigering als de D1-route.
     const penBlokkadeDev = penWeigering(devData.plan_data || {}, participantNaam, veiligePenTakeoverDev);
     if (penBlokkadeDev) {
       return NextResponse.json(

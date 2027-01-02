@@ -2,8 +2,6 @@ import { NextResponse, NextRequest } from 'next/server';
 import { createHash } from 'crypto';
 import { createD1CompatClient } from '@/lib/d1-client';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
-import { decryptToken } from '@/lib/tokens';
-import { isGeldigeReiscode } from '@/lib/tokens';
 
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -39,11 +37,9 @@ async function zoekOpHash(admin: any, tokenHash: string): Promise<any | null> {
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-type Globals = { __reiscodeNotifyLast?: Map<string, number>; __devReiscodeStore?: Map<string, any> };
+type Globals = { __devReiscodeStore?: Map<string, any> };
 const g = globalThis as unknown as Globals;
-if (!g.__reiscodeNotifyLast) g.__reiscodeNotifyLast = new Map();
 if (!g.__devReiscodeStore) g.__devReiscodeStore = new Map();
-const lastSend = g.__reiscodeNotifyLast;
 const devStore = g.__devReiscodeStore;
 
 function mailHtml(opts: { titel: string; intro: string; code: string; link: string; extra?: string }) {
@@ -70,8 +66,7 @@ function mailHtml(opts: { titel: string; intro: string; code: string; link: stri
 }
 
 // POST /api/reisplannen/reiscode/notify
-// { token, emails: string[], ownerEmail? } -> bevestigingsmails naar reizigers
-// { herstelEmail } -> stuurt alle reiscodes die aan dit e-mailadres gekoppeld zijn
+// { token, emails: string[] } -> bevestigingsmails naar reizigers
 export async function POST(request: NextRequest) {
   try {
     const body = (await request.json().catch(() => null)) as any;
@@ -84,59 +79,13 @@ export async function POST(request: NextRequest) {
     const admin = await adminClient();
     const origin = new URL(request.url).origin;
 
-    // --- Reiscode kwijt? Herstel via e-mail ---
-    if (typeof body.herstelEmail === 'string' && body.herstelEmail.trim()) {
-      const email = body.herstelEmail.trim().toLowerCase();
-      if (!EMAIL_RE.test(email)) return NextResponse.json({ success: false, fout: 'Vul een geldig e-mailadres in.' }, { status: 400 });
-      const herstelRate = await checkRateLimit('herstel', email, 1, 60_000);
-      if (!herstelRate.allowed) return NextResponse.json({ success: true, verzonden: 0, melding: 'Er is zojuist al een e-mail verstuurd. Even geduld.' });
-      const treffers: { code: string; mode: 'personal' | 'shared'; bestemming: string }[] = [];
-      if (admin) {
-        let records: any[] = [];
-        try {
-          const { data } = await admin.from('reisplannen').select('plan_data, bestemming, token_enc').not('share_token_hash', 'is', null).limit(500);
-          records = data || [];
-        } catch {
-          const { data } = await admin.from('reisplannen').select('plan_data, bestemming').not('share_token_hash', 'is', null).limit(500);
-          records = data || [];
-        }
-        for (const r of records) {
-          const p = r.plan_data || {};
-          const mails = Array.isArray(p._reiscodeOwnerEmails) ? p._reiscodeOwnerEmails.map((x: any) => String(x).toLowerCase()) : [];
-          if (!mails.includes(email)) continue;
-          let rawCode: string | null = typeof p.shareToken === 'string' && isGeldigeReiscode(p.shareToken) ? p.shareToken : null;
-          if (!rawCode && typeof r.token_enc === 'string' && r.token_enc) {
-            const gedecrypt = await decryptToken(r.token_enc);
-            if (isGeldigeReiscode(gedecrypt)) rawCode = gedecrypt;
-          }
-          if (!rawCode) continue;
-          const exp = p._shareExpiresAt;
-          if (exp && new Date(exp) < new Date()) continue;
-          treffers.push({ code: rawCode, mode: p._reiscodeMode === 'shared' || p.sharePaid ? 'shared' : 'personal', bestemming: String(r.bestemming || p.bestemming || '') });
-          if (treffers.length >= 10) break;
-        }
-      } else {
-        for (const [, dev] of devStore.entries()) {
-          const p = dev.plan_data || {};
-          const mails = Array.isArray(p._reiscodeOwnerEmails) ? p._reiscodeOwnerEmails.map((x: any) => String(x).toLowerCase()) : [];
-          if (mails.includes(email) && p.shareToken) treffers.push({ code: p.shareToken, mode: p._reiscodeMode === 'shared' ? 'shared' : 'personal', bestemming: dev.bestemming || '' });
-        }
-      }
-      // Altijd generieke respons (geen e-mail-enumeratie)
-      if (resend && treffers.length > 0) {
-        const regels = treffers.map((t) => `• ${t.bestemming ? `${t.bestemming} — ` : ''}reiscode ${t.code} (${t.mode === 'shared' ? 'samen plannen' : 'persoonlijke reis'}): ${origin}/reisplanner?${t.mode === 'shared' ? 't' : 'c'}=${t.code}`);
-        await sendMail(
-          resend,
-          email,
-          'Jullie reiscode(s) — RoadXplorer',
-          `Hier zijn de reiscodes die aan dit e-mailadres gekoppeld zijn:\n\n${regels.join('\n')}`,
-          mailHtml({ titel: 'Jullie reiscodes', intro: 'Hieronder staan de reizen die aan dit e-mailadres gekoppeld zijn.', code: treffers[0].code, link: `${origin}/reisplanner?${treffers[0].mode === 'shared' ? 't' : 'c'}=${treffers[0].code}`, extra: treffers.length > 1 ? regels.join(' · ') : 'Bewaar deze code goed.' })
-        ).catch((e) => console.warn('Herstelmail mislukt:', e?.message || e));
-      }
-      return NextResponse.json({ success: true, melding: 'Als dit e-mailadres bekend is, ontvang je een e-mail met de reiscode(s).' });
+    if (body.herstelEmail !== undefined || body.ownerEmail !== undefined) {
+      return NextResponse.json(
+        { success: false, fout: 'Deze herstelroute is vervallen. Gebruik de hersteloptie op de reisplanner.' },
+        { status: 410 },
+      );
     }
 
-    // --- Bevestigingen naar reizigers ---
     const token = typeof body.token === 'string' ? body.token.trim() : '';
     if (!/^\d{8}$/.test(token)) return NextResponse.json({ success: false, fout: 'Ongeldige reiscode.' }, { status: 400 });
     const ruwe: string[] = Array.isArray(body.emails) ? body.emails.filter((x: any) => typeof x === 'string') : [];
@@ -168,26 +117,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Optioneel eigenaar-email opslaan voor herstel
-    const ownerEmail = typeof body.ownerEmail === 'string' && EMAIL_RE.test(body.ownerEmail.trim().toLowerCase()) ? body.ownerEmail.trim().toLowerCase() : null;
-    if (ownerEmail) {
-      if (admin && rij.id) {
-        const mails = new Set<string>([...(Array.isArray(plan._reiscodeOwnerEmails) ? plan._reiscodeOwnerEmails : []), ownerEmail]);
-        const nieuwPlan = { ...plan, _reiscodeMode: mode, _reiscodeOwnerEmails: [...mails] };
-        await admin.from('reisplannen').update({ plan_data: nieuwPlan, updated_at: new Date().toISOString() }).eq('id', rij.id);
-      } else {
-        const dev = devStore.get(tokenHash);
-        if (dev) {
-          const mails = new Set<string>([...(Array.isArray(dev.plan_data?._reiscodeOwnerEmails) ? dev.plan_data._reiscodeOwnerEmails : []), ownerEmail]);
-          dev.plan_data = { ...dev.plan_data, _reiscodeOwnerEmails: [...mails] };
-        }
-      }
-    }
-
     const veiligeBestemming = bestemming.replace(/[\r\n]+/g, ' ').slice(0, 80);
     const titel = veiligeBestemming ? `Onze reis naar ${veiligeBestemming} staat klaar` : 'Onze reisplanning staat klaar';
     const intro = 'De reisplanning is opgeslagen. Open hem op elk apparaat met onderstaande reiscode of de knop hieronder.';
-    const text = `${titel}\n\n${intro}\n\nReiscode: ${token}\nOpen: ${link}\n\nBewaar deze code goed. Reiscode kwijt? Vraag hem opnieuw op via de website met het e-mailadres waarop je deze mail ontvangt.`;
+    const text = `${titel}\n\n${intro}\n\nReiscode: ${token}\nOpen: ${link}\n\nBewaar deze code goed. Reiscode kwijt? Vraag hem opnieuw op via de website met het e-mailadres dat je aan de reis hebt gekoppeld en bevestigd.`;
     const html = mailHtml({ titel, intro, code: token, link, extra: 'Reiscode kwijt? Vraag hem opnieuw op via de website.' });
 
     const resultaten: { email: string; ok: boolean; fout?: string }[] = [];
@@ -204,7 +137,7 @@ export async function POST(request: NextRequest) {
     if (verzonden === 0) {
       return NextResponse.json({ success: false, fout: 'Versturen is mislukt. Probeer het later opnieuw of deel de code handmatig.', verzonden, mislukt }, { status: 502 });
     }
-    return NextResponse.json({ success: true, verzonden, mislukt, mode });
+    return NextResponse.json({ success: true, verzonden, mislukt, mode, resultaten });
   } catch (e: any) {
     console.error('Reiscode notify error:', e?.message || e);
     return NextResponse.json({ success: false, fout: 'Interne serverfout.' }, { status: 500 });
