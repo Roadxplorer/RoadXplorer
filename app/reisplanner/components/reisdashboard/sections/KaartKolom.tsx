@@ -157,7 +157,7 @@ export default function KaartKolom({ InteractieveKaart, actieveHuisdierTips, act
                 className="bg-[#EBF5F6] hover:bg-teal-100 text-[#0B7A7B] font-extrabold text-xs px-3 py-1.5 rounded-xl border border-teal-200 transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
               >
                 {aiLoadingHighlights ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <PremiumDashboardIcon icon={Bot} tone="teal" size="xs" />}
-                <span>{aiLoadingHighlights ? 'ReX zoekt...' : 'Vraag AI meer'}</span>
+                <span>{aiLoadingHighlights ? 'ReX zoekt...' : 'Vraag ReX meer'}</span>
               </button>
               <button
                 type="button"

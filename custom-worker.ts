@@ -15,7 +15,7 @@ function bouwCsp(host: string): string {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://upload.wikimedia.org https://*.wikipedia.org https://images.unsplash.com https://images.pexels.com https://images.pixabay.com",
     "font-src 'self' data:",
-    `connect-src 'self' ${eigenWs} ${eigenHttp} https://*.daily.co wss://*.daily.co https://*.livekit.cloud wss://*.livekit.cloud https://*.wikipedia.org`,
+    `connect-src 'self' ${eigenWs} ${eigenHttp} https://*.daily.co wss://*.daily.co https://*.livekit.cloud wss://*.livekit.cloud https://*.wikipedia.org https://nominatim.openstreetmap.org`,
     "media-src 'self' blob: https://*.daily.co https://*.livekit.cloud",
     "frame-src 'self' https://*.daily.co https://*.livekit.cloud",
     "worker-src 'self' blob:",

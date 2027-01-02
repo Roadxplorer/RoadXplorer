@@ -21,7 +21,7 @@ import VehicleNameModal from './reisdashboard/modals/VehicleNameModal';
 import BookingsModal from './reisdashboard/modals/BookingsModal';
 import ReisverhaalModalSectie from './reisdashboard/modals/ReisverhaalModalSectie';
 import BudgetSplitterModal from './reisdashboard/modals/BudgetSplitterModal';
-import { clone, formatDatum, afstandKmTussen, voegDagHighlightsSamen, downloadBlob, coordsVan, xmlEscape } from './reisdashboard/helpers';
+import { clone, formatDatum, afstandKmTussen, voegDagHighlightsSamen, downloadBlob, coordsVan, normaliseerPdfKleuren, xmlEscape } from './reisdashboard/helpers';
 
 import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { Car, Sparkles } from 'lucide-react';
@@ -2073,47 +2073,73 @@ export default function ReisDashboard({
             windowHeight: el.scrollHeight,
             logging: false,
             onclone: (clonedDoc: Document) => {
-              // Force hex colors in a global <style> block inside the cloned doc
-              // (Tailwind v4 generates oklab() which html2canvas cannot parse)
-              const styleEl = clonedDoc.createElement('style');
-              styleEl.textContent = `
-                :root {
-                  --color-navy: #0B2735 !important;
-                  --color-teal: #0B7A7B !important;
-                  --color-gold: #D6A23A !important;
-                  --color-sand: #F4F6F7 !important;
+              // Tailwind v4 gebruikt oklab()/oklch(); html2canvas kan die niet
+              // parsen. Saniteer eerst alle CSS-regels in de clone (inclusief
+              // custom properties en gradients) en daarna als vangnet alle
+              // berekende kleurwaarden op de elementen zelf.
+              const saniteerCssRegels = (regels: CSSRuleList | undefined) => {
+                if (!regels) return;
+                for (const regel of Array.from(regels)) {
+                  const stijl = (regel as any).style as CSSStyleDeclaration | undefined;
+                  if (stijl) {
+                    for (const prop of Array.from(stijl)) {
+                      const waarde = stijl.getPropertyValue(prop);
+                      if (waarde && /(oklab|oklch)\(|\bin\s+(?:oklab|oklch)\b/i.test(waarde)) {
+                        const genormaliseerd = normaliseerPdfKleuren(waarde);
+                        if (genormaliseerd !== waarde) stijl.setProperty(prop, genormaliseerd);
+                      }
+                    }
+                  }
+                  const genest = (regel as any).cssRules as CSSRuleList | undefined;
+                  if (genest) saniteerCssRegels(genest);
                 }
-                [class*="#0b2735"], .bg-navy, .text-navy, .border-navy {
-                  color: #0B2735 !important;
-                  background-color: #0B2735 !important;
-                  border-color: #0B2735 !important;
+              };
+              for (const sheet of Array.from(clonedDoc.styleSheets)) {
+                try {
+                  saniteerCssRegels(sheet.cssRules);
+                } catch {
+                  // Cross-origin stylesheet: niet aanpasbaar, valt terug op de elementpass hieronder.
                 }
-                [class*="#0b7a7b"], .bg-teal, .text-teal, .border-teal {
-                  color: #0B7A7B !important;
-                  background-color: #0B7A7B !important;
-                  border-color: #0B7A7B !important;
-                }
-                [class*="#d6a23a"], .bg-gold, .text-gold, .border-gold {
-                  color: #D6A23A !important;
-                  background-color: #D6A23A !important;
-                  border-color: #D6A23A !important;
-                }
-                [class*="#f4f6f7"], .bg-sand {
-                  background-color: #F4F6F7 !important;
-                }
-              `;
-              clonedDoc.head?.appendChild(styleEl);
+              }
 
-              // Replace any remaining inline oklab() colors
-              const walker = clonedDoc.createTreeWalker(clonedDoc.body, NodeFilter.SHOW_ELEMENT);
-              let node: Node | null;
-              while ((node = walker.nextNode())) {
-                const el = node as HTMLElement;
+              const clonedWindow = clonedDoc.defaultView || window;
+              const elementen = Array.from(clonedDoc.querySelectorAll('*')) as HTMLElement[];
+              const kleurProps = [
+                'color', 'backgroundColor', 'borderTopColor', 'borderRightColor',
+                'borderBottomColor', 'borderLeftColor', 'outlineColor', 'textDecorationColor',
+                'columnRuleColor', 'caretColor', 'fill', 'stroke', 'stopColor', 'floodColor',
+                'lightingColor', 'textEmphasisColor', 'accentColor', 'webkitTextFillColor',
+              ];
+              const complexeProps = ['boxShadow', 'textShadow', 'backgroundImage', 'filter'];
+              for (const el of elementen) {
                 if (!el.style) continue;
-                for (const prop of ['color', 'backgroundColor', 'borderColor', 'outlineColor'] as const) {
-                  const val = el.style[prop];
-                  if (val && val.includes('oklab(')) {
-                    el.style.setProperty(prop, '#0B2735', 'important');
+                const computed = clonedWindow.getComputedStyle(el);
+                for (const prop of kleurProps) {
+                  const waarde = computed.getPropertyValue(
+                    prop.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`),
+                  );
+                  if (!waarde || !/(oklab|oklch)\(/i.test(waarde)) continue;
+                  const genormaliseerd = normaliseerPdfKleuren(waarde);
+                  if (genormaliseerd !== waarde) {
+                    el.style.setProperty(
+                      prop.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`),
+                      genormaliseerd,
+                      'important',
+                    );
+                  }
+                }
+                for (const prop of complexeProps) {
+                  const waarde = computed.getPropertyValue(
+                    prop.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`),
+                  );
+                  if (!waarde || !/(oklab|oklch)\(|\bin\s+(?:oklab|oklch)\b/i.test(waarde)) continue;
+                  const genormaliseerd = normaliseerPdfKleuren(waarde);
+                  if (genormaliseerd !== waarde) {
+                    el.style.setProperty(
+                      prop.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`),
+                      genormaliseerd,
+                      'important',
+                    );
                   }
                 }
               }
@@ -2884,7 +2910,7 @@ export default function ReisDashboard({
 
       <UnsavedChangesModal {...{ allowLeaveRef, bevestigVerlaten, handleSaveRoute, pendingHrefRef, savingRoute, setShowUnsavedModal, showUnsavedModal }} />
 
-      <DashboardHeader {...{ aandachtspunten, aiLoadingHighlights, aiRecalculatingRoute, bestemming, bestemmingsSymbolen, campingsCount, campingsGeselecteerdCheck, dagenTotVertrek, eindDatum, exportingPdf, generationInfo, geschiedenis, handleExportPdf, handleHerberekenRouteAI, handleSaveRoute, handleShare, heeftOudHuurVoertuig, hotelsCount, kopieerReiscode, onBackToDossier, onDeleteTrip, ongedaanMaken, openTripEditModal, openVoertuigNaamModal, recenteToegevoegdeHighlights, reisCode, reiscodeGekopieerd, reiscodeGroep, routeGeplandCheck, routeSaved, samenBanner, savingRoute, setRecenteToegevoegdeHighlights, setReiscodeMelding, setReiscodeResultaten, setShowCampingsModal, setShowChecklistModal, setShowReiscodeModal, setShowRouteModal, shareRole, startDatum, toast, totaalDagen, verwijderVoertuigUitReis, voertuigFoto, voertuigGeregeldCheck, voertuigNaam, vraagPlanningGeneratie }} />
+      <DashboardHeader {...{ aandachtspunten, aiLoadingHighlights, aiRecalculatingRoute, bestemming, bestemmingsSymbolen, campingsCount, campingsGeselecteerdCheck, dagenTotVertrek, eindDatum, exportingPdf, generationInfo, geschiedenis, handleExportPdf, handleHerberekenRouteAI, handleSaveRoute, handleShare, heeftOudHuurVoertuig, hotelsCount, kopieerReiscode, onBackToDossier, onDeleteTrip, ongedaanMaken, openTripEditModal, openVoertuigNaamModal, recenteToegevoegdeHighlights, reisNaarFoto: heroFotoSrc, reisCode, reiscodeGekopieerd, reiscodeGroep, routeGeplandCheck, routeSaved, samenBanner, savingRoute, setRecenteToegevoegdeHighlights, setReiscodeMelding, setReiscodeResultaten, setShowCampingsModal, setShowChecklistModal, setShowReiscodeModal, setShowRouteModal, shareRole, startDatum, toast, totaalDagen, verwijderVoertuigUitReis, voertuigFoto, voertuigGeregeldCheck, voertuigNaam, vraagPlanningGeneratie }} />
 
       {/* 3. MAIN CONTENT: ITINERARY, MAP AND TRIP ASSISTANT */}
       <div className={kaartTegenRanden

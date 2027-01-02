@@ -31,6 +31,7 @@ interface DashboardHeaderProps {
   openTripEditModal: () => void;
   openVoertuigNaamModal: () => void;
   recenteToegevoegdeHighlights: any[];
+  reisNaarFoto: string;
   reisCode: string | null;
   reiscodeGekopieerd: string | null;
   reiscodeGroep: string;
@@ -56,7 +57,7 @@ interface DashboardHeaderProps {
   vraagPlanningGeneratie: () => void;
 }
 
-export default function DashboardHeader({ aandachtspunten, aiLoadingHighlights, aiRecalculatingRoute, bestemming, bestemmingsSymbolen, campingsCount, campingsGeselecteerdCheck, dagenTotVertrek, eindDatum, exportingPdf, generationInfo, geschiedenis, handleExportPdf, handleHerberekenRouteAI, handleSaveRoute, handleShare, heeftOudHuurVoertuig, hotelsCount, kopieerReiscode, onBackToDossier, onDeleteTrip, ongedaanMaken, openTripEditModal, openVoertuigNaamModal, recenteToegevoegdeHighlights, reisCode, reiscodeGekopieerd, reiscodeGroep, routeGeplandCheck, routeSaved, samenBanner, savingRoute, setRecenteToegevoegdeHighlights, setReiscodeMelding, setReiscodeResultaten, setShowCampingsModal, setShowChecklistModal, setShowReiscodeModal, setShowRouteModal, shareRole, startDatum, toast, totaalDagen, verwijderVoertuigUitReis, voertuigFoto, voertuigGeregeldCheck, voertuigNaam, vraagPlanningGeneratie }: DashboardHeaderProps) {
+export default function DashboardHeader({ aandachtspunten, aiLoadingHighlights, aiRecalculatingRoute, bestemming, bestemmingsSymbolen, campingsCount, campingsGeselecteerdCheck, dagenTotVertrek, eindDatum, exportingPdf, generationInfo, geschiedenis, handleExportPdf, handleHerberekenRouteAI, handleSaveRoute, handleShare, heeftOudHuurVoertuig, hotelsCount, kopieerReiscode, onBackToDossier, onDeleteTrip, ongedaanMaken, openTripEditModal, openVoertuigNaamModal, recenteToegevoegdeHighlights, reisNaarFoto, reisCode, reiscodeGekopieerd, reiscodeGroep, routeGeplandCheck, routeSaved, samenBanner, savingRoute, setRecenteToegevoegdeHighlights, setReiscodeMelding, setReiscodeResultaten, setShowCampingsModal, setShowChecklistModal, setShowReiscodeModal, setShowRouteModal, shareRole, startDatum, toast, totaalDagen, verwijderVoertuigUitReis, voertuigFoto, voertuigGeregeldCheck, voertuigNaam, vraagPlanningGeneratie }: DashboardHeaderProps) {
   return (
     <>
       {/* TOAST MELDING */}
@@ -132,8 +133,13 @@ export default function DashboardHeader({ aandachtspunten, aiLoadingHighlights, 
           title="Reisperiode aanpassen"
           className="group flex items-center min-w-0 rounded-xl border border-white/10 bg-white/[0.06] text-left transition hover:border-[#55D8CE]/50 hover:bg-white/[0.12] min-h-[38px] cursor-pointer"
         >
-          <span className="relative ml-1.5 sm:ml-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#0B7A7B] to-[#0B2735] shadow-sm ring-1 ring-white/15">
-            <MapPin className="h-4 w-4 text-[#F3D58A]" />
+          <span className="relative ml-1.5 sm:ml-2 flex h-10 w-10 shrink-0 items-center justify-center">
+            <img
+              src={proxyBeeldUrl(reisNaarFoto) || '/logo.png'}
+              alt=""
+              className="h-10 w-10 rounded-lg object-cover shadow-sm ring-1 ring-white/15"
+              onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/logo.png'; }}
+            />
             {bestemmingsSymbolen.length > 1 && (
               <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#D6A23A] px-1 text-[8px] font-black text-[#0B2735] ring-2 ring-[#0B3345]">
                 {bestemmingsSymbolen.length}

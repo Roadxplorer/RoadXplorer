@@ -66,10 +66,10 @@ export default function HighlightExplorerModal({ aanbevolenDagVoorHighlight, add
                   onClick={fetchAIHighlights}
                   disabled={aiLoadingHighlights}
                   className="bg-[#D6A23A] hover:bg-[#c2902e] text-[#0B2735] font-black text-xs px-3 py-2 rounded-xl transition flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50"
-                  title="Laat AI nog meer bezienswaardigheden zoeken"
+                  title="Laat ReX nog meer bezienswaardigheden zoeken"
                 >
                   {aiLoadingHighlights ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Bot className="w-3.5 h-3.5" />}
-                  <span>{aiLoadingHighlights ? 'ReX zoekt...' : 'Vraag AI meer'}</span>
+                  <span>{aiLoadingHighlights ? 'ReX zoekt...' : 'Vraag ReX meer'}</span>
                 </button>
                 <button
                   type="button"

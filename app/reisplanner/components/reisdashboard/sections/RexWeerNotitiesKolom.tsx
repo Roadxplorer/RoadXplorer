@@ -1,6 +1,6 @@
 'use client';
 
-import { Compass, Download as DownloadIcon, Database, Plus, Share2, Sparkles, Search, Navigation, Route, WifiOff, Wallet } from 'lucide-react';
+import { Download as DownloadIcon, Database, Plus, Share2, Sparkles, Search, Navigation, Route, WifiOff, Wallet } from 'lucide-react';
 import RexChat from '../../rexchat';
 import { proxyBeeldUrl } from '@/lib/veilige-media';
 import PremiumDashboardIcon from '../../premium-dashboard-icon';
@@ -104,7 +104,6 @@ export default function RexWeerNotitiesKolom({ DailyWeatherForecastCard, Weather
                       { label: 'Opslaan', hint: 'Beheer', icon: Database, run: () => handleSaveRoute() },
                       { label: 'Exporteer PDF', hint: 'Delen', icon: DownloadIcon, run: () => handleExportPdf() },
                       { label: 'Exporteer GPX-route', hint: 'Delen', icon: Navigation, run: () => handleExportGpx() },
-                      { label: 'Navigatie-instellingen', hint: 'Navigatie', icon: Compass, run: () => { setNavModalModus('instellingen'); setNavModalOpen(true); } },
                       { label: 'Offline reisbundel', hint: 'Offline', icon: WifiOff, run: () => handleDownloadOfflineBundel() },
                       { label: 'Reis delen', hint: 'Delen', icon: Share2, run: () => handleShare() },
                     ]
@@ -158,15 +157,6 @@ export default function RexWeerNotitiesKolom({ DailyWeatherForecastCard, Weather
               >
                 <Navigation className="w-4 h-4 text-[#0B7A7B]" />
                 <span>GPX-route</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => { setNavModalModus('instellingen'); setNavModalOpen(true); }}
-                className="bg-white hover:bg-[#F0F7F8] text-[#0B2735] border border-gray-200 hover:border-[#0B7A7B] p-3 rounded-xl transition flex items-center justify-center gap-1.5 shadow-2xs text-center cursor-pointer min-h-[44px]"
-              >
-                <Compass className="w-4 h-4 text-[#0B7A7B]" />
-                <span>Navigatie-app</span>
               </button>
 
             </div>

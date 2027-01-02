@@ -1,13 +1,13 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import Image from 'next/image';
 import { generateReisId } from '@/lib/reisplannen';
 import { verrijkOvernachtingenMetEchteData, vulOntbrekendeOvernachtingenAan } from './lodging-client';
-import { abonneerOpDeelUpdates, getClientId, broadcastKalenderMaand, broadcastTypt, broadcastScroll, broadcastInteractie, type DeelWaarschuwing, type DeelChatBericht, type DeelChatWaarschuwing, type DeelBelSignalering, type DeelKalenderMaand, type DeelTyptSignalering, type DeelScrollSignalering, type DeelInteractieWaarde } from '@/lib/realtime-reisplannen';
-import { Sparkles, Lock, MessageSquare, Map, Plus, ArrowRight, CheckCircle2, Loader2, User, Copy, Phone, CreditCard, RefreshCw, Share2, Mail, Link2 } from 'lucide-react';
+import { abonneerOpDeelUpdates, getClientId, broadcastKalenderMaand, broadcastScroll, broadcastInteractie, type DeelWaarschuwing, type DeelChatBericht, type DeelChatWaarschuwing, type DeelBelSignalering, type DeelKalenderMaand, type DeelTyptSignalering, type DeelScrollSignalering, type DeelInteractieWaarde } from '@/lib/realtime-reisplannen';
+import { Sparkles, Lock, MessageSquare, Map, Plus, CheckCircle2, Copy, CreditCard, Share2, Mail, Link2 } from 'lucide-react';
 
 import { WORLD_DESTINATIONS } from './components/chatwizard/constants';
 import { PrivacyConsentBanner, hasAIConsent } from './components/PrivacyConsentBanner';
@@ -3140,7 +3140,7 @@ export default function ReisplannerPage() {
                 </span>
               </div>
               <p className="text-[10px] text-teal-100/90 mt-0.5">
-                {'Start jouw ultieme roadtrip met onze intelligente AI-assistent.'}
+                {'Start jouw ultieme roadtrip met onze intelligente AI-assistent. ReX is AI en kan fouten maken.'}
               </p>
             </div>
           </div>
@@ -3193,18 +3193,6 @@ export default function ReisplannerPage() {
               >
                 <Plus className="w-3 h-3" />
                 <span className="hidden sm:inline">Nieuwe reis</span>
-              </button>
-            )}
-
-            {heeftBestaandPlan && !isSharedMode && (
-              <button
-                type="button"
-                onClick={() => { initieerShareBetaling(); setSharePayError(null); }}
-                className="px-2.5 py-1 rounded-lg text-[11px] font-black transition flex items-center gap-1.5 cursor-pointer bg-[#0B2735] text-white shadow-sm"
-                title="Deel deze reis met reisgenoten"
-              >
-                <CreditCard className="w-3 h-3" />
-                <span className="hidden sm:inline">Deel reis (gratis)</span>
               </button>
             )}
 
